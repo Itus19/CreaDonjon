@@ -106,6 +106,15 @@ import {
   type ProfilDEngloutissement,
   projectionDe,
   antennesDe,
+  arbresDuPlan,
+  criDe,
+  hurleEncore,
+  marcheDesArbresDe,
+  marcheVersLaCible,
+  marqueDeCri,
+  marquesDeCri,
+  type ProfilDeCri,
+  type ProfilDeMarcheDesArbres,
   consumerLaVieDe,
   disparitionDe,
   fouleeEthereeDe,
@@ -395,6 +404,9 @@ export async function jouerTourDesPnj(
   const consumeurs = new Map<string, ProfilDeConsumerLaVie>();
   const disparitions = new Map<string, { nom: string }>();
   const fouleesEtherees = new Map<string, { nom: string }>();
+  /** V4-184 : le Cri du criard (réaction) et la Marche des arbres de la dryade (action bonus), par fiche. */
+  const crisDeCriard = new Map<string, ProfilDeCri>();
+  const marchesDesArbres = new Map<string, ProfilDeMarcheDesArbres>();
   const divisions = new Map<string, ProfilDeDivision>();
   /** V4-176 : le Moulinet (gnoll, hyène géante), par fiche. */
   const moulinets = new Map<string, ProfilDeMoulinet>();
@@ -424,6 +436,10 @@ export async function jouerTourDesPnj(
     if (disparition) disparitions.set(b.entity_id, disparition);
     const foulee = fouleeEthereeDe(parsed.data.actions.filter((a) => a.play?.cost !== "bonus"));
     if (foulee) fouleesEtherees.set(b.entity_id, foulee);
+    const criDeCriard = criDe(parsed.data.reactions);
+    if (criDeCriard) crisDeCriard.set(b.entity_id, criDeCriard);
+    const marche = marcheDesArbresDe(enBonusDeLaFiche);
+    if (marche) marchesDesArbres.set(b.entity_id, marche);
     const moulinet = moulinetDe(parsed.data.actions);
     if (moulinet) moulinets.set(b.entity_id, moulinet);
     const division = divisionDe(parsed.data.reactions);
@@ -2769,6 +2785,40 @@ export async function jouerTourDesPnj(
       if (r.ac !== undefined) pj.ac = r.ac;
     }
   };
+  /**
+   * V4-184 — le Cri du criard (sa réaction), au début du passage des PNJ : le personnage s'est approché à 9 m (sur le
+   * plan ; sans plan, il n'est pas « loin »). Il hurle une minute, audible à 90 m (marque `hurle:<round>`) ; il ne
+   * recommence qu'une fois la minute passée. Le moteur ne fait venir personne : le récit l'entend.
+   */
+  const crisDesCriards = async () => {
+    for (const l of lignes) {
+      const c = l.entity_id ? crisDeCriard.get(l.entity_id) : undefined;
+      if (!c || l.id === pj.id || !auCombat(l) || hurleEncore(etatsActuels(l), combat.round)) continue;
+      if (!peutReagir(l, scene, definitions) || !reactionLibreCeRound(usageDe(l), combat.round)) continue;
+      const proche = at[l.id] && at[pj.id] ? distance(at[l.id]!, at[pj.id]!) <= c.metres + 0.01 : l.entity_id !== null && zones.get(l.entity_id) !== "far";
+      if (!proche || (pv.get(pj.id) ?? 0) <= 0) continue;
+      await depenserReaction(supabase, l, combat, params.callerId);
+      for (const key of marquesDeCri(etatsActuels(l))) retirerMarque(l, key);
+      await toucher(l, 0, [marqueDeCri(combat.round)]);
+      faits.push(`${l.label} pousse un cri strident (${abilityName(c.nom)}, réaction) : on l'entend à ${c.portee} m à la ronde, pendant une minute.`);
+    }
+  };
+  /**
+   * V4-184 — la Marche des arbres (dryade, action bonus), au début de son tour, sur le plan : au contact d'un arbre et
+   * loin de sa cible, elle passe d'un arbre à un autre, à la place libre la plus proche de la cible (un téléport : ni
+   * attaque d'opportunité, ni zone traversée). Choix d'auteur : tout arbre posé compte pour un grand arbre.
+   */
+  const marcherDArbreEnArbre = (pnj: CombatParticipantRow, cible: CombatParticipantRow | undefined, sansBonus: boolean) => {
+    const m = pnj.entity_id ? marchesDesArbres.get(pnj.entity_id) : undefined;
+    if (!m || !cible || sansBonus || bonusJoues.has(pnj.id) || !plan || !surLePlanPnj(pnj) || !at[pnj.id] || !at[cible.id]) return;
+    if (contactEntre(pnj, cible) === true) return;
+    const saut = marcheVersLaCible(m, arbresDuPlan(plan.furniture), at[pnj.id]!, at[cible.id]!, freePlaces(plan, at, pnj.id));
+    if (!saut) return;
+    depenserActionBonus(pnj, null);
+    at[pnj.id] = saut.point;
+    bouges.add(pnj.id);
+    faits.push(`${pnj.label} entre dans ${saut.depart.landmark} et ressort d'${saut.arrivee.landmark.replace(/^un /, "un autre ")} (${abilityName(m.nom)}, action bonus).`);
+  };
   /** V4-184 : la Disparition du feu follet prend fin (son jet d'attaque, Consumer la vie) : il reparaît. */
   const finirLaDisparition = (pnj: CombatParticipantRow) => {
     retirerMarque(pnj, MARQUE_DE_DISPARITION);
@@ -3199,6 +3249,8 @@ export async function jouerTourDesPnj(
   // V4-184 : le Nuage d'encre, à la fin du tour du personnage (sa réaction) : sous l'eau, la pieuvre blessée (ou que le
   // personnage serre de près) lâche un Cube d'encre à Visibilité nulle là où elle est, puis nage au plus loin de lui.
   if (!params.reprise && !avantLePjSeulement && encres.size > 0) await nuagesDEncre();
+  // V4-184 : le Cri du criard, quand le personnage s'est approché pendant son tour (sa réaction).
+  if (!params.reprise && !avantLePjSeulement && crisDeCriard.size > 0) await crisDesCriards();
 
   /** V4-115 : la créature dont le tour vient de finir ; après la reprise d'un tour en pause, aucune (le tour d'avant est déjà passé). */
   let finissant: string | null = enAttente || avantLePjSeulement ? null : pj.id;
@@ -3752,6 +3804,8 @@ export async function jouerTourDesPnj(
     sauterDansLEther(pnj, "debut", sansBonus);
     // V4-184 : le personnage déjà tombé à son contact : le feu follet consume sa vie (action bonus).
     if (!sansBonus) await consumerLaVie(pnj);
+    // V4-184 : la dryade passe d'un arbre à l'autre pour approcher le personnage (Marche des arbres, action bonus).
+    marcherDArbreEnArbre(pnj, campDe(pj) !== campDe(pnj) && auCombat(pj) ? pj : undefined, sansBonus);
     if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });

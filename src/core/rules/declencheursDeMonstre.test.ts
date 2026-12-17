@@ -9,6 +9,13 @@ import {
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
   amulettesPortees,
+  arbresDuPlan,
+  criDe,
+  hurleEncore,
+  marcheDesArbresDe,
+  marcheVersLaCible,
+  marqueDeCri,
+  marquesDeCri,
   consumerLaVieDe,
   disparitionDe,
   fouleeEthereeDe,
@@ -662,5 +669,37 @@ describe("V4-184 — le feu follet et l'horriflamme", () => {
   });
   it("le relevé les compte jouées", () => {
     expect([CONSUMER, DISPARITION, FOULEE].every(actionADeclencheur)).toBe(true);
+  });
+});
+
+describe("V4-184 — le Cri du criard", () => {
+  const CRI = { name: "Shriek", text: "Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies." };
+  it("à 9 m, audible à 90 m ; il hurle une minute (10 rounds)", () => {
+    expect(criDe([CRI])).toEqual({ nom: "Shriek", metres: 9, portee: 90 });
+    expect(actionADeclencheur(CRI)).toBe(true);
+    expect(hurleEncore([marqueDeCri(3)], 12)).toBe(true);
+    expect(hurleEncore([marqueDeCri(3)], 13)).toBe(false);
+    expect(marquesDeCri(["prone", marqueDeCri(3)])).toEqual(["hurle:3"]);
+  });
+});
+
+describe("V4-184 — la Marche des arbres de la dryade", () => {
+  const MARCHE = { name: "Tree Stride", text: "If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within 60 feet of the previous tree." };
+  const arbre = (id: string, x: number, y: number) => ({ id, landmark: "un arbre", x, y, w: 1, d: 1 });
+  const profil = marcheDesArbresDe([MARCHE])!;
+  it("à 1,5 m d'un arbre, vers un autre à 18 m au plus", () => {
+    expect(profil).toEqual({ nom: "Tree Stride", contact: 1.5, entreArbres: 18 });
+    expect(actionADeclencheur(MARCHE)).toBe(true);
+    expect(arbresDuPlan([arbre("a", 0, 0), { id: "t", landmark: "une table", x: 3, y: 3, w: 1, d: 1 }, { ...arbre("b", 5, 5), broken: true }])).toEqual([arbre("a", 0, 0)]);
+  });
+  it("elle saute à l'arbre le plus proche de sa cible, à une place libre au contact", () => {
+    const arbres = [arbre("a", 0, 0), arbre("b", 10, 0), arbre("c", 30, 0)];
+    const places = [{ x: 9, y: 0.5 }, { x: 11.5, y: 0.5 }, { x: 31.5, y: 0.5 }, { x: 5, y: 5 }];
+    expect(marcheVersLaCible(profil, arbres, { x: 1.5, y: 0.5 }, { x: 14, y: 0.5 }, places)).toEqual({ point: { x: 11.5, y: 0.5 }, depart: arbres[0], arrivee: arbres[1] });
+  });
+  it("loin de tout arbre, ou déjà au plus près : rien", () => {
+    const arbres = [arbre("a", 0, 0), arbre("b", 10, 0)];
+    expect(marcheVersLaCible(profil, arbres, { x: 5, y: 5 }, { x: 14, y: 0.5 }, [{ x: 11.5, y: 0.5 }])).toBeNull();
+    expect(marcheVersLaCible(profil, arbres, { x: 1.5, y: 0.5 }, { x: 2, y: 0.5 }, [{ x: 11.5, y: 0.5 }])).toBeNull();
   });
 });

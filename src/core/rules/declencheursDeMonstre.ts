@@ -1178,6 +1178,110 @@ export function fouleeEthereeDe(actions: readonly ActionDeFiche[]): { nom: strin
 }
 
 // ---------------------------------------------------------------------------
+// Le Cri du criard et la Marche des arbres de la dryade (V4-184)
+// ---------------------------------------------------------------------------
+
+/** V4-184 — le Cri (criard, réaction) : quand une créature s'approche à 9 m, il hurle, audible à 90 m, une minute. */
+export interface ProfilDeCri {
+  nom: string;
+  /** La distance qui le déclenche, en mètres. */
+  metres: number;
+  /** Jusqu'où il s'entend, en mètres. */
+  portee: number;
+}
+
+/** « Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies. » */
+export function criDe(reactions: readonly ActionDeFiche[]): ProfilDeCri | null {
+  for (const r of reactions) {
+    const m = /moves within (\d+) feet of the [\w' -]+?\.\s*Response:\s*The [\w' -]+? emits a shriek audible within (\d+) feet/i.exec(r.text.replace(/\s+/g, " "));
+    if (m) return { nom: r.name.trim(), metres: pieds(Number(m[1])), portee: pieds(Number(m[2])) };
+  }
+  return null;
+}
+
+/** Une minute : 10 rounds. La marque du cri, datée du round où il a commencé. */
+const PREFIXE_CRI_DU_CRIARD = "hurle:";
+export function marqueDeCri(round: number): string {
+  return `${PREFIXE_CRI_DU_CRIARD}${round}`;
+}
+/** Hurle-t-il encore à ce round (moins d'une minute depuis son cri) ? */
+export function hurleEncore(conditions: readonly unknown[], round: number): boolean {
+  return conditions.some((c) => typeof c === "string" && c.startsWith(PREFIXE_CRI_DU_CRIARD) && round - Number(c.slice(PREFIXE_CRI_DU_CRIARD.length)) < 10);
+}
+/** Ses marques de cri d'avant (à retirer quand il hurle de nouveau). */
+export function marquesDeCri(conditions: readonly unknown[]): string[] {
+  return conditions.filter((c): c is string => typeof c === "string" && c.startsWith(PREFIXE_CRI_DU_CRIARD));
+}
+
+/** V4-184 — la Marche des arbres (dryade, action bonus) : d'un grand arbre à un autre, à 18 m au plus. */
+export interface ProfilDeMarcheDesArbres {
+  nom: string;
+  /** À combien d'un arbre il faut se tenir, et à combien du second on arrive (« within 5 feet »). */
+  contact: number;
+  /** La distance entre les deux arbres (« within 60 feet of the previous tree »). */
+  entreArbres: number;
+}
+
+/** « If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within 60 feet of the previous tree. » */
+export function marcheDesArbresDe(actions: readonly ActionDeFiche[]): ProfilDeMarcheDesArbres | null {
+  for (const a of actions) {
+    const m = /If within (\d+) feet of a \w+ or bigger tree, the [\w' -]+? teleports to an unoccupied space within \d+ feet of a second \w+ or bigger tree that is within (\d+) feet/i.exec(a.text.replace(/\s+/g, " "));
+    if (m) return { nom: a.name, contact: pieds(Number(m[1])), entreArbres: pieds(Number(m[2])) };
+  }
+  return null;
+}
+
+/** Un meuble du plan, son coin nord-ouest et sa taille (mètres). */
+interface Rect {
+  id: string;
+  landmark: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  broken?: boolean;
+}
+const distanceAuRect = (p: { x: number; y: number }, r: Rect) => {
+  const dx = Math.max(r.x - p.x, 0, p.x - (r.x + r.w));
+  const dy = Math.max(r.y - p.y, 0, p.y - (r.y + r.d));
+  return Math.hypot(dx, dy);
+};
+const centre = (r: Rect) => ({ x: r.x + r.w / 2, y: r.y + r.d / 2 });
+/** Les arbres du plan (« un arbre ») ; choix d'auteur : tout arbre posé compte pour un grand arbre. */
+export function arbresDuPlan<T extends Rect>(meubles: readonly T[]): T[] {
+  return meubles.filter((f) => !f.broken && /\b(arbres?|tree)\b/i.test(f.landmark));
+}
+
+/**
+ * La place d'arrivée de la Marche des arbres, pour s'approcher de sa cible : depuis un arbre à son contact, une place
+ * libre au contact d'un autre arbre à portée, la plus proche de la cible. `null` : pas d'arbre au départ, ou aucune
+ * place qui la rapproche d'au moins 1,5 m.
+ */
+export function marcheVersLaCible<T extends Rect>(
+  p: ProfilDeMarcheDesArbres,
+  arbres: readonly T[],
+  ici: { x: number; y: number },
+  cible: { x: number; y: number },
+  placesLibres: readonly { x: number; y: number }[],
+): { point: { x: number; y: number }; depart: T; arrivee: T } | null {
+  const proche = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
+  const departs = arbres.filter((a) => distanceAuRect(ici, a) <= p.contact + 0.01);
+  let mieux: { point: { x: number; y: number }; depart: T; arrivee: T; d: number } | null = null;
+  for (const depart of departs) {
+    for (const arrivee of arbres) {
+      if (arrivee.id === depart.id || proche(centre(depart), centre(arrivee)) > p.entreArbres + 0.01) continue;
+      for (const point of placesLibres) {
+        if (distanceAuRect(point, arrivee) > p.contact + 0.01) continue;
+        const d = proche(point, cible);
+        if (!mieux || d < mieux.d) mieux = { point, depart, arrivee, d };
+      }
+    }
+  }
+  if (!mieux || mieux.d > proche(ici, cible) - 1.5) return null;
+  return { point: mieux.point, depart: mieux.depart, arrivee: mieux.arrivee };
+}
+
+// ---------------------------------------------------------------------------
 // Le relevé de couverture
 // ---------------------------------------------------------------------------
 
@@ -1205,6 +1309,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     consumerLaVieDe([a]) !== null ||
     disparitionDe([a]) !== null ||
     fouleeEthereeDe([a]) !== null ||
+    criDe([a]) !== null ||
+    marcheDesArbresDe([a]) !== null ||
     // V4-176 : l'état à sauvegarde refaite d'une capacité bornée (Effroi 1/jour, Visage troublant Recharge 6), que le tour solo choisit.
     (abilityName(a.name) !== a.name.trim() && npcSaveActionFromText(a, { repetee: true })?.repetee === true)
   );

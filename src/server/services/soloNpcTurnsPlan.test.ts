@@ -300,3 +300,28 @@ describe("V4-65 — le PNJ qui quitte l'allonge du personnage en se déplaçant 
     expect(faits.join(" ")).toContain("attaque Ysolde avec Arc court");
   });
 });
+
+describe("V4-184 — la Marche des arbres de la dryade (action bonus)", () => {
+  const arbre = (id: string, x: number) => ({ id, landmark: "un arbre", x, y: 8, w: 1, d: 1, blocksSight: true, cover: "three_quarters" as const, glyph });
+  const dryade = [
+    { name: "Vine Lash", text: "Melee Attack Roll: +6, reach 10 ft. Hit: 5 (1d4 + 3) Slashing damage." },
+    { name: "Tree Stride", text: "If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within 60 feet of the previous tree.", play: { cost: "bonus" } },
+  ] as unknown as { name: string; text: string }[];
+
+  it("au pied d'un arbre, loin du personnage : elle ressort d'un autre arbre près de lui", async () => {
+    plan = { ...cour, furniture: [arbre("un-arbre-1", 27), arbre("un-arbre-2", 11)] };
+    lignes = [pj(5, 8.5), pnj("dryade", 28.5, 8.5)];
+    actions = { dryade };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("dryade entre dans un arbre et ressort d'un autre arbre (Tree Stride, action bonus).");
+    const place = positionsEcrites.find((p) => p.id === "p-dryade")?.position as { x: number } | undefined;
+    expect(place?.x).toBeLessThan(13);
+  });
+  it("sans arbre à son contact : elle marche", async () => {
+    plan = { ...cour, furniture: [arbre("un-arbre-2", 11)] };
+    lignes = [pj(5, 8.5), pnj("dryade", 28.5, 8.5)];
+    actions = { dryade };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Tree Stride");
+  });
+});

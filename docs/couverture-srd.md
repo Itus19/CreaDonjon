@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 10 | 2 | 0 | 12 | 83 % |
 | Espèces | 4 | 23 | 6 | 33 | 12 % |
-| Monstres | 117 | 217 | 0 | 334 | 35 % |
+| Monstres | 118 | 216 | 0 | 334 | 35 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 628 | 268 | 594 | 1490 | 42 % |
+| **Ensemble** | 629 | 267 | 594 | 1490 | 42 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 36 |
+| `monster_action` (Action de monstre) | 34 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 21 |
 
@@ -63,7 +63,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 36
+### `monster_action` (Action de monstre) — 34
 
 - Aboleth (`aboleth`) : Dominate Mind
 - Sphinx valeureux (`androsphinx`) : Roar (3/Day)
@@ -72,7 +72,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Chtuul (`chuul`) : Paralyzing Tentacles
 - Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
 - Esprit draconique (`draconic-spirit`) : Multiattack
-- Dryade (`dryad`) : Tree Stride
 - Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
 - Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
 - Harpie (`harpy`) : Luring Song
@@ -88,7 +87,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
 - Quasit (`quasit`) : Shape-Shift
 - Oxydeur (`rust-monster`) : Destroy Metal
-- Criard (`shrieker`) : Shriek
 - Sphinx merveilleux (`sphinx-of-wonder`) : Burst of Ingenuity (2/Day)
 - Esprit follet (`sprite`) : Heart Sight
 - Succube (`succubus`) : Shape-Shift

@@ -128,3 +128,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Consumer la vie ne vise que le personnage : le moteur ne distingue pas un PNJ mort d'un PNJ tombé.
   - La Disparition n'est pas tenue par une concentration, donc les coups ne la rompent pas.
   - L'horriflamme part seule, sans les trois créatures consentantes (son cavalier), et ne revient pas.
+
+**Ce qui a été fait, suite (17 décembre 2026, 22e tour de la PR 381).**
+- **Cri du criard** (`criDe`, marque `hurle:<round>`) : au début du passage des PNJ, si le personnage s'est approché à 9 m (sur le plan ; sans plan, s'il n'est pas « loin »), le criard hurle avec sa réaction. Le cri s'entend à 90 m pendant une minute (10 rounds) ; le criard ne recommence qu'une fois la minute passée.
+- **Marche des arbres de la dryade** (`marcheDesArbresDe`, `arbresDuPlan`, `marcheVersLaCible`) : en solo sur le plan, au début de son tour, la dryade passe d'un arbre à un autre en action bonus quand elle est au contact d'un arbre et pas au contact du personnage. Elle ressort à la place libre la plus proche de lui. C'est un téléport : pas d'attaque d'opportunité, pas de zone traversée. Choix d'auteur : tout arbre posé (« un arbre ») compte pour un grand arbre.
+- **Limites** :
+  - Le cri ne fait venir personne ; seul le récit l'entend. Le criard ne réagit pas à une source de lumière vive, seulement au personnage.
+  - Sans plan, la dryade ne marche pas d'arbre en arbre.

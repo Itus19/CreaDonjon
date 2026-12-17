@@ -297,6 +297,12 @@ FICHES.horriflamme = {
   ],
   reactions: [], legendary_actions: [],
 };
+FICHES.criard = {
+  __v: 1, size: "Medium", creature_type: "Plant", ac: { value: 5 }, hp: { value: 13 }, speed: "1,5 m",
+  abilities: { str: 1, dex: 1, con: 10, int: 1, wis: 3, cha: 1 }, traits: [], actions: [],
+  reactions: [{ name: "Shriek", text: "Trigger: A creature or a source of Bright Light moves within 30 feet of the shrieker. Response: The shrieker emits a shriek audible within 300 feet of itself for 1 minute or until the shrieker dies." }],
+  legendary_actions: [],
+};
 /** V4-184 : les Antennes sur le sac du personnage (le sac lui-même est testé à part). */
 const antennesJouees: { dd: number; saveMod: number; nom: string }[] = [];
 vi.mock("@/src/server/services/rouilleSolo", () => ({
@@ -819,5 +825,20 @@ describe("V4-184 — la Foulée éthérée de l'horriflamme", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).toContain("et s'efface dans le plan éthéré (Ethereal Stride) : il quitte le combat.");
     expect(faits).not.toContain("peut le frapper au passage");
+  });
+});
+
+describe("V4-184 — le Cri du criard (réaction)", () => {
+  const criard = (conditions: string[] = []): Ligne => ({ id: "p-criard", entity_id: "criard", label: "le criard", is_ally: false, initiative: 10, display_order: 1, hp_current: 13, hp_max: 13, ac: 5, conditions, pos_x: null, pos_y: null });
+  it("le personnage s'est approché : il hurle, une minute, sa réaction dépensée", async () => {
+    lignes = [pj(), criard()];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le criard pousse un cri strident (Shriek, réaction) : on l'entend à 90 m à la ronde, pendant une minute.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-criard", key: "hurle:1" });
+  });
+  it("il hurle encore : il ne recommence pas", async () => {
+    lignes = [pj(), criard(["hurle:1"])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("cri strident");
   });
 });
