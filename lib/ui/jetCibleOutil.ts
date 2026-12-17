@@ -55,6 +55,38 @@ export interface TextesJetCible {
   blessure: (etat: WoundState) => string;
   /** V4-179 : la ligne sous un pan de mur visé (« CA 12 · PV 6/30 ») ; absente, ce texte-là. */
   pan?: (pan: PanDeMurTouche) => string;
+  /** V4-175 (esquisse A) : les pastilles du délai d'un sort qui relève ; absentes, aucune pastille. */
+  delai?: TextesDuDelai;
+}
+
+/** V4-175 (esquisse A) — les mots de la pastille du délai, déjà traduits. */
+export interface TextesDuDelai {
+  dansLeDelai: string;
+  depasse: string;
+  inconnu: string;
+  enVie: string;
+  /** « encore 7 rounds », « encore 9 jours ». */
+  encore: (n: number, unite: "round" | "minute" | "heure" | "jour") => string;
+}
+
+/**
+ * V4-175 (esquisse A) — la pastille d'une cible pour un sort qui relève, d'après sa mort (`minutes` depuis, `null` :
+ * moment inconnu ; absente : en vie) et le délai du sort. Un aperçu : le serveur tranche au lancer (règle 8).
+ */
+export function pastilleDuDelai(mort: { minutes: number | null } | undefined, delaiMinutes: number, textes: TextesDuDelai): { pastille: NonNullable<CibleDeJet["pastille"]>; reste: string | null } {
+  if (!mort) return { pastille: { texte: textes.enVie, ton: "neutre" }, reste: null };
+  if (mort.minutes === null) return { pastille: { texte: textes.inconnu, ton: "neutre" }, reste: null };
+  if (mort.minutes > delaiMinutes) return { pastille: { texte: textes.depasse, ton: "ko" }, reste: null };
+  const reste = delaiMinutes - mort.minutes;
+  const encore =
+    reste < 1 || delaiMinutes <= 1
+      ? textes.encore(Math.max(0, Math.round(reste * 10)), "round")
+      : reste < 60
+        ? textes.encore(Math.floor(reste), "minute")
+        : reste < 1440
+          ? textes.encore(Math.floor(reste / 60), "heure")
+          : textes.encore(Math.floor(reste / 1440), "jour");
+  return { pastille: { texte: textes.dansLeDelai, ton: "ok" }, reste: encore };
 }
 
 export interface ParametresJetCible {
@@ -120,6 +152,8 @@ export interface ParametresJetCible {
   ciblesMax?: number;
   /** V4-175 (esquisse 2A) : Dissipation de la magie, son test d'incantation saisi au vrai dé (facultatif). */
   testDIncantation?: boolean;
+  /** V4-175 (esquisse A) : un sort qui relève, son délai en minutes de jeu ; chaque cible porte alors sa pastille. */
+  delaiMinutes?: number;
   /**
    * V4-175 (limite comblée) : un sort de détection (Détection du mal et du bien, du poison et de la maladie) part de
    * la personne qui le lance : la cible est elle-même, posée d'office, et « Lancer » n'attend aucun choix.
@@ -291,7 +325,18 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
   // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
   const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
   const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : [])];
-  const toutesLesCibles = p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes);
+  const ciblesBrutes = p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes);
+  // V4-175 (esquisse A) : un sort qui relève, chaque cible porte sa pastille du délai (« encore 7 rounds » sous le nom).
+  const delai = p.delaiMinutes;
+  const textesDelai = textes.delai;
+  const toutesLesCibles =
+    delai !== undefined && textesDelai
+      ? ciblesBrutes.map((c) => {
+          const mort = p.joueur ? p.joueur.find((x) => x.id === c.id)?.mort : participants.find((x) => x.id === c.id)?.mort;
+          const { pastille, reste } = pastilleDuDelai(mort, delai, textesDelai);
+          return { ...c, pastille, ...(reste ? { info: [c.info, reste].filter((x) => x).join(" · ") } : {}) };
+        })
+      : ciblesBrutes;
   // V4-175 : un sort de détection vise la personne qui le lance, sans choix.
   const soi = p.soiSeul ? (p.joueur ? (p.acteur.kind === "character" ? (() => { const e = p.acteur.entityId; return p.joueur.find((x) => x.entityId === e)?.id ?? null; })() : null) : ligneDeLActeur(p)) : null;
 

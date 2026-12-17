@@ -2434,6 +2434,11 @@
     }
   },
   "initiative": {
+    "delaiDansLeDelai": "dans le délai",
+    "delaiDepasse": "délai dépassé",
+    "delaiInconnu": "moment inconnu",
+    "delaiEnVie": "en vie",
+    "delaiEncore": "encore {n} {unite, select, round {{n, plural, one {round} other {rounds}}} minute {{n, plural, one {minute} other {minutes}}} heure {{n, plural, one {heure} other {heures}}} other {{n, plural, one {jour} other {jours}}}}",
     "groupeArmes": "Armes",
     "sousForme": "Sous forme de {nom}",
     "redevenir": "Redevenir soi-même",

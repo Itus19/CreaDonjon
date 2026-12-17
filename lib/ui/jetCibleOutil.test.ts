@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
-import { PREFIXE_TECHNIQUE, preReglageCible, techniquesPourLaFrappe, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
+import { PREFIXE_TECHNIQUE, pastilleDuDelai, preReglageCible, techniquesPourLaFrappe, type ParametresJetCible, type TextesJetCible } from "@/lib/ui/jetCibleOutil";
 
 const textes: TextesJetCible = {
   libelle: (cle, cible) => `${cle} — ${cible}`,
@@ -422,5 +422,35 @@ describe("preReglageCible · Déceler vise qui lance (V4-175)", () => {
   });
   it("sans soiSeul, rien n'est imposé", () => {
     expect(preReglageCible(parametres({})).cibleImposee).toBeUndefined();
+  });
+});
+
+describe("V4-175 (esquisse A) — la pastille du délai d'un sort qui relève", () => {
+  const delai = { dansLeDelai: "dans le délai", depasse: "délai dépassé", inconnu: "moment inconnu", enVie: "en vie", encore: (n: number, u: string) => `encore ${n} ${u}` };
+  it("Retour à la vie (1 minute) : mort il y a 3 rounds, encore 7 rounds", () => {
+    expect(pastilleDuDelai({ minutes: 0.3 }, 1, delai)).toEqual({ pastille: { texte: "dans le délai", ton: "ok" }, reste: "encore 7 round" });
+  });
+  it("dépassé, inconnu, en vie", () => {
+    expect(pastilleDuDelai({ minutes: 1.1 }, 1, delai).pastille).toEqual({ texte: "délai dépassé", ton: "ko" });
+    expect(pastilleDuDelai({ minutes: null }, 1, delai).pastille).toEqual({ texte: "moment inconnu", ton: "neutre" });
+    expect(pastilleDuDelai(undefined, 1, delai).pastille.texte).toBe("en vie");
+  });
+  it("Rappel à la vie (10 jours) : mort la veille, encore 9 jours", () => {
+    expect(pastilleDuDelai({ minutes: 1440 }, 14400, delai).reste).toBe("encore 9 jour");
+  });
+  it("la joueuse : la pastille vient de sa vue du combat, le reste s'ajoute sous le nom", () => {
+    const vue = [
+      { id: "aldric", label: "Aldric", side: "ally", wound: null, hp: { current: 0, max: 20, temp: 0 }, mort: { minutes: 0.2 } },
+      { id: "leonie", label: "Léonie", side: "ally", wound: null, hp: { current: 15, max: 20, temp: 0 } },
+    ] as unknown as PlayerCombatParticipant[];
+    const pre = preReglageCible(parametres({ kind: "spell_effect", action: { kind: "spell", spellKey: "revivify", slotLevel: 3 }, acteur: { kind: "character", entityId: "e" }, participants: [], joueur: vue, touche: false, formule: null, delaiMinutes: 1, textes: { ...textes, delai } }));
+    expect(pre.cibles?.[0]?.pastille?.ton).toBe("ok");
+    expect(pre.cibles?.[0]?.info).toContain("encore 8 round");
+    expect(pre.cibles?.[1]?.pastille?.texte).toBe("en vie");
+  });
+  it("le MJ : la mort lue sur la ligne du détail du combat", () => {
+    const morts = [{ ...participant("worg", "Worg", false), hp_current: 0, mort: { minutes: 2 } }, participant("leonie", "Léonie", true)];
+    const pre = preReglageCible(parametres({ kind: "spell_effect", action: { kind: "spell", spellKey: "revivify", slotLevel: 3 }, participants: morts, touche: false, formule: null, delaiMinutes: 1, textes: { ...textes, delai } }));
+    expect(pre.cibles?.[0]?.pastille).toEqual({ texte: "délai dépassé", ton: "ko" });
   });
 });

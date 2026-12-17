@@ -159,6 +159,7 @@ function PreparedSpellCard({
     formuleDegats: resolvedDamage,
     genre: classe.genre,
     ...(classe.geste ? { geste: classe.geste } : {}),
+    ...(classe.delaiMinutes !== undefined ? { delaiMinutes: classe.delaiMinutes } : {}),
     modificateurAttaque: spellAttackBonus,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
     zone: zoneDuSort(blocks),

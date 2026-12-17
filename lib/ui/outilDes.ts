@@ -311,6 +311,8 @@ export interface CibleDeJet {
   savoir?: string;
   /** V4-171 (Survivance, esquisse 1A) : ses PV quand l'écran les connaît (jamais ceux d'un adversaire pour une joueuse). */
   pv?: { current: number; max: number };
+  /** V4-175 (esquisse A) : une pastille après le nom (« dans le délai »), déjà traduite ; `ton` en donne la couleur. */
+  pastille?: { texte: string; ton: "ok" | "ko" | "neutre" };
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */

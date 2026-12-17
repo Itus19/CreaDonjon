@@ -59,6 +59,8 @@ import { decideCombatAccess, type CombatAccess } from "@/src/core/permissions/co
 import { cancelPendingSaveRequestsForCombat } from "@/src/server/repos/saveRequests";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
+import { minutesDepuisLaMort, zDateDeMort, type DateDeMort } from "@/src/core/rules/relever";
 import { getOrInitializeRuntimeState, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import type { Locale } from "@/src/i18n/request";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -1170,7 +1172,38 @@ export async function getCombatDetail(supabase: TypedClient, combatId: string): 
     )
     .map((p) => p.id);
   // V4-126 (esquisse A) : au round 1, les seconds tours des Voleurs, lus sur les comptes de tour (aucune lecture de plus).
-  return { combat, participants, porteursDAura, porteursDAuraContreLesEnnemis, secondsTours: secondsToursDuRound(participants, combat.round) };
+  return { combat, participants: await avecLesMorts(supabase, combat, participants), porteursDAura, porteursDAuraContreLesEnnemis, secondsTours: secondsToursDuRound(participants, combat.round) };
+}
+
+/**
+ * V4-175 (esquisse A) — « dans le délai » : chaque ligne morte reçoit depuis combien de minutes de jeu elle l'est
+ * (`minutesDepuisLaMort`). Une fiche est morte à trois échecs (son état de jeu, lu seulement pour les fiches à 0 PV),
+ * une créature sans fiche à 0 PV (`zero_hp_at`). Coût : rien sans ligne à 0 PV ; sinon une lecture des états de jeu
+ * (s'il y a des fiches à 0 PV) et l'heure de la scène.
+ */
+async function avecLesMorts(supabase: TypedClient, combat: CombatRow, participants: CombatParticipantRow[]): Promise<CombatParticipantRow[]> {
+  const aZero = participants.filter((p) => p.hp_current === 0);
+  if (aZero.length === 0) return participants;
+  const fiches = aZero.flatMap((p) => (p.entity_id ? [p.entity_id] : []));
+  const [etats, scene] = await Promise.all([listRuntimeStatesForCampaign(supabase, { campaignId: combat.campaign_id, entityIds: fiches }), getSceneState(supabase, combat.campaign_id)]);
+  const maintenant = { combat: combat.status === "running" ? { id: combat.id, round: combat.round } : null, time: scene?.time ?? null };
+  const dateDe = (p: CombatParticipantRow): DateDeMort | null => {
+    if (p.entity_id) {
+      // Lu champ par champ : un état de jeu ancien ou partiel ne doit pas cacher une mort.
+      const etat = etats.find((e) => e.entity_id === p.entity_id)?.state as { death_saves?: { fail?: unknown }; died_at?: unknown } | undefined;
+      const echecs = typeof etat?.death_saves?.fail === "number" ? etat.death_saves.fail : 0;
+      if (echecs < 3) return null;
+      const date = zDateDeMort.safeParse(etat?.died_at ?? {});
+      return date.success ? date.data : {};
+    }
+    const lu = zDateDeMort.safeParse(p.zero_hp_at ?? {});
+    return lu.success ? lu.data : {};
+  };
+  return participants.map((p) => {
+    if (p.hp_current !== 0) return p;
+    const date = dateDe(p);
+    return date ? { ...p, mort: { minutes: minutesDepuisLaMort(date, maintenant) } } : p;
+  });
 }
 
 export { getActiveCombatForCampaign, getCombatById, listCombatParticipants, listCombatsForCampaign };

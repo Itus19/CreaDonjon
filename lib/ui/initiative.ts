@@ -5,7 +5,8 @@ import { readUnversionedSpellBlock } from "@/src/core/rules/spellForm";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks";
-import { spellGenre } from "@/src/core/rules/spellCast";
+import { spellGenre, spellSummary } from "@/src/core/rules/spellCast";
+import { delaiEnMinutes } from "@/src/core/rules/relever";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import type { SortieJet } from "@/lib/ui/outilDes";
@@ -261,7 +262,7 @@ export type GenreSort = "spell_attack" | "spell_save" | "heal" | "spell_effect";
 /** V4-175 (esquisse A) : ce que dit le bouton d'un sort sans jet du lanceur. */
 export type GesteDuSort = "prononcer" | "relever" | "dissiper" | "deceler";
 
-export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre: GenreSort | null; niveau: number; geste?: GesteDuSort } {
+export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre: GenreSort | null; niveau: number; geste?: GesteDuSort; /** V4-175 (esquisse A) : le délai d'un sort qui relève, en minutes de jeu. */ delaiMinutes?: number } {
   const casting = blocs?.find((b) => b.blockType === "spell_casting")?.data;
   const niveauLu = casting !== null && typeof casting === "object" ? (casting as { level?: unknown }).level : undefined;
   const niveau = typeof niveauLu === "number" && Number.isInteger(niveauLu) && niveauLu >= 0 ? niveauLu : 0;
@@ -275,7 +276,10 @@ export function classerSort(blocs: readonly BlocDeRegle[] | undefined): { genre:
   // V4-151 : un mot de pouvoir (selon les PV de la cible) se prononce, sans jet du lanceur.
   if (genre === "threshold") return { genre: "spell_effect", niveau, geste: "prononcer" };
   // V4-175 (esquisse A) : relever un mort, dissiper un effet, déceler ; le serveur tranche (date de la mort, niveau du sort).
-  if (genre === "raise") return { genre: "spell_effect", niveau, geste: "relever" };
+  if (genre === "raise") {
+    const noeud = effets.success ? spellSummary(effets.data).raise : null;
+    return { genre: "spell_effect", niveau, geste: "relever", ...(noeud ? { delaiMinutes: delaiEnMinutes(noeud.within) } : {}) };
+  }
   if (genre === "end_effect") return { genre: "spell_effect", niveau, geste: "dissiper" };
   if (genre === "detect") return { genre: "spell_effect", niveau, geste: "deceler" };
   return { genre: null, niveau };

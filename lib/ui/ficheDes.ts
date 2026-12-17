@@ -65,6 +65,8 @@ export interface SortFiche {
   genre: GenreSort | null;
   /** V4-175 : le geste d'un sort sans attaque ni sauvegarde (relever, dissiper, déceler) ; absent, prononcer. */
   geste?: GesteDuSort;
+  /** V4-175 (esquisse A) : le délai d'un sort qui relève, en minutes ; la liste des cibles montre la pastille. */
+  delaiMinutes?: number;
   /** Bonus du d20 d'attaque de sort affiché dans la grille. */
   modificateurAttaque: number;
   /** V3.1-205 : l'école (`spell_casting.school`), pour proposer ce qu'un sort lancé déclenche ; `null` si inconnue. */

@@ -110,6 +110,8 @@ interface OuvrirJet {
   testDIncantation?: boolean;
   /** V4-175 : un sort de détection vise qui le lance, sans choix de cible. */
   soiSeul?: boolean;
+  /** V4-175 (esquisse A) : un sort qui relève, son délai en minutes ; chaque cible porte sa pastille. */
+  delaiMinutes?: number;
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -158,6 +160,7 @@ function useOuvrirJet(params: {
         ...(jet.ciblesMax ? { ciblesMax: jet.ciblesMax } : {}),
         ...(jet.testDIncantation ? { testDIncantation: true } : {}),
         ...(jet.soiSeul ? { soiSeul: true } : {}),
+        ...(jet.delaiMinutes !== undefined ? { delaiMinutes: jet.delaiMinutes } : {}),
       })
     );
   };
@@ -504,7 +507,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
       {groupes && sortsPrepares.length > 0 && <TitreGroupe>{t("groupeSorts")}</TitreGroupe>}
       {sortsPrepares.map((s) => {
         const nom = nomDe(s.ref);
-        const { genre, niveau, geste } = classerSort(blocsDeRegle[s.cle]);
+        const { genre, niveau, geste, delaiMinutes } = classerSort(blocsDeRegle[s.cle]);
         const gratuit = gratuits.get(s.cle);
         // Le bouton ordinaire dépense l'emplacement ; « Sans emplacement » ne part que s'il reste un lancer gratuit.
         const action = { kind: "spell" as const, spellKey: s.cle, slotLevel: niveau, ...(gratuit ? { freeCast: "never" as const } : {}) };
@@ -559,7 +562,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
                 type="button"
                 disabled={!contexte.enCours}
                 title={indice}
-                onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}), ...(geste === "deceler" ? { soiSeul: true } : {}) })}
+                onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t(geste ?? "prononcer")}`, kind: "spell_effect", action, formule: null, touche: false, ciblesMax, ...(geste === "dissiper" ? { testDIncantation: true } : {}), ...(geste === "deceler" ? { soiSeul: true } : {}), ...(delaiMinutes !== undefined ? { delaiMinutes } : {}) })}
                 className={BOUTON_JET}
               >
                 {t(geste ?? "prononcer")} ▸
