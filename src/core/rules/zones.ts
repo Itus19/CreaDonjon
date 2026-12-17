@@ -1489,6 +1489,29 @@ export function ventsContraires(zones: readonly ZonePosee[], de: Point, vers: Po
   });
 }
 
+/**
+ * V4-186 — les zones qui comptent pour le coût du pas d'une créature : celles qui la touchent (terrain
+ * difficile : le clerc ne se ralentit pas dans ses Esprits gardiens), et tout mur qu'on traverse lentement
+ * (Mur d'épines) : c'est un obstacle de matière, il ralentit tout le monde, son lanceur compris.
+ */
+export function zonesDuPas(zones: readonly ZonePosee[], creature: CreatureEnZone, campDe: (id: string) => string | null): ZonePosee[] {
+  return zones.filter((z) => (z.zone.wall?.movement_cost ?? 0) > 1 || toucheParLaZone(z, creature, campDe));
+}
+
+/**
+ * V4-186 — le facteur de terrain des zones en un point : 2 en terrain difficile, le coût du mur qu'on
+ * traverse (Mur d'épines : 4 mètres par mètre), le plus fort des deux ; 1 ailleurs. Les mêmes règles que `coutDuPas`.
+ */
+export function facteurDesZonesEn(zones: readonly ZonePosee[], pt: Point): number {
+  let f = 1;
+  for (const z of zones) {
+    if (!z.zone.scene?.difficult_terrain && (z.zone.wall?.movement_cost ?? 0) <= 1) continue;
+    if (!dansLaZone(z, pt)) continue;
+    f = Math.max(f, z.zone.scene?.difficult_terrain ? 2 : 1, z.zone.wall?.movement_cost ?? 1);
+  }
+  return f;
+}
+
 export function coutDuPas(
   zones: readonly ZonePosee[],
   avant: Point,

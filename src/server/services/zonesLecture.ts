@@ -7,7 +7,7 @@ import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
-import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -247,7 +247,8 @@ export function coutDuPasPour(
   terrainPeint?: (p: Point) => boolean,
 ): number {
   const creature = { id: porteurDeLaLigne(ligne, pcEntityIds), team: campDeLaLigne(ligne, pcEntityIds) };
-  return coutDuPas(scene.zones.filter((z) => toucheParLaZone(z, creature, scene.campDe)), avant, apres, terrainPeint);
+  // V4-186 : un mur qu'on traverse lentement (Mur d'épines) ralentit tout le monde, même son lanceur.
+  return coutDuPas(zonesDuPas(scene.zones, creature, scene.campDe), avant, apres, terrainPeint);
 }
 
 

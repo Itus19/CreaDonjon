@@ -9,6 +9,9 @@ import { apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, 
 import { canSee, lightAt, type Perceiver, type PerceptionWorld } from "./perception";
 import { refusComposantes } from "./composantes";
 import { armeMagique } from "./sheet";
+import { terrainPourLePas } from "./deplacement";
+import { stepToward } from "./npcPlanMoves";
+import type { SpacePlan } from "../worldgen/spacePlan";
 import type { TriggerContext } from "./triggers";
 import {
   abriDesMurs,
@@ -38,6 +41,8 @@ import {
   coupsALApparition,
   coupsALEntree,
   coutDuPas,
+  facteurDesZonesEn,
+  zonesDuPas,
   ventsContraires,
   flammesSoufflees,
   coupsDuMoment,
@@ -789,5 +794,33 @@ describe("V4-181 (esquisse A) — la Bourrasque : une ligne dirigée depuis le l
     ]);
     const vent = zones.find((z) => z.zone.aimed)!;
     expect(gazDisperses(zones, vent).map((z) => z.label)).toEqual(["Brume mortelle"]);
+  });
+});
+
+describe("V4-186 — le Mur d'épines dans le pas en solo", () => {
+  const epines = poser(lancer("wall-of-thorns", 6), { x: 10, y: 10 });
+
+  it("le facteur des zones vaut 4 dans la haie, 1 dehors", () => {
+    expect(facteurDesZonesEn([epines], { x: 5, y: 10 })).toBe(4);
+    expect(facteurDesZonesEn([epines], { x: 5, y: 5 })).toBe(1);
+  });
+
+  it("le mur ralentit tout le monde, son lanceur compris ; le terrain difficile d'une zone, seulement ceux qu'elle touche", () => {
+    expect(zonesDuPas([epines], { id: MAGE, team: "allies" }, camp)).toHaveLength(1);
+    const boue = { ...epines, zone: { ...epines.zone, wall: undefined, affects: "enemies" as const } };
+    expect(zonesDuPas([boue], { id: "allie", team: "allies" }, camp)).toHaveLength(0);
+    expect(zonesDuPas([boue], ogre, camp)).toHaveLength(1);
+  });
+
+  it("traverser la haie sur le plan coûte quatre mètres par mètre", () => {
+    const salle: SpacePlan = { width: 12, depth: 20, exits: [], furniture: [], unplaced: [] };
+    const terrain = terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi: "medium", autres: [], lieuDifficile: false, facteurDesZones: (pt) => facteurDesZonesEn([epines], pt) });
+    const pas = stepToward(salle, { pj: { x: 5, y: 7 } }, "pj", { x: 5, y: 13 }, 30, terrain)!;
+    expect(pas.reached).toBe(true);
+    // 6 m de trajet, dont environ 1 à 1,5 m dans la haie : chaque mètre de haie en coûte quatre.
+    expect(pas.metres).toBeGreaterThanOrEqual(5 + 1 * 4);
+    expect(pas.metres).toBeLessThanOrEqual(4.5 + 1.5 * 4);
+    // Avec 9 m, il ne passe pas : il reste dans la haie ou devant.
+    expect(stepToward(salle, { pj: { x: 5, y: 7 } }, "pj", { x: 5, y: 13 }, 9, terrain)!.reached).toBe(false);
   });
 });
