@@ -318,6 +318,15 @@ export const quiveringPalmSchema = z.discriminatedUnion("geste", [
   z.object({ geste: z.literal("laisser"), campaignId: z.string().uuid(), participantId: z.string().uuid() }),
 ]);
 
+/** V4-132 (modèle de V4-94) : enduire une arme tenue d'une dose de poison du sac. */
+export const coatWeaponSchema = z
+  .object({
+    campaignId: z.string().uuid(),
+    doseId: z.string().min(1).max(200),
+    armeId: z.string().min(1).max(200),
+  })
+  .strict();
+
 export const activateFeatureSchema = z.object({
   campaignId: z.string().uuid(),
   ruleKey: z.string().min(1).max(200),

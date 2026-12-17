@@ -2,9 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { abriDesMurs, brechesDuMur, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
+import { abriDesMurs, brechesDuMur, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -134,6 +136,76 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
   if (!effets.some((e) => e.zone?.hits?.some((h) => h.escape))) return [];
   const scene = zonesDesLignes(effets, lignes, pcEntityIds);
   return pour.flatMap((l) => liberationsDeLaLigne(scene, l).map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })));
+}
+
+const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
+
+/** V4-132 — les pièges refermés que cette ligne peut retendre (à portée de main, plus personne dedans), d'après les zones déjà lues. */
+export function retensionsDeLaLigne(scene: Pick<ScèneDesZones, "zones">, lignes: readonly CombatParticipantRow[], ligne: CombatParticipantRow): Retension[] {
+  if (!scene.zones.some((z) => z.zone.sprung)) return [];
+  const autres = lignes.filter((l) => l.id !== ligne.id && !estObjetDeSort(l)).map((l) => ({ pos: posOf(l), conditions: etatsDe(l) }));
+  return retensionsPossibles(scene.zones, { pos: posOf(ligne), conditions: etatsDe(ligne) }, autres);
+}
+
+/** V4-132 — un piège à retendre tel que l'écran le propose : qui, et quel piège. */
+export interface RetensionDuPlan {
+  participantId: string;
+  zoneId: string;
+  label: string;
+}
+
+/** Les retensions des lignes données (le MJ : toutes ; une joueuse : la sienne), sans lecture de plus. */
+export function retensionsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): RetensionDuPlan[] {
+  if (!effets.some((e) => e.zone?.sprung)) return [];
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.filter((l) => !estObjetDeSort(l)).flatMap((l) => retensionsDeLaLigne(scene, lignes, l).map((r) => ({ participantId: l.id, zoneId: r.zoneId, label: r.label })));
+}
+
+const POSES = new Set<string>(OBJETS_POSES);
+/** V4-132 — l'effet d'un objet posé (chausse-trappes, billes, piège à mâchoires). */
+export const estObjetPose = (e: Pick<ActiveDurableEffect, "ruleKey" | "zone">): boolean => e.zone !== undefined && e.ruleKey !== undefined && POSES.has(e.ruleKey);
+
+/** V4-132 — les objets posés que cette ligne peut ramasser (à portée de main, personne de pris dedans), d'après les zones déjà lues. */
+export function ramassagesDeLaLigne(scene: Pick<ScèneDesZones, "zones">, lignes: readonly CombatParticipantRow[], ligne: CombatParticipantRow): Ramassage[] {
+  if (!scene.zones.some((z) => z.ruleKey && POSES.has(z.ruleKey))) return [];
+  const autres = lignes.filter((l) => l.id !== ligne.id && !estObjetDeSort(l)).map((l) => ({ pos: posOf(l), conditions: etatsDe(l) }));
+  return ramassagesPossibles(scene.zones, { pos: posOf(ligne), conditions: etatsDe(ligne) }, autres);
+}
+
+/** V4-132 — un objet à ramasser tel que l'écran le propose : qui, et quel objet. */
+export interface RamassageDuPlan {
+  participantId: string;
+  zoneId: string;
+  label: string;
+}
+
+/** Les ramassages des lignes données (le MJ : toutes ; une joueuse : la sienne), sans lecture de plus. */
+export function ramassagesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): RamassageDuPlan[] {
+  if (!effets.some(estObjetPose)) return [];
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.filter((l) => !estObjetDeSort(l)).flatMap((l) => ramassagesDeLaLigne(scene, lignes, l).map((r) => ({ participantId: l.id, zoneId: r.zoneId, label: r.label })));
+}
+
+/** V4-132 (esquisse A) — « Éteindre les flammes » offert à une ligne en feu (feu grégeois) : qui, et l'effet à retirer. */
+export interface ExtinctionDuPlan {
+  participantId: string;
+  effetId: string;
+  label: string;
+}
+
+/** Les lignes en feu parmi `pour` (le MJ : toutes ; une joueuse : la sienne), d'après les effets déjà lus : aucune lecture de plus. */
+export function extinctionsDesLignes(effets: readonly ActiveDurableEffect[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): ExtinctionDuPlan[] {
+  const enFeu = effets.filter(estEnFeu);
+  if (enFeu.length === 0) return [];
+  return pour.flatMap((l) => {
+    const cle = porteurDeLaLigne(l, pcEntityIds);
+    return enFeu.filter((e) => e.bearer === cle).map((e) => ({ participantId: l.id, effetId: e.instanceId, label: e.label }));
+  });
+}
+
+/** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */
+export function estEnFeu(e: Pick<ActiveDurableEffect, "ruleKey" | "effectId">): boolean {
+  return estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU;
 }
 
 /**
