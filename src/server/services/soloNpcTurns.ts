@@ -79,7 +79,7 @@ import {
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
-import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, type AutreSurLePlan } from "@/src/core/rules/deplacement";
+import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, vaPrudemment, type AutreSurLePlan } from "@/src/core/rules/deplacement";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
 import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -138,6 +138,12 @@ import { botteDeLAttaque, maitriseLesArmes, modDeLAttaquePnj } from "@/src/core/
 import { pousserSurLePlan, sensDe, zoneApresDeplacementForce, type SensDuDeplacement } from "@/src/core/rules/deplacementForce";
 import { armesAvecBottes, type ArmeAvecBotte } from "@/src/server/services/bottesDesPnj";
 import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
+import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
+import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
+import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
+import { lancerPeriodique, periodiquesDuMoment } from "@/src/core/rules/zones";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
@@ -852,9 +858,44 @@ async function jouerTourDesPnjSansSelles(
     const cible = places[cibleId];
     return { point: arret.point, metres: arret.metres, contact: cible !== undefined && distance(arret.point, cible) <= CONTACT_METRES + 1e-9 };
   };
-  const deplacer = (pnj: CombatParticipantRow, point: Point) => {
+  /** V4-132 : les zones posées sur le plan (chausse-trappes, billes, Toile), lues au premier pas, et celles déjà frappées dans ce tour des PNJ. */
+  let zonesDuPlan: { scene: ScèneDesZones; worldId: string } | null | undefined;
+  const frappesDeZone = new Set<string>();
+  /** V4-132 : les mètres que chaque PNJ a parcourus pendant ce tour (pour la traversée prudente, à mi-vitesse). */
+  const parcourus = new Map<string, number>();
+  const deplacer = async (pnj: CombatParticipantRow, point: Point) => {
+    const avant = at[pnj.id];
     at[pnj.id] = point;
     bouges.add(pnj.id);
+    // V4-132 (règles 2014) : tant que ce pas tient dans la moitié de sa Vitesse, il traverse prudemment (rien ne le presse).
+    const longueur = avant ? distance(avant, point) : 0;
+    const dejaParcouru = parcourus.get(pnj.id) ?? 0;
+    parcourus.set(pnj.id, dejaParcouru + longueur);
+    const prudent = avant !== undefined && vaPrudemment(dejaParcouru, longueur, vitesseRalentie(pnj.entity_id ? (vitesses.get(pnj.entity_id) ?? speedInMetres("")) : speedInMetres(""), etatsDe(pnj)));
+    // V4-132 : un PNJ qui entre dans une zone posée en subit le coup PENDANT son pas (dégâts et états tenus en mémoire,
+    // comme les siens) ; retenu (chausse-trappes ratées, piège), il s'arrête là où il est entré.
+    if (avant && plan && pnj.id !== pj.id && pj.entity_id) {
+      if (zonesDuPlan === undefined) {
+        try {
+          const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([pj.entity_id]), callerIsGm: true });
+          const partie = scene.zones.length > 0 ? await getCampaignById(supabase, params.campaignId) : null;
+          zonesDuPlan = partie ? { scene, worldId: partie.world_id } : null;
+        } catch (e) {
+          console.error("Zones du plan illisibles au pas des PNJ : jouées après leur tour", e);
+          zonesDuPlan = null;
+        }
+      }
+      if (zonesDuPlan) {
+        const r = await coupsDuPasEnMemoire(supabase, { campaignId: params.campaignId, worldId: zonesDuPlan.worldId, combat, lignes, pcEntityIds: new Set([pj.entity_id]), scene: zonesDuPlan.scene, mover: pnj, avant, apres: point, callerId: params.callerId, frappes: frappesDeZone, ...(prudent ? { prudent: true } : {}) });
+        faits.push(...r.phrases);
+        if (r.arret) {
+          at[pnj.id] = r.arret;
+          point = r.arret;
+        }
+        for (const d of r.degats) await toucher(pnj, d.amount, [], [d.damage_type]);
+        if (r.conditions.length > 0) await toucher(pnj, 0, r.conditions);
+      }
+    }
     const pjPos = at[pj.id];
     if (pjPos && pnj.entity_id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zoneFromDistance(distance(point, pjPos)) } : p));
   };
@@ -1887,7 +1928,7 @@ async function jouerTourDesPnjSansSelles(
           const ligne = lignes.find((l) => l.entity_id === p.entityId);
           return ligne && at[ligne.id] ? { ...p, zone: zoneFromDistance(distance(at[ligne.id]!, r.point)) } : p;
         });
-      } else deplacer(cible, r.point);
+      } else await deplacer(cible, r.point);
       return recit(r.metres);
     }
     // Sans plan : la zone de celui qui bouge vis-à-vis du personnage (la cible, ou le PNJ quand c'est le personnage qui bouge).
@@ -2190,7 +2231,7 @@ async function jouerTourDesPnjSansSelles(
           if (surLePlanPnj(l)) {
             const portee = bouge.metres ?? (vitesses.get(l.entity_id) ?? speedInMetres("")) * (bouge.speed_fraction ?? 1);
             const m = allerVers(plan!, at, l.id, cible.id, portee);
-            if (m) deplacer(l, m.point);
+            if (m) await deplacer(l, m.point);
           } else {
             present = present.map((p) => (p.entityId === l.entity_id ? { ...p, zone: "engaged" } : p));
             zones.set(l.entity_id, "engaged");
@@ -2391,7 +2432,7 @@ async function jouerTourDesPnjSansSelles(
           present = present.filter((p) => p.entityId !== pnj.entity_id);
           continue;
         }
-        deplacer(pnj, enAttente.vers);
+        await deplacer(pnj, enAttente.vers);
         const visee = lignes.find((l) => l.id === enAttente.cibleId);
         const attaquesRestantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
         if (!visee || attaquesRestantes.length === 0 || !at[visee.id]) {
@@ -2537,6 +2578,18 @@ async function jouerTourDesPnjSansSelles(
         if (lu) faits.push(`${dedans.label}, englouti par ${pnj.label}, subit ${lu}.`);
       }
     }
+    // V4-132 : ses effets de chaque tour (En feu, du feu grégeois) au début de son tour, dés du serveur. Une lecture
+    // des effets du combat par passage des PNJ, partagée avec les marques.
+    if ((pv.get(pnj.id) ?? 0) > 0) {
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+      for (const per of periodiquesDuMoment(effetsDuCombatLus, `participant:${pnj.id}`, "turn_start")) {
+        if (per.effet.kind !== "damage") continue;
+        const n = lancerPeriodique(per.effet, serverRng);
+        if (n <= 0) continue;
+        await toucher(pnj, n, [], per.effet.damage_type ? [per.effet.damage_type] : []);
+        faits.push(`${pnj.label} (${per.label}) subit ${n} dégâts${per.effet.damage_type ? ` ${(DAMAGE_TYPE_LABELS_FR[per.effet.damage_type] ?? per.effet.damage_type).toLowerCase()}` : ""}.`);
+      }
+    }
     // V4-149 (D5) : les zones où il débute son tour (le Nimbe sacré d'un paladin). Une panne n'emporte pas le tour.
     if (auCombat(pnj)) {
       try {
@@ -2547,7 +2600,7 @@ async function jouerTourDesPnjSansSelles(
     }
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     // V4-172 : son Hésitation (Technique de la Paume) aussi.
-    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION) retirerMarque(pnj, key);
+    for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION || key === MARQUE_IMMOBILISE) retirerMarque(pnj, key);
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {
@@ -2613,6 +2666,22 @@ async function jouerTourDesPnjSansSelles(
       faits.push(`${pnj.label} ne peut pas agir (${empeche}).`);
       continue;
     }
+    // V4-132 : en feu, il prend son action pour s'éteindre (il se jette À terre et se roule au sol), comme le dit la règle.
+    const flammes = (pv.get(pnj.id) ?? 0) > 0 ? effetsDuCombatLus?.find((e) => e.bearer === `participant:${pnj.id}` && estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) : undefined;
+    const extinction = flammes ? extinctionDe(flammes.ruleKey ?? "") : null;
+    if (flammes && extinction?.kind === "check") {
+      // V4-132 (SRD 5.1) : la flasque de 2014 s'éteint par un test de Dextérité DD 10 (dés du serveur, règle 8).
+      const t = await testDeCaracteristique(supabase, { campaignId: params.campaignId, ligne: pnj, estPj: false, ability: extinction.ability, dc: extinction.dc, userId: params.callerId, locale: params.locale ?? "fr" });
+      if (t?.reussi) await deleteFeatureEffect(supabase, flammes.instanceId);
+      faits.push(t?.reussi ? `${pnj.label} éteint ses flammes (${t.detail}).` : `${pnj.label} n'arrive pas à éteindre ses flammes${t ? ` (${t.detail})` : ""}.`);
+      continue;
+    }
+    if (flammes) {
+      await deleteFeatureEffect(supabase, flammes.instanceId);
+      if (!clesDEtats(pnj).includes("prone")) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "prone" });
+      faits.push(`${pnj.label} se jette à terre et se roule au sol pour éteindre les flammes.`);
+      continue;
+    }
     // V4-68 : à terre, il se relève d'abord (la moitié de sa Vitesse), s'il peut bouger ; empoigné, il ne le peut pas.
     let demiVitesse = false;
     if (clesDEtats(pnj).includes("prone") && (pv.get(pnj.id) ?? 0) > 0) {
@@ -2640,7 +2709,7 @@ async function jouerTourDesPnjSansSelles(
           const taille = tailleDe(pnj.entity_id ? statblocks.get(pnj.entity_id)?.size : null);
           const m = v.metres > 0 ? allerVers(plan!, at, pnj.id, ennemi.id, vitesseRalentie(v.metres, etatsDe(pnj)) / (demiVitesse ? 2 : 1), { vole: v.mode === "fly", taille: taille ?? undefined }) : null;
           const verbe = v.mode === "fly" ? "vole" : v.mode === "swim" ? "nage" : "file";
-          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
           if (!m?.contact) {
             faits.push(m && m.metres > 0 ? `${pnj.label} ${verbe} vers ${ennemi.label} (${metresFr(m.metres)}) sans l'atteindre.` : `${pnj.label} ne trouve pas de chemin jusqu'à ${ennemi.label}.`);
             continue;
@@ -2709,7 +2778,7 @@ async function jouerTourDesPnjSansSelles(
         faits.push(fait);
         if (source && source.id !== pnj.id) {
           const m = surLePlan && at[source.id] ? allerVers(plan!, at, pnj.id, source.id, vitesse, undefined, terrain) : null;
-          if (m && m.metres > 0) deplacer(pnj, m.point);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
         }
@@ -2739,7 +2808,7 @@ async function jouerTourDesPnjSansSelles(
           pause = { combatId: combat.id, pnjParticipantId: pnj.id, ...(avantLePjSeulement ? { avantLePj: true } : {}), naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", opportunite: true, vers: pas.point, suite: [] };
           break;
         }
-        deplacer(pnj, pas.point);
+        await deplacer(pnj, pas.point);
         continue;
       } else {
         // Halte, Lâche, et Confusion 2 à 6 : il ne fait rien de son tour.
@@ -2764,7 +2833,7 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${pnj.label} ramasse ${tombees.label} (interaction gratuite).`);
       } else {
         const pas = stepToward(plan!, at, pnj.id, tombees.point!, vitesse, terrain);
-        if (pas && pas.metres > 0) deplacer(pnj, pas.point);
+        if (pas && pas.metres > 0) await deplacer(pnj, pas.point);
         if (pas?.reached) {
           vitesse = Math.max(0, vitesse - pas.metres);
           solDesPnj = retirerDuSol(solDesPnj, pnj.entity_id, ARMES_DU_PNJ);
@@ -2939,6 +3008,31 @@ async function jouerTourDesPnjSansSelles(
         continue;
       }
     }
+    // V4-132 : pris dans un piège à mâchoires, il s'en libère (son action) quand sa cible n'est pas à sa portée :
+    // Force (Athlétisme) contre le DD du piège, figé à la pose ; chaque test raté lui inflige le dégât du piège.
+    if (ficheDuPnj && clesDEtats(pnj).includes(MARQUE_PRIS_AU_PIEGE)) {
+      const viseeId = action.kind === "attack" ? action.targetId : null;
+      const visee = viseeId ? lignes.find((l) => l.id === viseeId) : undefined;
+      const aDistance = action.kind === "attack" && action.attack.ranged && !action.attack.melee;
+      const aPortee = aDistance || (visee ? (contactEntre(pnj, visee) ?? zone === "engaged") : false);
+      if (!aPortee) {
+        effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+        const piege = effetsDuCombatLus.flatMap((e) => e.zone?.hits ?? []).find((h) => h.escape && (h.conditions ?? []).includes(MARQUE_PRIS_AU_PIEGE))?.escape;
+        const dd = piege?.dc ?? 13;
+        const bonus = modificateurJetPnj(ficheDuPnj, { kind: "skill", key: "athletics", label: "athletics" });
+        const jet = resoudreJetPnj(bonus, dd, serverRng, testSelonEtats(profilDe(pnj), { ability: "str" }).avantage);
+        const lu = `Athlétisme : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
+        if (jet.reussi) {
+          retirerMarque(pnj, MARQUE_PRIS_AU_PIEGE);
+          faits.push(`${pnj.label} se libère du piège à mâchoires (${lu}).`);
+        } else {
+          const blesse = piege?.fail_damage ? Math.max(0, evaluate(piege.fail_damage.amount, {}, serverRng, "roll").value) : 0;
+          if (blesse > 0) await toucher(pnj, blesse, [], [piege?.fail_damage?.damage_type ?? "piercing"]);
+          faits.push(`${pnj.label} tente de se libérer du piège à mâchoires (${lu}) : raté${blesse > 0 ? `, ${blesse} dégât${blesse > 1 ? "s" : ""} perforant${blesse > 1 ? "s" : ""}` : ""}.`);
+        }
+        continue;
+      }
+    }
     // V4-68 (ADR 0122) : qui veut arrêter sans tuer empoigne sa cible, puis la jette à terre ; ensuite il frappe.
     if (ficheDuPnj && esprit?.but === "arreter" && action.kind === "attack") {
       const cibleId = action.targetId;
@@ -2961,7 +3055,7 @@ async function jouerTourDesPnjSansSelles(
           const m = allerVers(plan!, at, pnj.id, cible.id, vitesse, undefined, terrain);
           // Un pas qui sort de l'allonge du personnage : le chemin habituel (et son attaque d'opportunité) s'en charge.
           if (m && m.metres > 0 && !quitteLAllongeDuPj(pnj, m.point)) {
-            deplacer(pnj, m.point);
+            await deplacer(pnj, m.point);
             approche = ` s'approche (${metresFr(m.metres)}) et`;
             atteint = m.contact;
             if (!m.contact) {
@@ -3626,7 +3720,7 @@ async function jouerTourDesPnjSansSelles(
     }
     if (action.kind === "approach") {
       const m = surLePlan ? allerVers(plan!, at, pnj.id, pj.id, vitesse) : null;
-      if (m) deplacer(pnj, m.point);
+      if (m) await deplacer(pnj, m.point);
       else present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "near" } : p));
       faits.push(`${pnj.label} s'approche${m ? ` (${metresFr(m.metres)})` : ""}.`);
       // V4-67 : il arrive vers le personnage, qui guettait l'approche.
@@ -3704,7 +3798,7 @@ async function jouerTourDesPnjSansSelles(
         };
         break;
       }
-      if (vers) deplacer(pnj, vers);
+      if (vers) await deplacer(pnj, vers);
       if (sansAttaque) {
         faits.push(sansAttaque);
         if (await surveiller("approche", pnj)) break;
@@ -3822,6 +3916,10 @@ async function jouerTourDesPnjSansSelles(
   for (const id of prisesFinies) if (id !== "") await deleteFeatureEffect(supabase, id);
   // V4-114 : un ordre d'un seul tour (Injonction) suivi est fini.
   for (const id of conduitesSuivies) await deleteFeatureEffect(supabase, id);
+
+  // V4-132 : sur le plan, les zones posées se jouent au pas de chaque PNJ (`deplacer`) ; ce relevé de fin de tour
+  // joue ce qui reste (une zone qui suit une créature, sortir d'une Toile), sans refrapper une zone datée.
+  if (bouges.size > 0 && pj.entity_id) faits.push(...(await zonesAuPasDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, combat, pcEntityId: pj.entity_id, bouges: [...bouges].filter((id) => id !== pj.id).map((id) => ({ id, apres: at[id]! })) })));
 
   // V3.2-97 : touché pendant qu'il se concentre, le personnage fait un jet de Constitution par coup ; à 0 PV, la concentration tombe d'office.
   if (coupsSurPj.length > 0 && pj.entity_id) {

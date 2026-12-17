@@ -34,7 +34,7 @@ import { disperserLesGaz, eteindreLesFlammesPortees } from "@/src/server/service
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { emporterAvecLeMoine } from "@/src/server/services/porteParLeVent";
 import { campDeLaLigne, coutDuPasPour, lireLesZones, type ScèneDesZones } from "@/src/server/services/zonesLecture";
-import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
+import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDifficilePour, FACTEUR_DU_PAS_PRUDENT, rayonDeLEspace, sautALaTable, surcoutDeLAllure, vitesseDeLAllure, type Allure } from "@/src/core/rules/deplacement";
 import { facteurDesZonesPour } from "@/src/server/services/deplacementSolo";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
@@ -119,7 +119,7 @@ function espacesTraverses(lignes: readonly CombatParticipantRow[], bouge: Combat
 
 export async function moveParticipant(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; userId: string; participantId: string; position: Point | null; locale: Locale; allure?: AllureDuPas; saut?: SautDuPas },
+  params: { campaignId: string; combatId: string; userId: string; participantId: string; position: Point | null; locale: Locale; allure?: AllureDuPas; saut?: SautDuPas; prudent?: boolean },
 ): Promise<MoveResult> {
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
@@ -145,6 +145,8 @@ export async function moveParticipant(
   // Assigné dans `verifierLaManiere` : l'assertion garde le type entier (TypeScript ne suit pas l'affectation dans la fonction).
   let sautCompte = null as { cout: number; elan: boolean; portee: number } | null;
   // V4-182 (esquisse A) : un jeton en l'air (marque `en_vol`) vole, quelle que soit la pastille ; « Marcher » le pose d'abord.
+  /** V4-132 (règles 2014) : un pas prudent, à la moitié de sa Vitesse ; pas un saut. */
+  const prudent = params.prudent === true && !params.saut;
   let autrement: Exclude<AllureDuPas, "marche"> | null = params.allure !== undefined && params.allure !== "marche" ? params.allure : null;
   const enLAir = (c: unknown) => {
     if (autrement === null && !params.saut && hauteurEnVol(c) !== null) autrement = "vol";
@@ -304,9 +306,10 @@ export async function moveParticipant(
     const surcout =
       surcoutDeLAllure(allure) * distance(before, params.position) + surLesCases("water", "nage", allure.vitesses.swim) + surLesCases("sheer", "escalade", allure.vitesses.climb) + surLesCases("high", "escalade", allure.vitesses.climb);
     // V4-182 : un saut coûte sa longueur (et la hauteur franchie), sans le terrain survolé.
+    // V4-132 (règles 2014) : le pas prudent, à la moitié de sa Vitesse, coûte double (un saut ne l'est jamais).
     const metres = sautCompte
       ? sautCompte.cout
-      : Math.round(((zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrain) : coutDuPas([], before, params.position, terrain)) + surcout) * 100) / 100;
+      : Math.round(((zones && ligneBougee ? coutDuPasPour(zones.scene, ligneBougee, zones.pcIds, before, params.position, terrain) : coutDuPas([], before, params.position, terrain)) + surcout) * (prudent ? FACTEUR_DU_PAS_PRUDENT : 1) * 100) / 100;
     if (ctx && metres > 0) {
       aptitudes = ctx.sheet.features.map((f) => f.key);
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
@@ -374,6 +377,7 @@ export async function moveParticipant(
         callerId: params.userId,
         callerIsGm,
         ...(mine ? { ownEntityId: mine } : {}),
+        ...(prudent ? { prudent: true } : {}),
       });
     } catch (e) {
       console.error("Zones au pas impossibles", params.participantId, e);

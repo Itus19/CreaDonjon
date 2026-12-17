@@ -113,6 +113,8 @@ export const moveParticipantSchema = z
     allure: z.enum(["marche", "escalade", "nage", "vol"]).optional(),
     /** V4-182 : un saut (« Sauter… ») au lieu d'un pas. */
     saut: z.object({ genre: z.enum(["longueur", "hauteur"]), elan: z.boolean() }).strict().optional(),
+    /** V4-132 (règles 2014) : un pas prudent, à la moitié de sa Vitesse (coût double, pas de jet dans les chausse-trappes ou les billes). */
+    prudent: z.literal(true).optional(),
   })
   .strict();
 export type MoveParticipantInput = z.infer<typeof moveParticipantSchema>;

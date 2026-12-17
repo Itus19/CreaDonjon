@@ -56,6 +56,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     position: parsed.data.position,
     ...(parsed.data.allure ? { allure: parsed.data.allure } : {}),
     ...(parsed.data.saut ? { saut: parsed.data.saut } : {}),
+    ...(parsed.data.prudent ? { prudent: true } : {}),
     locale: (await getLocale()) as Locale,
   });
   if (!result.ok) {
