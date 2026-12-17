@@ -9,6 +9,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
+import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
+import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
@@ -517,7 +520,8 @@ export async function activateFeature(
   }
   // V4-107 (B3) : le filtre de l'activation (type, taille, blessée…) lit le profil de chaque cible ; seulement s'il y en a un.
   const profiles: Record<string, TargetProfile> = {};
-  if (activation.targets.filter) {
+  // V4-191 : les dégâts qui épargnent un type (Traversée des enfers) lisent aussi ce profil.
+  if (activation.targets.filter || aDesDegatsEpargnes(effectNodes)) {
     for (const id of cibles) {
       const p = participants.find((x) => x.id === id)!;
       const profil = await targetProfileFor(supabase, { target: p, isPc: p.entity_id !== null && pcEntityIds.has(p.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
@@ -703,7 +707,9 @@ export async function activateFeature(
   }
 
   // V3.1-183 : regagner des utilisations (Rage persistante) — sur le compteur de celui qui active.
-  const usesApres: Record<string, number> = { ...plan.plan.used };
+  // V4-191 : Utilisation d'objets magiques (Voleur 13) — un d6 du serveur par usage qui paie des charges d'objet ; sur un 6, elles restent.
+  const jetDObjet = jetDUtilisationDObjet({ featureKeys: sheet.features.map((f) => f.key), depenses: plan.plan.spend, ressources: sheet.resources, rng: serverRng });
+  const usesApres: Record<string, number> = jetDObjet?.epargnee ? sansLesCharges(plan.plan.used, state.resources, sheet.resources) : { ...plan.plan.used };
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
@@ -1030,10 +1036,27 @@ export async function activateFeature(
     ? await jouerLaDerniereCharge(supabase, { ctx, campaignId: params.campaignId, avant: state.resources, apres: usesApres, actorUserId: params.callerId })
     : [];
 
+  // V4-191 (Perception divine) : un effet `reveal` d'aptitude dit ce que perçoit le personnage, comme une détection lancée.
+  const revelations: string[] = [];
+  for (const e of plan.plan.effects) {
+    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic") continue;
+    revelations.push(
+      await revelationSolo(supabase, {
+        campaignId: params.campaignId,
+        worldId: campaign.worldId,
+        locale: params.locale,
+        casterEntityId: params.entityId,
+        casterName: ctx.entityName,
+        spellLabel: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
+        reveal: { what: e.what, ...(e.creature_types ? { creature_types: e.creature_types } : {}), range_m: e.range_m },
+      }),
+    );
+  }
+
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

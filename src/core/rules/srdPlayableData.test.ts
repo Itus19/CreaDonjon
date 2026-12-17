@@ -126,7 +126,7 @@ describe("les règles jouables du SRD écrites à la main", () => {
     expect(evaluate(effet.dc, { "ability.dex": 4, proficiency: 3 }, { nextInt: () => 0 }, "average").value).toBe(15);
   });
 
-  it("couverture : Second souffle et Fougue sont jouables ; Abjuration l'est en partie, et le dit", () => {
+  it("couverture : Second souffle, Fougue et Abjuration d'ennemis sont jouables", () => {
     const etat = (k: string) =>
       coverageSummary(TYPES.filter((t) => RAW[k][t] !== undefined).map((t) => ({ blockType: t, data: validateBlockData(t, RAW[k][t]) }))).state;
     expect(etat("fighter-second-wind")).toBe("playable");
@@ -134,6 +134,7 @@ describe("les règles jouables du SRD écrites à la main", () => {
     expect(etat("fighter-action-surge")).toBe("playable");
     const fougue = zActivationBlockData.parse(RAW["fighter-action-surge"].activation).activations[0];
     expect(fougue?.limit).toEqual({ per: "turn" });
-    expect(etat("paladin-abjure-foes")).toBe("partial");
+    // V4-191 : « une seule chose à son tour » est la restriction `one_thing_per_turn` de l'effet.
+    expect(etat("paladin-abjure-foes")).toBe("playable");
   });
 });
