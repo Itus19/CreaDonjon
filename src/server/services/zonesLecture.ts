@@ -130,6 +130,9 @@ export interface LiberationDuPlan {
   ability: Liberation["ability"];
   skill?: string;
   dc: number;
+  /** V4-193 (Frappe piégeuse) : l'allié que cette créature peut libérer (son nom) ; `zone` est alors le nom de l'effet seul. */
+  allie?: string;
+  zone?: string;
 }
 
 /** Les libérations des lignes données (le MJ : toutes ; une joueuse : la sienne). */
@@ -139,9 +142,24 @@ export function liberationsDesLignes(effets: readonly ActiveDurableEffect[], lig
   const parEffet = effets.some((e) => e.escape);
   if (!parZone && !parEffet) return [];
   const scene = parZone ? zonesDesLignes(effets, lignes, pcEntityIds) : { zones: [] };
-  return pour.flatMap((l) =>
-    [...liberationsDeLaLigne(scene, l), ...liberationsDesEffets(effets, porteurDeLaLigne(l, pcEntityIds))].map((x) => ({ participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc })),
-  );
+  const ligneDuPorteur = (cle: string) => lignes.find((x) => porteurDeLaLigne(x, pcEntityIds) === cle);
+  return pour.flatMap((l) => {
+    const ici = posOf(l);
+    // V4-193 : et les prises d'un autre à sa portée qu'elle peut défaire (« une créature à portée de la cible »).
+    const autres = {
+      distanceA: (cle: string) => {
+        const la = ligneDuPorteur(cle);
+        const pos = la ? posOf(la) : null;
+        return ici && pos ? Math.hypot(pos.x - ici.x, pos.y - ici.y) : null;
+      },
+      nomDe: (cle: string) => ligneDuPorteur(cle)?.label ?? "une autre créature",
+    };
+    return [...liberationsDeLaLigne(scene, l), ...liberationsDesEffets(effets, porteurDeLaLigne(l, pcEntityIds), autres)].map((x) => {
+      const allie = x.porteur ? ligneDuPorteur(x.porteur)?.label : undefined;
+      const zone = x.porteur ? effets.find((e) => e.instanceId === x.zoneId)?.label : undefined;
+      return { participantId: l.id, zoneId: x.zoneId, label: x.label, ability: x.ability, ...(x.skill ? { skill: x.skill } : {}), dc: x.dc, ...(allie ? { allie } : {}), ...(zone ? { zone } : {}) };
+    });
+  });
 }
 
 const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);

@@ -16,6 +16,7 @@ import { rollAbilityCheck, rollSkillCheck } from "@/src/server/services/checkRol
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
@@ -171,8 +172,12 @@ export async function seLibererDeLaZone(
         : `${ligne.label} ${tente} (${detail}) : raté.`;
   if (reussi) {
     const qui = liberation.porteur ?? porteurDeLaLigne(ligne, pcEntityIds);
-    // V4-193 : l'effet dont on s'est libéré tombe (le MJ, ou la joueuse pour son propre personnage), ses états ensuite.
-    if (liberation.effet && (callerIsGm || (mine !== null && qui === mine))) await deleteFeatureEffect(supabase, liberation.zoneId);
+    // V4-193 : l'effet dont on s'est libéré tombe, ses états ensuite : le MJ et la joueuse pour son propre personnage
+    // l'effacent ; une joueuse qui libère une autre créature, par une écriture signée (`effect_remove`).
+    if (liberation.effet) {
+      if (callerIsGm || (mine !== null && qui === mine)) await deleteFeatureEffect(supabase, liberation.zoneId);
+      else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "effect_remove", id: liberation.zoneId }] });
+    }
     await applyResolvedEffects(supabase, {
       campaignId: params.campaignId,
       callerId: params.userId,
