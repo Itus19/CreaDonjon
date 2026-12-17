@@ -36,7 +36,8 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { cleMagiqueDe, objetsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
 
 /** Ce qu'on a lu d'un participant en le dépliant : son bloc de monstre, ou les blocs de sa fiche. */
@@ -404,9 +405,16 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const blocsDesSorts = useRuleEntryBlocks(contexte.worldSlug, [...refs.map((r) => (r.kind === "rule" ? r.key : "")).filter((k) => k !== ""), ...sortsDObjets]);
   const blocsDeRegle = useMemo(() => ({ ...blocsMagiques, ...blocsDesSorts }), [blocsMagiques, blocsDesSorts]);
   const lanceurs = useMemo(() => objetsALaTable(items, blocsDeRegle), [items, blocsDeRegle]);
+  // V4-132 (esquisse A) : les objets jetés ou posés (fiole d'acide, chausse-trappes), dans le même groupe « Objets ».
+  const jetes = useMemo(() => [...objetsJetesALaTable(items, blocsMagiques), ...poisonsALaTable(items)], [items, blocsMagiques]);
   const refsNommees = useMemo(
-    () => [...refs, ...lanceurs.flatMap((o): BlockReference[] => [o.ref, ...(o.inscrit ? [{ kind: "rule" as const, key: o.inscrit }] : [])]), ...sortsDObjets.map((k): BlockReference => ({ kind: "rule", key: k }))],
-    [refs, lanceurs, sortsDObjets]
+    () => [
+      ...refs,
+      ...lanceurs.flatMap((o): BlockReference[] => [o.ref, ...(o.inscrit ? [{ kind: "rule" as const, key: o.inscrit }] : [])]),
+      ...sortsDObjets.map((k): BlockReference => ({ kind: "rule", key: k })),
+      ...jetes.map((o) => o.ref),
+    ],
+    [refs, lanceurs, sortsDObjets, jetes]
   );
   const puces = useReferenceChips(contexte.worldSlug, refsNommees);
   const nomDe = (ref: BlockReference) => {
@@ -415,14 +423,16 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   };
 
   const armesDuSac = objets.filter((o) => o.ref.kind === "rule" && estUneArme(blocsDeRegle[o.ref.key]));
+  // V4-132 : les armes tenues qu'un poison du sac peut enduire (seulement s'il y en a un).
+  const aEnduire = jetes.some((o) => o.geste === "coat") ? armesAEnduireALaTable(armesDuSac, blocsDeRegle) : [];
   // V4-167 (esquisse 2A) : sous Forme sauvage, les attaques de la bête remplacent les armes.
   const armes = forme ? [] : armesDuSac;
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
   const pnjEmpoigne =
     blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (!forme && !mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (!forme && !mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && jetes.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
-  const groupes = lanceurs.length > 0;
+  const groupes = lanceurs.length > 0 || jetes.length > 0;
 
   function lancerDepuisObjet(c: ChoixDeLancer) {
     const nom = nomDe({ kind: "rule", key: c.spellKey });
@@ -584,6 +594,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           </Rangee>
         );
       })}
+      <RangeesObjetsJetes objets={jetes} nomDe={(o) => nomDe(o.ref)} armes={aEnduire.map((a) => ({ itemId: a.itemId, nom: nomDe(a.ref) }))} contexte={contexte} />
       {legendaires && <RangeesLegendaires legendaires={legendaires} contexte={contexte} ouvrirAttaque={ouvrirAttaque} />}
     </ul>
   );

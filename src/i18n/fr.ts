@@ -251,6 +251,9 @@ export const JUMP_OVER_WORDS_FR: readonly string[] = ["par-dessus", "par dessus"
 /** V4-91 — « je prends mon élan » : le saut se fait avec élan (3 m courus d'abord). */
 export const RUN_UP_WORDS_FR: readonly string[] = ["elan", "course d'elan"];
 
+/** V4-132 (règles 2014) — « j'avance prudemment » : le pas à la moitié de sa Vitesse (coût double, pas de jet dans les chausse-trappes ni les billes). Lu sur le texte normalisé. */
+export const CAUTIOUS_MOVE_WORDS_FR: readonly string[] = ["prudemment", "avec precaution", "avec prudence", "lentement", "a pas comptes", "a pas lents", "a mi-vitesse", "a la moitie de ma vitesse"];
+
 /**
  * V4-91 — les mots d'un lieu (son nom, celui de la pièce) dont le sol est un
  * terrain difficile (SRD : « gravats, taillis, escaliers raides, neige, boue »).

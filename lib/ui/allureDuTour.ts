@@ -17,9 +17,11 @@ export interface ChoixDAllure {
   allure: AllureChoisie;
   /** « Sauter… » ouvert : le prochain glissé est un saut. */
   saut: { genre: GenreDeSaut; elan: boolean } | null;
+  /** V4-132 (règles 2014) : « Prudemment », à la moitié de sa Vitesse (coût double) : pas de jet dans les chausse-trappes ou les billes. */
+  prudent: boolean;
 }
 
-export const CHOIX_PAR_DEFAUT: ChoixDAllure = { allure: "marche", saut: null };
+export const CHOIX_PAR_DEFAUT: ChoixDAllure = { allure: "marche", saut: null, prudent: false };
 
 export const cleDuTour = (combat: { round: number; turnIndex: number }) => `${combat.round}:${combat.turnIndex}`;
 
@@ -42,10 +44,10 @@ export function abonnerAllure(rappel: () => void): () => void {
   return () => abonnes.delete(rappel);
 }
 
-/** Ce que le pas envoie à la route (`allure`, `saut`) ; rien à pied. */
-export function maniereDuPas(participantId: string, cle: string): { allure?: Exclude<AllureChoisie, "marche">; saut?: { genre: GenreDeSaut; elan: boolean } } {
+/** Ce que le pas envoie à la route (`allure`, `saut`, `prudent`) ; rien à pied. Un saut n'est jamais prudent. */
+export function maniereDuPas(participantId: string, cle: string): { allure?: Exclude<AllureChoisie, "marche">; saut?: { genre: GenreDeSaut; elan: boolean }; prudent?: true } {
   const c = allureDe(participantId, cle);
-  return { ...(c.allure !== "marche" ? { allure: c.allure } : {}), ...(c.saut ? { saut: c.saut } : {}) };
+  return { ...(c.allure !== "marche" ? { allure: c.allure } : {}), ...(c.saut ? { saut: c.saut } : {}), ...(c.prudent && !c.saut ? { prudent: true as const } : {}) };
 }
 
 /** Après un saut posé, « Sauter… » se referme : un clic, un saut. */

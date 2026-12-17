@@ -25,7 +25,7 @@ import { intrigueSeedOfSegment } from "@/src/core/intrigues/contact";
 import { CONTACT_METRES, distance, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { stepToward } from "@/src/core/rules/npcPlanMoves";
 import { hauteurDuMeuble } from "@/src/core/worldgen/hauteurDesMeubles";
-import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, elanDuSaut, obstacleDuSaut, placePourLElan, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
+import { allureDuTexte, atterrissageDuSaut, DD_ATTERRISSAGE_DIFFICILE, FACTEUR_DU_PAS_PRUDENT, DD_OBSTACLE_BAS, elanDuSaut, obstacleDuSaut, placePourLElan, porteeDuSaut, surcoutDeLAllure, vitesseDeLAllure, type Allure, type ModeDeDeplacement } from "@/src/core/rules/deplacement";
 import { solDifficileDuLieu, terrainDuPjEnCombat } from "@/src/server/services/deplacementSolo";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
 import { rollSkillCheck } from "@/src/server/services/checkRolls";
@@ -50,7 +50,7 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { areaTargetsInScene, type ZoneDeSort } from "@/src/core/rules/npcSpells";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { getCampaignById } from "@/src/server/repos/campaigns";
-import { getCombatById, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { EMPTY_TURN_BUDGET, budgetForTurn, ownTurnStamp, spendMovement } from "@/src/core/rules/turnBudget";
@@ -59,7 +59,7 @@ import { spaceTemplateFor, type SpaceKind } from "@/src/core/worldgen/spaceTempl
 import type { OccupantPlaceType } from "@/src/core/worldgen/occupants";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { gabaritDuTroncon, rueDuPlanCourant, sortiesDuTroncon, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
-import { APPROACH_VERBS_FR, JUMP_OVER_WORDS_FR, MOVEMENT_MODE_VERBS_FR, RETREAT_VERBS_FR, RUN_UP_WORDS_FR, SEARCH_ROOM_WORDS_FR } from "@/src/i18n/fr";
+import { APPROACH_VERBS_FR, JUMP_OVER_WORDS_FR, MOVEMENT_MODE_VERBS_FR, RETREAT_VERBS_FR, RUN_UP_WORDS_FR, SEARCH_ROOM_WORDS_FR, CAUTIOUS_MOVE_WORDS_FR } from "@/src/i18n/fr";
 import { listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -486,6 +486,8 @@ async function deplacerEnCombat(
     if (peur.length > 0) return { scene, faits: [`Effrayé par ${peur.join(", ")}, le personnage ne peut pas s'en approcher : il reste où il est.`] };
   }
   const allure = allureLue === "escalade" || allureLue === "nage" || allureLue === "vol" ? allureLue : "marche";
+  // V4-132 (règles 2014) : « j'avance prudemment » : à la moitié de sa Vitesse.
+  const prudent = CAUTIOUS_MOVE_WORDS_FR.some((m) => normalizeForMatching(params.text).includes(m));
   const pas = await pasDuPjEnCombat(supabase, {
     combatId: params.combatId,
     rows,
@@ -497,6 +499,7 @@ async function deplacerEnCombat(
     ...(params.opportunite ? { campaignId: params.opportunite.campaignId } : {}),
     allure: { mode: allure, vitesses: params.autrement?.vitesses ?? {} },
     lieuDifficile,
+    ...(prudent ? { prudent: true } : {}),
   });
   if (pas?.immobile) return { scene, faits: [`Le personnage ne peut pas bouger (${pas.immobile.toLowerCase()} : Vitesse 0).`] };
   if (pas?.mur) return { scene, faits: [`${pas.mur} bloque le passage : le personnage reste où il est.`] };
@@ -527,8 +530,9 @@ async function deplacerEnCombat(
     scene: apresPrets,
     faits: [
       pas.reached
-        ? `Le personnage ${comment} près ${deLandmark(vers)}${trainant} (${m} m${cout}).`
-        : `Le personnage ${comment} vers ${vers}${trainant} (${m} m${cout}) : sa vitesse ne le mène pas plus loin ce tour-ci.`,
+        ? `Le personnage ${comment}${prudent ? " prudemment" : ""} près ${deLandmark(vers)}${trainant} (${m} m${cout}).`
+        : `Le personnage ${comment}${prudent ? " prudemment" : ""} vers ${vers}${trainant} (${m} m${cout}) : ${pas.retenu ? "il s'arrête là" : "sa vitesse ne le mène pas plus loin ce tour-ci"}.`,
+      ...(pas.frappes ?? []).map((x) => `${x}.`),
       ...(pas.disperses ?? []).map((x) => `${x}.`),
       ...opportunites,
       ...prets.faits,
@@ -757,8 +761,10 @@ export async function pasDuPjEnCombat(
     allure?: { mode: ModeDeDeplacement; vitesses: Allure["vitesses"] };
     /** V4-91 : le sol du lieu est difficile (`solDifficileDuLieu`). */
     lieuDifficile?: boolean;
+    /** V4-132 (règles 2014) : « prudemment », à la moitié de sa Vitesse : chaque mètre en coûte deux, pas de jet dans les chausse-trappes ni les billes. */
+    prudent?: boolean;
   },
-): Promise<{ point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point>; /** V4-187 : les gaz que sa Bourrasque disperse à sa nouvelle place. */ disperses?: string[] } | null> {
+): Promise<{ /** V4-132 : les zones où il est entré pendant ce pas (dégâts, états, traversée prudente). */ frappes?: string[]; /** V4-132 : une zone l'a retenu (Vitesse 0) là où il y est entré. */ retenu?: true; point: Point; /** La distance parcourue. */ metres: number; /** V4-91 : le mouvement dépensé (terrain, allure). */ cout: number; reached: boolean; reste: number; immobile?: string; /** V4-179 : le mur qui bloque le passage sur son pas. */ mur?: string; traines?: string[]; /** Les places de ceux qu'il traîne. */ suivent?: Record<string, Point>; /** V4-187 : les gaz que sa Bourrasque disperse à sa nouvelle place. */ disperses?: string[] } | null> {
   const pj = params.rows.find((r) => r.entity_id === params.pcId);
   const at = positionsDuCombat(params.rows);
   if (!pj || !at[pj.id]) return null;
@@ -801,7 +807,10 @@ export async function pasDuPjEnCombat(
     : { surcout: surcoutDeLAllure(allure) };
   // En vol, il passe au-dessus des meubles.
   const planDuPas = vole ? { ...params.plan, furniture: [] } : params.plan;
-  const pas = stepToward(planDuPas, at, pj.id, params.dest, reste, terrain);
+  // V4-132 (règles 2014) : prudent, il ne va qu'à la moitié de ce qui lui reste, et chaque mètre en coûte deux.
+  const facteur = params.prudent ? FACTEUR_DU_PAS_PRUDENT : 1;
+  const trace = stepToward(planDuPas, at, pj.id, params.dest, reste / facteur, terrain);
+  const pas = trace ? { ...trace, metres: Math.round(trace.metres * facteur * 100) / 100 } : null;
   if (!pas || pas.metres === 0) return { point: at[pj.id]!, metres: 0, cout: 0, reached: pas?.reached ?? false, reste };
   // V4-179 : un mur qui bloque le passage (Mur de force, Mur de pierre) arrête le pas ; rien n'est lu sans objet de sort posé.
   // V4-181 : le Mur de vent n'arrête que le personnage qui vole ce pas-ci en étant de taille P ou moins, ou sous Forme gazeuse.
@@ -813,6 +822,45 @@ export async function pasDuPjEnCombat(
   }
   const depense = spendMovement(budget, pas.metres, vitesse);
   await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  // V4-132 : les zones où il entre le frappent pendant son pas (chausse-trappes, billes, piège) ; retenu, il s'arrête où il est entré.
+  const frappes: string[] = [];
+  let retenu = false;
+  if (scene && scene.zones.length > 0 && params.campaignId) {
+    try {
+      const partie = await getCampaignById(supabase, params.campaignId);
+      if (partie?.gm_user_id) {
+        const { zonesAuPas } = await import("@/src/server/services/zonesALaTable");
+        let arret: Point | null = null;
+        frappes.push(
+          ...(await zonesAuPas(supabase, {
+            campaignId: params.campaignId,
+            worldId: partie.world_id,
+            combat,
+            lignes: [...params.rows] as CombatParticipantRow[],
+            pcEntityIds: new Set([params.pcId]),
+            scene,
+            moverId: pj.id,
+            avant: at[pj.id]!,
+            apres: pas.point,
+            callerId: partie.gm_user_id,
+            callerIsGm: true,
+            ...(params.prudent ? { prudent: true } : {}),
+            retenu: (pt) => {
+              arret = pt;
+            },
+          })),
+        );
+        if (arret) {
+          pas.point = arret;
+          pas.reached = false;
+          retenu = true;
+          await updateCombatParticipant(supabase, pj.id, { position: arret });
+        }
+      }
+    } catch (e) {
+      console.error("V4-132 : zones non jouées au pas du personnage", combat.id, e);
+    }
+  }
   // V4-187 : la Bourrasque suit le personnage : à sa nouvelle place, elle disperse les gaz qu'elle touche (un gaz a un objet de sort posé).
   const disperses: string[] = [];
   const vents = scene ? scene.zones.filter((z) => z.zone.aimed && z.zone.wind?.disperses_gas && z.bearer === params.pcId) : [];
@@ -872,7 +920,7 @@ export async function pasDuPjEnCombat(
     await updateCombatParticipant(supabase, r.id, { position: place });
     suivis.push(r.label);
   }
-  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}), ...(disperses.length > 0 ? { disperses } : {}) };
+  return { point: pas.point, metres: pas.longueur, cout: pas.metres, reached: pas.reached, reste: Math.max(0, reste - pas.metres), ...(frappes.length > 0 ? { frappes } : {}), ...(retenu ? { retenu: true as const } : {}), ...(suivis.length > 0 ? { traines: suivis, suivent } : {}), ...(disperses.length > 0 ? { disperses } : {}) };
 }
 
 /**
