@@ -16494,17 +16494,5 @@
         }
       ]
     }
-  },
-  "alert": {
-    "_regle": "V4-191 — Vigilant (don d'origine) : la Maîtrise de l'Initiative est dans modifiers-2024.json ; l'échange d'Initiative attend le choix d'esquisse de l'auteur.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Aussitôt après avoir joué l’Initiative, vous pouvez échanger votre Initiative avec celle d’un allié volontaire pour le combat à venir",
-          "missing": "Échanger son rang d'Initiative avec un allié : esquisses en attente (V4-191).",
-          "brick": "timing"
-        }
-      ]
-    }
   }
 }

@@ -38,3 +38,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - Perception divine : « la présence de tout lieu ou objet consacré ou profané » n'est pas lue (le monde ne marque aucun lieu ainsi).
 - Après la fusion : `ingest-srd` (Features, Feats), relevé de couverture régénéré.
+
+## Vigilant : l'échange d'Initiative (17 décembre)
+
+Choix de l'auteur (esquisse v2, `/mnt/project-files/dernieres-aptitudes/esquisse-vigilant-v2.html`) : en solo, une question juste après le jet d'Initiative, avec tous les alliés (un Neutralisé grisé) et « Garder » ; à la table, une fenêtre chez la personne qui a le don, puis une demande d'accord chez l'allié ; le MJ peut aussi échanger lui-même depuis la ligne.
+
+- Noyau : `src/core/rules/vigilant.ts` (fenêtre, partenaires, échange, clés `vigilant:offre` et `vigilant:demande`).
+- L'offre se pose à l'entrée au combat (`addEntityParticipant`), en solo comme à la table.
+- Table : `vigilantTable.ts`, route `POST .../combats/[combatId]/vigilant`, vue joueuse (`vigilant` dans la vue du combat), migration `20261217120000_echange_d_initiative_vigilant.sql` (changement signé `initiative`, seulement avant le premier tour).
+- Solo : `vigilantSolo.ts`, scène `vigilant`, route `POST /api/solo/vigilant` ; les plus rapides attendent la réponse ; un jet lancé sans réponse vaut « Garder ».
+- Écrans : `QuestionVigilant.tsx`, `FenetreVigilant.tsx`, `VigilantMj.tsx`.
+
+Limites : la fenêtre de la joueuse ne dit pas qu'un allié est un PNJ (le MJ répond pour lui depuis sa ligne) ; en solo, une ouverture en embuscade ne pose pas la question.

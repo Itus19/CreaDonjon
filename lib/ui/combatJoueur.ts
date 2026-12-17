@@ -1,4 +1,5 @@
 import type { PlayerCombatParticipant, WoundState } from "@/src/core/rules/combatPlayerView";
+import type { VueVigilant } from "@/src/server/services/vigilantTable";
 
 /**
  * V3.1-38 — le côté joueuse de l'initiative : ce qu'elle voit du combat en cours
@@ -26,7 +27,7 @@ export interface InfosCombatJoueur {
 
 export type VueCombatJoueur =
   | { kind: "none" }
-  | { kind: "ok"; combat: InfosCombatJoueur; participants: PlayerCombatParticipant[] };
+  | { kind: "ok"; combat: InfosCombatJoueur; participants: PlayerCombatParticipant[]; /** V4-191 : la fenêtre de Vigilant de cette joueuse, avant le premier tour seulement. */ vigilant?: VueVigilant };
 
 export const VUE_AUCUN_COMBAT: VueCombatJoueur = { kind: "none" };
 
@@ -109,9 +110,9 @@ export function basculerCase(etat: EconomieDuTour | null, cle: string, quelle: k
 export async function lireVueCombat(campaignId: string): Promise<VueCombatJoueur | null> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/active/player`);
   if (!res.ok) throw new Error(`combats/active/player : ${res.status}`);
-  const corps = (await res.json()) as { combat: InfosCombatJoueur | null; participants: PlayerCombatParticipant[] };
+  const corps = (await res.json()) as { combat: InfosCombatJoueur | null; participants: PlayerCombatParticipant[]; vigilant?: VueVigilant };
   if (corps.combat === null) return VUE_AUCUN_COMBAT;
-  return { kind: "ok", combat: corps.combat, participants: corps.participants };
+  return { kind: "ok", combat: corps.combat, participants: corps.participants, ...(corps.vigilant ? { vigilant: corps.vigilant } : {}) };
 }
 
 /**

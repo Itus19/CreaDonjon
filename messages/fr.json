@@ -38,7 +38,6 @@
       "session_journal": "Livre de sessions",
       "character": "Personnages",
       "pj": "PJ",
-      "pnj": "PNJ",
       "location": "Lieux",
       "faction": "Factions",
       "item": "Objets",
@@ -1806,6 +1805,15 @@
       },
       "titre": "Météo calculée par le moteur"
     },
+    "vigilant": {
+      "titre": "Vigilant : échanger ton Initiative ?",
+      "echanger": "Échanger",
+      "echangerAvec": "Échanger avec {nom} ({rang})",
+      "neutralise": "Neutralisé",
+      "garder": "Garder {rang}",
+      "garderSans": "Garder mon rang",
+      "echec": "L'échange n'a pas pu être joué."
+    },
     "jet": {
       "lancer": "Lancer · {quoi}",
       "roule": "Le dé roule…",
@@ -2389,7 +2397,6 @@
     },
     "elements": {
       "pj": "Fiches de personnage",
-      "pnj": "PNJ",
       "lieu": "Lieux",
       "faction": "Factions",
       "objet": "Objets",
@@ -3201,6 +3208,29 @@
       "aller": "Aller au combat",
       "plusTard": "Dans un instant"
     }
+  },
+  "vigilant": {
+    "titre": "Vigilant : échanger ton Initiative ({rang}) ?",
+    "titreSansRang": "Vigilant : échanger ton Initiative ?",
+    "partenaire": "{nom} · {rang}",
+    "neutralise": "Neutralisé",
+    "echanger": "Échanger",
+    "demander": "Demander",
+    "garder": "Garder",
+    "attente": "En attente de {nom}…",
+    "annuler": "Annuler",
+    "titreDemande": "{nom} veut échanger son Initiative avec toi",
+    "demande": "{nom} veut échanger son Initiative avec toi : tu passerais de {moi} à {rang}.",
+    "accepter": "Accepter",
+    "refuser": "Refuser",
+    "plusTard": "Plus tard",
+    "echec": "L'échange d'Initiative n'a pas pu être envoyé.",
+    "etiquette": "Vigilant : échanger",
+    "etiquetteAria": "Vigilant : échanger l'Initiative de {nom}",
+    "choixTitre": "{nom} échange son Initiative avec",
+    "garderRang": "Garder {rang}",
+    "demandeMj": "{nom} demande l'échange",
+    "fermer": "Fermer"
   },
   "reactions": {
     "titreBandeau": "Réaction possible",
