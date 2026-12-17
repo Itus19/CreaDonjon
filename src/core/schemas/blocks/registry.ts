@@ -31,6 +31,7 @@ import { DEFAULT_INTRIGUE_BLOCK_DATA, zIntrigueBlockData } from "./intrigue";
 import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./generatedWorld";
 import { zMapGeometryBlockData, DEFAULT_MAP_GEOMETRY_BLOCK_DATA } from "./mapGeometry";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
+import { zTrapsBlockData, DEFAULT_TRAPS_BLOCK_DATA } from "./traps";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
 /**
@@ -136,6 +137,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V3.2-141 (ADR 0133) : map_geometry — « Géométrie de la carte », de quoi
  * dessiner la carte d'un monde créé depuis Azgaar, posée à côté du monde
  * généré. Toujours réservée au MJ (`GM_ONLY_BLOCK_TYPES`). Jamais dans la palette.
+ * V4-96 : traps — « Pièges » d'un lieu, les pièges posés d'après les fiches
+ * du SRD, leur pièce, leur objet et leur état. Toujours réservé au MJ ;
+ * ce que la personne qui joue en sait vit dans ses facettes (`trap:`).
  */
 export const BLOCK_TYPES = [
   "text",
@@ -169,6 +173,7 @@ export const BLOCK_TYPES = [
   "intrigue",
   "space_plan",
   "map_geometry",
+  "traps",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -177,7 +182,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
  * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
  */
-export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry"];
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "traps"];
 
 /** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
 export function imposedVisibility(
@@ -219,6 +224,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   map_geometry: "key_values",
   intrigue: "key_values",
   space_plan: "key_values",
+  traps: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
 
@@ -254,6 +260,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   map_geometry: zMapGeometryBlockData,
   intrigue: zIntrigueBlockData,
   space_plan: zSpacePlanBlockData,
+  traps: zTrapsBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
@@ -358,6 +365,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   map_geometry: DEFAULT_MAP_GEOMETRY_BLOCK_DATA,
   intrigue: DEFAULT_INTRIGUE_BLOCK_DATA,
   space_plan: DEFAULT_SPACE_PLAN_BLOCK_DATA,
+  traps: DEFAULT_TRAPS_BLOCK_DATA,
 };
 
 /**

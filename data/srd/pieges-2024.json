@@ -1,0 +1,186 @@
+{
+  "_source": [
+    "V4-96 — Les pièges d'exemple du SRD 5.2.1 (« Traps », p. 199 à 201 ; en français « Pièges », p. 210 à 212), saisis à la main.",
+    "Les chiffres par tranche de niveaux viennent des tables « At Higher Levels » ; la gravité d'une tranche haute reprend celle de la fiche, sauf pour la pierre roulante qui en donne deux.",
+    "Lus et validés par src/core/rules/piegesSrd.ts : un chiffre mal saisi casse les tests, pas une partie. Les formules sont du texte que le parser fermé lit (ADR 0004).",
+    "Suivi par Git parce que le SRD est sous CC-BY-4.0 (voir NOTICE.md). Les noms français sont ceux du SRD 5.2.1 FR ; Le nom affiché (`nom`) garde les mots du ticket ; `nomSrd` garde celui du SRD FR."
+  ],
+  "pieges": [
+    {
+      "cle": "collapsing-roof",
+      "nom": "Toit qui s'effondre",
+      "nomSrd": "Effondrement de plafond",
+      "nomEn": "Collapsing Roof",
+      "declencheur": "fil",
+      "declencheurTexte": "une créature heurte un fil tendu",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "fil", "action": "chercher", "competence": "perception", "dd": 11, "quoi": "le fil tendu et la section instable du plafond" }],
+      "neutralisation": [{ "id": "couper", "facon": "auto", "requiert": "fil", "texte": "couper le fil, ou l'éviter, sans test" }],
+      "evitement": [],
+      "apres": "Les débris font de la zone piégée un Terrain difficile.",
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": true, "degats": [{ "formule": "2d10", "type": "bludgeoning" }] },
+        { "niveaux": [5, 10], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "4d10", "type": "bludgeoning" }] },
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 17 }, "moitieSurReussite": true, "degats": [{ "formule": "10d10", "type": "bludgeoning" }] },
+        { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 19 }, "moitieSurReussite": true, "degats": [{ "formule": "18d10", "type": "bludgeoning" }] }
+      ]
+    },
+    {
+      "cle": "falling-net",
+      "nom": "Filet",
+      "nomSrd": "Filet suspendu",
+      "nomEn": "Falling Net",
+      "declencheur": "fil",
+      "declencheurTexte": "une créature heurte un fil tendu",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "fil", "action": "chercher", "competence": "perception", "dd": 11, "quoi": "le fil tendu et le filet suspendu" }],
+      "neutralisation": [{ "id": "couper", "facon": "auto", "requiert": "fil", "texte": "couper le fil, ou l'éviter, sans test" }],
+      "evitement": [],
+      "apres": null,
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 10, "reussiteDesLaTaille": "huge" }, "moitieSurReussite": false, "degats": [], "etats": [{ "cle": "restrained", "jusquA": "liberation" }], "liberation": { "competence": "athletics", "dd": 10 } },
+        { "niveaux": [5, 10], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 12, "reussiteDesLaTaille": "huge" }, "moitieSurReussite": false, "degats": [], "etats": [{ "cle": "restrained", "jusquA": "liberation" }], "liberation": { "competence": "athletics", "dd": 12 } },
+        { "niveaux": [11, 16], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 14, "reussiteDesLaTaille": "huge" }, "moitieSurReussite": false, "degats": [], "etats": [{ "cle": "restrained", "jusquA": "liberation" }], "liberation": { "competence": "athletics", "dd": 14 } },
+        { "niveaux": [17, 20], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 16, "reussiteDesLaTaille": "huge" }, "moitieSurReussite": false, "degats": [], "etats": [{ "cle": "restrained", "jusquA": "liberation" }], "liberation": { "competence": "athletics", "dd": 16 } }
+      ]
+    },
+    {
+      "cle": "fire-casting-statue",
+      "nom": "Statue cracheuse de feu",
+      "nomSrd": "Statue au souffle de feu",
+      "nomEn": "Fire-Casting Statue",
+      "declencheur": "dalle",
+      "declencheurTexte": "une créature se déplace sur une dalle de pression",
+      "sur": "sol",
+      "reArme": { "max": null },
+      "detection": [
+        { "id": "glyphe", "action": "chercher", "competence": "perception", "dd": 10, "quoi": "un minuscule glyphe sur la statue (à 1,50 m d'elle)" },
+        { "id": "dalle", "action": "chercher", "competence": "perception", "dd": 15, "quoi": "la dalle de pression" }
+      ],
+      "neutralisation": [
+        { "id": "effacer", "facon": "auto", "requiert": "glyphe", "texte": "effacer le glyphe avec un outil tranchant (une action)" },
+        { "id": "caler", "facon": "objet", "requiert": "dalle", "objet": "spikes-iron", "texte": "caler une pointe de fer sous la dalle" }
+      ],
+      "evitement": [],
+      "apres": null,
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "2d10", "type": "fire" }], "zone": { "forme": "cone", "metres": 4.5 } },
+        { "niveaux": [5, 10], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "4d10", "type": "fire" }], "zone": { "forme": "cone", "metres": 9 } },
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "10d10", "type": "fire" }], "zone": { "forme": "cone", "metres": 18 } },
+        { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "18d10", "type": "fire" }], "zone": { "forme": "cone", "metres": 36 } }
+      ]
+    },
+    {
+      "cle": "hidden-pit",
+      "nom": "Fosse cachée",
+      "nomSrd": "Fosse camouflée",
+      "nomEn": "Hidden Pit",
+      "declencheur": "couvercle",
+      "declencheurTexte": "une créature se déplace sur le couvercle de la fosse",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "fosse", "action": "etudier", "competence": "investigation", "dd": 15, "quoi": "le couvercle de la fosse" }],
+      "neutralisation": [
+        { "id": "caler", "facon": "objet", "requiert": "fosse", "objet": "spikes-iron", "texte": "caler une pointe de fer entre le couvercle et le sol" },
+        { "id": "verrou", "facon": "sort", "requiert": "fosse", "sort": "arcane-lock", "texte": "tenir le couvercle fermé par Verrou magique" }
+      ],
+      "evitement": [],
+      "apres": "Le couvercle reste ouvert. Pour remonter : une Vitesse d'escalade, du matériel d'escalade ou une magie comme Pattes d'araignée.",
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "problematique", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "1d6", "type": "bludgeoning" }], "profondeurMetres": 3 },
+        { "niveaux": [5, 10], "gravite": "problematique", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "3d6", "type": "bludgeoning" }], "profondeurMetres": 9 },
+        { "niveaux": [11, 16], "gravite": "problematique", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "6d6", "type": "bludgeoning" }], "profondeurMetres": 18 },
+        { "niveaux": [17, 20], "gravite": "problematique", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "12d6", "type": "bludgeoning" }], "profondeurMetres": 36 }
+      ]
+    },
+    {
+      "cle": "poisoned-darts",
+      "nom": "Fléchettes empoisonnées",
+      "nomSrd": "Fléchettes empoisonnées",
+      "nomEn": "Poisoned Darts",
+      "declencheur": "dalle",
+      "declencheurTexte": "une créature se déplace sur une dalle de pression",
+      "sur": "sol",
+      "reArme": { "max": 3 },
+      "detection": [
+        { "id": "orifices", "action": "chercher", "competence": "perception", "dd": 15, "quoi": "les orifices dans les murs" },
+        { "id": "dalle", "action": "chercher", "competence": "perception", "dd": 15, "quoi": "la dalle de pression" }
+      ],
+      "neutralisation": [
+        { "id": "boucher", "facon": "auto", "requiert": "orifices", "texte": "boucher tous les orifices (cire, tissu, débris)" },
+        { "id": "caler", "facon": "objet", "requiert": "dalle", "objet": "spikes-iron", "texte": "caler une pointe de fer sous la dalle" }
+      ],
+      "evitement": [],
+      "apres": null,
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": false, "degats": [{ "formule": "1d6", "fois": "1d3", "type": "poison" }] },
+        { "niveaux": [5, 10], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": false, "degats": [{ "formule": "2d6", "fois": "1d3", "type": "poison" }] },
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": false, "degats": [{ "formule": "4d6", "fois": "1d3", "type": "poison" }] },
+        { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": false, "degats": [{ "formule": "7d6", "fois": "1d3", "type": "poison" }] }
+      ]
+    },
+    {
+      "cle": "poisoned-needle",
+      "nom": "Aiguille empoisonnée",
+      "nomSrd": "Aiguille empoisonnée",
+      "nomEn": "Poisoned Needle",
+      "declencheur": "serrure",
+      "declencheurTexte": "une créature ouvre la serrure du piège de façon inadaptée ou ne parvient pas à le désarmer",
+      "sur": "objet",
+      "reArme": null,
+      "detection": [{ "id": "aiguille", "action": "chercher", "competence": "perception", "dd": 15, "quoi": "l'aiguille dans la serrure" }],
+      "neutralisation": [{ "id": "desarmer", "facon": "test", "requiert": "aiguille", "competence": "sleight_of_hand", "dd": 15, "echecDeclenche": true, "texte": "désarmer l'aiguille (une action, test de Dextérité (Escamotage))" }],
+      "evitement": ["la bonne clef", "le sort Déblocage ou une magie équivalente"],
+      "apres": null,
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "problematique", "sauvegarde": { "carac": "con", "dd": 11 }, "moitieSurReussite": true, "degats": [{ "formule": "1d10", "type": "poison" }], "etats": [{ "cle": "poisoned", "duree": { "unit": "hour", "amount": 1 } }] },
+        { "niveaux": [5, 10], "gravite": "problematique", "sauvegarde": { "carac": "con", "dd": 13 }, "moitieSurReussite": true, "degats": [{ "formule": "2d10", "type": "poison" }], "etats": [{ "cle": "poisoned", "duree": { "unit": "hour", "amount": 1 } }] },
+        { "niveaux": [11, 16], "gravite": "problematique", "sauvegarde": { "carac": "con", "dd": 15 }, "moitieSurReussite": true, "degats": [{ "formule": "4d10", "type": "poison" }], "etats": [{ "cle": "poisoned", "duree": { "unit": "hour", "amount": 1 } }] },
+        { "niveaux": [17, 20], "gravite": "problematique", "sauvegarde": { "carac": "con", "dd": 17 }, "moitieSurReussite": true, "degats": [{ "formule": "10d10", "type": "poison" }], "etats": [{ "cle": "poisoned", "duree": { "unit": "hour", "amount": 1 } }] }
+      ]
+    },
+    {
+      "cle": "rolling-stone",
+      "nom": "Pierre qui roule",
+      "nomSrd": "Pierre roulante",
+      "nomEn": "Rolling Stone",
+      "declencheur": "dalle",
+      "declencheurTexte": "une créature se déplace sur une dalle de pression cachée",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "dalle", "action": "etudier", "competence": "investigation", "dd": 15, "quoi": "la dalle de pression et sa fonction" }],
+      "neutralisation": [{ "id": "caler", "facon": "objet", "requiert": "dalle", "objet": "spikes-iron", "texte": "caler une pointe de fer sous la dalle" }],
+      "evitement": [],
+      "apres": "Le rocher roule 18 m par tour jusqu'à heurter un mur ; un test de Force (Athlétisme) DD 20 le ralentit de 4,50 m.",
+      "paliers": [
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": false, "degats": [{ "formule": "10d10", "type": "bludgeoning" }], "etats": [{ "cle": "prone" }] },
+        { "niveaux": [17, 20], "gravite": "problematique", "sauvegarde": { "carac": "dex", "dd": 15 }, "moitieSurReussite": false, "degats": [{ "formule": "10d10", "type": "bludgeoning" }], "etats": [{ "cle": "prone" }] }
+      ]
+    },
+    {
+      "cle": "spiked-pit",
+      "nom": "Fosse à pieux",
+      "nomSrd": "Fosse hérissée de pieux",
+      "nomEn": "Spiked Pit",
+      "declencheur": "couvercle",
+      "declencheurTexte": "une créature se déplace sur le couvercle de la fosse",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "fosse", "action": "etudier", "competence": "investigation", "dd": 15, "quoi": "le couvercle de la fosse" }],
+      "neutralisation": [
+        { "id": "caler", "facon": "objet", "requiert": "fosse", "objet": "spikes-iron", "texte": "caler une pointe de fer entre le couvercle et le sol" },
+        { "id": "verrou", "facon": "sort", "requiert": "fosse", "sort": "arcane-lock", "texte": "tenir le couvercle fermé par Verrou magique" }
+      ],
+      "evitement": [],
+      "apres": "Le couvercle reste ouvert. Pour remonter : une Vitesse d'escalade, du matériel d'escalade ou une magie comme Pattes d'araignée.",
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "1d6", "type": "bludgeoning" }, { "formule": "2d8", "type": "piercing" }], "profondeurMetres": 3 },
+        { "niveaux": [5, 10], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "3d6", "type": "bludgeoning" }, { "formule": "3d8", "type": "piercing" }], "profondeurMetres": 9 },
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "6d6", "type": "bludgeoning" }, { "formule": "8d8", "type": "piercing" }], "profondeurMetres": 18 },
+        { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "12d6", "type": "bludgeoning" }, { "formule": "13d8", "type": "piercing" }], "profondeurMetres": 36 }
+      ]
+    }
+  ]
+}
