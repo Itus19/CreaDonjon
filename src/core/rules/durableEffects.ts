@@ -1,7 +1,7 @@
 import { EFFECT_TAGS, type EffectTag } from "./dissiper";
 import { zConductBrick, zTirageDeConduite, type ConductBrick, type TirageDeConduite } from "./conduite";
 import { z } from "zod";
-import { ACTION_RESTRICTIONS, zEndsOn, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, zEndsOn, zImmuniteSelonLaSource, zRollsBrick, zSourceLinkBrick, type ActionRestriction, type ImmuniteSelonLaSource, type DurableEffect, type DurableEffectEnd, type RollsBrick, type SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
 import { materialiserModificateurs, resolveDeclaredModifiers, rollBonus, type ActiveEffect, type BonusDie } from "./sheet";
 import type { FaitsDuJet } from "./situation";
@@ -61,6 +61,8 @@ export interface ActiveDurableEffect {
   restrictions?: ActionRestriction[];
   rolls?: RollsBrick;
   sourceLink?: SourceLinkBrick;
+  /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état contre une source des types retenus. */
+  immuniteContre?: ImmuniteSelonLaSource;
   /** V4-108 (D5, D6) : la zone qui dure, figée à la pose avec les nombres de la source. */
   zone?: ZoneFigee;
   /** V4-108 (D11) : l'effet de chaque tour, figé à la pose. */
@@ -205,6 +207,7 @@ export function instantiateDurableEffect(
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
     ...(def.source_link ? { sourceLink: def.source_link } : {}),
+    ...(def.condition_immunity_vs ? { immuniteContre: def.condition_immunity_vs } : {}),
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
@@ -223,6 +226,7 @@ export function briquesDeLEffet(e: ActiveDurableEffect) {
     ...(e.restrictions ? { restrictions: e.restrictions } : {}),
     ...(e.rolls ? { rolls: e.rolls } : {}),
     ...(e.sourceLink ? { source_link: e.sourceLink } : {}),
+    ...(e.immuniteContre ? { immuniteContre: e.immuniteContre } : {}),
   };
 }
 
@@ -501,6 +505,8 @@ export const zStoredEffectPayload = z.object({
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   rolls: zRollsBrick.optional(),
   sourceLink: zSourceLinkBrick.optional(),
+  /** V4-193 : absent des lignes antérieures. */
+  immuniteContre: zImmuniteSelonLaSource.optional(),
   /** V4-108 : absents des lignes antérieures. */
   zone: zZoneFigee.optional(),
   periodic: z.array(zPeriodiqueFige).optional(),
@@ -552,6 +558,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.restrictions ? { restrictions: e.restrictions } : {}),
       ...(e.rolls ? { rolls: e.rolls } : {}),
       ...(e.sourceLink ? { sourceLink: e.sourceLink } : {}),
+      ...(e.immuniteContre ? { immuniteContre: e.immuniteContre } : {}),
       ...(e.zone ? { zone: e.zone } : {}),
       ...(e.periodic ? { periodic: e.periodic } : {}),
       ...(e.item ? { item: e.item } : {}),

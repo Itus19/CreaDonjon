@@ -4,11 +4,11 @@ import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import type { ResolvedEffect } from "./triggers";
 import { substituteRefs } from "../formula/inspect";
-import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
+import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
 import { TAILLES, type Taille } from "./tailles";
-import { profilDEtats, type DefinitionsDEtats } from "./etats";
+import { profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "./etats";
 
 /**
  * V4-108 (D5, D6, D11) — les zones qui durent et l'effet de chaque tour, en
@@ -76,6 +76,9 @@ export interface ZoneFigee {
   scene?: NonNullable<ZoneBrick["scene"]>;
   /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
   modifiers?: ModificateurDeZone[];
+  /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
+  rolls?: NonNullable<ZoneBrick["rolls"]>;
+  condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
   /** V4-143 : la zone est un mur. */
   wall?: MurFige;
   /** V4-181 : elle s'éloigne de sa source au début de chacun de ses tours (Brume mortelle). */
@@ -152,6 +155,9 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
+  /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
+  rolls: zRollsBrick.optional(),
+  condition_immunity_vs: zImmuniteSelonLaSource.optional(),
   drift: z.object({ metres: z.number().positive().max(30), away_from: z.literal("source") }).optional(),
   aimed: z.literal(true).optional(),
   aim: z.number().min(-360).max(360).optional(),
@@ -250,6 +256,8 @@ export function figerZone(
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
+    ...(zone.rolls ? { rolls: zone.rolls } : {}),
+    ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
     ...(zone.wall ? { wall: { ...zone.wall, angle: normaliserAngle(angle) } } : {}),
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
     ...(zone.aimed ? { aimed: true as const } : {}),
@@ -294,6 +302,27 @@ export function modificateursDesZones(
   return zones
     .filter((z) => (z.zone.modifiers ?? []).length > 0 && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
     .map((z) => ({ key: `zone:${z.instanceId}`, label: z.label, modifiers: z.zone.modifiers ?? [] }));
+}
+
+/**
+ * V4-193 (Cercle magique) — les briques d'état que les zones posées donnent à une créature là où elle se tient : les
+ * jets subis (le Désavantage des attaques d'un Fiélon contre elle) et l'immunité d'état selon la source. Lues comme
+ * celles d'un effet qu'elle porterait (`profilDEtats`), recalculées à chaque jet. Sans position, rien.
+ */
+export function briquesDesZones(
+  zones: readonly ZonePosee[],
+  creature: CreatureEnZone & { pos: Point | null },
+  campDe: (id: string) => string | null,
+): BriquesDEffet[] {
+  if (!creature.pos) return [];
+  const pos = creature.pos;
+  return zones
+    .filter((z) => (z.zone.rolls || z.zone.condition_immunity_vs) && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
+    .map((z) => ({
+      sourceId: z.source,
+      ...(z.zone.rolls ? { rolls: z.zone.rolls } : {}),
+      ...(z.zone.condition_immunity_vs ? { immuniteContre: z.zone.condition_immunity_vs } : {}),
+    }));
 }
 
 export function figerPeriodiques(list: readonly PeriodicBrick[], refs: Readonly<Record<string, number>>): PeriodiqueFige[] {

@@ -394,6 +394,17 @@ export type ZoneWall = z.infer<typeof zZoneWall>;
  * gardiens ; `spell_object` : elle reste là où est posé l'objet du sort, la
  * Toile d'araignée, et se déplace avec lui), qui elle touche, ce qu'elle fait.
  */
+/**
+ * V4-193 — l'immunité d'un état contre une source de certains types seulement (Protection contre le mal et le bien,
+ * Cercle magique : ni Charmé ni Effrayé par un Fiélon ou un Mort-vivant). Un état posé par une telle source n'a aucun
+ * effet sur le porteur ; une autre source le pose normalement. Types en clés du SRD (`fiend`, `undead`).
+ */
+export const zImmuniteSelonLaSource = z.object({
+  conditions: z.array(z.string().min(1).max(40)).min(1).max(8),
+  creature_types: z.array(z.string().min(1).max(40)).min(1).max(14),
+});
+export type ImmuniteSelonLaSource = z.infer<typeof zImmuniteSelonLaSource>;
+
 export const zZoneBrick = z
   .object({
     area: zEffectArea,
@@ -422,6 +433,10 @@ export const zZoneBrick = z
      * choix du lanceur au moment de la pose.
      */
     modifiers: z.array(zModifier).optional(),
+    /** V4-193 (Cercle magique) : les jets subis de qui s'y trouve (le Désavantage des attaques des types retenus). */
+    rolls: zRollsBrick.optional(),
+    /** V4-193 (Cercle magique) : l'immunité d'état de qui s'y trouve, contre une source des types retenus. */
+    condition_immunity_vs: zImmuniteSelonLaSource.optional(),
     /** V4-143 : la zone est un mur (en ligne ou en anneau). */
     wall: zZoneWall.optional(),
     /** V4-181 : la taille de la zone selon la source, figée à la pose (Nappe de brouillard : 6 m de plus par niveau) ; remplace `area.size`. */
@@ -442,7 +457,7 @@ export const zZoneBrick = z
   .refine((z0) => z0.wall === undefined || z0.area.shape !== "cube", { message: "Un mur est une ligne ou un anneau." })
   .refine((z0) => z0.drift === undefined || (z0.anchor === "spell_object" && z0.wall === undefined), { message: "Seule une zone posée sur un objet de sort, hors mur, dérive." })
   .refine((z0) => z0.wall !== undefined || (z0.hits ?? []).every((h) => h.where === undefined), { message: "Un coup « près du côté actif » demande un mur." })
-  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
+  .refine((z0) => (z0.hits ?? []).length > 0 || z0.scene !== undefined || (z0.modifiers ?? []).length > 0 || z0.rolls !== undefined || z0.condition_immunity_vs !== undefined || z0.wall !== undefined, { message: "Une zone qui dure agit, change la scène, ou donne quelque chose." });
 export type ZoneBrick = z.infer<typeof zZoneBrick>;
 
 /**
@@ -500,6 +515,8 @@ export const zDurableEffect = z.object({
   rolls: zRollsBrick.optional(),
   /** V4-105 (D10) : le lien du porteur à la source de l'effet. */
   source_link: zSourceLinkBrick.optional(),
+  /** V4-193 (Protection contre le mal et le bien) : l'immunité d'état du porteur, contre une source des types retenus. */
+  condition_immunity_vs: zImmuniteSelonLaSource.optional(),
   /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */
   zone: zZoneBrick.optional(),
   /** V4-108 (D11) : ce que l'effet fait au porteur à chacun de ses tours. */

@@ -5,7 +5,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, dansLaZone, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -404,13 +404,14 @@ export async function jouerTourDesPnj(
     couteuses = reglages !== "not_found" && reglages.solo_costly_components;
   }
   // V4-179 : les zones qui durent du combat (un Silence), lues une fois, seulement quand un objet de sort est posé.
-  const zonesDuCombat: ZonePosee[] =
+  const zonesLues: { zones: ZonePosee[]; campDe: (id: string) => string | null } =
     lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)
-      ? (await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
+      ? await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: new Set([params.pcEntityId]), callerIsGm: true }).catch((err: unknown) => {
           console.error("V4-179 : zones du combat illisibles, ni Silence ni mur n'y sont lus", combat.id, err);
-          return { zones: [] as ZonePosee[] };
-        })).zones
-      : [];
+          return { zones: [] as ZonePosee[], campDe: () => null };
+        })
+      : { zones: [], campDe: () => null };
+  const zonesDuCombat = zonesLues.zones;
   /** V3.2-222 — le contrôle des composantes d'un sort pour ce PNJ : ses états, ce qu'il tient, son sac (V4-179 : et ceux de la zone où il se tient). */
   const composantesDuPnj = (p: CombatParticipantRow, m: MecaniqueSort, incantation: IncantationPnj) => {
     const items = p.entity_id ? (sacs.get(p.entity_id)?.data.items ?? []) : [];
@@ -923,14 +924,38 @@ export async function jouerTourDesPnj(
     const facteurDesZones = facteurDesZonesPour(zonesDuTerrain, pnj);
     return terrainPourLePas({ allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} }, soi, autres, lieuDifficile, ...(facteurDesZones ? { facteurDesZones } : {}) });
   };
-  const profilDe = (row: CombatParticipantRow) =>
-    profilDEtats({
-      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
-      ...(row.id === pj.id && briquesDuPj.length > 0 ? { effets: briquesDuPj } : {}),
+  /** V4-193 : le type d'une source d'état (clé du SRD), lu sur sa fiche allégée ; le personnage et une source inconnue : `null`. */
+  const typeDeLaSourceDEtat = (sourceId: string): string | null => {
+    const id = sourceId.startsWith("participant:") ? sourceId.slice("participant:".length) : sourceId;
+    const l = lignes.find((x) => x.id === id || (x.entity_id !== null && x.entity_id === id));
+    const brut = l && l.id !== pj.id && l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
+    return brut ? typeDeCreatureSrd(brut) : null;
+  };
+  const pcIdsDuProfil = new Set(pj.entity_id ? [pj.entity_id] : []);
+  const profilDe = (row: CombatParticipantRow) => {
+    const effets = [
+      ...(row.id === pj.id ? briquesDuPj : []),
       // V4-114 : les restrictions d'une conduite imposée (Confusion : ni action Bonus ni Réaction).
-      ...(conduites.has(row.id) ? { effets: [briquesDeLEffet(conduites.get(row.id)!)] } : {}),
+      ...(conduites.has(row.id) ? [briquesDeLEffet(conduites.get(row.id)!)] : []),
+      // V4-193 (Protection contre le mal et le bien sur un PNJ) : l'immunité selon la source des effets qu'il porte, déjà lus avec ses états liés.
+      ...(row.id === pj.id
+        ? []
+        : effetsLies
+            .filter((e) => e.combat_participant_id === row.id)
+            .flatMap((e) => {
+              const lu = effectFromRow(e, `participant:${row.id}`);
+              return lu?.immuniteContre ? [{ sourceId: lu.source, immuniteContre: lu.immuniteContre }] : [];
+            })),
+      // V4-193 (Cercle magique) : les jets subis et l'immunité selon la source que donne la zone où il se tient.
+      ...briquesDesZones(zonesDuCombat, { id: porteurDeLaLigne(row, pcIdsDuProfil), team: campDeLaLigne(row, pcIdsDuProfil), pos: at[row.id] ?? posOf(row) }, zonesLues.campDe),
+    ];
+    return profilDEtats({
+      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
+      ...(effets.length > 0 ? { effets } : {}),
+      typeDeLaSource: typeDeLaSourceDEtat,
       definitions,
     });
+  };
   const idsDe = (row: CombatParticipantRow) => [row.id, `participant:${row.id}`, ...(row.entity_id ? [row.entity_id] : [])];
 
   // V4-68 : les empoignades tenues (avec leur source), lues dans les effets déjà chargés. Une prise dont l'agrippeur

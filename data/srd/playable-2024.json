@@ -16683,7 +16683,7 @@
     }
   },
   "magic-circle": {
-    "_regle": "V4-192 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Les créatures dedans ont l'Avantage aux sauvegardes contre les états Charmé et Effrayé imposés par un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (l'interdiction du texte est approchée, les cinq types sont retenus).",
+    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone).",
     "activation": {
       "activations": [
         {
@@ -16744,40 +16744,34 @@
             "anchor": "spell_object",
             "affects": "all",
             "self": true,
-            "modifiers": [
-              {
-                "target": "save",
-                "op": "advantage",
-                "if": {
-                  "op": "and",
-                  "args": [
-                    {
-                      "op": "save_vs_creature_type",
-                      "types": [
-                        "celestial",
-                        "elemental",
-                        "fey",
-                        "fiend",
-                        "undead"
-                      ]
-                    },
-                    {
-                      "op": "or",
-                      "args": [
-                        {
-                          "op": "save_vs_condition",
-                          "key": "charmed"
-                        },
-                        {
-                          "op": "save_vs_condition",
-                          "key": "frightened"
-                        }
-                      ]
-                    }
+            "rolls": {
+              "attacks_against": [
+                {
+                  "roll": "disadvantage",
+                  "range": "any",
+                  "from_creature_types": [
+                    "celestial",
+                    "elemental",
+                    "fey",
+                    "fiend",
+                    "undead"
                   ]
                 }
-              }
-            ]
+              ]
+            },
+            "condition_immunity_vs": {
+              "conditions": [
+                "charmed",
+                "frightened"
+              ],
+              "creature_types": [
+                "celestial",
+                "elemental",
+                "fey",
+                "fiend",
+                "undead"
+              ]
+            }
           }
         }
       ]
@@ -16787,11 +16781,6 @@
         {
           "text": "La créature ne peut pénétrer dans le Cylindre de son plein gré sans recourir à des moyens magiques",
           "missing": "La barrière (et la sauvegarde de Charisme d'une téléportation) se joue à la main.",
-          "brick": "other"
-        },
-        {
-          "text": "La créature a le Désavantage aux jets d’attaque contre les cibles situées dans le Cylindre",
-          "missing": "Une zone ne donne pas encore de jets subis à ceux qu'elle couvre ; le MJ applique le Désavantage.",
           "brick": "other"
         },
         {

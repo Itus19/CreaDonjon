@@ -383,3 +383,20 @@ describe("V4-192 — jets subis réservés à certains types de créature", () =
     expect(contre(null).avantage).toBe("normal");
   });
 });
+
+describe("V4-193 — immunité d'état contre une source de certains types", () => {
+  const protege = { sourceId: "paladin", immuniteContre: { conditions: ["charmed", "frightened"], creature_types: ["fiend", "undead"] } };
+  const typeDe = (id: string) => (id === "diablotin" ? "fiend" : id === "mage" ? "humanoid" : null);
+
+  it("Charmé par un Fiélon n'a aucun effet ; Charmé par un mage, si", () => {
+    const parLeFielon = profilDEtats({ conditions: [{ key: "charmed", sourceId: "diablotin" }], effets: [protege], typeDeLaSource: typeDe });
+    expect(parLeFielon.etats).toEqual([]);
+    expect(parLeFielon.liens).toEqual([]);
+    const parLeMage = profilDEtats({ conditions: [{ key: "charmed", sourceId: "mage" }], effets: [protege], typeDeLaSource: typeDe });
+    expect(parLeMage.etats).toEqual(["charmed"]);
+  });
+
+  it("sans source connue, l'état compte", () => {
+    expect(profilDEtats({ conditions: [{ key: "frightened", sourceId: null }], effets: [protege], typeDeLaSource: typeDe }).etats).toEqual(["frightened"]);
+  });
+});

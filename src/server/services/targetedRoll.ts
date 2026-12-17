@@ -13,6 +13,7 @@ import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } fr
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
 import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
@@ -49,7 +50,7 @@ import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
-import { effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -1375,13 +1376,22 @@ export async function resolveTargetedRoll(
             return e ? [briquesDeLEffet(e)] : [];
           })
       : [];
+    // V4-193 (Cercle magique) : les jets subis que donne la zone où se tient la cible (Désavantage des types retenus).
+    const briquesDeZoneCible = panVise ? [] : await briquesDesZonesPour(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, cible: target, callerIsGm: !joueur });
     // V4-146 : un état déjà posé dont un PJ ou un allié est immunisé (Aura de dévotion, de courage) ne compte pas.
     const immunites = await immunitesDesLignesAvecEtats(supabase, { campaignId: params.campaignId, locale: params.locale, participants: tousParticipants, pcEntityIds, lignes: [attaquant, target], ...(ctx ? { loaded: [ctx] } : {}) });
     // V4-105 (D9, D10) : ce que les états font à l'attaque. Aveuglé et Invisible restent à la perception quand elle est calculée.
     const situation = situationDAttaque({
-      assaillant: profilDEtats({ conditions: conditionsWithSource(etats(attaquant), effetsAttaquant), sansPerception: vue !== null, immunites: (attaquant && immunites[attaquant.id]) || [], definitions }),
+      assaillant: profilDEtats({
+        conditions: conditionsWithSource(etats(attaquant), effetsAttaquant),
+        sansPerception: vue !== null,
+        immunites: (attaquant && immunites[attaquant.id]) || [],
+        definitions,
+        // V4-193 : Charmé ou Effrayé par une source dont il est protégé (Protection contre le mal et le bien) : sans effet.
+        ...((await protectionsSelonLaSource(supabase, { porteur: attaquant, cles: etats(attaquant), effets: effetsAttaquant, lignes: tousParticipants, worldId: campaign.worldId, locale: params.locale })) ?? {}),
+      }),
       // V4-130 (D9) : les briques des effets que porte un PJ visé (Témérité : les attaques contre lui ont l'avantage).
-      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], definitions, ...(briquesCible.length > 0 ? { effets: briquesCible } : {}) }),
+      cible: profilDEtats({ conditions: etats(target).map((key) => ({ key, sourceId: null })), sansPerception: vue !== null, immunites: immunites[target.id] ?? [], definitions, ...(briquesCible.length + briquesDeZoneCible.length > 0 ? { effets: [...briquesCible, ...briquesDeZoneCible] } : {}) }),
       cibleIds: cles,
       auContact: estAuContact({
         assaillant: attaquant && attaquant.pos_x !== null && attaquant.pos_y !== null ? { x: attaquant.pos_x, y: attaquant.pos_y } : null,

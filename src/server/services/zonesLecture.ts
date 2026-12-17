@@ -1,10 +1,11 @@
 import "server-only";
+import type { BriquesDEffet } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { abriDesMurs, brechesDuMur, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, briquesDesZones, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, toucheParLaZone, zonesAllumees, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -408,6 +409,21 @@ export async function effetsDesZonesPour(
     label: z.label,
     modifiers: z.modifiers.map((m) => ({ target: m.target, op: m.op, ...(m.value === undefined ? {} : { value: m.value }), source: z.key, label: `${z.label} (zone)`, layer: 7 as const })),
   }));
+}
+
+/**
+ * V4-193 (Cercle magique) — les briques d'état que les zones posées donnent à cette ligne là où elle se tient : le
+ * Désavantage des attaques des types retenus, l'immunité d'état selon la source. Coût (QUOTAS) : comme
+ * `effetsDesZonesPour`, rien sans objet de sort sur le plan ; sinon une lecture des effets du combat.
+ */
+export async function briquesDesZonesPour(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; callerIsGm: boolean },
+): Promise<BriquesDEffet[]> {
+  const pos = posOf(p.cible);
+  if (!pos || !p.lignes.some(estObjetDeSort)) return [];
+  const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.cible.combat_id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
+  return briquesDesZones(scene.zones, { id: porteurDeLaLigne(p.cible, p.pcEntityIds), team: campDeLaLigne(p.cible, p.pcEntityIds), pos }, scene.campDe);
 }
 
 /**
