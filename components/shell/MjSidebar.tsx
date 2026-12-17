@@ -112,6 +112,7 @@ export default function MjSidebar({
   const tools: { key: MjToolKey; label: string }[] = [
     { key: "notes", label: t("blocNotes") },
     { key: "afflictions", label: t("afflictions") },
+    { key: "milieu", label: t("milieu") },
     { key: "calendrier", label: t("calendrier") },
     { key: "calendrier-reel", label: t("calendrierReel") },
     { key: "chat", label: t("chat") },

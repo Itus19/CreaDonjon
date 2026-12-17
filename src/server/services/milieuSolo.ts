@@ -23,6 +23,7 @@ import {
   type DangerDuMilieu,
   type EtatDuMilieu,
   type LieuDuMilieu,
+  type ProtectionsDuMilieu,
 } from "@/src/core/rules/milieu";
 import { weatherForScene, type WeatherContext } from "@/src/core/weather/sceneWeather";
 import { loadWeatherContext } from "@/src/server/services/sceneWeather";
@@ -65,14 +66,16 @@ export interface MilieuDuTour {
 const VIDE: MilieuDuTour = { contexte: null, motsDuLieu: "", dangers: [], effets: [], faits: [], aLEau: false };
 
 const d20 = () => serverRng.nextInt(20) + 1;
-function jetAvec(avantage: Avantage, mod: number): number {
+/** Une sauvegarde du milieu, au dé du serveur (règle 8). */
+export function jetDuMilieu(avantage: Avantage, mod: number): number {
   const a = d20();
   if (avantage === "normal") return a + mod;
   const b = d20();
   return (avantage === "advantage" ? Math.max(a, b) : Math.min(a, b)) + mod;
 }
 
-function lieuDe(p: { scene: SceneState; contexte: WeatherContext; motsDuLieu: string; dansLEau: boolean }): { lieu: LieuDuMilieu; precipitation: LieuDuMilieu["precipitation"] } {
+/** Le lieu et la météo d'une scène, en mots de règle. */
+export function lieuDe(p: { scene: SceneState; contexte: WeatherContext; motsDuLieu: string; dansLEau: boolean }): { lieu: LieuDuMilieu; precipitation: LieuDuMilieu["precipitation"] } {
   const meteo = weatherForScene(p.contexte, p.scene.time, pieceCourante(p.scene));
   const enMer = p.scene.voyage?.troncons[p.scene.voyage.index]?.kind === "sea";
   const lieu: LieuDuMilieu = {
@@ -138,6 +141,22 @@ export async function milieuAvantLeTour(
   return { contexte, motsDuLieu, dangers, effets, faits, aLEau };
 }
 
+/** Ce qui protège le personnage du milieu : ses résistances, son sac, son armure, sa nage. Rien n'est relu. */
+export function protectionsDuPersonnage(ctx: CharacterActionContext, dort: boolean): ProtectionsDuMilieu {
+  const sac = (ctx.inventoryData?.items ?? [])
+    .filter((i) => i.qty > 0)
+    .map((i) => ("label" in i ? { cle: null, nom: i.label } : { cle: i.ref.kind === "rule" ? i.ref.key : null, nom: i.ref.kind === "rule" ? (ctx.ruleNameByKey[i.ref.key] ?? i.ref.key) : "" }));
+  const defenses = ctx.sheet.damageDefenses;
+  return {
+    resistances: [...defenses.resist, ...defenses.immune],
+    dort,
+    ...protectionsDuSac(sac),
+    armure: ctx.sheet.armorWorn,
+    vitesseDeNage: (ctx.sheet.speeds.swim?.value ?? 0) > 0,
+    conScore: ctx.sheet.abilities.con.score,
+  };
+}
+
 /**
  * Une fois l'horloge avancée : les sauvegardes que le temps passé exposé
  * demande. Rend la scène avec l'état du milieu du personnage, et les faits ;
@@ -152,8 +171,6 @@ export async function milieuApresLeTemps(
   const dansLEau = p.avant.aLEau || dansLEauApres(p.scene, entityId, p.texte);
   const { lieu } = lieuDe({ scene: p.scene, contexte: p.avant.contexte, motsDuLieu: p.avant.motsDuLieu, dansLEau });
   const dangers = dangersDuLieu(lieu);
-  const sac = (p.ctx.inventoryData?.items ?? []).filter((i) => i.qty > 0).map((i) => ("label" in i ? { cle: null, nom: i.label } : { cle: i.ref.kind === "rule" ? i.ref.key : null, nom: i.ref.kind === "rule" ? (p.ctx.ruleNameByKey[i.ref.key] ?? i.ref.key) : "" }));
-  const defenses = p.ctx.sheet.damageDefenses;
   const etatAvant = p.scene.milieu?.[entityId] ?? null;
   const runtime = dangers.length > 0 && etatAvant ? await getEntityRuntimeState(supabase, entityId, p.campaignId) : null;
   const r = avancerLeMilieu({
@@ -161,15 +178,8 @@ export async function milieuApresLeTemps(
     dangers,
     minutes: p.minutes,
     nom: p.ctx.entityName,
-    protections: {
-      resistances: [...defenses.resist, ...defenses.immune],
-      dort: p.dort,
-      ...protectionsDuSac(sac),
-      armure: p.ctx.sheet.armorWorn,
-      vitesseDeNage: (p.ctx.sheet.speeds.swim?.value ?? 0) > 0,
-      conScore: p.ctx.sheet.abilities.con.score,
-    },
-    jet: (carac, avantage) => jetAvec(avantage, p.ctx.sheet.savingThrows[carac].mod),
+    protections: protectionsDuPersonnage(p.ctx, p.dort),
+    jet: (carac, avantage) => jetDuMilieu(avantage, p.ctx.sheet.savingThrows[carac].mod),
     epuisementAvant: runtime?.exhaustion ?? 0,
     jour: p.scene.time.day,
   });

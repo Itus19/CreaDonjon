@@ -297,6 +297,7 @@ function FeuilleOutils({
     generateurs: tMj("generateurs"),
     probabilites: tMj("probabilites"),
     afflictions: tMj("afflictions"),
+    milieu: tMj("milieu"),
     table: t("table"),
     notes: tMj("blocNotes"),
     "livre-de-sessions": tMj("livreDeSessions"),
@@ -310,7 +311,7 @@ function FeuilleOutils({
     personnalisation: tMj("personnalisation"),
   };
   const groupes: { cle: string; titre: string; outils: OutilFeuille[] }[] = [
-    { cle: "seance", titre: t("outilsEnSeance"), outils: ["initiative", "rencontres", "generateurs", "probabilites", "afflictions", "table"] },
+    { cle: "seance", titre: t("outilsEnSeance"), outils: ["initiative", "rencontres", "generateurs", "probabilites", "afflictions", "milieu", "table"] },
     {
       cle: "preparation",
       titre: t("outilsPreparation"),

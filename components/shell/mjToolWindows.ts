@@ -13,6 +13,7 @@ import type { GeneratorToolWindowData } from "@/src/server/services/generators";
 import type { NotebookWorkspaceData } from "@/src/server/services/sharedNotes";
 import type { TablePc } from "@/src/server/services/tableParty";
 import type { VueDesAfflictions } from "@/src/server/services/afflictionsDuMj";
+import type { VueDuMilieu } from "@/src/server/services/milieuALaTable";
 
 /**
  * Forme JSON d'une fenetre d'outil MJ (retour utilisateur, V2-M7 suite) —
@@ -77,7 +78,9 @@ export type MjToolWindowData =
   /** V3.1-34 : l'outil Table — les PJ de la campagne, et les noms d'états du ruleset pour « + état ». */
   | { tool: "table"; campaignId: string | null; party: TablePc[]; conditions: string[] }
   /** V4-94 : les afflictions de la table, lues pour le MJ (null : pas de campagne ou pas MJ). */
-  | { tool: "afflictions"; campaignId: string | null; vue: VueDesAfflictions | null };
+  | { tool: "afflictions"; campaignId: string | null; vue: VueDesAfflictions | null }
+  /** V4-92 : les dangers du milieu de la scène, lus pour le MJ (null : pas de campagne ou pas MJ). */
+  | { tool: "milieu"; campaignId: string | null; vue: VueDuMilieu | null };
 
 export function isMjToolWindowData(data: unknown): data is MjToolWindowData {
   return !!data && typeof data === "object" && "tool" in data;

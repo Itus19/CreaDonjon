@@ -390,3 +390,31 @@ export function altitudeDuTroncon(t: { ciel?: { from: { climate?: Record<string,
 export function eauProfondeDuLieu(motsDuLieu: string): boolean {
   return contientUnMot(motsDuLieu, A.motsDeLEauProfonde);
 }
+
+/** V4-92 — ce que le MJ a posé ou retiré à la table, par-dessus ce que dit la météo. */
+export interface MilieuPose {
+  ajoutes: DangerDuMilieu[];
+  retires: DangerDuMilieu[];
+  /** Les dangers en jeu, figés au dernier geste ou à la dernière lecture du MJ : la bascule du combat les lit sans relire la météo. */
+  enJeu: DangerDuMilieu[];
+}
+export const zMilieuPose = z.object({
+  ajoutes: z.array(zDangerDuMilieu).max(DANGERS_DU_MILIEU.length),
+  retires: z.array(zDangerDuMilieu).max(DANGERS_DU_MILIEU.length),
+  enJeu: z.array(zDangerDuMilieu).max(DANGERS_DU_MILIEU.length),
+});
+
+/** Les dangers en jeu : ceux de la météo et du lieu, plus ceux que le MJ pose, moins ceux qu'il retire. */
+export function dangersEnJeu(lus: readonly DangerDuMilieu[], pose: Pick<MilieuPose, "ajoutes" | "retires"> | null | undefined): DangerDuMilieu[] {
+  const retires = new Set(pose?.retires ?? []);
+  return DANGERS_DU_MILIEU.filter((d) => !retires.has(d) && (lus.includes(d) || (pose?.ajoutes ?? []).includes(d)));
+}
+
+/** Le MJ allume ou éteint un danger : ce qu'il pose contre la météo, ce qu'il retire d'elle. */
+export function basculerLeDanger(pose: Pick<MilieuPose, "ajoutes" | "retires"> | null | undefined, danger: DangerDuMilieu, actif: boolean, lus: readonly DangerDuMilieu[]): Pick<MilieuPose, "ajoutes" | "retires"> {
+  const ajoutes = (pose?.ajoutes ?? []).filter((d) => d !== danger);
+  const retires = (pose?.retires ?? []).filter((d) => d !== danger);
+  if (actif && !lus.includes(danger)) ajoutes.push(danger);
+  if (!actif && lus.includes(danger)) retires.push(danger);
+  return { ajoutes, retires };
+}

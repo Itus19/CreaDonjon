@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   REGLES_DU_MILIEU,
   avancerLeMilieu,
+  basculerLeDanger,
+  dangersEnJeu,
   dangersDuLieu,
   entreeDansLEau,
   estAcclimate,
@@ -249,5 +251,16 @@ describe("la tempête de sable", () => {
     expect(tempeteDeSable("gale", "hot_desert")).toBe(true);
     expect(tempeteDeSable("gale", "grassland")).toBe(false);
     expect(tempeteDeSable("breeze", "hot_desert")).toBe(false);
+  });
+});
+
+describe("ce que le MJ pose à la table", () => {
+  it("ajoute à la météo, ou la contredit", () => {
+    const lus = ["froid_extreme", "vent_fort"] as const;
+    const pose = basculerLeDanger(null, "verglas", true, [...lus]);
+    expect(dangersEnJeu([...lus], pose)).toEqual(["froid_extreme", "verglas", "vent_fort"]);
+    const sansVent = basculerLeDanger(pose, "vent_fort", false, [...lus]);
+    expect(dangersEnJeu([...lus], sansVent)).toEqual(["froid_extreme", "verglas"]);
+    expect(basculerLeDanger(sansVent, "vent_fort", true, [...lus])).toEqual({ ajoutes: ["verglas"], retires: [] });
   });
 });

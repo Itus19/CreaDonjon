@@ -18,6 +18,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
+import { verglasALaBascule } from "@/src/server/services/milieuALaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -210,6 +211,15 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       await propagationAuDebutDuTour(supabase, { campaignId: combat.campaign_id, callerId: params.actorUserId, combatId: combat.id, entrantId: entrant.id, lignes: participants, moteur: MOTEUR_DES_AFFLICTIONS });
     } catch (err) {
       console.error("Propagation d'une contagion au début du tour impossible", entrant.id, err);
+    }
+  }
+  // V4-92 : l'entrant commence son tour sur le verglas que le MJ a mis en jeu (outil « Milieu ») : Dextérité DD 10 ou à terre.
+  if (entrant && avant && avant.status === "running") {
+    try {
+      const campagne = await getCampaign(supabase, combat.campaign_id);
+      if (campagne) await verglasALaBascule(supabase, { combat, entrant, isPc: pj !== undefined, worldId: campagne.worldId, actorUserId: params.actorUserId });
+    } catch (err) {
+      console.error("Verglas au début du tour impossible", entrant.id, err);
     }
   }
   // V4-114 (esquisse table A) : la conduite imposée de l'entrant ; le serveur tire le dé d'une table (Confusion), le range

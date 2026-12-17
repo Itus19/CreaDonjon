@@ -12,7 +12,7 @@ import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
-import { zEtatDuMilieu, type EtatDuMilieu } from "./milieu";
+import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "./milieu";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
@@ -443,6 +443,8 @@ export interface SceneState {
    * s'il est dans l'eau. Des faits, pas des jauges (règle 16).
    */
   milieu?: Record<string, EtatDuMilieu>;
+  /** V4-92 — à la table, les dangers que le MJ pose ou retire (outil « Milieu »), et ceux en jeu. */
+  milieuPose?: MilieuPose;
 }
 
 export interface SceneCombatMinds {
@@ -706,6 +708,7 @@ export const zSceneState = z.object({
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
   milieu: z.record(z.string(), zEtatDuMilieu).optional(),
+  milieuPose: zMilieuPose.optional(),
   releve: z.literal(true).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
