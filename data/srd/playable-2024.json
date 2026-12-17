@@ -16696,7 +16696,7 @@
     }
   },
   "magic-circle": {
-    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone). Une créature des types retenus ne peut pas y entrer de son plein gré (barrière par type) ; inversé, elle ne peut pas en sortir, et la protection vaut pour qui se tient dehors.",
+    "_regle": "V4-192, V4-193 — Cercle magique (sort, niveau 3, incantation 1 minute, 1 heure, sans concentration) : un Cylindre de 3 m de rayon et 6 m de haut posé sur l'objet du sort (V4-108, D6). Contre un Céleste, un Élémentaire, une Fée, un Fiélon ou un Mort-vivant (les cinq types retenus), qui se tient dans le cylindre est attaqué avec le Désavantage et ne peut être ni Charmé ni Effrayé par lui (jets subis et immunité selon la source donnés par la zone). Une créature des types retenus ne peut pas y entrer de son plein gré (barrière par type) ; inversé, elle ne peut pas en sortir, et la protection vaut pour qui se tient dehors. V4-194 : 1 heure de plus par niveau d'emplacement au-delà du 3e (`amount_by_slot`).",
     "activation": {
       "activations": [
         {
@@ -16783,7 +16783,33 @@
           "modifiers": [],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 4,
+                "amount": 2
+              },
+              {
+                "from_level": 5,
+                "amount": 3
+              },
+              {
+                "from_level": 6,
+                "amount": 4
+              },
+              {
+                "from_level": 7,
+                "amount": 5
+              },
+              {
+                "from_level": 8,
+                "amount": 6
+              },
+              {
+                "from_level": 9,
+                "amount": 7
+              }
+            ]
           },
           "concentration": false,
           "ends_on": [],
@@ -16852,7 +16878,33 @@
           "modifiers": [],
           "duration": {
             "unit": "hour",
-            "amount": 1
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 4,
+                "amount": 2
+              },
+              {
+                "from_level": 5,
+                "amount": 3
+              },
+              {
+                "from_level": 6,
+                "amount": 4
+              },
+              {
+                "from_level": 7,
+                "amount": 5
+              },
+              {
+                "from_level": 8,
+                "amount": 6
+              },
+              {
+                "from_level": 9,
+                "amount": 7
+              }
+            ]
           },
           "concentration": false,
           "ends_on": [],
@@ -16911,15 +16963,6 @@
             },
             "protects_outside": true
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "La durée augmente de 1 heure par niveau d’emplacement au-delà",
-          "missing": "La durée reste d'une heure ; plus longue, le MJ la prolonge.",
-          "brick": "other"
         }
       ]
     }
@@ -17307,6 +17350,1370 @@
         {
           "text": "Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute",
           "missing": "L'Avantage du lanceur près de la meute se donne à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "light": {
+    "_regle": "V4-194 — Lumière : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre",
+          "missing": "La lumière suit la créature qui tient l'objet ; un objet posé, ou recouvert, se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "resistance": {
+    "_regle": "V4-194 — Résistance : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle réduit les dégâts subis de 1d4",
+          "missing": "Les dégâts réduits d'un dé (une fois par tour) se retranchent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "sorcerous-burst": {
+    "_regle": "V4-194 — Éruption ensorcelée : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si vous obtenez un 8 sur un d8 du sort, vous pouvez en lancer un autre",
+          "missing": "Les d8 en plus sur un 8 (au plus le modificateur d'incantation) se lancent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "thaumaturgy": {
+    "_regle": "V4-194 — Thaumaturgie : ce que l'effet décrit ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Pour toute la durée, vous avez l’Avantage aux tests de Charisme (Intimidation)",
+          "missing": "L'Avantage de la Voix retentissante se donne à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "bane": {
+    "_regle": "V4-194 — Imprécation : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle soustrait 1d4 au résultat correspondant",
+          "missing": "Le d4 retranché des attaques et des sauvegardes se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "dissonant-whispers": {
+    "_regle": "V4-194 — Murmures dissonants : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous",
+          "missing": "La fuite par la Réaction se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "grease": {
+    "_regle": "V4-194 — Graisse (sort, niveau 1, 1 minute, sans concentration) : un carré de 3 m en un point à 18 m, Terrain difficile ; qui s'y tient quand elle apparaît, y entre ou y finit son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108), coup d'apparition (V4-181).",
+    "activation": {
+      "activations": [
+        {
+          "id": "grease",
+          "label": {
+            "fr": "Graisse",
+            "en": "Grease"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "grease",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "grease"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "grease",
+          "label": {
+            "fr": "Graisse",
+            "en": "Grease"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": false,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 3,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "difficult_terrain": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "appear",
+                  "enter",
+                  "turn_end"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "prone"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "entangle": {
+    "_regle": "V4-194 — Enchevêtrement (sort, niveau 1, concentration 1 minute) : un carré de 6 m à 27 m devient un Terrain difficile ; chaque créature autre que le lanceur dans la zone à l'incantation : JS de Force ou Entravée jusqu'à la fin du sort ; une action et un test de Force (Athlétisme) contre le DD du sort la libèrent.",
+    "activation": {
+      "activations": [
+        {
+          "id": "entangle",
+          "label": {
+            "fr": "Enchevêtrement",
+            "en": "Entangle"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "entangle",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "entangle"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "entangle",
+          "label": {
+            "fr": "Enchevêtrement",
+            "en": "Entangle"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cube",
+              "size": 6,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "scene": {
+              "difficult_terrain": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "appear"
+                ],
+                "save": {
+                  "ability": "str",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "restrained"
+                ],
+                "escape": {
+                  "ability": "str",
+                  "skill": "athletics",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "hex": {
+    "_regle": "V4-194 — Maléfice (sort, niveau 1, concentration 1 heure ; 4 h au 2e, 8 h aux 3e et 4e, 24 h au 5e et plus) : action Bonus, une créature vue à 27 m ; 1d6 nécrotiques en plus quand le lanceur la touche d'un jet d'attaque ; Désavantage aux tests de la caractéristique choisie (une variante par caractéristique) ; si elle tombe à 0 PV, une action Bonus déplace le maléfice (même variante). Comme la Marque du chasseur (V4-107 : B5, D7).",
+    "activation": {
+      "activations": [
+        {
+          "id": "hex",
+          "label": {
+            "fr": "Maléfice",
+            "en": "Hex"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 1
+            }
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "target",
+              "effect": "hex-str"
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "hex-caster"
+            }
+          ],
+          "variants": [
+            {
+              "id": "str",
+              "label": {
+                "fr": "Force",
+                "en": "Strength"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-str"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            },
+            {
+              "id": "dex",
+              "label": {
+                "fr": "Dextérité",
+                "en": "Dexterity"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-dex"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            },
+            {
+              "id": "con",
+              "label": {
+                "fr": "Constitution",
+                "en": "Constitution"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-con"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            },
+            {
+              "id": "int",
+              "label": {
+                "fr": "Intelligence",
+                "en": "Intelligence"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-int"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            },
+            {
+              "id": "wis",
+              "label": {
+                "fr": "Sagesse",
+                "en": "Wisdom"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-wis"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            },
+            {
+              "id": "cha",
+              "label": {
+                "fr": "Charisme",
+                "en": "Charisma"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "hex-cha"
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "hex-caster"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous maudissez une créature que vous voyez à portée."
+          }
+        },
+        {
+          "id": "hex-move",
+          "label": {
+            "fr": "Déplacer le maléfice",
+            "en": "Move the hex"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 27,
+              "unit": "m"
+            },
+            "must_see": true
+          },
+          "effects": [
+            {
+              "action": "transfer_effect",
+              "who": "target",
+              "effect": "hex-str",
+              "when_bearer": "down"
+            }
+          ],
+          "variants": [
+            {
+              "id": "str",
+              "label": {
+                "fr": "Force",
+                "en": "Strength"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-str",
+                  "when_bearer": "down"
+                }
+              ]
+            },
+            {
+              "id": "dex",
+              "label": {
+                "fr": "Dextérité",
+                "en": "Dexterity"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-dex",
+                  "when_bearer": "down"
+                }
+              ]
+            },
+            {
+              "id": "con",
+              "label": {
+                "fr": "Constitution",
+                "en": "Constitution"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-con",
+                  "when_bearer": "down"
+                }
+              ]
+            },
+            {
+              "id": "int",
+              "label": {
+                "fr": "Intelligence",
+                "en": "Intelligence"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-int",
+                  "when_bearer": "down"
+                }
+              ]
+            },
+            {
+              "id": "wis",
+              "label": {
+                "fr": "Sagesse",
+                "en": "Wisdom"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-wis",
+                  "when_bearer": "down"
+                }
+              ]
+            },
+            {
+              "id": "cha",
+              "label": {
+                "fr": "Charisme",
+                "en": "Charisma"
+              },
+              "effects": [
+                {
+                  "action": "transfer_effect",
+                  "who": "target",
+                  "effect": "hex-cha",
+                  "when_bearer": "down"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Si la cible tombe à 0 point de vie avant la fin du sort, vous pouvez désigner une nouvelle cible à l’un de vos tours suivants, par une action Bonus."
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "hex-str",
+          "label": {
+            "fr": "Maléfice (Force)",
+            "en": "Hex (Strength)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.str",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-dex",
+          "label": {
+            "fr": "Maléfice (Dextérité)",
+            "en": "Hex (Dexterity)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.dex",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-con",
+          "label": {
+            "fr": "Maléfice (Constitution)",
+            "en": "Hex (Constitution)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.con",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-int",
+          "label": {
+            "fr": "Maléfice (Intelligence)",
+            "en": "Hex (Intelligence)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.int",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-wis",
+          "label": {
+            "fr": "Maléfice (Sagesse)",
+            "en": "Hex (Wisdom)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.wis",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-cha",
+          "label": {
+            "fr": "Maléfice (Charisme)",
+            "en": "Hex (Charisma)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "check.cha",
+              "op": "disadvantage"
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null
+        },
+        {
+          "id": "hex-caster",
+          "label": {
+            "fr": "Maléfice (sur sa victime)",
+            "en": "Hex (on the cursed)"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "damage",
+              "op": "add",
+              "value": {
+                "op": "dice",
+                "count": 1,
+                "faces": 6
+              },
+              "damage_type": "necrotic",
+              "if": {
+                "op": "or",
+                "args": [
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-str"
+                  },
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-dex"
+                  },
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-con"
+                  },
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-int"
+                  },
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-wis"
+                  },
+                  {
+                    "op": "target_bears_effect",
+                    "key": "hex-cha"
+                  }
+                ]
+              }
+            }
+          ],
+          "duration": {
+            "unit": "hour",
+            "amount": 1,
+            "amount_by_slot": [
+              {
+                "from_level": 2,
+                "amount": 4
+              },
+              {
+                "from_level": 3,
+                "amount": 8
+              },
+              {
+                "from_level": 5,
+                "amount": 24
+              }
+            ]
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "hex-move"
+          },
+          "passage": "Jusqu’à la fin du sort, vous infligez 1d6 dégâts nécrotiques supplémentaires à la cible chaque fois que vous la touchez avec un jet d’attaque."
+        }
+      ]
+    }
+  },
+  "hideous-laughter": {
+    "_regle": "V4-194 — Fou rire : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS",
+          "missing": "Le JS refait aux dégâts, avec l'Avantage, se joue à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "ne peut se relever d’elle-même",
+          "missing": "Se relever n'est pas encore refusé par le moteur : la table l'interdit (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "ice-knife": {
+    "_regle": "V4-194 — Couteau de glace : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité",
+          "missing": "Seule la cible fait le JS de l'explosion ; ses voisines à 1,50 m le font à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "sanctuary": {
+    "_regle": "V4-194 — Sanctuaire : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse",
+          "missing": "La sauvegarde de qui vise la créature protégée se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "blur": {
+    "_regle": "V4-194 — Flou : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Un assaillant qui vous perçoit par la Vision aveugle ou la Vision lucide est immunisé contre cet effet.",
+          "missing": "Le Désavantage vaut contre tout assaillant ; Vision aveugle et Vision lucide s'en défont à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "calm-emotions": {
+    "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.",
+          "missing": "Un état déjà posé n'est pas réprimé : la table le retire à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "celle-ci devient indifférente à leur égard",
+          "missing": "L'indifférence envers des créatures choisies se joue au récit (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "continual-flame": {
+    "_regle": "V4-194 — Flamme éternelle : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Une flamme jaillit d’un objet que vous touchez physiquement.",
+          "missing": "La lumière suit la créature qui tient l'objet ; un objet posé, ou recouvert, se joue à la main.",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "detect-thoughts": {
+    "_regle": "V4-194 — Détection des pensées : ce que l'effet décrit ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "la cible effectue un jet de sauvegarde de Sagesse",
+          "missing": "La sauvegarde pour sonder l'esprit, et le test d'Arcanes qui y met fin, se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "enlarge-reduce": {
+    "_regle": "V4-194 — Agrandissement/rapetissement : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.",
+          "missing": "La sauvegarde d'une cible non consentante se joue à la main avant de poser l'effet (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "infligent 1d4 dégâts de moins quand elles touchent (minimum de 1 dégât)",
+          "missing": "Le d4 retranché des dégâts se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "enthrall": {
+    "_regle": "V4-194 — Discours captivant : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Toute créature que vous ou vos compagnons êtes en train d’affronter réussit automatiquement ce JS.",
+          "missing": "La réussite d'office des créatures qu'on affronte se donne à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "levitate": {
+    "_regle": "V4-194 — Lévitation : ce que l'effet décrit ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "monte verticalement d’un maximum de 6 m et y reste, en suspension",
+          "missing": "L'altitude n'est pas sur le plan ; la hauteur et la sauvegarde d'une cible non consentante se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "mind-spike": {
+    "_regle": "V4-194 — Épine mentale : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "vous connaissez également la position de la cible tant que le sort persiste",
+          "missing": "Connaître la position de la cible, qui ne peut se cacher ni rester Invisible aux yeux du lanceur, se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "phantasmal-force": {
+    "_regle": "V4-194 — Force fantasmagorique : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques",
+          "missing": "Les 2d8 psychiques, quand la cible est dans l'illusion ou à 1,50 m, se lancent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "ray-of-enfeeblement": {
+    "_regle": "V4-194 — Rayon affaiblissant : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle soustrait aussi 1d8 à tous ses jets de dégâts",
+          "missing": "Le d8 retranché des dégâts se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "warding-bond": {
+    "_regle": "V4-194 — Lien de protection : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "chaque fois qu’elle subit des dégâts, vous en subissez autant",
+          "missing": "Les dégâts reportés sur le lanceur se jouent à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "Tant que la cible se trouve dans un rayon de 18 m de vous",
+          "missing": "La distance de 18 m, et la fin du sort à 0 PV du lanceur, se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "beacon-of-hope": {
+    "_regle": "V4-194 — Lueur d'espoir : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "récupère le maximum possible de points de vie chaque fois qu’on la soigne",
+          "missing": "Les soins reçus au maximum se comptent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "bestow-curse": {
+    "_regle": "V4-194 — Malédiction : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
+          "missing": "Le Désavantage contre le seul lanceur, et l'Esquive imposée au début de chaque tour, se jouent à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.",
+          "missing": "La durée et la concentration selon l'emplacement se règlent à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "par un jet d’attaque ou un sort",
+          "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque ; ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "fear": {
+    "_regle": "V4-194 — Terreur : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "sous peine de lâcher ce qu’elle tient",
+          "missing": "Lâcher ce qu'elle tient se joue à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
+          "missing": "Le JS refait hors de vue du lanceur se joue à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "haste": {
+    "_regle": "V4-194 — Hâte : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "la cible voit sa Vitesse doubler",
+          "missing": "La Vitesse doublée se compte à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
+          "missing": "L'action en plus (une attaque, Désengagement, Furtivité, Pointe ou Utilisation) se donne à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "la cible en proie à une vague de léthargie subit l’état Neutralisé et sa vitesse est de 0",
+          "missing": "La léthargie à la fin du sort se pose à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "hypnotic-pattern": {
+    "_regle": "V4-194 — Motif hypnotique : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "si quelqu’un d’autre consacre une action à la sortir de son hébétude",
+          "missing": "Sortir une créature de son hébétude par une action se joue à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "Chaque créature prise dans la zone, si elle voit le motif",
+          "missing": "Le Cube de 9 m n'est pas sur la fiche du sort : chaque créature visée se nomme ; qui ne voit pas le motif s'en défait à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "sleet-storm": {
+    "_regle": "V4-194 — Tempête de neige (sort, niveau 3, concentration 1 minute) : un Cylindre de 6 m de rayon et 12 m de haut en un point à 45 m ; Visibilité nulle, Terrain difficile ; qui y entre pour la première fois d'un tour ou y commence son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108).",
+    "activation": {
+      "activations": [
+        {
+          "id": "sleet-storm",
+          "label": {
+            "fr": "Tempête de neige",
+            "en": "Sleet Storm"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "sleet-storm",
+              "replaces": true
+            },
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "sleet-storm"
+            }
+          ],
+          "variants": null
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "sleet-storm",
+          "label": {
+            "fr": "Tempête de neige",
+            "en": "Sleet Storm"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "zone": {
+            "area": {
+              "shape": "cylinder",
+              "size": 6,
+              "height": 12,
+              "origin": "point"
+            },
+            "anchor": "spell_object",
+            "affects": "all",
+            "self": true,
+            "scene": {
+              "obscured": "heavy",
+              "difficult_terrain": true
+            },
+            "hits": [
+              {
+                "when": [
+                  "enter",
+                  "turn_start"
+                ],
+                "save": {
+                  "ability": "dex",
+                  "dc": {
+                    "op": "ref",
+                    "name": "spell_save_dc"
+                  }
+                },
+                "conditions": [
+                  "prone"
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
+          "missing": "La Concentration perdue sur un échec, et les flammes nues éteintes, se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "slow": {
+    "_regle": "V4-194 — Lenteur : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque",
+          "missing": "Une seule attaque par action Attaque se compte à la main (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "il y a 25 % de chances que le sort échoue",
+          "missing": "Les 25 % d'échec d'un sort à composante somatique se lancent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "animate-dead": {
+    "_regle": "V4-194 — Animation des morts (sort, niveau 3, incantation 1 minute) : un squelette (des os) ou un zombi (un cadavre), deux de plus par niveau d'emplacement au-delà du 3e ; ils suivent les ordres du lanceur (convocation, C15).",
+    "activation": {
+      "activations": [
+        {
+          "id": "animate-dead",
+          "label": {
+            "fr": "Animation des morts",
+            "en": "Animate Dead"
+          },
+          "cost": {
+            "action": "none",
+            "resources": [],
+            "slot": {
+              "level": 3
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "summon",
+              "who": "self",
+              "creature": "skeleton",
+              "count": {
+                "op": "sub",
+                "args": [
+                  {
+                    "op": "mul",
+                    "args": [
+                      {
+                        "op": "num",
+                        "value": 2
+                      },
+                      {
+                        "op": "ref",
+                        "name": "slot.level"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "num",
+                    "value": 5
+                  }
+                ]
+              }
+            }
+          ],
+          "variants": [
+            {
+              "id": "skeleton",
+              "label": {
+                "fr": "Squelette",
+                "en": "Skeleton"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "skeleton",
+                  "count": {
+                    "op": "sub",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 2
+                          },
+                          {
+                            "op": "ref",
+                            "name": "slot.level"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "num",
+                        "value": 5
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "id": "zombie",
+              "label": {
+                "fr": "Zombi",
+                "en": "Zombie"
+              },
+              "effects": [
+                {
+                  "action": "summon",
+                  "who": "self",
+                  "creature": "zombie",
+                  "count": {
+                    "op": "sub",
+                    "args": [
+                      {
+                        "op": "mul",
+                        "args": [
+                          {
+                            "op": "num",
+                            "value": 2
+                          },
+                          {
+                            "op": "ref",
+                            "name": "slot.level"
+                          }
+                        ]
+                      },
+                      {
+                        "op": "num",
+                        "value": 5
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "durable_effects": []
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "La créature reste sous votre contrôle pendant 24 heures",
+          "missing": "Le contrôle de 24 heures, et sa reprise sur quatre créatures en relançant le sort, se suivent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "expeditious-retreat": {
+    "_regle": "V4-194 — Repli expéditif : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous entreprenez l’action Pointe et",
+          "missing": "La Pointe prise au lancer du sort (le déplacement en plus de ce tour) se compte à la main (V4-195).",
           "brick": "other"
         }
       ]

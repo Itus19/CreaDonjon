@@ -1,0 +1,20 @@
+# ☐ V4-195 — Les briques qui manquent aux sorts de classe des niveaux 0 à 3 · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** Suite de V4-194, qui a écrit en données tout ce que les briques existantes savaient dire. Ce qui reste des sorts des niveaux 0 à 3 demande du moteur : finir ces listes, sorts non écrits et sorts partiels.
+
+**À faire.**
+- **Sorts non écrits** : Crosse des druides (l'arme prend la caractéristique d'incantation et le dé monte), Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Modification d'apparence (corriger d'abord son nom français, que la base donne à tort comme « Métamorphose »), Souffle du dragon (action accordée au porteur), Image miroir (doubles qui détournent les attaques), Détection de l'invisibilité, Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés).
+- **Bonus négatif en dé** (soustraire 1d4 ou 1d8) : Imprécation, Résistance (réduction de dégâts), Rapetissement, Rayon affaiblissant.
+- **Lumière portée** par une créature ou un objet qui bouge : Lumière, Flamme éternelle, Lumière du jour sur un objet.
+- **Autres manques nommés dans `coverage.gaps`** : dés qui explosent (Éruption ensorcelée), partage des dégâts (Lien de protection), soins au maximum (Lueur d'espoir), Foncer à l'incantation (Repli expéditif), sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), répétition sur dégâts et relèvement interdit (Fou rire), voisins de la cible (Couteau de glace), sauvegarde des non-consentants (Agrandissement/Rapetissement), réussite automatique des adversaires (Discours captivant), suivi de la cible (Épine mentale), dégâts de l'illusion (Force fantasmagorique), suppression et indifférence (Apaisement des émotions), sauvegarde de Détection des pensées, Lévitation, les trois manques de Malédiction, de Terreur et de Hâte, Motif hypnotique (zone, secouer), Tempête de neige (Concentration), Lenteur (une attaque, 25 % d'échec des sorts), Animation des morts (contrôle de 24 heures).
+- **Restes partiels du paladin et du rôdeur** : Invocation d'animaux (Avantage du lanceur près de la meute), Lumière du jour (Ténèbres dissipées), Passage sans trace (pistage), Croissance d'épines (reconnaître le sol piégé) ; et les partiels plus anciens Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens.
+- **En solo** : choisir la variante d'un sort de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) d'après l'intention, au lieu de la première.
+- Noyau d'abord, tests en premier, en réutilisant les briques ; une interface nouvelle passe d'abord par des esquisses. Après fusion : import des sorts, relevé régénéré, Project status republié.
+
+**Critères d'acceptation**
+- [ ] Les sorts de classe des niveaux 0 à 3 sont jouables au relevé de couverture, sauf ce que les Limites nomment avec son ticket.
+- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+
+**Dépend de.** V4-194.

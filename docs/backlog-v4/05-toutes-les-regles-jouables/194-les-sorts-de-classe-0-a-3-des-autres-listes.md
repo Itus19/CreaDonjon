@@ -1,4 +1,4 @@
-# ☐ V4-194 — Les sorts de classe des niveaux 0 à 3 des autres listes · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-194 — Les sorts de classe des niveaux 0 à 3 des autres listes · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -11,7 +11,25 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Après fusion : import des sorts (`--only=Spells`), relevé régénéré, Project status republié.
 
 **Critères d'acceptation**
-- [ ] Chaque liste traitée est jouable aux niveaux 0 à 3 (relevé de couverture), sauf ce que les Limites nomment avec son ticket.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Chaque liste traitée est jouable aux niveaux 0 à 3 (relevé de couverture), sauf ce que les Limites nomment avec son ticket.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-192, V4-193.
+
+## Ce qui a été fait
+
+**72 sorts écrits en briques**, sans migration ni code de moteur nouveau : 66 dans `data/srd/spell-effects-2024.json`, et dans `playable-2024.json` les zones (Graisse, Enchevêtrement, Tempête de neige), Maléfice et Animation des morts.
+
+- **Jouables, effet décrit** (aucune conséquence de règle à arbitrer) : Lumières dansantes, Druidisme, Main du mage, Message, Illusion mineure, Prestidigitation, Compréhension des langues, Création ou destruction d'eau, Déguisement, Disque flottant, Texte illusoire, Image silencieuse, Serviteur invisible, Verrou magique, Aura magique de l'arcaniste, Augure, Doux repos, Déblocage, Bouche magique, Corde enchantée, Clairvoyance, Image majeure, Fusion dans la pierre, Monture fantôme, Communication à distance, Communication avec les morts, Petite hutte, Don des langues.
+- **Jouables, mécanique** : Assistance (une variante par compétence), Couleurs dansantes, Lueurs féeriques, Graisse, Enchevêtrement (évasion), Maléfice (marque transférable, comme la Marque du chasseur), Armure du mage, Rayon empoisonné, Cécité/Surdité, Amélioration de caractéristique, Invisibilité, Pattes d'araignée, Poussière d’étoile (montée par niveau du personnage), Vol, et le reste partiel Cercle magique (une heure de plus par niveau d'emplacement, `amount_by_slot`).
+- **Écrits, partiels** (la part jouable est posée, le reste nommé dans `coverage.gaps` et repris par V4-195) : Lumière, Flamme éternelle, Résistance, Éruption ensorcelée, Thaumaturgie, Imprécation, Murmures dissonants, Repli expéditif, Fou rire, Couteau de glace, Sanctuaire, Flou, Apaisement des émotions, Détection des pensées, Agrandissement/Rapetissement, Discours captivant, Lévitation, Épine mentale, Force fantasmagorique, Rayon affaiblissant, Lien de protection, Lueur d'espoir, Malédiction, Terreur, Hâte, Motif hypnotique, Tempête de neige, Lenteur, Animation des morts.
+- **Import** : `scripts/ingest-srd.ts` pose aussi la montée en puissance saisie à côté d'une charge v2, et accepte l'axe `character_level` (`scaling_axis`) pour un sort mineur.
+- Test du noyau : `srdSpellEffectsData.test.ts` fixe le genre de chaque sort ajouté.
+
+## Limites
+
+Reprises par **V4-195** :
+- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Modification d'apparence (la base lui donne à tort le nom « Métamorphose »), Souffle du dragon, Image miroir, Détection de l'invisibilité, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : bonus négatif en dé (Imprécation, Résistance, Rapetissement, Rayon affaiblissant), lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
+- Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
+- En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.
