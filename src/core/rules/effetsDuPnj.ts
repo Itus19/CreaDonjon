@@ -13,6 +13,8 @@ export interface CeQueDonnentSesEffets {
   attaque: { valeur: number; des: BonusDie[]; etat: RollState };
   sauvegarde: (ability: Ability) => { valeur: number; des: BonusDie[]; etat: RollState };
   ca: (base: number) => number;
+  /** V4-195 (Lenteur) : une seule attaque par action Attaque (`attacks_per_action.one`) ; sa multiattaque se réduit à un coup. */
+  uneSeuleAttaque: boolean;
 }
 
 const desDe = (cibles: readonly string[], mods: readonly Modifier[]): BonusDie[] =>
@@ -37,5 +39,6 @@ export function ceQueDonnentSesEffets(effets: readonly ActiveDurableEffect[], po
     attaque: { valeur: somme(attaque, mods), des: desDe(attaque, mods), etat: resolveRollState(attaque, mods) },
     sauvegarde: (a) => ({ valeur: somme(sauvegarde(a), mods), des: desDe(sauvegarde(a), mods), etat: resolveRollState(sauvegarde(a), mods) }),
     ca: (base) => pileSurUneValeur("ac", mods, base),
+    uneSeuleAttaque: mods.some((m) => m.target === "attacks_per_action.one"),
   };
 }

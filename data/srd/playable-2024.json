@@ -18188,7 +18188,7 @@
       "gaps": [
         {
           "text": "toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse",
-          "missing": "La sauvegarde de qui vise la créature protégée se joue à la main (V4-195).",
+          "missing": "En solo, le PNJ qui vise le personnage protégé fait ce JS (raté : une autre cible, ou il renonce) ; à la table, et pour un compagnon protégé, il se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18513,7 +18513,7 @@
       "gaps": [
         {
           "text": "elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque",
-          "missing": "Un PJ n'a plus qu'une attaque par action Attaque ; l'Attaque multiple d'un PNJ ou d'un monstre se réduit à la main (V4-195).",
+          "missing": "Un PJ n'a plus qu'une attaque par action Attaque ; en solo, la multiattaque d'un PNJ ralenti se réduit à un coup ; à la table, elle se réduit à la main (V4-195).",
           "brick": "other"
         },
         {

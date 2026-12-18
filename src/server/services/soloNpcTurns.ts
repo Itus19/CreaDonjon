@@ -5012,6 +5012,21 @@ async function jouerTourDesPnjSansSelles(
         continue;
       }
     }
+    // V4-195 (Sanctuaire) : pour viser le personnage protégé, le PNJ fait d'abord le JS de la garde (une fois par tour) ;
+    // raté, il choisit un autre ennemi, ou renonce à l'attaque s'il n'en a pas d'autre.
+    const garde = pjEntite && ennemis.some((e) => e.joueur) ? effetsDuPj.find((e) => e.garde)?.garde : undefined;
+    if (garde) {
+      const fichePnj = statblocks.get(pnj.entity_id);
+      const bonus = fichePnj ? modificateurJetPnj(fichePnj, { kind: "save", key: garde.ability, label: ABILITY_LABELS[garde.ability] }) : 0;
+      const jet = resoudreJetPnj(bonus, garde.dc, serverRng, sauvegardeSelonEtats(profilDe(pnj), garde.ability), etatsActuels(pnj));
+      const nom = effetsDuPj.find((e) => e.garde)?.label ?? "Sanctuaire";
+      if (!jet.reussi) {
+        ennemis = ennemis.filter((e) => !e.joueur);
+        faits.push(`${pnj.label} ne peut se résoudre à viser ${pj.label} (${nom} : sauvegarde de ${ABILITY_LABELS[garde.ability]} ratée)${ennemis.length > 0 ? " et choisit une autre cible" : ""}.`);
+      } else {
+        faits.push(`${pnj.label} passe outre ${nom} (sauvegarde de ${ABILITY_LABELS[garde.ability]} réussie).`);
+      }
+    }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
@@ -5826,7 +5841,11 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : le Souffle répulsif, quand il prend plus d'ennemis que d'alliés et qu'un ennemi pris est encore debout :
     // à la place de sa dernière attaque (dans sa multiattaque), ou de toute son action s'il en prend au moins deux (dragonnet).
     const repulsif = repulsifs.get(pnj.entity_id);
-    const sequence = sequenceDuTour(pnj.entity_id, action.attack, zone);
+    // V4-195 (Lenteur) : une seule attaque par action ; sa multiattaque se réduit à son premier coup.
+    const sequenceEntiere = sequenceDuTour(pnj.entity_id, action.attack, zone);
+    const ralenti = sequenceEntiere.length > 1 && (await effetsDeLaLigne(pnj))?.uneSeuleAttaque === true;
+    if (ralenti) faits.push(`${pnj.label}, ralenti, ne porte qu'une attaque de sa multiattaque.`);
+    const sequence = ralenti ? sequenceEntiere.slice(0, 1) : sequenceEntiere;
     const prisParLeSouffle = repulsif ? ciblesDeCapacite(pnj, repulsif.cap, cible) : [];
     const ennemisDuSouffle = prisParLeSouffle.filter((id) => campDe(lignes.find((l) => l.id === id)!) !== campDuPnj).length;
     const souffleAuLieuDeFrapper = repulsif !== undefined && !repulsif.dansLaMultiattaque && ennemisDuSouffle >= 2;

@@ -105,6 +105,8 @@ export interface ActiveDurableEffect {
   doubles?: number;
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
   clignote?: true;
+  /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
+  garde?: { ability: Ability; dc: number };
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
@@ -226,6 +228,8 @@ export function instantiateDurableEffect(
     repeatSaveDc?: number;
     /** V4-193 : le DD de la libération, déjà calculé avec les nombres de la source (`escape.dc`). */
     escapeDc?: number;
+    /** V4-195 : le DD de la garde (Sanctuaire), déjà calculé avec les nombres de la source (`ward.dc`). */
+    wardDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
@@ -282,6 +286,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
+    ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
@@ -648,6 +653,7 @@ export const zStoredEffectPayload = z.object({
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
   clignote: z.literal(true).optional(),
+  garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
 });
 
 export interface StoredEffectRow {
@@ -700,6 +706,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
+      ...(e.garde ? { garde: e.garde } : {}),
     },
   };
 }

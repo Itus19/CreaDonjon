@@ -30,6 +30,12 @@ describe("V4-193 — ce que les effets qui durent donnent à un PNJ à fiche all
     expect(r.attaque.valeur).toBe(0);
   });
 
+  it("V4-195 — Lenteur : une seule attaque par action ; sans elle, la multiattaque reste", () => {
+    const lenteur = effet("slow", [{ target: "attacks_per_action.one", op: "set", value: 1 }, { target: "ac", op: "add", value: -2 }]);
+    expect(ceQueDonnentSesEffets([lenteur], "participant:p1").uneSeuleAttaque).toBe(true);
+    expect(ceQueDonnentSesEffets([benediction], "participant:p1").uneSeuleAttaque).toBe(false);
+  });
+
   it("Bouclier de la foi : +2 à la CA ; Peau d'écorce : au moins 17", () => {
     const r = ceQueDonnentSesEffets([effet("shield-of-faith", [{ target: "ac", op: "add", value: 2 }])], "participant:p1");
     expect(r.ca(13)).toBe(15);

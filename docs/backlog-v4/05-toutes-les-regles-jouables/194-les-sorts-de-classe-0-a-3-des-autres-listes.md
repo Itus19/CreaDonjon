@@ -57,6 +57,12 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Coup au but** : nouveau genre de sort `weapon_attack` (une attaque de source `weapon`). En solo, le sort se joue par le chemin de l'attaque d'arme avec l'arme équipée (celle que la phrase nomme d'abord), par la caractéristique d'incantation (`caracImposee`) ; dégâts radiants si la phrase le dit, 1d6 radiant en plus au niveau 5, 2d6 au 11, 3d6 au 17 (doublés sur un critique) ; il se paie comme un sort (l'action Magie). Sans arme équipée, refusé (`weapon_not_held`).
 - Glyphe de garde reste au V4-195 : c'est un piège posé sur un lieu, que le moteur des pièges ne sait pas encore construire d'après un sort.
 
+## Compléter d'abord, 6e passe (18 décembre)
+
+- **Sanctuaire** : brique d'effet qui dure `ward` (JS et DD figé à la pose). En solo, le PNJ qui vise le personnage protégé fait d'abord ce JS de Sagesse, une fois par tour ; raté, il choisit une autre cible, ou prend l'action Esquiver faute d'autre.
+- **Lenteur** sur un PNJ : en solo, sa multiattaque se réduit à un coup (`attacks_per_action.one` lu par `effetsDuPnj`).
+- Glyphe de garde, examiné de nouveau : en solo, un piège posé par le personnage ne jouerait que si un PNJ le franchit, et aucun PNJ ne marche encore sur un piège ; il reste au V4-195.
+
 ## Limites
 
 Reprises par **V4-195** :

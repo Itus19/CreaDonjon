@@ -598,6 +598,11 @@ export const zDurableEffect = z.object({
    * (`clignotement.ts`).
    */
   blink: z.literal(true).optional(),
+  /**
+   * V4-195 (Sanctuaire) : qui vise le porteur d'une attaque ou d'un sort nuisible fait d'abord ce JS (DD figé à la
+   * pose) ; raté, il doit choisir une autre cible ou renoncer.
+   */
+  ward: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 
