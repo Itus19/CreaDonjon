@@ -3,8 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
 import { dcForTier } from "@/src/core/rules/checkDifficulty";
-import { drawThingQuality, fineDc, hasteInText, readThing, taskOf, thingDc, thingLabelFr, type CheckTask, type FineDcResult, type FineDcScene } from "@/src/core/rules/fineDc";
+import { MIN_DC, drawThingQuality, fineDc, hasteInText, readThing, taskOf, thingDc, thingLabelFr, type CheckTask, type FineDcResult, type FineDcScene } from "@/src/core/rules/fineDc";
 import { pieceCourante } from "@/src/core/rules/scene";
+import { cleDObjet, minutesAbsolues, ouvertureSansMagie } from "@/src/core/rules/objetDuMonde";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -41,7 +42,7 @@ export async function ddFinDuTest(
     text: string;
     tier: CheckTier | undefined;
   }
-): Promise<FineDcResult | null> {
+): Promise<(FineDcResult & { impossible?: undefined }) | { impossible: "magic_lock"; label: string } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   const thing = readThing(params.text, params.check);
   const task = taskOf(params.check, thing?.kind ?? null);
@@ -52,6 +53,14 @@ export async function ddFinDuTest(
     // ADR 0147 §6 : la base s'appelle « fouille », qu'une chose soit cachée ou non.
     if (cache !== null) base = { label: "fouille", dc: cache };
     else if (params.tier) base = { label: "fouille", dc: dcForTier(params.tier) };
+  }
+  // V4-116 (G1) : la chose qu'un sort a touchée — déverrouillée (Déblocage), rien ne résiste ; sous Verrou magique,
+  // aucune ouverture sans magie (SRD 5.2.1) : pas de jet du tout, le tour est refusé avant tout dé.
+  if (!base && thing && scene && (thing.kind === "lock" || thing.kind === "forcible")) {
+    const cle = { locationId: scene.locationId, piece: pieceCourante(scene), nom: thing.noun };
+    const ouverture = ouvertureSansMagie(scene.objetsDuMonde?.[cleDObjet(cle)], params.ctx.entityId, minutesAbsolues(scene.time));
+    if (ouverture === "verrou_magique") return { impossible: "magic_lock", label: `${thing.noun} sous verrou magique` };
+    if (ouverture === "libre") base = { label: `${thing.noun} déverrouillée`, dc: MIN_DC };
   }
   if (!base && thing && scene) {
     const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;

@@ -42,7 +42,7 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
 
   it("chaque sort a le genre que le moteur sait jouer", () => {
     const genres = Object.fromEntries(SAISIES.map(([k, s]) => [k, spellGenre(s.payload !== undefined ? zEffectsBlockData.parse(s.payload) : effectsV1ToV2({ effects: [effetDe(s)] }))]));
-    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "described", "misty-step": "teleport", "dimension-door": "teleport", thunderwave: "save", "water-breathing": "buff", "feather-fall": "buff", "water-walk": "buff", "power-word-heal": "heal", "power-word-kill": "threshold", "power-word-stun": "threshold",
+    expect(genres).toEqual({ "chromatic-orb": "attack", "false-life": "temp_hp", "detect-magic": "detect", elementalism: "described", mending: "world", "misty-step": "teleport", "dimension-door": "teleport", thunderwave: "save", "water-breathing": "buff", "feather-fall": "buff", "water-walk": "buff", "power-word-heal": "heal", "power-word-kill": "threshold", "power-word-stun": "threshold",
       // V4-112 : révéler, relever un mort, mettre fin à un effet.
       "detect-evil-and-good": "detect",
       "detect-poison-and-disease": "detect",
@@ -54,6 +54,8 @@ describe("les briques des sorts SRD 2024 écrites à la main", () => {
       "remove-curse": "end_effect",
       "greater-restoration": "end_effect",
       "lesser-restoration": "end_effect", command: "save", suggestion: "save", confusion: "save", "dominate-beast": "save", "dominate-person": "save", "dominate-monster": "save",
+      // V4-116 : le monde répond (objet, illusion, voyage lointain).
+      knock: "world", "arcane-lock": "world", "minor-illusion": "world", "silent-image": "world", "major-image": "world", teleport: "world", "plane-shift": "world", "word-of-recall": "world",
       // V4-192 : les sorts de classe des niveaux 0 à 3 qui restaient.
       bless: "buff", "shield-of-faith": "buff", "purify-food-and-drink": "described", aid: "buff", "protection-from-poison": "buff", "locate-object": "described", "create-food-and-water": "described", "zone-of-truth": "described", heroism: "buff", "magic-weapon": "buff", "protection-from-evil-and-good": "buff", longstrider: "buff", barkskin: "buff", darkvision: "buff", "protection-from-energy": "buff", jump: "described", alarm: "described", goodberry: "described", "speak-with-animals": "described", "animal-messenger": "described", "find-traps": "described", "locate-animals-or-plants": "described", nondetection: "described", "plant-growth": "described", "speak-with-plants": "described" });
   });

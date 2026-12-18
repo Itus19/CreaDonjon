@@ -7,7 +7,7 @@
 ## En bref
 
 - **70 briques** suffisent à découper les **213 règles** de l'échantillon (178 du SRD, 35 du contenu personnel), soit une brique pour trois règles de l'échantillon et, rapporté au corpus d'environ 2 000 fiches, **une brique pour une trentaine de règles**. Une règle emploie en moyenne 3,6 briques.
-- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8 ; puis V4-112, C16, C17 et C20 : 71, 2 et 6 ; puis V4-114, C18 et G4 : 73, 1 et 5).
+- **36 briques existent** dans le moteur, **12 sont partielles**, **22 manquent** (comptes du 9 décembre ; depuis, V4-104 a fait passer C2, F2 et A6 à « existe » : 39, 10 et 21 ; puis V4-105, D8, D9 et D10 : 42, 9 et 19 ; puis V4-117, C15 : 43, 9 et 18 ; V4-56 ajoute trois briques qui existent, E13 à E15, hors échantillon : 46, 9 et 18, soit 73 briques ; puis V4-109, A8, A10 et A13 : 49, 9 et 15 ; V4-57 en ajoute deux qui existent, E16 et E17 : 51, 9 et 15, soit 75 briques ; puis V4-111, A5 : 52, 8 et 15 ; puis V4-106, E6 et E7 : 54, 8 et 13 ; V4-58 en ajoute deux qui existent, E18 et E19 : 56, 8 et 13, soit 77 briques ; V4-59 en ajoute deux qui existent, E20 et E21 : 58, 8 et 13, soit 79 briques ; puis V4-107, B3, B5 et D7 : 61, 6 et 12 ; puis V4-113, C11 et C12 : 63, 4 et 12 ; puis V4-108, D5, D6 et D11 : 66, 3 et 10 ; puis V4-115, F3 et F5 : 68, 3 et 8 ; puis V4-112, C16, C17 et C20 : 71, 2 et 6 ; puis V4-114, C18 et G4 : 73, 1 et 5 ; puis V4-116, G1, G2 et G3 : 76, 1 et 2).
 - Avec les seules briques qui existent, **38 %** des règles de l'échantillon s'expriment déjà en entier ; **19 %** attendent une brique partielle ; **43 %** attendent une brique manquante. **13 règles** gardent un morceau qu'aucune brique commune ne dit : chacune reçoit sa **brique étroite** (§7, groupe H, ticket V4-118), jouable et réutilisable par une règle maison, puis généralisée au troisième cas (ADR 0059).
 - Les familles les plus loin du compte sont les **créatures** (72 % attendent une brique manquante : multiattaque, effets à la touche) et les **états** (67 % : restrictions d'actions, jets subis). Les espèces et historiques sont les plus avancés (70 % exprimables).
 - Les comptes **confirment** le vocabulaire retenu par l'auteur : aucune brique ne demande un cinquième vocabulaire. Ce que les blocs des sorts, des monstres et des objets savent dire en plus (l'attaque, la détection, les charges) se range dans le vocabulaire des aptitudes comme une brique de plus. Le nombre de types d'effet passe de 18 à 25 (27 avec les briques étroites du §7), sous le plafond de trente (`specs/editeur-de-fiche.md` §2.4).
@@ -135,9 +135,9 @@
 
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
-| G1 | Effet sur un objet du monde | ouvrir, réparer, verrouiller, briser, contenir | manque | — | 2 | Sac sans fond, Carafe intarissable | V4-116 |
-| G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD | manque | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | V4-116 |
-| G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan | manque | — | 1 | Téléportation | V4-116 |
+| G1 | Effet sur un objet du monde | ouvrir, réparer, verrouiller, briser (effet `object_effect`, `objetDuMonde.ts`) ; contenir (cible `contain.lb`, `encumbrance.ts`) | existe | — | 2 | Sac sans fond, Carafe intarissable | — |
+| G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD (effet `create_illusion`, `illusion.ts`) | existe | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | — |
+| G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan (effet `travel_far`, table de familiarité, `voyageLointain.ts`) | existe | — | 1 | Téléportation | — |
 | G4 | Table tirée | « le MJ décide » devenu une table ou un choix contraint en données ; effet `roll_table` (un dé, des plages, des effets par entrée) et table de conduite (`tableTiree.ts`) | existe | — | 8 | Confusion, Sac à malices | — |
 
 ## 2. Les comptes par brique
@@ -215,9 +215,9 @@
 | F3 | Actions et résistance légendaires | existe | 3 | 0 | 3 | hors tour |
 | F4 | Incantation de PNJ | existe | 3 | 0 | 3 | action |
 | F5 | Exception sur les dégâts subis | existe | 3 | 0 | 3 | aucune |
-| G1 | Effet sur un objet du monde | manque | 2 | 0 | 2 | — |
-| G2 | Illusion à percer | manque | 3 | 0 | 3 | — |
-| G3 | Voyage lointain | manque | 1 | 0 | 1 | — |
+| G1 | Effet sur un objet du monde | existe | 2 | 0 | 2 | — |
+| G2 | Illusion à percer | existe | 3 | 0 | 3 | — |
+| G3 | Voyage lointain | existe | 1 | 0 | 1 | — |
 | G4 | Table tirée | existe | 2 | 6 | 8 | — |
 
 ## 3. La couverture de l'échantillon
@@ -307,7 +307,7 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 | 10 | ☑ [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) Pousser, attirer, téléporter | C11, C12 | ≈ 55 | ≈ 35 | 11 sorts poussent ou attirent, 13 téléportent ; botte Poussée |
 | 11 | ☑ [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) Imposer une conduite, tirer sur une table | C18, G4 | ≈ 55 | ≈ 20 | 41 sorts de charme ou d'ordre ; Confusion, Sac à malices |
 | 12 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) Créatures légendaires et régénération | F3, F5 | ≈ 65 | 0 seul | 32 monstres ont la Résistance légendaire ; Régénération, Robustesse de mort-vivant |
-| 13 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) Le monde répond aux sorts : objets, illusions, voyage lointain | G1, G2, G3 | ≈ 70 | ≈ 35 | 21 sorts d'illusion, 19 de voyage entre plans ou lieux |
+| 13 | ☑ [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) Le monde répond aux sorts : objets, illusions, voyage lointain | G1, G2, G3 | ≈ 70 | ≈ 35 | 21 sorts d'illusion, 19 de voyage entre plans ou lieux |
 | 14 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) Les créatures convoquées dont le profil suit le niveau | C15 | ≈ 10 au SRD | ≈ 10 | Convocation de dragon, Appel de destrier ; **17 fiches personnelles** (9 sorts de convocation, 8 esprits) ; **fait** (le profil ; les fiches personnelles restent à saisir) |
 
 **L'ordre suit les comptes, avec deux écarts.** Les états passent deuxièmes alors qu'ils touchent moins de règles que l'avantage selon la situation : toute règle qui pose un état (une sauvegarde ratée contre Immobilisation de personne, la morsure d'un loup) n'est jouée qu'à moitié tant que l'état n'a pas ses effets. Les convocations sont dernières au SRD, mais elles portent dix-sept fiches personnelles : si la table de l'auteur s'en sert, ce ticket peut remonter sans rien casser, il ne dépend que de V4-61.
