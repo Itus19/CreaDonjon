@@ -128,3 +128,53 @@ export function totalCarriedWeight(items: readonly InventoryItem[], weightByKey:
   }
   return total;
 }
+
+/**
+ * V4-116 (brique G1, « contenir ») — la cible de modificateur d'un objet qui
+ * contient sans que son contenu pèse (Sac sans fond : 500 lb) : `set`, en
+ * livres, `when.this_item`. Lue ici seulement.
+ */
+export const CIBLE_CONTENANCE = "contain.lb";
+
+/** La contenance (lb) qu'une liste de modificateurs donne à l'objet ; `null` : il ne contient pas ainsi. */
+export function contenanceDesModificateurs(mods: readonly { target: string; op?: string; value?: unknown }[]): number | null {
+  const m = mods.find((x) => x.target === CIBLE_CONTENANCE && x.op === "set" && typeof x.value === "number" && x.value > 0);
+  return m ? (m.value as number) : null;
+}
+
+/**
+ * Le poids porté quand certains objets contiennent sans que leur contenu pèse
+ * (V4-116) : un contenant (`containers`) dont l'`id` est celui d'un objet du
+ * sac doté d'une contenance (`contenanceParObjet`, lb) garde son poids propre
+ * (le sac : 15 lb), et ce qu'il contient ne compte pas, tant que le total
+ * reste dans la contenance. Au-delà, le SRD dit le sac détruit : le contenu
+ * compte alors en entier, et le contenant est rendu dans `surcharges` pour que
+ * l'appelant le dise.
+ */
+export function poidsPorteAvecContenants(
+  items: readonly InventoryItem[],
+  weightByKey: Record<string, number | null>,
+  containers: readonly { id: string; contains: readonly string[] }[],
+  contenanceParObjet: Readonly<Record<string, number>>
+): { total: number; surcharges: string[] } {
+  const poidsDe = (item: InventoryItem) => {
+    const ref = (item as { ref?: { kind: "rule"; key: string } }).ref;
+    return (ref ? (weightByKey[ref.key] ?? 0) : ((item as { weight?: { value: number } }).weight?.value ?? 0)) * item.qty;
+  };
+  const parId = new Map(items.map((i) => [i.id, i]));
+  const sansPoids = new Set<string>();
+  const surcharges: string[] = [];
+  for (const c of containers) {
+    const contenance = contenanceParObjet[c.id];
+    if (contenance === undefined || !parId.has(c.id)) continue;
+    const dedans = c.contains.filter((id) => id !== c.id && parId.has(id));
+    const poids = dedans.reduce((s, id) => s + poidsDe(parId.get(id)!), 0);
+    if (poids > contenance) {
+      surcharges.push(c.id);
+      continue;
+    }
+    for (const id of dedans) sansPoids.add(id);
+  }
+  const total = items.filter((i) => !sansPoids.has(i.id)).reduce((s, i) => s + poidsDe(i), 0);
+  return { total, surcharges };
+}

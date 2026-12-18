@@ -108,6 +108,18 @@ export function readThing(text: string, check: CheckRef): { kind: ThingKind; nou
   return null;
 }
 
+/**
+ * V4-116 (G1) — le nom de la chose fermée que la phrase nomme (« la porte », le
+ * coffre, le cadenas), le même que celui du DD fin : la serrure qu'un sort a
+ * ouverte est celle qu'on crochèterait. `null` : la phrase n'en nomme aucune.
+ */
+export function nomDeLaChose(text: string): string | null {
+  const toks = tokens(text);
+  const w = new Set(toks);
+  const door = doorNoun(toks);
+  return NOUNS.find((n) => (n === "porte" ? door : w.has(n))) ?? null;
+}
+
 /** Ce que fait le personnage, pour savoir quelles conditions le gênent. */
 export type CheckTask = "search" | "look" | "lock" | "deft" | "climb" | "force" | "other";
 

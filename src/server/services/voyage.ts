@@ -253,7 +253,7 @@ export async function preparerLaRoute(
 }
 
 /** La page d'une ville de la carte : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */
-async function pageDeLaVille(
+export async function pageDeLaVille(
   supabase: TypedClient,
   p: { worldId: string; userId: string; carte: NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>; siteId: string }
 ): Promise<string | null> {

@@ -152,6 +152,8 @@ const REASON_STATUS = {
   // V4-93 : le tir, refusé avant tout dé.
   beyond_range: 409,
   no_ammunition: 409,
+  // V4-116 : sous Verrou magique, aucun jet pour ouvrir sans magie.
+  magic_lock: 409,
   charmed_by_target: 409,
   not_a_spellcaster: 400,
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
@@ -202,6 +204,7 @@ const REASON_MESSAGE = {
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
   beyond_range: "La cible est au-delà de la longue portée de ton arme : rapproche-toi d'abord.",
   no_ammunition: "Tu n'as plus de munitions pour cette arme.",
+  magic_lock: "Sous Verrou magique, cela ne s'ouvre pas sans magie : il faut un sort comme Déblocage, ou la personne qui l'a posé.",
   charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",

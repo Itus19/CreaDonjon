@@ -2758,5 +2758,20 @@
         }
       ]
     }
+  },
+  "bag-of-holding": {
+    "_regle": "V4-116 (G1, contenir) — Sac sans fond : jusqu'à 500 lb (250 kg) dedans sans qu'elles pèsent ; le sac pèse 15 lb quel que soit son contenu ; surchargé, il est détruit.",
+    "modifiers": {
+      "modifiers": [
+        {
+          "target": "contain.lb",
+          "op": "set",
+          "value": 500,
+          "when": {
+            "this_item": true
+          }
+        }
+      ]
+    }
   }
 }
