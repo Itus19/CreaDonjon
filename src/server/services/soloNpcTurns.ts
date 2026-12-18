@@ -24,7 +24,7 @@ import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvega
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
-import { degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
+import { defensesAvecReductions, degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
 import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
@@ -1854,7 +1854,8 @@ async function jouerTourDesPnjSansSelles(
     const fiche = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr", { receivedAuras: deZones })) ?? ficheDuPj) : ficheDuPj;
     // V4-188 : plongé, il résiste au feu (tout ce qui est sous l'eau).
     const plonge = scene.sousLEau?.[pj.entity_id] !== undefined || etatsDe(pj).includes(MARQUE_SOUS_L_EAU);
-    return (defensesDuPjLues = defensesSousLEau(fiche.sheet.damageDefenses ?? undefined, plonge) ?? null);
+    // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé une fois pour ce tour du PNJ.
+    return (defensesDuPjLues = defensesAvecReductions(defensesSousLEau(fiche.sheet.damageDefenses ?? undefined, plonge), fiche.sheet.damageReduction, serverRng) ?? null);
   };
   /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
   let auteurDuCoup: CombatParticipantRow | null = null;
@@ -1872,10 +1873,14 @@ async function jouerTourDesPnjSansSelles(
       const parParts = parts && parts.length > 0 ? degatsParPartsSelonLesDefenses(brut, parts, defenses) : null;
       const unSeul = parParts ? null : degatsSelonLesDefenses(brut, types, defenses);
       const raisons = parParts ? parParts.reasons.map((r) => r.reason) : unSeul?.reason ? [unSeul.reason] : [];
+      // V4-195 : la réduction d'un dé ne joue qu'une fois par tour (Résistance) : le premier coup réduit l'use.
+      const typesDuCoup = parParts ? (parts ?? []).map((p) => p.type) : types;
+      if (defensesDuPjLues && defenses?.reduction?.some((r) => typesDuCoup.some((t) => t.toLowerCase() === r.type))) defensesDuPjLues = { ...defensesDuPjLues, reduction: [] };
       if (raisons.length > 0) {
         degats = parParts ? parParts.amount : unSeul!.amount;
-        const dit = (r: string) => (r === "resist" ? "résiste" : r === "immune" ? "est immunisé·e" : "est vulnérable");
-        const quoi = parParts ? parParts.reasons.map((r) => `${dit(r.reason)} aux dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}`).join(", ") : dit(raisons[0]!);
+        // V4-195 : « réduit » (Résistance, le sort mineur) : les dégâts diminués d'un dé.
+        const dit = (r: string) => (r === "resist" ? "résiste" : r === "immune" ? "est immunisé·e" : r === "reduced" ? "réduit d'un dé les dégâts" : "est vulnérable");
+        const quoi = parParts ? parParts.reasons.map((r) => `${dit(r.reason)}${r.reason === "reduced" ? "" : " aux dégâts"} ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}`).join(", ") : dit(raisons[0]!);
         faits.push(`${pj.label} ${quoi} : ${degats} dégâts au lieu de ${brut}.`);
       }
     }

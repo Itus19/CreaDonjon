@@ -2,13 +2,14 @@
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Déjà fait dans la PR de V4-194** (« Compléter d'abord ») : dé retiré du jet (Imprécation, Rapetissement, Rayon affaiblissant), voir l'invisible (Détection de l'invisibilité), Vitesse doublée (Hâte), une seule attaque (Lenteur), Modification d'apparence, Thaumaturgie.
+**Déjà fait dans la PR de V4-194** (« Compléter d'abord ») : dé retiré du jet (Imprécation, Rapetissement, Rayon affaiblissant), voir l'invisible (Détection de l'invisibilité), Vitesse doublée (Hâte), une seule attaque (Lenteur), Modification d'apparence, Thaumaturgie ; puis dégâts réduits d'un dé (Résistance) et Souffle du dragon pour le lanceur.
 
 **Objectif.** Suite de V4-194, qui a écrit en données tout ce que les briques existantes savaient dire. Ce qui reste des sorts des niveaux 0 à 3 demande du moteur : finir ces listes, sorts non écrits et sorts partiels.
 
 **À faire.**
-- **Sorts non écrits** : Crosse des druides (l'arme prend la caractéristique d'incantation et le dé monte), Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Souffle du dragon (action accordée au porteur), Image miroir (doubles qui détournent les attaques), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés).
-- **Réduction des dégâts d'un dé** : Résistance (1d4 de moins, une fois par tour).
+- **Sorts non écrits** : Crosse des druides (l'arme prend la caractéristique d'incantation et le dé monte), Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Image miroir (doubles qui détournent les attaques), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés).
+- **Résistance** : la limite d'une fois par tour à la table.
+- **Souffle du dragon** donné à une autre créature que le lanceur (l'exhalaison n'est offerte qu'à qui connaît le sort).
 - **Modification d'apparence** : les armes naturelles (1d6 à mains nues par la caractéristique d'incantation).
 - **Lumière portée** par une créature ou un objet qui bouge : Lumière, Flamme éternelle, Lumière du jour sur un objet.
 - **Autres manques nommés dans `coverage.gaps`** : dés qui explosent (Éruption ensorcelée), partage des dégâts (Lien de protection), soins au maximum (Lueur d'espoir), Foncer à l'incantation (Repli expéditif), sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), répétition sur dégâts et relèvement interdit (Fou rire), voisins de la cible (Couteau de glace), sauvegarde des non-consentants (Agrandissement/Rapetissement), réussite automatique des adversaires (Discours captivant), suivi de la cible (Épine mentale), dégâts de l'illusion (Force fantasmagorique), suppression et indifférence (Apaisement des émotions), sauvegarde de Détection des pensées, Lévitation, les trois manques de Malédiction, ceux de Terreur, l'action en plus et la léthargie de Hâte, Motif hypnotique (zone, secouer), Tempête de neige (Concentration), Lenteur (Attaque multiple d'un PNJ, 25 % d'échec des sorts), Apaisement des émotions (état déjà posé sur un PNJ), Animation des morts (contrôle de 24 heures).

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ceQueDonnentSesEffets } from "./effetsDuPnj";
 import type { ActiveDurableEffect } from "./durableEffects";
 import { resolveCheckRoll } from "./action";
+import { adjustDamage, defensesAvecReductions } from "./turn";
 import { deDeBonusSigne, lancerUnDeDeBonus } from "../dice/roll";
 import type { Rng } from "../dice/rng";
 
@@ -34,5 +35,20 @@ describe("V4-195 — les dés retirés du jet", () => {
     // d20 = 4, +2, −4, +4.
     expect(r.total).toBe(6);
     expect(r.expression).toContain("- 1d4");
+  });
+});
+
+describe("V4-195 — Résistance (le sort mineur) : des dégâts d'un type réduits d'un dé", () => {
+  it("la réduction vient après la Résistance, jamais sous 0, et seulement sur son type", () => {
+    const defenses = { resist: ["fire"], vulnerable: [], immune: [], reduction: [{ type: "fire", amount: 3, label: "Résistance" }] };
+    expect(adjustDamage(10, "fire", defenses)).toEqual({ amount: 2, reason: "resist" });
+    expect(adjustDamage(2, "fire", { ...defenses, resist: [] })).toEqual({ amount: 0, reason: "reduced" });
+    expect(adjustDamage(10, "cold", defenses)).toEqual({ amount: 10, reason: null });
+  });
+
+  it("le serveur lance le dé de la fiche pour le coup ; sans réduction, les défenses restent telles quelles", () => {
+    const base = { resist: [], vulnerable: [], immune: [] };
+    expect(defensesAvecReductions(base, [], toujours(4))).toBe(base);
+    expect(defensesAvecReductions(base, [{ type: "fire", count: 1, faces: 4, label: "Résistance" }], toujours(4))?.reduction).toEqual([{ type: "fire", amount: 4, label: "Résistance" }]);
   });
 });

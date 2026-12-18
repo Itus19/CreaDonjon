@@ -488,6 +488,8 @@ export interface DerivedSheet {
   bonusActionOptions: BonusActionOption[];
   /** V3.1-168 (ADR 0077) : types de dégâts résistés, doublés, ignorés — appliqués d'office par le moteur à tout dégât typé. */
   damageDefenses: DamageDefenses;
+  /** V4-195 : les dégâts réduits d'un dé (Résistance), par type. */
+  damageReduction: ReductionDeDegats[];
   /** V3.1-180 (ADR 0078) : la lumière que le personnage émet (`light.bright`, `light.dim`, en mètres) ; `null` s'il n'en émet pas. */
   light: { bright: number; dim: number } | null;
   /** V3.1-180 (M15) : les étiquettes qui ne peuvent pas le viser (`untargetable.divination`). */
@@ -542,6 +544,16 @@ export interface DamageDefenses {
   resist: string[];
   vulnerable: string[];
   immune: string[];
+  /** V4-195 : des dégâts d'un type réduits d'un montant déjà lancé (Résistance) ; posé par le serveur avant un coup, jamais par la fiche. */
+  reduction?: { type: string; amount: number; label: string }[];
+}
+
+/** V4-195 (Résistance, le sort mineur ; cible `damage_reduction.<type>`) : des dégâts d'un type réduits d'un dé, lancé par le serveur à chaque coup. */
+export interface ReductionDeDegats {
+  type: string;
+  count: number;
+  faces: number;
+  label: string;
 }
 
 /** V3.1-164 : les actions standard qu'une règle peut rendre disponibles en action bonus. */
@@ -1239,6 +1251,9 @@ export function characterSheet(
   const defensesDe = (prefixe: string) => [...new Set(allModifiers.filter((m) => m.target.startsWith(prefixe) && (m.value ?? 1) > 0).map((m) => m.target.slice(prefixe.length)))].sort();
   // `immune.spell.<clé>` est une immunité à un SORT (M15, plus bas), pas à un type de dégâts.
   const damageDefenses = { resist: defensesDe("resist."), vulnerable: defensesDe("vulnerable."), immune: defensesDe("immune.").filter((t) => !t.startsWith("spell.")) };
+  const damageReduction: ReductionDeDegats[] = allModifiers
+    .filter((m) => m.target.startsWith("damage_reduction.") && m.op === "add" && m.dice)
+    .flatMap((m) => m.dice!.filter((d) => !d.soustrait).map((d) => ({ type: m.target.slice("damage_reduction.".length), count: d.count, faces: d.faces, label: m.label })));
   // V3.1-180 (ADR 0078) : la lumière émise ; les cibles et sorts qui ne peuvent pas le viser.
   const rayon = (cible: string) => (allModifiers.some((m) => m.target === cible) ? resolveTargetStack(cible, allModifiers, 0, null).value : 0);
   const light = rayon("light.bright") > 0 || rayon("light.dim") > 0 ? { bright: rayon("light.bright"), dim: rayon("light.dim") } : null;
@@ -1356,7 +1371,7 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),

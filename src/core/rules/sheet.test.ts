@@ -351,6 +351,9 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     const uneSeule: ActiveEffect = { key: "slow-one", label: "Lenteur", modifiers: [{ target: "attacks_per_action.one", op: "set", value: 1, layer: 7, source: "effect:slow", label: "Lenteur" }] };
     expect(characterSheet(build, ruleset, [], [extra]).attacksPerAction).toBe(2);
     expect(characterSheet(build, ruleset, [], [extra, uneSeule]).attacksPerAction).toBe(1);
+    // Résistance (le sort mineur) : 1d4 de moins aux dégâts de feu, posé par la fiche.
+    const resistance: ActiveEffect = { key: "resistance-fire", label: "Résistance (feu)", modifiers: [{ target: "damage_reduction.fire", op: "add", formula: parseFormula("1d4"), layer: 7, source: "effect:resistance", label: "Résistance (feu)" }] };
+    expect(characterSheet(build, ruleset, [], [resistance]).damageReduction).toEqual([{ type: "fire", count: 1, faces: 4, label: "Résistance (feu)" }]);
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

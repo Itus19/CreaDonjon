@@ -35,10 +35,16 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - Modification d'apparence est écrite (adaptation aquatique, changement d'aspect ; les armes naturelles restent à la main). Son nom et son texte français, faux en base (ceux de Métamorphose), se corrigent après fusion par les scripts de description avec `--only=alter-self --nom=…`.
 - Thaumaturgie : la Voix retentissante donne l'Avantage en Intimidation.
 
+## Compléter d'abord, 2e passe (18 décembre)
+
+- **Dégâts réduits d'un dé** (`damage_reduction.<type>`, Résistance) : le serveur lance le dé avant le coup (solo : une fois par tour du PNJ ; table : à chaque coup) ; la réduction vient après la Résistance et la Vulnérabilité.
+- **Souffle du dragon** : le lanceur reçoit l'exhalaison (Cône de 4,50 m, JS de Dextérité, 3d6 + 1d6 par niveau au-delà du 2e) ; donnée à une autre créature, elle se joue à la main.
+- Master (V4-116) a rendu entre-temps Illusion mineure, Image silencieuse, Image majeure, Verrou magique et Déblocage jouables : sa version est gardée.
+
 ## Limites
 
 Reprises par **V4-195** :
-- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Souffle du dragon, Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
-- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : réduction des dégâts d'un dé (Résistance), lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
+- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

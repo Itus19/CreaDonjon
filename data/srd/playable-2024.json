@@ -17373,7 +17373,7 @@
       "gaps": [
         {
           "text": "elle réduit les dégâts subis de 1d4",
-          "missing": "Les dégâts réduits d'un dé (une fois par tour) se retranchent à la main (V4-195).",
+          "missing": "La réduction joue une fois par tour du PNJ en solo ; à la table, chaque coup la relance : la limite d'une fois par tour se suit à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18680,6 +18680,688 @@
         {
           "text": "ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation",
           "missing": "Les armes naturelles (1d6 du type choisi, caractéristique d'incantation à l'attaque et aux dégâts) se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "dragon-s-breath": {
+    "_regle": "V4-195 — Souffle du dragon : action Bonus, concentration 1 minute ; le lanceur choisit un type (acide, feu, foudre, froid, poison) et peut, par une action, exhaler un Cône de 4,50 m : JS de Dextérité, 3d6 du type (1d6 de plus par niveau au-delà du 2e), moitié sur une réussite.",
+    "activation": {
+      "activations": [
+        {
+          "id": "dragon-s-breath",
+          "label": {
+            "fr": "Souffle du dragon",
+            "en": "Dragon's Breath"
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "dragon-s-breath-fire"
+            }
+          ],
+          "variants": [
+            {
+              "id": "acid",
+              "label": {
+                "fr": "Souffle du dragon (acide)",
+                "en": "Dragon's Breath (Acid)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "dragon-s-breath-acid"
+                }
+              ]
+            },
+            {
+              "id": "fire",
+              "label": {
+                "fr": "Souffle du dragon (feu)",
+                "en": "Dragon's Breath (Fire)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "dragon-s-breath-fire"
+                }
+              ]
+            },
+            {
+              "id": "lightning",
+              "label": {
+                "fr": "Souffle du dragon (foudre)",
+                "en": "Dragon's Breath (Lightning)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "dragon-s-breath-lightning"
+                }
+              ]
+            },
+            {
+              "id": "cold",
+              "label": {
+                "fr": "Souffle du dragon (froid)",
+                "en": "Dragon's Breath (Cold)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "dragon-s-breath-cold"
+                }
+              ]
+            },
+            {
+              "id": "poison",
+              "label": {
+                "fr": "Souffle du dragon (poison)",
+                "en": "Dragon's Breath (Poison)"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "dragon-s-breath-poison"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "effects.0": "Vous touchez physiquement une créature consentante et choisissez entre acide, feu, foudre, froid ou poison."
+          }
+        },
+        {
+          "id": "dragon-s-breath-exhale-acid",
+          "label": {
+            "fr": "Exhaler le souffle (acide)",
+            "en": "Exhale (Acid)"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "cone",
+              "size": 4.5,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "token.dice"
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "acid"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "ref",
+                              "name": "token.dice"
+                            },
+                            "faces": 6
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "acid"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "la cible peut entreprendre l’action Magie pour exhaler un Cône de 4,50 m"
+          }
+        },
+        {
+          "id": "dragon-s-breath-exhale-fire",
+          "label": {
+            "fr": "Exhaler le souffle (feu)",
+            "en": "Exhale (Fire)"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "cone",
+              "size": 4.5,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "token.dice"
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "fire"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "ref",
+                              "name": "token.dice"
+                            },
+                            "faces": 6
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "fire"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "la cible peut entreprendre l’action Magie pour exhaler un Cône de 4,50 m"
+          }
+        },
+        {
+          "id": "dragon-s-breath-exhale-lightning",
+          "label": {
+            "fr": "Exhaler le souffle (foudre)",
+            "en": "Exhale (Lightning)"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "cone",
+              "size": 4.5,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "token.dice"
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "lightning"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "ref",
+                              "name": "token.dice"
+                            },
+                            "faces": 6
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "lightning"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "la cible peut entreprendre l’action Magie pour exhaler un Cône de 4,50 m"
+          }
+        },
+        {
+          "id": "dragon-s-breath-exhale-cold",
+          "label": {
+            "fr": "Exhaler le souffle (froid)",
+            "en": "Exhale (Cold)"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "cone",
+              "size": 4.5,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "token.dice"
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "cold"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "ref",
+                              "name": "token.dice"
+                            },
+                            "faces": 6
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "cold"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "la cible peut entreprendre l’action Magie pour exhaler un Cône de 4,50 m"
+          }
+        },
+        {
+          "id": "dragon-s-breath-exhale-poison",
+          "label": {
+            "fr": "Exhaler le souffle (poison)",
+            "en": "Exhale (Poison)"
+          },
+          "cost": {
+            "action": "action",
+            "resources": []
+          },
+          "targets": {
+            "kind": "area",
+            "area": {
+              "shape": "cone",
+              "size": 4.5,
+              "origin": "self"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "dex",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": {
+                      "op": "ref",
+                      "name": "token.dice"
+                    },
+                    "faces": 6
+                  },
+                  "damage_type": "poison"
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "floor",
+                    "args": [
+                      {
+                        "op": "div",
+                        "args": [
+                          {
+                            "op": "dice",
+                            "count": {
+                              "op": "ref",
+                              "name": "token.dice"
+                            },
+                            "faces": 6
+                          },
+                          {
+                            "op": "num",
+                            "value": 2
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "damage_type": "poison"
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "la cible peut entreprendre l’action Magie pour exhaler un Cône de 4,50 m"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "dragon-s-breath-acid",
+          "label": {
+            "fr": "Souffle du dragon (acide)",
+            "en": "Dragon's Breath (Acid)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "dragon-s-breath-exhale-acid",
+            "values": {
+              "dice": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "dragon-s-breath-fire",
+          "label": {
+            "fr": "Souffle du dragon (feu)",
+            "en": "Dragon's Breath (Fire)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "dragon-s-breath-exhale-fire",
+            "values": {
+              "dice": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "dragon-s-breath-lightning",
+          "label": {
+            "fr": "Souffle du dragon (foudre)",
+            "en": "Dragon's Breath (Lightning)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "dragon-s-breath-exhale-lightning",
+            "values": {
+              "dice": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "dragon-s-breath-cold",
+          "label": {
+            "fr": "Souffle du dragon (froid)",
+            "en": "Dragon's Breath (Cold)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "dragon-s-breath-exhale-cold",
+            "values": {
+              "dice": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        },
+        {
+          "id": "dragon-s-breath-poison",
+          "label": {
+            "fr": "Souffle du dragon (poison)",
+            "en": "Dragon's Breath (Poison)"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "dragon-s-breath-exhale-poison",
+            "values": {
+              "dice": {
+                "op": "add",
+                "args": [
+                  {
+                    "op": "ref",
+                    "name": "slot.level"
+                  },
+                  {
+                    "op": "num",
+                    "value": 1
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Vous touchez physiquement une créature consentante",
+          "missing": "Le souffle se donne au lanceur ; pour une autre créature consentante, son exhalaison se joue à la main (V4-195).",
           "brick": "other"
         }
       ]

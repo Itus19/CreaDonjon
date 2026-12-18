@@ -25,7 +25,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { budgetOf, type SceneState } from "@/src/core/rules/scene";
 import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
-import { applyEffects, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
+import { applyEffects, defensesAvecReductions, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
@@ -989,9 +989,10 @@ export async function targetDamageDefenses(
     if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
       const combat = await getCombatById(supabase, params.target.combat_id);
       const lumiere = combat ? await lumiereEnPlace(supabase, { combat, rows: params.lireLignes ? await params.lireLignes() : [params.target], who: params.target, campaignId: params.campaignId, locale: params.locale, loaded: [ctx] }) : "bright";
-      return defensesEnSituation(ctx.sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] });
+      // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé par le serveur pour ce coup.
+      return defensesAvecReductions(defensesEnSituation(ctx.sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] }), ctx.sheet.damageReduction, serverRng);
     }
-    return ctx.sheet.damageDefenses;
+    return defensesAvecReductions(ctx.sheet.damageDefenses, ctx.sheet.damageReduction, serverRng);
   }
   const base = await defensesDeLaFiche(supabase, params);
   // V4-179 : ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.

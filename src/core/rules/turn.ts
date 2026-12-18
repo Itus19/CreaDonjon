@@ -9,6 +9,8 @@ import { applyDamageWithDeath, applyHealing, type DeathSaves } from "./deathSave
 import { decisionDeChute, type OpResterA1 } from "./reactionsAuxEvenements";
 import { marqueDeDegats, TYPES_FR } from "./legendaires";
 import { MARQUE_PIEDS_BLESSES } from "./objetsJetes";
+import type { Rng } from "../dice/rng";
+import { rollDice } from "../dice/roll";
 
 /**
  * V3-B2 — Appliquer ce que le moteur PROPOSE.
@@ -55,7 +57,13 @@ export interface TurnActor {
    */
   deathSaves?: DeathSaves;
   /** V3.1-168 (ADR 0077) : résistances, vulnérabilités, immunités aux types de dégâts ; appliquées d'office à un dégât typé. */
-  defenses?: { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] };
+  defenses?: {
+    resist: readonly string[];
+    vulnerable: readonly string[];
+    immune: readonly string[];
+    /** V4-195 (Résistance, le sort mineur) : des dégâts d'un type réduits d'un montant, le dé déjà lancé par le serveur. */
+    reduction?: readonly { type: string; amount: number; label: string }[];
+  };
   /** V4-130 (Rage aveugle, cibles `immune_condition.<état>`) : les états qui ne le prennent pas. */
   conditionImmunities?: readonly string[];
   /**
@@ -91,16 +99,36 @@ export function adjustDamage(
   defenses: TurnActor["defenses"] | undefined,
   /** V4-133 (Défenses surmontées) : les types dont la Résistance ne joue pas contre ces dégâts. */
   resistanceIgnoree: readonly string[] = []
-): { amount: number; reason: "resist" | "vulnerable" | "immune" | null } {
+): { amount: number; reason: RaisonDeDefense | null } {
   if (!type || !defenses) return { amount, reason: null };
   const t = type.toLowerCase();
   if (defenses.immune.includes(t)) return { amount: 0, reason: "immune" };
   const resiste = defenses.resist.includes(t) && !resistanceIgnoree.includes(t);
   const vulnerable = defenses.vulnerable.includes(t);
-  if (resiste && !vulnerable) return { amount: Math.floor(amount / 2), reason: "resist" };
-  if (vulnerable && !resiste) return { amount: amount * 2, reason: "vulnerable" };
-  return { amount, reason: null };
+  const base = resiste && !vulnerable ? { amount: Math.floor(amount / 2), reason: "resist" as const } : vulnerable && !resiste ? { amount: amount * 2, reason: "vulnerable" as const } : { amount, reason: null };
+  // V4-195 (Résistance, le sort mineur) : la réduction d'un dé vient après la Résistance et la Vulnérabilité.
+  const reduit = (defenses.reduction ?? []).filter((r) => r.type === t).reduce((s, r) => s + r.amount, 0);
+  if (reduit <= 0 || base.amount <= 0) return base;
+  return { amount: Math.max(0, base.amount - reduit), reason: base.reason ?? "reduced" };
 }
+
+/**
+ * V4-195 — les défenses d'un PJ avec ses réductions d'un dé (Résistance, le sort mineur), lancées ici par le
+ * serveur, une fois pour le coup à venir. Sans réduction, les défenses reviennent telles quelles.
+ */
+export function defensesAvecReductions<D extends { resist: readonly string[]; vulnerable: readonly string[]; immune: readonly string[] }>(
+  defenses: D | undefined,
+  /** Absentes (une fiche lue d'avant, un double de test) : aucune réduction. */
+  reductions: readonly { type: string; count: number; faces: number; label: string }[] | undefined,
+  rng: Rng,
+): (D & { reduction?: { type: string; amount: number; label: string }[] }) | undefined {
+  if (!reductions || reductions.length === 0) return defenses;
+  const base = defenses ?? ({ resist: [], vulnerable: [], immune: [] } as unknown as D);
+  return { ...base, reduction: reductions.map((r) => ({ type: r.type, amount: rollDice(r.count, r.faces, rng).total, label: r.label })) };
+}
+
+/** Ce qui a changé un dégât typé : Résistance, Vulnérabilité, Immunité, ou V4-195 une réduction d'un dé. */
+export type RaisonDeDefense = "resist" | "vulnerable" | "immune" | "reduced";
 
 /**
  * V4-167 — des dégâts d'un seul total, peut-être de plusieurs types, contre les
@@ -112,7 +140,7 @@ export function degatsSelonLesDefenses(
   amount: number,
   types: readonly string[],
   defenses: TurnActor["defenses"] | undefined,
-): { amount: number; reason: "resist" | "vulnerable" | "immune" | null } {
+): { amount: number; reason: RaisonDeDefense | null } {
   const uniques = [...new Set(types.map((t) => t.toLowerCase()))];
   if (!defenses || uniques.length === 0) return { amount, reason: null };
   if (uniques.length === 1) return adjustDamage(amount, uniques[0], defenses);
@@ -130,7 +158,7 @@ export function degatsParPartsSelonLesDefenses(
   total: number,
   parts: readonly { type: string; amount: number }[],
   defenses: TurnActor["defenses"] | undefined,
-): { amount: number; reasons: { type: string; reason: "resist" | "vulnerable" | "immune" }[] } {
+): { amount: number; reasons: { type: string; reason: RaisonDeDefense }[] } {
   const somme = parts.reduce((s, p) => s + p.amount, 0);
   if (!defenses || parts.length === 0 || somme <= 0 || total <= 0) return { amount: total, reasons: [] };
   let reparties = parts.map((p) => ({ type: p.type, amount: Math.floor((p.amount * total) / somme) }));
@@ -140,7 +168,7 @@ export function degatsParPartsSelonLesDefenses(
     reparties = reparties.map((p, i) => (i === plusGrosse ? { ...p, amount: p.amount + reste } : p));
   }
   let amount = 0;
-  const reasons: { type: string; reason: "resist" | "vulnerable" | "immune" }[] = [];
+  const reasons: { type: string; reason: RaisonDeDefense }[] = [];
   for (const p of reparties) {
     const a = adjustDamage(p.amount, p.type || undefined, defenses);
     amount += a.amount;
@@ -185,7 +213,7 @@ export function defensesFromStatBlock(lists: {
   return { resist: lire(lists.damage_resistances), vulnerable: lire(lists.damage_vulnerabilities), immune: lire(lists.damage_immunities) };
 }
 
-const RAISON_FR = { resist: "résiste", vulnerable: "est vulnérable", immune: "est immunisé" } as const;
+const RAISON_FR: Readonly<Record<RaisonDeDefense, string>> = { resist: "résiste", vulnerable: "est vulnérable", immune: "est immunisé", reduced: "dégâts réduits" };
 
 export interface TurnState {
   scene: SceneState;

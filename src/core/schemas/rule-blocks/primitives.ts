@@ -241,7 +241,8 @@ export const zModifier = z
     if (m.if !== undefined && !isSituationalTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) ou à une défense aux dégâts : pas à « ${m.target} ».` });
     }
-    if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target)) {
+    // V4-195 : la réduction d'un dé (Résistance, `damage_reduction.<type>`) porte aussi un dé, lancé au coup.
+    if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target) && !m.target.startsWith("damage_reduction.")) {
       ctx.addIssue({ code: "custom", message: `Un dé ne s'ajoute qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
     }
   });

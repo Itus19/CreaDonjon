@@ -42,6 +42,7 @@ import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
 import { selleApresLaSauvegarde } from "@/src/server/services/selleALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
+import { defensesAvecReductions } from "@/src/core/rules/turn";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages } from "@/src/server/services/ecrireUsages";
 import { rngDeLaTable } from "@/src/core/dice/deLaTable";
@@ -458,7 +459,8 @@ export async function answerSaveRequest(
         [request.target_entity_id]: await avecLesZonesDuPj(supabase, ctx, {
           campaignId: request.campaign_id,
           combatId: request.combat_id,
-          base: await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }),
+          // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé par le serveur pour ces dégâts.
+          base: defensesAvecReductions(await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }), ctx.sheet.damageReduction, serverRng)!,
           typee: effetsPj.some((e) => e.action === "deal_damage" && e.damage_type),
         }),
       },

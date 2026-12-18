@@ -566,6 +566,7 @@ export const SKILL_LABELS_FR: Record<Skill, string> = {
 export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, string> = {
   ac: "Classe d'armure",
   speed: "Vitesse",
+  damage_reduction: "Dégâts réduits d'un dé",
   hp_max: "Points de vie maximum",
   ability: "Caractéristique",
   save: "Jet de sauvegarde",
@@ -703,6 +704,7 @@ export function modifierTargetLabel(target: string): string {
     const etat = target.slice("immune_condition.".length);
     return `${MODIFIER_TARGET_CATEGORY_LABELS_FR.condition_immunity} — ${(CONDITION_LABELS_FR[etat.charAt(0).toUpperCase() + etat.slice(1)] ?? etat).toLowerCase()}`;
   }
+  if (option.category === "damage_reduction" && option.damageType) return `Dégâts réduits — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;
   if (option.category === "defense" && option.damageType) {
     const genre = target.startsWith("resist.") ? "Résistance" : target.startsWith("vulnerable.") ? "Vulnérabilité" : "Immunité";
     return `${genre} — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;

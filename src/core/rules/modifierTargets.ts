@@ -19,6 +19,8 @@ export const LISTES_DE_SORTS = ["bard", "cleric", "druid", "paladin", "ranger", 
 export type ModifierTargetCategory =
   | "ac"
   | "speed"
+  /** V4-195 (Résistance, le sort mineur) : des dégâts d'un type réduits d'un dé. */
+  | "damage_reduction"
   | "hp_max"
   | "ability"
   | "save"
@@ -132,6 +134,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...(["resist", "vulnerable", "immune"] as const).flatMap((d) =>
     SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `${d}.${t}`, category: "defense", damageType: t }))
   ),
+  ...SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `damage_reduction.${t}`, category: "damage_reduction", damageType: t })),
   { target: "light.bright", category: "light" },
   { target: "light.dim", category: "light" },
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
@@ -179,6 +182,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
 export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly ModifierOp[]> = {
   ac: ["add", "set", "min"],
   speed: ["add", "set"],
+  damage_reduction: ["add"],
   hp_max: ["add", "set"],
   ability: ["add", "set"],
   save: ["add", "proficiency", "advantage", "disadvantage"],
