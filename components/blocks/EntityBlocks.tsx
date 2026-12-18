@@ -121,6 +121,8 @@ import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 import TrapsBlockEditor from "./TrapsBlockEditor";
+import WorldMagicBlockEditor from "./WorldMagicBlockEditor";
+import type { WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { GenealogyBlockData } from "@/src/core/schemas/blocks/genealogy";
@@ -402,6 +404,17 @@ export function BlockDataEditor({
       return (
         <TrapsBlockEditor
           data={block.data as TrapsBlockData}
+          locationId={block.entityId}
+          campaignId={campaignId}
+          pieces={siblings.filter((b) => b.blockType === "rooms").flatMap((b) => (b.data as RoomsBlockData).rooms.map((r) => r.name))}
+          onBlockRefreshed={onBlockRefreshed}
+        />
+      );
+    case "world_magic":
+      // V4-196 (esquisse 1 A) : les gestes passent par la route de la magie du lieu ; la donnée écrite revient par onBlockRefreshed.
+      return (
+        <WorldMagicBlockEditor
+          data={block.data as WorldMagicBlockData}
           locationId={block.entityId}
           campaignId={campaignId}
           pieces={siblings.filter((b) => b.blockType === "rooms").flatMap((b) => (b.data as RoomsBlockData).rooms.map((r) => r.name))}
