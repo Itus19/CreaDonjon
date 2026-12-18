@@ -71,7 +71,9 @@ export type ModifierTargetCategory =
   /** V4-171 : les soins renforcés (Domaine de la Vie), des drapeaux lus par `castSpell` et l'activation. */
   | "heal"
   /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
-  | "martial_arts";
+  | "martial_arts"
+  /** V4-195 (Crosse des druides) : le gourdin ou le bâton tenu frappe par la caractéristique d'incantation, avec ce dé. */
+  | "spell_weapon";
 
 export interface ModifierTargetOption {
   target: string;
@@ -171,6 +173,9 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "heal.max_dice", category: "heal" },
   // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
   { target: "martial_arts.die", category: "martial_arts" },
+  // V4-195 (Crosse des druides) : le dé de dégâts du gourdin ou du bâton (faces, puis nombre de dés).
+  { target: "spell_weapon.die", category: "spell_weapon" },
+  { target: "spell_weapon.count", category: "spell_weapon" },
   { target: "empowered_strikes", category: "defense_trait" },
   { target: "jump.double", category: "jump" },
   { target: "speed_halved", category: "defense_trait" },
@@ -216,6 +221,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   world: ["set", "max"],
   heal: ["set"],
   martial_arts: ["set", "max"],
+  spell_weapon: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

@@ -7,7 +7,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Objectif.** Suite de V4-194, qui a écrit en données tout ce que les briques existantes savaient dire. Ce qui reste des sorts des niveaux 0 à 3 demande du moteur : finir ces listes, sorts non écrits et sorts partiels.
 
 **À faire.**
-- **Sorts non écrits** : Crosse des druides (l'arme prend la caractéristique d'incantation et le dé monte), Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Image miroir (doubles qui détournent les attaques), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés).
+- **Sorts non écrits** : Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Image miroir (doubles qui détournent les attaques), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés). Crosse des druides : choix des dégâts de force et fin du sort quand l'arme est lâchée, à la main.
 - **Résistance** : la limite d'une fois par tour à la table.
 - **Souffle du dragon** donné à une autre créature que le lanceur (l'exhalaison n'est offerte qu'à qui connaît le sort).
 - **Modification d'apparence** : les armes naturelles (1d6 à mains nues par la caractéristique d'incantation).

@@ -41,10 +41,15 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Souffle du dragon** : le lanceur reçoit l'exhalaison (Cône de 4,50 m, JS de Dextérité, 3d6 + 1d6 par niveau au-delà du 2e) ; donnée à une autre créature, elle se joue à la main.
 - Master (V4-116) a rendu entre-temps Illusion mineure, Image silencieuse, Image majeure, Verrou magique et Déblocage jouables : sa version est gardée.
 
+## Compléter d'abord, 3e passe (18 décembre)
+
+- **Crosse des druides** : le gourdin ou le bâton tenu se bat avec la caractéristique d'incantation (propriété `ability:<car>`, prise si elle vaut mieux que la Force) et son dé devient d8, d10 au niveau 5, d12 au niveau 11, 2d6 au niveau 17 (cibles `spell_weapon.die` et `spell_weapon.count`). Le choix des dégâts de force et la fin du sort quand l'arme est lâchée se font à la main.
+- Coup au but reste au V4-195 : le sort est lui-même l'attaque, il faut le jouer comme une attaque d'arme lancée par le sort, pas comme un bonus posé d'avance.
+
 ## Limites
 
 Reprises par **V4-195** :
-- Sorts non écrits faute de brique : Crosse des druides, Coup au but, Stabilisation (pas d'effet « stabiliser »), Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Sorts non écrits faute de brique : Coup au but, Stabilisation (pas d'effet « stabiliser »), Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
 - Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

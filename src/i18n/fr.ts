@@ -599,6 +599,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   world: "Capacité de monde",
   heal: "Soins",
   martial_arts: "Dé d'Arts martiaux",
+  spell_weapon: "Arme imprégnée par un sort (Crosse des druides)",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */

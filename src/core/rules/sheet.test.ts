@@ -354,6 +354,12 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     // Résistance (le sort mineur) : 1d4 de moins aux dégâts de feu, posé par la fiche.
     const resistance: ActiveEffect = { key: "resistance-fire", label: "Résistance (feu)", modifiers: [{ target: "damage_reduction.fire", op: "add", formula: parseFormula("1d4"), layer: 7, source: "effect:resistance", label: "Résistance (feu)" }] };
     expect(characterSheet(build, ruleset, [], [resistance]).damageReduction).toEqual([{ type: "fire", count: 1, faces: 4, label: "Résistance (feu)" }]);
+    // Crosse des druides : le dé lu sur la fiche, selon le niveau (ici 1 : 1d8).
+    const crosse: ActiveEffect = { key: "shillelagh", label: "Crosse des druides", modifiers: [
+      { target: "spell_weapon.die", op: "set", formula: parseFormula("8 + 2 * min(2, floor(({level} + 1) / 6)) - 6 * floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
+      { target: "spell_weapon.count", op: "set", formula: parseFormula("1 + floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
+    ] };
+    expect(characterSheet(build, ruleset, [], [crosse]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides" });
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

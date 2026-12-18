@@ -19366,5 +19366,17 @@
         }
       ]
     }
+  },
+  "shillelagh": {
+    "_regle": "V4-195 — Crosse des druides : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)",
+          "missing": "Les dégâts de force au choix, et la fin du sort quand l'arme est lâchée, se jouent à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }
