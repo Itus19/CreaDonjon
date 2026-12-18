@@ -7,6 +7,12 @@ import { objetDeMetal } from "./armesEtArmures";
 import { vitesseDeVol } from "./npcPlanMoves";
 import { resolveEffectList, type EffectNode } from "./triggers";
 import {
+  metamorphoseDe,
+  vitessesDeLaForme,
+  formeDEnvol,
+  formeTenue,
+  hantiseDe,
+  issueDeLaHantise,
   MARQUE_ENTRAVE_PAR_PRISE,
   actionADeclencheur,
   amulettesPortees,
@@ -891,5 +897,45 @@ describe("V4-184 — la Domination de l'esprit de l'aboleth", () => {
     expect(e).toMatchObject({ conditions: ["charmed"], conduct: { order: "serve" }, repeatSave: { ability: "wis", dc: 16, on: "damage_taken" }, endsOn: [{ event: "dies", subject: "source" }], remainingRounds: null });
     expect(finissentALaMortDe([e], new Set(["participant:p-abo"]))).toEqual(["participant:p-abo"]);
     expect(finissentALaMortDe([e], new Set(["participant:autre"]))).toEqual([]);
+  });
+});
+
+describe("Métamorphose et Hantise cauchemardesque (V4-184)", () => {
+  const diablotin = { name: "Shape-Shift", text: "The imp shape-shifts to resemble a rat (Speed 20 ft.), a raven (20 ft., Fly 60 ft.), or a spider (20 ft., Climb 20 ft.), or it returns to its true form. Its game statistics are the same in each form, except for its Speed. Any equipment it is wearing or carrying isn't transformed." };
+  const succube = { name: "Shape-Shift", text: "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form. Its game statistics are the same in each form, except its Fly Speed is available only in its true form. Any equipment it is wearing or carrying isn't transformed." };
+  const quasit = { name: "Shape-Shift", text: "The quasit shape-shifts to resemble a bat (Speed 10 ft., Fly 40 ft.), a centipede (40 ft., Climb 40 ft.), or a toad (40 ft., Swim 40 ft.), or it returns to its true form." };
+
+  it("lit les formes animales et la forme humanoïde", () => {
+    expect(metamorphoseDe([diablotin])).toEqual({ nom: "Shape-Shift", formes: [{ nom: "rat", speed: "20 ft." }, { nom: "raven", speed: "20 ft., Fly 60 ft." }, { nom: "spider", speed: "20 ft., Climb 20 ft." }], humanoide: false, volEnVraieFormeSeulement: false });
+    expect(metamorphoseDe([succube])).toMatchObject({ formes: [], humanoide: true, volEnVraieFormeSeulement: true });
+    expect(metamorphoseDe([{ name: "Claw", text: "Melee Attack Roll: +7" }])).toBeNull();
+  });
+
+  it("donne les vitesses de la forme tenue", () => {
+    const d = metamorphoseDe([diablotin]);
+    const s = metamorphoseDe([succube]);
+    expect(vitessesDeLaForme(d, "raven", "20 ft., Fly 40 ft.")).toBe("20 ft., Fly 60 ft.");
+    expect(vitessesDeLaForme(d, null, "20 ft., Fly 40 ft.")).toBe("20 ft., Fly 40 ft.");
+    expect(vitessesDeLaForme(s, "humanoide", "30 ft., Fly 60 ft.")).toBe("30 ft.");
+    expect(formeTenue(["prone", "forme:raven"])).toBe("raven");
+    expect(formeTenue([])).toBeNull();
+  });
+
+  it("choisit la forme qui vole le mieux pour fuir", () => {
+    expect(formeDEnvol(metamorphoseDe([diablotin])!, null, "20 ft., Fly 40 ft.")).toEqual({ forme: "raven", vol: 18 });
+    expect(formeDEnvol(metamorphoseDe([quasit])!, null, "40 ft.")).toEqual({ forme: "bat", vol: 12 });
+    // La succube déguisée retrouve ses ailes en reprenant sa vraie forme ; dans sa vraie forme, rien ne vole mieux.
+    expect(formeDEnvol(metamorphoseDe([succube])!, "humanoide", "30 ft., Fly 60 ft.")).toEqual({ forme: null, vol: 18 });
+    expect(formeDEnvol(metamorphoseDe([succube])!, null, "30 ft., Fly 60 ft.")).toBeNull();
+  });
+
+  it("lit la Hantise et son DD dans l'Incantation", () => {
+    const hantise = { name: "Nightmare Haunting (1/Day; Requires Soul Bag)", text: "While on the Ethereal Plane, the hag casts Dream, using the same spellcasting ability as Spellcasting. If the target takes damage from the Dream spell, the target's Hit Point maximum decreases by an amount equal to that damage." };
+    const sorts = { name: "Spellcasting", text: "The hag casts one of the following spells, requiring no Material components and using Intelligence as the spellcasting ability (spell save DC 14):" };
+    expect(hantiseDe([hantise, sorts])).toEqual({ nom: "Nightmare Haunting (1/Day; Requires Soul Bag)", dc: 14 });
+    expect(hantiseDe([hantise])).toEqual({ nom: "Nightmare Haunting (1/Day; Requires Soul Bag)", dc: null });
+    expect(issueDeLaHantise({ protege: true, total: 3, dc: 14, degats: 9 })).toEqual({ kind: "echoue" });
+    expect(issueDeLaHantise({ protege: false, total: 14, dc: 14, degats: 9 })).toEqual({ kind: "resiste" });
+    expect(issueDeLaHantise({ protege: false, total: 13, dc: 14, degats: 9 })).toEqual({ kind: "tourmente", degats: 9 });
   });
 });

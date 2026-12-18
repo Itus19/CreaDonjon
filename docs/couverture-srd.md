@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 17 |
+| `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 26 |
 
@@ -60,17 +60,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 17
+### `monster_action` (Action de monstre) — 11
 
 - Esprit draconique (`draconic-spirit`) : Multiattack
 - Hydre (`hydra`) : Multiattack
-- Diablotin (`imp`) : Shape-Shift
 - Mimique (`mimic`) : Shape-Shift
-- Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
-- Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
-- Oni (`oni`) : Shape-Shift
-- Quasit (`quasit`) : Shape-Shift
-- Succube (`succubus`) : Shape-Shift
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
 - Vampire (`vampire`) : Shape-Shift
 - Ours-garou (`werebear`) : Multiattack

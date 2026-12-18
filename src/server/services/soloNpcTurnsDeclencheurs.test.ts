@@ -35,6 +35,7 @@ let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; 
 const effetsPoses: { bearer: unknown; payload: unknown; duration?: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
+const scenesEcrites: { hantises?: Record<string, unknown[]> }[] = [];
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -44,7 +45,9 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: modDeMoral, etat: "combat", testes }])) },
   }),
-  putSceneState: async () => undefined,
+  putSceneState: async (_s: unknown, p: { state: unknown }) => {
+    scenesEcrites.push(p.state as { hantises?: Record<string, unknown[]> });
+  },
 }));
 vi.mock("@/src/server/services/soloRollWindow", () => ({
   fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
@@ -296,6 +299,26 @@ FICHES.horriflamme = {
   actions: [
     { name: "Hooves", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 3 (1d4) Bludgeoning damage." },
     { name: "Ethereal Stride", text: "The nightmare and up to three willing creatures within 5 feet of it teleport to the Ethereal Plane from the Material Plane or vice versa." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.diablotin = {
+  __v: 1, size: "Tiny", creature_type: "Fiend", ac: { value: 13 }, hp: { value: 21 }, speed: "20 ft., Fly 40 ft.",
+  abilities: { str: 6, dex: 17, con: 13, int: 11, wis: 12, cha: 14 }, traits: [],
+  actions: [
+    { name: "Sting", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 3 (1d4) Piercing damage." },
+    { name: "Shape-Shift", text: "The imp shape-shifts to resemble a rat (Speed 20 ft.), a raven (20 ft., Fly 60 ft.), or a spider (20 ft., Climb 20 ft.), or it returns to its true form. Its game statistics are the same in each form, except for its Speed." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.guenaude = {
+  __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 17 }, hp: { value: 112 }, speed: "30 ft.",
+  abilities: { str: 18, dex: 15, con: 16, int: 16, wis: 14, cha: 16 }, traits: [],
+  actions: [
+    { name: "Claw", text: "Melee Attack Roll: +7, reach 5 ft. Hit: 3 (1d4) Slashing damage." },
+    { name: "Nightmare Haunting (1/Day; Requires Soul Bag)", text: "While on the Ethereal Plane, the hag casts Dream, using the same spellcasting ability as Spellcasting. If the target takes damage from the Dream spell, the target's Hit Point maximum decreases by an amount equal to that damage." },
+    { name: "Spellcasting", text: "The hag casts one of the following spells, requiring no Material components and using Intelligence as the spellcasting ability (spell save DC 14): At Will: Detect Magic" },
+    { name: "Shape-Shift", text: "The hag shape-shifts into a Small or Medium Humanoid, or it returns to its true form. Other than its size, its game statistics are the same in each form.", play: { cost: "bonus" } },
   ],
   reactions: [], legendary_actions: [],
 };
@@ -1203,5 +1226,33 @@ describe("V4-184 — la Domination de l'esprit de l'aboleth", () => {
     effetsEnBase = [{ ...effectToRow(e, "dominate-mind"), id: "e-dom", entity_id: null, combat_participant_id: "p-garde" } as never];
     await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(expirations).toContainEqual([{ kind: "game_event", event: "dies", subject: "participant:p-abo" }]);
+  });
+});
+
+describe("V4-184 — la Métamorphose des fiélons et la Hantise de la guenaude nocturne", () => {
+  it("le diablotin fuit en corbeau, sa forme marquée", async () => {
+    testes = [];
+    modDeMoral = -20;
+    but = "survivre";
+    zone = "near";
+    effetsAppliques = [];
+    lignes = [pj(), { id: "p-diab", entity_id: "diablotin", label: "le diablotin", is_ally: false, initiative: 10, display_order: 1, hp_current: 5, hp_max: 21, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    zone = "engaged";
+    expect(faits).toContain("prend la forme d'un corbeau (Shape-Shift, vol 18 m) et s'enfuit.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-diab", key: "forme:raven" });
+  });
+  it("la guenaude nocturne qui fuit hantera le sommeil du personnage", async () => {
+    testes = [];
+    modDeMoral = -20;
+    but = "survivre";
+    zone = "near";
+    scenesEcrites.length = 0;
+    lignes = [pj(), { id: "p-guen", entity_id: "guenaude", label: "la guenaude", is_ally: false, initiative: 10, display_order: 1, hp_current: 20, hp_max: 112, ac: 17, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    zone = "engaged";
+    expect(faits).toContain("la guenaude");
+    expect(faits).toContain("s'enfuit.");
+    expect(scenesEcrites.at(-1)?.hantises).toEqual({ pj: [{ entityId: "guenaude", nom: "la guenaude", dc: 14 }] });
   });
 });

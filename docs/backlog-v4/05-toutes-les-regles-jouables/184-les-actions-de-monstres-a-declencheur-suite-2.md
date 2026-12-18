@@ -226,3 +226,14 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Réaction du personnage sur la sauvegarde de Domination** : quand le personnage est visé, la fenêtre de sauvegarde s'ouvre comme pour les autres sauvegardes (Indomptable, Élan, etc.). Le passage se met en pause (`sauvegardeDuPj.domination`). À la reprise, une sauvegarde réussie laisse l'esprit libre ; ratée, la Domination est posée (`poserLaDomination`).
 - **Limites** :
   - Le contrôle n'a pas de limite de 18 m, et la sauvegarde ne se refait pas toutes les 24 heures loin de l'aboleth.
+
+**Ce qui a été fait, suite (18 décembre 2026, 34e tour de la PR 381).**
+- **Métamorphose des fiélons** (`metamorphoseDe`, `formeDEnvol`, `vitessesDeLaForme`) : formes animales avec leurs vitesses (diablotin : rat, corbeau, araignée ; quasit : chauve-souris, mille-pattes, crapaud), forme humanoïde (succube, guenaude nocturne, oni). En solo, quand son moral lâche, le fiélon fuit dans la forme qui vole le mieux : le diablotin en corbeau (vol 18 m), le quasit en chauve-souris. La succube déguisée reprend sa vraie forme et ses ailes. Cela coûte son action, ou son action bonus si la fiche le dit. La forme tenue est une marque `forme:<nom>` sur sa ligne.
+- **Hantise cauchemardesque de la guenaude nocturne** (`hantiseDe`, `issueDeLaHantise`, service `hantiseCauchemardesque.ts`) : une guenaude ennemie qui fuit un combat vivante s'inscrit dans la scène (`hantises`, par personnage). Tombée plus tard, elle en sort.
+  - Au repos long entier du personnage, elle lance Rêve, une fois par jour. Sous Protection contre le mal et le bien, le sort échoue.
+  - Sinon, le personnage fait une sauvegarde de Sagesse contre le DD de ses sorts (dés du serveur). Ratée, le repos ne donne aucun bénéfice et il subit 3d6 dégâts psychiques au réveil.
+- **Limites** :
+  - Le déguisement hors combat n'est pas joué : un fiélon qui se fait passer pour un humanoïde dans le wiki et les Présents, et la façon dont le personnage le perce, demandent une décision de l'auteur (modèle de connaissance).
+  - En combat, la forme ne change que la fuite : pas de vitesse de forme dans les autres pas, pas de retour à la vraie forme au contact.
+  - La baisse du maximum de points de vie (Hantise, Baiser drainant) n'est pas modélisée : il n'existe pas de réduction durable du maximum dans le moteur.
+  - Une victime tuée par la Hantise ne voit pas son âme enfermée dans le sac (pas de blocage de la résurrection). Le sac à âmes n'est pas un objet qu'on peut détruire. Le Cercle magique n'arrête pas encore la Hantise.

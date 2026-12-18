@@ -33,6 +33,7 @@ import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@
 import { estSourd } from "@/src/core/rules/perception";
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
 import { nuitDuSommeil, type NuitDuSommeil } from "@/src/server/services/sommeil";
+import { hantiseDeLaNuit, type HantiseDeLaNuit } from "@/src/server/services/hantiseCauchemardesque";
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
@@ -1060,6 +1061,8 @@ async function applyResolvedTurn(
   let pause: ReturnType<typeof decideShortRest> = null;
   // V3.2-229 : la nuit coupée, et le repos long repris.
   let nuit: NuitDuSommeil | null = null;
+  // V4-184 : une guenaude nocturne qui hante le sommeil du personnage (Hantise cauchemardesque).
+  let hantise: HantiseDeLaNuit | null = null;
   let reprise: { dormies: number; interruptions: number } | null = null;
   // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
   let route: TourDeRoute | null = null;
@@ -1137,6 +1140,16 @@ async function applyResolvedTurn(
           console.error("Nuit non tirée", e);
         }
       }
+      // V4-184 : une nuit entière, une guenaude nocturne qui a fui un combat contre lui hante son rêve (une fois par jour).
+      if (sommeil?.repos === "applique" && !nuit && (scene.hantises?.[params.entityId]?.length ?? 0) > 0) {
+        try {
+          hantise = await hantiseDeLaNuit(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, jour: scene.time.day, modSagesse: ctx.sheet.savingThrows.wis.mod, rng: serverRng });
+          if (hantise) scene = hantise.scene;
+        } catch (e) {
+          // Le tour passe d'abord : sans tirage, la nuit va à son terme.
+          console.error("Hantise non tirée", e);
+        }
+      }
       // V3.2-126 — fouiller toute la pièce prend un temps qui croît avec sa surface ; « ici », une minute.
       let minutesDeFouille: number | null = null;
       if (!sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && estUneFouille(record.detail)) {
@@ -1175,7 +1188,7 @@ async function applyResolvedTurn(
           jour: scene.time.day,
           texte: params.text,
           achat,
-          dort: sommeil?.repos === "applique" && !nuit,
+          dort: sommeil?.repos === "applique" && !nuit && !hantise?.tourmente,
           entityId: params.entityId,
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -1305,7 +1318,7 @@ async function applyResolvedTurn(
       }
       // V3.2-235 — un changement de moyen ou d'allure sans reprise de la route : il se retient, l'horloge suit son cours.
       if (route && route.minutes === null && route.voyage && scene.voyage) scene = { ...scene, voyage: route.voyage };
-      if (sommeil?.repos === "applique" && !nuit) scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
+      if (sommeil?.repos === "applique" && !nuit && !hantise?.tourmente) scene = { ...scene, lastLongRestEnd: { ...(scene.lastLongRestEnd ?? {}), [params.entityId]: scene.time } };
       // V3.2-229 — ce qui a été dormi se garde, pour reprendre le repos long ; une nuit complète l'efface.
       if (sommeil && nuit) {
         const dormies = (reprise?.dormies ?? 0) + nuit.minutesDormies;
@@ -1454,7 +1467,7 @@ async function applyResolvedTurn(
     // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
     if (params.choiceKind !== null) {
       try {
-        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: sommeil?.repos === "applique" || (pause?.repos === "applique" && ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL)), grimoire: hasSpellbook(ctx.spellcastingData) });
+        const prep = await preparationDuTour(supabase, { scene, entityId: params.entityId, campaignId: params.campaignId, dort: (sommeil?.repos === "applique" && !hantise?.tourmente) || (pause?.repos === "applique" && ctx.sheet.features.some((f) => f.key === MEMORIZE_SPELL)), grimoire: hasSpellbook(ctx.spellcastingData) });
         scene = prep;
       } catch (e) {
         // Le tour passe d'abord : la préparation se refermera au prochain.
@@ -1593,6 +1606,21 @@ async function applyResolvedTurn(
       const repos = await takeShortRest(supabase, { entityId: params.entityId, campaignId: params.campaignId, hitDiceSpent: {}, actorUserId: params.callerId, locale: params.locale, arcaneRecovery: true, ctx });
       if ("error" in repos) console.error("Repos court d'une nuit coupée non appliqué", repos.error);
     }
+  } else if (sommeil?.repos === "applique" && hantise?.tourmente) {
+    // V4-184 : le Rêve terrifiant raté : pas de bénéfice du repos, et ses dégâts psychiques au réveil, par le même cœur.
+    reposChange = hantise.phrase;
+    const blessure = await applyResolvedEffects(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      actor: { entityId: params.entityId, name: ctx.entityName, hpMax: ctx.sheet.hitPoints.max, speed: ctx.sheet.speed.value },
+      scene,
+      spend: null,
+      effects: [{ action: "deal_damage", who: params.entityId, amount: hantise.tourmente.degats, damage_type: "psychic" }],
+      note: "Hantise cauchemardesque",
+      fromEventId: record.eventId,
+      combatId: null,
+    });
+    changes.push(...blessure.changes);
   } else if (sommeil?.repos === "applique") {
     const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
     const repos = await takeLongRest(supabase, {
@@ -1648,7 +1676,8 @@ async function applyResolvedTurn(
       reposChange = "Le repos court n'a pas pu être appliqué à la fiche : prends-le depuis le bouton « Repos court ».";
     }
   }
-  if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
+  if (hantise && !hantise.tourmente) reposChange = `${hantise.phrase} ${reposChange ?? ""}`.trim();
+  if (sommeil?.repos === "applique" && !nuit && !hantise?.tourmente && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
   marque("nuit, épuisement, survie et repos");

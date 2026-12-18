@@ -152,6 +152,13 @@ import {
   MARQUE_DE_DISPARITION,
   type ProfilDeConsumerLaVie,
   piqueDe,
+  metamorphoseDe,
+  formeDEnvol,
+  formeTenue,
+  hantiseDe,
+  FORMES_FR,
+  PREFIXE_FORME,
+  type ProfilDeMetamorphose,
   sautEthere,
   sautEthereDe,
   MARQUE_ETHEREE,
@@ -493,6 +500,10 @@ async function jouerTourDesPnjSansSelles(
   const consumeurs = new Map<string, ProfilDeConsumerLaVie>();
   const disparitions = new Map<string, { nom: string }>();
   const fouleesEtherees = new Map<string, { nom: string }>();
+  /** V4-184 : la Métamorphose (diablotin, quasit, succube, guenaude nocturne), son coût et les vitesses de la fiche. */
+  const metamorphoses = new Map<string, { profil: ProfilDeMetamorphose; bonus: boolean; speed: string }>();
+  /** V4-184 : la Hantise cauchemardesque (guenaude nocturne) et son DD. */
+  const hantisesDesFiches = new Map<string, { dc: number }>();
   /** V4-184 : le Cri du criard (réaction) et la Marche des arbres de la dryade (action bonus), par fiche. */
   const crisDeCriard = new Map<string, ProfilDeCri>();
   const marchesDesArbres = new Map<string, ProfilDeMarcheDesArbres>();
@@ -534,6 +545,13 @@ async function jouerTourDesPnjSansSelles(
     if (disparition) disparitions.set(b.entity_id, disparition);
     const foulee = fouleeEthereeDe(parsed.data.actions.filter((a) => a.play?.cost !== "bonus"));
     if (foulee) fouleesEtherees.set(b.entity_id, foulee);
+    const metamorphose = metamorphoseDe(parsed.data.actions);
+    if (metamorphose) {
+      const bonus = parsed.data.actions.find((a) => a.name === metamorphose.nom)?.play?.cost === "bonus";
+      metamorphoses.set(b.entity_id, { profil: metamorphose, bonus, speed: parsed.data.speed });
+    }
+    const hantise = hantiseDe(parsed.data.actions);
+    if (hantise?.dc) hantisesDesFiches.set(b.entity_id, { dc: hantise.dc });
     const criDeCriard = criDe(parsed.data.reactions);
     if (criDeCriard) crisDeCriard.set(b.entity_id, criDeCriard);
     const chant = chantEnvoutantDe(parsed.data.actions);
@@ -4676,6 +4694,24 @@ async function jouerTourDesPnjSansSelles(
         // V4-150 : pas de fenêtre ici (la fuite suivrait la reprise) : le test de dégagement se joue d'un trait.
         if (!fiche || (await seDegager(pnj, fiche, false)) !== true) continue;
       }
+      // V4-184 : un fiélon qui se métamorphose fuit dans la forme qui vole le mieux (le corbeau du diablotin, la chauve-souris
+      // du quasit), ou reprend sa vraie forme pour retrouver ses ailes (la succube déguisée). Son action, ou son action bonus.
+      const meta = pnj.entity_id ? metamorphoses.get(pnj.entity_id) : undefined;
+      const tenue = formeTenue(etatsActuels(pnj));
+      const envol = meta && (!meta.bonus || !bonusJoues.has(pnj.id)) ? formeDEnvol(meta.profil, tenue, meta.speed) : null;
+      if (meta && envol) {
+        if (meta.bonus) depenserActionBonus(pnj, null);
+        if (tenue) retirerMarque(pnj, `${PREFIXE_FORME}${tenue}`);
+        if (envol.forme) {
+          effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: `${PREFIXE_FORME}${envol.forme}` });
+          pnj.conditions = [...etatsDe(pnj), `${PREFIXE_FORME}${envol.forme}`];
+        }
+        const vol = String(envol.vol).replace(".", ",");
+        const geste = envol.forme
+          ? `prend la forme d'${FORMES_FR[envol.forme] === "araignée" || FORMES_FR[envol.forme] === "chauve-souris" ? "une" : "un"} ${FORMES_FR[envol.forme] ?? envol.forme} (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`
+          : `reprend sa vraie forme et ses ailes (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`;
+        motifDeFuite = `${motifDeFuite}, ${geste}`;
+      }
       // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
       if (prepPj?.declencheur === "sortie") {
         faits.push(`${pnj.label} ${motifDeFuite} et tourne les talons.`);
@@ -5932,7 +5968,18 @@ async function jouerTourDesPnjSansSelles(
   const entitesPnj = new Set(lignes.filter((l) => l.id !== pj.id).map((l) => l.entity_id));
   const solApres = fini ? (solDesPnj.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)) : (solDesPnj.auSol ?? []);
   const solChange = JSON.stringify(solApres) !== JSON.stringify(scene.auSol ?? []);
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange) {
+  // V4-184 : une guenaude nocturne ennemie qui a fui le combat, vivante, hantera le sommeil du personnage (Hantise cauchemardesque).
+  const enFuite = lignes.filter(
+    (l) => l.id !== pj.id && l.entity_id !== null && hantisesDesFiches.has(l.entity_id) && campDe(l) !== campDe(pj) && (pv.get(l.id) ?? 0) > 0 && scene.present.some((p) => p.entityId === l.entity_id) && !present.some((p) => p.entityId === l.entity_id)
+  );
+  const dejaHantes = pj.entity_id ? (scene.hantises?.[pj.entity_id] ?? []) : [];
+  const nouvellesHantises = enFuite
+    .filter((l) => !dejaHantes.some((h) => h.entityId === l.entity_id))
+    .map((l) => ({ entityId: l.entity_id!, nom: l.label, dc: hantisesDesFiches.get(l.entity_id!)!.dc }));
+  // Tombée dans un combat suivant, elle ne hante plus personne.
+  const tombees = new Set(lignes.filter((l) => l.entity_id !== null && dejaHantes.some((h) => h.entityId === l.entity_id) && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
+  const hantisesChangent = nouvellesHantises.length > 0 || tombees.size > 0;
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -5951,6 +5998,12 @@ async function jouerTourDesPnjSansSelles(
           return garde.length > 0 ? garde : undefined;
         })(),
       };
+      if (pj.entity_id && hantisesChangent) {
+        const gardees = [...(apres.hantises?.[pj.entity_id] ?? []).filter((h) => !tombees.has(h.entityId)), ...nouvellesHantises];
+        const autres = { ...(apres.hantises ?? {}) };
+        delete autres[pj.entity_id];
+        state.hantises = gardees.length > 0 ? { ...autres, [pj.entity_id]: gardees } : Object.keys(autres).length > 0 ? autres : undefined;
+      }
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });

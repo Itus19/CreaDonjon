@@ -1329,6 +1329,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     elanDIngeniositeDe([a]) !== null ||
     destructionDeMetalDe([a]) !== null ||
     dominationDeLEspritDe([a]) !== null ||
+    metamorphoseDe([a]) !== null ||
+    hantiseDe([a]) !== null ||
     // V4-184 : le Regard fiélon et le Contact guérisseur de la monture d'outre-monde (Appel de destrier), joués en solo.
     actionBonusDeMonture({ name: a.name, description: a.text }, { "slot.level": 2 }, 10)?.action != null ||
     /damage of the type chosen for the Draconic Origin trait/i.test(a.text) ||
@@ -1728,4 +1730,123 @@ export function effetDeDomination(p: ProfilDeDomination, x: { cle: string; porte
 /** V4-184 : les effets dont la source est tombée et qui finissent à sa mort (« until the aboleth dies »). */
 export function finissentALaMortDe(effets: readonly Pick<ActiveDurableEffect, "source" | "endsOn">[], sourcesTombees: ReadonlySet<string>): string[] {
   return [...new Set(effets.filter((e) => sourcesTombees.has(e.source) && e.endsOn.some((f) => f.event === "dies" && f.subject === "source")).map((e) => e.source))];
+}
+
+// ---------------------------------------------------------------------------
+// La Métamorphose des fiélons et la Hantise cauchemardesque de la guenaude nocturne (V4-184)
+// ---------------------------------------------------------------------------
+
+/** Une forme d'une Métamorphose : son nom anglais et ses vitesses (« 20 ft., Fly 60 ft. »). */
+export interface FormeDeMetamorphose {
+  nom: string;
+  speed: string;
+}
+
+/** V4-184 — la Métamorphose (diablotin, quasit, succube, guenaude nocturne) : ses formes animales, ou une forme humanoïde. */
+export interface ProfilDeMetamorphose {
+  nom: string;
+  /** Les formes animales nommées, avec leurs vitesses (diablotin, quasit). */
+  formes: FormeDeMetamorphose[];
+  /** Elle peut prendre une forme humanoïde (succube, guenaude nocturne). */
+  humanoide: boolean;
+  /** Sa Vitesse de vol n'existe que dans sa vraie forme (succube). */
+  volEnVraieFormeSeulement: boolean;
+}
+
+const FORME_EN = /an? ([a-z]+) \(((?:Speed )?\d+ ft\.(?:, (?:Fly|Climb|Swim|Burrow) \d+ ft\.)*)\)/gi;
+
+/**
+ * « The imp shape-shifts to resemble a rat (Speed 20 ft.), a raven (20 ft., Fly 60 ft.), or a spider (20 ft., Climb 20 ft.),
+ * or it returns to its true form » ; « The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form ».
+ */
+export function metamorphoseDe(actions: readonly ActionDeFiche[]): ProfilDeMetamorphose | null {
+  for (const a of actions) {
+    const t = a.text.replace(/\s+/g, " ").trim();
+    if (!/shape-shifts (?:to resemble|into)/i.test(t) || !/returns to its true form/i.test(t)) continue;
+    const formes = [...t.matchAll(FORME_EN)].map((m) => ({ nom: m[1]!.toLowerCase(), speed: m[2]!.replace(/^Speed /i, "") }));
+    const humanoide = /shape-shifts into an? (?:Small|Medium)(?: or (?:Small|Medium))? Humanoid/i.test(t);
+    if (formes.length === 0 && !humanoide) continue;
+    return { nom: a.name, formes, humanoide, volEnVraieFormeSeulement: /Fly Speed is available only in its true form/i.test(t) };
+  }
+  return null;
+}
+
+/** V4-184 : la marque de la forme que tient une créature métamorphosée (« forme:raven », « forme:humanoide »). */
+export const PREFIXE_FORME = "forme:";
+
+/** La forme tenue, lue dans ses marques ; `null` : sa vraie forme. */
+export function formeTenue(etats: readonly string[]): string | null {
+  const m = etats.find((e) => e.startsWith(PREFIXE_FORME));
+  return m ? m.slice(PREFIXE_FORME.length) : null;
+}
+
+/**
+ * V4-184 : les vitesses de la créature dans la forme qu'elle tient. Une forme animale remplace les siennes ; la forme
+ * humanoïde de la succube perd le vol ; sinon (vraie forme, guenaude) celles de sa fiche.
+ */
+export function vitessesDeLaForme(p: ProfilDeMetamorphose | null, forme: string | null, speed: string): string {
+  if (!p || !forme) return speed;
+  const animale = p.formes.find((f) => f.nom === forme);
+  if (animale) return animale.speed;
+  if (forme === "humanoide" && p.volEnVraieFormeSeulement) return speed.replace(/,?\s*(?:Fly|vol)\s*\d+(?:[.,]\d+)?\s*(?:ft\.?|m|pi)/gi, "").trim();
+  return speed;
+}
+
+const volDe = (speed: string): number => {
+  const m = /(?:fly|vol)\s*(\d+)/i.exec(speed);
+  return m ? Number(m[1]) : 0;
+};
+
+/**
+ * V4-184 — la forme qui l'emporte le plus vite quand elle fuit : celle dont le vol passe celui qu'elle a déjà
+ * (le corbeau du diablotin, la chauve-souris du quasit) ; la vraie forme de la succube déguisée, qui retrouve ses ailes.
+ * `null` : aucune ne vole mieux.
+ */
+export function formeDEnvol(p: ProfilDeMetamorphose, forme: string | null, speedDeLaFiche: string): { forme: string | null; vol: number } | null {
+  const actuel = volDe(vitessesDeLaForme(p, forme, speedDeLaFiche));
+  const candidates = [...p.formes.map((f) => ({ forme: f.nom as string | null, vol: volDe(f.speed) })), { forme: null, vol: volDe(speedDeLaFiche) }];
+  const meilleure = candidates.filter((c) => c.forme !== forme && c.vol > actuel).sort((a, b) => b.vol - a.vol)[0];
+  return meilleure ? { forme: meilleure.forme, vol: pieds(meilleure.vol) } : null;
+}
+
+/** Les noms français des formes du SRD. */
+export const FORMES_FR: Record<string, string> = {
+  rat: "rat",
+  raven: "corbeau",
+  spider: "araignée",
+  bat: "chauve-souris",
+  centipede: "mille-pattes",
+  toad: "crapaud",
+  humanoide: "humanoïde",
+};
+
+/** V4-184 — la Hantise cauchemardesque (guenaude nocturne, 1/jour, avec son sac à âmes) : Rêve, sa sauvegarde de Sagesse. */
+export interface ProfilDeHantise {
+  nom: string;
+  /** Le DD des sorts de son Incantation (« spell save DC 14 ») ; `null` : la fiche ne le dit pas. */
+  dc: number | null;
+}
+
+/**
+ * « Nightmare Haunting (1/Day; Requires Soul Bag). While on the Ethereal Plane, the hag casts Dream, using the same
+ * spellcasting ability as Spellcasting. » Le DD vient de son action Incantation.
+ */
+export function hantiseDe(actions: readonly ActionDeFiche[]): ProfilDeHantise | null {
+  const hantise = actions.find((a) => /\bcasts Dream\b/i.test(a.text) && /Hit Point maximum decreases/i.test(a.text.replace(/\s+/g, " ")));
+  if (!hantise) return null;
+  const dd = actions.map((a) => /spell save DC (\d+)/i.exec(a.text)).find((m) => m !== null);
+  return { nom: hantise.name, dc: dd ? Number(dd[1]) : null };
+}
+
+/** Les dés du Rêve terrifiant : 3d6 dégâts psychiques au réveil. */
+export const DES_DU_REVE = { count: 3, faces: 6 } as const;
+
+/**
+ * V4-184 — l'issue de la Hantise : protégé (Protection contre le mal et le bien), le sort échoue ; sauvegarde réussie,
+ * rien ; ratée, pas de bénéfice du repos et les dégâts au réveil, qui retirent autant à son maximum de PV.
+ */
+export function issueDeLaHantise(p: { protege: boolean; total: number; dc: number; degats: number }): { kind: "echoue" } | { kind: "resiste" } | { kind: "tourmente"; degats: number } {
+  if (p.protege) return { kind: "echoue" };
+  if (p.total >= p.dc) return { kind: "resiste" };
+  return { kind: "tourmente", degats: p.degats };
 }

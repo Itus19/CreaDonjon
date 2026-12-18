@@ -458,6 +458,11 @@ export interface SceneState {
   voyage?: Voyage;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
+  /**
+   * V4-184 — les guenaudes nocturnes qui hantent le sommeil d'un personnage, par personnage : celles qui ont fui un combat
+   * contre lui, vivantes. Au prochain repos long, Hantise cauchemardesque (Rêve, sauvegarde de Sagesse), une fois par jour.
+   */
+  hantises?: Record<string, { entityId: string; nom: string; dc: number; dernierJour?: number }[]>;
   /** V4-110 — sous l'eau, par personnage : le souffle dépensé (minutes) et l'Épuisement de la suffocation (`souffleSousLEau`). */
   sousLEau?: Record<string, { minutes: number; epuisement: number }>;
   /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
@@ -740,6 +745,9 @@ export const zSceneState = z.object({
   streetsWalked: zTronconsParcourus.optional(),
   voyage: zVoyage.optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
+  hantises: z
+    .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))
+    .optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
   objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),
