@@ -401,6 +401,8 @@ export type ResolvedEffect =
       automatic?: boolean;
       /** V4-115 (F3) : ratée, puis réussie par une Résistance légendaire de la cible, que l'appelant décompte. */
       legendary_resistance?: true;
+      /** V4-184 : ratée, puis réussie par l'Élan d'ingéniosité de cette source (son bonus est dans `total`). */
+      ingenuity?: string;
     }
   /** `by` : l'attaquant ; `ac` et `hit` valent `null` quand la CA de la cible est inconnue (on ne l'invente pas). */
   | {
@@ -750,6 +752,12 @@ export interface TriggerActorState {
    * réussite tant qu'il en reste (la règle des PNJ : il l'emploie toujours) ; le résolu le dit, l'appelant décompte.
    */
   legendaryResistance?: number;
+  /**
+   * V4-184 — l'Élan d'ingéniosité d'une créature proche (sphinx merveilleux, `source`) : une sauvegarde ratée que
+   * `bonus` ferait réussir réussit, tant que la source en a encore (`left`, sa réaction comprise) dans ce lot ; le
+   * résolu le dit (`ingenuity`), l'appelant décompte.
+   */
+  ingenuity?: { source: string; bonus: number; left: number };
 }
 
 export interface TriggerContext {
@@ -943,7 +951,7 @@ function resolveEffect(
   ctx: TriggerContext,
   fired: FiredEvent,
   rng: Rng,
-  /** V4-115 : les Résistances légendaires déjà employées dans ce lot, par porteur. */
+  /** V4-115 : les Résistances légendaires déjà employées dans ce lot, par porteur ; V4-184 : les Élans, par source (`elan:`). */
   resistances: Map<string, number> = new Map(),
 ): { resolved: ResolvedEffect; branch: EffectNode[] } {
   switch (effect.action) {
@@ -983,9 +991,24 @@ function resolveEffect(
       const total = roll + bonus + desBonus;
       const rate = total < dc;
       const legendaire = rate && resiste();
-      const passed = !rate || legendaire;
+      // V4-184 : l'Élan d'ingéniosité d'un sphinx proche, quand il change l'issue ; partagé entre ses protégés (clé `elan:`).
+      const elan = porteur.ingenuity;
+      const employesParElan = elan ? (resistances.get(`elan:${elan.source}`) ?? 0) : 0;
+      const parElan = rate && !legendaire && elan !== undefined && employesParElan < elan.left && total + elan.bonus >= dc;
+      if (parElan) resistances.set(`elan:${elan!.source}`, employesParElan + 1);
+      const passed = !rate || legendaire || parElan;
       return {
-        resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll, total, passed, ...(legendaire ? { legendary_resistance: true as const } : {}) },
+        resolved: {
+          action: "saving_throw",
+          who: effect.who,
+          ability: effect.ability,
+          dc,
+          roll,
+          total: parElan ? total + elan!.bonus : total,
+          passed,
+          ...(legendaire ? { legendary_resistance: true as const } : {}),
+          ...(parElan ? { ingenuity: elan!.source } : {}),
+        },
         // V4-125 : Esquive totale change la branche d'une sauvegarde de Dextérité pour moitié.
         branch: brancheAvecDerobade(effect, passed, porteur),
       };

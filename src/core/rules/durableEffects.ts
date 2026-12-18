@@ -125,6 +125,12 @@ export interface Malediction {
 export interface RepeatSave {
   ability: "str" | "dex" | "con" | "int" | "wis" | "cha";
   dc: number;
+  /**
+   * V4-184 : ratée, l'effet s'aggrave au lieu de durer (« Second Failure » des souffles de Sommeil et de Paralysie) :
+   * ses états deviennent `conditions` ; `repeat` : il se secoue encore à la fin de chaque tour, sinon il dure `rounds`
+   * rounds ; `endsOnDamage` : il tombe quand le porteur subit des dégâts.
+   */
+  escalate?: AggravationDEtat;
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
   /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
   on?: "damage_taken" | "source_turn_start" | "turn_start";
@@ -134,6 +140,38 @@ export interface RepeatSave {
    * Absent : une réussite suffit, un échec ne fait rien (comme avant).
    */
   tally?: { needed: number; passed: number; failed: number; on_fail_limit?: string[]; leaves_plan?: boolean };
+}
+
+/** V4-184 — ce que devient un effet quand sa sauvegarde refaite est ratée une seconde fois. */
+export interface AggravationDEtat {
+  conditions: string[];
+  repeat: boolean;
+  rounds: number | null;
+  endsOnDamage: boolean;
+}
+
+/** V4-184 — l'effet aggravé (ses nouveaux états, sa nouvelle durée) ; `null` : il ne s'aggrave pas. */
+export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | null {
+  const a = e.repeatSave?.escalate;
+  if (!a) return null;
+  const { escalate: _fait, ...sauvegarde } = e.repeatSave!;
+  void _fait;
+  return {
+    ...e,
+    conditions: [...a.conditions],
+    remainingRounds: a.rounds,
+    untilTurnEnd: null,
+    endsOn: a.endsOnDamage && !e.endsOn.some((f) => f.event === "damage_taken") ? [...e.endsOn, { event: "damage_taken", subject: "bearer" }] : e.endsOn,
+    ...(a.repeat ? { repeatSave: sauvegarde } : { repeatSave: undefined }),
+  };
+}
+
+/**
+ * V4-184 — un sommeil qu'une créature secoue par une action (Souffle de sommeil : « wakes … if … uses an action to
+ * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber.
+ */
+export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" | "endsOn">): boolean {
+  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && f.subject === "bearer");
 }
 
 /** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
@@ -564,6 +602,8 @@ export const zStoredEffectPayload = z.object({
       ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
       dc: z.number().int(),
       on: z.enum(["damage_taken", "source_turn_start", "turn_start"]).optional(),
+      /** V4-184 : absent des lignes antérieures. */
+      escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
       /** V4-181 : absent des lignes antérieures. */
       tally: z.object({ needed: z.number().int().min(1), passed: z.number().int().min(0), failed: z.number().int().min(0), on_fail_limit: z.array(z.string().min(1)).optional(), leaves_plan: z.boolean().optional() }).optional(),
     })

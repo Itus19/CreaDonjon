@@ -206,3 +206,17 @@ describe("une nuée qui frappe dans son espace (« reach 0 ft. »)", () => {
     expect(zCreatureActionPlay.safeParse(play).success).toBe(true);
   });
 });
+
+describe("V4-184 — un sort lancé « using the same spellcasting ability as Spellcasting »", () => {
+  const base = jeuDuTexte({ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Detect Magic, Light" }, [], "action").spellcasting;
+
+  it("reprend la caractéristique et le DD de l'incantation (Foulée brumeuse, Magie protectrice)", () => {
+    expect(jeuDuTexte({ name: "Misty Step (3/Day)", text: "The mage casts Misty Step, using the same spellcasting ability as Spellcasting." }, [], "bonus", base).spellcasting).toEqual({ ability: "int", dc: 14, spells: [{ key: "misty-step", uses: null }] });
+    expect(jeuDuTexte({ name: "Protective Magic (3/Day)", text: "The mage casts Counterspell or Shield in response to the spell's trigger, using the same spellcasting ability as Spellcasting." }, [], "reaction", base).spellcasting?.spells.map((s) => s.key)).toEqual(["counterspell", "shield"]);
+    expect(jeuDe({ name: "Misty Step (3/Day)", text: "The mage casts Misty Step, using the same spellcasting ability as Spellcasting.", play: { cost: "bonus" } }, [], "bonus", base).spellcasting?.spells[0]?.key).toBe("misty-step");
+  });
+
+  it("ne lit pas un sort lancé sous une condition (« While on the Ethereal Plane »)", () => {
+    expect(jeuDuTexte({ name: "Nightmare Haunting (1/Day)", text: "While on the Ethereal Plane, the hag casts Dream, using the same spellcasting ability as Spellcasting." }, [], "action", base).spellcasting).toBeUndefined();
+  });
+});

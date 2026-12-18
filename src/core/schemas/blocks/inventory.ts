@@ -35,6 +35,11 @@ const zItemCommon = z.object({
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */
   conjured: z.literal("pact").optional(),
+  /**
+   * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
+   * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.
+   */
+  corrosion: z.number().int().min(1).max(10).optional(),
 });
 
 /**

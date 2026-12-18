@@ -1,3 +1,4 @@
+import { armeMagique } from "./sheet";
 import { describe, expect, it } from "vitest";
 import {
   assommeDemande,
@@ -6,6 +7,7 @@ import {
   desavantageSousLEau,
   effetsDeLArmure,
   frapperUnObjet,
+  modificateurDeRouille,
   ARME_IMPROVISEE,
   munitionsRecuperees,
   porteeEnMetres,
@@ -248,5 +250,13 @@ describe("V4-93 — chargement", () => {
     expect(attaquesSelonChargement(2, ["ammunition", "loading", "two-handed"], false)).toBe(1);
     expect(attaquesSelonChargement(2, ["ammunition", "loading"], true)).toBe(2);
     expect(attaquesSelonChargement(2, ["ammunition"], false)).toBe(2);
+  });
+});
+
+describe("V4-184 — la rouille d'une arme (Antennes de l'oxydeur)", () => {
+  it("−n aux jets d'attaque avec cette arme, sans la rendre magique", () => {
+    const m = modificateurDeRouille(2, "item:e", "Épée longue");
+    expect(m).toEqual({ target: "attack.weapon", op: "add", value: -2, layer: 6, source: "item:e", label: "Épée longue (rouillée)", when: { this_item: true } });
+    expect(armeMagique({ rollModifiers: [m] } as unknown as Parameters<typeof armeMagique>[0], "e")).toBe(false);
   });
 });

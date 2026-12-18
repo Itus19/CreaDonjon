@@ -14,7 +14,7 @@ import { refreshPositions } from "@/src/core/rules/scenePlacement";
 import { approach, approachVerbAt, deLandmark, freePlaces, landmarkFor, readApproach } from "@/src/core/rules/scenePositions";
 import { estRetraite, placeDeRecul } from "@/src/core/rules/opportunite";
 import { approcheDeSaPeur } from "@/src/server/services/peurEtApproche";
-import { opportunitesContreLePj, pretsContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
+import { opportunitesContreLePj, poursuitesContreLePj, pretsContreLePj, type DepartDuPj } from "@/src/server/services/opportunite";
 import { retirerPreparation } from "@/src/core/rules/actionPreparee";
 import type { Locale } from "@/src/i18n/request";
 import { idDePiece, trouverPiece } from "@/src/core/rules/rooms";
@@ -519,7 +519,12 @@ async function deplacerEnCombat(
   const prets = params.opportunite
     ? await pretsContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, avant: at[pj.id]!, apres: pas.point, at, scene: next })
     : { faits: [], declenches: [] };
-  const apresPrets: SceneState = prets.declenches.reduce((sc, id) => ({ ...sc, actionsPreparees: retirerPreparation(sc.actionsPreparees, id) }), next);
+  const sansPrets: SceneState = prets.declenches.reduce((sc, id) => ({ ...sc, actionsPreparees: retirerPreparation(sc.actionsPreparees, id) }), next);
+  // V4-184 : il finit son pas à portée d'un nalfeshnie, qui le poursuit en se téléportant à côté de lui.
+  const poursuites = params.opportunite
+    ? await poursuitesContreLePj(supabase, { ...params.opportunite, combatId: params.combatId, pcEntityId: params.pcId, apres: pas.point, at: { ...at, ...pas.suivent }, plan: lu.plan, scene: sansPrets })
+    : { faits: [], places: {} };
+  const apresPrets: SceneState = Object.keys(poursuites.places).length > 0 ? zonesDepuis(sansPrets, rows, { ...at, ...pas.suivent, [pj.id]: pas.point, ...poursuites.places }, pas.point) : sansPrets;
   const comment = commentIlBouge(allure, params.autrement?.vitesses ?? {});
   const cout = pas.cout > pas.metres + 0.05 ? `, ${String(pas.cout).replace(".", ",")} m de mouvement` : "";
   return {
@@ -532,6 +537,7 @@ async function deplacerEnCombat(
       ...(pas.disperses ?? []).map((x) => `${x}.`),
       ...opportunites,
       ...prets.faits,
+      ...poursuites.faits,
     ],
   };
 }

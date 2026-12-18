@@ -89,7 +89,8 @@ export type CreatureCommonAction = (typeof CREATURE_COMMON_ACTIONS)[number];
  * V4-139 — un déplacement que l'action donne en plus : un nombre de mètres
  * (bond, téléport) ou une part de sa Vitesse (charge : toute, ou la moitié) ;
  * `teleport` : sans traverser l'espace ; `toward_enemy` : seulement en ligne
- * droite vers un ennemi qu'elle voit.
+ * droite vers un ennemi qu'elle voit ; `underwater`, `swim`, `no_opportunity` :
+ * la Ruée de bulles de l'hippocampe (V4-184).
  */
 export const zCreatureMove = z
   .object({
@@ -97,6 +98,12 @@ export const zCreatureMove = z
     speed_fraction: z.union([z.literal(1), z.literal(0.5)]).optional(),
     teleport: z.literal(true).optional(),
     toward_enemy: z.literal(true).optional(),
+    /** V4-184 : seulement sous l'eau (« While underwater », Ruée de bulles). */
+    underwater: z.literal(true).optional(),
+    /** V4-184 : la part de sa Vitesse de nage (« half its Swim Speed »), pas de sa Vitesse au sol. */
+    swim: z.literal(true).optional(),
+    /** V4-184 : sans provoquer d'attaque d'opportunité (« without provoking Opportunity Attacks ») : il peut s'en servir pour fuir. */
+    no_opportunity: z.literal(true).optional(),
   })
   .strict()
   .refine((m) => (m.metres === undefined) !== (m.speed_fraction === undefined), { message: "Un déplacement dit ses mètres ou une part de la Vitesse, pas les deux." });

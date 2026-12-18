@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
-| Monstres | 97 | 237 | 0 | 334 | 29 % |
+| Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 663 | 283 | 544 | 1490 | 44 % |
+| **Ensemble** | 690 | 256 | 544 | 1490 | 46 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 98 |
+| `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 26 |
 
@@ -60,91 +60,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 98
+### `monster_action` (Action de monstre) — 11
 
-- Aboleth (`aboleth`) : Dominate Mind
-- Acolyte (`acolyte-monster`) : Divine Aid (1/Day)
-- Dragon d’airain adulte (`adult-brass-dragon`) : Sleep Breath
-- Dragon de bronze adulte (`adult-bronze-dragon`) : Repulsion Breath
-- Dragon de cuivre adulte (`adult-copper-dragon`) : Slowing Breath
-- Dragon d’or adulte (`adult-gold-dragon`) : Weakening Breath
-- Dragon d’argent adulte (`adult-silver-dragon`) : Paralyzing Breath
-- Dragon d’airain vénérable (`ancient-brass-dragon`) : Sleep Breath
-- Dragon de bronze vénérable (`ancient-bronze-dragon`) : Repulsion Breath
-- Dragon de cuivre vénérable (`ancient-copper-dragon`) : Slowing Breath
-- Dragon d’or vénérable (`ancient-gold-dragon`) : Weakening Breath
-- Dragon d’argent vénérable (`ancient-silver-dragon`) : Paralyzing Breath
-- Sphinx valeureux (`androsphinx`) : Roar (3/Day)
-- Sphinx valeureux (`androsphinx`) : Second Roar
-- Archimage (`archmage`) : Misty Step (3/Day)
-- Archimage (`archmage`) : Protective Magic (3/Day)
-- Basilic (`basilisk`) : Petrifying Gaze (Recharge 4-6)
-- Dragonnet d’airain (`brass-dragon-wyrmling`) : Sleep Breath
-- Dragonnet de bronze (`bronze-dragon-wyrmling`) : Repulsion Breath
-- Diable des chaînes (`chain-devil`) : Unnerving Gaze
-- Chtuul (`chuul`) : Paralyzing Tentacles
-- Manteleur (`cloaker`) : Moan
-- Géant des nuages (`cloud-giant`) : Misty Step
-- Dragonnet de cuivre (`copper-dragon-wyrmling`) : Slowing Breath
-- Couatl (`couatl`) : Divine Aid (2/Day)
-- Fanatique de secte (`cult-fanatic`) : Spiritual Weapon (2/Day)
-- Mante obscure (`darkmantle`) : Darkness Aura (1/Day)
-- Déva (`deva`) : Divine Aid (2/Day)
-- Doppelganger (`doppelganger`) : Unsettling Visage (Recharge 6)
 - Esprit draconique (`draconic-spirit`) : Multiattack
-- Dretch (`dretch`) : Fetid Cloud (1/Day)
-- Dryade (`dryad`) : Tree Stride
-- Méphite poussiéreux (`dust-mephit`) : Blinding Breath (Recharge 6)
-- Ettercap (`ettercap`) : Reel
-- Géant du givre (`frost-giant`) : War Cry (Recharge 5-6)
-- Hyène géante (`giant-hyena`) : Rampage (1/Day)
-- Pieuvre géante (`giant-octopus`) : Ink Cloud (1/Day)
-- Hippocampe géant (`giant-sea-horse`) : Bubble Dash
-- Gnoll (`gnoll`) : Rampage (1/Day)
-- Chef gobelin (`goblin-boss`) : Redirect Attack
-- Dragonnet d’or (`gold-dragon-wyrmling`) : Weakening Breath
-- Gorgone (`gorgon`) : Petrifying Breath (Recharge 5-6)
-- Demi-dragon (`half-dragon`) : Dragon's Breath (Recharge 5-6)
-- Harpie (`harpy`) : Luring Song
 - Hydre (`hydra`) : Multiattack
-- Diablotin (`imp`) : Shape-Shift
-- Incube (`incubus`) : Nightmare (Recharge 6)
-- Liche (`lich`) : Protective Magic
-- Mage (`mage`) : Misty Step (3/Day)
-- Mage (`mage`) : Protective Magic (3/Day)
-- Méduse (`medusa`) : Petrifying Gaze (Recharge 5-6)
 - Mimique (`mimic`) : Shape-Shift
-- Momie (`mummy`) : Dreadful Glare
-- Nalfeshnie (`nalfeshnee`) : Pursuit
-- Guenaude nocturne (tormante) (`night-hag`) : Nightmare Haunting (1/Day; Requires Soul Bag)
-- Guenaude nocturne (tormante) (`night-hag`) : Shape-Shift
-- Horriflamme (destrier noir) (`nightmare`) : Ethereal Stride
-- Pieuvre (`octopus`) : Ink Cloud (1/Day)
-- Oni (`oni`) : Shape-Shift
-- Oni (`oni`) : Invisibility
-- Monture d’outre-monde (`otherworldly-steed`) : Fell Glare (Bonus Action; Fiend Only; Recharges after a Long Rest)
-- Monture d’outre-monde (`otherworldly-steed`) : Healing Touch (Bonus Action; Celestial Only; Recharges after a Long Rest)
-- Araignée de phase (`phase-spider`) : Ethereal Jaunt
-- Planétar (`planetar`) : Divine Aid (2/Day)
-- Prêtre (`priest`) : Divine Aid (3/Day)
-- Quasit (`quasit`) : Scare (1/Day)
-- Quasit (`quasit`) : Shape-Shift
-- Rukh (`roc`) : Swoop (Recharge 5-6)
-- Enlaceur (`roper`) : Reel
-- Oxydeur (`rust-monster`) : Antennae
-- Oxydeur (`rust-monster`) : Destroy Metal
-- Oxydeur (`rust-monster`) : Reflexive Antennae
-- Hippocampe (`sea-horse`) : Bubble Dash
-- Garde animé (`shield-guardian`) : Protection
-- Criard (`shrieker`) : Shriek
-- Dragonnet d’argent (`silver-dragon-wyrmling`) : Paralyzing Breath
-- Solar (`solar`) : Divine Aid (3/Day)
-- Sphinx merveilleux (`sphinx-of-wonder`) : Burst of Ingenuity (2/Day)
-- Esprit follet (`sprite`) : Heart Sight
-- Géant des pierres (`stone-giant`) : Deflect Missile (Recharge 5-6)
-- Succube (`succubus`) : Shape-Shift
-- Sylvanien (`treant`) : Animate Trees (1/Day)
-- Licorne (`unicorn`) : Unicorn's Blessing (3/Day)
 - Vampire (`vampire`) : Multiattack (Vampire Form Only)
 - Vampire (`vampire`) : Shape-Shift
 - Ours-garou (`werebear`) : Multiattack
@@ -152,14 +72,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Rat-garou (`wererat`) : Multiattack
 - Tigre-garou (`weretiger`) : Multiattack
 - Loup-garou (`werewolf`) : Multiattack
-- Feu follet (`will-o-wisp`) : Consume Life
-- Feu follet (`will-o-wisp`) : Vanish
 - Âme-en-peine (`wraith`) : Create Specter
-- Jeune dragon d’airain (`young-brass-dragon`) : Sleep Breath
-- Jeune dragon de bronze (`young-bronze-dragon`) : Repulsion Breath
-- Jeune dragon de cuivre (`young-copper-dragon`) : Slowing Breath
-- Jeune dragon d’or (`young-gold-dragon`) : Weakening Breath
-- Jeune dragon d’argent (`young-silver-dragon`) : Paralyzing Breath
 
 ### `monster_trait` (Trait de monstre) — 339
 

@@ -59,6 +59,7 @@ import {
   type DamageRollResult,
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
+import { modificateurDeRouille } from "@/src/core/rules/armesEtArmures";
 import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -363,7 +364,10 @@ export async function resolveCharacterActionContext(
       label,
       equipped: item.equipped ?? false,
       modifiers: [
-        ...(armor ? [armorAcModifier(armor, dexMod, source, label)] : []),
+        // V4-184 : la rouille (Antennes de l'oxydeur) ôte sa pénalité à la CA qu'offre l'armure.
+        ...(armor ? [armorAcModifier(item.corrosion ? { ...armor, base: armor.base - item.corrosion } : armor, dexMod, source, label)] : []),
+        // V4-184 : et aux jets d'attaque de l'arme (« avec cette arme »).
+        ...(item.corrosion && !armor ? [modificateurDeRouille(item.corrosion, source, label)] : []),
         // V4-59 : +1 à la CA, résistance au feu, +1 aux jets « avec cette arme » (couche 6, comptés si l'objet est actif).
         ...(magie ? resolveDeclaredModifiers(magie.modifiers, source, label, 6) : []),
       ],
