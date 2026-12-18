@@ -271,3 +271,18 @@ export const IGNORE_CHARGEMENT = "crossbow-expert";
 export function attaquesSelonChargement(attaques: number, proprietes: readonly string[] | undefined, ignore: boolean): number {
   return proprietes?.includes("loading") && !ignore ? Math.min(1, attaques) : attaques;
 }
+
+/**
+ * V4-184 — un objet de métal (Antennes de l'oxydeur), d'après la clé de sa règle : l'armure et sa CA de base, ou
+ * l'arme. `null` : un objet qui n'est pas de métal, ou inconnu (un objet magique a sa propre clé et n'y figure pas).
+ */
+export function objetDeMetal(cle: string): { genre: "armure"; base: number } | { genre: "arme" } | null {
+  const base = (donnees.enMetal.armures as Record<string, number>)[cle];
+  if (base !== undefined) return { genre: "armure", base };
+  return donnees.enMetal.armes.includes(cle) ? { genre: "arme" } : null;
+}
+
+/** V4-184 — la rouille d'une arme : −n à ses jets d'attaque, « avec cette arme » seulement (ne la rend pas magique). */
+export function modificateurDeRouille(corrosion: number, source: string, label: string): Modifier {
+  return { target: "attack.weapon", op: "add", value: -corrosion, layer: 6, source, label: `${label} (rouillée)`, when: { this_item: true } };
+}

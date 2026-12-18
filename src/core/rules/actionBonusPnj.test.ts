@@ -101,3 +101,25 @@ describe("se cacher, changer de forme, usages partagés (V4-140)", () => {
     expect(cleDUsage({ key: "fireball" })).toBe("spell:fireball");
   });
 });
+
+describe("V4-184 — la Ruée de bulles de l'hippocampe", () => {
+  const RUEE = action("Bubble Dash", "While underwater, the seahorse moves up to half its Swim Speed without provoking Opportunity Attacks.", "bonus");
+  const RUEE_PLEINE = action("Bubble Dash", "While underwater, the seahorse moves up to its Swim Speed without provoking Opportunity Attacks.", "bonus");
+
+  it("lit la condition « sous l'eau », la Vitesse de nage et l'absence d'attaque d'opportunité", () => {
+    expect(RUEE.play?.moves).toEqual({ speed_fraction: 0.5, swim: true, underwater: true, no_opportunity: true });
+    expect(RUEE_PLEINE.play?.moves).toEqual({ speed_fraction: 1, swim: true, underwater: true, no_opportunity: true });
+    // Une autre condition « While… » reste illisible.
+    expect(action("Dash", "While flying, the bird moves up to its Speed.", "bonus").play?.moves).toBeUndefined();
+  });
+
+  it("sous l'eau seulement, sur sa Vitesse de nage ; elle le désengage pour fuir", () => {
+    expect(deplacementsBonus([RUEE], 1.5)).toEqual([]);
+    expect(deplacementsBonus([RUEE], 1.5, { sousLEau: true, nage: 12 })).toEqual([{ nom: "Bubble Dash", usage: null, metres: 6, genre: "nage" }]);
+    expect(phraseDeDeplacement(deplacementsBonus([RUEE], 1.5, { sousLEau: true, nage: 12 })[0]!)).toBe("Bubble Dash (action bonus) : il file dans l'eau");
+    expect(desengagementBonus([RUEE], () => true)).toBeNull();
+    expect(desengagementBonus([RUEE], () => true, { sousLEau: true, nage: 12 })).toEqual({ nom: "Bubble Dash", usage: null });
+    // Sans « sans provoquer », un déplacement ne désengage pas.
+    expect(desengagementBonus([CHARGE], () => true, { sousLEau: true, nage: 12 })).toBeNull();
+  });
+});

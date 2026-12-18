@@ -6,6 +6,7 @@ import { degatsDeFormule, formuleDeDegats, typeDeDegatsFr, type ActionDeFiche, t
 import type { ZoneDeSort } from "./npcSpells";
 import { degatsAvecDerobade } from "./roublard";
 import { feetToMeters } from "./spellForm";
+import type { AggravationDEtat } from "./durableEffects";
 import type { EffectNode } from "./triggers";
 import type { FormulaNode } from "../formula/ast";
 import type { CreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
@@ -37,6 +38,48 @@ export interface NpcSaveAction {
   failCondition: string | null;
   /** « Success: Half damage ». */
   halfOnSuccess: boolean;
+  /**
+   * V4-176 : l'état se secoue par une sauvegarde refaite à la fin de chacun des tours de la cible (« repeats the
+   * save at the end of each of its turns ») ; seulement lu avec l'option `repetee` (l'appelant tient l'état par un effet qui dure).
+   */
+  repetee?: true;
+  /**
+   * V4-184 : l'état ne dure que jusqu'à la fin (ou au début) du prochain tour de la créature (« until the end of the
+   * mummy's next turn ») ; seulement lu avec l'option `tours` (l'appelant le tient par un effet qui finit avec ce tour).
+   */
+  jusquAuProchainTour?: true;
+  /** V4-184 : une réussite immunise la cible contre cette capacité de cette créature pour 24 heures. */
+  immunite?: true;
+  /** V4-184 : un échec repousse la cible de tant de mètres, droit loin de la créature (Souffle répulsif) ; lu avec l'option `poussee`. */
+  pousse?: number;
+  /** V4-184 : la sauvegarde refaite ratée aggrave l'état (« Second Failure »), au lieu qu'il dure. */
+  aggrave?: AggravationDEtat;
+  /** V4-184 : la créature qui voit son reflet dans sa zone fait aussi la sauvegarde (Regard pétrifiant du basilic, de la méduse). */
+  reflet?: true;
+  /** V4-184 : les états posés avec `failCondition` (« While Poisoned, the target has the Paralyzed condition » : Tentacules du chtuul). */
+  etatsLies?: string[];
+  /** V4-184 : la sauvegarde refaite réussit d'office au bout de ces rounds (« After 1 minute, it succeeds automatically »). */
+  rounds?: number;
+  /** V4-184 : la seule cible possible est une créature que la créature empoigne (« one creature Grappled by the chuul »). */
+  surSaProie?: true;
+  /**
+   * V4-184 : la cible est une créature qu'elle tient par ces états, à cette portée en mètres (« one creature within 30
+   * feet that is Charmed or Grappled by the aboleth » : Dévorer les souvenirs).
+   */
+  proies?: { etats: string[]; portee: number };
+  /** V4-184 : l'état tient tant que dure la concentration de la créature (Chant envoûtant de la harpie). */
+  concentration?: true;
+  /** V4-184 : seulement ses ennemis (« each enemy in a 500-foot Emanation ») : ses alliés dans la zone ne sont pas pris. */
+  ennemisSeulement?: true;
+}
+
+/** V4-176 : ce que l'appelant sait jouer en plus. `repetee` : un état tenu par un effet qui dure, sauvegarde refaite en fin de tour. */
+export interface OptionsDeLecture {
+  repetee?: boolean;
+  /** V4-184 : un état jusqu'au prochain tour de la créature, tenu par un effet qui finit avec ce tour. */
+  tours?: boolean;
+  /** V4-184 : « is pushed up to N feet straight away from », quand l'appelant joue la poussée. */
+  poussee?: boolean;
 }
 
 const ABILITY_BY_NAME: Readonly<Record<string, Ability>> = { strength: "str", dexterity: "dex", constitution: "con", intelligence: "int", wisdom: "wis", charisma: "cha" };
@@ -46,9 +89,9 @@ const DEGATS = /^\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+([A-Za-z]+) d
 const ETAT = /the target has the (\w+) condition/i;
 
 /** V4-60 (ADR 0160) — l'action à sauvegarde que décrit la fiche en briques (`play`), sinon son texte (anglais, puis français). */
-export function npcSaveActionFromAction(action: ActionDeFiche): NpcSaveAction | null {
+export function npcSaveActionFromAction(action: ActionDeFiche, options: OptionsDeLecture = {}): NpcSaveAction | null {
   const jouee = action.play ? npcSaveActionFromPlay(action.name, action.play) : null;
-  return jouee ?? npcSaveActionFromText(action);
+  return jouee ?? npcSaveActionFromText(action, options);
 }
 
 /** La moitié d'une formule, arrondie à l'inférieur, telle que l'écrit une branche « Réussite : demi-dégâts ». */
@@ -110,13 +153,84 @@ function npcSaveActionFromFrench(action: { name: string; text: string }): NpcSav
   };
 }
 
+/**
+ * V4-184 — la pétrification en deux temps (Regard pétrifiant du basilic et de la méduse, Souffle pétrifiant de la
+ * gorgone) : « First Failure: The target has the Restrained condition and repeats the save at the end of its next turn
+ * if it is still Restrained, ending the effect on itself on a success. Second Failure: The target has the Petrified
+ * condition instead of the Restrained condition. » La phrase du reflet (le basilic qui se voit) n'est pas jouée.
+ */
+const PETRIFICATION =
+  /^(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+),\s*([^.]+?)\.\s+(?:[\s\S]*?\s)?First Failure: The target has the (\w+) condition and repeats the save at the end of its next turn if it is still \w+, ending the effect on itself on a success\.\s*Second Failure: The target has the (\w+) condition instead of the \w+ condition\.?$/i;
+
+function petrificationDuTexte(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = PETRIFICATION.exec(action.text.replace(/\s+/g, " ").trim());
+  if (!m) return null;
+  const z = ZONE.exec(m[3]!);
+  const shape = z ? (z[2]!.toLowerCase() as ZoneDeSort["shape"]) : null;
+  const zone: ZoneDeSort | null =
+    z && shape ? { shape, size: feetToMeters(Number(z[1])), origin: shape === "cone" || shape === "line" || shape === "emanation" ? "self" : "point", ...(shape === "line" ? { width: 1.5 } : {}) } : null;
+  return {
+    name: action.name,
+    ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone,
+    failDamage: null,
+    failCondition: m[4]!.toLowerCase(),
+    halfOnSuccess: false,
+    repetee: true,
+    aggrave: { conditions: [m[5]!.toLowerCase()], repeat: false, rounds: null, endsOnDamage: false },
+    ...(/sees its reflection in the/i.test(m[0]) ? { reflet: true as const } : {}),
+  };
+}
+
+/** 24 heures, en rounds de 6 secondes. */
+const ROUNDS_PAR_JOUR = 14400;
+const PETRIFICATION_A_LA_TOUCHE =
+  /If the target is a creature, it is subjected to the following effect\.\s*(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw: DC (\d+)\.\s*First Failure: The target has the (\w+) condition\.\s*The target repeats the save at the end of its next turn if it is still \w+, ending the effect on itself on a success\.\s*Second Failure: The target has the (\w+) condition, instead of the \w+ condition, for 24 hours\.?/i;
+
+/**
+ * V4-184 — la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : « If the target is a creature,
+ * it is subjected to the following effect. Constitution Saving Throw: DC 11. First Failure: … Restrained … Second
+ * Failure: … Petrified …, for 24 hours. » Une sauvegarde sur une seule cible, tenue comme celle d'un regard ; l'état
+ * aggravé dure 24 heures. `null` : l'attaque ne le dit pas.
+ */
+export function petrificationALaTouche(action: { name: string; text: string }): NpcSaveAction | null {
+  const m = PETRIFICATION_A_LA_TOUCHE.exec(action.text.replace(/\s+/g, " "));
+  if (!m) return null;
+  return {
+    name: action.name,
+    ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
+    dc: Number(m[2]),
+    zone: null,
+    failDamage: null,
+    failCondition: m[3]!.toLowerCase(),
+    halfOnSuccess: false,
+    repetee: true,
+    aggrave: { conditions: [m[4]!.toLowerCase()], repeat: false, rounds: ROUNDS_PAR_JOUR, endsOnDamage: false },
+  };
+}
+
 /** L'action à sauvegarde lue dans son texte : la forme anglaise du SRD 2024, sinon sa traduction officielle. */
-export function npcSaveActionFromText(action: { name: string; text: string }): NpcSaveAction | null {
+export function npcSaveActionFromText(action: { name: string; text: string }, options: OptionsDeLecture = {}): NpcSaveAction | null {
+  // V4-184 : l'échec en deux temps qui pétrifie, quand l'appelant tient l'état par un effet qui dure (sauvegarde refaite).
+  if (options.repetee === true) {
+    const petrifie = petrificationDuTexte(action);
+    if (petrifie) return petrifie;
+  }
   const m = TETE.exec(action.text.trim());
   if (!m) return npcSaveActionFromFrench(action);
   const echec = m[4]!;
+  // V4-176 : un état seul que la cible secoue à la fin de chacun de ses tours, quand l'appelant sait le tenir.
+  const repetee = options.repetee === true && /repeats the save,? (?:at the end of each of its turns, )?ending the effect on itself on a success|At the end of each of its turns, the target repeats the save/i.test(echec) && !/until the end of|first failure/i.test(action.text);
+  // V4-184 : un état jusqu'à la fin (ou au début) du prochain tour de la créature, quand l'appelant sait le tenir ; ni
+  // sauvegarde refaite, ni échec en deux temps, ni autre durée (« until the end of its turn », « for 1 minute »).
+  const jusquAuProchainTour =
+    !repetee &&
+    options.tours === true &&
+    /the target has the \w+ condition until the (?:end|start) of (?:the [\w' -]+?'s|its) next turn\.?/i.test(echec) &&
+    !/repeats the save|first failure|failure by \d|until the end of its turn|for 1 minute|moves the target/i.test(action.text);
   // Échec en deux temps, sauvegarde répétée, durée en tours : l'effet qui dure le dira (V4-105), pas une lecture à moitié.
-  if (/repeats the save|until the end of|first failure/i.test(action.text)) return null;
+  if (!repetee && !jusquAuProchainTour && /repeats the save|until the end of|first failure/i.test(action.text)) return null;
   const z = ZONE.exec(m[3]!);
   const type = z ? z[2]!.toLowerCase() : null;
   // V4-55 : la zone est une `EffectArea` en mètres, comme celle d'un sort.
@@ -128,9 +242,21 @@ export function npcSaveActionFromText(action: { name: string; text: string }): N
   const d = DEGATS.exec(echec);
   const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
   const failDamage: NpcDamage | null = d ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type: d[5]!.toLowerCase() } : null;
-  const etat = ETAT.exec(echec);
-  const failCondition = etat ? etat[1]!.toLowerCase() : null;
+  // V4-184 : « The target is pushed up to 60 feet straight away from the dragon and has the Prone condition. »
+  const pousse = options.poussee === true ? /^The target is pushed up to (\d+) feet straight away from the [\w' -]+?(?: and has the (\w+) condition)?\.?$/i.exec(echec.trim()) : null;
+  const etat = pousse ? null : ETAT.exec(echec);
+  const failCondition = pousse ? (pousse[2]?.toLowerCase() ?? null) : etat ? etat[1]!.toLowerCase() : null;
+  if (pousse && !failCondition && !d) {
+    return { name: action.name, ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!, dc: Number(m[2]), zone, failDamage: null, failCondition: null, halfOnSuccess: false, pousse: feetToMeters(Number(pousse[1])) };
+  }
   if (!failDamage && !failCondition) return null;
+  // V4-176 : seulement un état seul ; des dégâts avec l'état répété ne se lisent pas encore.
+  if (repetee && (failDamage || !failCondition)) return null;
+  // V4-184 : l'état lié (« While Poisoned, the target has the Paralyzed condition »), la minute, la proie empoignée.
+  const lie = repetee && failCondition ? new RegExp(`While ${failCondition},? the target has the (\\w+) condition`, "i").exec(echec) : null;
+  const uneMinute = repetee && /After 1 minute, it succeeds automatically/i.test(echec);
+  const surSaProie = repetee && /^one creature Grappled by the [\w' -]+$/i.test(m[3]!.trim());
+  const proies = /^one creature within (\d+) feet that is (\w+(?: or \w+)*) by the [\w' -]+$/i.exec(m[3]!.trim());
   return {
     name: action.name,
     ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
@@ -139,6 +265,15 @@ export function npcSaveActionFromText(action: { name: string; text: string }): N
     failDamage,
     failCondition,
     halfOnSuccess: /^half damage/i.test((m[5] ?? "").trim()),
+    ...(repetee ? { repetee: true as const } : {}),
+    ...(lie ? { etatsLies: [lie[1]!.toLowerCase()] } : {}),
+    ...(uneMinute ? { rounds: 10 } : {}),
+    ...(surSaProie ? { surSaProie: true as const } : {}),
+    ...(proies ? { proies: { etats: proies[2]!.toLowerCase().split(/ or /), portee: feetToMeters(Number(proies[1])) } } : {}),
+    ...(/^each enemy\b/i.test(m[3]!.trim()) ? { ennemisSeulement: true as const } : {}),
+    ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
+    ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
+    ...(pousse ? { pousse: feetToMeters(Number(pousse[1])) } : {}),
   };
 }
 
@@ -157,7 +292,7 @@ export function effetsDeSauvegarde(a: NpcSaveAction, degats: number): EffectNode
       who: "target",
       ability: a.ability,
       dc: { op: "num", value: a.dc },
-      on_fail: [...dommage(degats), ...(a.failCondition ? [{ action: "apply_condition" as const, who: "target", key: a.failCondition }] : [])],
+      on_fail: [...dommage(degats), ...(a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])].map((key) => ({ action: "apply_condition" as const, who: "target", key })) : [])],
       on_pass: a.halfOnSuccess ? dommage(Math.floor(degats / 2)) : [],
     },
   ];
@@ -179,12 +314,21 @@ export interface IssueDeSauvegarde {
  * Joue l'action contre ses cibles : les dégâts lancés une fois, puis une
  * sauvegarde par cible avec son bonus (`sauvegardes`, absents : +0).
  */
+/** L'avantage et le désavantage de chaque caractéristique ; les deux s'annulent (règle 2024). */
+function issuesDesSauvegardes(avantage: readonly Ability[], desavantage: readonly Ability[]): Partial<Record<Ability, "advantage" | "disadvantage">> {
+  const issues: Partial<Record<Ability, "advantage" | "disadvantage">> = {};
+  for (const a of avantage) if (!desavantage.includes(a)) issues[a] = "advantage";
+  for (const a of desavantage) if (!avantage.includes(a)) issues[a] = "disadvantage";
+  return issues;
+}
+
 export function resoudreSauvegardePnj(
   a: NpcSaveAction,
   cibles: readonly {
     id: string;
     sauvegardes: Partial<Record<Ability, number>>;
     /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[];
+    /** V4-184 : sauvegardes avec le désavantage (Souffle affaiblissant) ; avec l'avantage aussi, le jet est normal. */ desavantage?: readonly Ability[];
     /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
     conditions?: readonly string[];
   }[],
@@ -198,7 +342,7 @@ export function resoudreSauvegardePnj(
         conditions: [...(c.conditions ?? [])],
         features: [],
         numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])),
-        ...(c.avantage?.length ? { saveOutcomes: Object.fromEntries(c.avantage.map((a) => [a, "advantage" as const])) } : {}),
+        ...(c.avantage?.length || c.desavantage?.length ? { saveOutcomes: issuesDesSauvegardes(c.avantage ?? [], c.desavantage ?? []) } : {}),
         ...(c.evasion ? { evasion: true } : {}),
       },
     ]),
@@ -245,5 +389,5 @@ export function issueDeSauvegardeRefaite(
   const degats = a.failDamage
     ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, dex: a.ability === "dex", evasion: derobade !== undefined, conditions: derobade?.conditions ?? [] })
     : 0;
-  return { degats, etats: !passed && a.failCondition ? [a.failCondition] : [] };
+  return { degats, etats: !passed && a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])] : [] };
 }

@@ -121,9 +121,10 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { serverRng } from "@/src/server/services/rng";
 import { ddOpposeDuPnj } from "@/src/server/services/npcChecks";
 import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/server/services/soloRollWindow";
+import { detournerLAttaque, devierLeProjectile, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
+import { antennesReflexes, protectionDuGardien } from "@/src/server/services/protectionEtAntennes";
 import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { assommeDemande } from "@/src/core/rules/armesEtArmures";
-import { paradeDuPnj } from "@/src/server/services/opportunite";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
 import { estUnProjectile } from "@/src/core/rules/zones";
@@ -1203,6 +1204,7 @@ export async function executeIntent(
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
+    const effetsDeDeviation: ResolvedEffect[] = [];
     if (hit === true) {
       const damageRoll = await rollWeaponDamage(supabase, {
         entityId: params.entityId,
@@ -1215,6 +1217,25 @@ export async function executeIntent(
       });
       if ("error" in damageRoll) return { error: damageRoll.error };
       damage = damageRoll.damage ?? null;
+      // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
+      const tenue = damage && target && params.campaignId && tir && !("refus" in tir) && tir.estUnTir ? armeDuPersonnage(ctx, choice.actionId) : null;
+      const deviation =
+        damage && target && params.campaignId && tenue && !("error" in tenue)
+          ? await devierLeProjectile(supabase, {
+              campaignId: params.campaignId,
+              callerId: params.callerId,
+              targetId: target.id,
+              degats: damage.total,
+              aDistance: true,
+              type: tenue.weapon.damageType,
+              tireur: { cle: params.entityId, nom: ctx.entityName, sauvegardeDex: ctx.sheet.savingThrows.dex.mod },
+            })
+          : null;
+      if (deviation && damage) {
+        facts.push(...deviation.faits);
+        damage = { ...damage, total: deviation.degats };
+        effetsDeDeviation.push(...deviation.effets);
+      }
       if (damage) {
         // Les PV de la cible ne bougent pas : appliquer un effet est V3-B2.
         // Le fait est etabli et journalise, ce qui est tout ce dont la
@@ -1241,7 +1262,7 @@ export async function executeIntent(
     payload,
     ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
-    return { kind: "roll", facts, eventId, detail: payload, effects: [] };
+    return { kind: "roll", facts, eventId, detail: payload, effects: effetsDeDeviation };
   }
 
   const rollParams = {
@@ -1758,6 +1779,7 @@ export async function proposeIntentRequest(
     ...(tir && !("refus" in tir) && tir.munition ? { ammunition: tir.munition } : {}),
     ...(tir && !("refus" in tir) && tir.rateDOffice ? { auto_miss: true } : {}),
     ...(assomme ? { knock_out: true } : {}),
+    ...(tir && !("refus" in tir) && tir.estUnTir ? { ranged_shot: true } : {}),
     ...(barbare && barbare.coups.length > 0 ? { brutal_strikes: barbare.coups } : {}),
     ...(etatsCritique ? { etats_critique: etatsCritique } : {}),
     ...(frappes && frappes.frappes.length > 0 ? { cunning_strikes: frappes.frappes } : {}),
@@ -2103,6 +2125,19 @@ async function finishResolution(
     // Regles 2024 (`attackVerdict`) : le naturel decide avant le total.
     const verdictAttack = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
     let hit = verdictAttack === null ? null : verdictAttack === "hit";
+    // V4-176 : la cible sous Sanctuaire (posé par un PNJ) : une sauvegarde de Sagesse d'abord ; ratée, l'attaque est perdue.
+    const sanctuaire = hit !== null && pending.target_id && ctx ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: pending.target_id, actorName: pending.actor_name, saveBonus: ctx.sheet.savingThrows.wis.mod }) : null;
+    if (sanctuaire?.perdue) hit = false;
+    // V4-176 : la cible détourne l'attaque sur un allié (chef gobelin) ; le jet est relu contre la CA de l'allié.
+    const detour =
+      hit === true && pending.dc !== null && pending.target_id ? await detournerLAttaque(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: pending.target_id }) : null;
+    if (detour) {
+      const { etats_critique: _etatsDeLAncienneCible, ...sansEtats } = pending;
+      void _etatsDeLAncienneCible;
+      pending = { ...sansEtats, target_id: `participant:${detour.cible.id}`, target_label: detour.cible.label, dc: detour.cible.ac };
+      const relu = attackVerdict({ total, isCritical: critiqueDuDe, isCriticalFail }, pending.dc);
+      hit = relu === null ? null : relu === "hit";
+    }
     // V4-65 : la cible peut parer (réaction de son bloc de stats, Parade) ; le serveur la joue si elle fait rater le coup.
     const parade =
       hit === true && pending.dc !== null && pending.target_id
@@ -2118,8 +2153,29 @@ async function finishResolution(
           })
         : null;
     if (parade) hit = false;
+    // V4-184 : le porteur de l'amulette d'un gardien protecteur (Protection : +5 à la CA, si elle fait rater le coup).
+    const protection =
+      hit === true && pending.dc !== null && pending.target_id
+        ? await protectionDuGardien(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: pending.target_id, total, naturel: natural, critRange: ctx ? soloCritRange(ctx, pending) : 20, ca: pending.dc })
+        : null;
+    if (protection) hit = false;
     // V4-93 : sous l'eau, au-delà de la portée normale, le tir rate d'office.
     if (pending.auto_miss) hit = false;
+    // V4-184 : l'oxydeur touché ronge l'arme qui l'a frappé (Antennes réflexes) ; le coup porte quand même.
+    const reflexe =
+      hit === true && pending.target_id && ctx
+        ? await antennesReflexes(supabase, {
+            campaignId: params.campaignId,
+            callerId: params.callerId,
+            locale: params.locale,
+            targetId: pending.target_id,
+            pcEntityId: params.entityId,
+            rulesetId: ctx.rulesetId,
+            itemId: pending.action_id ?? null,
+            saveMod: ctx.sheet.savingThrows.dex.mod,
+            corpsACorps: attaqueAuCorpsACorps(ctx, pending),
+          })
+        : null;
     // V4-105 (D9) : le critique selon les états de la cible, lus à la pose ; le verdict reste celui du dé.
     const isCritical = critiqueSelonEtats(hit === true, critiqueDuDe, { critiqueAuContact: pending.etats_critique === "contact", critiqueJamais: pending.etats_critique === "jamais" });
     await recordDiceRoll(pending.what, pending.dc, hit === null ? null : hit ? "success" : "fail", { isCritical, isCriticalFail });
@@ -2128,11 +2184,15 @@ async function finishResolution(
     const facts = [
       ...(pending.combat_opened ? [pending.combat_opened] : []),
       ...(relance ? [relance] : []),
+      ...(sanctuaire ? [sanctuaire.fait] : []),
+      ...(detour ? [detour.fait] : []),
       `${pending.actor_name} attaque ${pending.target_label ?? "sans cible désignée"} avec ${pending.what.replace("Attaque — ", "")}` +
         ` : ${total} (dé : ${natural})` +
-        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade ? "touché" : hit ? "touché" : "raté"}`) +
+        (pending.dc === null ? "" : ` contre CA ${pending.dc} — ${parade || protection ? "touché" : hit ? "touché" : "raté"}`) +
         `${crit}.`,
       ...(parade ? [parade.fait] : []),
+      ...(protection ? [protection.fait] : []),
+      ...(reflexe ? [reflexe] : []),
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
@@ -2231,6 +2291,7 @@ async function finishResolution(
           ...(pending.monk_techniques ? { monk_techniques: pending.monk_techniques } : {}),
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
           ...(pending.knock_out ? { knock_out: true } : {}),
+          ...(pending.ranged_shot ? { ranged_shot: true } : {}),
         };
       }
     }
@@ -2252,7 +2313,22 @@ async function finishResolution(
 
   if (pending.kind === "weapon_damage") {
     await recordDiceRoll(pending.what, null, null, { critical: pending.critical });
-    const facts = [`Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
+    // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
+    const armeTenue = ctx && pending.target_id ? armeDuPersonnage(ctx, pending.action_id) : null;
+    const deviation =
+      ctx && pending.target_id && armeTenue && !("error" in armeTenue) && (pending.ranged_shot === true || armeTenue.weapon.isRanged)
+        ? await devierLeProjectile(supabase, {
+            campaignId: params.campaignId,
+            callerId: params.callerId,
+            targetId: pending.target_id,
+            degats: total,
+            aDistance: true,
+            type: armeTenue.weapon.damageType,
+            tireur: { cle: ctx.entityId, nom: pending.actor_name, sauvegardeDex: ctx.sheet.savingThrows.dex.mod },
+          })
+        : null;
+    if (deviation) total = deviation.degats;
+    const facts = [...(deviation?.faits ?? []), `Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
     // V4-146 : les dégâts ajoutés dans leur type (le radiant du Châtiment divin), appliqués à part pour que la cible y
     // oppose ses défenses selon ce type.
     const ajoutsTypes: ResolvedEffect[] = [];
@@ -2307,7 +2383,7 @@ async function finishResolution(
     const sournoise = reglesJouees.includes(SNEAK_ATTACK);
     const frappes = (pending.cunning_strikes ?? []).length > 0 && sournoise ? { frappes: pending } : {};
     // Sans Attaque sournoise, pas d'Attaque furtive : l'attaque a révélé le Caché.
-    const effets: ResolvedEffect[] = [...ajoutsTypes];
+    const effets: ResolvedEffect[] = [...ajoutsTypes, ...(deviation?.effets ?? [])];
     if (!sournoise && (pending.cunning_strikes ?? []).includes("stealth-attack") && pending.combat_ref) {
       const ligne = await getCombatParticipantById(supabase, pending.combat_ref.attacker);
       for (const key of (Array.isArray(ligne?.conditions) ? ligne.conditions : []).filter((c): c is string => typeof c === "string" && perceptionConditions([c])[0] === "hidden")) {

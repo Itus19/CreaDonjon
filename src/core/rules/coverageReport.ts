@@ -1,7 +1,8 @@
 import { actionDeFiche, actionJouee, jeuDe } from "./actionDeCreature";
 import { estIncantation, incantationDuPnj } from "./npcSpells";
 import { reactionDeCa } from "./opportunite";
-import { actionADeclencheur } from "./declencheursDeMonstre";
+import { actionADeclencheur, capaciteJusquAuProchainTourJouee } from "./declencheursDeMonstre";
+import { abilityKey } from "./creatureRecharge";
 import { zCreatureActionPlay } from "../schemas/rule-blocks/creatureBlocks";
 import {
   COVERAGE_BRICKS,
@@ -107,6 +108,9 @@ export function subclassIndexOf(sourceRaw: unknown): string | undefined {
   return estObjet(sourceRaw) && estObjet(sourceRaw.subclass) ? chaine(sourceRaw.subclass.index) : undefined;
 }
 
+/** V4-176 : les sorts qu'un PNJ lance en action bonus en solo (le soin de `soinBonus`, les renforts de `renfortBonus`). */
+const SORTS_DE_RENFORT_JOUES: readonly string[] = ["bless", "sanctuary", "cure-wounds", "healing-word", "spiritual-weapon"];
+
 function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts {
   switch (category) {
     case "monster": {
@@ -117,6 +121,8 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
         actions: (() => {
           const fiches = actions.filter(estObjet).map((a) => actionDeFiche({ name: chaine(a.name) ?? "", description: chaine(a.description) ?? "", ...(zCreatureActionPlay.safeParse(a.play).success ? { play: zCreatureActionPlay.parse(a.play) } : {}) }));
           const incantation = incantationDuPnj(fiches);
+          // V4-184 : Foulée brumeuse, Magie protectrice « using the same spellcasting ability as Spellcasting ».
+          const base = fiches.find((f) => estIncantation(f.name))?.play?.spellcasting;
           return actions.filter(estObjet).map((a, i) => ({
             name: chaine(a.name) ?? "",
             attack: a.attack_bonus !== undefined,
@@ -124,11 +130,15 @@ function faitsSimples(e: ReportEntry, category: CoverageCategory): CoverageFacts
             // V4-60 : jouée par ses briques (ou son texte), ou par l'incantation des créatures (V4-127).
             // V4-135 : une réaction qui ajoute à la CA contre l'attaque (Parade) est jouée par `paradeDuPnj`.
             played:
-              actionJouee(jeuDe(fiches[i]!, fiches)) ||
+              actionJouee(jeuDe(fiches[i]!, fiches, "action", base)) ||
               (incantation !== null && estIncantation(fiches[i]!.name)) ||
               (fiches[i]!.play?.cost === "reaction" && reactionDeCa([fiches[i]!]) !== null) ||
               // V4-142 : engloutir et se fractionner, joués par le tour solo des PNJ.
-              actionADeclencheur(fiches[i]!),
+              actionADeclencheur(fiches[i]!) ||
+              // V4-184 : un état jusqu'au prochain tour de la créature (Regard effroyable, Gémissement), joué en solo.
+              capaciteJusquAuProchainTourJouee(fiches[i]!, fiches) ||
+              // V4-176 : l'Aide divine (action bonus) dont un sort est joué en solo : un soin, Bénédiction ou Sanctuaire.
+              (incantation !== null && incantation.sorts.some((s) => s.cout === "bonus" && s.cleUsage === abilityKey(fiches[i]!.name) && SORTS_DE_RENFORT_JOUES.includes(s.key))),
           }));
         })(),
         traits: traits.filter(estObjet).map((t) => ({ name: chaine(t.name) ?? "" })),

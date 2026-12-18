@@ -28,22 +28,30 @@ export interface DeplacementBonus {
   usage: string | null;
   metres: number;
   /** Foncer (la Vitesse une seconde fois), se téléporter, bondir, charger (une part de sa Vitesse). */
-  genre: "foncer" | "teleport" | "bond" | "charge";
+  genre: "foncer" | "teleport" | "bond" | "charge" | "nage";
+}
+
+/** V4-184 — le milieu du PNJ : sous l'eau ou non, et sa Vitesse de nage en mètres (`null` : il ne nage pas). */
+export interface MilieuDuPnj {
+  sousLEau: boolean;
+  nage: number | null;
 }
 
 const bonusDe = (actions: readonly ActionDeFiche[]) => actions.filter((a) => a.play?.cost === "bonus");
 const usageDe = (a: ActionDeFiche) => (a.play?.usage ? abilityKey(a.name) : null);
 
 /** Les déplacements que ses actions bonus lui donnent, avec sa Vitesse du tour (en mètres). */
-export function deplacementsBonus(actions: readonly ActionDeFiche[], vitesse: number): DeplacementBonus[] {
+export function deplacementsBonus(actions: readonly ActionDeFiche[], vitesse: number, milieu?: MilieuDuPnj): DeplacementBonus[] {
   return bonusDe(actions).flatMap((a): DeplacementBonus[] => {
     const p = a.play!;
     const out: DeplacementBonus[] = [];
-    if (p.moves) {
-      const metres = p.moves.metres ?? (p.moves.speed_fraction ?? 1) * vitesse;
-      const genre = p.moves.teleport ? "teleport" : p.moves.metres !== undefined ? "bond" : "charge";
+    // V4-184 : la Ruée de bulles ne joue que sous l'eau, sur sa Vitesse de nage.
+    if (p.moves && (!p.moves.underwater || milieu?.sousLEau)) {
+      const base = p.moves.swim ? (milieu?.nage ?? 0) : vitesse;
+      const metres = p.moves.metres ?? (p.moves.speed_fraction ?? 1) * base;
+      const genre = p.moves.teleport ? "teleport" : p.moves.metres !== undefined ? "bond" : p.moves.swim ? "nage" : "charge";
       if (metres > 0) out.push({ nom: a.name, usage: usageDe(a), metres, genre });
-    } else if (p.takes?.includes("dash") && vitesse > 0) {
+    } else if (!p.moves && p.takes?.includes("dash") && vitesse > 0) {
       out.push({ nom: a.name, usage: usageDe(a), metres: vitesse, genre: "foncer" });
     }
     for (const s of p.spellcasting?.spells ?? []) {
@@ -72,7 +80,7 @@ export function deplacementsParPreference(options: readonly DeplacementBonus[], 
 
 /** La phrase du fil : « utilise Ruse (action bonus) : il fonce », « … : il se téléporte ». */
 export function phraseDeDeplacement(o: DeplacementBonus): string {
-  const geste = { foncer: "il fonce", teleport: "il se téléporte", bond: "il bondit", charge: "il charge" }[o.genre];
+  const geste = { foncer: "il fonce", teleport: "il se téléporte", bond: "il bondit", charge: "il charge", nage: "il file dans l'eau" }[o.genre];
   return `${o.nom.replace(/\s*\([^)]*\)\s*$/, "")} (action bonus) : ${geste}`;
 }
 
@@ -96,8 +104,13 @@ export function changementDeFormeBonus(actions: readonly ActionDeFiche[]): { nom
   return a ? { nom: a.name, cle: abilityKey(a.name) } : null;
 }
 
-/** L'action bonus qui le désengage (« takes the Disengage action »), dont l'usage reste ; `null` : aucune. */
-export function desengagementBonus(actions: readonly ActionDeFiche[], disponible: (usage: string) => boolean): { nom: string; usage: string | null } | null {
-  const a = bonusDe(actions).find((x) => x.play?.takes?.includes("disengage") && (usageDe(x) === null || disponible(usageDe(x)!)));
+/**
+ * L'action bonus qui le désengage (« takes the Disengage action »), dont l'usage reste ; `null` : aucune.
+ * V4-184 : aussi un déplacement « sans provoquer d'attaque d'opportunité » (Ruée de bulles, sous l'eau seulement).
+ */
+export function desengagementBonus(actions: readonly ActionDeFiche[], disponible: (usage: string) => boolean, milieu?: MilieuDuPnj): { nom: string; usage: string | null } | null {
+  const libre = (x: ActionDeFiche) => usageDe(x) === null || disponible(usageDe(x)!);
+  const sansOpportunite = (x: ActionDeFiche) => x.play?.moves?.no_opportunity === true && (!x.play.moves.underwater || milieu?.sousLEau === true);
+  const a = bonusDe(actions).find((x) => (x.play?.takes?.includes("disengage") || sansOpportunite(x)) && libre(x));
   return a ? { nom: a.name, usage: usageDe(a) } : null;
 }

@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
+import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
@@ -36,6 +36,8 @@ type TypedClient = SupabaseClient<Database>;
  * insertion et une écriture de sa ligne ; une lecture et une écriture de la
  * scène.
  */
+const GENRE_FR = { celestial: "céleste", fey: "fée", fiend: "fiélon" } as const;
+
 export async function convoquerEnSolo(
   supabase: TypedClient,
   params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string },
@@ -69,8 +71,19 @@ export async function convoquerEnSolo(
     const variante = varianteDuProfil(stat.data, c.variant);
     const profil = creatureProfile(stat.data, refs, c.variant);
     const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
-    const { attaques, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
-    const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : fiche.name;
+    const { attaques: attaquesLues, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
+    // V4-184 : les actions bonus réservées à un genre (la monture d'outre-monde : céleste, fée ou fiélon), le genre nommé par la phrase.
+    const entrees = actions.success ? actions.data.actions : [];
+    const reservees = entrees.some((a) => /\b(?:Fiend|Fey|Celestial) Only\b|\b(?:Fiélon|Fée|Céleste) uniquement\b/i.test(a.name));
+    const genre = reservees ? genreDeMonture(params.text) : null;
+    const bonus = genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : [];
+    // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
+    const attaques = attaquesLues.map((a) => {
+      const type = genre ? typeDeDegatsDuGenre(entrees.find((e) => e.name === a.name)?.description ?? "", genre.genre) : null;
+      return type ? { ...a, damage: a.damage.map((d) => (d.type ? d : { ...d, type })) } : a;
+    });
+    const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : genre ? `${fiche.name} (${GENRE_FR[genre.genre]})` : fiche.name;
+    if (genre && !genre.nomme) facts.push(`Aucun genre nommé pour ${params.spellLabel} : le moteur prend une monture céleste.`);
     if (variante && c.varianteParDefaut) facts.push(`Aucune forme nommée pour ${params.spellLabel} : le moteur prend la première, ${variante.label.toLowerCase()}.`);
     for (let i = 0; i < c.count; i++) {
       const label = c.count > 1 ? `${nom} ${i + 1}` : nom;
@@ -78,9 +91,11 @@ export async function convoquerEnSolo(
       await insertSummonedParticipant(supabase, { id, summoner: pj, ruleKey: c.creature, label, ac: profil.armor_class, hpMax: profil.hit_points, controlledBy: null, sourceRuleKey: params.spellKey });
       // Elle partage l'initiative de son maître et joue juste après lui (l'ordre d'affichage départage).
       if (pj.initiative !== null) await updateCombatParticipant(supabase, id, { initiative: pj.initiative });
-      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour) });
+      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour), ...(bonus.length > 0 ? { bonus: bonus.slice(0, 4) } : {}) });
     }
-    const jeu = attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer";
+    const jeu =
+      (attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer") +
+      (bonus.length > 0 ? `, en action bonus ${bonus.map((b) => b.nom).join(", ")} (une fois, jusqu'à un Repos long)` : "");
     facts.push(`${c.count > 1 ? `${c.count} × ` : ""}${nom} apparaît aux côtés de ${pj.label} : CA ${profil.armor_class}, ${profil.hit_points} PV, ${jeu}. Elle agit juste après ${pj.label}, selon ses ordres (sans ordre, elle esquive).`);
   }
   if (nouveaux.length > 0) {

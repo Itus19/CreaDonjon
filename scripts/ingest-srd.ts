@@ -33,7 +33,7 @@ import { actionJouee, idDeCreature, jeuDesChamps, jeuDuTexte, usageDesChamps } f
 import { usageDuNom } from "../src/core/rules/creatureRecharge";
 import { ajouterActionsTraduites, type EntreeTraduite } from "../src/core/rules/traductionCreature";
 import { vitessesDuTexte } from "../src/core/rules/vitessesCreature";
-import type { CreatureActionCost } from "../src/core/schemas/rule-blocks/creatureBlocks";
+import type { CreatureActionCost, CreatureSpellcasting } from "../src/core/schemas/rule-blocks/creatureBlocks";
 import type { ActionEntry } from "../src/core/schemas/rule-blocks/blocks";
 import { extractDerivedRefs, type DerivedRef } from "../src/core/rules/refs";
 import {
@@ -1794,7 +1794,7 @@ function statBlockBlock(entry: SrdRecord): EntryBlock | null {
  * 2024 (`jeuDuTexte`), à défaut dans les champs structurés du SRD 2014
  * (`jeuDesChamps`). Le texte reste, la traduction ne remplace que les mots.
  */
-function actionEntries(raw: SrdRecord[], cost: CreatureActionCost): ActionEntry[] {
+function actionEntries(raw: SrdRecord[], cost: CreatureActionCost, incantationDeBase?: CreatureSpellcasting): ActionEntry[] {
   const lues = raw
     .map((a) => {
       const name = String(a.name ?? "");
@@ -1815,7 +1815,7 @@ function actionEntries(raw: SrdRecord[], cost: CreatureActionCost): ActionEntry[
     .filter((x): x is NonNullable<typeof x> => x !== null);
   const voisines = lues.map((x) => ({ id: idDeCreature(x.name), name: x.name }));
   return lues.map(({ a, name, description, damage }) => {
-    const duTexte = jeuDuTexte({ name, text: description }, voisines, cost);
+    const duTexte = jeuDuTexte({ name, text: description }, voisines, cost, incantationDeBase);
     const play = actionJouee(duTexte) ? duTexte : jeuDesChamps(a, duTexte);
     return {
       id: idDeCreature(name),
@@ -1832,10 +1832,14 @@ function actionEntries(raw: SrdRecord[], cost: CreatureActionCost): ActionEntry[
 function actionsBlock(entry: SrdRecord): EntryBlock | null {
   const raw = entry.actions;
   if (!Array.isArray(raw)) return null;
+  // V4-184 : une action bonus ou une réaction qui lance un sort « using the same spellcasting ability as Spellcasting »
+  // (Foulée brumeuse du mage, du géant des nuages) reprend la caractéristique et le DD de l'incantation de la fiche.
+  const principales = actionEntries(raw as SrdRecord[], "action");
+  const base = principales.find((a) => a.play?.spellcasting && /^spellcasting\b/i.test(a.name))?.play?.spellcasting;
   const actions = [
-    ...actionEntries(raw as SrdRecord[], "action"),
-    ...(Array.isArray(entry.bonus_actions) ? actionEntries(entry.bonus_actions as SrdRecord[], "bonus") : []),
-    ...(Array.isArray(entry.reactions) ? actionEntries(entry.reactions as SrdRecord[], "reaction") : []),
+    ...(base ? actionEntries(raw as SrdRecord[], "action", base) : principales),
+    ...(Array.isArray(entry.bonus_actions) ? actionEntries(entry.bonus_actions as SrdRecord[], "bonus", base) : []),
+    ...(Array.isArray(entry.reactions) ? actionEntries(entry.reactions as SrdRecord[], "reaction", base) : []),
   ];
   if (actions.length === 0) return null;
 

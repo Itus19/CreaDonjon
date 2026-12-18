@@ -119,6 +119,16 @@ export const zConvoqueEnScene = z.object({
   parTour: z.number().int().min(1).max(10),
   /** L'ordre reçu : attaquer `cibleId` (une ligne de combat), ou se protéger (`null`). Il tient jusqu'au prochain. */
   ordre: z.object({ cibleId: z.string().min(1).nullable() }).optional(),
+  /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
+  bonus: z
+    .array(
+      z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("regard"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), ability: z.literal("wis"), dc: z.number().int(), portee: z.number().min(0), etat: z.literal("frightened") }),
+        z.object({ kind: z.literal("soin"), nom: z.string().min(1).max(80), cle: z.string().min(1).max(120), count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), portee: z.number().min(0) }),
+      ]),
+    )
+    .max(4)
+    .optional(),
 });
 export type ConvoqueEnScene = z.infer<typeof zConvoqueEnScene>;
 
@@ -300,6 +310,20 @@ export interface SceneState {
       etat: string | null;
       moitie: boolean;
       derobade?: { conditions: string[] };
+      /** V4-176 : l'état ratée se secoue par une sauvegarde refaite à la fin de chacun de ses tours (tenu par un effet qui dure). */
+      repetee?: true;
+      /** V4-184 : l'état tombe à la fin du prochain tour du PNJ ; `immunite` : réussie, elle immunise pour 24 heures. */
+      prochainTour?: true;
+      immunite?: true;
+      /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
+      aggrave?: { conditions: string[]; repeat: boolean; rounds: number | null; endsOnDamage: boolean };
+      /** V4-184 : les états posés avec le sien (Paralysé des Tentacules du chtuul), et la minute au bout de laquelle il tombe. */
+      etatsLies?: string[];
+      rounds?: number;
+      /** V4-184 : l'état tient par la concentration de la créature (Chant envoûtant). */
+      concentration?: true;
+      /** V4-184 : ratée, la Domination de l'esprit de l'aboleth (Charmé, l'ordre « Sers », `effetDeDomination`). */
+      domination?: true;
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -435,6 +459,11 @@ export interface SceneState {
   voyage?: Voyage;
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
+  /**
+   * V4-184 — les guenaudes nocturnes qui hantent le sommeil d'un personnage, par personnage : celles qui ont fui un combat
+   * contre lui, vivantes. Au prochain repos long, Hantise cauchemardesque (Rêve, sauvegarde de Sagesse), une fois par jour.
+   */
+  hantises?: Record<string, { entityId: string; nom: string; dc: number; dernierJour?: number }[]>;
   /** V4-110 — sous l'eau, par personnage : le souffle dépensé (minutes) et l'Épuisement de la suffocation (`souffleSousLEau`). */
   sousLEau?: Record<string, { minutes: number; epuisement: number }>;
   /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
@@ -622,6 +651,14 @@ export const zSceneState = z.object({
           etat: z.string().max(40).nullable(),
           moitie: z.boolean(),
           derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
+          repetee: z.literal(true).optional(),
+          prochainTour: z.literal(true).optional(),
+          immunite: z.literal(true).optional(),
+          aggrave: z.object({ conditions: z.array(z.string().min(1).max(40)).min(1).max(4), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
+          etatsLies: z.array(z.string().min(1).max(40)).max(4).optional(),
+          rounds: z.number().int().positive().max(14400).optional(),
+          concentration: z.literal(true).optional(),
+          domination: z.literal(true).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),
@@ -717,6 +754,9 @@ export const zSceneState = z.object({
   streetsWalked: zTronconsParcourus.optional(),
   voyage: zVoyage.optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
+  hantises: z
+    .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))
+    .optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
   milieu: z.record(z.string(), zEtatDuMilieu).optional(),

@@ -64,11 +64,21 @@ vi.mock("@/src/server/repos/combats", () => ({
   updateCombat: async () => {
     roundsAvances += 1;
   },
-  updateCombatParticipant: async (_s: unknown, id: string, patch: { position?: unknown }) => {
+  updateCombatParticipant: async (_s: unknown, id: string, patch: { position?: { x: number; y: number }; initiative?: number; conditions?: unknown }) => {
     positionsEcrites.push({ id, position: patch.position });
-    return {};
+    // V4-184 : une ligne entrée pendant le passage (arbre animé) revient avec son rang, ses marques et sa place.
+    const nee = nees.find((x) => x.id === id);
+    if (!nee) return {};
+    return { ...nee, ...(patch.initiative !== undefined ? { initiative: patch.initiative } : {}), ...(patch.conditions ? { conditions: patch.conditions } : {}), ...(patch.position ? { pos_x: patch.position.x, pos_y: patch.position.y } : {}) };
+  },
+  insertCombatParticipant: async (_s: unknown, p: { entityId: string | null; label: string; isAlly: boolean; displayOrder: number; hpMax: number | null; ac: number | null }) => {
+    const ligne: Ligne = { id: `nee-${nees.length + 1}`, entity_id: p.entityId ?? "", label: p.label, is_ally: p.isAlly, initiative: 0, display_order: p.displayOrder, hp_current: p.hpMax ?? 0, hp_max: p.hpMax ?? 0, ac: p.ac ?? 10, conditions: [], pos_x: null, pos_y: null };
+    nees.push(ligne);
+    return ligne;
   },
 }));
+/** V4-184 : les lignes que le passage fait entrer (arbres animés). */
+const nees: Ligne[] = [];
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
     ids.filter((id) => actions[id]).map((id) => ({
@@ -79,7 +89,15 @@ vi.mock("@/src/server/repos/blocks", () => ({
       },
     })),
 }));
-vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (plan ? { plan } : null) }));
+vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => (plan ? { plan, spaceKey: "cour" } : null) }));
+/** V4-184 : les retouches du plan (la grille rongée par l'oxydeur). */
+const retouches: unknown[] = [];
+vi.mock("@/src/server/services/retouchesDuPlan", () => ({
+  ajouterRetouchesAuPlan: async (_s: unknown, p: unknown) => {
+    retouches.push(p);
+    return { ok: true };
+  },
+}));
 vi.mock("@/src/server/services/combats", () => ({
   orderParticipants: (rows: Ligne[]) => [...rows].sort((a, b) => b.initiative - a.initiative),
   endCombat: async () => undefined,
@@ -97,9 +115,11 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
 }));
 /** V4-104 : la fiche du personnage, pour ses sauvegardes (toutes à +0). */
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { concentrationKept: [], features: [], situationalModifiers: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
+  resolveCharacterActionContext: async () => ({ sheet: { speed: { value: 30 }, concentrationKept: [], features: [], situationalModifiers: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
+// V4-184 : le personnage envoûté porte des états ; ses sauvegardes refaites ne sont pas jouées ici.
+vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
@@ -117,6 +137,7 @@ const arc = { name: "Arc court", text: "Ranged Attack Roll: +4, range 24 m. Hit:
 beforeEach(() => {
   plan = cour;
   positionsEcrites.length = 0;
+  nees.length = 0;
   scenesEcrites.length = 0;
   roundsAvances = 0;
   enPause = undefined;
@@ -298,5 +319,95 @@ describe("V4-65 — le PNJ qui quitte l'allonge du personnage en se déplaçant 
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(faits).not.toContain("archer s'enfuit.");
     expect(faits.join(" ")).toContain("attaque Ysolde avec Arc court");
+  });
+});
+
+describe("V4-184 — la Marche des arbres de la dryade (action bonus)", () => {
+  const arbre = (id: string, x: number) => ({ id, landmark: "un arbre", x, y: 8, w: 1, d: 1, blocksSight: true, cover: "three_quarters" as const, glyph });
+  const dryade = [
+    { name: "Vine Lash", text: "Melee Attack Roll: +6, reach 10 ft. Hit: 5 (1d4 + 3) Slashing damage." },
+    { name: "Tree Stride", text: "If within 5 feet of a Large or bigger tree, the dryad teleports to an unoccupied space within 5 feet of a second Large or bigger tree that is within 60 feet of the previous tree.", play: { cost: "bonus" } },
+  ] as unknown as { name: string; text: string }[];
+
+  it("au pied d'un arbre, loin du personnage : elle ressort d'un autre arbre près de lui", async () => {
+    plan = { ...cour, furniture: [arbre("un-arbre-1", 27), arbre("un-arbre-2", 11)] };
+    lignes = [pj(5, 8.5), pnj("dryade", 28.5, 8.5)];
+    actions = { dryade };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("dryade entre dans un arbre et ressort d'un autre arbre (Tree Stride, action bonus).");
+    const place = positionsEcrites.find((p) => p.id === "p-dryade")?.position as { x: number } | undefined;
+    expect(place?.x).toBeLessThan(13);
+  });
+  it("sans arbre à son contact : elle marche", async () => {
+    plan = { ...cour, furniture: [arbre("un-arbre-2", 11)] };
+    lignes = [pj(5, 8.5), pnj("dryade", 28.5, 8.5)];
+    actions = { dryade };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Tree Stride");
+  });
+});
+
+describe("V4-184 — le Chant envoûtant de la harpie : l'envoûté marche vers elle", () => {
+  const harpie = [
+    { name: "Claw", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 6 (2d4 + 1) Slashing damage." },
+    {
+      name: "Luring Song",
+      text: "The harpy sings a magical melody, which lasts until the harpy's Concentration ends on it. Wisdom Saving Throw: DC 11, each Humanoid and Giant in a 300-foot Emanation originating from the harpy when the song starts. Failure: The target has the Charmed condition until the song ends and repeats the save at the end of each of its turns. While Charmed, the target has the Incapacitated condition and ignores the Luring Song of other harpies. If the target is more than 5 feet from the harpy, the target moves on its turn toward the harpy by the most direct route, trying to get within 5 feet of the harpy. It doesn't avoid Opportunity Attacks; however, before moving into damaging terrain (such as lava or a pit) and whenever it takes damage from a source other than the harpy, the target repeats the save. Success: The target is immune to this harpy's Luring Song for 24 hours.",
+    },
+  ] as unknown as { name: string; text: string }[];
+  it("le personnage envoûté, loin d'elle : il marche de toute sa Vitesse vers la harpie", async () => {
+    plan = { ...cour, furniture: [] };
+    lignes = [{ ...pj(5, 8.5), conditions: ["charmed", "incapacitated", "attire_par:p-harpie"] }, { ...pnj("harpie", 28.5, 8.5), concentration: { label: "Luring Song" } } as Ligne];
+    actions = { harpie };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toMatch(/Luring Song \(envoûtement\) : harpie attire Ysolde de 8,8 m\./);
+  });
+});
+
+describe("V4-184 — l'Animation des arbres du sylvanien", () => {
+  const arbre = (id: string, x: number) => ({ id, landmark: "un arbre", x, y: 8, w: 1, d: 1, blocksSight: true, cover: "three_quarters" as const, glyph });
+  const sylvanien = [
+    { name: "Slam", text: "Melee Attack Roll: +10, reach 5 ft. Hit: 16 (3d6 + 6) Bludgeoning damage." },
+    {
+      name: "Animate Trees (1/Day)",
+      text: "The treant magically animates up to two trees it can see within 60 feet of itself. Each tree uses the Treant stat block, except it has Intelligence and Charisma scores of 1, it can't speak, and it lacks this action. The tree takes its turn immediately after the treant on the same Initiative count, and it obeys the treant.",
+      play: { cost: "action", usage: { kind: "per_day", times: 1 } },
+    },
+  ] as unknown as { name: string; text: string }[];
+  it("deux arbres du plan s'animent et jouent juste après lui", async () => {
+    plan = { ...cour, furniture: [arbre("un-arbre-1", 15), arbre("un-arbre-2", 20), arbre("un-arbre-3", 40)] };
+    lignes = [pj(25, 8.5), pnj("sylvanien", 5, 8.5)];
+    actions = { sylvanien };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("sylvanien anime 2 arbres (Animate Trees) : arbre animé 1 et arbre animé 2 se mettent en marche et jouent juste après sylvanien.");
+    expect(nees).toHaveLength(2);
+    expect(faits).toMatch(/arbre animé 1 (s'approche|attaque)/);
+    expect(usagesEcrits).toContainEqual({ id: "p-sylvanien", resourcesUsed: expect.objectContaining({ "animate-trees": 1 }) });
+  });
+});
+
+describe("V4-184 — la Destruction de métal de l'oxydeur", () => {
+  const grille = { id: "une-grille-1", landmark: "une grille", x: 8, y: 6, w: 1, d: 5, blocksSight: false, cover: "half" as const, glyph };
+  const oxydeur = [
+    { name: "Bite", text: "Melee Attack Roll: +3, reach 5 ft. Hit: 5 (1d8 + 1) Piercing damage." },
+    { name: "Destroy Metal", text: "The rust monster touches a nonmagical metal object within 5 feet of itself that isn't being worn or carried. The touch destroys a 1-foot Cube of the object." },
+  ];
+  it("la grille entre lui et le personnage : il la ronge", async () => {
+    retouches.length = 0;
+    plan = { ...cour, furniture: [grille] };
+    lignes = [pj(12, 8.5), pnj("oxydeur", 7, 8.5)];
+    actions = { oxydeur };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("oxydeur ronge une grille (Destroy Metal) : le métal tombe en rouille et ouvre un passage vers Ysolde.");
+    expect(retouches).toContainEqual(expect.objectContaining({ spaceKey: "cour", edits: [{ kind: "break", id: "une-grille-1" }] }));
+  });
+  it("au contact du personnage : il mord", async () => {
+    retouches.length = 0;
+    plan = { ...cour, furniture: [grille] };
+    lignes = [pj(7, 10), pnj("oxydeur", 7, 8.5)];
+    actions = { oxydeur };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("ronge");
+    expect(retouches).toHaveLength(0);
   });
 });

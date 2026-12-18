@@ -90,15 +90,21 @@ export function sansEffetEnCombat(texte: string): boolean {
  * after… », « While… ») n'est pas lue : le moteur ne sait pas en juger.
  */
 export function deplacementDuTexte(texte: string): CreatureMove | null {
-  const t = texte.trim();
+  // V4-184 : « While underwater, » est la seule condition que le moteur juge (la scène dit qui est sous l'eau).
+  const sousLEau = /^While underwater,\s*/i.exec(texte.trim());
+  const t = sousLEau ? texte.trim().slice(sousLEau[0].length) : texte.trim();
   if (/^(If|Immediately after|While)\b/i.test(t)) return null;
-  const vers = /straight toward an enemy/i.test(t) ? { toward_enemy: true as const } : {};
+  const vers = {
+    ...(/straight toward an enemy/i.test(t) ? { toward_enemy: true as const } : {}),
+    ...(sousLEau ? { underwater: true as const } : {}),
+    ...(/without provoking Opportunity Attacks/i.test(t) ? { no_opportunity: true as const } : {}),
+  };
   const tp = /\bteleports?\b[^.]*?\bup to (\d+) (?:feet|ft\.)/i.exec(t);
   if (tp) return { metres: Math.round(Number(tp[1]) * 0.3 * 10) / 10, teleport: true, ...vers };
   const saut = /\bjumps? up to (\d+) (?:feet|ft\.)/i.exec(t);
   if (saut) return { metres: Math.round(Number(saut[1]) * 0.3 * 10) / 10, ...vers };
-  const pas = /\b(?:moves|swims|flies) up to (half )?its (?:Swim |Fly |Burrow |Climb )?Speed/i.exec(t);
-  if (pas) return { speed_fraction: pas[1] ? 0.5 : 1, ...vers };
+  const pas = /\b(?:moves|swims|flies) up to (half )?its (Swim |Fly |Burrow |Climb )?Speed/i.exec(t);
+  if (pas) return { speed_fraction: pas[1] ? 0.5 : 1, ...(/swim/i.test(pas[2] ?? "") ? { swim: true as const } : {}), ...vers };
   return null;
 }
 
@@ -126,7 +132,8 @@ export function jeuDuTexte(
     return sorts ? { ...play, spellcasting: sorts } : play;
   }
   // V4-139 : une autre action qui lance un sort (Foulée brumeuse, Aide divine, Magie protectrice).
-  const lance = sortsLancesDuTexte(entry.text, incantationDeBase);
+  // V4-184 : un sort lancé sous une condition que le moteur ne juge pas (« While on the Ethereal Plane, the hag casts Dream ») n'est pas lu.
+  const lance = /^(While|If)\b/i.test(entry.text.trim()) ? null : sortsLancesDuTexte(entry.text, incantationDeBase);
   if (lance) return { ...play, spellcasting: lance };
   // V4-140 : changer de forme sans changer de profil, s'allumer ou s'éteindre : sans effet en combat.
   if (sansEffetEnCombat(entry.text)) return { ...play, no_combat_effect: true };
@@ -174,9 +181,11 @@ export function jeuDe(
   entry: { name: string; text: string; play?: CreatureActionPlay },
   voisines: readonly { id?: string; name: string }[],
   cost: CreatureActionCost = "action",
+  /** V4-184 : l'incantation de la fiche, pour une action « using the same spellcasting ability as Spellcasting ». */
+  incantationDeBase?: CreatureSpellcasting,
 ): CreatureActionPlay {
   if (entry.play && (entry.play.effects || entry.play.multiattack || entry.play.spellcasting || entry.play.takes || entry.play.moves)) return entry.play;
-  const lu = jeuDuTexte(entry, voisines, entry.play?.cost ?? cost);
+  const lu = jeuDuTexte(entry, voisines, entry.play?.cost ?? cost, incantationDeBase);
   return entry.play ? { ...lu, ...entry.play } : lu;
 }
 

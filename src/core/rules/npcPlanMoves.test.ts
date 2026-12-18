@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
 import { coverBetween } from "./planCover";
-import { moveToward, seekCover, speedInMetres, stepToward } from "./npcPlanMoves";
+import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage } from "./npcPlanMoves";
 import { terrainPourLePas } from "./deplacement";
 
 const glyph = { char: "=", ink: "#a0703c", ground: "#2b1d12" };
@@ -91,6 +91,25 @@ describe("les détours autour des meubles (V3.2-127)", () => {
     const m = stepToward(bar, at, "pj", { x: 3, y: 6.75 }, 30)!;
     expect(m.reached).toBe(true);
     expect(m.metres).toBeGreaterThan(20);
+  });
+});
+
+describe("V4-184 — nager et s'éloigner", () => {
+  it("lit la vitesse de nage, en pieds ou en mètres", () => {
+    expect(vitesseDeNage("10 ft., Swim 60 ft.")).toBe(18);
+    expect(vitesseDeNage("3 m, nage 18 m")).toBe(18);
+    expect(vitesseDeNage("30 ft.")).toBeNull();
+  });
+
+  it("s'éloigne de la menace autant que son pas le permet", () => {
+    const at = { pieuvre: { x: 4, y: 5 }, pj: { x: 3, y: 5 } };
+    const m = stepAway(cour, at, "pieuvre", "pj", 6)!;
+    expect(m.metres).toBeLessThanOrEqual(6);
+    expect(distance(m.point, at.pj)).toBeGreaterThan(distance(at.pieuvre, at.pj) + 3);
+  });
+
+  it("sans menace posée : rien", () => {
+    expect(stepAway(cour, { pieuvre: { x: 4, y: 5 } }, "pieuvre", "pj", 6)).toBeNull();
   });
 });
 
