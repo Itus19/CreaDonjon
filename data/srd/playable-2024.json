@@ -18147,12 +18147,12 @@
       "gaps": [
         {
           "text": "chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS",
-          "missing": "Le JS refait aux dégâts, avec l'Avantage, se joue à la main (V4-195).",
+          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et pour les dégâts écrits par le MJ ; des dégâts qu'une personne qui joue écrit elle-même à la table ne le déclenchent pas (V4-195).",
           "brick": "other"
         },
         {
           "text": "ne peut se relever d’elle-même",
-          "missing": "Se relever n'est pas encore refusé par le moteur : la table l'interdit (V4-195).",
+          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, se relever n'est pas encore refusé : la table l'interdit (V4-195).",
           "brick": "other"
         }
       ]

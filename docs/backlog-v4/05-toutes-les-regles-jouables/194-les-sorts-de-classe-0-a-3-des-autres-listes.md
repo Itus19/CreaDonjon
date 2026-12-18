@@ -70,6 +70,12 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Couteau de glace** : sauvegarde `splash_m` ; en solo, touché ou raté, la cible et ses voisines à 1,50 m lues sur le plan (le lanceur compris) font le JS de Dextérité, un seul jet de froid (`eclatsDuSortSolo`).
 - **Résistance** : une fois par tour à la table, notée sur le compte de tour de la ligne (`turn_usage.once`, `reductionsDuTour`), pour les attaques et sorts lancés par le MJ, les monstres, les zones et les sauvegardes saisies par le MJ.
 
+## Compléter d'abord, 8e passe (18 décembre)
+
+- **Image miroir** : en solo, un sort d'attaque de PNJ qui touche le personnage (action ou action légendaire) lance aussi les d6 des répliques ; une réplique détruite prend le sort.
+- **Clignotement** : en solo, le personnage passé sur le Plan Éthéré sort aussi des zones des sorts et capacités des PNJ, et des cibles de leurs actions légendaires (`horsDeLEthere`).
+- **Fou rire** : `repeat_save.also_on_damage` (le JS refait aussi à chaque dégât, avec l'Avantage, en plus de la fin du tour) ; restriction `no_stand_up`, lue en solo par le geste « se relever ».
+
 ## Limites
 
 Reprises par **V4-195** :

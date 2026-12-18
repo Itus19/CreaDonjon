@@ -26,7 +26,8 @@ import { depenserGeste, suiteDuTour } from "@/src/core/rules/tourSolo";
 import { spendMovement, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { LUTTE_FR } from "@/src/i18n/fr";
-import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { getCombatById, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -160,6 +161,12 @@ export async function jouerLutteSolo(
       const vitesse = feetToPlanMetres(ctx.sheet.speed.value);
       const immobile = interditParEtats(profilPj, "movement", lu.budget);
       if (immobile) return sansCout(`${qui} ne peut pas se relever : sa Vitesse est de 0 (${nomDeLInterdit(immobile, definitions)}).`);
+      // V4-195 (Fou rire) : un effet qui interdit de se relever par ses propres moyens. Une lecture, seulement pour ce geste.
+      const retenu = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], participantIds: [] }))
+        .filter((r) => r.entity_id === params.entityId)
+        .flatMap((r) => effectFromRow(r, params.entityId) ?? [])
+        .find((e) => e.restrictions?.includes("no_stand_up"));
+      if (retenu) return sansCout(`${qui} ne peut pas se relever par ses propres moyens (${retenu.label}).`);
       const cout = coutPourSeRelever(vitesse);
       const reste = vitesse + (lu.budget.extraMovement ?? 0) - (lu.budget.moved ?? 0);
       if (reste + 1e-6 < cout) return sansCout(`${qui} n'a plus assez de mouvement pour se relever ce tour-ci (il faut la moitié de sa Vitesse).`);

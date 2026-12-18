@@ -136,6 +136,8 @@ export interface RepeatSave {
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
   /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
   on?: "damage_taken" | "source_turn_start" | "turn_start";
+  /** V4-195 (Fou rire) : refait aussi aux dégâts, en plus de `on` ; `advantage` : avec l'Avantage à ce jet-là. */
+  alsoOnDamage?: { advantage?: true };
   /**
    * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
    * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
@@ -274,7 +276,7 @@ export function instantiateDurableEffect(
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
-    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}) } } : {}),
+    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}), ...(def.repeat_save.also_on_damage ? { alsoOnDamage: def.repeat_save.also_on_damage } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
@@ -436,7 +438,8 @@ export function activationUnlocked(
 export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" | "turn_start" = "turn_end"): ActiveDurableEffect[] {
   // V4-181 : au début du tour de la source, ce sont les effets qu'elle a posés sur d'autres.
   if (quand === "source_turn_start") return effects.filter((e) => e.source === actor && e.repeatSave?.on === "source_turn_start");
-  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
+  // V4-195 (Fou rire) : un effet refait aussi aux dégâts est dû à ce moment-là, en plus du sien.
+  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && ((e.repeatSave.on ?? "turn_end") === quand || (quand === "damage_taken" && e.repeatSave.alsoOnDamage !== undefined)));
 }
 
 /**
@@ -448,9 +451,12 @@ export function rollRepeatSave(
   e: ActiveDurableEffect,
   save: { bonus: number; dice: readonly { count: number; faces: number }[] },
   rng: { nextInt(max: number): number },
+  /** V4-195 (Fou rire) : l'Avantage à ce jet (deux d20, le meilleur). */
+  options: { avantage?: boolean } = {},
 ): { roll: number; total: number; dc: number; passed: boolean } {
   const dc = e.repeatSave?.dc ?? 0;
-  const roll = rng.nextInt(20) + 1;
+  const premier = rng.nextInt(20) + 1;
+  const roll = options.avantage ? Math.max(premier, rng.nextInt(20) + 1) : premier;
   let des = 0;
   for (const d of save.dice) des += lancerUnDeDeBonus(d, rng).total;
   const total = roll + save.bonus + des;
@@ -607,6 +613,8 @@ export const zStoredEffectPayload = z.object({
       ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
       dc: z.number().int(),
       on: z.enum(["damage_taken", "source_turn_start", "turn_start"]).optional(),
+      /** V4-195 : absent des lignes antérieures. */
+      alsoOnDamage: z.object({ advantage: z.literal(true).optional() }).optional(),
       /** V4-184 : absent des lignes antérieures. */
       escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
       /** V4-181 : absent des lignes antérieures. */

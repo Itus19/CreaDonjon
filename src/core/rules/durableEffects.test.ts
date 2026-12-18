@@ -315,6 +315,27 @@ describe("V4-114 — une fin sur les dégâts du camp de la source seulement (Su
   });
 });
 
+describe("V4-195 — Fou rire : le JS refait en fin de tour ET aux dégâts, avec l'Avantage", () => {
+  const rire = instantiateDurableEffect(
+    { ...EFFRAYE, id: "hideous-laughter", conditions: ["prone", "incapacitated"], ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 13 }, also_on_damage: { advantage: true } } },
+    { bearer: "garde", source: "mira", activationId: "hideous-laughter", round: 1, currentTurn: "mira", repeatSaveDc: 13 },
+  );
+  it("garde les deux moments, et l'Avantage aux dégâts", () => {
+    expect(rire.repeatSave).toEqual({ ability: "wis", dc: 13, alsoOnDamage: { advantage: true } });
+    expect(effectsDueForRepeatSave([rire], "garde")).toEqual([rire]);
+    expect(effectsDueForRepeatSave([rire], "garde", "damage_taken")).toEqual([rire]);
+  });
+  it("l'Avantage : deux d20, le meilleur gardé", () => {
+    const des = [3, 15];
+    const rng = { nextInt: () => des.shift()! - 1 };
+    expect(rollRepeatSave(rire, { bonus: 0, dice: [] }, rng, { avantage: true })).toEqual({ roll: 15, total: 15, dc: 13, passed: true });
+  });
+  it("se relit d'une ligne stockée", () => {
+    const row = effectToRow(rire, "hideous-laughter");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "garde")?.repeatSave).toEqual(rire.repeatSave);
+  });
+});
+
 describe("V4-114 — un JS répété quand le porteur subit des dégâts (Domination)", () => {
   const domine = instantiateDurableEffect(
     { ...EFFRAYE, id: "dominate-person", conditions: ["charmed"], ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 15 }, on: "damage_taken" } },

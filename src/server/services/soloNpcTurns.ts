@@ -421,6 +421,12 @@ async function jouerTourDesPnjSansSelles(
   // V4-126 : Réflexes de voleur. Au round 1, un second tour au rang d'Initiative moins le décalage de sa fiche :
   // à la fin du premier, seuls jouent ceux d'entre les deux rangs (« entre ») ; à la fin du second, le reste du round.
   // Sa fiche n'est lue qu'au round 1, tant que le second tour n'est pas ouvert (à la reprise aussi : le partage se refait).
+  /**
+   * V4-195 (Clignotement) : le personnage passé sur le Plan Éthéré à la fin de son tour (tiré plus bas) ; aucun PNJ ne
+   * le vise, et aucune zone de ce tour des PNJ ne le prend (`horsDeLEthere`).
+   */
+  let pjEthere = false;
+  const horsDeLEthere = (ids: string[]): string[] => (pjEthere ? ids.filter((id) => id !== pj.id) : ids);
   let ficheDesReflexes: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
   let reflexes: { rang: number; etape: "entre" | "reste" } | null = null;
   if (!avantLePjSeulement && combat.round === 1 && pj.entity_id) {
@@ -1003,7 +1009,7 @@ async function jouerTourDesPnjSansSelles(
           const prisesPlan = v.ids.flatMap((id) => lignes.filter((l) => l.id === id));
           return [{ a, cibles: prisesPlan, rang: 1 - prisesPlan.length / 10, aire: v.point }];
         }
-        const ids = areaTargetsInScene({ zone: a.aire, lanceur: { id: pnj.id, pos: lanceurPos }, cible: { id: cible.id, pos: posDe(cible) }, autres });
+        const ids = horsDeLEthere(areaTargetsInScene({ zone: a.aire, lanceur: { id: pnj.id, pos: lanceurPos }, cible: { id: cible.id, pos: posDe(cible) }, autres }));
         const prises = ids.flatMap((id) => lignes.filter((l) => l.id === id));
         if (prises.some((l) => l.is_ally === pnj.is_ally) || !prises.some((l) => ennemis.some((e) => e.id === l.id))) return [];
         // Plus d'ennemis pris, mieux c'est ; elle passe après une aptitude qui ne vise qu'une créature à dégâts égaux.
@@ -1248,7 +1254,6 @@ async function jouerTourDesPnjSansSelles(
   // V4-195 (Clignotement) : la fin du tour du personnage, juste avant ceux des PNJ : le d6 ; sur 4 à 6, il est sur le
   // Plan Éthéré jusqu'au début de son prochain tour, et aucun PNJ ne le vise ce round. Rien n'est écrit : le passage
   // ne dure que ce tour des PNJ (une reprise après une réaction le perd : il n'y a pas de réaction quand nul ne le vise).
-  let pjEthere = false;
   if (!params.reprise && !avantLePjSeulement && pjEntite && (pv.get(pj.id) ?? 0) > 0) {
     const clignote = clignoteALaFinDuTour(effetsDuPj, pjEntite, serverRng);
     if (clignote) {
@@ -1274,6 +1279,19 @@ async function jouerTourDesPnjSansSelles(
       else await updateFeatureEffect(supabase, effet.instanceId, { payload: effectToRow(effet, effet.ruleKey ?? "").payload as unknown as Json });
     }
     return { phrase: phraseDesDoubles(coup, pj.label), detourne: coup.detourne };
+  };
+  /**
+   * V4-195 (Image miroir) — un sort d'attaque d'un PNJ qui touche le personnage : le même d6 par réplique qu'un coup
+   * d'arme ; une réplique détruite prend le sort (ni dégâts ni état pour le personnage).
+   */
+  const detournerSurUnDouble = async (lanceur: CombatParticipantRow, mecanique: MecaniqueSort, lance: { faits: string[]; degats: Map<string, number>; ratees: string[] }): Promise<void> => {
+    if (mecanique.genre !== "attack" || !lance.ratees.includes(pj.id)) return;
+    const doubles = await doublesDuPj(lanceur);
+    if (!doubles) return;
+    faits.push(doubles.phrase);
+    if (!doubles.detourne) return;
+    lance.degats.delete(pj.id);
+    lance.ratees.splice(lance.ratees.indexOf(pj.id), 1);
   };
   /** V4-175 : les effets qu'un allié a déjà tenté de lever ce passage (un seul essai chacun). */
   const finsTentees = new Set<string>();
@@ -2787,7 +2805,7 @@ async function jouerTourDesPnjSansSelles(
         ennemi: campDe(p) !== camp,
         zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
       }));
-    const ids = sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
+    const ids = horsDeLEthere(sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres })));
     const ennemisPris = ids.filter((id) => autres.some((o) => o.id === id && o.ennemi));
     // V4-184 : « each enemy » (Rugissements) : ses alliés dans la zone ne sont pas pris.
     if (cap.ennemisSeulement) return ennemisPris.some((id) => manque(lignes.find((l) => l.id === id)!)) ? ennemisPris : [];
@@ -3857,7 +3875,7 @@ async function jouerTourDesPnjSansSelles(
     nom: string,
   ): Promise<void> => {
     const { incantation, sort, mecanique } = lu;
-    const ids = mecanique.zone ? areaTargetsInScene({ zone: mecanique.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }) : [cible.id];
+    const ids = horsDeLEthere(mecanique.zone ? areaTargetsInScene({ zone: mecanique.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }) : [cible.id]);
     const source: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource(l) };
     const cibles: CibleDeSort[] = [];
     for (const id of ids) {
@@ -3879,6 +3897,7 @@ async function jouerTourDesPnjSansSelles(
       modIncantation: abilityModifier(statblocks.get(l.entity_id!)!.abilities[incantation.caracteristique]),
     });
     faits.push(`${l.label} joue une action légendaire : ${nom}.`, ...lance.faits);
+    await detournerSurUnDouble(l, mecanique, lance);
     const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
     if (sort.usages !== null) usagesApres.set(l.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
     if (mecanique.concentration) concentrationsApres.set(l.id, { label: mecanique.nom });
@@ -3908,7 +3927,7 @@ async function jouerTourDesPnjSansSelles(
       const liste = legendairesDe.get(l.entity_id);
       const fiche = statblocks.get(l.entity_id);
       if (!liste || !fiche || empecheDAgir(etatsActuels(l))) continue;
-      const cible = [pj, ...lignes].find((x) => x.is_ally !== l.is_ally && auCombat(x));
+      const cible = [pj, ...lignes].find((x) => x.is_ally !== l.is_ally && auCombat(x) && !(pjEthere && x.id === pj.id));
       if (!cible) continue;
       const attaquesDeLaFiche = fiches.get(l.entity_id) ?? [];
       const sequenceDe = (a: ActionDeFiche): NpcAttack[] => {
@@ -3982,7 +4001,7 @@ async function jouerTourDesPnjSansSelles(
         continue;
       }
       const cap = npcSaveActionFromAction(a)!;
-      const prises = areaTargetsInScene({ zone: cap.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }).flatMap((id) => lignes.filter((x) => x.id === id));
+      const prises = horsDeLEthere(areaTargetsInScene({ zone: cap.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres })).flatMap((id) => lignes.filter((x) => x.id === id));
       const avecBonus = await Promise.all(prises.map(async (p) => ({ id: p.id, sauvegardes: { [cap.ability]: await sauvegardeDe(p, cap.ability) }, avantage: [...sauvegardesAvecAvantage(etatsActuels(p)), ...avantageContreLaCreature(p, cap.ability, l)] })));
       const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
       const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
@@ -5251,7 +5270,7 @@ async function jouerTourDesPnjSansSelles(
         const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
         const sculpte = sculpteLesSorts(statblocks.get(entityId)?.traits);
         const ciblesPour = (m: MecaniqueSort, niveau: number) => {
-          const prises = areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres });
+          const prises = horsDeLEthere(areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
           const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
           return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
         };
@@ -5465,6 +5484,8 @@ async function jouerTourDesPnjSansSelles(
             }
           }
           if (!(sort.key === PROJECTILE_MAGIQUE && bonusCaPj > 0 && surPj !== undefined)) faits.push(...lance.faits);
+          // V4-195 (Image miroir) : un sort d'attaque qui touche le personnage peut frapper une réplique à sa place.
+          await detournerSurUnDouble(pnj, mecanique, lance);
           // V4-154 : l'état que le sort impose à ceux qui ont raté (tenu par sa concentration, ou refait à la fin de leurs tours).
           // Le personnage qui a raté peut d'abord réagir à sa sauvegarde (Contre-charme, Indomptable) ; le tour attend.
           const resumeDuSort = spellSummary(mecanique.effets);
@@ -5653,7 +5674,7 @@ async function jouerTourDesPnjSansSelles(
         if (!res || usagesRestants(utilises, res) <= 0) continue;
         // Loin, un souffle court ne l'atteint pas.
         if (zone === "far" && cap.zone?.origin === "self" && cap.zone.size < 18) continue;
-        const cibles = sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
+        const cibles = horsDeLEthere(sansImmunises(cap, pnj, areaTargetsInScene({ zone: cap.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres })));
         const prisEnnemis = cibles.filter((id) => autres.some((o) => o.id === id && o.ennemi)).length;
         const prisAllies = cibles.length - prisEnnemis;
         // Un état seul (la Toile) : d'abord, tant que la cible ne le porte pas.

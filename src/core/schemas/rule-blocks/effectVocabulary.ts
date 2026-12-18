@@ -167,6 +167,8 @@ export const ACTION_RESTRICTIONS = [
   "one_thing_per_turn",
   /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
   "no_attack",
+  /** V4-195 : ne peut se relever d'elle-même (Fou rire) ; lu par le geste « se relever ». */
+  "no_stand_up",
 ] as const;
 export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
 
@@ -544,7 +546,15 @@ export const zDurableEffect = z.object({
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
   /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
   /** V4-192 : `on: turn_start`, au début de chacun de ses tours, après l'effet de chaque tour (Châtiment de fournaise). */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.enum(["damage_taken", "turn_start"]).optional() }).optional(),
+  /** V4-195 (Fou rire) : `also_on_damage`, refait aussi quand le porteur subit des dégâts (en plus du moment `on`), avec l'Avantage si dit. */
+  repeat_save: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      dc: zFormulaNode,
+      on: z.enum(["damage_taken", "turn_start"]).optional(),
+      also_on_damage: z.object({ advantage: z.literal(true).optional() }).optional(),
+    })
+    .optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */

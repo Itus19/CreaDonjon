@@ -22,7 +22,7 @@ let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 const DAGUE = { name: "Dague", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 2 (1d4) piercing damage." };
-const INCANTATION = { name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 2/Day each: Thunderwave" };
+const INCANTATION = { name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14, +6 to hit with spell attacks): 2/Day each: Thunderwave" };
 let epee = DAGUE;
 let effetsEnBase: { id: string; entity_id: null; combat_participant_id: string; source_key: string; payload: unknown }[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
@@ -100,6 +100,7 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   deleteFeatureEffect: async (_s: unknown, id: string) => {
     effetsRetires.push(id);
   },
+  updateFeatureEffect: async () => undefined,
 }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
@@ -118,6 +119,8 @@ vi.mock("@/src/server/services/facetDiscoveries", () => ({
 }));
 /** La Vague tonnante telle que l'import la lit (spell-effects-2024.json), avec ou sans recul. */
 let recul = true;
+/** V4-195 : le même sort lu comme une attaque de sort (Image miroir). */
+let enAttaque = false;
 vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
   const vrai = await importOriginal<typeof import("./npcSpellCasting")>();
   const { effectsV1ToV2 } = await import("@/src/core/rules/spellForm");
@@ -127,7 +130,13 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
       new Map([
         [
           "thunderwave",
-          {
+          enAttaque
+            ? {
+                key: "thunderwave", nom: "Rayon de feu", niveau: 1, genre: "attack", sauvegarde: null, typeDegats: "fire", impose: false,
+                effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "fire", formula: { op: "dice", count: 2, faces: 10 }, attack: { range: "ranged" } }] }),
+                scaling: undefined, zone: null,
+              }
+            : {
             key: "thunderwave", nom: "Vague tonnante", niveau: 1, genre: "save", sauvegarde: { caracteristique: "con", surReussite: "half" }, typeDegats: "thunder", impose: false,
             effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "thunder", formula: { op: "dice", count: 2, faces: 8 }, save: { ability: "con", effect_on_success: "half" }, ...(recul ? { push: { metres: 3, direction: "away" } } : {}) }] }),
             scaling: undefined, zone: null,
@@ -151,6 +160,7 @@ beforeEach(() => {
   but = "vaincre";
   traits = [];
   recul = true;
+  enAttaque = false;
   epee = DAGUE;
   effetsEnBase = [];
   effetsPoses.length = 0;
@@ -193,5 +203,20 @@ describe("V4-173 — des dégâts sans attaque sur le personnage ouvrent la fen�
     expect(faits).toContain("Ysolde réagit (Défense de chasseur supérieure)");
     const coup = effetsAppliques.find((e) => e.action === "deal_damage" && e.who === "participant:p-pj") as { amount?: number } | undefined;
     expect(coup?.amount).toBe(Math.floor(fenetresDegats[0]!.degats / 2));
+  });
+});
+
+describe("V4-195 — Image miroir contre un sort d'attaque de PNJ", () => {
+  it("le sort touche : une réplique le prend, le personnage ne subit rien, une réplique de moins", async () => {
+    const { effectToRow, instantiateDurableEffect } = await import("@/src/core/rules/durableEffects");
+    const { zDurableEffect } = await import("@/src/core/schemas/rule-blocks/effectVocabulary");
+    const MIROIR = zDurableEffect.parse({"id": "mirror-image", "label": {"fr": "Image miroir", "en": "Mirror Image"}, "conditions": [], "modifiers": [], "duration": {"unit": "minute", "amount": 1}, "concentration": false, "ends_on": [], "token": null, "duplicates": 3});
+    const effet = instantiateDurableEffect(MIROIR, { bearer: "pj", source: "pj", activationId: "mirror-image", currentTurn: null, round: 1 });
+    const row = effectToRow(effet, "mirror-image");
+    effetsEnBase = [{ id: "fx1", entity_id: "pj", combat_participant_id: null, label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } as never];
+    enAttaque = true;
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("une réplique de Ysolde prend le coup");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(false);
   });
 });
