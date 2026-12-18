@@ -31,6 +31,7 @@ export default function InventoryTab({
   currencySystem,
   harmonisables,
   objetsMagiques,
+  mjDe,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -53,6 +54,8 @@ export default function InventoryTab({
   /** AG-19 : les objets (identifiants du sac) qui demandent une harmonisation. */
   harmonisables?: ReadonlySet<string>;
   objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
+  /** V4-95 : le MJ du monde voit la case « inconnu de <nom> » sur chaque ligne. */
+  mjDe?: string;
 }) {
   return (
     <div className="pt-3">
@@ -75,6 +78,7 @@ export default function InventoryTab({
         currencySystem={currencySystem}
         harmonisables={harmonisables}
         objetsMagiques={objetsMagiques}
+        mjDe={mjDe}
       />
     </div>
   );

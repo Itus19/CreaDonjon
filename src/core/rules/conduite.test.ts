@@ -121,3 +121,17 @@ describe("V4-114 — « Sers » (Domination) : il se bat pour le camp de sa sour
     expect(faitDeConduite({ nom: "Le garde", sourceNom: "Mira", conduite: c, libelle: "Domination" })).toBe("Le garde, sous l'emprise de Mira (Domination), se bat pour son camp.");
   });
 });
+
+describe("V4-95 : la fureur du berserker", () => {
+  it("tire la proie parmi les plus proches à égalité, et dit si elle est au contact", () => {
+    const c = conduiteDuTour({ order: "berserk" }, { nextInt: () => 1 }, { aPortee: ["b"], plusProches: ["a", "b"] });
+    expect(c.geste).toEqual({ kind: "berserk", targetId: "b", auContact: true });
+    expect(faitDeConduite({ nom: "Brunhild", sourceNom: "Brunhild", conduite: c, libelle: "Fureur du berserker", cibleNom: "le loup" })).toContain("frappe le loup");
+  });
+
+  it("une proie loin : le tour se passe à foncer sur elle", () => {
+    const c = conduiteDuTour({ order: "berserk" }, { nextInt: () => 0 }, { aPortee: [], plusProches: ["a"] });
+    expect(c.geste).toEqual({ kind: "berserk", targetId: "a", auContact: false });
+    expect(faitDeConduite({ nom: "Brunhild", sourceNom: "Brunhild", conduite: c, cibleNom: "le loup" })).toContain("fonce sur le loup");
+  });
+});

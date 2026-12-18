@@ -13,6 +13,7 @@ import { retirerCiblesCachees } from "@/src/core/linker/refsCachees";
 import { collectRefTargetIds } from "@/src/core/linker/refTargets";
 import { RELATION_LABELS_FR } from "@/src/i18n/fr";
 import { type BlockRow, listBlocksForEntity } from "@/src/server/repos/blocks";
+import { inventaireVisible } from "@/src/server/services/maledictionsEtIdentification";
 import {
   resolveEntityRefExcerpts,
   resolveRuleRefPreviews,
@@ -227,7 +228,11 @@ const getPlayerVisibleBlocks = cache(async function getPlayerVisibleBlocks(
       displayOrder: row.display_order,
     }))
     .sort((a, b) => a.displayOrder - b.displayOrder);
-  return applyInlineImageVisibility(rawInlineIds, visible);
+  // V4-95 (règle 5) : un objet magique non identifié part déguisé, sauf pour le MJ d'une table.
+  const deguises = await Promise.all(
+    visible.map(async (b) => (b.blockType === "inventory" ? { ...b, data: await inventaireVisible(supabase, { worldId, entityId: entity.id, userId, data: b.data }) } : b))
+  );
+  return applyInlineImageVisibility(rawInlineIds, deguises);
 });
 
 /**

@@ -87,6 +87,25 @@ export function typeDeCreatureSrd(raw: string): string | null {
   return TYPES_FR[t] ?? t.split("_")[0]!;
 }
 
+/** V4-95 : les sous-types du SRD qu'une règle vise par leur nom (l'Armure démoniaque contre les démons), français vers clé. */
+const SOUS_TYPES_FR: Record<string, string> = { demon: "demon", demons: "demon", diable: "devil", diables: "devil", devil: "devil" };
+
+/**
+ * V4-95 — le type d'un bloc de stats ET ses sous-types entre parenthèses (« Fiélon (démon) » → `fiend`, `demon`),
+ * en clés du SRD ; un sous-type que rien ne vise garde son mot. Vide : aucune.
+ */
+export function etiquettesDeCreature(raw: string): string[] {
+  const type = typeDeCreatureSrd(raw);
+  if (!type) return [];
+  const entre = /\(([^)]+)\)/.exec(raw)?.[1] ?? "";
+  const sous = entre
+    .split(/[,;/]/)
+    .map((m) => m.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\s-]+/g, "_"))
+    .filter((m) => m !== "")
+    .map((m) => SOUS_TYPES_FR[m] ?? m);
+  return [...new Set([type, ...sous])];
+}
+
 const estTaille = (t: string): t is Taille => (TAILLES as readonly string[]).includes(t);
 
 /**

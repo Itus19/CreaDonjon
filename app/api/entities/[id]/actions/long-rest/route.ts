@@ -4,6 +4,9 @@ import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
 import { longRestSchema } from "@/lib/characterActions/schemas";
 import { takeLongRest } from "@/src/server/services/characterActions";
 import { afflictionsAuReposLong } from "@/src/server/services/afflictions";
+import { getEntityById } from "@/src/server/repos/entities";
+import { sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
+import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
 import type { Locale } from "@/src/i18n/request";
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -28,6 +31,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       await afflictionsAuReposLong(supabase, { campaignId: body.campaignId, entityId, callerId: userId });
     } catch (err) {
       console.error("Afflictions au Repos long impossibles", entityId, err);
+    }
+    // V4-95 : la sauvegarde qu'une malédiction demande après un Repos long (Possession démoniaque).
+    try {
+      const campaignId = body.campaignId;
+      const fiche = await getEntityById(supabase, entityId);
+      if (fiche) await maledictionsAuReposLong(supabase, { campaignId, entityId, nom: "Le personnage", sauvegarde: (a) => sauvegardeDuPj(supabase, { campaignId, worldId: fiche.world_id, entityId, ability: a }) });
+    } catch (err) {
+      console.error("[V4-95] Malédictions au Repos long impossibles", entityId, err);
     }
   }
   return NextResponse.json(result, { status: 200 });

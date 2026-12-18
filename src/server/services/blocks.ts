@@ -36,6 +36,8 @@ import { recordEntityRevision } from "@/src/server/services/entityHistory";
 import { canUserEditEntityById } from "@/src/server/services/permissions";
 import { updateEntity } from "@/src/server/services/entities";
 import { deleteAsset, deleteAssetIfUnreferenced } from "@/src/server/services/storage";
+import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { avantEcritureDuSac, declencherApresLeGeste, inventaireVisible } from "@/src/server/services/maledictionsEtIdentification";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -113,11 +115,15 @@ export async function listVisibleBlocks(
   // V3.2-40 : hors MJ du monde et hors auteur du bloc, un bloc `personality`
   // ne livre que les intérêts MONTRÉS (règle 5).
   const mj = viewer.kind === "user" && (viewer.worldRole === "owner" || viewer.worldRole === "editor");
-  return visible.map((row) => {
-    const bloc = toVisibleBlock(row);
-    const filtre = !mj && row.created_by !== userId && row.block_type === "personality" ? personalityDataForNonGm(row.data) : bloc.data;
-    return { ...bloc, data: filtre, ...(row.created_by !== userId ? { nonAuteur: true } : {}) };
-  });
+  return Promise.all(
+    visible.map(async (row) => {
+      const bloc = toVisibleBlock(row);
+      let filtre = !mj && row.created_by !== userId && row.block_type === "personality" ? personalityDataForNonGm(row.data) : bloc.data;
+      // V4-95 (règle 5) : un objet magique non identifié part déguisé, sauf pour le MJ d'une table.
+      if (row.block_type === "inventory") filtre = await inventaireVisible(supabase, { worldId, entityId, userId, data: row.data });
+      return { ...bloc, data: filtre, ...(row.created_by !== userId ? { nonAuteur: true } : {}) };
+    })
+  );
 }
 
 function isBlockType(value: string): value is BlockType {
@@ -339,7 +345,7 @@ export async function updateBlockContent(
   // produisait l'appel direct a `.parse` sur un schema absent.
   const schema = dataSchemaForBlockType(existing.block_type);
   if (!schema) throw new Error(`Type de bloc inconnu : "${existing.block_type}".`);
-  const validatedData = await avantEcritureBloc(supabase, existing, schema.parse(params.data));
+  const validatedData = await avantEcritureBloc(supabase, existing, schema.parse(params.data), params.changedBy);
   const visibility = imposedVisibility(existing.block_type, params);
 
   const row = await updateBlockWithVersionCheck(supabase, {
@@ -362,7 +368,14 @@ export async function updateBlockContent(
  * V3.2-40, les façades des centres d'intérêt d'un bloc `personality`
  * (`withInterestFacades`), calculées par le serveur et jamais reçues du client.
  */
-async function avantEcritureBloc(supabase: TypedClient, existing: BlockRow, validatedData: unknown): Promise<unknown> {
+async function avantEcritureBloc(supabase: TypedClient, existing: BlockRow, validatedData: unknown, changedBy: string): Promise<unknown> {
+  // V4-95 : le secret d'un objet inconnu revient, et une malédiction qui tient garde le lien.
+  if (existing.block_type === "inventory") {
+    const avant = zInventoryBlockData.safeParse(existing.data);
+    const entity = avant.success ? await getEntityById(supabase, existing.entity_id) : null;
+    if (!avant.success || !entity) return validatedData;
+    return avantEcritureDuSac(supabase, { worldId: entity.world_id, entityId: existing.entity_id, userId: changedBy, avant: avant.data, apres: zInventoryBlockData.parse(validatedData) });
+  }
   if (existing.block_type !== "personality") return validatedData;
   return withInterestFacades(supabase, existing.entity_id, validatedData as PersonalityBlockData);
 }
@@ -390,6 +403,8 @@ async function apresEcritureBloc(
     });
   }
 
+  if (existing.block_type === "inventory") await maledictionsDuSacEcrit(supabase, { existing, row, changedBy: params.changedBy });
+
   if (existing.block_type === "map") {
     await syncMapAssetVisibility(supabase, row.data, row.visibility_level, row.visibility_scope_id);
     // V3.1-128 : une image remplacee ne reste pas dans le stockage.
@@ -397,6 +412,32 @@ async function apresEcritureBloc(
       await deleteAssetIfUnreferenced(supabase, assetId);
     }
   }
+}
+
+/**
+ * V4-95 : une ligne maudite que le bloc écrit vient de lier (ou d'enfiler, l'Armure démoniaque) déclenche sa
+ * malédiction ; la ligne apprend qu'elle est maudite (une écriture de plus, seulement alors).
+ */
+async function maledictionsDuSacEcrit(supabase: TypedClient, p: { existing: BlockRow; row: BlockRow; changedBy: string }): Promise<void> {
+  const avant = zInventoryBlockData.safeParse(p.existing.data);
+  const apres = zInventoryBlockData.safeParse(p.row.data);
+  if (!avant.success || !apres.success) return;
+  const maudites: { id: string; curse_known: true }[] = [];
+  for (const item of apres.data.items) {
+    const a = avant.data.items.find((x) => x.id === item.id);
+    const geste = item.attuned === true && a?.attuned !== true ? "attune" : item.equipped === true && a?.equipped !== true ? "don" : null;
+    if (!geste) continue;
+    try {
+      const r = await declencherApresLeGeste(supabase, { entityId: p.existing.entity_id, campaignId: null, item, geste });
+      if (r && !item.curse_known) maudites.push({ id: item.id, curse_known: true });
+    } catch (e) {
+      console.error("[V4-95] Malédiction d'objet non posée", item.id, e);
+    }
+  }
+  if (maudites.length === 0) return;
+  const data = { ...apres.data, items: apres.data.items.map((i) => (maudites.some((m) => m.id === i.id) ? { ...i, curse_known: true as const } : i)) };
+  const ecrit = await updateBlockWithVersionCheck(supabase, { id: p.row.id, expectedVersion: p.row.version, display: p.row.display, data: data as unknown as Json, visibilityLevel: p.row.visibility_level, visibilityScopeId: p.row.visibility_scope_id });
+  if (!ecrit) console.error("[V4-95] Ligne maudite non marquée (version changée)", p.row.id);
 }
 
 export interface BlockChangeInput {
@@ -440,7 +481,7 @@ export async function saveEntityBlocks(
     if (!isBlockType(existing.block_type)) throw new Error(`Type de bloc inconnu en base : ${existing.block_type}`);
     const schema = dataSchemaForBlockType(existing.block_type);
     if (!schema) throw new Error(`Type de bloc inconnu : "${existing.block_type}".`);
-    valides.push({ existing, change, validatedData: await avantEcritureBloc(supabase, existing, schema.parse(change.data)) });
+    valides.push({ existing, change, validatedData: await avantEcritureBloc(supabase, existing, schema.parse(change.data), params.changedBy) });
   }
 
   const rows = await saveEntityBlocksBatch(

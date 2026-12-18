@@ -30,6 +30,7 @@ import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglage
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
+import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
 import RangeesPaumeVibratoire from "./RangeesPaumeVibratoire";
 import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules/moine";
@@ -131,6 +132,15 @@ function useOuvrirJet(params: {
   const { acteur, participants, campaignId, combatId, apresJet, obstacles } = params;
 
   return (jet) => {
+    // V4-95 (esquisse A) : une attaque lit d'abord les porteurs du bouclier maudit (gardés 30 s), pour sa pastille.
+    if (jet.kind === "attack") {
+      void porteursDuBouclierDuCombat(campaignId, combatId).then((porteurs) => ouvrirAvec(jet, porteurs));
+      return;
+    }
+    ouvrirAvec(jet, []);
+  };
+
+  function ouvrirAvec(jet: OuvrirJet, porteurs: readonly PorteurDuBouclierUi[]) {
     const acteurJet: DemandeJetCible["acteur"] =
       acteur.source_kind === "entity" && acteur.entity_id
         ? { kind: "character", entityId: acteur.entity_id }
@@ -162,9 +172,10 @@ function useOuvrirJet(params: {
         ...(jet.testDIncantation ? { testDIncantation: true } : {}),
         ...(jet.soiSeul ? { soiSeul: true } : {}),
         ...(jet.delaiMinutes !== undefined ? { delaiMinutes: jet.delaiMinutes } : {}),
+        ...(porteurs.length > 0 ? { boucliers: { porteurs, libelle: (nom: string) => t("bouclierMaudit", { nom }) } } : {}),
       })
     );
-  };
+  }
 }
 
 interface Contexte {

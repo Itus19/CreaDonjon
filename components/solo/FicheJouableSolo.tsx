@@ -471,6 +471,24 @@ export default function FicheJouableSolo({
       setBusy(false);
     }
   }
+  /** V4-95 (esquisse A) : « Étudier » (un Repos court passé dessus) ou « Goûter » ; rend le fait, ou le refus. */
+  async function identifierUnObjet(itemId: string, moyen: "short_rest" | "taste"): Promise<string> {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/entities/${entityId}/actions/identify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, itemId, moyen }) });
+      const corps = (await res.json().catch(() => null)) as { fait?: string; error?: string; block?: { id: string; version: number; data: unknown } } | null;
+      if (!res.ok || !corps?.block) return corps?.error ?? "L'objet n'a pas pu être identifié.";
+      const bloc = corps.block;
+      // La version aussi : la prochaine sauvegarde du sac se ferait sinon contre une version périmée.
+      setBlocks((prev) => (Array.isArray(prev) ? prev.map((b) => (b.id === bloc.id ? { ...b, data: bloc.data, version: bloc.version } : b)) : prev));
+      apresGesteFiche();
+      if (moyen === "short_rest") await reloadRemote();
+      return corps.fait ?? "";
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const lumieresDuSac: LumieresDuSac = {
     allumees: lumieresAllumees(remote?.effects ?? []),
     onGeste: gesteDeLumiere,
@@ -777,7 +795,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} />
+            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} />
           )}
 
           {tab === "magie" && spellcasting && (

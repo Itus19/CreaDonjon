@@ -109,6 +109,8 @@ import { premiereTournure } from "@/src/core/rules/actionsCommunes";
 import { AFFLICTIONS_FR } from "@/src/i18n/fr";
 import { avancerLesAfflictionsEnBase } from "@/src/server/services/afflictionsEnBase";
 import { afflictionsAuReposLong, convalescenceEnBase, MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
+import { identificationDuTourSolo, sauvegardeDuPj } from "@/src/server/services/identifierUnObjet";
+import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
 import { estUneFouille } from "@/src/server/services/checkClues";
@@ -1609,6 +1611,9 @@ async function applyResolvedTurn(
       try {
         const lutte = await afflictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
         if (lutte.length > 0) reposChange = `${reposChange ?? ""} ${lutte.join(" ")}`.trim();
+        // V4-95 : la sauvegarde qu'une malédiction demande après un Repos long (Possession démoniaque).
+        const maudit = await maledictionsAuReposLong(supabase, { campaignId: params.campaignId, entityId: params.entityId, nom: "Le personnage", sauvegarde: (a) => sauvegardeDuPj(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, entityId: params.entityId, ability: a }) });
+        if (maudit.length > 0) reposChange = `${reposChange ?? ""} ${maudit.join(" ")}`.trim();
       } catch (e) {
         console.error("Afflictions au Repos long impossibles", e);
       }
@@ -1646,6 +1651,20 @@ async function applyResolvedTurn(
   if (sommeil?.repos === "applique" && !nuit && survie && !reposRetireEpuisement(survie.etat)) {
     reposChange = `${reposChange ?? ""} La soif n'est pas étanchée : le repos ne retire pas l'Épuisement.`.trim();
   }
+  // V4-95 — goûter une potion inconnue, ou étudier un objet pendant le repos court qui vient d'être pris.
+  let faitDIdentification: string | null = null;
+  try {
+    faitDIdentification = await identificationDuTourSolo(supabase, {
+      worldId: ctx.worldId,
+      entityId: params.entityId,
+      callerId: params.callerId,
+      texte: params.text,
+      reposCourtFait: pause?.repos === "applique" || (!!sommeil && !!nuit && valeurReposCourt(nuit.minutesDormies)),
+      ruleNameByKey: ctx.ruleNameByKey,
+    });
+  } catch (e) {
+    console.error("[V4-95] Identification du tour impossible", e);
+  }
   marque("nuit, épuisement, survie et repos");
   // V4-111 (brique A5) : l'horloge du tour a pu passer l'aube ; les charges des objets reviennent (dés du serveur).
   let faitsDeLAube: string[] = [];
@@ -1674,7 +1693,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

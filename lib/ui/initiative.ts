@@ -403,6 +403,8 @@ export interface DemandeJetCible {
   autresCibleIds?: readonly string[];
   /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée (sa ligne). */
   depuis?: string;
+  /** V4-95 (esquisse A) : la pastille « Bouclier de X : à 3 m ? » cochée : la ligne du porteur qui attire le tir. */
+  attirePar?: string;
 }
 
 /**
@@ -427,6 +429,7 @@ export function corpsJetCible(demande: DemandeJetCible, options: { avantage?: Ad
     ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     ...(demande.depuis ? { depuis: demande.depuis } : {}),
+    ...(demande.attirePar ? { attirePar: demande.attirePar } : {}),
     advantage: options.avantage ?? "normal",
     critical: options.critique ?? false,
     ...(options.sournoise !== undefined ? { edge: options.sournoise } : {}),
@@ -495,6 +498,7 @@ export function corpsJetJoueur(demande: DemandeJetCible, options: { avantage?: A
     ...cibleEtPan(demande.cibleId),
     ...(demande.autresCibleIds && demande.autresCibleIds.length > 0 ? { extraTargetIds: [...demande.autresCibleIds] } : {}),
     ...(demande.depuis ? { depuis: demande.depuis } : {}),
+    ...(demande.attirePar ? { attirePar: demande.attirePar } : {}),
     advantage: options.avantage ?? "normal",
     ...(options.jeton ? { damageToken: options.jeton } : {}),
     ...(options.tableDice && options.tableDice.length > 0 ? { tableDice: options.tableDice.map((d) => ({ faces: d.faces, value: d.value })) } : {}),

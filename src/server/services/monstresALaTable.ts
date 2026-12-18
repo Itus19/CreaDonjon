@@ -16,7 +16,7 @@ import { npcSaveActionFromAction, resoudreSauvegardePnj } from "@/src/core/rules
 import { sauvegardesAvecAvantage } from "@/src/core/rules/actionsCommunes";
 import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
-import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -93,6 +93,8 @@ interface FicheDeLanceur {
   sauvegarde: (a: Ability) => number;
   /** V4-149 : son type en clé du SRD (`fiend`, `undead`), pour les sauvegardes qu'il impose (Nimbe sacré) ; `null` : inconnu. */
   typeDeCreature: string | null;
+  /** V4-95 : le type et ses sous-types (`fiend`, `demon`). */
+  etiquettes: string[];
 }
 
 async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale, lectureSignee = false): Promise<FicheDeLanceur | null> {
@@ -110,6 +112,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       abilities: f.abilities,
       sauvegarde: (a) => f.saving_throws?.[a] ?? abilityModifier(f.abilities[a]),
       typeDeCreature: typeDeCreatureSrd(f.creature_type),
+      etiquettes: etiquettesDeCreature(f.creature_type),
     };
   }
   if (p.source_kind === "statblock" && p.rule_key) {
@@ -131,6 +134,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       abilities: car.statBlock.abilities,
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
       typeDeCreature: typeDeCreatureSrd(car.statBlock.creature_type),
+      etiquettes: etiquettesDeCreature(car.statBlock.creature_type),
     };
   }
   return null;
@@ -309,7 +313,7 @@ async function jouer(
     return lu.bonus + lu.situation.bonus + ajout;
   };
   // V4-149 : le type du monstre, pour les sauvegardes qu'il impose (le Périmètre sacré contre un Fiélon ou un Mort-vivant).
-  const typesDeLaSource: { typesDeCreature?: string[] } = fiche.typeDeCreature ? { typesDeCreature: [fiche.typeDeCreature] } : {};
+  const typesDeLaSource: { typesDeCreature?: string[] } = fiche.etiquettes.length > 0 ? { typesDeCreature: [...fiche.etiquettes] } : {};
   const situationDe = (c: CombatParticipantRow, a: Ability): Avantage => situations.get(`${c.id}|${a}`) ?? "normal";
   const defensesDe = async (ids: Iterable<string>, type: string | undefined): Promise<Record<string, TurnActor["defenses"]>> => {
     if (!type) return {};
@@ -405,7 +409,7 @@ async function jouer(
         effect: zSaveRequestEffect.parse({
           on_fail: { damage: r.degatsLances, ...typeDegats, conditions: cap.failCondition ? [cap.failCondition] : [] },
           on_success: { damage: surReussite, ...typeDegats, conditions: [] },
-          ...(cap.failCondition || typesDeLaSource.typesDeCreature ? { source: { ...(cap.failCondition ? { conditions: [cap.failCondition] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: [...typesDeLaSource.typesDeCreature] } : {}) } } : {}),
+          ...(cap.failCondition || typesDeLaSource.typesDeCreature ? { source: { ...(cap.failCondition ? { conditions: [cap.failCondition] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) } } : {}),
           ...(mode ? { roll_mode: mode } : {}),
         }),
       });
@@ -644,7 +648,7 @@ async function jouer(
         effect: zSaveRequestEffect.parse({
           on_fail: { damage: figes, ...typeDegats, conditions: [...etatsDuSort] },
           on_success: { damage: damageAfterSave(figes, true, mecanique.sauvegarde?.surReussite), ...typeDegats, conditions: [] },
-          source: { spell: true, ...(etatsDuSort.length > 0 ? { conditions: [...etatsDuSort] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: [...typesDeLaSource.typesDeCreature] } : {}) },
+          source: { spell: true, ...(etatsDuSort.length > 0 ? { conditions: [...etatsDuSort] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) },
           ...(mode ? { roll_mode: mode } : {}),
           ...(tenue ? { hold: { label: tenue.label, source_key: tenue.source_key, modifiers: tenue.modifiers, duration: tenue.duration, payload: tenue.payload } } : {}),
         }),
