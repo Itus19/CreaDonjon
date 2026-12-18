@@ -883,7 +883,8 @@ export default function EntityBlocks({
     onBlocksChange?.(blocksRef.current);
   }
 
-  const sortedBlocks = [...blocks].sort(
+  // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");

@@ -23,3 +23,10 @@ export const zPlaceTraitsBlockData = z
 export type PlaceTraitsBlockData = z.infer<typeof zPlaceTraitsBlockData>;
 
 export const DEFAULT_PLACE_TRAITS_BLOCK_DATA: PlaceTraitsBlockData = { __v: 1, other_plane: false, teleport_circle: false };
+
+/** Les particularités lues d'une liste de blocs déjà chargés (la page), ou les valeurs par défaut. */
+export function particularitesDesBlocs(blocs: readonly { blockType: string; data: unknown }[]): PlaceTraitsBlockData {
+  const b = blocs.find((x) => x.blockType === "place_traits");
+  const lu = b ? zPlaceTraitsBlockData.safeParse(b.data) : null;
+  return lu?.success ? lu.data : DEFAULT_PLACE_TRAITS_BLOCK_DATA;
+}

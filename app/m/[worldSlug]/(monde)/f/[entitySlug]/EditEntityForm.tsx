@@ -8,6 +8,8 @@ import RelationsChips, { type OtherEntityOption, type RelationChip } from "@/com
 import EntityHistoryPanel from "@/components/entities/EntityHistoryPanel";
 import PortraitUpload from "@/components/entities/PortraitUpload";
 import EntityBlocks, { type BlockItem } from "@/components/blocks/EntityBlocks";
+import PastillesDuLieu from "@/components/entities/PastillesDuLieu";
+import { particularitesDesBlocs } from "@/src/core/schemas/blocks/placeTraits";
 import CharacterCreatorWizard from "@/components/blocks/CharacterCreatorWizard";
 import EditeurPleinEcran, { type ResultatEditeur } from "@/components/blocks/EditeurPleinEcran";
 import CarteMapPanel from "@/components/entities/map/CarteMapPanel";
@@ -610,6 +612,11 @@ export default function EditEntityForm({
               className="w-24 rounded-full border border-dashed border-edge-strong bg-transparent px-2.5 py-1 text-accent outline-none placeholder:text-accent focus:border-accent"
             />
           </div>
+
+          {/* V4-196 (esquisse 4 A) : sur une page de lieu, ce que le moteur doit savoir d'elle (un autre plan, un cercle permanent). */}
+          {entityKind === "location" && !playerRestricted && (
+            <PastillesDuLieu worldSlug={worldSlug} entityId={entity.id} initial={particularitesDesBlocs(initialBlocks)} />
+          )}
 
           {!playerRestricted && (
             <label className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
