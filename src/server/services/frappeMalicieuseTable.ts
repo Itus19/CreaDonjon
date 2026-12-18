@@ -4,7 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
-import { FICHES_DE_FRAPPE, frappesValides, type FrappeMalicieuse, type VueDeFrappe } from "@/src/core/rules/roublard";
+import { FICHES_DE_FRAPPE, frappesValides, secondeCibleValide, type FrappeMalicieuse, type VueDeFrappe } from "@/src/core/rules/roublard";
 import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 import { getCombatParticipantById, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import type { RollWindowRow } from "@/src/server/repos/rollWindows";
@@ -29,6 +29,7 @@ const zVue = z.object({
   max: z.number().int(),
   des: z.number().int(),
   options: z.array(z.object({ id: z.enum(CUNNING_STRIKES), nom: z.string(), cout: z.number().int(), refus: z.string().nullable() })),
+  secondeCible: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
 });
 const zChoixLu = z.object({ user_id: z.string().nullable(), cunning: zVue, participant_id: z.string().uuid().nullable() });
 
@@ -49,20 +50,22 @@ async function ligneDe(supabase: TypedClient, p: { campaignId: string; combatId:
  */
 export async function poserFrappesChoisies(
   supabase: TypedClient,
-  p: { row: RollWindowRow; index: number; frappes: readonly string[]; campaignId: string }
+  p: { row: RollWindowRow; index: number; frappes: readonly string[]; campaignId: string; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondeCible?: string }
 ): Promise<boolean> {
   const brut = Array.isArray(p.row.choices) ? p.row.choices[p.index] : undefined;
   const choix = zChoixLu.safeParse(brut);
   if (!choix.success || !choix.data.participant_id || !p.row.combat_id) return false;
   const gardees = frappesValides(p.frappes, choix.data.cunning);
   if (gardees === null) return false;
+  if (p.secondeCible !== undefined && !secondeCibleValide(choix.data.cunning, gardees, p.secondeCible)) return false;
   if (gardees.length === 0) return true;
   const callerIsGm = choix.data.user_id === null;
   const ligne = await ligneDe(supabase, { campaignId: p.campaignId, combatId: p.row.combat_id, participantId: choix.data.participant_id, callerIsGm });
   if (!ligne) return false;
   const lu = zTurnUsage.safeParse(ligne.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-  const next = { ...usage, once: { ...usage.once, [cleDe(p.row.id)]: gardees.join(",") } };
+  // V4-197 : la seconde cible du Croc-en-jambe, après « @ » (`trip,withdraw@<ligne>`).
+  const next = { ...usage, once: { ...usage.once, [cleDe(p.row.id)]: `${gardees.join(",")}${p.secondeCible ? `@${p.secondeCible}` : ""}` } };
   if (callerIsGm) await updateCombatParticipant(supabase, ligne.id, { turnUsage: next as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: next }] });
   return true;
@@ -72,13 +75,15 @@ export async function poserFrappesChoisies(
 export async function lireFrappesChoisies(
   supabase: TypedClient,
   p: { campaignId: string; combatId: string | null; participantId: string | null; windowId: string; vue: VueDeFrappe; callerIsGm: boolean }
-): Promise<FrappeMalicieuse[]> {
-  if (!p.combatId || !p.participantId) return [];
+): Promise<{ frappes: FrappeMalicieuse[]; secondeCible?: string }> {
+  if (!p.combatId || !p.participantId) return { frappes: [] };
   const ligne = await ligneDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, participantId: p.participantId, callerIsGm: p.callerIsGm });
   const lu = zTurnUsage.safeParse(ligne?.turn_usage);
   const texte = lu.success ? lu.data.once[cleDe(p.windowId)] : undefined;
-  if (!texte) return [];
-  return frappesValides(texte.split(","), p.vue) ?? [];
+  if (!texte) return { frappes: [] };
+  const [liste = "", seconde] = texte.split("@");
+  const frappes = frappesValides(liste.split(","), p.vue) ?? [];
+  return { frappes, ...(seconde && secondeCibleValide(p.vue, frappes, seconde) ? { secondeCible: seconde } : {}) };
 }
 
 /**
@@ -88,7 +93,7 @@ export async function lireFrappesChoisies(
  */
 export async function jouerFrappesTable(
   supabase: TypedClient,
-  p: { actorEntityId: string; targetKey: string | null; frappes: readonly FrappeMalicieuse[]; campaignId: string; callerId: string; callerIsGm: boolean; locale: Locale }
+  p: { actorEntityId: string; targetKey: string | null; frappes: readonly FrappeMalicieuse[]; /** V4-197 (Omniprésence) : la seconde ligne visée par le Croc-en-jambe. */ secondeCible?: string; campaignId: string; callerId: string; callerIsGm: boolean; locale: Locale }
 ): Promise<string[]> {
   const cible = p.targetKey?.startsWith("participant:") ? p.targetKey.slice("participant:".length) : null;
   // Une joueuse ne lit pas la ligne d'un monstre (RLS) : `null`, l'activation tranche.
@@ -119,6 +124,22 @@ export async function jouerFrappesTable(
       continue;
     }
     faits.push(`Frappe malicieuse, ${fiche.nom} : ${r.changes.length > 0 ? r.changes.join(" ") : "jouée"}`);
+    // V4-197 (Omniprésence, esquisse A) : le Croc-en-jambe vise aussi la seconde créature choisie (sa sauvegarde à elle).
+    if (f === "trip" && p.secondeCible) {
+      const seconde = await activateFeature(supabase, {
+        entityId: p.actorEntityId,
+        campaignId: p.campaignId,
+        ruleKey: "rogue-cunning-strike",
+        activationId: "cunning-strike",
+        variantId: "trip",
+        targetParticipantIds: [p.secondeCible],
+        callerId: p.callerId,
+        callerIsGm: p.callerIsGm,
+        locale: p.locale,
+        skipBudget: true,
+      });
+      faits.push(seconde.ok ? `Omniprésence, ${fiche.nom} : ${seconde.changes.length > 0 ? seconde.changes.join(" ") : "jouée"}` : `Omniprésence non jouée (${seconde.reason}).`);
+    }
     if (f === "withdraw") await poserRepli(supabase, { campaignId: p.campaignId, actor: { entityId: p.actorEntityId }, callerIsGm: p.callerIsGm });
   }
   return faits;

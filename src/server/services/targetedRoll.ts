@@ -98,6 +98,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { cibleNAPasJoue } from "@/src/server/services/combatOrder";
+import { armeDAptitude, ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
@@ -1351,6 +1352,9 @@ export async function resolveTargetedRoll(
     // V4-167 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
     const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
     if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
+    // V4-197 : une arme que donne une règle (Lames psychiques), étiquetée par son identifiant.
+    const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
+    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
     const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
@@ -1675,7 +1679,8 @@ export async function resolveTargetedRoll(
     if (!params.preset) {
       // Combat à deux armes : l'attaque en plus d'une arme Légère se paie en action Bonus, après une attaque Légère.
       const enPlus = action.kind === "weapon" && action.extra === "light";
-      const legere = armeDuJet?.properties.includes("light") === true;
+      // V4-197 : une arme d'aptitude qui a une attaque en plus (Lames psychiques) l'ouvre comme une arme Légère.
+      const legere = armeDuJet?.properties.includes("light") === true || (action.kind === "weapon" && ctx !== null && ouvreUneAttaqueEnPlus(ctx.sheet.features, action.itemId));
       // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
       const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
       if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
@@ -1818,12 +1823,15 @@ export async function resolveTargetedRoll(
       Object.fromEntries(c.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, c.characterData.choices[r.id]]));
     if (action.kind === "weapon" && ctx && target.ac !== null && verdict !== null) {
       const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
-      const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-      const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const refObjet = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
+      // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
+      const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
+      const ref = donnee ? { kind: "rule" as const, key: donnee.id } : refObjet;
+      const brute = donnee ? donnee.weapon : ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
       const arme = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
       const botteJouee =
         ref?.kind === "rule" && arme
-          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
+          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
         const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
@@ -2084,6 +2092,14 @@ export async function resolveTargetedRoll(
                 trousseDEmpoisonneur: porteUneTrousseDEmpoisonneur((ctx.inventoryData?.items ?? []) as { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]),
                 tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale }),
                 table: true,
+                // V4-197 (Omniprésence, esquisse A) : les autres créatures debout du combat, lues seulement si la fiche le permet.
+                ...(ctx.sheet.tripSecondTarget
+                  ? {
+                      secondesCibles: (participantsSignes ?? (await listCombatParticipants(supabase, combat.id)))
+                        .filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && (l.hp_current ?? 1) > 0)
+                        .map((l) => ({ id: l.id, nom: l.label })),
+                    }
+                  : {}),
               }),
             }
           : undefined;

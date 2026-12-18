@@ -244,6 +244,11 @@ export interface VueDeFrappe {
   des: number;
   /** `refus` : une `RefusDeFrappe`, ou « table » (laissé au MJ) ; `null` : permis. Texte, parce qu'il revient de la base. */
   options: { id: FrappeMalicieuse; nom: string; cout: number; refus: string | null }[];
+  /**
+   * V4-197 (Omniprésence, esquisse A) : les autres créatures du combat qu'un Croc-en-jambe peut aussi viser
+   * (« près de la main du mage » : la table en décide, le moteur ne connaît pas la place de la main). Absent : pas de seconde cible.
+   */
+  secondeCible?: { id: string; nom: string }[];
 }
 
 /**
@@ -253,9 +258,18 @@ export interface VueDeFrappe {
  * MJ : l'attaque a déjà révélé le Caché (`targetedRoll`), le moteur ne sait
  * pas s'il était derrière un abri.
  */
-export function optionsDeFrappe(p: { regles: readonly string[]; niveau: number; trousseDEmpoisonneur: boolean; tailleCible: string | null; table: boolean }): VueDeFrappe {
+export function optionsDeFrappe(p: {
+  regles: readonly string[];
+  niveau: number;
+  trousseDEmpoisonneur: boolean;
+  tailleCible: string | null;
+  table: boolean;
+  /** V4-197 (Omniprésence) : les secondes cibles possibles d'un Croc-en-jambe ; absent ou vide : aucune. */
+  secondesCibles?: readonly { id: string; nom: string }[];
+}): VueDeFrappe {
   const des = desDeSournoise(p.niveau);
   return {
+    ...(p.secondesCibles && p.secondesCibles.length > 0 && frappesPermises(p.regles).includes("trip") ? { secondeCible: [...p.secondesCibles] } : {}),
     max: frappesMax(p.regles),
     des,
     options: frappesPermises(p.regles).map((id) => {
@@ -285,6 +299,11 @@ export function frappesValides(choisies: readonly string[], vue: VueDeFrappe): F
     gardees.push(o.id);
   }
   return coutDesFrappes(gardees) <= vue.des ? gardees : null;
+}
+
+/** V4-197 (Omniprésence) : la seconde cible d'un Croc-en-jambe, revérifiée : le Croc-en-jambe choisi, et une créature offerte par la fenêtre. */
+export function secondeCibleValide(vue: VueDeFrappe, frappes: readonly string[], id: string): boolean {
+  return frappes.includes("trip") && (vue.secondeCible ?? []).some((c) => c.id === id);
 }
 
 // --- Réflexes de voleur (Voleur 17, V4-126) -----------------------------------------

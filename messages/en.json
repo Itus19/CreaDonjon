@@ -3312,6 +3312,8 @@
     "jetTestReussi": "{what}: {total}, success",
     "jetTestRate": "{what}: {total}, failure",
     "jetTestSansVerdict": "{what}: {total}",
+    "frappeSecondeCible": "Also near the mage hand:",
+    "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
     "frappeCout": "{cout}d6",
@@ -3356,6 +3358,7 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
       "normes": "Norms",
       "aideNormes": "What the city condemns (−100) or values (+100); grip enforces it.",

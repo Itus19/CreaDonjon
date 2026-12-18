@@ -6,6 +6,7 @@ import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { armeDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, soinDuGuerisseurBeni, usureDeLIntervention, type RefusIntervention } from "@/src/core/rules/clerc";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
@@ -625,6 +626,11 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   }
   const de = deDArtsMartiaux(ctx);
   if (id === UNARMED_ACTION_ID) return { label: "Frappe à mains nues", weapon: de !== null ? frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) : frappeSansArtsMartiaux() };
+  // V4-197 : une arme que donne une règle (Lames psychiques), sans objet du sac.
+  if (estArmeDAptitude(id)) {
+    const donnee = armeDAptitude(ctx.sheet.features, id);
+    return donnee ? { label: donnee.label, weapon: donnee.weapon } : { error: "not_a_weapon" };
+  }
   const item = ctx.inventoryData?.items.find((i) => i.id === id);
   if (!item) return { error: "item_not_found" };
   const ref = itemRef(item);
@@ -747,7 +753,8 @@ export async function rollWeaponDamage(
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
   const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
   const modCarac = ctx.sheet.abilities[ability].mod;
-  const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
+  // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
+  const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(params.itemId)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });

@@ -3317,6 +3317,8 @@
     "jetTestReussi": "{what} : {total}, réussi",
     "jetTestRate": "{what} : {total}, raté",
     "jetTestSansVerdict": "{what} : {total}",
+    "frappeSecondeCible": "Aussi près de la main du mage :",
+    "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
     "frappeCout": "{cout}d6",
@@ -3361,6 +3363,7 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "armeDAptitude": {"enPlus": "{nom} (action Bonus)", "enPlusDetail": "Après une attaque avec la lame ce tour", "portee": "Lancer {normale}/{longue} m", "botte": "Botte : {botte}", "proprietes": {"finesse": "Finesse", "light": "Légère", "thrown": "Lancer", "reach": "Allonge"}, "bottes": {"vex": "Ouverture", "nick": "Coup double", "sap": "Sape", "slow": "Ralentissement", "topple": "Renversement", "push": "Poussée", "graze": "Écorchure", "cleave": "Enchaînement"}},
     "regime": {
       "normes": "Normes",
       "aideNormes": "Ce que la ville condamne (−100) ou valorise (+100) ; l'emprise la fait respecter.",

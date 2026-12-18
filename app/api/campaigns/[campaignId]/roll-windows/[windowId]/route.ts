@@ -51,7 +51,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const result =
     action.action === "answer"
-      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}) })
+      ? await answerRollWindow(supabase, { windowId, index: action.index, use: action.use, callerId: user.id, locale, ...(action.strikes ? { strikes: action.strikes } : {}), ...(action.second_target ? { secondTarget: action.second_target } : {}) })
       : await continueRollWindow(supabase, { windowId, callerId: user.id, locale });
   if (result.ok && result.resumed) await narrerSiTourSolo(supabase, { campaignId, userId: user.id, resumed: result.resumed });
   if (!result.ok && result.reason === "invalid_strikes") return NextResponse.json({ error: "Ces Frappes malicieuses ne tiennent pas (trop de dés, ou un effet impossible)." }, { status: 400 });

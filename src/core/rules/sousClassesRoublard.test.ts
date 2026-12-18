@@ -156,3 +156,17 @@ describe("ce que le jet doit savoir", () => {
     expect(exigencesDuJet([op({ op: "add_damage", formula: num(1), first_round: true }), op({ op: "target_save", ability: "con", dc: num(15), factor: 2 })])).toEqual({ premierRound: true, sauvegardesDeLaCible: ["con"] });
   });
 });
+
+describe("Omniprésence : un second Croc-en-jambe", () => {
+  it("la fenêtre offre les autres créatures si la règle le permet et que le Croc-en-jambe est permis ; la seconde cible exige le Croc-en-jambe", async () => {
+    const { optionsDeFrappe, secondeCibleValide } = await import("./roublard");
+    const base = { regles: ["rogue-cunning-strike"], niveau: 13, trousseDEmpoisonneur: false, tailleCible: "medium", table: true };
+    const autres = [{ id: "p2", nom: "Gobelin 2" }];
+    expect(optionsDeFrappe(base).secondeCible).toBeUndefined();
+    const vue = optionsDeFrappe({ ...base, secondesCibles: autres });
+    expect(vue.secondeCible).toEqual(autres);
+    expect(secondeCibleValide(vue, ["trip"], "p2")).toBe(true);
+    expect(secondeCibleValide(vue, ["poison"], "p2")).toBe(false);
+    expect(secondeCibleValide(vue, ["trip"], "p9")).toBe(false);
+  });
+});

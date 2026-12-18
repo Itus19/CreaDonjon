@@ -1,4 +1,5 @@
 import "server-only";
+import { armeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -113,15 +114,17 @@ export async function bottesALaResolution(
 
   // La botte de l'arme, si elle est maîtrisée (les choix de maîtrise encore ouverts à la fiche, comme à la table).
   const objet = p.ctx.inventoryData?.items.find((i) => i.id === p.pending.action_id);
-  const regle = objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
-  const brute = regle ? p.ctx.weaponByKey[regle] : null;
+  // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
+  const donnee = p.pending.action_id ? armeDAptitude(p.ctx.sheet.features, p.pending.action_id) : null;
+  const regle = donnee ? donnee.id : objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
+  const brute = donnee ? donnee.weapon : regle ? p.ctx.weaponByKey[regle] : null;
   // V4-137 : l'arme de pacte frappe au Charisme.
   const arme = brute && objet ? avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)) : brute;
   if (!regle || !arme) return { effects, facts };
   const maitrises = Object.fromEntries(p.ctx.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, p.ctx.characterData.choices[r.id]]));
   const botte = effectiveMastery({
     weaponMastery: arme.masteryKey ?? null,
-    mastered: isWeaponMastered(maitrises, regle),
+    mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises, regle),
     override: p.pending.tactical_mastery ?? null,
     tacticalMaster: possede(p.ctx, BOTTE_TACTIQUE),
   });

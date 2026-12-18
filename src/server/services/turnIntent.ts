@@ -55,6 +55,7 @@ import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, s
 import { rollDice } from "@/src/core/dice/roll";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
+import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -547,6 +548,12 @@ export async function buildIntentBarData(
   if (legeres.length >= 2) {
     for (const item of legeres) {
       actions.push({ id: item.id, kind: "weapon_attack", label: `${nameByItemId.get(item.id) || "Arme"} — attaque en plus (action Bonus)`, terms: [], lightExtra: true });
+    }
+  }
+  // V4-197 : les armes que donnent les règles (Lames psychiques) ; leur attaque en plus se paie en action Bonus, comme une arme Légère.
+  if (!ctx.formeSauvage) {
+    for (const a of armesDAptitude(ctx.sheet.features)) {
+      actions.push({ id: a.id, kind: "weapon_attack", label: a.bonus ? `${a.label} (action Bonus)` : a.label, terms: [a.label], ...(a.bonus ? { lightExtra: true as const } : {}) });
     }
   }
   // V3.2-70 : la Frappe à mains nues, toujours possible, après les armes (une
@@ -1526,7 +1533,8 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(faits ? { faits } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
-  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
+  // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
+  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(itemId)) : modCarac) + extra.value;
   // ADR 0119 : avec de vrais dés, la personne qui joue applique le plancher elle-même ; le libellé le lui dit.
   const plancher = extra.dieMin !== null && extra.dieMin > 1 ? extra.dieMin : null;
   const libelle = `Dégâts — ${tenue.label}${lightExtra ? " (attaque en plus)" : ""}`;
