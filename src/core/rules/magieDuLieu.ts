@@ -1,0 +1,163 @@
+import { normalizeForMatching } from "../linker/normalize";
+import { appliquerSurObjet, cleDObjet, FERMETURES, phraseSurObjet, type EffetSurObjet, type Fermeture, type ObjetDuMonde } from "./objetDuMonde";
+import { examinerIllusion, toucherIllusion, type Illusion } from "./illusion";
+import { MAX_ILLUSIONS_DU_LIEU, MAX_OBJETS_DU_LIEU, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
+
+/**
+ * V4-196 — les gestes du MJ sur le bloc « Magie du lieu », à la table.
+ * Fonctions PURES : le serveur fournit les dés (règle 8), le DD des sorts du
+ * lanceur et les noms ; il écrit le bloc rendu.
+ *
+ * Les sorts sur un objet reprennent les charges du SRD (`spell-effects-2024.json`,
+ * vérifiées par le test) : Déblocage, Verrou magique, Réparation.
+ */
+
+/** Les sorts qu'on joue sur un objet du lieu, avec leur effet (`object_effect`). */
+export const SORTS_SUR_OBJET = {
+  knock: { nom: "Déblocage", effet: { op: "open", releases: ["lock", "bar", "stuck"], suppress_minutes: 10, noise_m: 90 } },
+  "arcane-lock": { nom: "Verrou magique", effet: { op: "lock", magic: true } },
+  mending: { nom: "Réparation", effet: { op: "repair", max_size_m: 0.3 } },
+} as const satisfies Record<string, { nom: string; effet: EffetSurObjet }>;
+export type SortSurObjet = keyof typeof SORTS_SUR_OBJET;
+
+/** Les sorts d'illusion qu'on pose à la table, avec ce que dit leur charge (`create_illusion`). */
+export const SORTS_D_ILLUSION = {
+  "minor-illusion": { nom: "Illusion mineure", sens: "image_or_sound", tailleM: 1.5, transparente: false, concentration: false },
+  "silent-image": { nom: "Image silencieuse", sens: "image", tailleM: 4.5, transparente: true, concentration: true },
+  "major-image": { nom: "Image majeure", sens: "image_sound", tailleM: 6, transparente: true, concentration: true },
+  "hallucinatory-terrain": { nom: "Terrain hallucinatoire", sens: "image_sound", tailleM: 45, transparente: false, concentration: false },
+} as const;
+export type SortDIllusion = keyof typeof SORTS_D_ILLUSION;
+
+/** Une table sans horloge à la minute : tout se joue au moment 0, et « tient » jusqu'au geste du MJ. */
+const MAINTENANT = 0;
+const TOUJOURS = Number.MAX_SAFE_INTEGER;
+
+export type GesteDeMagieDuLieu =
+  | { kind: "objet_poser"; nom: string; piece: string | null; fermetures: Fermeture[] }
+  | { kind: "objet_sort"; cle: string; sort: SortSurObjet; lanceurId: string; lanceurNom: string }
+  | { kind: "objet_etat"; cle: string; etat: "ouvrir" | "fermer" | "briser" | "retablir" | "retirer" }
+  | { kind: "illusion_poser"; sort: SortDIllusion; lanceurId: string; apparence: string; piece: string | null; son: boolean; dd: number; id: string }
+  | { kind: "illusion_etude"; illusionId: string; parId: string; parNom: string; total: number }
+  | { kind: "illusion_touchee"; illusionId: string; parId: string; parNom: string }
+  | { kind: "illusion_percee"; illusionId: string; parId: string; percee: boolean }
+  | { kind: "illusion_retirer"; illusionId: string };
+
+export type IssueDeMagieDuLieu = { data: WorldMagicBlockData; fait: string } | { erreur: string };
+
+/** Le nom d'un objet tel que le noyau le compare (sans accents ni casse). */
+export function nomDObjet(nom: string): string {
+  return normalizeForMatching(nom).trim().slice(0, 40);
+}
+
+const article = (nom: string) => `« ${nom} »`;
+
+export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: string, g: GesteDeMagieDuLieu): IssueDeMagieDuLieu {
+  switch (g.kind) {
+    case "objet_poser": {
+      const nom = nomDObjet(g.nom);
+      if (!nom) return { erreur: "Il faut un nom d'objet." };
+      const objet: ObjetDuMonde = { locationId, piece: g.piece, nom, fermetures: [...new Set(g.fermetures.filter((f) => (FERMETURES as readonly string[]).includes(f)))] };
+      if (data.objets.some((o) => cleDObjet(o) === cleDObjet(objet))) return { erreur: `${article(nom)} est déjà dans ce lieu.` };
+      if (data.objets.length >= MAX_OBJETS_DU_LIEU) return { erreur: `Ce lieu garde au plus ${MAX_OBJETS_DU_LIEU} objets.` };
+      return { data: { ...data, objets: [...data.objets, objet] }, fait: `${article(nom)} est posé dans ce lieu.` };
+    }
+    case "objet_sort": {
+      const objet = data.objets.find((o) => cleDObjet(o) === g.cle);
+      if (!objet) return { erreur: "Objet introuvable." };
+      const sort = SORTS_SUR_OBJET[g.sort];
+      const r = appliquerSurObjet(objet, sort.effet, { lanceurId: g.lanceurId, maintenant: MAINTENANT });
+      // À la table, un Verrou magique réprimé le reste jusqu'au geste « Rétablir » du MJ.
+      const apres = r.issue === "verrou_magique_reprime" && r.objet.verrouMagique ? { ...r.objet, verrouMagique: { ...r.objet.verrouMagique, leveJusquA: TOUJOURS } } : r.objet;
+      return { data: remplacerObjet(data, g.cle, apres), fait: phraseSurObjet(r.issue, { qui: g.lanceurNom, sort: `${g.lanceurNom}, ${sort.nom}`, nom: article(objet.nom), ...("noise_m" in sort.effet ? { bruitM: sort.effet.noise_m } : {}) }) };
+    }
+    case "objet_etat": {
+      const objet = data.objets.find((o) => cleDObjet(o) === g.cle);
+      if (!objet) return { erreur: "Objet introuvable." };
+      const nom = article(objet.nom);
+      switch (g.etat) {
+        case "retirer":
+          return { data: { ...data, objets: data.objets.filter((o) => cleDObjet(o) !== g.cle) }, fait: `${nom} est retiré du lieu.` };
+        case "ouvrir":
+          if (objet.verrouMagique && objet.verrouMagique.leveJusquA === undefined) return { erreur: `${nom} porte un Verrou magique : seule la magie l'ouvre (Déblocage, Dissipation de la magie).` };
+          return { data: remplacerObjet(data, g.cle, { ...objet, fermetures: [] }), fait: `${nom} est ouvert.` };
+        case "fermer":
+          return { data: remplacerObjet(data, g.cle, { ...objet, fermetures: objet.fermetures.includes("lock") ? objet.fermetures : [...objet.fermetures, "lock"] }), fait: `${nom} est fermé à clé.` };
+        case "briser":
+          return { data: remplacerObjet(data, g.cle, { ...objet, degrade: true, fermetures: [] }), fait: `${nom} est brisé ; il ne ferme plus.` };
+        case "retablir": {
+          if (!objet.verrouMagique) return { erreur: `${nom} n'a pas de Verrou magique.` };
+          const v = { ...objet.verrouMagique };
+          delete v.leveJusquA;
+          return { data: remplacerObjet(data, g.cle, { ...objet, verrouMagique: v }), fait: `Le Verrou magique de ${nom} tient de nouveau.` };
+        }
+      }
+      return { erreur: "Geste inconnu." };
+    }
+    case "illusion_poser": {
+      const s = SORTS_D_ILLUSION[g.sort];
+      const apparence = g.apparence.trim().slice(0, 200);
+      if (!apparence) return { erreur: "Dis ce que montre l'illusion." };
+      // Le même lanceur qui relance le même sort remplace la précédente (comme en solo, `poserIllusion`).
+      const autres = data.illusions.filter((i) => !(i.lanceurId === g.lanceurId && i.sortCle === g.sort));
+      if (autres.length >= MAX_ILLUSIONS_DU_LIEU) return { erreur: `Ce lieu garde au plus ${MAX_ILLUSIONS_DU_LIEU} illusions.` };
+      const illusion: Illusion = {
+        id: g.id,
+        lanceurId: g.lanceurId,
+        sortCle: g.sort,
+        sortNom: s.nom,
+        apparence,
+        sens: s.sens === "image_or_sound" ? (g.son ? "sound" : "image") : s.sens,
+        tailleM: s.tailleM,
+        dd: g.dd,
+        locationId,
+        piece: g.piece,
+        jusquA: TOUJOURS,
+        concentration: s.concentration,
+        transparenteUneFoisPercee: s.transparente,
+        percee: [],
+        examinee: [],
+      };
+      return { data: { ...data, illusions: [...autres, illusion] }, fait: `${s.nom} : ${apparence} (DD ${g.dd}).` };
+    }
+    case "illusion_etude": {
+      const i = data.illusions.find((x) => x.id === g.illusionId);
+      if (!i) return { erreur: "Illusion introuvable." };
+      const r = examinerIllusion(i, g.parId, g.total);
+      return { data: remplacerIllusion(data, r.illusion), fait: `Étude de ${g.parNom} (Investigation ${g.total} contre DD ${i.dd}) : ${r.percee ? "l'illusion est percée" : "elle y croit encore"}.` };
+    }
+    case "illusion_touchee": {
+      const i = data.illusions.find((x) => x.id === g.illusionId);
+      if (!i) return { erreur: "Illusion introuvable." };
+      const r = toucherIllusion(i, g.parId);
+      return { data: remplacerIllusion(data, r.illusion), fait: r.percee ? `${g.parNom} touche ${i.apparence} : la main passe au travers, l'illusion est percée.` : `${g.parNom} ne peut rien toucher : un son ne se touche pas.` };
+    }
+    case "illusion_percee": {
+      const i = data.illusions.find((x) => x.id === g.illusionId);
+      if (!i) return { erreur: "Illusion introuvable." };
+      const percee = g.percee ? [...new Set([...i.percee, g.parId])] : i.percee.filter((x) => x !== g.parId);
+      return { data: remplacerIllusion(data, { ...i, percee }), fait: g.percee ? "Marquée percée." : "Marquée trompée." };
+    }
+    case "illusion_retirer": {
+      const i = data.illusions.find((x) => x.id === g.illusionId);
+      if (!i) return { erreur: "Illusion introuvable." };
+      return { data: { ...data, illusions: data.illusions.filter((x) => x.id !== g.illusionId) }, fait: `${i.sortNom} se dissipe : ${i.apparence} disparaît.` };
+    }
+  }
+}
+
+function remplacerObjet(data: WorldMagicBlockData, cle: string, objet: ObjetDuMonde): WorldMagicBlockData {
+  return { ...data, objets: data.objets.map((o) => (cleDObjet(o) === cle ? objet : o)) };
+}
+
+function remplacerIllusion(data: WorldMagicBlockData, illusion: Illusion): WorldMagicBlockData {
+  return { ...data, illusions: data.illusions.map((i) => (i.id === illusion.id ? illusion : i)) };
+}
+
+/** L'état d'un objet en mots, pour la pastille de sa ligne. */
+export function etatDObjet(o: ObjetDuMonde): { texte: string; ton: "ok" | "mal" | "or" | "gris" } {
+  if (o.verrouMagique) return o.verrouMagique.leveJusquA !== undefined ? { texte: "Verrou magique réprimé", ton: "gris" } : { texte: "Verrou magique", ton: "or" };
+  if (o.degrade) return { texte: "brisé", ton: "mal" };
+  if (o.fermetures.length > 0) return { texte: `fermé (${o.fermetures.map((f) => ({ lock: "serrure", bar: "barre", stuck: "coincé" })[f]).join(", ")})`, ton: "gris" };
+  return { texte: "ouvert", ton: "ok" };
+}
