@@ -107,7 +107,8 @@ import { deDeBonusSigne, lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
 import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
-import { perceptionConditions } from "@/src/core/rules/perception";
+import { perceptionConditions, sensesFromStatBlock } from "@/src/core/rules/perception";
+import { coupSurLesDoubles, effetADoubles, phraseDesDoubles, voitAuTraversDesDoubles } from "@/src/core/rules/imageMiroir";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
 import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
@@ -120,7 +121,7 @@ import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, res
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
-import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { attireeEnZones, attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
@@ -977,6 +978,25 @@ async function jouerTourDesPnjSansSelles(
         })
     : [];
   const briquesDuPj = effetsDuPj.map(briquesDeLEffet);
+  /**
+   * V4-195 (Image miroir) — un PNJ vient de toucher le personnage par un jet d'attaque : un d6 par double restant ; un
+   * 3 ou plus, un double prend le coup à sa place (aucun dégât, aucun effet). Le compte restant s'écrit sur la ligne
+   * de l'effet ; le dernier double parti, l'effet tombe. Un assaillant qui voit au travers n'est pas trompé.
+   * Rend la phrase du journal, et `detourne`.
+   */
+  const doublesDuPj = async (assaillant: CombatParticipantRow): Promise<{ phrase: string; detourne: boolean } | null> => {
+    const effet = pjEntite ? effetADoubles(effetsDuPj, pjEntite) : undefined;
+    if (!effet || effet.doubles === undefined) return null;
+    const fiche = assaillant.entity_id ? statblocks.get(assaillant.entity_id) : undefined;
+    if (voitAuTraversDesDoubles({ conditions: etatsActuels(assaillant), senses: sensesFromStatBlock(fiche?.senses).senses })) return null;
+    const coup = coupSurLesDoubles(effet.doubles, serverRng);
+    if (coup.detourne) {
+      effet.doubles = coup.restants;
+      if (coup.restants === 0) await deleteFeatureEffect(supabase, effet.instanceId);
+      else await updateFeatureEffect(supabase, effet.instanceId, { payload: effectToRow(effet, effet.ruleKey ?? "").payload as unknown as Json });
+    }
+    return { phrase: phraseDesDoubles(coup, pj.label), detourne: coup.detourne };
+  };
   /** V4-175 : les effets qu'un allié a déjà tenté de lever ce passage (un seul essai chacun). */
   const finsTentees = new Set<string>();
   /** V4-175 : les lignes qu'un allié a déjà tenté de relever ce passage (un seul essai chacune). */
@@ -1743,6 +1763,14 @@ async function jouerTourDesPnjSansSelles(
           continue;
         }
       }
+      // V4-195 (Image miroir) : la touche sur le personnage peut frapper l'un de ses doubles à sa place.
+      const doubles = cible.id === pj.id && jet.touche ? await doublesDuPj(pnj) : null;
+      if (doubles?.detourne) {
+        faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu} — touché. ${doubles.phrase}`);
+        avant = "";
+        continue;
+      }
+      if (doubles) faits.push(doubles.phrase);
       const verdict = jet.touche === null ? "" : jet.touche ? ` contre CA ${ca}${abriLu} — touché` : ` contre CA ${ca}${abriLu} — raté`;
       // V4-154 : la sauvegarde que la touche impose au personnage, ratée : une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
       const rateeParLePj = !sansFenetre && cible.id === pj.id && jet.touche && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj ? jet.sauvegardes.find((x) => !x.passed && !x.automatic) : undefined;
@@ -2736,7 +2764,18 @@ async function jouerTourDesPnjSansSelles(
         if (restantesCoup.length > 0 && (await frapper(pnj, pj, restantesCoup, "", enAttente.abri ?? 0))) break;
         continue;
       }
-      const touche = enAttente.surLesDegats ? true : params.reprise!.touche;
+      let touche = enAttente.surLesDegats ? true : params.reprise!.touche;
+      // V4-195 (Image miroir) : la touche confirmée après la réaction (Bouclier passé) peut encore frapper un double.
+      // Sur les dégâts, les doubles ont déjà été lancés avant la pause ; un projectile qui touche d'office ne les trompe pas.
+      let parUnDouble = false;
+      if (touche && !enAttente.surLesDegats && !enAttente.parBouclier) {
+        const doubles = await doublesDuPj(pnj);
+        if (doubles?.detourne) {
+          faits.push(`${enAttente.phrase} — touché. ${doubles.phrase}`);
+          touche = false;
+          parUnDouble = true;
+        } else if (doubles) faits.push(doubles.phrase);
+      }
       if (enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` : le sort touche d'office. Dégâts : ${enAttente.degats}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " : Bouclier arrête les projectiles, aucun dégât."}`);
       // V4-150 : la fenêtre portait sur les dégâts (Mots cinglants, Esquive instinctive) : ils arrivent modifiés.
       let degatsRepris = enAttente.surLesDegats ? Math.max(0, params.reprise!.degats ?? enAttente.degats) : enAttente.degats;
@@ -2754,7 +2793,7 @@ async function jouerTourDesPnjSansSelles(
         if (fenetre?.kind === "continue") degatsRepris = fenetre.degats;
       }
       if (enAttente.surLesDegats) faits.push(`${enAttente.phrase}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}${degatsRepris !== enAttente.degats ? ` (${enAttente.degats} avant la réaction)` : ""}.`);
-      else if (!enAttente.parBouclier) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
+      else if (!enAttente.parBouclier && !parUnDouble) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
       // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
       const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
       if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);

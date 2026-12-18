@@ -2,12 +2,13 @@
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
-**Déjà fait dans la PR de V4-194** (« Compléter d'abord ») : dé retiré du jet (Imprécation, Rapetissement, Rayon affaiblissant), voir l'invisible (Détection de l'invisibilité), Vitesse doublée (Hâte), une seule attaque (Lenteur), Modification d'apparence, Thaumaturgie ; puis dégâts réduits d'un dé (Résistance) et Souffle du dragon pour le lanceur.
+**Déjà fait dans la PR de V4-194** (« Compléter d'abord ») : dé retiré du jet (Imprécation, Rapetissement, Rayon affaiblissant), voir l'invisible (Détection de l'invisibilité), Vitesse doublée (Hâte), une seule attaque (Lenteur), Modification d'apparence, Thaumaturgie ; puis dégâts réduits d'un dé (Résistance) et Souffle du dragon pour le lanceur ; puis Crosse des druides ; puis Stabilisation (effet `stabilize`) et Image miroir (répliques contre les attaques des PNJ en solo).
 
 **Objectif.** Suite de V4-194, qui a écrit en données tout ce que les briques existantes savaient dire. Ce qui reste des sorts des niveaux 0 à 3 demande du moteur : finir ces listes, sorts non écrits et sorts partiels.
 
 **À faire.**
-- **Sorts non écrits** : Coup au but (attaque d'arme lancée par le sort), Stabilisation (effet « stabiliser »), Image miroir (doubles qui détournent les attaques), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés). Crosse des druides : choix des dégâts de force et fin du sort quand l'arme est lâchée, à la main.
+- **Sorts non écrits** : Coup au but (attaque d'arme lancée par le sort), Clignotement (jet de fin de tour, plan Éthéré), Glyphe de garde (sort ou explosion stockés). Crosse des druides : choix des dégâts de force et fin du sort quand l'arme est lâchée, à la main.
+- **Image miroir** : les répliques à la table, et contre un sort d'attaque d'un PNJ (le d6 se lance à la main). **Stabilisation** : hors combat (les PV d'un compagnon ne sont lus que sur sa ligne de combat) ; un joueur à la table qui stabilise un autre PJ laisse le MJ écrire ses jets contre la mort.
 - **Résistance** : la limite d'une fois par tour à la table.
 - **Souffle du dragon** donné à une autre créature que le lanceur (l'exhalaison n'est offerte qu'à qui connaît le sort).
 - **Modification d'apparence** : les armes naturelles (1d6 à mains nues par la caractéristique d'incantation).

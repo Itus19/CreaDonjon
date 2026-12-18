@@ -950,6 +950,7 @@
         "siSousSeuil": "si elle a {max} PV ou moins",
         "siAuDessus": "sinon",
         "mort": "La cible meurt",
+        "stabiliser": "La cible devient stable",
         "soinsTotal": "Rend tous ses points de vie",
         "visibles": "visibles",
         "effetsSurCible": "Effets, sur chaque cible, dans l'ordre",

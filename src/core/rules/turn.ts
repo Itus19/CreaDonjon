@@ -370,6 +370,32 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         break;
       }
 
+      case "stabilize": {
+        // V4-195 (Stabilisation) : à 0 PV, ni mort ni déjà Stable, la créature devient Stable. Sans jets contre la mort
+        // (une créature sans fiche, morte à 0 PV), rien à stabiliser : le moteur le dit au lieu de l'inventer.
+        const actor = next.actors[effect.who];
+        if (!actor) {
+          missing(effect, effect.who);
+          break;
+        }
+        const raison = !actor.deathSaves
+          ? "Sans jets contre la mort, rien à stabiliser."
+          : actor.hp.current > 0
+            ? "La cible a encore des points de vie."
+            : actor.deathSaves.fail >= 3
+              ? "La cible est morte."
+              : actor.deathSaves.success >= 3
+                ? "La cible est déjà stable."
+                : null;
+        if (raison || !actor.deathSaves) {
+          changes.push({ kind: "ignored", action: effect.action, who: effect.who, reason: raison ?? "" });
+          break;
+        }
+        // Persisté avec les jets contre la mort (`applyResolvedEffects`) ; la phrase est celle du sort, avec le nom de la cible.
+        next = withActor(next, effect.who, { ...actor, deathSaves: { ...actor.deathSaves, success: 3 } });
+        break;
+      }
+
       case "temp_hp": {
         // ADR 0095 : les PV temporaires ne s'additionnent pas — on garde le plus grand des deux.
         const actor = next.actors[effect.who];

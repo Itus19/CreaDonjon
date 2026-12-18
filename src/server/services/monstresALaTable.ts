@@ -609,7 +609,7 @@ async function jouer(
   // V4-151 : un mot de pouvoir garde ses dégâts tels que résolus (la mort sur le coup sans type, 12d12 psychiques).
   const typeDesDegats = lance.motDePouvoir ? lance.motDePouvoir.degats.find((d) => d.damage_type)?.damage_type : mecanique.typeDegats;
   const effets: ResolvedEffect[] = lance.motDePouvoir
-    ? lance.motDePouvoir.degats.map((d) => ({ ...d, who: `participant:${d.who}` }))
+    ? [...lance.motDePouvoir.degats, ...(lance.motDePouvoir.stables ?? [])].map((d) => ({ ...d, who: `participant:${d.who}` }))
     : [...lance.degats].map(([id, montant]) => ({
         action: "deal_damage" as const,
         who: `participant:${id}`,

@@ -586,6 +586,12 @@ export const zDurableEffect = z.object({
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
    */
   conduct: zConductBrick.optional(),
+  /**
+   * V4-195 (Image miroir) : des doubles illusoires. Chaque attaque qui touche le porteur lance un d6 par double
+   * restant ; un 3 ou plus, et c'est un double qui est touché, et détruit. Le dernier détruit, l'effet tombe.
+   * Un assaillant Aveuglé, ou doté de vision aveugle ou de vision véritable, n'est pas trompé (`imageMiroir.ts`).
+   */
+  duplicates: z.number().int().min(1).max(5).optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

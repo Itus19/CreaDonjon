@@ -976,12 +976,16 @@ export async function castSoloSpell(
     for (const c of visees) {
       const seuil = resolus.find((e): e is Extract<ResolvedEffect, { action: "hp_threshold" }> => e.action === "hp_threshold" && e.who === c.id);
       if (seuil && seuil.under === null) facts.push(`${c.label} : points de vie inconnus du moteur, le mot n'est pas tranché.`);
+      // V4-195 : une branche vide (Stabilisation sur une cible qui a encore des PV) : le sort est sans effet, et le moteur le dit.
+      else if (seuil && !resolus.some((e) => e !== seuil && "who" in e && e.who === c.id) && !(cast.jeu?.applied ?? []).some((a) => a.bearer === c.id)) facts.push(`${c.label} : sans effet (${seuil.hp} PV).`);
       for (const e of resolus) {
         if (!("who" in e) || e.who !== c.id) continue;
         if (e.action === "deal_damage" && e.lethal) facts.push(`${c.label} meurt.`);
         else if (e.action === "deal_damage") facts.push(`${c.label} subit ${e.amount} dégâts ${e.damage_type ? (DAMAGE_TYPE_FR[e.damage_type] ?? e.damage_type) : ""}.`.replace(" .", "."));
         else if (e.action === "heal") facts.push(`${c.label} regagne ${e.amount} points de vie (tous).`);
-        if (e.action === "deal_damage" || e.action === "heal") effects.push(e);
+        // V4-195 (Stabilisation) : la cible à 0 PV devient Stable ; ses jets contre la mort s'écrivent à l'application.
+        else if (e.action === "stabilize") facts.push(`${c.label} devient stable.`);
+        if (e.action === "deal_damage" || e.action === "heal" || e.action === "stabilize") effects.push(e);
       }
     }
     // V4-151 : les états levés ; À terre ne l'est qu'en dépensant la Réaction de la cible, si elle l'a encore.

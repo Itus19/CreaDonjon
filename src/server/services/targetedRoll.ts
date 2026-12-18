@@ -347,6 +347,8 @@ export async function applyResolvedEffects(
 
   const actors: Record<string, TurnActor> = {};
   const names: Record<string, string> = {};
+  // V4-195 (Stabilisation) : une ligne à fiche qu'un sort stabilise porte ses jets contre la mort, même hors PJ (un compagnon).
+  const stabilisees = new Set(params.effects.flatMap((e) => (e.action === "stabilize" ? [e.who] : [])));
   if (params.actor) {
     actors[params.actor.entityId] = await loadActor(supabase, {
       campaignId: params.campaignId,
@@ -360,12 +362,13 @@ export async function applyResolvedEffects(
   for (const p of participants) {
     const key = `participant:${p.id}`;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
+    const porteSesJets = isPc || (p.entity_id !== null && stabilisees.has(key));
     actors[key] = {
       hp: { current: p.hp_current ?? 0, max: p.hp_max ?? p.hp_current ?? 0, temp: p.temp_hp },
       conditions: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
       resources: {},
       budget: { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 },
-      ...(isPc && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
+      ...(porteSesJets && p.entity_id ? { deathSaves: { ...(await getEntityRuntimeState(supabase, p.entity_id, params.campaignId)).death_saves } } : {}),
       // V4-115 (F5) : une créature garde le type des dégâts subis jusqu'au début de son tour (Régénération du troll).
       ...(!isPc ? { memoireDesDegats: true } : {}),
     };
@@ -2637,7 +2640,13 @@ export async function resolveTargetedRoll(
             amount = (amount ?? 0) + e.amount;
             effects.push(e);
           } else if (e.action === "remove_condition") leves.push(e);
+          // V4-195 (Stabilisation) : la ligne à 0 PV devient Stable ; ses jets contre la mort s'écrivent à l'application.
+          else if (e.action === "stabilize") {
+            fait(`${l.label} devient stable.`);
+            effects.push(e);
+          }
         }
+        if (seuil?.action === "hp_threshold" && seuil.under === false && !resolus.some((e) => e !== seuil && "who" in e && e.who === cle) && !(cast.jeu?.applied ?? []).some((a) => a.bearer === cle)) fait(`${l.label} : sans effet (${seuil.hp} PV).`);
         // Étourdi (sauvegarde de Constitution à la fin de chacun de ses tours), Vitesse 0 : tenus par un effet qui dure.
         for (const a of (cast.jeu?.applied ?? []).filter((x) => x.bearer === cle)) {
           for (const key of a.conditions) effects.push({ action: "apply_condition", who: cle, key });

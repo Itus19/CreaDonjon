@@ -948,6 +948,7 @@
         "siSousSeuil": "if it has {max} HP or fewer",
         "siAuDessus": "otherwise",
         "mort": "The target dies",
+        "stabiliser": "The target becomes stable",
         "soinsTotal": "Restores all its Hit Points",
         "siReussite": "if the target succeeds",
         "visibles": "visible",

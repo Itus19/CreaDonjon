@@ -46,10 +46,15 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Crosse des druides** : le gourdin ou le bâton tenu se bat avec la caractéristique d'incantation (propriété `ability:<car>`, prise si elle vaut mieux que la Force) et son dé devient d8, d10 au niveau 5, d12 au niveau 11, 2d6 au niveau 17 (cibles `spell_weapon.die` et `spell_weapon.count`). Le choix des dégâts de force et la fin du sort quand l'arme est lâchée se font à la main.
 - Coup au but reste au V4-195 : le sort est lui-même l'attaque, il faut le jouer comme une attaque d'arme lancée par le sort, pas comme un bonus posé d'avance.
 
+## Compléter d'abord, 4e passe (18 décembre)
+
+- **Stabilisation** : nouvel effet `stabilize` (une créature à 0 PV, pas morte, devient Stable : trois réussites aux jets contre la mort), au bout d'un seuil de PV à 0 (`hp_threshold`). Joué en solo, à la table (sort d'effet) et par le MJ pour un monstre ; une ligne à fiche non PJ (un compagnon) porte alors ses jets contre la mort. Une cible debout : « sans effet ». Un PNJ ne le prend jamais pour une attaque (il ne vaut rien contre un ennemi).
+- **Image miroir** : brique d'effet qui dure `duplicates` (trois répliques, gardées sur la ligne de l'effet). En solo, chaque attaque d'un PNJ qui touche le personnage lance un d6 par réplique ; un 3 ou plus, une réplique prend le coup et se dissipe, la dernière met fin au sort. Aussi après une réaction (Bouclier passé). Un assaillant Aveuglé, à vision aveugle ou véritable n'est pas trompé (`imageMiroir.ts`).
+
 ## Limites
 
 Reprises par **V4-195** :
-- Sorts non écrits faute de brique : Coup au but, Stabilisation (pas d'effet « stabiliser »), Image miroir, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Sorts non écrits faute de brique : Coup au but, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
 - Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

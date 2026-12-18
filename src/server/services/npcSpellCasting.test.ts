@@ -194,6 +194,16 @@ describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
     ]);
   });
 
+  it("V4-195 — Stabilisation ne vaut rien comme attaque ; lancée par le MJ, la cible à 0 PV devient stable", () => {
+    const stab = { ...mot("spare-the-dying", "Stabilisation", 0), impose: false };
+    const pretre: IncantationPnj = { caracteristique: "wis", dd: 13, bonusAttaque: null, sorts: [{ key: "spare-the-dying", nom: "Spare the Dying", usages: null, niveauLance: null }] };
+    // Sans dégâts ni état imposé, il ne vaut rien comme attaque : `sortDuTour` ne le choisit jamais contre un ennemi.
+    expect(sortsJouables(pretre, new Map([["spare-the-dying", stab]]), {})).toEqual([{ key: "spare-the-dying", usages: null, utilises: 0, moyenne: 0, impose: false }]);
+    const lance = resoudreSortDePnj({ lanceur: "Le prêtre", cibles: [ysolde(0)], incantation: pretre, mecanique: stab, niveauLance: null, nomVu: "Stabilisation", modIncantation: 3 });
+    expect(lance.faits[0]).toContain("Ysolde devient stable");
+    expect(lance.motDePouvoir?.stables).toEqual([{ action: "stabilize", who: "pj" }]);
+  });
+
   it("Mortel sur une cible à 100 PV ou moins : morte sur le coup, des dégâts qui passent son maximum", () => {
     const lance = resoudreSortDePnj({ lanceur: "La liche", cibles: [ysolde(40)], incantation: liche, mecanique: mortel, niveauLance: null, nomVu: "Mot de pouvoir mortel", modIncantation: 5 });
     expect(lance.faits[0]).toContain("Ysolde meurt");

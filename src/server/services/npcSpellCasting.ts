@@ -262,7 +262,7 @@ export interface SortLance {
    * V4-151 — un mot de pouvoir : les dégâts résolus de chaque cible (`lethal` : morte sur le coup, sans type), et
    * les effets qui durent qu'il pose (Étourdi avec sa sauvegarde répétée, Vitesse 0), porteur = l'identifiant de la cible.
    */
-  motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[] };
+  motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[]; /** V4-195 : les cibles stabilisées (Stabilisation lancée par le MJ). */ stables?: Extract<ResolvedEffect, { action: "stabilize" }>[] };
   /**
    * V4-114 (C18) — les effets qui portent une conduite imposée (l'ordre d'Injonction, la table de Confusion), posés
    * sur ceux qui ont raté, porteur = l'identifiant de la cible ; le tour des PNJ les range sur leur ligne.
@@ -372,6 +372,7 @@ export function resoudreSortDePnj(p: {
       const pose = (joue?.ok ? joue.applied : []).filter((a) => a.bearer === c.id);
       if (!seuil || seuil.under === null) return `${c.label} : points de vie inconnus, le mot n'est pas tranché`;
       if (coup?.lethal) return `${c.label} meurt`;
+      if (resolus.some((e) => e.action === "stabilize" && e.who === c.id)) return `${c.label} devient stable`;
       if (coup) return `${c.label} subit ${coup.amount}${coup.damage_type ? ` dégâts ${DAMAGE_TYPE_LABELS_FR[coup.damage_type] ?? coup.damage_type}` : " dégâts"}`;
       if (pose.some((a) => a.conditions.includes("stunned"))) return `${c.label} est étourdi·e (sauvegarde de Constitution DD ${pose.find((a) => a.repeatSave)?.repeatSave?.dc ?? "?"} à la fin de chacun de ses tours)`;
       if (pose.some((a) => a.modifiers.length > 0)) return `${c.label} : Vitesse 0 jusqu'au début du prochain tour de ${p.lanceur}`;
@@ -384,7 +385,11 @@ export function resoudreSortDePnj(p: {
       niveau,
       // Les états posés (Étourdi) suivent le chemin des sorts qui imposent : `ratees` les nomme.
       ratees: tenus.filter((a) => a.conditions.length > 0).map((a) => a.bearer),
-      motDePouvoir: { degats: resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage"), tenus },
+      motDePouvoir: {
+        degats: resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage"),
+        tenus,
+        ...(resolus.some((e) => e.action === "stabilize") ? { stables: resolus.filter((e): e is Extract<ResolvedEffect, { action: "stabilize" }> => e.action === "stabilize") } : {}),
+      },
     };
   }
   if (m.genre === "attack") {

@@ -19378,5 +19378,17 @@
         }
       ]
     }
+  },
+  "mirror-image": {
+    "_regle": "V4-195 — Image miroir : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Chaque fois qu’une créature vous touche avec une attaque",
+          "missing": "Les répliques détournent les attaques des PNJ en solo ; à la table, et contre un sort d'attaque d'un PNJ, le d6 par réplique se lance à la main (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

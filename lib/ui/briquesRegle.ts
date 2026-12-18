@@ -1027,6 +1027,7 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
       return { ...base, who: e.who, type: "grant_budget", kind: e.kind, montant: formatFormulaNode(e.amount) };
     case "hp_threshold":
     case "kill":
+    case "stabilize":
       // V4-151 : le seuil de points de vie et la mort ne se saisissent pas encore dans le formulaire (V4-63) ; conservés tels quels.
       return { ...base, who: e.who, type: "opaque", effet: e };
     case "move":
