@@ -21,6 +21,10 @@ export interface WeatherContext {
   roomBlocks: RoomsBlockData[];
   /** Le lieu a une carte des prix : un bâtiment, même sans pièces décrites. */
   buildingHint: boolean;
+  /** V4-92 : l'altitude du lieu (bloc `settlement`, ou la ville la plus proche sur la route), pour la haute altitude. */
+  elevationM?: number | null;
+  /** V4-92 : le biome du lieu, pour la tempête de sable. */
+  biome?: string | null;
 }
 
 export interface SceneWeather {

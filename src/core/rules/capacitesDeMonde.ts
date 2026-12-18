@@ -34,6 +34,8 @@ export const WORLD_CAPABILITIES = [
   "sustenance.none",
   /** V4-195 (Détection de l'invisibilité) : voir les créatures et objets Invisibles, à cette portée (mètres). */
   "sight.invisible",
+  /** V4-92 : natif de la haute altitude (montagnard d'origine, règle maison) : ni marche ralentie, ni limite d'acclimatation. */
+  "altitude.native",
 ] as const;
 
 export type WorldCapability = (typeof WORLD_CAPABILITIES)[number];
@@ -53,6 +55,7 @@ export const LECTEUR_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "fall.reduce": "survival.ts (consequencesDuMilieu)",
   "sustenance.none": "survival.ts (finirLesJournees)",
   "sight.invisible": "perception.ts (canSee)",
+  "altitude.native": "milieu.ts (estAcclimate, dangersDuLieu)",
 };
 
 /** La capacité en mots, pour les faits du tour (le récit la raconte, l'écran l'affiche). */
@@ -67,6 +70,7 @@ export const PHRASE_DE_CAPACITE: Readonly<Record<WorldCapability, string>> = {
   "fall.reduce": "amortit ses chutes (Chute ralentie)",
   "sustenance.none": "se passe de manger et de boire sans s'épuiser",
   "sight.invisible": "voit l'invisible",
+  "altitude.native": "vit en haute altitude depuis toujours",
 };
 
 export function estCapaciteDeMonde(cible: string): cible is WorldCapability {

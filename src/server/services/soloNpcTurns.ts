@@ -1,4 +1,5 @@
 import "server-only";
+import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { rendreLesMunitionsTirees } from "@/src/server/services/tirDuPj";
 import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiattaque, poserDefenseMultiattaque } from "@/src/core/rules/rodeur";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
@@ -1668,6 +1669,8 @@ async function jouerTourDesPnjSansSelles(
           : null;
       // V4-193 : ce que ses effets qui durent donnent à son attaque (Bénédiction : +1d4, lancé avec le jet).
       const effetsDuPnj = (await effetsDeLaLigne(pnj))?.attaque;
+      // V4-92 : par vent fort, une attaque à distance avec une arme a le désavantage (la scène dit le vent du personnage).
+      const dansLeVent = attaque.ranged && !attaque.melee && ventFortSurLaScene(scene, pj.entity_id);
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
         ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
@@ -1677,6 +1680,7 @@ async function jouerTourDesPnjSansSelles(
         ...(attaque.attackDice ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
         ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
         ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
+        ...(dansLeVent ? [`${RAISON_DU_VENT_FORT} : désavantage`] : []),
       ];
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
@@ -1705,7 +1709,7 @@ async function jouerTourDesPnjSansSelles(
       const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
       const attaqueJouee =
         bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
-      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : [])]);
+      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : []), ...(dansLeVent ? (["disadvantage"] as const) : [])]);
       const optionsDuJet = {
         attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,

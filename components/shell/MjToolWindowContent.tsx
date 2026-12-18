@@ -23,6 +23,7 @@ const SessionJournalMjPanel = dynamic(() => import("./sessionJournal/SessionJour
 const ReglesActivesPanel = dynamic(() => import("@/components/rules/ReglesActivesPanel"));
 const CharacterCreatorWizard = dynamic(() => import("@/components/blocks/CharacterCreatorWizard"));
 const PanneauDesAfflictions = dynamic(() => import("./afflictions/PanneauDesAfflictions"));
+const PanneauDuMilieu = dynamic(() => import("./milieu/PanneauDuMilieu"));
 
 const NO_CAMPAIGN_MESSAGE = "Aucune campagne dans ce monde — créez-en une dans l'onglet Campagnes.";
 
@@ -39,6 +40,7 @@ const NO_CAMPAIGN_MESSAGE = "Aucune campagne dans ce monde — créez-en une dan
 export default function MjToolWindowContent({ worldSlug, data }: { worldSlug: string; data: MjToolWindowData }) {
   const tInitiative = useTranslations("initiative");
   const tAfflictions = useTranslations("afflictions");
+  const tMilieu = useTranslations("milieu");
   const tChat = useTranslations("chat");
   switch (data.tool) {
     case "chat":
@@ -188,6 +190,15 @@ export default function MjToolWindowContent({ worldSlug, data }: { worldSlug: st
           <h1 className="block-title text-base">{tAfflictions("titre")}</h1>
           <p className="text-xs text-ink-muted">{tAfflictions("description")}</p>
           {data.campaignId && data.vue ? <PanneauDesAfflictions campaignId={data.campaignId} vueInitiale={data.vue} /> : <p className="text-sm italic text-ink-muted">{tAfflictions("aucuneCampagne")}</p>}
+        </div>
+      );
+
+    case "milieu":
+      return (
+        <div className="flex flex-col gap-4">
+          <h1 className="block-title text-base">{tMilieu("titre")}</h1>
+          <p className="text-xs text-ink-muted">{tMilieu("description")}</p>
+          {data.campaignId && data.vue ? <PanneauDuMilieu campaignId={data.campaignId} vueInitiale={data.vue} /> : <p className="text-sm italic text-ink-muted">{tMilieu("aucuneCampagne")}</p>}
         </div>
       );
 

@@ -7,6 +7,7 @@ import { cleDEtat } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import type { SceneState } from "@/src/core/rules/scene";
+import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -88,11 +89,14 @@ export async function tirALaPose(
   // Sans portée connue (une arme maison sans portée), le tir part sans verdict de distance.
   const scene = await getSceneState(supabase, p.campaignId);
   const { distanceM, ennemiAuContact } = await distancesDuTir(supabase, { scene, campaignId: p.campaignId, entityId: p.entityId, targetId: p.targetId });
+  // V4-92 : un vent fort là où se tient le personnage donne le désavantage au tir.
+  const ventFort = ventFortSurLaScene(scene, p.entityId);
   if (!arme.range) {
-    return { avantage: ennemiAuContact ? "disadvantage" : "normal", notes: ennemiAuContact ? ["désavantage : un ennemi au contact"] : [], rateDOffice: false, munition, estUnTir: true };
+    const gene = [...(ennemiAuContact ? ["un ennemi au contact"] : []), ...(ventFort ? [RAISON_DU_VENT_FORT] : [])];
+    return { avantage: gene.length > 0 ? "disadvantage" : "normal", notes: gene.length > 0 ? [`désavantage : ${gene.join(", ")}`] : [], rateDOffice: false, munition, estUnTir: true };
   }
   const portee = porteeEnMetres(arme.range);
-  const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact, sousLEau: scene?.sousLEau?.[p.entityId] !== undefined });
+  const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact, sousLEau: scene?.sousLEau?.[p.entityId] !== undefined, ventFort });
   if (verdict.refus) {
     return { refus: "beyond_range", fait: `La cible est à ${Math.round(distanceM ?? 0)} m, au-delà de la portée de ${tenue.label} (${portee.longue ?? portee.normale} m).` };
   }

@@ -1352,7 +1352,8 @@
     "blocNotes": "Bloc-notes",
     "calendrierReel": "Calendrier réel",
     "livreDeSessions": "Livre de sessions",
-    "afflictions": "Afflictions"
+    "afflictions": "Afflictions",
+    "milieu": "Milieu"
   },
   "settings": {
     "theme": {
@@ -5457,5 +5458,50 @@
     "enCombat": "en combat",
     "chargement": "Chargement…",
     "journal": "Ce qui vient d'arriver"
+  },
+  "milieu": {
+    "titre": "Milieu",
+    "description": "Froid, chaleur, eau glacée, altitude, verglas, vent : les dangers de la scène, lus dans la météo ou posés d'un geste. Le moteur lance les sauvegardes et le combat applique ce qui est en jeu.",
+    "aucuneCampagne": "Ce monde n'a pas encore de campagne.",
+    "dangers": "Dangers de la scène",
+    "dangersDe": "Milieu · {lieu}",
+    "meteo": "Météo du lieu : {temperature} °C, {precipitation}, {vent}",
+    "altitude": "{metres} m",
+    "sansLieu": "La scène n'a pas de lieu : seuls les dangers posés comptent.",
+    "legende": "Pointillés : lu dans la météo. Plein : en jeu. Un geste allume ou éteint.",
+    "aucunePersonne": "Aucun personnage dans la campagne.",
+    "toutLaTable": "Toute la table",
+    "sansProtection": "aucune protection",
+    "uneHeurePasse": "Une heure passe",
+    "uneHeurePasseAide": "L'horloge avance d'une heure ; les personnes cochées font les sauvegardes que le milieu demande.",
+    "journal": "Ce qui vient d'arriver",
+    "erreur": "Le milieu n'a pas pu être joué.",
+    "noms": {
+      "froid_extreme": "Froid extrême",
+      "chaleur_extreme": "Chaleur extrême",
+      "eau_glacee": "Eau glacée",
+      "profondeurs": "Profondeurs",
+      "haute_altitude": "Haute altitude",
+      "verglas": "Verglas",
+      "glace_fine": "Glace fine",
+      "vent_fort": "Vent fort",
+      "fortes_precipitations": "Fortes précipitations"
+    },
+    "precipitations": {
+      "none": "temps sec",
+      "drizzle": "bruine",
+      "rain": "pluie",
+      "downpour": "averse",
+      "thunderstorm": "orage",
+      "snow": "neige",
+      "sleet": "neige fondue",
+      "hail": "grêle"
+    },
+    "vents": {
+      "calm": "pas de vent",
+      "breeze": "vent léger",
+      "wind": "vent soutenu",
+      "gale": "vent de tempête"
+    }
   }
 }

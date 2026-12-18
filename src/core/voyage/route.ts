@@ -73,6 +73,11 @@ export interface OptionsDuPas {
   imprevu?: (fin: GameTime, troncon: TronconDeVoyage, kmFaits: number) => EffetImprevu | null;
   /** Plafond d'un tour : une semaine (une traversée en mer se fait d'un trait, au port ou à l'imprévu). */
   maxMinutes?: number;
+  /**
+   * V4-92 — combien compte une minute de marche sur ce tronçon pour la
+   * journée de voyage : 2 en haute altitude (`milieu.ts`), 1 sinon. Absent : 1.
+   */
+  facteurDeMarche?: (troncon: TronconDeVoyage) => number;
 }
 
 /**
@@ -116,12 +121,14 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
     const resteKm = t.km - v.kmFaits;
     const pourFinir = Math.max(1, Math.ceil((resteKm / t.kmh) * 60));
     // Une heure au plus, et jamais au-delà de la 8e heure de marche sans marche forcée.
-    const avantSoir = enMer || options.forcer ? 60 : HEURES_DE_MARCHE * 60 - v.minutesCeJour;
+    // V4-92 : en haute altitude, chaque heure de marche en compte deux pour la journée.
+    const facteur = enMer ? 1 : Math.max(1, options.facteurDeMarche?.(t) ?? 1);
+    const avantSoir = enMer || options.forcer ? 60 : Math.max(1, Math.ceil((HEURES_DE_MARCHE * 60 - v.minutesCeJour) / facteur));
     const pas = Math.min(60, pourFinir, avantSoir, max - minutes);
     time = advanceTime(time, pas);
     minutes += pas;
     const avant = v.minutesCeJour;
-    if (!enMer) v = { ...v, minutesCeJour: v.minutesCeJour + pas, derniereMarche: time };
+    if (!enMer) v = { ...v, minutesCeJour: v.minutesCeJour + Math.round(pas * facteur), derniereMarche: time };
     // Chaque heure de marche entamée au-delà de la 8e, une fois.
     for (let h = Math.floor(avant / 60) + 1; h * 60 <= v.minutesCeJour; h++) {
       const dd = extendedTravelDc(h);

@@ -14,6 +14,7 @@ import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
+import { zEtatDuMilieu, zMilieuPose, type EtatDuMilieu, type MilieuPose } from "./milieu";
 import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
@@ -439,6 +440,14 @@ export interface SceneState {
   /** V4-182 — en l'air, par personnage : la hauteur dite (0 : au ras du sol), d'où il tombe jeté à terre ou neutralisé. */
   enVol?: Record<string, { metres: number }>;
   /**
+   * V4-92 — les dangers du milieu où se tient chaque personnage (`milieu.ts`) :
+   * ceux déjà annoncés, les minutes d'exposition qui n'ont pas fait une heure,
+   * s'il est dans l'eau. Des faits, pas des jauges (règle 16).
+   */
+  milieu?: Record<string, EtatDuMilieu>;
+  /** V4-92 — à la table, les dangers que le MJ pose ou retire (outil « Milieu »), et ceux en jeu. */
+  milieuPose?: MilieuPose;
+  /**
    * V4-116 (G1) — les objets du monde qu'un sort ou un geste a touchés (une
    * porte déverrouillée, un coffre sous Verrou magique), par `cleDObjet`.
    * Facultatif et sans changer `__v`.
@@ -710,6 +719,8 @@ export const zSceneState = z.object({
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   sousLEau: z.record(z.string(), z.object({ minutes: z.number().nonnegative().max(100000), epuisement: z.number().int().min(0).max(6) })).optional(),
   enVol: z.record(z.string(), z.object({ metres: z.number().nonnegative().max(10000) })).optional(),
+  milieu: z.record(z.string(), zEtatDuMilieu).optional(),
+  milieuPose: zMilieuPose.optional(),
   objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),
   illusions: z.array(zIllusion).max(12).optional(),
   sanctuaires: z.record(z.string(), z.object({ locationId: z.string().min(1), nom: z.string().min(1).max(120) })).optional(),
