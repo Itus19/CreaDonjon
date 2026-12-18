@@ -323,6 +323,8 @@ export const targetedRollSchema = z.object({
   pan: z.number().int().min(0).max(200).optional(),
   /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée par la Perception transférée (sa ligne). */
   depuis: z.string().uuid().optional(),
+  /** V4-95 (esquisse A, MJ seulement) : la pastille « Bouclier de X : à 3 m ? » : ce tir va sur ce porteur (sa ligne). */
+  attirePar: z.string().uuid().optional(),
 }).superRefine(desDeLaTableSelonLeJet);
 export type TargetedRollInput = z.infer<typeof targetedRollSchema>;
 
@@ -357,6 +359,8 @@ export const playerTargetedRollSchema = z
     pan: z.number().int().min(0).max(200).optional(),
     /** V4-138 (esquisse 3A) : un sort lancé depuis l'espace de la créature liée (Perception transférée). */
     depuis: z.string().uuid().optional(),
+    /** V4-95 (esquisse A) : la pastille du bouclier maudit de son personnage cochée (sa ligne) ; le service revérifie. */
+    attirePar: z.string().uuid().optional(),
   })
   .strict()
   .superRefine(desDeLaTableSelonLeJet)

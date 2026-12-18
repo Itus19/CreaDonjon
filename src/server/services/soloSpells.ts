@@ -80,6 +80,7 @@ import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
 import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { repousseParDecharge } from "@/src/core/rules/occultiste";
 import { pousser } from "@/src/server/services/soloBottes";
+import { SORT_D_IDENTIFICATION } from "@/src/core/rules/identification";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
@@ -1181,7 +1182,11 @@ export async function castSoloSpell(
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label}${sur}.`);
-    if (premierEffet?.summary.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.summary.described}`);
+    // V4-95 : Identification apprend les propriétés de l'objet touché (le nommé, sinon le premier inconnu du sac), sans sa malédiction.
+    if (spell.key === SORT_D_IDENTIFICATION) {
+      const { identificationParLeSortSolo } = await import("@/src/server/services/identifierUnObjet");
+      facts.push(await identificationParLeSortSolo(supabase, { worldId: params.worldId, entityId: ctx.entityId, callerId: params.callerId, texte: params.text ?? "", ruleNameByKey: ctx.ruleNameByKey }));
+    } else if (premierEffet?.summary.described) facts.push(`Ce que ${spell.label} permet (aucun effet de règle, à raconter selon la phrase du joueur, sans rien y ajouter) : ${premierEffet.summary.described}`);
     detail.described_effect = true;
   } else {
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });

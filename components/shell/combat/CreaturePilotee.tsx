@@ -9,6 +9,7 @@ import { actionsDeMonstre, type ActionAffichee } from "@/lib/ui/initiative";
 import { lireMaCreature } from "@/lib/ui/initiativeApi";
 import { demanderFinDeTour } from "@/lib/ui/finDeTourApi";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
+import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import { actionDeMonstre, CHOIX_FAMILIER_PAR_DEFAUT, choixValide, familierPeutAttaquer, paiementsProposes, typesProposes, type ChoixFamilier, type FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
 
 const BOUTON =
@@ -68,6 +69,11 @@ export default function CreaturePilotee({
   }
 
   function attaquer(a: ActionAffichee) {
+    // V4-95 (esquisse A) : son personnage au bouclier maudit (lu au toucher, gardé 30 s), pour la pastille du tir.
+    void porteursDuBouclierDuCombat(campaignId, combatId).then((porteurs) => ouvrirLAttaque(a, porteurs));
+  }
+
+  function ouvrirLAttaque(a: ActionAffichee, porteurs: readonly PorteurDuBouclierUi[]) {
     openDiceTool(
       preReglageCible({
         titre: `${a.nom} · ${ti("touche")}`,
@@ -81,6 +87,7 @@ export default function CreaturePilotee({
         touche: true,
         participants: [],
         joueur: participants,
+        ...(porteurs.length > 0 ? { boucliers: { porteurs, libelle: (nom: string) => ti("bouclierMaudit", { nom }) } } : {}),
         campaignId,
         combatId,
         textes,

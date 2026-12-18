@@ -4,7 +4,7 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
-import { allieAuContact, jetEnSituation, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -323,6 +323,10 @@ async function etatsPourLAttaque(
     porteur: cles(lignePj),
     cible: cles(ligneCible),
     definitions,
+    // V4-95 : le type de la cible, lu seulement si une règle de sa fiche le vise (l'Armure démoniaque contre un démon).
+    ...(lisLeTypeDeLaCible(params.ctx.sheet.situationalModifiers)
+      ? { typesDeCible: await (await import("@/src/server/services/targetedRoll")).etiquettesDeLaCible(supabase, { target: ligneCible, isPc: false, worldId: params.ctx.worldId, locale: "fr" }) }
+      : {}),
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };

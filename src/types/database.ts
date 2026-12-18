@@ -65,6 +65,27 @@ export type Database = {
         }
         Relationships: []
       }
+      inventory_item_secrets: {
+        Row: {
+          entity_id: string
+          item_id: string
+          secret: Json
+          updated_at: string
+        }
+        Insert: {
+          entity_id: string
+          item_id: string
+          secret: Json
+          updated_at?: string
+        }
+        Update: {
+          entity_id?: string
+          item_id?: string
+          secret?: Json
+          updated_at?: string
+        }
+        Relationships: []
+      }
       ai_provider_choices: {
         Row: {
           model: string
@@ -3570,6 +3591,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      reveal_inventory_item: {
+        Args: { p_block_id: string; p_item_id: string }
+        Returns: Json
+      }
       ruleset_override_digests: {
         Args: { p_ruleset_id: string }
         Returns: { digest: string; entry_key: string; label: string }[]

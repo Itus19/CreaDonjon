@@ -104,6 +104,17 @@ export interface ActiveDurableEffect {
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
   affliction?: EtatDAffliction;
+  /**
+   * V4-95 : une malédiction (`maledictions.ts`) — l'objet maudit qui l'a déclenchée (id de la ligne du sac, PAS
+   * `item` : ôter l'objet ne la lève pas), et la sauvegarde qui la finit après un Repos long.
+   */
+  malediction?: Malediction;
+}
+
+export interface Malediction {
+  cle?: string;
+  objet?: string;
+  apresReposLong?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number };
 }
 
 export interface RepeatSave {
@@ -526,7 +537,9 @@ export function activeEffectsForSheet(effects: readonly ActiveDurableEffect[], b
       key: e.instanceId,
       label: e.label,
       // V4-146 : un modificateur « avec cet objet » d'un effet lié à un objet (Arme sacrée) a pour source l'objet.
-      modifiers: resolveDeclaredModifiers(e.malusDuRetour !== undefined ? [...e.modifiers, ...modificateursDuRetour(e.malusDuRetour)] : e.modifiers, `effect:${e.instanceId}`, e.label, 7).map((m) => (e.item && m.when?.this_item ? { ...m, source: e.item } : m)),
+      modifiers: resolveDeclaredModifiers(e.malusDuRetour !== undefined ? [...e.modifiers, ...modificateursDuRetour(e.malusDuRetour)] : e.modifiers, `effect:${e.instanceId}`, e.label, 7).map((m) => (e.item && m.when?.this_item ? { ...m, source: e.item } : m))
+        // V4-95 : « avec une autre arme que celle-ci » (Hache du berserker) a pour source l'objet maudit.
+        .map((m) => (e.malediction?.objet && m.when?.other_item ? { ...m, source: `item:${e.malediction.objet}` } : m)),
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
     }));
 }
@@ -616,6 +629,14 @@ export const zStoredEffectPayload = z.object({
   affliction: zEtatDAffliction.optional(),
   /** V4-175 : absent des lignes antérieures. */
   malusDuRetour: z.number().int().min(1).max(20).optional(),
+  /** V4-95 : absent des lignes antérieures. */
+  malediction: z
+    .object({
+      cle: z.string().min(1).optional(),
+      objet: z.string().min(1).optional(),
+      apresReposLong: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(1).max(30) }).optional(),
+    })
+    .optional(),
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
 });
 
@@ -666,6 +687,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.affliction ? { affliction: afflictionEnBase(e.affliction) } : {}),
       ...(e.malusDuRetour !== undefined ? { malusDuRetour: e.malusDuRetour } : {}),
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
+      ...(e.malediction ? { malediction: e.malediction } : {}),
     },
   };
 }

@@ -154,3 +154,18 @@ export async function deleteParticipantFeatureEffectsCreatedSince(supabase: Type
   if (error) throw new Error(error.message);
   return (data ?? []).length;
 }
+
+/**
+ * V4-95 — les malédictions d'objet que porte une fiche (`payload.malediction.objet` posé), toutes campagnes : elles
+ * retiennent le lien et, pour l'Armure démoniaque, l'objet lui-même. Une requête, seulement quand on délie ou ôte.
+ */
+export async function listItemCurseEffectsForEntity(supabase: TypedClient, entityId: string): Promise<ActiveEffectRow[]> {
+  const { data, error } = await supabase
+    .from("entity_active_effects")
+    .select(ACTIVE_EFFECT_COLUMNS)
+    .eq("entity_id", entityId)
+    .eq("source_kind", "feature")
+    .not("payload->malediction->objet", "is", null);
+  if (error) throw new Error(error.message);
+  return data;
+}

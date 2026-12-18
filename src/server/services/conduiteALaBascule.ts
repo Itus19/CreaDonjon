@@ -11,7 +11,7 @@ import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { pasDuPjEnCombat } from "@/src/server/services/scenePlan";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
-import { listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { serverRng } from "@/src/server/services/rng";
@@ -42,6 +42,27 @@ export function aSonContact(porteur: CombatParticipantRow, lignes: readonly Comb
       return !ici || !la || distance(ici, la) <= CONTACT_METRES + 0.01;
     })
     .map((l) => l.id);
+}
+
+/** V4-95 (fureur du berserker) : la portée où l'on cherche une proie, et la marque de la conduite (`order`). */
+export const PORTEE_DE_LA_FUREUR_M = 18;
+
+/**
+ * Les créatures les plus proches du porteur, à égalité, dans la portée de la fureur ; sans positions, tous les
+ * autres debout (le MJ tranche le reste). Vide : personne, la fureur retombe.
+ */
+export function lesPlusProches(porteur: CombatParticipantRow, lignes: readonly CombatParticipantRow[]): string[] {
+  const ici = pos(porteur);
+  const debout = lignes.filter((l) => l.id !== porteur.id && (l.hp_current === null || l.hp_current > 0));
+  if (!ici) return debout.map((l) => l.id);
+  const distances = debout.flatMap((l) => {
+    const la = pos(l);
+    return la ? [{ id: l.id, d: distance(ici, la) }] : [];
+  });
+  const dansLaPortee = distances.filter((x) => x.d <= PORTEE_DE_LA_FUREUR_M + 0.01);
+  if (dansLaPortee.length === 0) return [];
+  const min = Math.min(...dansLaPortee.map((x) => x.d));
+  return dansLaPortee.filter((x) => x.d <= min + 0.01).map((x) => x.id);
 }
 
 /** La source d'une conduite (sa ligne), portée par son entité ou par sa ligne. */
@@ -78,13 +99,22 @@ export async function tirerLaConduiteALaBascule(
   const stamp = p.stamp;
   const faits: string[] = [];
   for (const e of effets) {
-    if (!e.conduct?.table || e.tirage?.stamp === stamp) continue;
-    const tirage = tirerALaBascule(e.conduct, stamp, serverRng, { aPortee: aSonContact(p.entrant, p.lignes) });
+    const fureur = e.conduct?.order === "berserk";
+    if (!e.conduct || (!e.conduct.table && !fureur) || e.tirage?.stamp === stamp) continue;
+    const plusProches = fureur ? lesPlusProches(p.entrant, p.lignes) : [];
+    // V4-95 : personne à 18 m au début de son tour, la fureur retombe.
+    if (fureur && plusProches.length === 0) {
+      await deleteFeatureEffect(supabase, e.instanceId);
+      faits.push(`${p.entrant.label} : personne à portée, ${e.label.toLowerCase()} retombe.`);
+      continue;
+    }
+    const tirage = tirerALaBascule(e.conduct, stamp, serverRng, { aPortee: aSonContact(p.entrant, p.lignes), plusProches });
     if (!tirage) continue;
     const row = effectToRow({ ...e, tirage }, e.ruleKey ?? "");
     await updateFeatureEffect(supabase, e.instanceId, { payload: row.payload as unknown as Json });
     const conduite = conduiteTenue({ conduct: e.conduct, tirage }, stamp)!;
-    const cible = conduite.geste.kind === "attack_random" && conduite.geste.targetId ? p.lignes.find((l) => l.id === (conduite.geste as { targetId: string }).targetId) : undefined;
+    const g = conduite.geste;
+    const cible = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? p.lignes.find((l) => l.id === g.targetId) : undefined;
     faits.push(faitDeConduite({ nom: p.entrant.label, sourceNom: sourceDe(e, p.lignes)?.label ?? "sa source", conduite, libelle: e.label, cibleNom: cible?.label ?? null }));
   }
   if (p.journal && faits.length > 0) {
@@ -125,7 +155,7 @@ export async function lireConduiteDuPj(
     if (!conduite) continue;
     const source = sourceDe(e, p.lignes);
     const g = conduite.geste;
-    const cible = g.kind === "attack_random" && g.targetId ? (p.lignes.find((l) => l.id === g.targetId) ?? null) : null;
+    const cible = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? (p.lignes.find((l) => l.id === g.targetId) ?? null) : null;
     return {
       effetId: e.instanceId,
       libelle: e.label,
@@ -149,14 +179,14 @@ const GESTES_QUI_PRENNENT_LE_TOUR = new Set(["approach", "drop", "flee", "grovel
 export function phraseObeir(c: ConduiteDuPj): { phrase: string; jouer: boolean } | null {
   const g = c.conduite.geste;
   // L'attaque se pose dans le champ : la barre la lit (arme, cible), et le dé se lance comme d'habitude.
-  if (g.kind === "attack_random" && c.cible) return { phrase: `J'attaque ${c.cible.label}`, jouer: false };
+  if ((g.kind === "attack_random" || (g.kind === "berserk" && g.auContact)) && c.cible) return { phrase: `J'attaque ${c.cible.label}`, jouer: false };
   return prendLeTour(c) ? { phrase: "J'obéis.", jouer: true } : null;
 }
 
 /** L'ordre prend-il tout le tour (le moteur joue le geste) ? Sinon la phrase se lit comme d'habitude. */
 export function prendLeTour(c: ConduiteDuPj): boolean {
   const g = c.conduite.geste;
-  return GESTES_QUI_PRENNENT_LE_TOUR.has(g.kind) || (g.kind === "attack_random" && !g.targetId);
+  return GESTES_QUI_PRENNENT_LE_TOUR.has(g.kind) || (g.kind === "attack_random" && !g.targetId) || (g.kind === "berserk" && (!g.targetId || !g.auContact));
 }
 
 /**
@@ -189,7 +219,7 @@ export async function gesteImposeDuPj(
   const g = c.geste;
   if (!prendLeTour(p.conduite)) return null;
   const source = p.conduite.source;
-  const fait = faitDeConduite({ nom: p.nom, sourceNom: source?.label ?? "sa source", conduite: c, libelle: p.conduite.libelle });
+  const fait = faitDeConduite({ nom: p.nom, sourceNom: source?.label ?? "sa source", conduite: c, libelle: p.conduite.libelle, cibleNom: p.conduite.cible?.label ?? null });
   const facts = [fait];
   const effects: ResolvedEffect[] = [];
   const ici = pos(p.ligne);
@@ -215,6 +245,14 @@ export async function gesteImposeDuPj(
     return true;
   };
   const posSource = source ? pos(source) : null;
+  if (g.kind === "berserk") {
+    // V4-95 : la fureur loin de sa proie : tout son mouvement vers elle, puis son tour s'arrête.
+    const proie = p.conduite.cible;
+    const posProie = proie ? pos(proie) : null;
+    const surLePlan = ici && posProie ? await deplacer(posProie) : false;
+    if (!surLePlan && proie?.entity_id) return { facts, effects, zonesForcees: { [proie.entity_id]: "engaged" } };
+    return { facts, effects };
+  }
   if (g.kind === "drop") {
     const tenus = p.tenus ?? [];
     facts.push(tenus.length > 0 ? `${p.nom} lâche ${tenus.map((t) => t.nom).join(", ")}, qui ${tenus.length > 1 ? "tombent" : "tombe"} à ses pieds.` : `${p.nom} n'a rien en main à lâcher.`);
@@ -261,7 +299,7 @@ export function attaqueInterditeParLaConduite(conduite: ConduiteDuPj, cible: Com
   if ((g.kind === "no_attack" || g.kind === "serve") && conduite.source && cible.is_ally === conduite.source.is_ally) {
     return `${conduite.libelle} : tu n'attaques ni ${conduite.source.label} ni ses alliés.`;
   }
-  if (g.kind === "attack_random" && conduite.cible && cible.id !== conduite.cible.id) {
+  if ((g.kind === "attack_random" || g.kind === "berserk") && conduite.cible && cible.id !== conduite.cible.id) {
     return `${conduite.libelle} : ce tour, tu ne peux frapper que ${conduite.cible.label}.`;
   }
   return null;

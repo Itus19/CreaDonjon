@@ -122,6 +122,8 @@ export const zEquipmentCondition = z
     wielding: z.union([z.string().min(1).max(40), z.array(z.string().min(1).max(40)).min(1).max(10)]).optional(),
     /** V4-59 (ADR 0157) : seulement les jets faits avec l'objet qui porte le modificateur (Arme +1). */
     this_item: z.literal(true).optional(),
+    /** V4-95 (Hache du berserker) : seulement les jets faits avec un AUTRE objet que celui qui porte le modificateur. */
+    other_item: z.literal(true).optional(),
   })
   .strict();
 export type EquipmentCondition = z.infer<typeof zEquipmentCondition>;
@@ -182,6 +184,11 @@ export type ModifierCondition =
    */
   | { op: "save_vs_creature_type"; types: string[] }
   /**
+   * V4-95 (Armure démoniaque) — la cible de l'attaque est de l'un de ces types ou sous-types (clés du SRD :
+   * `fiend`, `demon`). Le serveur lit le bloc de stats de la cible ; inconnu, la condition est fausse.
+   */
+  | { op: "target_creature_type"; types: string[] }
+  /**
    * V4-107 (B5) — la cible porte l'effet qui dure `key` (son `id` dans la fiche)
    * que le porteur lui a posé : la Marque du chasseur, le Maléfice. Plus précis
    * que la situation `target_marked_by_self`, qui vaut pour n'importe quelle marque.
@@ -203,6 +210,7 @@ export const zModifierCondition: z.ZodType<ModifierCondition> = z.lazy(() =>
     z.object({ op: z.literal("situation"), key: z.enum(SITUATIONS) }),
     z.object({ op: z.literal("save_vs_condition"), key: z.string().min(1).max(40) }),
     z.object({ op: z.literal("save_vs_creature_type"), types: z.array(z.string().min(1).max(40)).min(1).max(14) }),
+    z.object({ op: z.literal("target_creature_type"), types: z.array(z.string().min(1).max(40)).min(1).max(14) }),
     z.object({ op: z.literal("target_bears_effect"), key: z.string().min(1).max(60) }),
     z.object({ op: z.literal("has_feature"), key: z.string().min(1).max(120) }),
   ]),

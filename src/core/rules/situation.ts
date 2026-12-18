@@ -32,6 +32,8 @@ export interface FaitsDuJet {
   definitions?: DefinitionsDEtats;
   /** V4-149 : le type de la créature qui impose la sauvegarde (clés du SRD) ; absent : inconnu. */
   typesDeSource?: readonly string[];
+  /** V4-95 : le type et les sous-types de la cible de l'attaque (`etiquettesDeCreature`) ; absent : inconnus. */
+  typesDeCible?: readonly string[];
 }
 
 /** La condition d'un modificateur est-elle vraie pour ce jet ? Les états se comparent par leur clé (« Empoisonné » = `poisoned`). */
@@ -54,6 +56,8 @@ export function conditionVaut(c: ModifierCondition, f: FaitsDuJet): boolean {
       return (f.etatsEnJeu ?? []).some((e) => cleDansLesDefinitions(e, f.definitions ?? SRD_CONDITION_EFFECTS) === cleDansLesDefinitions(c.key, f.definitions ?? SRD_CONDITION_EFFECTS));
     case "save_vs_creature_type":
       return (f.typesDeSource ?? []).some((t) => c.types.includes(t.toLowerCase()));
+    case "target_creature_type":
+      return (f.typesDeCible ?? []).some((t) => c.types.includes(t.toLowerCase()));
     case "target_bears_effect":
       return (f.marques ?? []).includes(c.key);
     case "has_feature":
@@ -102,6 +106,12 @@ export function marquesDe(effets: readonly { effectId: string; source: string }[
 export function lisLesMarques(mods: readonly { if?: ModifierCondition }[]): boolean {
   const lit = (c: ModifierCondition): boolean =>
     c.op === "target_bears_effect" || (c.op === "situation" && c.key === "target_marked_by_self") || ((c.op === "and" || c.op === "or" || c.op === "not") && c.args.some(lit));
+  return mods.some((m) => m.if !== undefined && lit(m.if));
+}
+
+/** V4-95 : une liste de modificateurs demande-t-elle le type de la cible ? Le serveur ne lit son bloc de stats que dans ce cas. */
+export function lisLeTypeDeLaCible(mods: readonly { if?: ModifierCondition }[]): boolean {
+  const lit = (c: ModifierCondition): boolean => c.op === "target_creature_type" || ((c.op === "and" || c.op === "or" || c.op === "not") && c.args.some(lit));
   return mods.some((m) => m.if !== undefined && lit(m.if));
 }
 

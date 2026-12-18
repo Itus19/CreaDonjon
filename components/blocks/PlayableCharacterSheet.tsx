@@ -285,6 +285,7 @@ export default function PlayableCharacterSheet({
 
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
+  const tIdentification = useTranslations("identification");
   const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
   const pastillesDuRodeur = usePastillesDuRodeur(character.classes, character.choices);
@@ -946,6 +947,7 @@ export default function PlayableCharacterSheet({
                 currencySystem={currencySystem}
                 harmonisables={new Set(equippedItems.filter((e) => e.requiresAttunement).map((e) => e.key))}
                 objetsMagiques={objetsMagiques}
+                mjDe={isWorldAdmin && !apercu ? (character.given_name?.trim() || tIdentification("cePersonnage")) : undefined}
               />
             )}
 
