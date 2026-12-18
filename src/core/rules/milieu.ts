@@ -418,3 +418,20 @@ export function basculerLeDanger(pose: Pick<MilieuPose, "ajoutes" | "retires"> |
   if (!actif && lus.includes(danger)) retires.push(danger);
   return { ajoutes, retires };
 }
+
+/**
+ * V4-92 — le vent fort souffle-t-il là où se joue l'attaque ? En solo, les
+ * dangers annoncés au personnage (`scene.milieu`) ; à la table, ce que le MJ
+ * a mis en jeu (`scene.milieuPose`). Aucune lecture : la scène est déjà là.
+ */
+export function ventFortSurLaScene(
+  scene: { milieu?: Record<string, Pick<EtatDuMilieu, "actifs">>; milieuPose?: Pick<MilieuPose, "enJeu"> } | null | undefined,
+  entityId: string | null | undefined,
+): boolean {
+  if (!scene) return false;
+  if (scene.milieuPose?.enJeu.includes("vent_fort")) return true;
+  return entityId ? (scene.milieu?.[entityId]?.actifs.includes("vent_fort") ?? false) : false;
+}
+
+/** Ce que le vent fort fait à un jet d'attaque à distance avec une arme (SRD 5.2.1, « Vent fort »). */
+export const RAISON_DU_VENT_FORT = "vent fort";

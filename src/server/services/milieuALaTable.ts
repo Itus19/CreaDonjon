@@ -11,10 +11,13 @@ import {
   dangersDuLieu,
   dangersEnJeu,
   eteintLesFlammes,
+  ventFortSurLaScene,
+  ventFortSurLeVol,
   verglasAuTour,
   zDangerDuMilieu,
   type DangerDuMilieu,
 } from "@/src/core/rules/milieu";
+import { hauteurEnVol } from "@/src/core/rules/enVol";
 import { flammesNuesPortees, lumiereDeLObjet } from "@/src/core/rules/lumieres";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { isCampaignGm } from "@/src/server/repos/campaigns";
@@ -210,3 +213,23 @@ export async function verglasALaBascule(
   await journalCombatEvent(supabase, p.combat, { target: "combat", targetId: p.combat.id, before: null, after: null, note: v.fait, actorUserId: p.actorUserId, actor: "gm" });
 }
 
+
+/**
+ * V4-92 — À la fin de son tour, une créature encore en l'air par vent fort
+ * (mis en jeu par le MJ) ne tient pas : elle tombe. On la met À terre, ce qui
+ * ouvre la fenêtre de chute de V4-182 (le MJ, ou la joueuse, lance les dés).
+ */
+export async function ventALaBascule(
+  supabase: TypedClient,
+  p: { combat: CombatRow; sortant: CombatParticipantRow; actorUserId: string },
+): Promise<void> {
+  const metres = hauteurEnVol(p.sortant.conditions);
+  if (metres === null) return;
+  const etats = Array.isArray(p.sortant.conditions) ? p.sortant.conditions.filter((c): c is string => typeof c === "string") : [];
+  if (etats.includes("prone")) return;
+  if (!ventFortSurLaScene(await getSceneState(supabase, p.combat.campaign_id), null)) return;
+  const v = ventFortSurLeVol({ nom: p.sortant.label, metres });
+  if (!v.tombe) return;
+  await patchCombatParticipant(supabase, { participantId: p.sortant.id, patch: { conditions: [...etats, "prone"] }, actorUserId: p.actorUserId, note: "Vent fort" });
+  if (v.fait) await journalCombatEvent(supabase, p.combat, { target: "combat", targetId: p.combat.id, before: null, after: null, note: v.fait, actorUserId: p.actorUserId, actor: "gm" });
+}

@@ -87,6 +87,8 @@ import { canonicalJson } from "@/src/core/rules/engineChange";
 import { randomUUID } from "node:crypto";
 import { BRISEUR_DE_HORDES, DEFENSE_MULTIATTAQUE, MARQUE_DU_CHASSEUR, poserDefenseMultiattaque, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import { secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, type TacticalMastery } from "@/src/core/rules/weaponMastery";
 import { rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
@@ -1475,9 +1477,17 @@ export async function resolveTargetedRoll(
     for (const s of [traitsEnSituation, ficheEnSituation]) {
       if (s && s.avantage !== "normal") hintsBefore.push(`${s.raisons.join(", ")} : ${s.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     }
+    // V4-92 : le vent fort que le MJ a mis en jeu (outil « Milieu ») donne le désavantage aux attaques à distance avec une arme.
+    const tirAuVent =
+      (action.kind === "weapon" ? !!(armeDuJet && ctx?.weaponByKey[armeDuJet.key]?.isRanged) : action.kind === "monster_action" && /ranged attack|attaque à distance/i.test(monsterAction?.description ?? "")) &&
+      ventFortSurLaScene(await getSceneState(supabase, params.campaignId), null);
+    if (tirAuVent) hintsBefore.push(`${RAISON_DU_VENT_FORT[0]!.toUpperCase()}${RAISON_DU_VENT_FORT.slice(1)} : désavantage à ce jet.`);
     const avantageBrut = combineAdvantage(
-      combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage),
-      traitsEnSituation?.avantage ?? "normal"
+      combineAdvantage(
+        combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage),
+        traitsEnSituation?.avantage ?? "normal"
+      ),
+      tirAuVent ? "disadvantage" : "normal"
     );
     // V4-125 : Insaisissable (roublard 18) — aucun jet d'attaque n'a l'avantage contre ce PJ tant qu'il n'est pas Neutralisé.
     // Sa fiche n'est lue que dans ce cas (avantage contre un PJ).

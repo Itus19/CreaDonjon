@@ -16,10 +16,12 @@ import {
   tempeteDeSable,
   verglasAuTour,
   ventFortSurLeVol,
+  ventFortSurLaScene,
   type LieuDuMilieu,
   type ProtectionsDuMilieu,
 } from "./milieu";
 import { degatsDeChute, souffleSousLEau } from "./survival";
+import { porteeDuTir } from "./armesEtArmures";
 
 const lieu = (l: Partial<LieuDuMilieu>): LieuDuMilieu => ({
   temperatureC: 15,
@@ -262,5 +264,17 @@ describe("ce que le MJ pose à la table", () => {
     const sansVent = basculerLeDanger(pose, "vent_fort", false, [...lus]);
     expect(dangersEnJeu([...lus], sansVent)).toEqual(["froid_extreme", "verglas"]);
     expect(basculerLeDanger(sansVent, "vent_fort", true, [...lus])).toEqual({ ajoutes: ["verglas"], retires: [] });
+  });
+});
+
+describe("le vent fort sur la scène", () => {
+  it("en solo, les dangers annoncés au personnage ; à la table, ce que le MJ a mis en jeu", () => {
+    expect(ventFortSurLaScene({ milieu: { kael: { actifs: ["vent_fort"] } } }, "kael")).toBe(true);
+    expect(ventFortSurLaScene({ milieu: { kael: { actifs: ["vent_fort"] } } }, "brann")).toBe(false);
+    expect(ventFortSurLaScene({ milieuPose: { enJeu: ["vent_fort"] } }, null)).toBe(true);
+    expect(ventFortSurLaScene(null, "kael")).toBe(false);
+  });
+  it("le tir y prend le désavantage", () => {
+    expect(porteeDuTir({ distanceM: 6, portee: { normale: 24, longue: 96 }, ennemiAuContact: false, ventFort: true }).desavantages).toEqual(["vent fort"]);
   });
 });

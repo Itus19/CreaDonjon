@@ -18,7 +18,7 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
-import { verglasALaBascule } from "@/src/server/services/milieuALaTable";
+import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -220,6 +220,15 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       if (campagne) await verglasALaBascule(supabase, { combat, entrant, isPc: pj !== undefined, worldId: campagne.worldId, actorUserId: params.actorUserId });
     } catch (err) {
       console.error("Verglas au début du tour impossible", entrant.id, err);
+    }
+  }
+  // V4-92 : le sortant encore en l'air par vent fort tombe (À terre ouvre la fenêtre de chute).
+  const sortantApres = sortantAvant ? participants.find((l) => l.id === sortantAvant.id) : undefined;
+  if (avant && sortantApres) {
+    try {
+      await ventALaBascule(supabase, { combat: avant, sortant: sortantApres, actorUserId: params.actorUserId });
+    } catch (err) {
+      console.error("Vent fort à la fin du tour impossible", sortantApres.id, err);
     }
   }
   // V4-114 (esquisse table A) : la conduite imposée de l'entrant ; le serveur tire le dé d'une table (Confusion), le range
