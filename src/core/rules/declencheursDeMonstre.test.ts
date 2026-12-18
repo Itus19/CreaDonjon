@@ -328,6 +328,9 @@ describe("V4-184 — ce que la multiattaque utilise en plus", () => {
   it("« and uses Dreadful Glare », pas une alternative", () => {
     expect(actionsUtiliseesParLaMultiattaque("The mummy makes two Rotting Fist attacks and uses Dreadful Glare.", noms)).toEqual(["Dreadful Glare"]);
     expect(actionsUtiliseesParLaMultiattaque("The mummy makes one Rotting Fist or Channel Negative Energy attack, and it uses Dreadful Glare.", noms)).toEqual(["Dreadful Glare"]);
+    // V4-184 : « uses either … or … if available ».
+    expect(actionsUtiliseesParLaMultiattaque("The aboleth makes two Tentacle attacks and uses either Consume Memories or Dominate Mind if available.", ["Tentacle", "Consume Memories", "Dominate Mind (2/Day)"])).toEqual(["Consume Memories", "Dominate Mind (2/Day)"]);
+    expect(npcSaveActionFromText({ name: "Consume Memories", text: "Intelligence Saving Throw: DC 16, one creature within 30 feet that is Charmed or Grappled by the aboleth. Failure: 10 (3d6) Psychic damage." }, { repetee: true, tours: true })?.proies).toEqual({ etats: ["charmed", "grappled"], portee: 9 });
     expect(actionsUtiliseesParLaMultiattaque("The devil makes two Chain attacks.", noms)).toEqual([]);
   });
 });

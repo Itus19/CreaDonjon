@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-17.
+Généré le 2026-12-18.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -11,8 +11,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 145 | 12 | 182 | 339 | 43 % |
-| Objets magiques | 28 | 0 | 275 | 303 | 9 % |
+| Sorts | 153 | 12 | 174 | 339 | 45 % |
+| Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 681 | 256 | 553 | 1490 | 46 % |
+| **Ensemble** | 690 | 256 | 544 | 1490 | 46 % |
 
 ## Lacunes par brique
 
@@ -456,11 +456,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 90
+### Sorts non jouables, niveaux 0 à 3 — 85
 
 - niveau 2 : Métamorphose (`alter-self`), non évaluée
 - niveau 3 : Animation des morts (`animate-dead`), non évaluée
-- niveau 2 : Verrou magique (`arcane-lock`), non évaluée
 - niveau 2 : Aura magique de l’arcaniste (`arcanists-magic-aura`), non évaluée
 - niveau 2 : Augure (`augury`), non évaluée
 - niveau 1 : Imprécation (`bane`), non évaluée
@@ -506,18 +505,15 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Identification (`identify`), non évaluée
 - niveau 1 : Texte illusoire (`illusory-script`), non évaluée
 - niveau 2 : Invisibilité (`invisibility`), non évaluée
-- niveau 2 : Déblocage (`knock`), non évaluée
 - niveau 2 : Lévitation (`levitate`), non évaluée
 - niveau 0 : Lumière (`light`), non évaluée
 - niveau 1 : Armure du mage (`mage-armor`), non évaluée
 - niveau 0 : Main du mage (`mage-hand`), non évaluée
 - niveau 3 : Cercle magique (`magic-circle`), partielle
 - niveau 2 : Bouche magique (`magic-mouth`), non évaluée
-- niveau 3 : Image majeure (`major-image`), non évaluée
 - niveau 3 : Fusion dans la pierre (`meld-into-stone`), non évaluée
 - niveau 0 : Message (`message`), non évaluée
 - niveau 2 : Épine mentale (`mind-spike`), non évaluée
-- niveau 0 : Illusion mineure (`minor-illusion`), non évaluée
 - niveau 2 : Image miroir (`mirror-image`), non évaluée
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), non évaluée
@@ -531,7 +527,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Détection de l’invisibilité (`see-invisibility`), non évaluée
 - niveau 3 : Communication à distance (`sending`), non évaluée
 - niveau 0 : Crosse des druides (`shillelagh`), non évaluée
-- niveau 1 : Image silencieuse (`silent-image`), non évaluée
 - niveau 3 : Tempête de neige (`sleet-storm`), non évaluée
 - niveau 3 : Lenteur (`slow`), non évaluée
 - niveau 0 : Éruption ensorcelée (`sorcerous-burst`), non évaluée
@@ -579,7 +574,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 45 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 50 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -598,20 +593,20 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 45 jouable(s) sur 116
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 2 | 10 | 20 % |
-| 1 | 11 | 20 | 55 % |
-| 2 | 10 | 20 | 50 % |
-| 3 | 5 | 15 | 33 % |
+| 0 | 3 | 10 | 30 % |
+| 1 | 12 | 20 | 60 % |
+| 2 | 11 | 20 | 55 % |
+| 3 | 6 | 15 | 40 % |
 | 4 | 3 | 9 | 33 % |
 | 5 | 6 | 16 | 38 % |
 | 6 | 0 | 7 | 0 % |
-| 7 | 3 | 10 | 30 % |
+| 7 | 4 | 10 | 40 % |
 | 8 | 3 | 5 | 60 % |
 | 9 | 2 | 4 | 50 % |
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 47 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 49 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -636,14 +631,14 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 47 jouable(s) sur 107
 | 3 | 7 | 19 | 37 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
-| 6 | 3 | 10 | 30 % |
-| 7 | 3 | 8 | 38 % |
+| 6 | 4 | 10 | 40 % |
+| 7 | 4 | 8 | 50 % |
 | 8 | 0 | 4 | 0 % |
 | 9 | 3 | 5 | 60 % |
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 59 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 60 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -670,7 +665,7 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 59 jouable(s) sur 111
 | 4 | 7 | 17 | 41 % |
 | 5 | 3 | 14 | 21 % |
 | 6 | 3 | 9 | 33 % |
-| 7 | 2 | 5 | 40 % |
+| 7 | 3 | 5 | 60 % |
 | 8 | 2 | 7 | 29 % |
 | 9 | 2 | 4 | 50 % |
 
@@ -805,7 +800,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 61 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 67 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -825,20 +820,20 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 8 | 16 | 50 % |
-| 1 | 12 | 20 | 60 % |
-| 2 | 7 | 24 | 29 % |
-| 3 | 8 | 20 | 40 % |
+| 0 | 9 | 16 | 56 % |
+| 1 | 13 | 20 | 65 % |
+| 2 | 8 | 24 | 33 % |
+| 3 | 9 | 20 | 45 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
-| 7 | 4 | 8 | 50 % |
+| 7 | 6 | 8 | 75 % |
 | 8 | 4 | 5 | 80 % |
 | 9 | 2 | 5 | 40 % |
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 25 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 28 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -856,20 +851,20 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 25 jouable(s) sur 67
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 3 | 7 | 43 % |
+| 0 | 4 | 7 | 57 % |
 | 1 | 3 | 8 | 38 % |
 | 2 | 4 | 11 | 36 % |
-| 3 | 4 | 11 | 36 % |
+| 3 | 5 | 11 | 45 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
-| 7 | 1 | 4 | 25 % |
+| 7 | 2 | 4 | 50 % |
 | 8 | 3 | 5 | 60 % |
 | 9 | 1 | 5 | 20 % |
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 79 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 86 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -887,13 +882,13 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 79 jouable(s) sur 214
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 8 | 15 | 53 % |
-| 1 | 16 | 30 | 53 % |
-| 2 | 11 | 34 | 32 % |
-| 3 | 10 | 28 | 36 % |
+| 0 | 9 | 15 | 60 % |
+| 1 | 17 | 30 | 57 % |
+| 2 | 13 | 34 | 38 % |
+| 3 | 11 | 28 | 39 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 5 | 19 | 26 % |
-| 7 | 4 | 15 | 27 % |
+| 7 | 6 | 15 | 40 % |
 | 8 | 5 | 12 | 42 % |
 | 9 | 3 | 12 | 25 % |

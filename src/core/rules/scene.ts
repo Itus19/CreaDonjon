@@ -319,6 +319,8 @@ export interface SceneState {
       rounds?: number;
       /** V4-184 : l'état tient par la concentration de la créature (Chant envoûtant). */
       concentration?: true;
+      /** V4-184 : ratée, la Domination de l'esprit de l'aboleth (Charmé, l'ordre « Sers », `effetDeDomination`). */
+      domination?: true;
     };
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
@@ -630,6 +632,7 @@ export const zSceneState = z.object({
           etatsLies: z.array(z.string().min(1).max(40)).max(4).optional(),
           rounds: z.number().int().positive().max(14400).optional(),
           concentration: z.literal(true).optional(),
+          domination: z.literal(true).optional(),
         })
         .optional(),
       opportunite: z.literal(true).optional(),

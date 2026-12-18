@@ -62,6 +62,11 @@ export interface NpcSaveAction {
   rounds?: number;
   /** V4-184 : la seule cible possible est une créature que la créature empoigne (« one creature Grappled by the chuul »). */
   surSaProie?: true;
+  /**
+   * V4-184 : la cible est une créature qu'elle tient par ces états, à cette portée en mètres (« one creature within 30
+   * feet that is Charmed or Grappled by the aboleth » : Dévorer les souvenirs).
+   */
+  proies?: { etats: string[]; portee: number };
   /** V4-184 : l'état tient tant que dure la concentration de la créature (Chant envoûtant de la harpie). */
   concentration?: true;
   /** V4-184 : seulement ses ennemis (« each enemy in a 500-foot Emanation ») : ses alliés dans la zone ne sont pas pris. */
@@ -251,6 +256,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const lie = repetee && failCondition ? new RegExp(`While ${failCondition},? the target has the (\\w+) condition`, "i").exec(echec) : null;
   const uneMinute = repetee && /After 1 minute, it succeeds automatically/i.test(echec);
   const surSaProie = repetee && /^one creature Grappled by the [\w' -]+$/i.test(m[3]!.trim());
+  const proies = /^one creature within (\d+) feet that is (\w+(?: or \w+)*) by the [\w' -]+$/i.exec(m[3]!.trim());
   return {
     name: action.name,
     ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
@@ -263,6 +269,7 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     ...(lie ? { etatsLies: [lie[1]!.toLowerCase()] } : {}),
     ...(uneMinute ? { rounds: 10 } : {}),
     ...(surSaProie ? { surSaProie: true as const } : {}),
+    ...(proies ? { proies: { etats: proies[2]!.toLowerCase().split(/ or /), portee: feetToMeters(Number(proies[1])) } } : {}),
     ...(/^each enemy\b/i.test(m[3]!.trim()) ? { ennemisSeulement: true as const } : {}),
     ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
     ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),

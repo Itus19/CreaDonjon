@@ -527,9 +527,11 @@ export const ROUNDS_DU_NUAGE_D_ENCRE = 10;
 export function actionsUtiliseesParLaMultiattaque(texte: string, noms: readonly string[]): string[] {
   const out: string[] = [];
   for (const m of texte.matchAll(/\band (?:it )?uses ([^.;]+)/gi)) {
-    const suite = m[1]!.trim();
-    const nom = noms.find((n) => suite.toLowerCase().startsWith(abilityName(n).toLowerCase()));
-    if (nom && !out.includes(nom)) out.push(nom);
+    // V4-184 : « uses either Consume Memories or Dominate Mind if available » : chacune des deux.
+    for (const morceau of m[1]!.trim().replace(/^either\s+/i, "").split(/\s+or\s+/i)) {
+      const nom = noms.find((n) => morceau.toLowerCase().startsWith(abilityName(n).toLowerCase()));
+      if (nom && !out.includes(nom)) out.push(nom);
+    }
   }
   return out;
 }

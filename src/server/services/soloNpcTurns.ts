@@ -1287,6 +1287,11 @@ async function jouerTourDesPnjSansSelles(
     pjSousConduite = effetsDuPj.some((e) => e.conduct);
   }
   const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
+  /** V4-184 : qui est Charmé par quel PNJ (« ligne:pnj ») : la proie de Dévorer les souvenirs de l'aboleth. */
+  const charmesPar = new Set([
+    ...effetsDuPj.flatMap((e) => (e.conditions.includes("charmed") && e.source.startsWith("participant:") ? [`${pj.id}:${e.source.slice("participant:".length)}`] : [])),
+    ...effetsDesPnj.flatMap((x) => (x.e.conditions.includes("charmed") && x.e.source.startsWith("participant:") ? [`${x.ligneId}:${x.e.source.slice("participant:".length)}`] : [])),
+  ]);
   /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
   const sommeils = new Map<string, string[]>();
   for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
@@ -2652,6 +2657,16 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : déjà pétrifiée (l'état aggravé), elle ne manque plus rien non plus.
     const manque = (l: CombatParticipantRow) =>
       !cap.failCondition || cap.failDamage !== null || ![cap.failCondition, ...(cap.aggrave?.conditions ?? [])].some((c) => clesDEtats(l).includes(c));
+    // V4-184 : Dévorer les souvenirs (aboleth) : une créature qu'il tient, Charmée par lui ou empoignée, même de son camp.
+    if (cap.proies) {
+      const { etats, portee } = cap.proies;
+      const tenue = (l: CombatParticipantRow) =>
+        (etats.includes("grappled") && prises.some((x) => x.cibleId === l.id && x.sourceId === pnj.id)) || (etats.includes("charmed") && charmesPar.has(`${l.id}:${pnj.id}`));
+      const proie = lignes
+        .filter((l) => l.id !== pnj.id && auCombat(l) && !estObjetDeSort(l) && tenue(l) && (loin(l) ?? 0) <= portee + 0.01)
+        .sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id))[0];
+      return proie ? [proie.id] : [];
+    }
     if (!cap.zone) {
       // V4-184 : les Tentacules du chtuul ne visent que la créature qu'il empoigne.
       const aPortee = (l: CombatParticipantRow) => (cap.surSaProie ? prises.some((x) => x.cibleId === l.id && x.sourceId === pnj.id) : (loin(l) ?? 0) <= 18.01);
@@ -2971,26 +2986,70 @@ async function jouerTourDesPnjSansSelles(
    * le camp de l'aboleth (l'ordre « Sers ») tant qu'il vit, et refait la sauvegarde à chaque dégât subi (un seul effet,
    * `effetDeDomination`). Vrai s'il l'a tentée (son usage est dépensé, réussie ou non).
    */
-  const dominer = async (pnj: CombatParticipantRow, visee: CombatParticipantRow): Promise<boolean> => {
+  const dominer = async (pnj: CombatParticipantRow, visee: CombatParticipantRow): Promise<"pause" | "fait" | null> => {
     const d = pnj.entity_id ? dominations.get(pnj.entity_id) : undefined;
-    if (!d) return false;
+    if (!d) return null;
     const cle = abilityKey(d.nom);
-    if (!usageDisponible(pnj)(cle)) return false;
+    if (!usageDisponible(pnj)(cle)) return null;
     const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
     const prend = (l: CombatParticipantRow) =>
       l.id !== pnj.id && campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l) && !clesDEtats(l).includes("charmed") && !(l.id === pj.id ? pjSousConduite : conduites.has(l.id)) && loin(l) <= d.portee + 0.01;
     const cible = prend(visee) ? visee : lignes.filter(prend).sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id) || loin(a) - loin(b))[0];
-    if (!cible) return false;
+    if (!cible) return null;
     usagesApres.set(pnj.id, depenserUsage(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>), cle));
     const bonus = await sauvegardeDe(cible, d.ability);
     const avantage = cible.id === pj.id && ficheDuPj && avantageDeSauvegardeDeLaFiche(ficheDuPj.sheet, d.ability, etatsActuels(cible)) === "advantage";
     const jet = resoudreJetPnj(bonus, d.dc, serverRng, avantage ? "advantage" : null);
     const nom = abilityName(d.nom);
-    const lu = `sauvegarde de ${ABILITY_LABELS[d.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${d.dc}`;
+    const carac = ABILITY_LABELS[d.ability];
+    const lu = `sauvegarde de ${carac} : ${jet.total} (dé : ${jet.naturel}) contre DD ${d.dc}`;
     if (jet.reussi) {
       faits.push(`${pnj.label} tente de dominer l'esprit de ${cible.label} (${nom} ; ${lu}) : ${cible.label} lui résiste.`);
-      return true;
+      return "fait";
     }
+    // Le personnage qui rate : une réaction de sa fiche peut changer l'issue (Contre-charme, Indomptable) ; le tour attend.
+    if (cible.id === pj.id && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
+      const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        locale: params.locale ?? "fr",
+        pc: ficheDuPj,
+        pnjParticipantId: pnj.id,
+        label: `${nom} : sauvegarde de ${carac} de ${pj.label}, ${jet.total} contre DD ${d.dc}`,
+        natural: jet.naturel,
+        total: jet.total,
+        dc: d.dc,
+        conditions: ["charmed"],
+      });
+      if (fenetre.kind === "window") {
+        pause = {
+          combatId: combat.id,
+          pnjParticipantId: pnj.id,
+          ...(avantLePjSeulement ? { avantLePj: true } : {}),
+          naturel: jet.naturel,
+          total: jet.total,
+          degats: 0,
+          critique: false,
+          ca: 0,
+          phrase: `${pnj.label} tente de dominer l'esprit de ${pj.label} (${nom}) : ${pj.label} rate sa sauvegarde de ${carac} (${jet.total} contre DD ${d.dc})`,
+          types: "",
+          sauvegardeDuPj: { nom, ability: d.ability, dc: d.dc, degatsLances: 0, typeDegats: null, etat: "charmed", moitie: false, domination: true },
+        };
+        faits.push(`${pnj.label} tente de dominer l'esprit de ${pj.label} (${nom}) : ${pj.label} rate sa sauvegarde de ${carac} (${jet.total} contre DD ${d.dc})… ${pj.label} peut réagir.`);
+        return "pause";
+      }
+      if (fenetre.names && fenetre.reussi) {
+        faits.push(`${pnj.label} tente de dominer l'esprit de ${pj.label} (${nom}) : ${pj.label} réussit sa sauvegarde de ${carac} après ${fenetre.names}.`);
+        return "fait";
+      }
+    }
+    await poserLaDomination(pnj, cible, d);
+    faits.push(`${pnj.label} domine l'esprit de ${cible.label} (${nom} ; ${lu}) : Charmé, ${cible.label} se bat pour son camp tant que ${pnj.label} vit, et refait la sauvegarde à chaque blessure.`);
+    return "fait";
+  };
+  /** V4-184 — l'effet de la Domination posé sur qui a raté (un seul : Charmé, l'ordre « Sers », la sauvegarde à chaque dégât). */
+  const poserLaDomination = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, d: ProfilDeDomination) => {
+    const cle = abilityKey(d.nom);
     const parEntite = cible.id === pj.id && pj.entity_id !== null;
     const effet = effetDeDomination(d, { cle, porteur: parEntite ? pj.entity_id! : `participant:${cible.id}`, source: `participant:${pnj.id}`, round: combat.round });
     const row = effectToRow(effet, cle);
@@ -3004,15 +3063,16 @@ async function jouerTourDesPnjSansSelles(
       payload: row.payload as unknown as Json,
     });
     await toucher(cible, 0, ["charmed"]);
+    charmesPar.add(`${cible.id}:${pnj.id}`);
     if (cible.id === pj.id) pjSousConduite = true;
-    else conduites.set(cible.id, { ...effet, instanceId: ecrit.id });
-    faits.push(`${pnj.label} domine l'esprit de ${cible.label} (${nom} ; ${lu}) : Charmé, ${cible.label} se bat pour son camp tant que ${pnj.label} vit, et refait la sauvegarde à chaque blessure.`);
-    return true;
+    else conduites.set(cible.id, { ...effet, instanceId: ecrit?.id ?? effet.instanceId });
   };
   /** V4-184 — après ses attaques, la capacité que sa multiattaque utilise en plus (Regard effroyable de la momie). Rend `true` si le tour s'arrête. */
   const capacitesCiteesApres = async (pnj: CombatParticipantRow, cible: CombatParticipantRow): Promise<boolean> => {
     // V4-184 : « uses either Consume Memories or Dominate Mind if available » : la Domination d'abord, tant qu'elle reste.
-    if ((pv.get(pnj.id) ?? 0) > 0 && (await dominer(pnj, cible))) return false;
+    const domine = (pv.get(pnj.id) ?? 0) > 0 ? await dominer(pnj, cible) : null;
+    if (domine === "pause") return true;
+    if (domine === "fait") return false;
     const caps = pnj.entity_id ? capacitesDeMultiattaque.get(pnj.entity_id) : undefined;
     if (!caps || (pv.get(pnj.id) ?? 0) <= 0) return false;
     for (const cap of caps) {
@@ -4100,6 +4160,16 @@ async function jouerTourDesPnjSansSelles(
       if (enAttente.sauvegardeDuPj) {
         const sv = enAttente.sauvegardeDuPj;
         const reussi = params.reprise!.reussi ?? false;
+        // V4-184 : la Domination de l'esprit, tranchée par sa réaction.
+        const domination = sv.domination && pnj.entity_id ? dominations.get(pnj.entity_id) : undefined;
+        if (domination) {
+          if (reussi) faits.push(`${pj.label} réussit finalement sa sauvegarde de ${ABILITY_LABELS[sv.ability]} contre ${sv.nom} : son esprit reste libre.`);
+          else {
+            await poserLaDomination(pnj, pj, domination);
+            faits.push(`${enAttente.phrase}, même après sa réaction : Charmé, ${pj.label} se bat pour le camp ${deNom(pnj.label)} tant que ${pnj.label} vit.`);
+          }
+          continue;
+        }
         const refaite = issueDeSauvegardeRefaite(
           { name: sv.nom, ability: sv.ability, dc: sv.dc, zone: null, failDamage: sv.typeDegats ? { count: 0, faces: 0, bonus: 0, type: sv.typeDegats } : null, failCondition: sv.etat, halfOnSuccess: sv.moitie, ...(sv.etatsLies ? { etatsLies: sv.etatsLies } : {}) },
           sv.degatsLances,

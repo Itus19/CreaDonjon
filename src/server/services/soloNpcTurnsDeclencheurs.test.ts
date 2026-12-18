@@ -50,8 +50,10 @@ vi.mock("@/src/server/services/soloRollWindow", () => ({
   fenetreSurAttaqueDePnj: async () => ({ kind: "continue", touche: true }),
   fenetreSurDegatsDePnj: async (_s: unknown, p: { degats: number }) => ({ kind: "continue", degats: p.degats, names: null }),
   fenetreSurTestDePnj: async (_s: unknown, p: { total: number; dc: number }) => ({ kind: "continue", reussi: p.total >= p.dc, names: null }),
-  fenetreSurSauvegardeDuPj: async (_s: unknown, p: { total: number; dc: number }) => ({ kind: "continue", reussi: p.total >= p.dc, names: null }),
+  fenetreSurSauvegardeDuPj: async (_s: unknown, p: { total: number; dc: number }) => fenetreDeSauvegarde ?? { kind: "continue", reussi: p.total >= p.dc, names: null },
 }));
+/** V4-184 : la réponse forcée de la fenêtre de sauvegarde du personnage (une réaction possible, ou jouée d'office). */
+let fenetreDeSauvegarde: { kind: "window" } | { kind: "continue"; reussi: boolean; names: string } | null = null;
 vi.mock("@/src/server/repos/combats", () => ({
   getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
   listCombatParticipants: async () => lignes,
@@ -411,7 +413,7 @@ FICHES.aboleth = {
   abilities: { str: 21, dex: 9, con: 15, int: 18, wis: 15, cha: 18 }, traits: [],
   actions: [
     { name: "Multiattack", text: "The aboleth makes two Tentacle attacks and uses either Consume Memories or Dominate Mind if available." },
-    { name: "Tentacle", text: "Melee Attack Roll: +9, reach 15 ft. Hit: 12 (2d6 + 5) Bludgeoning damage." },
+    { name: "Tentacle", text: "Melee Attack Roll: +9, reach 15 ft. Hit: 12 (2d6 + 5) Bludgeoning damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14) from one of four tentacles." },
     { name: "Consume Memories", text: "Intelligence Saving Throw: DC 16, one creature within 30 feet that is Charmed or Grappled by the aboleth. Failure: 10 (3d6) Psychic damage." },
     { name: "Dominate Mind (2/Day)", text: "Wisdom Saving Throw: DC 16, one creature the aboleth can see within 30 feet. Failure: The target has the Charmed condition until the aboleth dies or is on a different plane of existence from the target. While Charmed, the target acts as an ally to the aboleth and is under its control while within 60 feet of it. In addition, the aboleth and the target can communicate telepathically with each other over any distance. The target repeats the save whenever it takes damage as well as after every 24 hours it spends at least 1 mile away from the aboleth, ending the effect on itself on a success.", play: { cost: "action", usage: { kind: "per_day", times: 2 } } },
   ],
@@ -1171,8 +1173,29 @@ describe("V4-184 — la Domination de l'esprit de l'aboleth", () => {
     expect(faits).not.toContain("domine l'esprit");
     expect(faits).toContain("l'aboleth attaque Ysolde avec Tentacle");
   });
+  it("une réaction possible sur sa sauvegarde ratée : le tour attend, rien n'est posé", async () => {
+    lignes = [pj(), aboleth()];
+    fenetreDeSauvegarde = { kind: "window" };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    fenetreDeSauvegarde = null;
+    expect(faits).toContain("Ysolde rate sa sauvegarde de Sagesse (10 contre DD 16)… Ysolde peut réagir.");
+    expect(JSON.stringify(effetsPoses)).not.toContain("serve");
+  });
+  it("sa réaction la fait réussir (Indomptable) : son esprit reste libre", async () => {
+    lignes = [pj(), aboleth()];
+    fenetreDeSauvegarde = { kind: "continue", reussi: true, names: "Indomptable" };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    fenetreDeSauvegarde = null;
+    expect(faits).toContain("Ysolde réussit sa sauvegarde de Sagesse après Indomptable.");
+    expect(JSON.stringify(effetsPoses)).not.toContain("serve");
+  });
+  it("ses Dominations dépensées, le personnage empoigné par un Tentacule : Dévorer les souvenirs", async () => {
+    lignes = [pj(), { ...aboleth(), resources_used: { "dominate-mind": 2 } } as Ligne];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'aboleth utilise Consume Memories");
+  });
   it("l'aboleth tombé : la Domination prend fin", async () => {
-    const domine = { ...pj(), id: "p-garde", entity_id: null, label: "le garde", is_ally: false } as Ligne;
+    const domine = { ...pj(), id: "p-garde", entity_id: null, label: "le garde", is_ally: false } as unknown as Ligne;
     lignes = [pj(), domine];
     const { effetDeDomination } = await import("@/src/core/rules/declencheursDeMonstre");
     const { effectToRow } = await import("@/src/core/rules/durableEffects");

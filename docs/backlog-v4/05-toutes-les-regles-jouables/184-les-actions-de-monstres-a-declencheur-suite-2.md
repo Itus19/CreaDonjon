@@ -220,3 +220,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Pas de fenêtre de réaction du personnage sur cette sauvegarde (Contre-charme, Indomptable).
   - Le contrôle n'a pas de limite de 18 m, et la sauvegarde ne se refait pas toutes les 24 heures loin de l'aboleth.
   - Dévorer les souvenirs n'est pas encore cité par cette multiattaque (« uses either … or … if available »).
+
+**Ce qui a été fait, suite (18 décembre 2026, 33e tour de la PR 381).**
+- **Dévorer les souvenirs de l'aboleth** : la multiattaque qui cite « either … or … » garde les deux noms (`actionsUtiliseesParLaMultiattaque`). Quand la Domination n'a plus d'usage, l'aboleth dévore les souvenirs. La cible est une créature à 9 m qu'il tient Charmée ou Empoignée (`proies` de l'action de sauvegarde, lu dans « one creature within N feet that is Charmed or Grappled by the X »), de n'importe quel camp, le personnage d'abord.
+- **Réaction du personnage sur la sauvegarde de Domination** : quand le personnage est visé, la fenêtre de sauvegarde s'ouvre comme pour les autres sauvegardes (Indomptable, Élan, etc.). Le passage se met en pause (`sauvegardeDuPj.domination`). À la reprise, une sauvegarde réussie laisse l'esprit libre ; ratée, la Domination est posée (`poserLaDomination`).
+- **Limites** :
+  - Le contrôle n'a pas de limite de 18 m, et la sauvegarde ne se refait pas toutes les 24 heures loin de l'aboleth.
