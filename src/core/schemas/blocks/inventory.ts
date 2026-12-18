@@ -23,6 +23,14 @@ const zItemCommon = z.object({
   /** V4-59 (ADR 0157) : le sort que porte l'objet (Parchemin de sort), reçu quand on l'obtient. */
   spell: zBlockReference.optional(),
   /**
+   * V4-95 : `false`, un objet magique trouvé dont on ignore encore les propriétés. Le navigateur ne reçoit
+   * alors que ce qu'on en voit (`ligneVueParLeJoueur`) ; un Repos court passé à l'étudier, le sort
+   * Identification ou une gorgée (potion) le font connaître. Absent : connu (les objets d'avant ce ticket).
+   */
+  identified: z.boolean().optional(),
+  /** V4-95 : la malédiction de l'objet est connue de qui le porte (révélée par Identification ou par l'harmonisation). */
+  curse_known: z.literal(true).optional(),
+  /**
    * V4-137 (Pacte de la lame) : une arme invoquée, pas achetée. Elle disparaît quand le lien tombe (une autre arme
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */

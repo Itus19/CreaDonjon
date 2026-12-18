@@ -1,4 +1,5 @@
 import "server-only";
+import { estNonIdentifie } from "@/src/core/rules/identification";
 import { jetDUtilisationDObjet, phraseDUtilisation } from "@/src/core/rules/utilisationDObjetsMagiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -93,6 +94,8 @@ export function sortsDesObjets(ctx: Pick<CharacterActionContext, "inventoryData"
     const cle = cleMagique(item);
     const magie = cle ? ctx.objetsMagiques[cle] : null;
     if (!cle || !magie?.activation) continue;
+    // V4-95 : un objet non identifié ne se lance pas — on ne sait pas encore s'en servir (mot de commande, charges).
+    if (estNonIdentifie(item)) continue;
     const inscrit = item.spell?.kind === "rule" ? item.spell.key : undefined;
     const label = (item as { label?: string }).label ?? ctx.ruleNameByKey[cle] ?? cle;
     for (const lancer of lancersDeLObjet(magie.activation, { itemKey: cle, ...(inscrit ? { inscrit } : {}) })) {

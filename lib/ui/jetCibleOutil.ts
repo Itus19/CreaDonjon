@@ -177,6 +177,34 @@ export interface ParametresJetCible {
    * pour un sort ciblé ; choisir le lié ajoute `depuis` au corps du jet. Le serveur revérifie le lien et les 18 m.
    */
   depuisLie?: { lien: LienDePerception; titre: string };
+  /**
+   * V4-95 (esquisse A) : les personnages du combat au Bouclier d'attraction des projectiles maudit (lus au serveur).
+   * Sur une attaque (du MJ, ou de la créature que pilote une joueuse : son personnage seul), une pastille par porteur sans position sur le plan (avec positions, le moteur mesure seul) ;
+   * cochée, le tir va sur le porteur. Le serveur revérifie (tir à distance, malédiction qui tient).
+   */
+  boucliers?: { porteurs: readonly { id: string; label: string }[]; libelle: (porteur: string) => string };
+}
+
+/** V4-95 (esquisse A) — la pastille d'un porteur du bouclier maudit : `bouclier:<ligne>`. */
+export const PREFIXE_BOUCLIER = "bouclier:";
+
+function pastillesDesBoucliers(p: ParametresJetCible): PastilleDeJet[] {
+  if (!p.boucliers || p.kind !== "attack") return [];
+  const vue = p.joueur;
+  const acteur = p.acteur;
+  const acteurId = vue ? (acteur.kind === "participant" ? acteur.participantId : (vue.find((x) => x.entityId === acteur.entityId)?.id ?? null)) : ligneDeLActeur(p);
+  return p.boucliers.porteurs
+    .filter((b) => b.id !== acteurId)
+    .filter((b) => {
+      if (vue) return !vue.find((x) => x.id === b.id)?.position;
+      const ligne = p.participants.find((x) => x.id === b.id);
+      return !ligne || typeof ligne.pos_x !== "number" || typeof ligne.pos_y !== "number";
+    })
+    .map((b) => ({ id: `${PREFIXE_BOUCLIER}${b.id}`, libelle: p.boucliers!.libelle(b.label), groupe: "bouclier" }));
+}
+
+function attireParCoche(cochees: readonly string[] | undefined): string | undefined {
+  return cochees?.find((c) => c.startsWith(PREFIXE_BOUCLIER))?.slice(PREFIXE_BOUCLIER.length);
 }
 
 /** V4-161 — le participant qui attaque : la ligne de ce personnage, ou celle du monstre. */
@@ -324,7 +352,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
   const zoneDuSort = p.kind === "spell_save" ? (p.zone ?? null) : null;
   // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
   const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
-  const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : [])];
+  const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : []), ...pastillesDesBoucliers(p)];
   const ciblesBrutes = p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes);
   // V4-175 (esquisse A) : un sort qui relève, chaque cible porte sa pastille du délai (« encore 7 rounds » sous le nom).
   const delai = p.delaiMinutes;
@@ -478,7 +506,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;
       const depuis = sortCible ? depuisCoche(options.pastilles) : undefined;
-      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}), ...(depuis ? { depuis } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}), ...(options.cover && !p.joueur && (p.kind === "attack" || p.kind === "spell_attack") ? { cover: options.cover } : {}) });
+      const attirePar = p.kind === "attack" ? attireParCoche(options.pastilles) : undefined;
+      return executer({ kind: p.kind, acteur: p.acteur, action: avecEpargne, cibleId, ...(autres.length > 0 ? { autresCibleIds: autres } : {}), ...(depuis ? { depuis } : {}), ...(attirePar ? { attirePar } : {}) }, { avantage: options.avantage, critique: p.critique, ...(options.desDeLaTable && options.desDeLaTable.length > 0 ? { tableDice: options.desDeLaTable } : {}), ...(options.cover && !p.joueur && (p.kind === "attack" || p.kind === "spell_attack") ? { cover: options.cover } : {}) });
     },
   };
 }

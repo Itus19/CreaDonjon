@@ -2469,6 +2469,7 @@
     }
   },
   "initiative": {
+    "bouclierMaudit": "{nom}'s shield: within 3 m of the target?",
     "delaiDansLeDelai": "within the limit",
     "delaiDepasse": "too late",
     "delaiInconnu": "time unknown",
@@ -5325,6 +5326,69 @@
       "rituel": "Ritual"
     }
   },
+  "identification": {
+    "cePersonnage": "this character",
+    "nonIdentifie": "unidentified",
+    "maudit": "cursed",
+    "gouter": "Taste",
+    "gouterAide": "A sip is enough to know what the vial holds.",
+    "etudier": "Study",
+    "etudierAide": "A short rest spent studying the item reveals it (one item per short rest).",
+    "inconnuDe": "unknown to {nom}",
+    "inconnuDeAide": "When checked, the line shows without its properties to the player until they identify it."
+  },
+  "maledictions": {
+    "sansNom": "Curse",
+    "choix": "SRD curse",
+    "ecrite": "Written curse",
+    "pretteAide": "The engine applies the curse as written; the AI never invents one.",
+    "objetsTenus": "Cursed item in hand (monster without a sheet)",
+    "objetTenuAide": "For a monster with no wiki sheet and no bag: it holds the item and its curse holds it. A character or wiki NPC gets it in their bag.",
+    "nom": "Name",
+    "effet": "Effect",
+    "cible": "On",
+    "valeur": "Value",
+    "ops": {
+      "disadvantage": "Disadvantage",
+      "advantage": "Advantage",
+      "malus": "Penalty",
+      "vulnerable": "Vulnerability"
+    },
+    "cibles": {
+      "attack": "attacks",
+      "save": "saving throws",
+      "save_str": "Strength saves",
+      "save_dex": "Dexterity saves",
+      "save_con": "Constitution saves",
+      "save_int": "Intelligence saves",
+      "save_wis": "Wisdom saves",
+      "save_cha": "Charisma saves",
+      "ac": "armor class",
+      "damage": "damage",
+      "bludgeoning": "bludgeoning",
+      "piercing": "piercing",
+      "slashing": "slashing",
+      "fire": "fire",
+      "cold": "cold",
+      "lightning": "lightning",
+      "thunder": "thunder",
+      "acid": "acid",
+      "poison": "poison",
+      "necrotic": "necrotic",
+      "radiant": "radiant",
+      "psychic": "psychic",
+      "force": "force"
+    },
+    "retirer": "Remove",
+    "ajouter": "Add an effect",
+    "fin": "End",
+    "delivrance": "Ended by Remove Curse",
+    "duree": "Duration in days",
+    "reposLong": "Save on each Long Rest",
+    "recitAide": "What happens is told in the story; the mechanics come from this form.",
+    "maudire": "Curse",
+    "lever": "Lift"
+  },
   "afflictions": {
     "titre": "Afflictions",
     "description": "Poisons, contagions, fear and mental stress: choose who, the engine rolls the saves and tracks the days.",
@@ -5335,7 +5399,8 @@
       "contagion": "Contagion",
       "peur": "Fear",
       "stress": "Mental stress",
-      "soigner": "Cure"
+      "soigner": "Cure",
+      "malediction": "Curse"
     },
     "dd": "DC",
     "ddDeLaRegle": "Rule DC: {dd}",

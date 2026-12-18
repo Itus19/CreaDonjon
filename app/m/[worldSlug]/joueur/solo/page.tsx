@@ -1,3 +1,4 @@
+import { sacPourLeNavigateur } from "@/src/server/services/maledictionsEtIdentification";
 import { notFound, redirect } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
@@ -94,6 +95,8 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
   // la colonne de droite les adopte au lieu d'appeler `/sheet` et `/resolved-ruleset` à l'ouverture.
   // Même client Supabase (RLS) et mêmes droits que les deux routes ; la fiche déjà calculée n'est pas refaite.
   if (!ctx) throw new Error("Contexte du personnage absent alors que la barre d'intention est construite");
+  // V4-95 (règle 5) : en solo, un objet magique non identifié part toujours déguisé (aucun MJ humain ne le voit).
+  const sacVu = ctx.inventoryData ? await sacPourLeNavigateur(supabase, { worldId: world.id, entityId, userId: user.id, data: ctx.inventoryData, toujoursDeguise: true }) : undefined;
   const ficheAvecPage = chargerFicheAvecPage(supabase, {
     worldId: world.id,
     entityId,
@@ -101,13 +104,13 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
     campaignId: campaign.id,
     locale,
     character: ctx.characterData,
-    inventory: ctx.inventoryData,
+    inventory: sacVu,
     spellcasting: ctx.spellcastingData,
     ctx,
   });
   const blocsDeLaFiche = [
     { blockType: "character", data: ctx.characterData },
-    ...(ctx.inventoryData ? [{ blockType: "inventory", data: ctx.inventoryData }] : []),
+    ...(sacVu ? [{ blockType: "inventory", data: sacVu }] : []),
     ...(ctx.spellcastingData ? [{ blockType: "spellcasting", data: ctx.spellcastingData }] : []),
   ];
   const viewer = await buildViewerForWorld(supabase, world.id, user.id);

@@ -2470,6 +2470,7 @@
     }
   },
   "initiative": {
+    "bouclierMaudit": "Bouclier de {nom} : à 3 m de la cible ?",
     "delaiDansLeDelai": "dans le délai",
     "delaiDepasse": "délai dépassé",
     "delaiInconnu": "moment inconnu",
@@ -5329,6 +5330,69 @@
       "rituel": "Rituel"
     }
   },
+  "identification": {
+    "cePersonnage": "ce personnage",
+    "nonIdentifie": "non identifié",
+    "maudit": "maudit",
+    "gouter": "Goûter",
+    "gouterAide": "Une gorgée suffit à savoir ce que contient la fiole.",
+    "etudier": "Étudier",
+    "etudierAide": "Un repos court passé à étudier l'objet le révèle (un objet par repos court).",
+    "inconnuDe": "inconnu de {nom}",
+    "inconnuDeAide": "Cochée, la ligne s'affiche sans ses propriétés pour la personne qui joue, jusqu'à ce qu'elle l'identifie."
+  },
+  "maledictions": {
+    "sansNom": "Malédiction",
+    "choix": "Malédiction du SRD",
+    "ecrite": "Malédiction écrite",
+    "pretteAide": "Le moteur applique la malédiction telle qu'écrite ; l'IA n'en invente jamais.",
+    "objetsTenus": "Objet maudit en main (monstre sans fiche)",
+    "objetTenuAide": "Pour un monstre sans fiche du wiki, qui n'a pas de sac : il tient l'objet et sa malédiction le tient. Un personnage ou un PNJ du wiki le reçoit dans son sac.",
+    "nom": "Nom",
+    "effet": "Effet",
+    "cible": "Sur",
+    "valeur": "Valeur",
+    "ops": {
+      "disadvantage": "Désavantage",
+      "advantage": "Avantage",
+      "malus": "Malus",
+      "vulnerable": "Vulnérabilité"
+    },
+    "cibles": {
+      "attack": "attaques",
+      "save": "jets de sauvegarde",
+      "save_str": "sauvegardes de Force",
+      "save_dex": "sauvegardes de Dextérité",
+      "save_con": "sauvegardes de Constitution",
+      "save_int": "sauvegardes d'Intelligence",
+      "save_wis": "sauvegardes de Sagesse",
+      "save_cha": "sauvegardes de Charisme",
+      "ac": "classe d'armure",
+      "damage": "dégâts",
+      "bludgeoning": "contondants",
+      "piercing": "perforants",
+      "slashing": "tranchants",
+      "fire": "feu",
+      "cold": "froid",
+      "lightning": "foudre",
+      "thunder": "tonnerre",
+      "acid": "acide",
+      "poison": "poison",
+      "necrotic": "nécrotiques",
+      "radiant": "radiants",
+      "psychic": "psychiques",
+      "force": "force"
+    },
+    "retirer": "Retirer",
+    "ajouter": "Ajouter un effet",
+    "fin": "Fin",
+    "delivrance": "Levée par Délivrance des malédictions",
+    "duree": "Durée en jours",
+    "reposLong": "Sauvegarde à chaque Repos long",
+    "recitAide": "Ce qui arrive se dit dans le récit ; la mécanique vient de ce formulaire.",
+    "maudire": "Maudire",
+    "lever": "Lever"
+  },
   "afflictions": {
     "titre": "Afflictions",
     "description": "Poisons, contagions, peur et grand stress : choisissez qui, le moteur lance les sauvegardes et tient le compte des jours.",
@@ -5339,7 +5403,8 @@
       "contagion": "Contagion",
       "peur": "Peur",
       "stress": "Grand stress",
-      "soigner": "Soigner"
+      "soigner": "Soigner",
+      "malediction": "Malédiction"
     },
     "dd": "DD",
     "ddDeLaRegle": "DD de la règle : {dd}",

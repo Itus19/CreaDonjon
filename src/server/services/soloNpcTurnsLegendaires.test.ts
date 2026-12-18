@@ -91,7 +91,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
-vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [], insertFeatureEffect: async () => undefined, deleteFeatureEffect: async () => undefined }));
+vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [], listItemCurseEffectsForEntity: async () => [], insertFeatureEffect: async () => undefined, deleteFeatureEffect: async () => undefined }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));

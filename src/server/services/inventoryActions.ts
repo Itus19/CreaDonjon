@@ -2,11 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { applyCurrencyDelta, isStandardCoin, type CurrencyDelta, type CurrencySystem } from "@/src/core/rules/currency";
-import { zInventoryBlockData, type InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
+import { zInventoryBlockData, type InventoryBlockData, type InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { settleTrade, type Trade, type TradeMissing } from "@/src/core/rules/trade";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { createBlock } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { declencherApresLeGeste, faitDeLaRevelation, naturesDuSac, refusSurObjetMaudit, revelerLaLigne } from "@/src/server/services/maledictionsEtIdentification";
+import { cleMagique, estNonIdentifie } from "@/src/core/rules/identification";
+import { getEntityById } from "@/src/server/repos/entities";
 import { EMPTY_INVENTORY, loadInventory, writeInventory, type InventoryActionError, type InventoryActionOutcome, type LoadedInventory } from "@/src/server/services/sacEcriture";
 
 type TypedClient = SupabaseClient<Database>;
@@ -138,11 +141,26 @@ export async function restoreInventory(
 /** Équipe ou déséquipe un objet de l'inventaire. */
 export async function setItemEquipped(
   supabase: TypedClient,
-  params: { entityId: string; itemId: string; equipped?: boolean; attuned?: boolean; actorUserId: string }
-): Promise<InventoryActionOutcome | { error: InventoryActionError | "attunement_full"; limit?: number }> {
-  const current = await loadInventory(supabase, params.entityId);
+  params: { entityId: string; itemId: string; equipped?: boolean; attuned?: boolean; actorUserId: string; campaignId?: string | null }
+): Promise<(InventoryActionOutcome & { malediction?: string }) | { error: InventoryActionError | "attunement_full" | "cursed"; limit?: number; message?: string }> {
+  let current = await loadInventory(supabase, params.entityId);
   if (!current) return { error: "item_not_found" };
-  if (!current.data.items.some((item) => item.id === params.itemId)) return { error: "item_not_found" };
+  let ligne = current.data.items.find((item) => item.id === params.itemId);
+  if (!ligne) return { error: "item_not_found" };
+  // V4-95 : s'en servir (l'enfiler, s'y lier) fait connaître un objet inconnu, sans sa malédiction (SRD : le porter
+  // donne des indices) ; sa malédiction, elle, se déclenche plus bas.
+  let revelation: string | null = null;
+  if (estNonIdentifie(ligne) && (params.equipped === true || params.attuned === true)) {
+    const r = await revelerPourSEnServir(supabase, { entityId: params.entityId, sac: current, itemId: params.itemId, geste: params.attuned === true ? "attune" : "don" });
+    if (r) {
+      current = r.sac;
+      ligne = r.ligne;
+      revelation = r.fait;
+    }
+  }
+  // V4-95 : le lien à un objet maudit ne se rompt pas tant que sa malédiction tient (ni l'Armure démoniaque ne s'ôte).
+  const refus = await refusSurObjetMaudit(supabase, { entityId: params.entityId, item: ligne, ...(params.attuned !== undefined ? { attuned: params.attuned } : {}), ...(params.equipped !== undefined ? { equipped: params.equipped } : {}) });
+  if (refus) return { error: "cursed", message: refus };
   // V4-125 : trois objets harmonisés au plus (règles 2024), quatre avec Utilisation d'objets magiques (Voleur 13).
   // La fiche n'est lue que pour une harmonisation de plus.
   const dejaHarmonises = current.data.items.filter((item) => item.attuned && item.id !== params.itemId).length;
@@ -153,8 +171,43 @@ export async function setItemEquipped(
   }
   // AG-19 : l'harmonisation se coche au même endroit que l'équipement.
   const changement = { ...(params.equipped !== undefined ? { equipped: params.equipped } : {}), ...(params.attuned !== undefined ? { attuned: params.attuned } : {}) };
-  const items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));
-  return writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+  let items = current.data.items.map((item) => (item.id === params.itemId ? { ...item, ...changement } : item));
+  // V4-95 : se lier (ou enfiler l'Armure démoniaque) déclenche la malédiction de l'objet ; la ligne la connaît alors.
+  const geste = params.attuned === true && ligne.attuned !== true ? "attune" : params.equipped === true && ligne.equipped !== true ? "don" : null;
+  const maudit = geste ? await declencherApresLeGeste(supabase, { entityId: params.entityId, campaignId: params.campaignId ?? null, item: { ...ligne, ...changement }, geste }) : null;
+  if (maudit) items = items.map((item) => (item.id === params.itemId ? maudit.item : item));
+  const ecrit = await writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+  const faits = [revelation, maudit?.fait ?? null].filter((f): f is string => f !== null);
+  return faits.length > 0 && !("error" in ecrit) ? { ...ecrit, malediction: faits.join(" ") } : ecrit;
+}
+
+/**
+ * V4-95 — l'objet inconnu dont on se sert se révèle : rangé à part, par `reveal_inventory_item` (le sac est relu) ;
+ * d'avant le rangement, la ligne perd simplement sa marque. Rend le sac à jour, la ligne et le fait ; `null` si
+ * rien ne se révèle (aucun secret).
+ */
+async function revelerPourSEnServir(
+  supabase: TypedClient,
+  p: { entityId: string; sac: LoadedInventory; itemId: string; geste: "attune" | "don" },
+): Promise<{ sac: LoadedInventory; ligne: InventoryItem; fait: string } | null> {
+  const ligne = p.sac.data.items.find((i) => i.id === p.itemId);
+  if (!ligne) return null;
+  const worldId = (await getEntityById(supabase, p.entityId))?.world_id;
+  if (!worldId) return null;
+  const enLigne = cleMagique(ligne) !== null && (await naturesDuSac(supabase, worldId, p.sac.data)).has(cleMagique(ligne)!);
+  if (enLigne) {
+    const { identified, ...connue } = ligne;
+    void identified;
+    const vue = connue as InventoryItem;
+    const { fait } = await faitDeLaRevelation(supabase, { worldId, item: vue, moyen: p.geste });
+    return { sac: { ...p.sac, data: { ...p.sac.data, items: p.sac.data.items.map((i) => (i.id === p.itemId ? vue : i)) } }, ligne: vue, fait };
+  }
+  const revelee = await revelerLaLigne(supabase, { blockId: p.sac.id, itemId: p.itemId });
+  if (!revelee) return null;
+  const relu = await loadInventory(supabase, p.entityId);
+  if (!relu) return null;
+  const { fait } = await faitDeLaRevelation(supabase, { worldId, item: revelee, moyen: p.geste });
+  return { sac: relu, ligne: relu.data.items.find((i) => i.id === p.itemId) ?? revelee, fait };
 }
 
 /**
