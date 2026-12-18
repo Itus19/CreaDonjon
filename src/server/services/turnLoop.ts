@@ -1,4 +1,5 @@
 import "server-only";
+import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
@@ -1112,7 +1113,7 @@ async function applyResolvedTurn(
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
         const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
         const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native") });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);

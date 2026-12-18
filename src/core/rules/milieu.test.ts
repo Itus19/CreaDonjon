@@ -278,3 +278,12 @@ describe("le vent fort sur la scène", () => {
     expect(porteeDuTir({ distanceM: 6, portee: { normale: 24, longue: 96 }, ennemiAuContact: false, ventFort: true }).desavantages).toEqual(["vent fort"]);
   });
 });
+
+describe("les natifs de la haute altitude", () => {
+  it("ne voient pas le danger et sont acclimatés d'emblée, même au-dessus de 6 000 m", () => {
+    expect(dangersDuLieu(lieu({ elevationM: 4000 }))).toContain("haute_altitude");
+    expect(dangersDuLieu(lieu({ elevationM: 4000, natifDeLAltitude: true }))).not.toContain("haute_altitude");
+    expect(estAcclimate({ depuisJour: undefined, jour: 1, elevationM: 7000 })).toBe(false);
+    expect(estAcclimate({ depuisJour: undefined, jour: 1, elevationM: 7000, natif: true })).toBe(true);
+  });
+});

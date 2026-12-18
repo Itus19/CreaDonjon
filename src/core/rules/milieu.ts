@@ -99,6 +99,8 @@ export interface LieuDuMilieu {
   eauProfonde: boolean;
   /** Le nom du lieu et de la pièce : un lac gelé, une patinoire. */
   motsDuLieu: string;
+  /** La créature est native de la haute altitude (capacité `altitude.native`) : l'altitude ne la gêne pas. */
+  natifDeLAltitude?: boolean;
 }
 
 const contientUnMot = (texte: string, mots: readonly string[]) => {
@@ -120,7 +122,7 @@ export function dangersDuLieu(l: LieuDuMilieu): DangerDuMilieu[] {
   if (expose && l.temperatureC >= R.chaleurExtreme.seuilC) out.push("chaleur_extreme");
   if (l.dansLEau && l.temperatureC < A.eauGlaceeSousC) out.push("eau_glacee");
   if (l.dansLEau && l.eauProfonde) out.push("profondeurs");
-  if (l.elevationM !== null && l.elevationM >= R.hauteAltitude.metres) out.push("haute_altitude");
+  if (l.elevationM !== null && l.elevationM >= R.hauteAltitude.metres && !l.natifDeLAltitude) out.push("haute_altitude");
   const verglasDuCiel = dehors && l.temperatureC <= A.verglasSousC && A.verglasApres.includes(l.precipitation);
   if (verglasDuCiel || contientUnMot(l.motsDuLieu, A.motsDuVerglas)) out.push("verglas");
   if (l.temperatureC <= A.verglasSousC && contientUnMot(l.motsDuLieu, A.motsDeLaGlaceFine)) out.push("glace_fine");
@@ -314,8 +316,9 @@ export function avancerLeMilieu(p: {
   return { etat, epuisement, faits };
 }
 
-/** Acclimaté à l'altitude : 30 jours d'affilée, et jamais au-dessus de 6 000 m (sauf les natifs, que le moteur ne suit pas). */
-export function estAcclimate(p: { depuisJour: number | undefined; jour: number; elevationM: number }): boolean {
+/** Acclimaté à l'altitude : 30 jours d'affilée, et jamais au-dessus de 6 000 m ; un natif (capacité `altitude.native`) l'est d'emblée, à toute hauteur. */
+export function estAcclimate(p: { depuisJour: number | undefined; jour: number; elevationM: number; natif?: boolean }): boolean {
+  if (p.natif) return true;
   if (p.depuisJour === undefined || p.elevationM > R.hauteAltitude.metresSansAcclimatation) return false;
   return p.jour - p.depuisJour >= R.hauteAltitude.joursPourSAcclimater;
 }

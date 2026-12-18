@@ -78,6 +78,8 @@ export async function preparerLaRoute(
     jetDeConstitution: () => number;
     /** V3.2-226 — un jet de compétence du personnage, lancé par le serveur (règle 8). */
     jetDeCompetence: (competence: Skill, avantage: "normal" | "advantage" | "disadvantage") => number;
+    /** V4-92 — le personnage est natif de la haute altitude (capacité `altitude.native`) : sa marche n'y ralentit pas. */
+    natifDeLAltitude?: boolean;
   }
 ): Promise<TourDeRoute | null> {
   const { scene, text } = p;
@@ -203,7 +205,7 @@ export async function preparerLaRoute(
   const altitudeDepuis = scene.milieu?.[p.pcEntityId]?.altitudeDepuis;
   const facteurDeMarche = (t: TronconDeVoyage) => {
     const elevationM = altitudeDuTroncon(t);
-    const acclimate = elevationM !== null && estAcclimate({ depuisJour: altitudeDepuis, jour: scene.time.day, elevationM });
+    const acclimate = elevationM !== null && estAcclimate({ depuisJour: altitudeDepuis, jour: scene.time.day, elevationM, natif: p.natifDeLAltitude === true });
     return minutesDeMarcheEnAltitude({ minutes: 60, elevationM, acclimate }) / 60;
   };
   const pas = avancerLaRoute({ ...voyage, imprevu: undefined, graine }, scene.time, { forcer, imprevu, facteurDeMarche });

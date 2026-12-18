@@ -1,4 +1,5 @@
 import "server-only";
+import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { rollDice } from "@/src/core/dice/roll";
@@ -110,7 +111,7 @@ export async function milieuAvantLeTour(
   ]);
   const motsDuLieu = [lieuEntite?.name ?? "", pieceCourante(scene) ?? ""].join(" ");
   const { lieu, precipitation } = lieuDe({ scene, contexte, motsDuLieu, dansLEau: dansLEauApres(scene, p.ctx.entityId, p.texte) });
-  const dangers = dangersDuLieu(lieu);
+  const dangers = dangersDuLieu({ ...lieu, natifDeLAltitude: aLaCapacite(p.ctx.sheet.worldCapabilities, "altitude.native") });
   const effets: ResolvedEffect[] = [];
   const faits: string[] = [];
   let aLEau = false;
@@ -170,7 +171,7 @@ export async function milieuApresLeTemps(
   const entityId = p.ctx.entityId;
   const dansLEau = p.avant.aLEau || dansLEauApres(p.scene, entityId, p.texte);
   const { lieu } = lieuDe({ scene: p.scene, contexte: p.avant.contexte, motsDuLieu: p.avant.motsDuLieu, dansLEau });
-  const dangers = dangersDuLieu(lieu);
+  const dangers = dangersDuLieu({ ...lieu, natifDeLAltitude: aLaCapacite(p.ctx.sheet.worldCapabilities, "altitude.native") });
   const etatAvant = p.scene.milieu?.[entityId] ?? null;
   const runtime = dangers.length > 0 && etatAvant ? await getEntityRuntimeState(supabase, entityId, p.campaignId) : null;
   const r = avancerLeMilieu({
