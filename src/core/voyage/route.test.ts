@@ -130,3 +130,13 @@ describe("le pas de route", () => {
     expect(villeAPortee({ ...v, kmFaits: 117 })).toEqual({ siteId: "b-2", name: "Ostral", km: 3 });
   });
 });
+
+describe("V4-92 — la haute altitude", () => {
+  it("chaque heure de marche compte double : la journée s'arrête après 4 heures", () => {
+    const long = voyage("b-1", "b-3");
+    const pas = avancerLaRoute(long, matin, { forcer: false, facteurDeMarche: () => 2 });
+    expect(pas.arret).toBe("soir");
+    expect(pas.minutes).toBe(4 * 60);
+    expect(pas.voyage.minutesCeJour).toBe(8 * 60);
+  });
+});

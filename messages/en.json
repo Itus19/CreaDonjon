@@ -1350,7 +1350,8 @@
     "blocNotes": "Notes",
     "calendrierReel": "Real calendar",
     "livreDeSessions": "Session journal",
-    "afflictions": "Afflictions"
+    "afflictions": "Afflictions",
+    "milieu": "Environment"
   },
   "settings": {
     "theme": {
@@ -5452,5 +5453,50 @@
     "enCombat": "in combat",
     "chargement": "Loading…",
     "journal": "What just happened"
+  },
+  "milieu": {
+    "titre": "Environment",
+    "description": "Cold, heat, frigid water, altitude, ice, wind: the scene's hazards, read from the weather or set with one gesture. The engine rolls the saves and combat applies what is in play.",
+    "aucuneCampagne": "This world has no campaign yet.",
+    "dangers": "Scene hazards",
+    "dangersDe": "Environment · {lieu}",
+    "meteo": "Local weather: {temperature} °C, {precipitation}, {vent}",
+    "altitude": "{metres} m",
+    "sansLieu": "The scene has no place: only hazards set by hand count.",
+    "legende": "Dotted: read from the weather. Filled: in play. One gesture turns it on or off.",
+    "aucunePersonne": "No character in the campaign.",
+    "toutLaTable": "Whole table",
+    "sansProtection": "no protection",
+    "uneHeurePasse": "An hour passes",
+    "uneHeurePasseAide": "The clock moves one hour; checked people make the saves the environment calls for.",
+    "journal": "What just happened",
+    "erreur": "The environment could not be played.",
+    "noms": {
+      "froid_extreme": "Extreme cold",
+      "chaleur_extreme": "Extreme heat",
+      "eau_glacee": "Frigid water",
+      "profondeurs": "Deep water",
+      "haute_altitude": "High altitude",
+      "verglas": "Slippery ice",
+      "glace_fine": "Thin ice",
+      "vent_fort": "Strong wind",
+      "fortes_precipitations": "Heavy precipitation"
+    },
+    "precipitations": {
+      "none": "dry",
+      "drizzle": "drizzle",
+      "rain": "rain",
+      "downpour": "downpour",
+      "thunderstorm": "thunderstorm",
+      "snow": "snow",
+      "sleet": "sleet",
+      "hail": "hail"
+    },
+    "vents": {
+      "calm": "no wind",
+      "breeze": "light wind",
+      "wind": "steady wind",
+      "gale": "gale"
+    }
   }
 }

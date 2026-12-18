@@ -1,4 +1,4 @@
-# ☐ V4-92 — Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-92 — Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -20,14 +20,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Une chute de 9 m inflige 3d6 et laisse à terre ; au-delà de 60 m, 20d6 (tests).
-- [ ] Sous l'eau, un personnage de Constitution 14 tient 3 minutes, puis gagne un niveau d'épuisement par tour (test).
-- [ ] Une heure dehors par froid extrême sans protection demande la sauvegarde de la règle ; avec des vêtements adaptés, non (test).
-- [ ] Les seuils se lisent dans la météo calculée : aucun n'est tiré par l'IA (relecture).
-- [ ] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
-- [ ] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Une chute de 9 m inflige 3d6 et laisse à terre ; au-delà de 60 m, 20d6 (tests).
+- [x] Sous l'eau, un personnage de Constitution 14 tient 3 minutes, puis gagne un niveau d'épuisement par tour (test).
+- [x] Une heure dehors par froid extrême sans protection demande la sauvegarde de la règle ; avec des vêtements adaptés, non (test).
+- [x] Les seuils se lisent dans la météo calculée : aucun n'est tiré par l'IA (relecture).
+- [x] Les lignes de ce ticket dans `docs/couverture-regles-generales.md` sont à jour.
+- [x] Aucun chiffre de règle n'est écrit en dur hors des données ; aucun texte hors SRD n'entre dans Git.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** Rien. Se sert de V4-56 pour l'effet de l'épuisement, s'il est fait. Déjà posé par V4-110 : `degatsDeChute`, `souffleEnMinutes`, `milieuAquatique` et `consequencesDuMilieu` (`survival.ts`), qui déclenchent la chute écrite dans la phrase, et `souffleSousLEau` (la suffocation suivie d'un tour à l'autre, `scene.sousLEau`) ; ce ticket les branche au terrain et à la météo (la hauteur, l'eau profonde du lieu).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+- Déjà là avant ce ticket, retiré du travail : la chute et la suffocation (V4-110, `survival.ts`), « en feu » et s'éteindre (V4-132, `objetsJetes.ts`). Les deux premiers critères se vérifient par des tests ajoutés dans `milieu.test.ts`.
+- Noyau `src/core/rules/milieu.ts`, chiffres dans `data/srd/milieu-2024.json` (les seuils que le SRD laisse au MJ sont dans sa section `choixDeLAuteur` : eau glacée sous 5 °C, vent fort = vent de tempête, fortes précipitations = averse, orage, grêle, verglas sous 0 °C après une pluie, mots d'un lieu gelé ou d'eau profonde, vêtements d'hiver, poids du corps selon la taille). Les seuils se lisent dans la météo calculée et le lieu ; la météo porte désormais l'altitude et le biome du lieu (`WeatherContext`).
+- Un danger nouveau est annoncé dans les faits du tour, puis compte à partir de là : une sauvegarde par heure d'exposition (froid DD 10, chaleur DD 5 puis +1, profondeurs DD 10), par minute au-delà de la Constitution (eau glacée). Protections : résistances, couverture (avantage), sac de couchage pour qui dort, vêtements d'hiver, eau potable, désavantage en armure intermédiaire ou lourde, vitesse de nage. L'Épuisement s'arrête à 6.
+- Solo (`milieuSolo.ts`, deux temps autour de l'horloge de `turnLoop`) : verglas au début d'un tour de combat, glace fine qui cède (3d10 × 5 kg), flammes nues éteintes par le vent fort ou la forte pluie, qui vole tombe par vent fort, être dans l'eau suivi d'une phrase à l'autre. Haute altitude : l'heure de marche compte double pour la journée de voyage (`avancerLaRoute`, `facteurDeMarche`), acclimatation après 30 jours. Tempête de sable : désavantage à la Perception (`fineDc`).
+- Table (esquisse A) : outil MJ « Milieu » (`milieuALaTable.ts`, route `/api/campaigns/[id]/milieu`, `PanneauDuMilieu.tsx`) : dangers lus ou posés d'un geste, « Une heure passe » ; la bascule du combat fait tomber sur le verglas.
+- Complété le 18 décembre 2026 (« Compléter d'abord ») : le vent fort donne le désavantage aux attaques à distance avec une arme, en solo (tir du personnage, `porteeDuTir`, et attaques des PNJ) comme à la table (`targetedRoll`, quand le MJ l'a mis en jeu) ; à la table, une créature encore en l'air à la fin de son tour par vent fort passe À terre, ce qui ouvre la fenêtre de chute de V4-182 (`ventALaBascule`).
+- Natifs de la haute altitude : capacité de monde `altitude.native` (V4-110), posée par une règle (une espèce ou un historique maison) ; le natif ne voit pas le danger et est acclimaté d'emblée, même au-dessus de 6 000 m (`estAcclimate`, `dangersDuLieu`). Aucune règle du SRD ne l'accorde.

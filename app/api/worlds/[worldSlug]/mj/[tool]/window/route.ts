@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { vueDesAfflictions } from "@/src/server/services/afflictionsDuMj";
+import { vueDuMilieu } from "@/src/server/services/milieuALaTable";
 import { listEtatsASource } from "@/src/server/services/definitionsDEtats";
 import { loadNotebookWorkspace } from "@/src/server/services/sharedNotes";
 import { createClient } from "@/lib/supabase/server";
@@ -233,6 +234,14 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
       const campaignId = await resolveCampaignId(supabase, world.id);
       const vue = campaignId ? await vueDesAfflictions(supabase, { campaignId, userId: user.id }) : null;
       data = { tool, campaignId, vue: vue === "forbidden" ? null : vue };
+      break;
+    }
+
+    case "milieu": {
+      // V4-92 : les dangers du milieu, lus pour le MJ seul (le service revérifie le rôle).
+      const campaignId = await resolveCampaignId(supabase, world.id);
+      const vue = campaignId ? await vueDuMilieu(supabase, { campaignId, userId: user.id }) : null;
+      data = { tool, campaignId, vue: vue === "forbidden" || vue === "not_found" ? null : vue };
       break;
     }
 
