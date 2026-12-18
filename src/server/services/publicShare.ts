@@ -531,7 +531,8 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   // V3.2-109 : même traitement pour une intrigue, qui nomme ses protagonistes.
   // V3.2-124 : et pour les retouches des plans, qui disent où un objet a été posé.
   // V3.2-141 : et pour la géométrie de la carte, qui montre tout le monde.
-  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry"]);
+  // V4-96 : et pour les pièges d'un lieu, secret du MJ jusqu'à ce qu'on les remarque.
+  const horsPartage = new Set(["generated_world", "intrigue", "space_plan", "map_geometry", "traps"]);
   const visible = filterBlocks(rows.filter((row) => !horsPartage.has(row.block_type)).map(toVisibilityAware), { kind: "anonymous" })
     .map((row) => ({
       id: row.id,

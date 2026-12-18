@@ -99,7 +99,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-93](backlog-v4/05-toutes-les-regles-jouables/93-l-emploi-des-armes-et-des-armures.md) | ☑ | Opus | sans | L'emploi des armes et des armures, et les combats particuliers | — |
 | [V4-94](backlog-v4/05-toutes-les-regles-jouables/94-poisons-contagions-peur.md) | ☑ | Opus | sans | Poisons, contagions magiques, peur et tension mentale | — |
 | [V4-95](backlog-v4/05-toutes-les-regles-jouables/95-maledictions-et-identifier-un-objet.md) | ☑ | Opus | sans | Malédictions, objets maudits, et identifier un objet magique | — |
-| [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☐ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
+| [V4-96](backlog-v4/05-toutes-les-regles-jouables/96-les-pieges.md) | ☑ | Opus | sans | Les pièges : les remarquer, les désamorcer, les subir | — |
 | [V4-97](backlog-v4/05-toutes-les-regles-jouables/97-train-de-vie-gages-et-sorts-payants.md) | ☑ | Opus | sans | Train de vie, personnes à gages et sorts payants | — |
 | [V4-104](backlog-v4/05-toutes-les-regles-jouables/104-l-attaque-comme-effet-et-la-multiattaque.md) | ☑ | Opus | sans | L'attaque comme effet, la multiattaque et les usages des créatures | — |
 | [V4-105](backlog-v4/05-toutes-les-regles-jouables/105-les-etats-en-briques.md) | ☑ | Opus | sans | Les états en briques : restrictions d'actions, jets subis, lien à la source | — |
@@ -113,7 +113,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-113](backlog-v4/05-toutes-les-regles-jouables/113-pousser-attirer-teleporter.md) | ☑ | Opus | sans | Pousser, attirer, téléporter | — |
 | [V4-114](backlog-v4/05-toutes-les-regles-jouables/114-imposer-une-conduite.md) | ☑ | Opus | sans | Imposer une conduite, tirer sur une table | — |
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☑ | Opus | sans | Créatures légendaires et régénération | — |
-| [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☐ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
+| [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☑ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
 | [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
 | [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☑ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
@@ -182,6 +182,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-192](backlog-v4/05-toutes-les-regles-jouables/192-les-sorts-de-classe-des-niveaux-0-a-3-qui-restent.md) | ☑ | Opus | sans | Les sorts de classe des niveaux 0 à 3 qui restent : paladin, rôdeur, puis les autres listes | V4-120 |
 | [V4-193](backlog-v4/05-toutes-les-regles-jouables/193-les-restes-des-sorts-de-paladin-et-de-rodeur.md) | ☑ | Opus | sans | Les restes des sorts de paladin et de rôdeur : PNJ qui lisent leurs effets, jets subis d'une zone, se libérer d'un effet | V4-192 |
 | [V4-194](backlog-v4/05-toutes-les-regles-jouables/194-les-sorts-de-classe-0-a-3-des-autres-listes.md) | ☐ | Opus | sans | Les sorts de classe des niveaux 0 à 3 des autres listes (barde, clerc, druide, ensorceleur, occultiste, magicien) et les restes partiels du paladin et du rôdeur | V4-192, V4-193 |
+| [V4-196](backlog-v4/05-toutes-les-regles-jouables/196-le-monde-repond-aux-sorts-suite.md) | ☐ | Opus | sans | Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans | — |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

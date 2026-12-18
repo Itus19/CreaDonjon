@@ -13,6 +13,7 @@ import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
+import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -34,7 +35,9 @@ type TypedClient = SupabaseClient<Database>;
  *    - dissimulation PUIS observation par les PNJ (l'observation lit le sac que la dissimulation vient
  *      de changer) ;
  *    - rumeurs (leur « déjà su » ne recoupe jamais celui de l'observation : facettes d'objets contre
- *      hauts faits).
+ *      hauts faits) ;
+ *    - pièges (V4-96 : leur bloc, que seule cette chaîne écrit ; une fouille écrit les facettes de ce
+ *      qu'elle remarque, cette chaîne celles d'un piège qui joue : jamais la même facette).
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
@@ -77,6 +80,8 @@ interface SortieChaine {
 export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour): Promise<void> {
   const { campaignId, world, locale, callerId, entityId, sessionId, result, eventId } = p;
   const marque = p.marque ?? (() => {});
+  // V4-96 : le tour a déplacé le personnage (la scène d'après est dans la réponse) ; lu avant toute relecture de la scène ici.
+  const aBouge = result.scene !== undefined;
 
   // ── Phase 0, en série ───────────────────────────────────────────────────────
   // V3-C2 — « le joueur l'a nommée explicitement » : sur SON texte, avant la narration, pour qu'une esquisse
@@ -200,7 +205,17 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     }
   };
 
-  const [quetes, indices, , cache] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs()]);
+  // V4-96 — les pièges de la pièce : entrer sur un piège au sol, ouvrir un objet piégé, neutraliser, se dégager d'un filet.
+  const chainePieges = async (): Promise<string[]> => {
+    try {
+      return await piegesApresTour(supabase, { campaignId, callerId, entityId, text: p.text, eventId, aBouge });
+    } catch (erreur) {
+      console.error("Pièges du tour impossibles à jouer", erreur);
+      return [];
+    }
+  };
+
+  const [quetes, indices, , cache, , pieges] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges()]);
   marque("quêtes, indices, CA, dissimulation, rumeurs (ensemble)");
 
   // ── Phase 2 ─────────────────────────────────────────────────────────────────
@@ -233,6 +248,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
   result.record.facts.push(...quetes.facts, ...indices.facts, ...pistesOuvertes);
   if (cache) result.record.facts.push(cache);
+  result.record.facts.push(...pieges);
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
   if (quetes.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0) {

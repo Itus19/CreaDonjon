@@ -84,11 +84,11 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (409 Ko, 33 sections)
+## OutilsMJ.dc.html (411 Ko, 33 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 16 |
+| `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 17 |
 | `offre-opportunite` | Attaque d'opportunité offerte à la table | components/shell/combat/OffreOpportunite.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · V4-65 (esquisse A) | 3 |
 | `offre-reaction` | Réaction offerte à la table | components/shell/combat/OffreReaction.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · lib/ui/offresReaction.ts · V4-109 (esquisse A) | 3 |
 | `lancer-monstre` | Un monstre lance par le moteur | components/shell/initiative/RangeesLancer.tsx · initiative/ActionsParticipant.tsx · lib/ui/initiative.ts (lancablesDeMonstre) · lib/ui/monstreLancerApi.ts · V4-127 (esquisse A) · RangeeDegager.tsx · lib/ui/degagementApi.ts · V4-156 (esquisse A) | 5 |
@@ -96,7 +96,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
 | `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 19 |
 | `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
-| `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx · combat/FenetreDeChute.tsx | 7 |
+| `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx · combat/FenetreDeChute.tsx | 8 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
 | `afflictions` | Afflictions | afflictions/ExposerAUneAffliction.tsx · afflictions/PanneauDesAfflictions.tsx · combat/VoletDeLaSelection.tsx · V4-94 | 5 |
@@ -179,7 +179,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (141 Ko, 17 sections)
+## WikiVisuel.dc.html (145 Ko, 18 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -194,6 +194,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `tableau` | Bloc Tableau | blocks/CustomTableBlockEditor.tsx · lib/ui/tableauBloc.ts | 7 |
 | `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 6 |
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
+| `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/PlanCombat.tsx (outil « Pièges ») | 4 |
 | `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 5 |
 | `image` | Bloc Image et image dans le texte | blocks/ImageBlockEditor.tsx · entities/richtext/InlineImage.tsx · lib/ui/imageBloc.ts | 8 |
 | `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |

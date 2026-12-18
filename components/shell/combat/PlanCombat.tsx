@@ -97,6 +97,26 @@ export interface PeintureDesObstacles {
   erreur: string | null;
 }
 
+/** V4-96 (esquisse C) : la peinture des cases d'un piège du bloc « Pièges », tenue par l'écran du MJ (un clic pose ou enlève une case). */
+export interface PeintureDePiege {
+  choix: readonly { id: string; nom: string }[];
+  piegeId: string;
+  onChoisir: (id: string) => void;
+  onPeindre: (c: number, r: number) => void;
+  onTermine: () => void;
+  onAnnuler: () => void;
+  occupe: boolean;
+  erreur: string | null;
+}
+
+/** V4-96 (esquisse C) : un piège posé sur le plan, tel que le MJ seul le voit (hachuré ; repéré par la table, il est aussi dans `obstacles`). */
+export interface PiegeSurLePlan {
+  id: string;
+  nom: string;
+  cases: readonly { c: number; r: number }[];
+  etat: "arme" | "neutralise" | "inerte";
+}
+
 export interface PlanCombatProps {
   jetons: readonly JetonPlan[];
   /** Les jetons que cette personne déplace (le MJ : tous ; la joueuse : le sien). */
@@ -126,6 +146,12 @@ export interface PlanCombatProps {
   onObstacles?: () => void;
   /** V4-161 (MJ) : en mode peinture, la barre des sortes ; les jetons ne bougent plus. */
   peinture?: PeintureDesObstacles;
+  /** V4-96 (MJ seul) : les pièges posés sur ce plan, hachurés. */
+  pieges?: readonly PiegeSurLePlan[];
+  /** V4-96 (MJ) : le bouton « Pièges » de la barre du plan. */
+  onPieges?: () => void;
+  /** V4-96 (MJ) : en peinture d'un piège, la barre du piège ; les jetons ne bougent plus. */
+  peintureDePiege?: PeintureDePiege;
   /**
    * V4-143 (esquisse A) : poser un mur par deux touches (ligne : début puis fin ; anneau : centre puis bord), ou
    * retourner son côté actif. Sans cette fonction, les murs se peignent sans boutons. Lève une erreur dont le message s'affiche.
@@ -164,6 +190,8 @@ const MOTIF_OBSTACLE: Record<ObstacleKind, { motif: string | null; fond: string;
   // V4-182 (esquisse A) : l'obstacle bas en briques basses (ocre), le haut en gris plein strié.
   low: { motif: "obstacle-bas", fond: "", trait: "stroke-accent", pointille: "6 2" },
   high: { motif: "obstacle-haut", fond: "", trait: "stroke-ink" },
+  // V4-96 (esquisse C) : un piège repéré, en pointillé rouge.
+  trap: { motif: null, fond: "fill-danger/15", trait: "stroke-danger", pointille: "3 3" },
 };
 const PINCEAU_OBSTACLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", low: "bas", high: "haut", erase: "gomme" };
 
@@ -175,7 +203,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture, onMur, combatId, mj = false, cleDuTour }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture: peintureDesObstacles, pieges = [], onPieges, peintureDePiege, onMur, combatId, mj = false, cleDuTour }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -208,6 +236,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   /** V4-181 (esquisse A) : le mur tracé mais pas encore validé, quand il repousse des créatures ; `retournes` : celles poussées de l'autre côté. */
   const [poussee, setPoussee] = useState<{ zoneId: string; label: string; a: Point; b: Point; mur: { forme: "ligne" | "anneau"; tailleMax: number; epaisseur: number }; retournes: string[] } | null>(null);
   /** Un outil de pose occupe le plan : les jetons ne se glissent pas. */
+  // V4-96 : la peinture d'un piège prend les doigts comme celle des obstacles ; seule sa barre diffère.
+  const peinture = peintureDesObstacles;
+  const peintreDesCases = peintureDesObstacles ?? peintureDePiege;
   const outilActif = Boolean(zone) || murEnPose !== null || poussee !== null || ventEnPose !== null;
   const [erreur, setErreur] = useState<string | null>(null);
   const [mouvement, setMouvement] = useState<{ id: string; nom: string; deplace: number; vitesse: number; depasse: boolean } | null>(null);
@@ -412,10 +443,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       return;
     }
 
-    if (peinture) {
+    if (peintreDesCases) {
       // En peinture, un doigt pose des cases : ni jeton déplacé, ni plan glissé (deux doigts zooment toujours).
       const sous = caseDe(ecranVersMetres(p, vueRef.current, cadreRef.current));
-      peinture.onPeindre(sous.c, sous.r);
+      peintreDesCases.onPeindre(sous.c, sous.r);
       geste.current = { type: "peindre", pointeur: e.pointerId, derniere: `${sous.c}:${sous.r}` };
       return;
     }
@@ -446,11 +477,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       const facteur = g.dist > 0 ? dist / g.dist : 1;
       setVue((v) => deplacerVue(zoomerAutour(v, cadreRef.current, milieu, facteur), milieu.x - g.milieu.x, milieu.y - g.milieu.y));
       geste.current = { type: "pincer", dist, milieu };
-    } else if (g.type === "peindre" && g.pointeur === e.pointerId && peinture) {
+    } else if (g.type === "peindre" && g.pointeur === e.pointerId && peintreDesCases) {
       const sous = caseDe(ecranVersMetres(p, vueRef.current, cadreRef.current));
       const cle = `${sous.c}:${sous.r}`;
       if (cle !== g.derniere) {
-        peinture.onPeindre(sous.c, sous.r);
+        peintreDesCases.onPeindre(sous.c, sous.r);
         geste.current = { ...g, derniere: cle };
       }
     } else if (g.type === "jeton" && g.pointeur === e.pointerId) {
@@ -561,7 +592,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   return (
     <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
       {/* V4-166 : en peinture, la barre des sortes prend la place des boutons du plan, sur une seule ligne, pour que le plan garde sa hauteur. */}
-      {!peinture && (
+      {!peintreDesCases && (
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className={BOUTON_PETIT} onClick={() => setVue((v) => zoomerAutour(v, cadre, { x: cadre.largeur / 2, y: cadre.hauteur / 2 }, 1.5))} aria-label={t("zoomer")}>
           +
@@ -591,6 +622,11 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         {onObstacles && !zone && !peinture && !murEnPose && (
           <button type="button" className={BOUTON_PETIT} onClick={onObstacles}>
             {t("obstacles.ouvrir")}
+          </button>
+        )}
+        {onPieges && !zone && !murEnPose && (
+          <button type="button" className={BOUTON_PETIT} onClick={onPieges} data-testid="plan-pieges">
+            {t("pieges.ouvrir")}
           </button>
         )}
         {onMur &&
@@ -696,6 +732,37 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           </span>
         </div>
       )}
+      {peintureDePiege && (
+        <div className="flex shrink-0 items-center gap-2 overflow-x-auto rounded-xl border border-danger bg-danger/10 px-2.5 py-1.5" role="group" aria-label={t("pieges.barre")} data-testid="barre-pieges">
+          <span className="shrink-0 text-xs font-bold uppercase tracking-wide text-ink-muted">{t("pieges.consigne")}</span>
+          <select
+            value={peintureDePiege.piegeId}
+            disabled={peintureDePiege.occupe}
+            onChange={(e) => peintureDePiege.onChoisir(e.target.value)}
+            aria-label={t("pieges.lequel")}
+            className="min-h-11 shrink-0 rounded-full border border-edge bg-panel px-3 py-1 text-xs text-ink"
+          >
+            {peintureDePiege.choix.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nom}
+              </option>
+            ))}
+          </select>
+          <span className="ml-auto flex shrink-0 items-center gap-2">
+            <button type="button" disabled={peintureDePiege.occupe} onClick={peintureDePiege.onAnnuler} className={BOUTON_PETIT}>
+              {t("obstacles.annuler")}
+            </button>
+            <button type="button" disabled={peintureDePiege.occupe} onClick={peintureDePiege.onTermine} className="min-h-11 rounded-full bg-accent px-4 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">
+              {t("obstacles.termine")}
+            </button>
+          </span>
+        </div>
+      )}
+      {peintureDePiege?.erreur && (
+        <p role="alert" className="text-xs text-danger">
+          {peintureDePiege.erreur}
+        </p>
+      )}
       {peinture?.erreur && (
         <p role="alert" className="text-xs text-danger">
           {peinture.erreur}
@@ -746,6 +813,35 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               <line x1={0} y1={0} x2={0} y2={6} className="stroke-ink" strokeWidth={2} strokeOpacity={0.6} />
             </pattern>
           </defs>
+          {/* V4-96 (MJ seul) : les cases des pièges du plan, hachurées de rouge ; le piège peint en ce moment, plus marqué. */}
+          <defs>
+            <pattern id="piege-mj" width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+              <line x1={0} y1={0} x2={0} y2={6} className="stroke-danger" strokeWidth={2} strokeOpacity={0.55} />
+            </pattern>
+          </defs>
+          {pieges.flatMap((pg) =>
+            pg.cases.map((x) => {
+              const coin = ecran({ x: x.c * CASE_M, y: x.r * CASE_M });
+              const actif = peintureDePiege?.piegeId === pg.id;
+              return (
+                <rect
+                  key={`piege:${pg.id}:${x.c}:${x.r}`}
+                  x={coin.x}
+                  y={coin.y}
+                  width={casePx}
+                  height={casePx}
+                  fill="url(#piege-mj)"
+                  className="stroke-danger"
+                  strokeWidth={actif ? 2 : 1}
+                  strokeOpacity={pg.etat === "arme" ? 1 : 0.4}
+                  pointerEvents="none"
+                  data-piege={pg.id}
+                >
+                  <title>{pg.nom}</title>
+                </rect>
+              );
+            }),
+          )}
           {obstacles.map((o) => {
             const m = MOTIF_OBSTACLE[o.k];
             const coin = ecran({ x: o.c * CASE_M, y: o.r * CASE_M });
@@ -1019,7 +1115,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, cases: mesure.cases, n: mesure.metres })}
           </p>
         ) : (
-          <p className="text-ink-muted" title={t(peinture ? "obstacles.aide" : "aide")}>{t(peinture ? "obstacles.aide" : "aide")}</p>
+          <p className="text-ink-muted" title={t(peintreDesCases ? "obstacles.aide" : "aide")}>{t(peintreDesCases ? "obstacles.aide" : "aide")}</p>
         )}
         {mouvement && (
           <p className={mouvement.depasse ? "text-accent" : "text-ink-soft"} data-testid="plan-mouvement">

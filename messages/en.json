@@ -876,6 +876,21 @@
         "conduite": "Imposed conduct: {ordre}",
         "conduiteTable": "Conduct rolled on a d{de} each turn",
         "teleporte": "Teleports up to {m} m, to an unoccupied space it can see",
+        "objet_open": "Opens a closed object: a lock, a bar or a stuck door",
+        "objet_lock": "Magically locks an entry; no nonmagical opening",
+        "objet_repair": "Repairs a break in the touched object",
+        "objet_break": "Breaks the object; it no longer closes",
+        "objetVerrouReprime": "an Arcane Lock is suppressed for {min} minutes",
+        "objetTaille": "break of {m} m at most",
+        "illusion_image": "Creates the image of an object or creature within a {m} m cube",
+        "illusion_sound": "Creates a sound",
+        "illusion_image_sound": "Creates an image with its sounds within a {m} m cube",
+        "illusion_image_or_sound": "Creates a sound or the image of an object within a {m} m cube",
+        "illusionDd": "a Study (Investigation) against DC {dd} pierces it; touching an image too",
+        "voyage_known_place": "Carries up to {n} travelers to a known place",
+        "voyage_plane": "Carries up to {n} travelers to another plane",
+        "voyage_sanctuary": "Carries up to {n} travelers to the designated sanctuary",
+        "voyageFamiliarite": "Teleportation familiarity table, d100",
         "transfere": "Moves “{effet}” to the target",
         "transfereSiTombe": "Moves “{effet}” to the target if its bearer has dropped",
         "moitieDe": "half of {montant}",
@@ -2744,6 +2759,9 @@
     }
   },
   "bataille": {
+    "pieges": {
+      "lu": "Got it"
+    },
     "obstaclesErreur": "The obstacles could not be saved.",
     "demandes": {
       "aria": "Answers awaited",
@@ -2893,6 +2911,12 @@
     "garderUneCible": "Keep at least one target, or cancel.",
     "validerZone": "Confirm the area",
     "annulerZone": "Cancel",
+    "pieges": {
+      "ouvrir": "Traps",
+      "barre": "Paint a trap's squares",
+      "consigne": "Click squares to add or remove",
+      "lequel": "Trap to paint"
+    },
     "obstacles": {
       "ouvrir": "Obstacles and cover",
       "barre": "Paint obstacles",
@@ -2922,7 +2946,8 @@
         "sheer": "{n, plural, one {# sheer square} other {# sheer squares}}",
         "void": "{n, plural, one {# void square} other {# void squares}}",
         "low": "{n, plural, one {# low obstacle} other {# low obstacles}}",
-        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}"
+        "high": "{n, plural, one {# high obstacle} other {# high obstacles}}",
+        "trap": "{n, plural, one {# spotted trap square} other {# spotted trap squares}}"
       }
     }
   },

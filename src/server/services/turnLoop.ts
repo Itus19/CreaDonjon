@@ -56,6 +56,8 @@ import { setItemEquipped } from "@/src/server/services/inventoryActions";
 import { objetsTenus } from "@/src/core/rules/composantes";
 import { poserAuSol } from "@/src/core/rules/auSol";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { mondeDuTour } from "@/src/server/services/mondeRepondAuxSortsSolo";
+import { rangerDansLeSacSolo } from "@/src/server/services/sacSansFondSolo";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
@@ -1058,6 +1060,8 @@ async function applyResolvedTurn(
   let reprise: { dormies: number; interruptions: number } | null = null;
   // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
   let route: TourDeRoute | null = null;
+  /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
+  let lieuLointain: string | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
   let faitsDeLaNuit: string[] = [];
@@ -1392,6 +1396,33 @@ async function applyResolvedTurn(
       // Le tour passe d'abord : la détection se redira au prochain.
       console.error("Détection de la magie non relue", e);
     }
+    // V4-116 (G1, contenir) — « je range la corde dans le sac sans fond » : le sac change, le poids porté aussi.
+    if (params.choiceKind === "free") {
+      try {
+        const range = await rangerDansLeSacSolo(supabase, { ctx, text: params.text, callerId: params.callerId });
+        if (range) faitsDuPlan = [...faitsDuPlan, range.fait];
+      } catch (e) {
+        // Le tour passe d'abord : l'objet reste où il était.
+        console.error("Objet non rangé dans le sac", e);
+      }
+    }
+    // V4-116 (G1, G2, G3) — le monde répond aux sorts : objets et illusions dans la scène, voyage lointain ; ce que voit le personnage des illusions.
+    try {
+      const monde = await mondeDuTour(supabase, {
+        scene,
+        record,
+        campaignId: params.campaignId,
+        pcId: params.entityId,
+        text: params.text,
+        jetDInvestigation: () => serverRng.nextInt(20) + 1 + ctx.sheet.skills.investigation.mod,
+      });
+      scene = monde.scene;
+      faitsDuPlan = [...faitsDuPlan, ...monde.faits];
+      lieuLointain = monde.lieu;
+    } catch (e) {
+      // Le tour passe d'abord : le monde se relira au prochain.
+      console.error("Le monde n'a pas répondu au sort", e);
+    }
     // V3.2-220 — l'aide du familier sert à une attaque, puis tombe.
     if ((params.choiceKind === "weapon_attack" || params.choiceKind === "cast_spell") && scene.aideRecue?.includes(params.entityId)) {
       const restent = scene.aideRecue.filter((id) => id !== params.entityId);
@@ -1429,10 +1460,12 @@ async function applyResolvedTurn(
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
     // V3.2-225 — la scène quitte le lieu : la page de la route, ou la ville d'arrivée (découverte, alentours, réputation).
-    if (route?.lieu && route.lieu !== scene.locationId) {
+    // V4-116 (G3) : un voyage lointain (Téléportation, Mot de retour) pose la scène à l'arrivée, sans route.
+    const versLieu = route?.lieu ?? lieuLointain;
+    if (versLieu && versLieu !== scene.locationId) {
       try {
         const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
-        scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: route.lieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
+        scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: versLieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
       } catch (e) {
         console.error("Voyage : la scène n'a pas changé de lieu", e);
       }

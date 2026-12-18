@@ -67,3 +67,16 @@ export async function raiseDeadSigned(supabase: TypedClient, payload: string, si
   const { error } = await supabase.rpc("engine_raise_dead", { p_payload: payload, p_signature: signature });
   if (error) throw new Error(`Retour à la vie refusé : ${error.message}`);
 }
+
+/** V4-96 — les blocs « Pièges » qui portent un piège posé sur le plan de ce combat (demande signée). */
+export async function readCombatTrapsSigned(supabase: TypedClient, payload: string, signature: string): Promise<{ block_id: string; entity_id: string; version: number; data: unknown }[]> {
+  const { data, error } = await supabase.rpc("engine_read_combat_traps", { p_payload: payload, p_signature: signature });
+  if (error) throw new Error(`Lecture des pièges du combat refusée : ${error.message}`);
+  return data ?? [];
+}
+
+/** V4-96 — le piège qui a joué : son état d'après, la facette « il a joué » et les obstacles du combat (demande signée). */
+export async function springTrapSigned(supabase: TypedClient, payload: string, signature: string): Promise<void> {
+  const { error } = await supabase.rpc("engine_spring_trap", { p_payload: payload, p_signature: signature });
+  if (error) throw new Error(`Piège refusé : ${error.message}`);
+}

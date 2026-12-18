@@ -644,8 +644,11 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
 /** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. V4-105 (D10) : `charmed_by_target`, le personnage est charmé par sa cible. */
-/** V4-93 : `beyond_range` (au-delà de la longue portée de l'arme), `no_ammunition` (plus de munition pour cette arme). */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition";
+/**
+ * V4-93 : `beyond_range` (au-delà de la longue portée de l'arme), `no_ammunition` (plus de munition pour cette arme).
+ * V4-116 : `magic_lock`, la chose visée est sous Verrou magique : aucune ouverture sans magie, donc aucun jet.
+ */
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition" | "magic_lock";
 
 /** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
 function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
@@ -1642,6 +1645,7 @@ export async function proposeIntentRequest(
           tier,
         })
       : null;
+  if (fin?.impossible) return { error: fin.impossible };
   if (fin) {
     basis.dc_detail = fin.detail;
     if (fin.advantage) basis.advantage = combineAdvantage(basis.advantage ?? choice.advantage, fin.advantage);
