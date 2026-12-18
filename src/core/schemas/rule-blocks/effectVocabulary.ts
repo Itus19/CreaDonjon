@@ -592,6 +592,12 @@ export const zDurableEffect = z.object({
    * Un assaillant Aveuglé, ou doté de vision aveugle ou de vision véritable, n'est pas trompé (`imageMiroir.ts`).
    */
   duplicates: z.number().int().min(1).max(5).optional(),
+  /**
+   * V4-195 (Clignotement) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il passe sur le Plan
+   * Éthéré jusqu'au début de son tour suivant : les créatures de l'autre plan ne le perçoivent ni ne l'affectent
+   * (`clignotement.ts`).
+   */
+  blink: z.literal(true).optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

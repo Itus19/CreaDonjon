@@ -19390,5 +19390,29 @@
         }
       ]
     }
+  },
+  "blink": {
+    "_regle": "V4-195 — Clignotement : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Lancez 1d6 à la fin de chacun de vos tours",
+          "missing": "Joué en solo (les PNJ ne visent pas le personnage passé sur le Plan Éthéré) ; à la table, le d6 et le passage se jouent à la main, comme le retour à 3 m au plus de l'espace quitté et l'action contre une créature éthérée (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
+  "true-strike": {
+    "_regle": "V4-195 — Coup au but : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Les jets d’attaque et de dégâts correspondants se basent sur",
+          "missing": "Joué en solo par le chemin de l'attaque d'arme ; à la table, l'attaque se fait à la main avec la caractéristique d'incantation et les dés radiants en plus (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
   }
 }

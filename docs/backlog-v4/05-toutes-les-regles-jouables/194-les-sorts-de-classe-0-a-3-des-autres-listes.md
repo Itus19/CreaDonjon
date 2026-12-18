@@ -51,10 +51,16 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Stabilisation** : nouvel effet `stabilize` (une créature à 0 PV, pas morte, devient Stable : trois réussites aux jets contre la mort), au bout d'un seuil de PV à 0 (`hp_threshold`). Joué en solo, à la table (sort d'effet) et par le MJ pour un monstre ; une ligne à fiche non PJ (un compagnon) porte alors ses jets contre la mort. Une cible debout : « sans effet ». Un PNJ ne le prend jamais pour une attaque (il ne vaut rien contre un ennemi).
 - **Image miroir** : brique d'effet qui dure `duplicates` (trois répliques, gardées sur la ligne de l'effet). En solo, chaque attaque d'un PNJ qui touche le personnage lance un d6 par réplique ; un 3 ou plus, une réplique prend le coup et se dissipe, la dernière met fin au sort. Aussi après une réaction (Bouclier passé). Un assaillant Aveuglé, à vision aveugle ou véritable n'est pas trompé (`imageMiroir.ts`).
 
+## Compléter d'abord, 5e passe (18 décembre)
+
+- **Clignotement** : brique d'effet qui dure `blink`. En solo, à la fin du tour du personnage, juste avant ceux des PNJ, le serveur lance 1d6 ; sur 4 à 6, il est sur le Plan Éthéré jusqu'au début de son tour suivant et aucun PNJ ne le vise ce round (`clignotement.ts`).
+- **Coup au but** : nouveau genre de sort `weapon_attack` (une attaque de source `weapon`). En solo, le sort se joue par le chemin de l'attaque d'arme avec l'arme équipée (celle que la phrase nomme d'abord), par la caractéristique d'incantation (`caracImposee`) ; dégâts radiants si la phrase le dit, 1d6 radiant en plus au niveau 5, 2d6 au 11, 3d6 au 17 (doublés sur un critique) ; il se paie comme un sort (l'action Magie). Sans arme équipée, refusé (`weapon_not_held`).
+- Glyphe de garde reste au V4-195 : c'est un piège posé sur un lieu, que le moteur des pièges ne sait pas encore construire d'après un sort.
+
 ## Limites
 
 Reprises par **V4-195** :
-- Sorts non écrits faute de brique : Coup au but, Clignotement, Glyphe de garde. Identification est traitée par V4-95.
+- Sort non écrit faute de brique : Glyphe de garde. Identification est traitée par V4-95.
 - Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

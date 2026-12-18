@@ -109,6 +109,7 @@ import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerRele
 import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
 import { perceptionConditions, sensesFromStatBlock } from "@/src/core/rules/perception";
+import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
 import { coupSurLesDoubles, effetADoubles, phraseDesDoubles, voitAuTraversDesDoubles } from "@/src/core/rules/imageMiroir";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -979,6 +980,17 @@ async function jouerTourDesPnjSansSelles(
         })
     : [];
   const briquesDuPj = effetsDuPj.map(briquesDeLEffet);
+  // V4-195 (Clignotement) : la fin du tour du personnage, juste avant ceux des PNJ : le d6 ; sur 4 à 6, il est sur le
+  // Plan Éthéré jusqu'au début de son prochain tour, et aucun PNJ ne le vise ce round. Rien n'est écrit : le passage
+  // ne dure que ce tour des PNJ (une reprise après une réaction le perd : il n'y a pas de réaction quand nul ne le vise).
+  let pjEthere = false;
+  if (!params.reprise && !avantLePjSeulement && pjEntite && (pv.get(pj.id) ?? 0) > 0) {
+    const clignote = clignoteALaFinDuTour(effetsDuPj, pjEntite, serverRng);
+    if (clignote) {
+      pjEthere = clignote.ethere;
+      faits.push(phraseDuClignotement(clignote, pj.label));
+    }
+  }
   /**
    * V4-195 (Image miroir) — un PNJ vient de toucher le personnage par un jet d'attaque : un d6 par double restant ; un
    * 3 ou plus, un double prend le coup à sa place (aucun dégât, aucun effet). Le compte restant s'écrit sur la ligne
@@ -3371,6 +3383,8 @@ async function jouerTourDesPnjSansSelles(
       // V4-114 : « Cesse le combat » (Suggestion) : ni la source ni son camp.
       .filter((p) => campEpargne === null || campDe(p) !== campEpargne)
       // V4-142 : l'engloutie est à l'abri total du dehors et ne vise que celle qui l'a engloutie ; celle-ci la ronge sans la frapper.
+      // V4-195 (Clignotement) : sur le Plan Éthéré, le personnage est hors de portée de ce plan.
+      .filter((p) => !(pjEthere && p.id === pj.id))
       .filter((p) => engloutiPar(etatsActuels(p)) === null && !abriTotalDEngloutissement({ id: pnj.id, conditions: etatsActuels(pnj) }, { id: p.id, conditions: etatsActuels(p) }))
       .map((p) => ({ id: p.id, joueur: p.id === pj.id, pv: pv.get(p.id) ?? 0, menace: p.entity_id !== null && p.entity_id === menace }));
     // V4-125 : le personnage est Caché. Sa Perception passive le trouve sans rien dépenser ; sinon il vise un autre

@@ -103,6 +103,8 @@ export interface ActiveDurableEffect {
   conduct?: ConductBrick;
   /** V4-195 (Image miroir) : les doubles qui restent ; à zéro, l'effet est retiré (`imageMiroir.ts`). */
   doubles?: number;
+  /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
+  clignote?: true;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
@@ -241,6 +243,7 @@ export function instantiateDurableEffect(
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
+    ...(def.blink ? { clignote: true as const } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
@@ -604,6 +607,7 @@ export const zStoredEffectPayload = z.object({
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
+  clignote: z.literal(true).optional(),
 });
 
 export interface StoredEffectRow {
@@ -655,6 +659,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
+      ...(e.clignote ? { clignote: true as const } : {}),
     },
   };
 }

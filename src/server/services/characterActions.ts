@@ -668,6 +668,8 @@ export async function rollWeaponAttack(
     faits?: FaitsDuJet;
     /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
     rng?: Rng;
+    /** V4-195 (Coup au but) : la caractéristique imposée par le sort (celle d'incantation), au lieu de la Force ou de la Dextérité. */
+    caracImposee?: Ability;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -677,7 +679,7 @@ export async function rollWeaponAttack(
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
 
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
+  const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
@@ -734,6 +736,8 @@ export async function rollWeaponDamage(
     faits?: FaitsDuJet;
     /** V4-159 : les dés de l'arme saisis à la table (`rngDeLaTable`) ; les dés à part (Marque du chasseur) restent au serveur. */
     rng?: Rng;
+    /** V4-195 (Coup au but) : la caractéristique imposée par le sort (celle d'incantation), au lieu de la Force ou de la Dextérité. */
+    caracImposee?: Ability;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -744,7 +748,7 @@ export async function rollWeaponDamage(
   const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
+  const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
   const modCarac = ctx.sheet.abilities[ability].mod;
   const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.

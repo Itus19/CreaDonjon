@@ -51,7 +51,8 @@ import { dcDetailFr, type DcDetail } from "@/src/core/rules/fineDc";
 import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, modsDeLaFiche, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
-import { deDeBonusSigne, lancerUnDeDeBonus } from "@/src/core/dice/roll";
+import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
+import { armeDeLIncantation, choisitLeRadiant, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
@@ -650,6 +651,16 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
  */
 export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition" | "magic_lock";
 
+/** V4-195 (Coup au but) : l'arme de l'incantation, parmi les armes équipées (celle que la phrase nomme d'abord). */
+function armeDuCoupAuBut(ctx: CharacterActionContext, phrase: string): string | null {
+  const armes = (ctx.inventoryData?.items ?? []).flatMap((i) => {
+    if (!i.equipped) return [];
+    const tenue = armeDuPersonnage(ctx, i.id);
+    return "error" in tenue ? [] : [{ id: i.id, label: tenue.label, distance: tenue.weapon.isRanged }];
+  });
+  return armeDeLIncantation(armes, phrase);
+}
+
 /** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
 function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
   const tenue = armeDuPersonnage(ctx, itemId);
@@ -1072,10 +1083,19 @@ export async function executeIntent(
   // survit pas a une lecture par propriete dans une closure.
   // V3.2-220 : l'action Aider du familier donne l'avantage à la prochaine attaque (arme ou sort).
   const aide = data.aideRecue === true && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell");
-  const choice: IntentChoice =
+  const choixAide: IntentChoice =
     aide && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell")
       ? { ...params.choice, advantage: combineAdvantage(params.choice.advantage, "advantage") }
       : params.choice;
+  // V4-195 (Coup au but) : le sort EST une attaque avec l'arme tenue, par la caractéristique d'incantation. Il se joue par
+  // le chemin de l'attaque d'arme ci-dessous ; il se paie comme le sort (le tour le compte en `cast_spell`).
+  const sortDArme = choixAide.kind === "cast_spell" ? (data.spells ?? []).find((s) => s.key === choixAide.actionId && s.genre === "weapon_attack") : undefined;
+  const coupDuSort = sortDArme && choixAide.kind === "cast_spell" ? armeDuCoupAuBut(ctx, params.text) : undefined;
+  if (sortDArme && !coupDuSort) return { error: "weapon_not_held" };
+  if (sortDArme && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
+  const choice: IntentChoice =
+    coupDuSort && choixAide.kind === "cast_spell" ? { kind: "weapon_attack", actionId: coupDuSort, targetId: choixAide.targetId, advantage: choixAide.advantage } : choixAide;
+  const caracDuSort = sortDArme ? ctx.sheet.spellcasting?.ability : undefined;
   const target =
     choice.kind === "free" || choice.targetId === null
       ? null
@@ -1164,6 +1184,7 @@ export async function executeIntent(
       entityId: params.entityId,
       campaignId: params.campaignId,
       itemId: choice.actionId,
+      ...(caracDuSort ? { caracImposee: caracDuSort } : {}),
       advantage: combineAdvantage(etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage, avantageDuTir),
       locale: params.locale,
     });
@@ -1185,6 +1206,7 @@ export async function executeIntent(
     const hit = tir?.rateDOffice ? false : verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
+    if (sortDArme) facts.push(`${data.actor.name} lance ${sortDArme.label} : son attaque se fonde sur sa caractéristique d'incantation.`);
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
@@ -1203,6 +1225,7 @@ export async function executeIntent(
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
+    const effetsDuSort: ResolvedEffect[] = [];
     if (hit === true) {
       const damageRoll = await rollWeaponDamage(supabase, {
         entityId: params.entityId,
@@ -1212,9 +1235,17 @@ export async function executeIntent(
         versatile: false,
         lightExtra: choice.extra === "light",
         locale: params.locale,
+        ...(caracDuSort ? { caracImposee: caracDuSort } : {}),
       });
       if ("error" in damageRoll) return { error: damageRoll.error };
       damage = damageRoll.damage ?? null;
+      // V4-195 (Coup au but) : les dés radiants en plus, selon le niveau (doublés sur un critique), à part de ceux de l'arme.
+      const desRadiants = sortDArme ? desRadiantsDuCoupAuBut(ctx.characterData.classes.reduce((s, c) => s + c.level, 0)) * (attack.isCritical ? 2 : 1) : 0;
+      if (desRadiants > 0 && target) {
+        const radiants = rollDice(desRadiants, 6, serverRng);
+        effetsDuSort.push({ action: "deal_damage", who: target.id, amount: radiants.total, damage_type: "radiant" });
+        facts.push(`${sortDArme!.label} : ${radiants.total} dégâts radiants en plus (${desRadiants}d6 : ${radiants.rolls.join(", ")}).`);
+      }
       if (damage) {
         // Les PV de la cible ne bougent pas : appliquer un effet est V3-B2.
         // Le fait est etabli et journalise, ce qui est tout ce dont la
@@ -1230,8 +1261,10 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}) } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : {}) } : null,
       weapon: attackRoll.weaponLabel,
+      // V4-195 (Coup au but) : le sort lancé, pour le journal (le coût se lit au tour, comme un sort : l'action Magie).
+      ...(sortDArme ? { spell: { key: sortDArme.key, label: sortDArme.label, cost: sortDArme.cost } } : {}),
     };
     const eventId = await journalTurn(supabase, {
     campaignId: params.campaignId,
@@ -1241,7 +1274,7 @@ export async function executeIntent(
     payload,
     ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
-    return { kind: "roll", facts, eventId, detail: payload, effects: [] };
+    return { kind: "roll", facts, eventId, detail: payload, effects: effetsDuSort };
   }
 
   const rollParams = {
