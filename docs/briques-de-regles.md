@@ -135,9 +135,9 @@
 
 | Code | Brique | Forme | État | Phase | Règles (échantillon) | Exemples du SRD | Ticket |
 |---|---|---|---|---|---:|---|---|
-| G1 | Effet sur un objet du monde | ouvrir, réparer, verrouiller, briser (effet `object_effect`, `objetDuMonde.ts`) ; contenir (cible `contain.lb`, `encumbrance.ts`) | existe | — | 2 | Sac sans fond, Carafe intarissable | — |
-| G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD (effet `create_illusion`, `illusion.ts`) | existe | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | — |
-| G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan (effet `travel_far`, table de familiarité, `voyageLointain.ts`) | existe | — | 1 | Téléportation | — |
+| G1 | Effet sur un objet du monde | ouvrir, réparer, verrouiller, briser (effet `object_effect`, `objetDuMonde.ts` ; à la table, bloc « Magie du lieu », V4-196) ; contenir (cible `contain.lb`, `encumbrance.ts`) | existe | — | 2 | Sac sans fond, Carafe intarissable | — |
+| G2 | Illusion à percer | une image ou un son posé dans la scène, un test d'Investigation contre le DD (effet `create_illusion`, `illusion.ts` ; Terrain hallucinatoire et bloc « Magie du lieu » de la table, V4-196) | existe | — | 3 | Image silencieuse, Tarot fantasmagorique, Mimique | — |
+| G3 | Voyage lointain | déplacer le groupe vers un lieu connu ou un autre plan (effet `travel_far`, table de familiarité, `voyageLointain.ts` ; V4-196 : plans = pages de lieu marquées, cercles connus, temps en ville, objet lié, Cercle de téléportation, Voie végétale) | existe | — | 1 | Téléportation | — |
 | G4 | Table tirée | « le MJ décide » devenu une table ou un choix contraint en données ; effet `roll_table` (un dé, des plages, des effets par entrée) et table de conduite (`tableTiree.ts`) | existe | — | 8 | Confusion, Sac à malices | — |
 
 ## 2. Les comptes par brique

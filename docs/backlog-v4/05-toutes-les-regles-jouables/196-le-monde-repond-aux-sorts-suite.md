@@ -1,4 +1,4 @@
-# ☐ V4-196 — Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-196 — Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -13,8 +13,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Briques du corpus** encore à saisir : Terrain hallucinatoire, Tarot fantasmagorique, Mimique (G2) ; Carafe intarissable (G1) ; Cercle de téléportation, Voie végétale (G3).
 
 **Critères d'acceptation**
-- [ ] Les esquisses de la table et du Sac ont été choisies par l'auteur, puis codées.
-- [ ] L'onglet Sac montre le contenu du Sac sans fond et y range ou en sort un objet d'un geste.
-- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Les esquisses de la table et du Sac ont été choisies par l'auteur, puis codées.
+- [x] L'onglet Sac montre le contenu du Sac sans fond et y range ou en sort un objet d'un geste.
+- [x] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-116.
+
+**Ce qui a été fait** (fil « Faire répondre le monde aux sorts, suite », 18 décembre 2026 ; esquisses `/mnt/project-files/monde-repond-aux-sorts/esquisses.html`, choix de l'auteur : A partout ; aucune migration).
+- **Les plans (choix A)** : un plan est une page de lieu marquée « Autre plan ». Deux pastilles dans l'en-tête d'une page de lieu, MJ seul (`PastillesDuLieu.tsx`, choix A), « Autre plan » et « Cercle de téléportation », rangées dans un bloc neuf `place_traits` hors palette (la colonne `entities.tags` n'existe plus depuis 2026-08). En solo, Changement de plan mène à la page de plan que nomme la phrase ; depuis un plan, il ramène à la ville de la carte nommée ; Téléportation, Cercle et Voie végétale sont refusés depuis un autre plan.
+- **Familiarité** (`voyageLointain.ts`) : l'horloge (`advanceSceneTime`) compte le temps passé par ville (`scene.tempsEnVille`, 60 villes au plus) : 7 jours cumulés = grande familiarité, 1 jour ou 2 séjours = vu plusieurs fois, sinon vu une fois. Objet lié : un objet du sac pris là-bas depuis moins de 180 jours (`taken_from` posé par les achats solo, `applyTrade`). Cercle permanent : les cercles connus (`scene.cerclesConnus`) ; chaque capitale et chaque ville réputée qui a un temple en ont un, plus les pages marquées ; le premier Cercle de téléportation donne les deux plus proches par la route, étudier un cercle sur place l'apprend.
+- **Briques du corpus** : Cercle de téléportation et Voie végétale (G3 ; un lieu déjà visité, biome sans grande plante exclu), Terrain hallucinatoire (G2, le toucher révèle, texte du SRD FR) dans `spell-effects-2024.json`.
+- **Onglet Sac (choix A)** : la ligne d'un contenant se déplie, jauge de poids, « Sortir » par objet, « Ranger » ou « Ranger dans X » ; surcharge et sac dans le sac passent par une confirmation (`rangerDepuisLaFiche`, route `/api/entities/[id]/actions/ranger`). Le poids porté de la fiche compte les contenants (`contenancesDuSac`).
+- **La table (choix A)** : bloc « Magie du lieu » (`world_magic`, MJ seul, hors liens de partage, famille récit ; `magieDuLieu.ts`, `magieDuLieuDuMj.ts`, route `/api/campaigns/[id]/magie-du-lieu`, `WorldMagicBlockEditor.tsx`) : objets du monde (ouvrir, fermer, briser, rétablir, Déblocage, Verrou magique, Réparation lancés d'une fiche), illusions (qui les a percées, Étude jouée par le serveur contre le DD de la fiche du lanceur, toucher), et fenêtre de Téléportation (le moteur propose objet lié ou vu une fois, le MJ corrige, d100 du serveur, dégâts d'incident appliqués).
+
+**Limites, reprises par V4-198.** PNJ qui posent des illusions (attend la PR 402 sur `npcSpells.ts`) ; Tarot fantasmagorique, Mimique, Carafe intarissable (activations d'objets magiques hors sort, non branchées en solo) ; la table n'a pas d'horloge à la minute (une illusion ou un verrou réprimé attend le geste du MJ) et ne déplace pas de scène (le MJ ouvre la page d'arrivée) ; « Sortir » en combat ne décompte pas l'action Utiliser ; la provenance n'est posée que par les achats solo ; l'arrivée sur un plan est la page elle-même, sans pièce tirée.
