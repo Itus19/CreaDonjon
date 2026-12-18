@@ -360,6 +360,7 @@ export default function FicheJouableSolo({
     spellLevels,
     currencySystem,
     objetsMagiques,
+    weight,
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
@@ -484,6 +485,23 @@ export default function FicheJouableSolo({
       apresGesteFiche();
       if (moyen === "short_rest") await reloadRemote();
       return corps.fait ?? "";
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** V4-196 (esquisse A) : « Ranger » dans un Sac sans fond, « Sortir ». */
+  async function rangerDansLeSac(itemId: string, contenantId: string | null, confirmer: boolean): Promise<{ fait?: string; aConfirmer?: string; erreur?: string }> {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/entities/${entityId}/actions/ranger`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId, itemId, contenantId, confirmer }) });
+      const corps = (await res.json().catch(() => null)) as { fait?: string; aConfirmer?: string; error?: string; block?: { id: string; version: number; data: unknown } } | null;
+      if (corps?.aConfirmer) return { aConfirmer: corps.aConfirmer };
+      if (!res.ok || !corps?.block) return { erreur: corps?.error ?? "Le sac n'a pas pu être rangé." };
+      const bloc = corps.block;
+      setBlocks((prev) => (Array.isArray(prev) ? prev.map((b) => (b.id === bloc.id ? { ...b, data: bloc.data, version: bloc.version } : b)) : prev));
+      apresGesteFiche();
+      return corps.fait ? { fait: corps.fait } : {};
     } finally {
       setBusy(false);
     }
@@ -795,7 +813,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} />
+            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
           )}
 
           {tab === "magie" && spellcasting && (
