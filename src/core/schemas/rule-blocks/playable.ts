@@ -298,6 +298,19 @@ export const zRollOperation = z.discriminatedUnion("op", [
     formula: zFormulaNode,
     damage_type: z.string().min(1).optional(),
     extra_vs: z.object({ creature_types: z.array(z.string().min(1)).min(1), formula: zFormulaNode }).optional(),
+    /** V4-197 : seulement au premier round d'un combat (le jet le dit, `PendingRoll.firstRound` ; ne le sachant pas, rien). */
+    first_round: z.literal(true).optional(),
+  }),
+  /**
+   * V4-197 : la cible fait une sauvegarde contre `dc` ; ratée, les dégâts du jet sont multipliés par `factor`
+   * (Coup meurtrier : × 2). `first_round` : seulement au premier round d'un combat.
+   */
+  z.object({
+    op: z.literal("target_save"),
+    ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+    dc: zFormulaNode,
+    factor: z.number().positive(),
+    first_round: z.literal(true).optional(),
   }),
   /** V3.1-207 : l'assaillant fait une sauvegarde contre `dc` ; échec : l'attaque rate (Majesté souveraine). */
   z.object({ op: z.literal("attacker_save"), ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }),
@@ -323,6 +336,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
   add_damage: ["damage"],
+  target_save: ["damage"],
   attacker_save: ["attack"],
   redirect: ["attack"],
   reroll_weapon_dice: ["damage"],

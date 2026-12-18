@@ -3,7 +3,9 @@ import type { Rng } from "../dice/rng";
 import {
   TRIGGER_EVENTS,
   TRIGGER_LIMITS,
+  resolveEffectList,
   runTriggers,
+  zEffect,
   zTrigger,
   type Trigger,
   type TriggerActorState,
@@ -402,5 +404,39 @@ describe("l'alias « self » : le porteur de la regle", () => {
   it("laisse intact un contexte ou l'acteur s'appelle reellement « self »", () => {
     const out = runTriggers({ event: { event: "damage_taken", subject: "self" }, triggers: [rage], ctx: { actors: { self: porteur } }, rng: fixedRng([0]) });
     expect(out.effects).toEqual([{ action: "heal", who: "self", amount: 2 }]);
+  });
+});
+
+describe("V4-197 — dégâts qui ignorent la Résistance", () => {
+  it("« ignore_resistance » donne son propre type de dégâts à surmonter", () => {
+    const [d] = resolveEffectList(
+      [{ action: "deal_damage", who: "self", amount: { op: "num", value: 7 }, damage_type: "poison", ignore_resistance: true }],
+      ctxWith(),
+      { event: "attack_hit", subject: "attaquant" },
+      fixedRng([0])
+    );
+    expect(d).toEqual({ action: "deal_damage", who: "self", amount: 7, damage_type: "poison", ignore_resistance: ["poison"] });
+  });
+
+  it("sans type de dégâts, rien à surmonter : la marque est refusée par le vocabulaire", () => {
+    expect(zEffect.safeParse({ action: "deal_damage", who: "self", amount: { op: "num", value: 1 }, ignore_resistance: true }).success).toBe(false);
+  });
+});
+
+describe("V4-197 — une téléportation à la portée lancée", () => {
+  it("3 m × 1d8 : la portée lancée par le moteur, jamais au-delà du plafond écrit", () => {
+    const sauter = (de: number) =>
+      resolveEffectList(
+        [{ action: "teleport", who: "self", range_m: 24, range_formula: { op: "mul", args: [{ op: "num", value: 3 }, { op: "dice", count: { op: "num", value: 1 }, faces: { op: "num", value: 8 } }] } }],
+        ctxWith(),
+        { event: "attack_hit", subject: "attaquant" },
+        fixedRng([de])
+      )[0];
+    expect(sauter(4)).toEqual({ action: "teleport", who: "self", range_m: 15 });
+    expect(sauter(7)).toEqual({ action: "teleport", who: "self", range_m: 24 });
+  });
+
+  it("sans formule, la portée écrite reste", () => {
+    expect(resolveEffectList([{ action: "teleport", who: "self", range_m: 9 }], ctxWith(), { event: "attack_hit", subject: "attaquant" }, fixedRng([0]))[0]).toEqual({ action: "teleport", who: "self", range_m: 9 });
   });
 });

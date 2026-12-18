@@ -223,7 +223,7 @@ export type EffectNode =
    * V4-191 : `except_creature_types` — ces dégâts épargnent les créatures de ces types (Traversée des
    * enfers : « si elle n'est pas un Fiélon ») ; retirés par l'exécuteur quand le type de la cible est connu.
    */
-  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[] }
+  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[]; ignore_resistance?: true }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
       action: "heal";
@@ -266,7 +266,7 @@ export type EffectNode =
    * `companions` : autant de créatures consentantes à 1,5 m qui suivent.
    * L'arrivée vient du serveur (point choisi à la table, place choisie en solo).
    */
-  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number }
+  | { action: "teleport"; who: string; range_m: number; range_formula?: FormulaNode; to?: TeleportTarget; swap_with?: string; companions?: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -569,13 +569,17 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z.object({ action: z.literal("apply_modifier"), who: z.string().min(1), modifier: zModifier }),
     z.object({ action: z.literal("apply_condition"), who: z.string().min(1), key: z.string().min(1) }),
     z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1), reaction: z.literal(true).optional() }),
-    z.object({
-      action: z.literal("deal_damage"),
-      who: z.string().min(1),
-      amount: zFormulaNode,
-      damage_type: z.string().min(1).optional(),
-      except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
-    }),
+    z
+      .object({
+        action: z.literal("deal_damage"),
+        who: z.string().min(1),
+        amount: zFormulaNode,
+        damage_type: z.string().min(1).optional(),
+        except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
+        /** V4-197 (Armes envenimées) : la Résistance de la cible à CE type de dégâts ne joue pas. */
+        ignore_resistance: z.literal(true).optional(),
+      })
+      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." }),
     z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
@@ -598,6 +602,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       action: z.literal("teleport"),
       who: z.string().min(1),
       range_m: z.number().positive().max(1000),
+      /** V4-197 (Téléportation psychique : 3 m × un dé) : la portée lancée par le moteur, qui remplace `range_m` (le plafond écrit). */
+      range_formula: zFormulaNode.optional(),
       to: z.enum(TELEPORT_TARGETS).optional(),
       swap_with: z.string().min(1).optional(),
       companions: z.number().int().min(1).max(10).optional(),
@@ -1035,6 +1041,12 @@ function resolveEffect(
         branch: hit === null ? [] : hit ? (critical ? critEffects(effect.on_hit ?? []) : (effect.on_hit ?? [])) : (effect.on_miss ?? []),
       };
     }
+    case "teleport": {
+      // V4-197 : une portée lancée (3 m × le dé psionique), jamais au-delà du plafond écrit.
+      if (!effect.range_formula) return { resolved: effect as ResolvedEffect, branch: [] };
+      const { range_formula, ...reste } = effect;
+      return { resolved: { ...reste, range_m: Math.max(0, Math.min(effect.range_m, evalNumber(range_formula, ctx, fired, rng))) }, branch: [] };
+    }
     case "deal_damage":
       return {
         resolved: {
@@ -1042,6 +1054,7 @@ function resolveEffect(
           who: effect.who,
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
+          ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
         },
         branch: [],
       };

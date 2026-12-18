@@ -10,7 +10,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
@@ -97,6 +97,7 @@ import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { cibleNAPasJoue } from "@/src/server/services/combatOrder";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
@@ -139,7 +140,7 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { exigencesDuJet, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { ARME_SACREE } from "@/src/core/rules/armeSacree";
 import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
 
@@ -1547,6 +1548,8 @@ export async function resolveTargetedRoll(
         ...(marquesDuJet?.situations ?? []),
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
+        // V4-197 (Assassinat) : au premier round, la cible n'a pas encore joué ; l'ordre n'est lu que si la fiche du PJ le demande.
+        ...(action.kind === "weapon" && ctx && litLaSituation(ctx.sheet.situationalModifiers, "target_not_acted") && cibleNAPasJoue(combat, tousParticipants, attaquant, target) ? (["target_not_acted"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
         ...(enPleinSoleil(combat.lighting) || soleilDeZone ? (["in_sunlight"] as const) : []),
       ],
@@ -2059,6 +2062,15 @@ export async function resolveTargetedRoll(
       // V4-146 : le type de la cible, lu seulement si une réaction en dépend (Châtiment divin contre un Fiélon ou un Mort-vivant).
       if (reactionSelonLeType(pool.candidates)) {
         roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).creatureType };
+      }
+      // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
+      const exigences = exigencesDuJet(pool.candidates);
+      if (exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+      if (exigences.sauvegardesDeLaCible.length > 0) {
+        const targetSaves: NonNullable<PendingRoll["targetSaves"]> = {};
+        for (const carac of exigences.sauvegardesDeLaCible)
+          targetSaves[carac] = (await targetSaveBonus(supabase, { target, isPc: targetIsPc, ability: carac, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).bonus;
+        roll = { ...roll, targetSaves };
       }
       // V4-125 (esquisse A) : un roublard qui frappe à l'arme voit ses options de Frappe malicieuse avec son Attaque sournoise.
       const regles = ctx?.sheet.features.map((f) => f.key) ?? [];

@@ -463,6 +463,7 @@
           "damage_multiplier": "Multiplier les dégâts",
           "add_damage": "Ajouter des dégâts",
           "attacker_save": "Sauvegarde de l'assaillant, sinon l'attaque rate",
+          "target_save": "Sauvegarde de la cible, sinon dégâts multipliés",
           "redirect": "S'interposer (l'attaque vise celui qui réagit)",
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",

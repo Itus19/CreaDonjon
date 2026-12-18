@@ -4,7 +4,8 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
-import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, testEnSituation, type FaitsDuJet, type ModificateurEnSituation } from "@/src/core/rules/situation";
+import { cibleNAPasJoue as cibleNAPasJoueDansLOrdre } from "@/src/server/services/combatOrder";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -319,6 +320,7 @@ async function etatsPourLAttaque(
     situations: [
       ...(allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
       ...(marquesLues?.situations ?? []),
+      ...((await cibleNAPasJoue(supabase, { mods: params.ctx.sheet.situationalModifiers, lignes, attaquant: lignePj, cible: ligneCible })) ? (["target_not_acted"] as const) : []),
     ],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
@@ -330,6 +332,16 @@ async function etatsPourLAttaque(
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
+}
+
+/** V4-197 (Assassinat) : la cible n'a pas encore joué au premier round ; le combat n'est lu que si la fiche le demande. */
+async function cibleNAPasJoue(
+  supabase: TypedClient,
+  p: { mods: readonly ModificateurEnSituation[]; lignes: readonly CombatParticipantRow[]; attaquant: CombatParticipantRow | undefined; cible: CombatParticipantRow }
+): Promise<boolean> {
+  if (!litLaSituation(p.mods, "target_not_acted")) return false;
+  const combat = await getCombatById(supabase, p.cible.combat_id);
+  return combat ? cibleNAPasJoueDansLOrdre(combat, p.lignes, p.attaquant, p.cible) : false;
 }
 
 /**
