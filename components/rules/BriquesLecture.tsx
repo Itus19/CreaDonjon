@@ -127,6 +127,13 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       const titre = e.swap_with ? t("lecture.echangePlaces", { m: e.range_m }) : t(e.to === "described" ? "lecture.teleporteDecrit" : "lecture.teleporte", { m: e.range_m });
       return { titre, ...(e.companions ? { detail: t("lecture.compagnons", { n: e.companions }) } : {}) };
     }
+    // V4-116 (G1, G2, G3) : objet du monde, illusion à percer, voyage lointain.
+    case "object_effect":
+      return { titre: t(`lecture.objet_${e.op}`), ...(e.suppress_minutes ? { detail: t("lecture.objetVerrouReprime", { min: e.suppress_minutes }) } : e.max_size_m ? { detail: t("lecture.objetTaille", { m: e.max_size_m }) } : {}) };
+    case "create_illusion":
+      return { titre: t(`lecture.illusion_${e.sense}`, { m: e.size_m }), detail: t("lecture.illusionDd", { dd: formatFormulaNode(e.dc) }) };
+    case "travel_far":
+      return { titre: t(`lecture.voyage_${e.to}`, { n: e.travelers }), ...(e.familiarity ? { detail: t("lecture.voyageFamiliarite") } : {}) };
     case "transfer_effect":
       return { titre: t(e.when_bearer === "down" ? "lecture.transfereSiTombe" : "lecture.transfere", { effet: durables.get(e.effect) ? libelleFr(durables.get(e.effect)!.label) : e.effect }) };
     case "spend_resource":
