@@ -63,7 +63,8 @@ function surLesMontants(effects: readonly EffectNode[], f: (m: Montant) => Monta
 }
 
 function remplacerArbre(f: FormulaNode, motif: FormulaNode, par: FormulaNode): FormulaNode {
-  if (JSON.stringify(f) === JSON.stringify(motif)) return par;
+  // V4-195 : les dés montés gardent leur explosion (Éruption ensorcelée : 2d8 dont les 8 explosent).
+  if (JSON.stringify(f) === JSON.stringify(motif)) return f.op === "dice" && f.explode && par.op === "dice" ? { ...par, explode: f.explode } : par;
   switch (f.op) {
     case "num":
     case "ref":
@@ -98,4 +99,26 @@ export function sauvegardesALaTouche(effets: EffectsBlockData): Ability[] {
   };
   for (const e of effets.effects) if (e.action === "attack") parcourir(e.on_hit ?? []);
   return [...out];
+}
+
+type Sauvegarde = Extract<EffectNode, { action: "saving_throw" }>;
+
+/**
+ * V4-195 (Couteau de glace) — la sauvegarde du premier rang qui s'étend autour
+ * de la cible (`splash_m`), et son rayon ; `null` sans elle. Le lancer solo la
+ * joue à part, touché ou raté, sur la cible et ses voisines lues sur le plan.
+ */
+export function eclatsDuSort(effets: EffectsBlockData): { effet: Sauvegarde; rayonM: number } | null {
+  for (const e of effets.effects) {
+    if (e.action === "saving_throw" && e.splash_m !== undefined) {
+      const { splash_m: rayonM, ...effet } = e;
+      return { effet, rayonM };
+    }
+  }
+  return null;
+}
+
+/** La charge sans ses éclats : ce que l'attaque joue sur sa seule cible (`eclatsDuSort` joue le reste). */
+export function sansEclats(effets: EffectsBlockData): EffectsBlockData {
+  return { ...effets, effects: effets.effects.filter((e) => !(e.action === "saving_throw" && e.splash_m !== undefined)) };
 }

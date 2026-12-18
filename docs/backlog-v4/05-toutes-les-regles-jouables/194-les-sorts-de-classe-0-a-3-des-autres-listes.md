@@ -63,6 +63,13 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Lenteur** sur un PNJ : en solo, sa multiattaque se réduit à un coup (`attacks_per_action.one` lu par `effetsDuPnj`).
 - Glyphe de garde, examiné de nouveau : en solo, un piège posé par le personnage ne jouerait que si un PNJ le franchit, et aucun PNJ ne marche encore sur un piège ; il reste au V4-195.
 
+## Compléter d'abord, 7e passe (18 décembre)
+
+- **Lueur d'espoir** : drapeau de fiche `heal.received_max` (`healing.receivedMax`) ; en solo, le personnage qui se soigne lui-même sous le sort reçoit le maximum de ses dés (`cibleSoigneeAuMax` de `castSpell`).
+- **Éruption ensorcelée** : dés qui explosent dans le langage de formules (`explode: { on, max }` sur un nœud de dés, données seulement) ; chaque 8 ajoute un d8, jamais plus que `{spell_ability_mod}`, et la montée au niveau du personnage garde l'explosion. Le sort devient entièrement jouable.
+- **Couteau de glace** : sauvegarde `splash_m` ; en solo, touché ou raté, la cible et ses voisines à 1,50 m lues sur le plan (le lanceur compris) font le JS de Dextérité, un seul jet de froid (`eclatsDuSortSolo`).
+- **Résistance** : une fois par tour à la table, notée sur le compte de tour de la ligne (`turn_usage.once`, `reductionsDuTour`), pour les attaques et sorts lancés par le MJ, les monstres, les zones et les sauvegardes saisies par le MJ.
+
 ## Limites
 
 Reprises par **V4-195** :

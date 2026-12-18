@@ -189,7 +189,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     if (issue.degats) {
       effets.push({ action: "deal_damage", who, amount: issue.degats.amount, damage_type: issue.degats.damage_type });
       if (estPj) surDesPj.push({ ligne, montant: issue.degats.amount, type: issue.degats.damage_type, quoi: du.zone.label });
-      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr" });
+      if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type] });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
     const suiteDeLigne = parLigne.get(ligne.id) ?? { degats: [], conditions: [], retenuPar: [] };

@@ -29,7 +29,8 @@ import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDes
 import type { AdvantageState } from "@/src/core/rules/action";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { RuntimeState } from "@/src/core/schemas/runtimeState";
-import { sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
+import { eclatsDuSort, sauvegardesALaTouche } from "@/src/core/rules/chargeDuSort";
+import { runEffectList } from "@/src/core/rules/effectList";
 import { zEffectsBlockData, zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
@@ -734,6 +735,7 @@ export async function castSoloSpell(
       critical: attack.isCritical,
       rollDamage: verdict === "hit" || (appuye && verdict === "miss"),
       ...(energie ? { damageType: energie.type } : {}),
+      ...(premierEffet?.eclats ? { sansEclats: true } : {}),
       ...(cibleTouchee ? { jeu: { casterId: ctx.entityId, ...(saveDc !== undefined ? { saveDc } : {}), cibles: [cibleTouchee] } } : {}),
     });
     if ("error" in cast) return { error: spellError(cast.error) };
@@ -764,6 +766,13 @@ export async function castSoloSpell(
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
     detail.ac = ac;
     detail.verdict = verdict;
+    // V4-195 (Couteau de glace) : touché ou raté, l'éclat explose ; la cible et ses voisines lues sur le plan sauvegardent.
+    if (premierEffet?.eclats && target && saveDc !== undefined) {
+      const eclats = await eclatsDuSortSolo(supabase, { ctx, who, spellKey: spell.key, spellLabel: spell.label, eclats: premierEffet.eclats, target, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, presents: params.presents ?? [], saveDc, slotLevel });
+      facts.push(...eclats.facts);
+      effects.push(...eclats.effects);
+      detail.splash = eclats.detail;
+    }
     const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
     if (moitie !== null && cast.damage) {
       facts.push(`Sort mineur appuyé : ${target?.label ?? "la cible"} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
@@ -1023,7 +1032,9 @@ export async function castSoloSpell(
     }
     detail.power_word = { targets: visees.map((c) => c.id) };
   } else if (spell.genre === "heal") {
-    cast = await castSpell(supabase, { ...castBase, critical: false });
+    // V4-195 (Lueur d'espoir) : le personnage qui se soigne lui-même sous son effet reçoit le maximum.
+    const surSoi = !target || target.id === ctx.entityId || target.id === `entity:${ctx.entityId}`;
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(surSoi && ctx.sheet.healing.receivedMax ? { cibleSoigneeAuMax: true } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"} : ${amount} PV rendus.`);
@@ -1410,7 +1421,7 @@ async function summaryOf(
   supabase: TypedClient,
   rulesetId: string,
   spellKey: string,
-): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[]; variantesDuBuff: { id: string; def: DurableEffect }[] } | null> {
+): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[]; variantesDuBuff: { id: string; def: DurableEffect }[]; eclats: ReturnType<typeof eclatsDuSort> } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
   if (!effets.success) return null;
@@ -1421,7 +1432,8 @@ async function summaryOf(
     return def ? [{ id: v.id, def }] : [];
   });
   // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
-  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data), variantesDuBuff };
+  // V4-195 (Couteau de glace) : la sauvegarde qui s'étend autour de la cible, jouée à part, touché ou raté.
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data), variantesDuBuff, eclats: eclatsDuSort(effets.data) };
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */
@@ -1442,6 +1454,83 @@ async function knownDefensesOf(supabase: TypedClient, target: IntentTargetDetail
  * seulement les nommées. Les dégâts d'un rebond partent comme ceux d'une zone :
  * un effet par cible, avec leur type.
  */
+/**
+ * V4-195 (Couteau de glace) — la sauvegarde qui s'étend autour de la cible : la cible et chaque créature à
+ * `rayonM` mètres d'elle, lues sur le plan (le lanceur compris s'il s'y tient), sans plan la cible seule.
+ * Un seul jet de dégâts (`sharedDice`), une sauvegarde par créature, par l'exécuteur unique. Coût : la lecture
+ * du plan de `ciblesDeZoneDuPj`, et une lecture de sauvegarde par voisine.
+ */
+async function eclatsDuSortSolo(
+  supabase: TypedClient,
+  p: {
+    ctx: CharacterActionContext;
+    who: string;
+    spellKey: string;
+    spellLabel: string;
+    eclats: NonNullable<ReturnType<typeof eclatsDuSort>>;
+    target: IntentTargetDetail;
+    campaignId: string | null;
+    worldId: string;
+    locale: Locale;
+    presents: readonly IntentTargetDetail[];
+    saveDc: number;
+    slotLevel: number;
+  }
+): Promise<{ facts: string[]; effects: ResolvedEffect[]; detail: { id: string; passed: boolean; damage: number }[] }> {
+  const ability = abilityKey(p.eclats.effet.ability) ?? "dex";
+  const soiMeme: IntentTargetDetail = { id: p.ctx.entityId, label: p.who, ac: null, hpCurrent: null, source: "combat" };
+  const surLePlan = p.campaignId
+    ? await ciblesDeZoneDuPj(supabase, { campaignId: p.campaignId, casterEntityId: p.ctx.entityId, aimId: p.target.id, zone: { shape: "sphere", size: p.eclats.rayonM, origin: "point" }, presents: p.presents }).catch((e: unknown) => {
+        // L'éclat explose quand même : sans plan lisible, sur la cible seule.
+        console.error("Éclats du sort non lus sur le plan", e);
+        return null;
+      })
+    : null;
+  const ids = surLePlan ? [p.target.id, ...surLePlan.filter((id) => id !== p.target.id)] : [p.target.id];
+  const cibles = ids.flatMap((id) => (id === p.ctx.entityId ? [soiMeme] : id === p.target.id ? [p.target] : p.presents.filter((t) => t.id === id)));
+  const actors: Record<string, TriggerActorState> = {};
+  for (const c of cibles) {
+    const lu =
+      c.id === p.ctx.entityId
+        ? { bonus: p.ctx.sheet.savingThrows[ability].mod, selonEtats: null }
+        : await saveBonusOf(supabase, { target: c, ability, campaignId: p.campaignId, worldId: p.worldId, locale: p.locale, source: { sort: true, etats: [] } });
+    actors[c.id] = { conditions: [], features: [], numbers: { [`save.${ability}`]: lu.bonus }, ...(lu.selonEtats ? { saveOutcomes: { [ability]: lu.selonEtats } } : {}) };
+  }
+  const nombresDuLanceur = { "slot.level": p.slotLevel, spell_save_dc: p.saveDc };
+  const lanceur = actors[p.ctx.entityId];
+  actors[p.ctx.entityId] = lanceur ? { ...lanceur, numbers: { ...lanceur.numbers, ...nombresDuLanceur } } : { conditions: [], features: [], numbers: nombresDuLanceur };
+  const joue = runEffectList({
+    effects: [{ ...p.eclats.effet, who: "target" }],
+    durableEffects: [],
+    actorId: p.ctx.entityId,
+    targetIds: cibles.map((c) => c.id),
+    ctx: { actors },
+    originId: `spell:${p.spellKey}`,
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+    locale: p.locale,
+    sharedDice: true,
+  });
+  if (!joue.ok) {
+    console.error("Éclats du sort injouables par l'exécuteur", p.spellKey, joue.reason, joue.detail);
+    return { facts: [`${p.spellLabel} : l'explosion n'est pas jouée par le moteur.`], effects: [], detail: [] };
+  }
+  const facts = [`${p.spellLabel} explose : ${listeFr(cibles.map((c) => (c.id === p.ctx.entityId ? `${p.who} (le lanceur)` : c.label)))} — sauvegarde de ${ABILITY_LABELS[ability]} DD ${p.saveDc}.`];
+  const effects: ResolvedEffect[] = [];
+  const detail: { id: string; passed: boolean; damage: number }[] = [];
+  for (const c of cibles) {
+    const jet = joue.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === c.id);
+    const coups = joue.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id);
+    const total = coups.reduce((n, e) => n + Math.max(0, e.amount), 0);
+    effects.push(...coups);
+    detail.push({ id: c.id, passed: jet?.passed ?? true, damage: total });
+    // ADR 0118 §5 : ni le dé ni le total de la cible, seulement l'issue.
+    facts.push(`${c.label} : sauvegarde ${jet?.automatic ? "ratée d'office (ses états)" : jet?.passed ? "réussie" : "ratée"}${total > 0 ? `, ${total} dégâts${coups[0]?.damage_type ? ` (${DAMAGE_TYPE_FR[coups[0].damage_type] ?? coups[0].damage_type})` : ""}` : ", aucun dégât"}.`);
+  }
+  return { facts, effects, detail };
+}
+
 async function leapSpell(
   supabase: TypedClient,
   p: {

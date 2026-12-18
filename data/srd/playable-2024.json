@@ -17373,19 +17373,7 @@
       "gaps": [
         {
           "text": "elle réduit les dégâts subis de 1d4",
-          "missing": "La réduction joue une fois par tour du PNJ en solo ; à la table, chaque coup la relance : la limite d'une fois par tour se suit à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "sorcerous-burst": {
-    "_regle": "V4-194 — Éruption ensorcelée : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si vous obtenez un 8 sur un d8 du sort, vous pouvez en lancer un autre",
-          "missing": "Les d8 en plus sur un 8 (au plus le modificateur d'incantation) se lancent à la main (V4-195).",
+          "missing": "La réduction joue une fois par tour, en solo comme à la table (compte de tour de la ligne) ; seule la sauvegarde à laquelle la personne qui joue répond elle-même à la table la relance sans voir ce compte (V4-195).",
           "brick": "other"
         }
       ]
@@ -18176,7 +18164,7 @@
       "gaps": [
         {
           "text": "toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité",
-          "missing": "Seule la cible fait le JS de l'explosion ; ses voisines à 1,50 m le font à la main (V4-195).",
+          "missing": "En solo, le personnage qui lance le sort fait sauvegarder la cible et ses voisines lues sur le plan ; à la table et pour un PNJ lanceur, seule la cible sauvegarde, les voisines à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18330,7 +18318,7 @@
       "gaps": [
         {
           "text": "récupère le maximum possible de points de vie chaque fois qu’on la soigne",
-          "missing": "Les soins reçus au maximum se comptent à la main (V4-195).",
+          "missing": "Le personnage sous Lueur d'espoir reçoit le maximum de ses propres sorts de soin en solo ; le soin d'un autre lanceur, d'une potion, à la table ou sur un compagnon se compte à la main (V4-195).",
           "brick": "other"
         }
       ]

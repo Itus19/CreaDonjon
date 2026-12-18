@@ -653,6 +653,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "heal.slot_bonus": "Soins par emplacement : la valeur plus le niveau de l'emplacement de plus (Disciple de la Vie)",
   "heal.self_on_others": "Soigner autrui par un emplacement soigne aussi soi-même : la valeur plus le niveau (Guérisseur béni)",
   "heal.max_dice": "Les dés de soin valent leur maximum (Guérison suprême)",
+  "heal.received_max": "Les soins reçus valent leur maximum (Lueur d'espoir)",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",
   "speed.climb": "Vitesse d'escalade",

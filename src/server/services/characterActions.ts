@@ -126,7 +126,7 @@ import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
-import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
+import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
@@ -934,6 +934,10 @@ export async function castSpell(
     freeCastMode?: "auto" | "never" | "only";
     /** V4-129 : Surcharge demandée ; refusée en silence si le sort n'y a pas droit (`overchannel` absent du résultat). */
     overchannel?: boolean;
+    /** V4-195 (Lueur d'espoir) : la cible du soin reçoit le maximum ; ses dés de soin valent leur maximum. */
+    cibleSoigneeAuMax?: boolean;
+    /** V4-195 (Couteau de glace) : la sauvegarde qui s'étend autour de la cible se joue à part (`eclatsDuSort`), pas ici. */
+    sansEclats?: boolean;
     /** V4-134 : les options de Métamagie demandées, et l'énergie visée par Sort transmuté ; refusées avant tout dé. */
     metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean };
     /** V4-134 (Compagnon draconique) : Convocation de dragon sans Concentration (1 minute) ; ignoré sans l'aptitude. */
@@ -1069,7 +1073,7 @@ export async function castSpell(
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
     const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
-    const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
+    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
     if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
@@ -1096,7 +1100,7 @@ export async function castSpell(
         // V4-171 (Domaine de la Vie) : un soin lancé par un emplacement rend 2 + son niveau de plus ; Guérison suprême met ses dés au maximum.
         const soin = info.action === "heal";
         const disciple = soin ? bonusDeDisciple(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip }) : 0;
-        const soinAuMax = soin && ctx.sheet.healing.maxDice;
+        const soinAuMax = soin && (ctx.sheet.healing.maxDice || params.cibleSoigneeAuMax === true);
         if (soin) soigne = true;
         if (info.index > 0) {
           const autre = resolveDamageRoll({ formula: texte, critical: info.critical, bonus: disciple, refs: { [SPELL_MOD_REF]: spellMod }, ...(soinAuMax ? { maximize: true } : {}) }, serverRng);

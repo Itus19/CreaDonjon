@@ -39,7 +39,7 @@ export function substituteRefs(n: FormulaNode, refs: Readonly<Record<string, num
       return { op: "num", value: v };
     }
     case "dice":
-      return { ...n, count: cote(n.count), faces: cote(n.faces) };
+      return { ...n, count: cote(n.count), faces: cote(n.faces), ...(n.explode ? { explode: { ...n.explode, max: cote(n.explode.max) } } : {}) };
     default:
       return { ...n, args: n.args.map((a) => substituteRefs(a, refs)) } as FormulaNode;
   }

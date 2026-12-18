@@ -29,6 +29,10 @@ export const zFormulaNode: z.ZodType<import("../../formula/ast").FormulaNode> = 
       keep: z
         .object({ mode: z.enum(["kh", "kl"]), count: z.number().int().positive() })
         .optional(),
+      // V4-195 : les dés qui explosent (Éruption ensorcelée).
+      explode: z
+        .object({ on: z.number().int().positive(), max: z.union([z.number().int().nonnegative(), zFormulaNode]) })
+        .optional(),
     }),
     z.object({ op: z.literal("ref"), name: z.string() }),
     z.object({ op: z.literal("add"), args: z.tuple([zFormulaNode, zFormulaNode]) }),

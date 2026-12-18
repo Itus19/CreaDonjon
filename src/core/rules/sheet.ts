@@ -1292,7 +1292,7 @@ export function characterSheet(
   const worldCapabilities = capacitesDesModificateurs(allModifiers);
   // V4-171 : la plus haute valeur posée l'emporte (deux règles qui donnent la même chose ne s'additionnent pas).
   const plusHaut = (cible: string) => Math.max(0, ...allModifiers.filter((m) => m.target === cible && m.value !== undefined).map((m) => m.value!));
-  const healing: SoinsDeLaFiche = { slotBonus: plusHaut("heal.slot_bonus"), selfOnOthers: plusHaut("heal.self_on_others"), maxDice: drapeau("heal.max_dice") };
+  const healing: SoinsDeLaFiche = { slotBonus: plusHaut("heal.slot_bonus"), selfOnOthers: plusHaut("heal.self_on_others"), maxDice: drapeau("heal.max_dice"), ...(drapeau("heal.received_max") ? { receivedMax: true } : {}) };
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   // V4-172 (Porté par le vent avec un point de Credo) : la distance de saut doublée pour ce tour (cible `jump.double`).

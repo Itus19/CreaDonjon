@@ -332,6 +332,8 @@ async function jouer(
           // V4-167 : la Résistance d'une zone où se tient le PJ (Sanctuaire de dame Nature) ; les lignes sont déjà lues.
           lireLignes: async () => p.lignes,
           zones: { pcEntityIds: pcs, callerIsGm: true },
+          // V4-195 (Résistance) : la réduction employée se note pour le tour (le deuxième coup du monstre n'en a plus).
+          typesSubis: [type],
         });
     }
     return out;

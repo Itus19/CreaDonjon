@@ -209,7 +209,7 @@ const ctx = {
   entityName: "Ysolde",
   rulesetId: "rs",
   spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
-  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
+  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } }, healing: { maxDice: false } },
   activeEffects: [],
   weaponByKey: {},
   ruleNameByKey: {},
@@ -759,6 +759,35 @@ describe("l'attaque de sort qui touche (V4-120)", () => {
     const rate = await lancer("rayon-test", gobelin, 1);
     if ("error" in rate) throw new Error(rate.error);
     expect(rate.effects).toEqual([]);
+  });
+});
+
+describe("V4-195 — Couteau de glace : l'éclat explose autour de la cible", () => {
+  const couteau: SpellOption = { key: "ice-knife", label: "Couteau de glace", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null };
+  const lanceur = { ...ctx, spellcastingData: { ...(ctx.spellcastingData as object), known: [{ ref: { kind: "rule", key: "ice-knife" }, origin: "spellbook" }] } } as unknown as CharacterActionContext;
+  const lancerCouteau = () => castSoloSpell(supabase, { ctx: lanceur, spells: [couteau], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "ice-knife", slotLevel: 1, advantage: "normal" }, target: gobelin, presents: [gobelin, gobelin2] });
+
+  it("touché : la cible et sa voisine lue sur le plan sauvegardent ; un seul jet de froid pour les deux", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    zoneSurLePlan = ["participant:g1", "participant:g2"];
+    const r = await lancerCouteau();
+    if ("error" in r) throw new Error(r.error);
+    // Sauvegardes : 5 + 0 contre DD 13, ratées ; froid : 2d6 à 5 chacun.
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([
+      { action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" },
+      { action: "deal_damage", who: "participant:g2", amount: 10, damage_type: "cold" },
+    ]);
+    expect(r.facts).toContain("Couteau de glace explose : Gobelin et Gobelin 2 — sauvegarde de Dextérité DD 13.");
+    expect(r.facts).toContain("Gobelin 2 : sauvegarde ratée, 10 dégâts (froid).");
+    expect(r.detail.damage).toMatchObject({ total: 7 });
+  });
+
+  it("raté : l'éclat explose quand même ; sans plan, sur la cible seule", async () => {
+    attaque = { total: 6, isCritical: false, isCriticalFail: false };
+    const r = await lancerCouteau();
+    if ("error" in r) throw new Error(r.error);
+    expect(r.detail.verdict).toBe("miss");
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([{ action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" }]);
   });
 });
 

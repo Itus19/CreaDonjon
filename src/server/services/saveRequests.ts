@@ -532,6 +532,8 @@ export async function answerSaveRequest(
           campaignId: request.campaign_id,
           worldId: campaign.worldId,
           locale: params.locale,
+          // V4-195 (Résistance) : la réduction employée se note pour le tour.
+          typesSubis: effetsMj.flatMap((e) => (e.action === "deal_damage" && e.damage_type ? [e.damage_type] : [])),
           // V4-181 : les zones où se tient la cible (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
           ...(request.combat_id
             ? {

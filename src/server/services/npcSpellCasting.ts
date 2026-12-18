@@ -87,7 +87,7 @@ export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: n
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
     targetIds: ["pnj:cible"],
-    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau, [SPELL_MOD_REF]: modIncantation } }, "pnj:cible": { conditions: [], features: [], numbers: {} } } },
+    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau, [SPELL_MOD_REF]: modIncantation, spell_ability_mod: modIncantation } }, "pnj:cible": { conditions: [], features: [], numbers: {} } } },
     originId: `npc-spell:${m.key}`,
     currentTurn: null,
     round: null,
@@ -136,7 +136,7 @@ export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id:
 export function lancerUnSortPaye(p: { m: MecaniqueSort; niveau: number; modIncantation: number; incantation: IncantationPnj; pjId: string }): ResolvedEffect[] {
   if (!p.m.effets) return [];
   const charge = chargeDuSort({ effects: p.m.effets, scaling: p.m.scaling, level: p.niveau });
-  const numbers: Record<string, number> = { "slot.level": p.niveau, [SPELL_MOD_REF]: p.modIncantation };
+  const numbers: Record<string, number> = { "slot.level": p.niveau, [SPELL_MOD_REF]: p.modIncantation, spell_ability_mod: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const joue = runEffectList({
@@ -323,7 +323,7 @@ export function resoudreSortDePnj(p: {
   const visees = m.genre === "save" ? p.cibles : [premiere];
   const avantageSiCombattue = m.effets ? spellSummary(m.effets).save?.advantageIfFighting === true : false;
   const lanceurId = "pnj:lanceur";
-  const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation };
+  const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation, spell_ability_mod: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };

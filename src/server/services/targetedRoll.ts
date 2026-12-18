@@ -98,6 +98,7 @@ import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { reductionsALaTable } from "@/src/server/services/reductionsALaTable";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
@@ -1021,6 +1022,8 @@ export async function targetDamageDefenses(
     lireLignes?: () => Promise<readonly CombatParticipantRow[]>;
     /** V4-167 : lire aussi les Résistances que donnent les zones où se tient le PJ (Sanctuaire de dame Nature) ; avec `lireLignes`. */
     zones?: { pcEntityIds: ReadonlySet<string>; callerIsGm: boolean };
+    /** V4-195 (Résistance) : les types des dégâts qui tombent ; la réduction employée se note pour le tour. */
+    typesSubis?: readonly string[];
   },
 ): Promise<TurnActor["defenses"]> {
   if (params.target.entity_id && params.isPc) {
@@ -1037,9 +1040,10 @@ export async function targetDamageDefenses(
       const combat = await getCombatById(supabase, params.target.combat_id);
       const lumiere = combat ? await lumiereEnPlace(supabase, { combat, rows: params.lireLignes ? await params.lireLignes() : [params.target], who: params.target, campaignId: params.campaignId, locale: params.locale, loaded: [ctx] }) : "bright";
       // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé par le serveur pour ce coup.
-      return defensesAvecReductions(defensesEnSituation(ctx.sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] }), ctx.sheet.damageReduction, serverRng);
+      return defensesAvecReductions(defensesEnSituation(ctx.sheet, { situations: lumiere !== "bright" ? ["in_shadow"] : [] }), await reductionsALaTable(supabase, { target: params.target, reductions: ctx.sheet.damageReduction, ...(params.typesSubis ? { typesSubis: params.typesSubis } : {}) }), serverRng);
     }
-    return defensesAvecReductions(ctx.sheet.damageDefenses, ctx.sheet.damageReduction, serverRng);
+    // V4-195 : une fois par tour à la table (le compte de tour de la ligne).
+    return defensesAvecReductions(ctx.sheet.damageDefenses, await reductionsALaTable(supabase, { target: params.target, reductions: ctx.sheet.damageReduction, ...(params.typesSubis ? { typesSubis: params.typesSubis } : {}) }), serverRng);
   }
   const base = await defensesDeLaFiche(supabase, params);
   // V4-179 : ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
@@ -2833,8 +2837,9 @@ export async function resolveTargetedRoll(
   if (ctx && donPris(ctx.characterData.choices, FAVEUR_IRRESISTIBLE)) effects.splice(0, effects.length, ...surmonterLesResistances(effects, targetKey));
   // V3.1-169 (ADR 0077) : un dégât typé sur la cible ? Ses défenses s'appliquent d'office.
   const degatTypeSurCible = effects.some((e) => e.action === "deal_damage" && e.who === targetKey && e.damage_type);
+  const typesSur = (cle: string) => effects.flatMap((e) => (e.action === "deal_damage" && e.who === cle && e.damage_type ? [e.damage_type] : []));
   const defensesCible = degatTypeSurCible
-    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } })
+    ? await targetDamageDefenses(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur }, typesSubis: typesSur(targetKey) })
     : undefined;
 
   // V4-144 : un sort de zone touche plusieurs cibles ; chacune avec ses défenses aux dégâts typés.
@@ -2842,7 +2847,7 @@ export async function resolveTargetedRoll(
   for (const c of ciblesDeZone ?? []) {
     const cle = `participant:${c.id}`;
     if (cle === targetKey || !effects.some((e) => e.action === "deal_damage" && e.who === cle && e.damage_type)) continue;
-    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur } });
+    defenses[cle] = await targetDamageDefenses(supabase, { target: c, isPc: c.entity_id !== null && pcEntityIds.has(c.entity_id), campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, lireLignes: async () => participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), zones: { pcEntityIds, callerIsGm: !joueur }, typesSubis: typesSur(cle) });
   }
 
   const outcome = await applyResolvedEffects(supabase, {

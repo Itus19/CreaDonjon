@@ -208,6 +208,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
+      /**
+       * V4-195 (Couteau de glace) : le jet s'étend aux créatures à `splash_m` mètres de la cible.
+       * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
+       */
+      splash_m?: number;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -560,6 +565,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
+      splash_m: z.number().positive().max(30).optional(),
     }),
     z.object({
       action: z.literal("attack"),

@@ -171,6 +171,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "heal.slot_bonus", category: "heal" },
   { target: "heal.self_on_others", category: "heal" },
   { target: "heal.max_dice", category: "heal" },
+  { target: "heal.received_max", category: "heal" },
   // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
   { target: "martial_arts.die", category: "martial_arts" },
   // V4-195 (Crosse des druides) : le dé de dégâts du gourdin ou du bâton (faces, puis nombre de dés).
