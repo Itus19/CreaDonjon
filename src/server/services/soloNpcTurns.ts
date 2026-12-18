@@ -42,7 +42,7 @@ import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
-import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -120,7 +120,8 @@ import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, res
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import type { Locale } from "@/src/i18n/request";
-import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { attireeEnZones, attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
@@ -1517,8 +1518,9 @@ async function jouerTourDesPnjSansSelles(
   /** V4-149 : le type d'une ligne en clé du SRD, pour les sauvegardes qu'elle impose (le Périmètre sacré contre un Fiélon ou un Mort-vivant). */
   const typesDeLaSource = (l: CombatParticipantRow): Pick<SourceDeSauvegarde, "typesDeCreature"> => {
     const brut = l.entity_id ? statblocks.get(l.entity_id)?.creature_type : undefined;
-    const cle = brut ? typeDeCreatureSrd(brut) : null;
-    return cle ? { typesDeCreature: [cle] } : {};
+    // V4-95 : le type et ses sous-types (« Fiélon (démon) » : `fiend`, `demon`, pour l'Armure démoniaque).
+    const cles = brut ? etiquettesDeCreature(brut) : [];
+    return cles.length > 0 ? { typesDeCreature: cles } : {};
   };
   /** V4-149 : l'avantage en situation d'une cible contre le souffle ou la capacité d'une créature (son type seul compte ici). */
   const avantageContreLaCreature = (cible: CombatParticipantRow, ability: Ability, source: CombatParticipantRow): Ability[] =>
@@ -1557,13 +1559,46 @@ async function jouerTourDesPnjSansSelles(
     if (lumiere && ((await enPleinSoleil()) || (await auSoleilDUneZone(pnj)))) out.push("in_sunlight");
     return out;
   };
+  /** V4-95 : les plus proches d'un PNJ en fureur, à 18 m, à égalité ; sans plan, ceux à son contact, sinon tous les autres debout. */
+  const lesPlusProchesDuPnj = (pnj: CombatParticipantRow): string[] => {
+    const autres = lignes.filter((l) => l.id !== pnj.id && auCombat(l));
+    if (surLePlanPnj(pnj)) {
+      const d = autres.flatMap((l) => (at[l.id] ? [{ id: l.id, d: distance(at[pnj.id]!, at[l.id]!) }] : [])).filter((x) => x.d <= 18.01);
+      if (d.length === 0) return [];
+      const min = Math.min(...d.map((x) => x.d));
+      return d.filter((x) => x.d <= min + 0.01).map((x) => x.id);
+    }
+    const contact = autres.filter((l) => contactEntre(pnj, l) === true).map((l) => l.id);
+    return contact.length > 0 ? contact : autres.map((l) => l.id);
+  };
+  /**
+   * V4-95 — la cible d'un tir, détournée par le Bouclier d'attraction des projectiles que porte le personnage (sa
+   * malédiction qui tient) : sur le plan par la distance, sans plan par les zones (une cible engagée avec lui). Une lecture des
+   * malédictions d'objet du personnage, une fois pour tout le passage des PNJ.
+   */
+  let maledictionsDuPj: ActiveDurableEffect[] | null = null;
+  const tirAttire = async (tireur: CombatParticipantRow, visee: CombatParticipantRow): Promise<CombatParticipantRow> => {
+    if (visee.id === pj.id || visee.id === tireur.id || !pj.entity_id) return visee;
+    const surLePlan = Boolean(at[pj.id] && at[visee.id]);
+    // Sans plan, les zones se comptent depuis le personnage : seule une cible engagée avec lui est à portée.
+    const zoneDeLaVisee = surLePlan || !visee.entity_id ? null : (zones.get(visee.entity_id) ?? null);
+    if (!surLePlan && zoneDeLaVisee === null) return visee;
+    maledictionsDuPj ??= (await listItemCurseEffectsForEntity(supabase, pj.entity_id)).flatMap((r) => effectFromRow(r, pj.entity_id!) ?? []);
+    if (!maledictionsDuPj.some(attireLesTirs) || (pv.get(pj.id) ?? 0) <= 0) return visee;
+    if (!surLePlan) return attireeEnZones({ zoneDeLaCible: zoneDeLaVisee!, maledictions: maledictionsDuPj }) ? pj : visee;
+    const id = cibleAttireeParUnBouclier({ cible: { id: visee.id, pos: at[visee.id]! }, tireurId: tireur.id, porteurs: [{ id: pj.id, pos: at[pj.id]!, maledictions: maledictionsDuPj }] });
+    return id === pj.id ? pj : visee;
+  };
   /**
    * `sansFenetre` (V4-115) : une action légendaire, jouée entre deux tours, n'ouvre pas de fenêtre de réaction
    * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
    */
-  const frapper = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
+  const frapper = async (pnj: CombatParticipantRow, cibleVisee: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
     auteurDuCoup = pnj;
     let avant = avantDepart;
+    // V4-95 : le Bouclier d'attraction des projectiles du personnage attire un tir qui vise une créature à 3 m de lui.
+    const cible = attaques.length > 0 && attaques.every((x) => x.ranged && !x.melee) ? await tirAttire(pnj, cibleVisee) : cibleVisee;
+    if (cible !== cibleVisee) faits.push(`Le tir ${deNom(pnj.label)} visait ${cibleVisee.label}, mais le bouclier maudit de ${cible.label} l'attire à lui.`);
     // V4-152 : l'abri d'une aura (Châtiment de protection du personnage) ne s'ajoute pas à celui du plan : le plus fort compte.
     const abriDAura = await abriDeLaLigne(cible);
     // V4-188 : sans positions sur le plan, la pièce (un comptoir, des tonneaux) abrite une cible qui n'est pas au contact.
@@ -2959,9 +2994,15 @@ async function jouerTourDesPnjSansSelles(
       if (imposee.untilTurnEnd) conduitesSuivies.push(imposee.instanceId);
       const source = sourceDeLaConduite(imposee);
       const aPortee = lignes.filter((l) => l.id !== pnj.id && auCombat(l) && contactEntre(pnj, l) === true).map((l) => l.id);
-      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee });
+      // V4-95 : la fureur du berserker vise la créature la plus proche à 18 m (à égalité, tirée au hasard).
+      const plusProches = imposee.conduct.order === "berserk" ? lesPlusProchesDuPnj(pnj) : undefined;
+      if (plusProches && plusProches.length === 0) {
+        await deleteFeatureEffect(supabase, imposee.instanceId);
+        faits.push(`${pnj.label} : personne à portée, ${imposee.label.toLowerCase()} retombe.`);
+      }
+      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}) });
       const g = conduite.geste;
-      const visee = g.kind === "attack_random" && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
+      const visee = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
       const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
       if (g.kind === "serve") {
         // Domination : son tour suit sa tactique, pour le camp de sa source (plus haut), sans test de moral.
@@ -2989,6 +3030,20 @@ async function jouerTourDesPnjSansSelles(
           else if (!surLePlan && source.id === pj.id) present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: zone === "far" ? "near" : "engaged" } : p));
           if (source.id === pj.id && (await surveiller("approche", pnj))) break;
         }
+        continue;
+      } else if (g.kind === "berserk") {
+        // V4-95 : droit vers sa proie, puis l'attaque au contact ; loin, son tour s'arrête au bout du mouvement.
+        if (!visee) continue;
+        faits.push(fait);
+        if (!g.auContact && surLePlan && at[visee.id]) {
+          const m = allerVers(plan!, at, pnj.id, visee.id, vitesse, undefined, terrain);
+          if (m && m.metres > 0) await deplacer(pnj, m.point);
+          if (!m?.contact) continue;
+        } else if (!g.auContact) {
+          continue;
+        }
+        const coup = (fiches.get(pnj.entity_id) ?? []).find((a) => a.melee);
+        if (coup && (await frapper(pnj, visee, [coup], "", 0))) break;
         continue;
       } else if (g.kind === "attack_random") {
         faits.push(fait);

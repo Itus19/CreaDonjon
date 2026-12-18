@@ -1,4 +1,6 @@
 import "server-only";
+import { liensRompus } from "@/src/server/services/maledictionsEtIdentification";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -343,6 +345,15 @@ export async function finDEffetsSolo(
       combatId: running?.id ?? null,
       ownEntityId: p.casterEntityId,
     });
+    // V4-95 (après la fin de l'effet, que la garde du sac ne le retienne plus) : Délivrance des malédictions rompt le lien aux objets maudits dont la malédiction tombe (l'objet garde la sienne).
+    const liens = entityId ? liensRompus(actifs, r.ended.map((e) => e.instanceId)) : [];
+    if (entityId && liens.length > 0) {
+      try {
+        await modifierLeSac(supabase, { entityId, actorUserId: p.callerId, changer: (sac) => ({ ...sac, items: sac.items.map((i) => (liens.includes(i.id) ? { ...i, attuned: false } : i)) }) });
+      } catch (e) {
+        console.error("[V4-95] Lien à l'objet maudit non rompu", liens, e);
+      }
+    }
   }
   // Les états posés seuls (aucun effet ne les tenait) : retirés ici ; les autres sont partis avec leur effet.
   const tenus = new Set(effets.flatMap((e) => e.conditions));

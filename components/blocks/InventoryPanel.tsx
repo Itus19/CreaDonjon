@@ -1,5 +1,8 @@
 "use client";
 
+import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
+import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
+
 import { useState } from "react";
 import Link from "next/link";
 import NomDeRegle from "./NomDeRegle";
@@ -187,6 +190,7 @@ export function ItemCard({
   onChoisir,
   precision,
   etiquette,
+  identification,
 }: {
   worldSlug: string;
   item: InventoryItem;
@@ -226,6 +230,8 @@ export function ItemCard({
   precision?: string;
   /** V4-137 : une petite étiquette à côté du nom (« Pacte » : l'arme est liée au pacte). */
   etiquette?: string;
+  /** V4-95 (esquisses A et D) : la pastille « non identifié », ses gestes, « maudit », et la case du MJ. */
+  identification?: Parameters<typeof PastilleObjetInconnu>[0];
 }) {
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
@@ -413,6 +419,7 @@ export function ItemCard({
                     <span className="block truncate text-sm font-semibold text-ink">{title || "Sans nom"}</span>
                   )}
                   {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
+                  {identification && <PastilleObjetInconnu {...identification} />}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
                   {etiquette && <span className="rounded-full border border-accent/50 bg-accent/20 px-2 py-0.5 text-xs text-accent">{etiquette}</span>}
@@ -665,6 +672,7 @@ export default function InventoryPanel({
   currencySystem = DEFAULT_CURRENCY_SYSTEM,
   harmonisables,
   objetsMagiques,
+  mjDe,
 }: {
   worldSlug: string;
   inventory: InventoryBlockData | undefined;
@@ -694,7 +702,10 @@ export default function InventoryPanel({
   objetsMagiques?: Readonly<Record<string, { receives?: ItemReceives }>>;
   /** V3.1-219 (ADR 0102) : le système monétaire du monde (défaut : celui du 13 octobre). */
   currencySystem?: CurrencySystem;
+  /** V4-95 (esquisse D) : le MJ d'une table regarde ce sac ; le nom de qui le porte, pour la case « inconnu de… ». */
+  mjDe?: string;
 }) {
+  const [faitDIdentification, setFaitDIdentification] = useState<string | null>(null);
   const [coinDelta, setCoinDelta] = useState("");
   const [coinType, setCoinType] = useState<string>("gp");
   const tm = useTranslations("fiche.monnaie");
@@ -761,6 +772,9 @@ export default function InventoryPanel({
         else setServerError(err?.error ?? "Action impossible.");
         return false;
       }
+      // V4-95 : une malédiction déclenchée (s'harmoniser, enfiler) se dit sous le sac.
+      const malediction = res.headers.get("x-malediction");
+      if (malediction) setFaitDIdentification(decodeURIComponent(malediction));
       server.onBlockRefreshed((await res.json()) as { id: string; data: unknown; version: number });
       return true;
     } catch (erreur) {
@@ -768,6 +782,43 @@ export default function InventoryPanel({
       console.error("Action d'inventaire impossible", erreur);
       setServerError("Action impossible : vérifiez la connexion et réessayez.");
       return false;
+    } finally {
+      setPending(false);
+    }
+  }
+
+  /** V4-95 : ce que la ligne montre de son identification ; `undefined` : rien (objet ordinaire et connu). */
+  function identificationDe(item: InventoryItem, index: number): Parameters<typeof PastilleObjetInconnu>[0] | undefined {
+    const ref = itemRef(item);
+    const magique = item.magic !== undefined || item.spell !== undefined || (ref?.kind === "rule" && (objetsMagiques?.[ref.key] !== undefined || harmonisables?.has(ref.key) === true));
+    const inconnu = estNonIdentifie(item);
+    if (mjDe) {
+      // V4-95 : un objet porté ou lié se fait connaître en s'en servant : la case ne s'offre pas.
+      if ((!magique && !inconnu) || (!inconnu && (item.equipped === true || item.attuned === true))) return undefined;
+      return { inconnu, maudit: item.curse_known === true, peutGouter: false, mj: { nom: mjDe, onBasculer: () => updateInventoryItem(index, { identified: inconnu ? undefined : false }) } };
+    }
+    if (!inconnu && !item.curse_known) return undefined;
+    return { inconnu, maudit: item.curse_known === true, peutGouter: potionInconnueVue(item), occupe: pending, ...(server ? { onGeste: (g: GesteDIdentification) => void identifier(item.id, g) } : {}) };
+  }
+
+  /** V4-95 (esquisse A) : « Étudier » (le Repos court de la fiche, passé sur l'objet) ou « Goûter ». */
+  async function identifier(itemId: string, moyen: GesteDIdentification) {
+    if (!server || pending) return;
+    setPending(true);
+    setServerError(null);
+    setFaitDIdentification(null);
+    try {
+      const res = await fetch(`/api/entities/${server.entityId}/actions/identify`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ campaignId: server.campaignId, itemId, moyen }) });
+      const corps = (await res.json().catch(() => null)) as { fait?: string; error?: string; block?: { id: string; data: unknown; version: number } } | null;
+      if (!res.ok || !corps?.block) {
+        setServerError(corps?.error ?? "L'objet n'a pas pu être identifié.");
+        return;
+      }
+      server.onBlockRefreshed(corps.block);
+      setFaitDIdentification(corps.fait ?? null);
+    } catch (erreur) {
+      console.error("Identification impossible", erreur);
+      setServerError("Action impossible : vérifiez la connexion et réessayez.");
     } finally {
       setPending(false);
     }
@@ -916,6 +967,7 @@ export default function InventoryPanel({
         </div>
         {coinError && <span className="text-xs text-danger">Fonds insuffisants, même en cassant des pièces plus grosses.</span>}
         {serverError && <span className="text-xs text-danger">{serverError}</span>}
+        {faitDIdentification && <span className="text-xs text-ink-soft">{faitDIdentification}</span>}
       </div>
 
       <AddItemRow worldSlug={worldSlug} onAdd={addInventoryItem} />
@@ -963,6 +1015,7 @@ export default function InventoryPanel({
               precision={precisionRef ? (precisionChip?.found ? precisionChip.name : precisionRef.kind === "rule" ? precisionRef.key : undefined) : undefined}
               aChoisir={recu ?? undefined}
               onChoisir={recu && ref ? (cle) => updateInventoryItem(index, ligneAvecLeRecu(recu, ref, cle)) : undefined}
+              identification={identificationDe(item, index)}
             />
           );
         })}

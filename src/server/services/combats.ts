@@ -1,5 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
-import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import "server-only";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -580,6 +580,17 @@ export async function endCombat(supabase: TypedClient, params: { combatId: strin
   }
   const combat = await setCombatStatus(supabase, { ...params, status: "ended" });
   await cancelPendingSaveRequestsForCombat(supabase, params.combatId);
+  // V4-95 : la fureur du berserker retombe quand personne ne reste à combattre (fin du combat). Une lecture des effets
+  // des personnages du combat ; une écriture par fureur.
+  try {
+    const entites = (await listCombatParticipants(supabase, params.combatId)).flatMap((l) => (l.entity_id ? [l.entity_id] : []));
+    if (entites.length > 0) {
+      const effets = await listFeatureEffectsForBearers(supabase, { campaignId: combat.campaign_id, entityIds: [...new Set(entites)], participantIds: [] });
+      for (const r of effets) if ((r.payload as { conduct?: { order?: string } } | null)?.conduct?.order === "berserk") await deleteFeatureEffect(supabase, r.id);
+    }
+  } catch (erreur) {
+    console.error("Fureur du berserker non retirée à la fin du combat", params.combatId, erreur);
+  }
   try {
     await advanceSceneAfterCombat(supabase, { campaignId: combat.campaign_id, combatId: combat.id, rounds: combat.round, callerId: params.actorUserId });
   } catch (erreur) {

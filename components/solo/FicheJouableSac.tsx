@@ -1,5 +1,8 @@
 "use client";
 
+import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
+import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
+
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
 import { itemLabel, itemRef } from "@/components/blocks/inventoryItem";
@@ -96,6 +99,7 @@ export default function FicheJouableSac({
   encumbrance,
   currencySystem,
   lumieres,
+  identification,
 }: {
   worldSlug: string;
   /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort ». */
@@ -108,6 +112,8 @@ export default function FicheJouableSac({
   currencySystem: CurrencySystem;
   /** V4-187 (esquisse A) : la pastille de flamme ; absente, aucune (fiche sans partie). */
   lumieres?: LumieresDuSac;
+  /** V4-95 (esquisse A) : « Étudier » et « Goûter » un objet non identifié ; rend le fait (ou le refus) à afficher. */
+  identification?: { occupe: boolean; onGeste: (itemId: string, geste: GesteDIdentification) => Promise<string> };
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
@@ -115,6 +121,7 @@ export default function FicheJouableSac({
 
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
   const [refusDeLumiere, setRefusDeLumiere] = useState<string | null>(null);
+  const [faitDIdentification, setFaitDIdentification] = useState<{ itemId: string; texte: string } | null>(null);
   const allumeFeu = useMemo(() => peutAllumer(items.map((i) => ({ ref: cleDeRegle(i) }))), [items]);
   const huile = useMemo(() => items.map((i) => ({ id: i.id, ref: cleDeRegle(i), qty: i.qty })), [items]);
   // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment entre parenthèses.
@@ -194,6 +201,15 @@ export default function FicheJouableSac({
                 <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
                 {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
+                {(estNonIdentifie(item) || item.curse_known) && (
+                  <PastilleObjetInconnu
+                    inconnu={estNonIdentifie(item)}
+                    maudit={item.curse_known === true}
+                    peutGouter={potionInconnueVue(item)}
+                    {...(identification ? { occupe: identification.occupe, onGeste: (g: GesteDIdentification) => void identification.onGeste(item.id, g).then((texte) => setFaitDIdentification({ itemId: item.id, texte })) } : {})}
+                  />
+                )}
+                {faitDIdentification?.itemId === item.id && <span className="text-xs text-ink-soft">{faitDIdentification.texte}</span>}
               </div>
               <div className="flex shrink-0 items-center gap-2">
                 {(() => {

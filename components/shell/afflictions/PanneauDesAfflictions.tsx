@@ -13,6 +13,7 @@ import ExposerAUneAffliction from "./ExposerAUneAffliction";
  */
 export default function PanneauDesAfflictions({ campaignId, vueInitiale }: { campaignId: string; vueInitiale: VueDesAfflictions }) {
   const t = useTranslations("afflictions");
+  const tm = useTranslations("maledictions");
   const [vue, setVue] = useState(vueInitiale);
   const [choisis, setChoisis] = useState<string[]>([]);
   const [journal, setJournal] = useState<string[]>([]);
@@ -27,10 +28,20 @@ export default function PanneauDesAfflictions({ campaignId, vueInitiale }: { cam
   }
 
   async function unJourPasse() {
+    await geste([], { kind: "jour" });
+  }
+
+  /** V4-95 : le MJ lève une malédiction (fin de récit). */
+  async function lever(porteur: string, instanceId: string) {
+    await geste([porteur], { kind: "lever_malediction", instanceId });
+  }
+
+  async function geste(cibles: string[], g: Record<string, unknown>) {
+    if (occupe) return;
     setOccupe(true);
     setErreur(null);
     try {
-      const r = await fetch(`/api/campaigns/${campaignId}/afflictions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cibles: [], geste: { kind: "jour" } }) });
+      const r = await fetch(`/api/campaigns/${campaignId}/afflictions`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cibles, geste: g }) });
       const corps = (await r.json().catch(() => null)) as { faits?: string[]; error?: string } | null;
       if (!r.ok) {
         setErreur(corps?.error ?? t("erreur"));
@@ -76,14 +87,24 @@ export default function PanneauDesAfflictions({ campaignId, vueInitiale }: { cam
                   {p.afflictions.length === 0 ? (
                     <span className="text-xs text-ink-muted">{t("aucune")}</span>
                   ) : (
-                    p.afflictions.map((a) => (
-                      <span key={a.instanceId} className={`max-w-full truncate whitespace-nowrap rounded-full border px-1.5 text-xs ${a.aSonInsu ? "border-dashed border-gm text-gm" : "border-edge text-ink-soft"}`}>
-                        {a.nom}
-                        {a.dormante && ` · ${t("dormante")}`}
-                        {a.pourFinir !== null && ` · ${t("reussites", { n: a.reussites ?? 0, total: a.pourFinir })}`}
-                        {a.epuisement !== null && a.epuisement > 0 && ` · ${t("epuisement", { n: a.epuisement })}`}
-                      </span>
-                    ))
+                    p.afflictions.map((a) =>
+                      a.famille === "malediction" ? (
+                        // V4-95 : une malédiction se lève à la main (fin de récit : la faute réparée).
+                        <span key={a.instanceId} className="inline-flex max-w-full items-center gap-1 whitespace-nowrap rounded-full border border-danger/60 px-1.5 text-xs text-danger">
+                          <span className="truncate">{a.nom}</span>
+                          <button type="button" className="underline-offset-2 hover:underline" onClick={() => void lever(p.cle, a.instanceId)}>
+                            {tm("lever")}
+                          </button>
+                        </span>
+                      ) : (
+                        <span key={a.instanceId} className={`max-w-full truncate whitespace-nowrap rounded-full border px-1.5 text-xs ${a.aSonInsu ? "border-dashed border-gm text-gm" : "border-edge text-ink-soft"}`}>
+                          {a.nom}
+                          {a.dormante && ` · ${t("dormante")}`}
+                          {a.pourFinir !== null && ` · ${t("reussites", { n: a.reussites ?? 0, total: a.pourFinir })}`}
+                          {a.epuisement !== null && a.epuisement > 0 && ` · ${t("epuisement", { n: a.epuisement })}`}
+                        </span>
+                      ),
+                    )
                   )}
                 </div>
               </li>

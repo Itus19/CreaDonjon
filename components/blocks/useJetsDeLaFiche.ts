@@ -13,6 +13,7 @@ import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type Com
 import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
 import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
 import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
+import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import type { PastilleDeJet, PreReglage, SortieJet, SuiteDeJet } from "@/lib/ui/outilDes";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 
@@ -55,6 +56,9 @@ export function useJetsDeLaFiche(params: {
   const savoirLu = useRef<Record<string, string>>({});
   /** V4-138 (esquisse 3A) : le lien de la Perception transférée lu au toucher, pour le sort ciblé de ce jet. */
   const lienLu = useRef<LienDePerception | null>(null);
+  /** V4-95 (esquisse A) : les porteurs du bouclier maudit, lus au toucher d'un jet du MJ pendant un combat (gardés 30 s). */
+  const boucliersLus = useRef<readonly PorteurDuBouclierUi[]>([]);
+  const ti = useTranslations("initiative");
 
   /** Le lien se lit au toucher ; un échec ne bloque pas le jet (il part alors du personnage). */
   async function lireLien(campagne: string): Promise<LienDePerception | null> {
@@ -84,6 +88,7 @@ export function useJetsDeLaFiche(params: {
         if (estMj && cibler) {
           const combat = await lireCombatEnCours(campaignId, t("ouvertureImpossible"));
           lienLu.current = combat && perception ? await lireLien(campaignId) : null;
+          boucliersLus.current = combat ? await porteursDuBouclierDuCombat(campaignId, combat.combatId) : [];
           preReglage = combat ? cibler(combat, campaignId) : null;
         } else if (!estMj && ciblerJoueur) {
           const combat = await lireCombatEnCoursJoueur(campaignId);
@@ -125,6 +130,7 @@ export function useJetsDeLaFiche(params: {
       nomActeur: nom,
       participants: combat.participants,
       ...(lienLu.current ? { depuisLie: { lien: lienLu.current, titre: t("depuis") } } : {}),
+      ...(boucliersLus.current.length > 0 ? { boucliers: { porteurs: boucliersLus.current, libelle: (nomPorteur: string) => ti("bouclierMaudit", { nom: nomPorteur }) } } : {}),
       obstacles: combat.obstacles,
       campaignId: campagne,
       combatId: combat.combatId,

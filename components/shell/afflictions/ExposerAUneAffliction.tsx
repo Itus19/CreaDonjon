@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import OngletMalediction from "@/components/shell/afflictions/OngletMalediction";
 import { AFFLICTIONS_SRD, CARACS, EFFETS_DE_PEUR_EN_PLUS, REMEDES, type Carac, type EffetDePeurEnPlus, type Remede } from "@/src/core/rules/afflictions";
 
 /**
@@ -11,8 +12,9 @@ import { AFFLICTIONS_SRD, CARACS, EFFETS_DE_PEUR_EN_PLUS, REMEDES, type Carac, t
  * à la route du MJ, qui lance les dés (règle 8). `cibles` : les clés des
  * porteurs (l'entité d'un PJ, `participant:<id>` sinon).
  */
-type Onglet = "poison" | "contagion" | "peur" | "stress" | "soigner";
-const ONGLETS: Onglet[] = ["poison", "contagion", "peur", "stress", "soigner"];
+type Onglet = "poison" | "contagion" | "peur" | "stress" | "malediction" | "soigner";
+// V4-95 (esquisse D) : l'onglet « Malédiction », juste avant « Soigner ».
+const ONGLETS: Onglet[] = ["poison", "contagion", "peur", "stress", "malediction", "soigner"];
 
 const champ = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink outline-none";
 const bouton = "rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50";
@@ -174,7 +176,9 @@ export default function ExposerAUneAffliction({ campaignId, cibles, onJoue }: { 
         </div>
       )}
 
-      {onglet === "soigner" ? (
+      {onglet === "malediction" ? (
+        <OngletMalediction occupe={occupe || cibles.length === 0} onJouer={(geste) => void jouer(geste)} />
+      ) : onglet === "soigner" ? (
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center gap-2">
             <select className={`min-w-0 flex-1 ${champ}`} value={remede} onChange={(e) => setRemede(e.target.value as Remede)}>

@@ -13,6 +13,8 @@ const ERROR_RESPONSES = {
   unknown_coin: { message: "Cette pièce n'existe pas dans le système monétaire de ce monde.", status: 400 },
   // V4-125 : la limite d'harmonisation (3, ou 4 avec Utilisation d'objets magiques).
   attunement_full: { message: "Harmonisation impossible : la limite d'objets harmonisés est atteinte. Retirez-en un d'abord.", status: 400 },
+  // V4-95 : le message vient du service (le nom de la malédiction) ; celui-ci est le repli.
+  cursed: { message: "Une malédiction retient cet objet : le lien ne se rompt qu'après Délivrance des malédictions.", status: 409 },
 } as const;
 
 // Aucun interrupteur de table pour l'équipement : le droit d'éditer la fiche suffit, comme avant.
@@ -21,10 +23,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!guard.ok) return guard.response;
   const { supabase, userId, entityId, body } = guard;
 
-  const result = await setItemEquipped(supabase, { entityId, itemId: body.itemId, equipped: body.equipped, attuned: body.attuned, actorUserId: userId });
+  const result = await setItemEquipped(supabase, { entityId, itemId: body.itemId, equipped: body.equipped, attuned: body.attuned, actorUserId: userId, campaignId: body.campaignId });
   if ("error" in result) {
     const { message, status } = ERROR_RESPONSES[result.error];
-    return NextResponse.json({ error: message }, { status });
+    return NextResponse.json({ error: result.message ?? message }, { status });
   }
   // V4-183, V4-185 : en combat, pendant son tour, équiper ou ranger se compte (interaction, action pour un bouclier, minutes pour une armure ; jamais bloquant).
   if (body.equipped !== undefined) {
@@ -36,5 +38,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       console.error("Interaction du changement d'équipement non comptée", e);
     }
   }
-  return NextResponse.json(result.block, { status: 200 });
+  // V4-95 : la malédiction déclenchée se dit à l'écran (en-tête, la réponse reste le bloc).
+  return NextResponse.json(result.block, { status: 200, headers: result.malediction ? { "x-malediction": encodeURIComponent(result.malediction) } : {} });
 }
