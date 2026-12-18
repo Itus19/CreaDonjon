@@ -180,6 +180,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
   traps: "Pièges",
+  place_traits: "Particularités du lieu",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */

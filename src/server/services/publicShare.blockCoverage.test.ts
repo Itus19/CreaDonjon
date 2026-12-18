@@ -117,6 +117,9 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // aucun identifiant d'entité. Toujours réservé au MJ (`GM_ONLY_BLOCK_TYPES`), et
   // écarté de la réponse publique avant tout filtrage.
   "traps",
+  // place_traits (V4-196) : deux booléens (autre plan, cercle de téléportation),
+  // aucun identifiant ni secret : la visibilité du bloc suffit.
+  "place_traits",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",

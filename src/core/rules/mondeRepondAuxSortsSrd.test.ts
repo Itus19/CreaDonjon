@@ -40,7 +40,7 @@ function jouer(cle: string, numbers: Record<string, number> = {}): ResolvedEffec
 
 describe("V4-116 — les charges du SRD", () => {
   it("chaque sort saisi est du genre « le monde répond »", () => {
-    for (const k of ["knock", "arcane-lock", "mending", "minor-illusion", "silent-image", "major-image", "teleport", "plane-shift", "word-of-recall"]) {
+    for (const k of ["knock", "arcane-lock", "mending", "minor-illusion", "silent-image", "major-image", "teleport", "plane-shift", "word-of-recall", "teleportation-circle", "transport-via-plants", "hallucinatory-terrain"]) {
       expect(spellSummary(charge(k)).genre, k).toBe("world");
     }
   });

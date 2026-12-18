@@ -32,6 +32,7 @@ import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./
 import { zMapGeometryBlockData, DEFAULT_MAP_GEOMETRY_BLOCK_DATA } from "./mapGeometry";
 import { zRoomsBlockData, DEFAULT_ROOMS_BLOCK_DATA } from "./rooms";
 import { zTrapsBlockData, DEFAULT_TRAPS_BLOCK_DATA } from "./traps";
+import { zPlaceTraitsBlockData, DEFAULT_PLACE_TRAITS_BLOCK_DATA } from "./placeTraits";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
 
 /**
@@ -140,6 +141,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V4-96 : traps — « Pièges » d'un lieu, les pièges posés d'après les fiches
  * du SRD, leur pièce, leur objet et leur état. Toujours réservé au MJ ;
  * ce que la personne qui joue en sait vit dans ses facettes (`trap:`).
+ * V4-196 : place_traits — « Particularités du lieu » (autre plan, cercle de
+ * téléportation), posé par les pastilles de l'en-tête d'une page de lieu,
+ * jamais dans la palette ni dans la liste des blocs.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -174,6 +178,7 @@ export const BLOCK_TYPES = [
   "space_plan",
   "map_geometry",
   "traps",
+  "place_traits",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -225,6 +230,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   intrigue: "key_values",
   space_plan: "key_values",
   traps: "key_values",
+  place_traits: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
 
@@ -261,6 +267,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   intrigue: zIntrigueBlockData,
   space_plan: zSpacePlanBlockData,
   traps: zTrapsBlockData,
+  place_traits: zPlaceTraitsBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
@@ -366,6 +373,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   intrigue: DEFAULT_INTRIGUE_BLOCK_DATA,
   space_plan: DEFAULT_SPACE_PLAN_BLOCK_DATA,
   traps: DEFAULT_TRAPS_BLOCK_DATA,
+  place_traits: DEFAULT_PLACE_TRAITS_BLOCK_DATA,
 };
 
 /**

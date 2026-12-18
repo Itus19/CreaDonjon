@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { pieceCourante, type SceneState } from "@/src/core/rules/scene";
+import { pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { appliquerSurObjet, minutesAbsolues, objetDeLaScene, objetNomme, phraseSurObjet, rangerObjet, type ObjetDuMonde } from "@/src/core/rules/objetDuMonde";
 import {
@@ -18,12 +18,25 @@ import {
   type Illusion,
   type SensDIllusion,
 } from "@/src/core/rules/illusion";
-import { familiariteDuLieu, phraseDeTeleportation, resoudreTeleportation } from "@/src/core/rules/voyageLointain";
+import {
+  apprendreLeCercle,
+  cerclesDeDepart,
+  familiariteDuLieu,
+  lieuAPlantes,
+  lieuNomme,
+  objetLie,
+  phraseDeTeleportation,
+  resoudreTeleportation,
+  veutApprendreLeCercle,
+  villeACercle,
+} from "@/src/core/rules/voyageLointain";
 import { modificateurJetPnj, NPC_CHECK_ACTIONS, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { zPlaceTraitsBlockData, type PlaceTraitsBlockData } from "@/src/core/schemas/blocks/placeTraits";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
@@ -59,6 +72,8 @@ export interface MondeDuLancer {
   objetsDuMonde?: Record<string, ObjetDuMonde>;
   illusions?: Illusion[];
   sanctuaires?: Record<string, { locationId: string; nom: string }>;
+  /** V4-196 : les séquences de runes apprises au premier Cercle de téléportation. */
+  cerclesConnus?: SceneState["cerclesConnus"];
   /** Le lieu (page) où la scène passe : le voyage lointain a abouti. */
   lieu?: string;
 }
@@ -144,6 +159,7 @@ export async function leMondeRepondEnSolo(
       facts.push(...r.facts);
       if (r.lieu) monde.lieu = r.lieu;
       if (r.sanctuaires) monde.sanctuaires = r.sanctuaires;
+      if (r.cerclesConnus) monde.cerclesConnus = r.cerclesConnus;
       if (r.degats > 0) effects.push({ action: "deal_damage", who: p.casterId, amount: r.degats, damage_type: "force" } as ResolvedEffect);
       minutesDeMarche += r.minutesDeMarche;
     }
@@ -165,11 +181,8 @@ async function voyageLointainSolo(
     spell: string;
     travel: Extract<ResolvedEffect, { action: "travel_far" }>;
   }
-): Promise<{ facts: string[]; lieu: string | null; degats: number; minutesDeMarche: number; sanctuaires?: MondeDuLancer["sanctuaires"] }> {
+): Promise<{ facts: string[]; lieu: string | null; degats: number; minutesDeMarche: number; sanctuaires?: MondeDuLancer["sanctuaires"]; cerclesConnus?: MondeDuLancer["cerclesConnus"] }> {
   const rien = { lieu: null, degats: 0, minutesDeMarche: 0 };
-  if (p.travel.to === "plane") {
-    return { facts: [`${p.spell} : ce monde ne décrit encore aucun autre plan d'existence ; le moteur ne déplace pas la scène, le récit raconte le passage sans rien inventer de l'arrivée.`], ...rien };
-  }
   if (p.travel.to === "sanctuary") {
     const sanctuaire = p.scene.sanctuaires?.[p.casterId];
     if (!sanctuaire || /\b(designe|désigne|consacre|sanctuaire ici|ici mon sanctuaire)\b/i.test(p.text)) {
@@ -181,20 +194,75 @@ async function voyageLointainSolo(
     return { facts: [`${p.spell} : le groupe se retrouve dans son sanctuaire, ${sanctuaire.nom}.`], ...rien, lieu: sanctuaire.locationId };
   }
 
+  // V4-196 (choix de l'auteur, 18 décembre) : un autre plan est une page de lieu dont les « Particularités du lieu » le disent.
+  const ici = await particularitesDe(supabase, p.scene.locationId);
+  const surUnAutrePlan = ici?.other_plane === true;
+
+  if (p.travel.to === "plane") {
+    const plans = await lesPlans(supabase, p.worldId);
+    const plan = lieuNomme(p.text, plans);
+    if (plan) {
+      if (plan.id === p.scene.locationId) return { facts: [`${p.spell} : le groupe est déjà sur ${plan.name}.`], ...rien };
+      return { facts: [`${p.spell} : le groupe quitte ce plan et arrive sur ${plan.name}.`], ...rien, lieu: plan.id };
+    }
+    // Retour vers le monde de la carte depuis un autre plan : la ville que nomme la phrase.
+    if (surUnAutrePlan) {
+      const carte = await lireLaCarte(supabase, p.worldId);
+      const site = carte ? lieuNomme(p.text, carte.map.world.sites.map((x) => ({ id: x.id, name: x.name }))) : null;
+      if (carte && site) {
+        const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.callerId, carte, siteId: site.id });
+        if (lieu) return { facts: [`${p.spell} : le groupe revient sur le plan de la carte, à ${site.name}.`], ...rien, lieu };
+      }
+    }
+    if (plans.length === 0) return { facts: [`${p.spell} : ce monde ne décrit aucun autre plan (aucune page de lieu n'a la pastille « Autre plan ») ; le moteur ne déplace pas la scène.`], ...rien };
+    return { facts: [`${p.spell} : la phrase ne nomme aucun plan que ce monde décrit (${plans.slice(0, 6).map((x) => x.name).join(", ")}) ; le sort ne part nulle part.`], ...rien };
+  }
+
+  // Téléportation, Cercle de téléportation, Voie végétale : « du même plan ». Les villes de la carte sont sur le plan matériel.
+  if (surUnAutrePlan) return { facts: [`${p.spell} : les lieux de la carte ne sont pas sur le plan où se tient le groupe (${(await listEntitiesByIds(supabase, [p.scene.locationId]))[0]?.name ?? "un autre plan"}) ; le sort ne part nulle part.`], ...rien };
   const carte = await lireLaCarte(supabase, p.worldId);
   if (!carte) return { facts: [`${p.spell} : ce monde n'a pas de carte ; le moteur ne sait vers où partir.`], ...rien };
   const sites = carte.map.world.sites;
-  const ici = p.scene.life && p.scene.life.locationId === p.scene.locationId ? p.scene.life.settlement.siteId : null;
+  const villeIci = villeDeLaScene(p.scene);
+  const noms = new Map(sites.map((s) => [s.id, s.name]));
+
+  if (p.travel.to === "circle") return cercleSolo(supabase, { ...p, carte, villeIci });
+
   const nommes = lieuxNommes(p.text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
   const cible = nommes[0] ?? null;
   if (!cible) return { facts: [`${p.spell} : la phrase ne nomme aucun lieu de la carte ; le sort ne part nulle part.`], ...rien };
-  const familiarite = familiariteDuLieu({ existe: true, visible: cible.siteId === ici, visites: p.scene.visitesDesVilles?.[cible.siteId] ? 1 : 0 });
+  const site = sites.find((s) => s.id === cible.siteId);
+
+  if (p.travel.to === "plant") {
+    // SRD 5.2.1 : « Vous devez avoir déjà vu ou touché la plante de destination au moins une fois. »
+    const vue = cible.siteId === villeIci || (p.scene.tempsEnVille?.[cible.siteId] ?? null) !== null || (p.scene.visitesDesVilles?.[cible.siteId] ?? null) !== null;
+    if (!vue) return { facts: [`${p.spell} : le personnage n'a jamais vu de plante à ${cible.name} ; le lien ne s'ouvre pas.`], ...rien };
+    if (!site || !lieuAPlantes(site.settlement.biome)) return { facts: [`${p.spell} : rien d'assez grand ne pousse à ${cible.name} ; le lien ne s'ouvre pas.`], ...rien };
+    if (cible.siteId === villeIci) return { facts: [`${p.spell} : le groupe est déjà à ${cible.name}.`], ...rien };
+    const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.callerId, carte, siteId: cible.siteId });
+    if (!lieu) return { facts: [`La page de ${cible.name} ne peut pas naître : la scène reste où elle est.`], ...rien };
+    return { facts: [`${p.spell} : le groupe entre dans un grand arbre et ressort d'une plante de ${cible.name}.`], ...rien, lieu };
+  }
+
+  // Téléportation : la familiarité d'après ce que le moteur a suivi (V4-196) — cercle connu, objet lié, temps passé.
+  const page = carte.map.places.find((pl) => pl.siteId === cible.siteId)?.entity.id;
+  const cercleConnu = (p.scene.cerclesConnus?.[p.casterId] ?? []).some((c) => c.siteId === cible.siteId || (page !== undefined && c.locationId === page));
+  const inventaire = p.travel.familiarity && !cercleConnu ? await readInventorySnapshot(supabase, p.casterId) : null;
+  const lie = inventaire ? objetLie(inventaire.items, { siteId: cible.siteId, ...(page ? { locationId: page } : {}) }, p.scene.time.day) : null;
+  const familiarite = familiariteDuLieu({
+    existe: true,
+    visible: cible.siteId === villeIci,
+    visites: p.scene.visitesDesVilles?.[cible.siteId] ? 1 : 0,
+    tempsEnVille: p.scene.tempsEnVille?.[cible.siteId] ?? null,
+    cercle: cercleConnu,
+    objetLie: lie !== null,
+  });
   const r = resoudreTeleportation(p.travel.familiarity ? familiarite : "permanent_circle", serverRng);
   // Les voisins de la destination, par la carte : la zone comparable, et le point le plus proche d'une déviation.
   const voisins = carte.map.world.links
     .filter((l) => l.a === cible.siteId || l.b === cible.siteId)
     .map((l) => ({ siteId: l.a === cible.siteId ? l.b : l.a, km: l.distanceKm }));
-  const biome = sites.find((s) => s.id === cible.siteId)?.settlement.biome;
+  const biome = site?.settlement.biome;
   let arrivee = cible.siteId;
   let minutesDeMarche = 0;
   if (r.issue === "similar_area") {
@@ -209,13 +277,104 @@ async function voyageLointainSolo(
     if (proche) arrivee = proche.siteId;
     else minutesDeMarche = Math.round((km / KM_PAR_HEURE) * 60);
   }
-  const noms = new Map(sites.map((s) => [s.id, s.name]));
   const facts = phraseDeTeleportation(r, { sort: p.spell, destination: cible.name, arrivee: noms.get(arrivee) ?? arrivee, voyageurs: 1 });
-  if (p.travel.familiarity) facts.unshift(`${p.spell} vers ${cible.name} : familiarité « ${FAMILIARITE_FR[familiarite]} ».`);
+  if (p.travel.familiarity) {
+    const objet = lie ? inventaire?.items.find((i) => i.id === lie) : undefined;
+    const libelle = objet ? ("label" in objet ? objet.label : null) : null;
+    facts.unshift(`${p.spell} vers ${cible.name} : familiarité « ${FAMILIARITE_FR[familiarite]} »${familiarite === "linked_object" && libelle ? ` (${libelle}, pris là-bas)` : ""}.`);
+  }
   if (minutesDeMarche > 0) facts.push(`Il faut ${Math.round(minutesDeMarche / 6) / 10} h de marche pour rejoindre ${cible.name}.`);
   const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.callerId, carte, siteId: arrivee });
   if (!lieu) facts.push(`La page de ${noms.get(arrivee) ?? arrivee} ne peut pas naître : la scène reste où elle est.`);
   return { facts, lieu, degats: r.degats, minutesDeMarche };
+}
+
+/**
+ * V4-196 — Cercle de téléportation : vers un cercle permanent dont le lanceur
+ * connaît la séquence. La première fois, le moteur (qui tient le rôle du MJ)
+ * lui donne les deux villes à cercle les plus proches (SRD 5.2.1) ; les
+ * autres cercles s'apprennent en les étudiant (`cercleEtudie`).
+ */
+async function cercleSolo(
+  supabase: TypedClient,
+  p: {
+    scene: SceneState;
+    worldId: string;
+    callerId: string;
+    casterId: string;
+    text: string;
+    spell: string;
+    carte: NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>;
+    villeIci: string | null;
+  }
+): Promise<{ facts: string[]; lieu: string | null; degats: number; minutesDeMarche: number; cerclesConnus?: MondeDuLancer["cerclesConnus"] }> {
+  const rien = { lieu: null, degats: 0, minutesDeMarche: 0 };
+  const facts: string[] = [];
+  let connus = p.scene.cerclesConnus;
+  let appris = false;
+  if (!connus?.[p.casterId]) {
+    const depart = cerclesDeDepart({ sites: p.carte.map.world.sites, liens: p.carte.map.world.links, depart: p.villeIci });
+    connus = { ...(connus ?? {}), [p.casterId]: [] };
+    for (const c of depart) connus = apprendreLeCercle(connus, p.casterId, c);
+    appris = true;
+    if (depart.length > 0) facts.push(`${p.spell} : le personnage connaît la séquence de runes des cercles permanents ${depart.map((c) => deNom(c.nom)).join(" et ")}.`);
+  }
+  const siens = connus[p.casterId] ?? [];
+  const cible = lieuNomme(p.text, siens.map((c, k) => ({ id: String(k), name: c.nom })));
+  const garde = appris ? { cerclesConnus: connus } : {};
+  if (!cible) {
+    facts.push(siens.length === 0 ? `${p.spell} : le personnage ne connaît la séquence d'aucun cercle permanent ; le cercle tracé ne s'ouvre sur rien.` : `${p.spell} : la phrase ne nomme aucun cercle dont le personnage connaît la séquence (${siens.map((c) => c.nom).join(", ")}).`);
+    return { facts, ...rien, ...garde };
+  }
+  const cercle = siens[Number(cible.id)]!;
+  if ((cercle.siteId && cercle.siteId === p.villeIci) || cercle.locationId === p.scene.locationId) {
+    facts.push(`${p.spell} : le groupe est déjà au cercle ${deNom(cercle.nom)}.`);
+    return { facts, ...rien, ...garde };
+  }
+  const lieu = cercle.locationId ?? (cercle.siteId ? await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.callerId, carte: p.carte, siteId: cercle.siteId }) : null);
+  if (!lieu) {
+    facts.push(`La page de ${cercle.nom} ne peut pas naître : la scène reste où elle est.`);
+    return { facts, ...rien, ...garde };
+  }
+  facts.push(`${p.spell} : un portail chatoyant s'ouvre dans le cercle tracé ; le groupe en ressort près du cercle permanent ${deNom(cercle.nom)}.`);
+  return { facts, ...rien, lieu, ...garde };
+}
+
+/**
+ * V4-196 — étudier un cercle permanent (1 minute, SRD 5.2.1) grave sa
+ * séquence. Le lieu en a un si ses « Particularités du lieu » le disent, ou si
+ * sa ville en a un d'après les agrégats (`villeACercle`). Deux lectures au
+ * plus, seulement quand la phrase étudie un cercle.
+ */
+async function cercleEtudie(supabase: TypedClient, p: { scene: SceneState; pcId: string; text: string }): Promise<{ connus: NonNullable<SceneState["cerclesConnus"]>; fait: string } | null> {
+  if (!veutApprendreLeCercle(p.text)) return null;
+  const siteId = villeDeLaScene(p.scene);
+  const parLaVille = siteId !== null && p.scene.life ? villeACercle(p.scene.life.settlement) : false;
+  if (!parLaVille && (await particularitesDe(supabase, p.scene.locationId))?.teleport_circle !== true) return null;
+  const page = (await listEntitiesByIds(supabase, [p.scene.locationId]))[0];
+  if (!page) return null;
+  const cercle = { ...(siteId ? { siteId } : {}), locationId: page.id, nom: page.name };
+  const connus = apprendreLeCercle(p.scene.cerclesConnus, p.pcId, cercle);
+  if (connus[p.pcId]?.length === p.scene.cerclesConnus?.[p.pcId]?.length) return { connus, fait: `Le personnage connaît déjà la séquence de runes du cercle ${deNom(page.name)}.` };
+  return { connus, fait: `Le personnage étudie le cercle permanent ${deNom(page.name)} une minute et en grave la séquence de runes.` };
+}
+
+/** « de Givreval », « d'Ostral ». */
+function deNom(nom: string): string {
+  return /^[aeiouyhàâéèêëîïôöûüAEIOUYHÀÂÉÈÊËÎÏÔÖÛÜ]/.test(nom) ? `d'${nom}` : `de ${nom}`;
+}
+
+/** V4-196 — les « Particularités du lieu » d'une page, ou `null` (une lecture). */
+async function particularitesDe(supabase: TypedClient, locationId: string): Promise<PlaceTraitsBlockData | null> {
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [locationId], "place_traits");
+  const lu = bloc ? zPlaceTraitsBlockData.safeParse(bloc.data) : null;
+  return lu?.success ? lu.data : null;
+}
+
+/** V4-196 — les plans du monde : les pages dont les « Particularités du lieu » disent « autre plan » (deux lectures). */
+async function lesPlans(supabase: TypedClient, worldId: string): Promise<{ id: string; name: string; aliases: string[] }[]> {
+  const blocs = (await listBlocksOfTypeForWorld(supabase, worldId, "place_traits")).filter((b) => zPlaceTraitsBlockData.safeParse(b.data).data?.other_plane === true);
+  return (await listEntitiesByIds(supabase, blocs.map((b) => b.entity_id))).map((e) => ({ id: e.id, name: e.name, aliases: e.aliases }));
 }
 
 const FAMILIARITE_FR = {
@@ -251,6 +410,13 @@ export async function mondeDuTour(
   if (lance?.objetsDuMonde) scene = { ...scene, objetsDuMonde: lance.objetsDuMonde };
   if (lance?.illusions) scene = { ...scene, illusions: lance.illusions };
   if (lance?.sanctuaires) scene = { ...scene, sanctuaires: lance.sanctuaires };
+  if (lance?.cerclesConnus) scene = { ...scene, cerclesConnus: lance.cerclesConnus };
+  // V4-196 : étudier un cercle permanent en grave la séquence.
+  const etude = await cercleEtudie(supabase, { scene, pcId: p.pcId, text: p.text });
+  if (etude) {
+    scene = { ...scene, cerclesConnus: etude.connus };
+    faits.push(etude.fait);
+  }
   // Un voyage lointain abandonne la route en cours.
   if (lance?.lieu && scene.voyage) {
     const sans = { ...scene };

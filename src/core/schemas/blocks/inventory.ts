@@ -35,6 +35,11 @@ const zItemCommon = z.object({
    * de pacte, « Rompre ») ; elle ne se vend ni ne se donne.
    */
   conjured: z.literal("pact").optional(),
+  /**
+   * V4-196 (G3) : d'où vient l'objet (la page du lieu, sa ville sur la carte, le jour de jeu), posé par le solo quand
+   * l'objet entre dans le sac. Un objet pris à la destination depuis moins de six mois est l'« objet lié » d'une Téléportation.
+   */
+  taken_from: z.object({ location_id: z.string().min(1).max(64), site_id: z.string().min(1).max(64).optional(), day: z.number().int() }).optional(),
 });
 
 /**

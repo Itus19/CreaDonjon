@@ -15,18 +15,32 @@ let scene: SceneState;
 let concentration: string | null = "silent-image";
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: concentration ? { spell_key: concentration } : null }) }));
-vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async () => [] }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: id === "garde" ? "Le garde" : "La geôle" })) }));
+// V4-196 : les « Particularités du lieu » des pages (autre plan, cercle).
+let particularites: Record<string, { other_plane: boolean; teleport_circle: boolean }> = {};
+vi.mock("@/src/server/repos/blocks", () => ({
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) =>
+    type === "place_traits" ? ids.filter((id) => particularites[id]).map((id) => ({ entity_id: id, data: { __v: 1, ...particularites[id] } })) : [],
+  listBlocksOfTypeForWorld: async () => Object.entries(particularites).map(([id, d]) => ({ entity_id: id, data: { __v: 1, ...d } })),
+}));
+let inventaire: { items: unknown[] } | null = null;
+vi.mock("@/src/server/services/inventoryActions", () => ({ readInventorySnapshot: async () => inventaire }));
+const NOMS: Record<string, string> = { garde: "Le garde", astral: "Plan astral", temple: "Temple d'Ostral" };
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => ids.map((id) => ({ id, name: NOMS[id] ?? "La geôle", aliases: id === "astral" ? ["l'Astral"] : [] })) }));
 vi.mock("@/src/server/services/lieuxAlentour", () => ({
   lireLaCarte: async () => ({
     map: {
       world: {
         sites: [
-          { id: "s1", name: "Ostral", settlement: { biome: "temperate" } },
-          { id: "s2", name: "Gué-Salé", settlement: { biome: "temperate" } },
+          { id: "s1", name: "Ostral", settlement: { biome: "temperate_deciduous_forest", zone: "capitale", wealth: "correcte" } },
+          { id: "s2", name: "Gué-Salé", settlement: { biome: "temperate_deciduous_forest", zone: "bourg", wealth: "modeste" } },
+          { id: "s3", name: "Givreval", settlement: { biome: "glacier", zone: "ville", wealth: "reputee", townFeatures: { temple: true } } },
         ],
-        links: [{ a: "s1", b: "s2", distanceKm: 20, kind: "road" }],
+        links: [
+          { a: "s1", b: "s2", distanceKm: 20, kind: "road" },
+          { a: "s2", b: "s3", distanceKm: 300, kind: "road" },
+        ],
       },
+      places: [],
     },
   }),
 }));
@@ -42,6 +56,8 @@ beforeEach(() => {
   scene = emptyScene("geole");
   concentration = "silent-image";
   faces = [];
+  particularites = {};
+  inventaire = null;
 });
 
 describe("V4-116 — le monde répond aux sorts, en solo", () => {
@@ -107,5 +123,74 @@ describe("V4-116 — le monde répond aux sorts, en solo", () => {
     scene = { ...emptyScene("ailleurs"), sanctuaires: d.monde.sanctuaires };
     const r = await leMondeRepondEnSolo(supabase, { ...base, text: "Mot de retour", spell, resolus: [mot] });
     expect(r.monde.lieu).toBe("geole");
+  });
+});
+
+describe("V4-196 — familiarité suivie, plans, cercles, plantes", () => {
+  const tp: ResolvedEffect = { action: "travel_far", who: "pj", to: "known_place", travelers: 9, familiarity: true };
+  const teleport = { key: "teleport", label: "Téléportation", durationRounds: null, concentration: false };
+
+  it("une semaine passée à Ostral : grande familiarité", async () => {
+    scene = { ...scene, tempsEnVille: { s1: { minutes: 7 * 24 * 60, sejours: 1 } } };
+    faces = [90];
+    const r = await leMondeRepondEnSolo(supabase, { ...base, text: "Téléportation vers Ostral", spell: teleport, resolus: [tp] });
+    expect(r.facts[0]).toBe("Téléportation vers Ostral : familiarité « grande familiarité ».");
+  });
+
+  it("un objet acheté à Ostral il y a moins de six mois : objet lié, sans d100 d'incident", async () => {
+    inventaire = { items: [{ id: "livre", qty: 1, label: "Livre de comptes", taken_from: { location_id: "page-s1", site_id: "s1", day: 1 } }] };
+    faces = [1];
+    const r = await leMondeRepondEnSolo(supabase, { ...base, text: "Téléportation vers Ostral", spell: teleport, resolus: [tp] });
+    expect(r.facts[0]).toBe("Téléportation vers Ostral : familiarité « objet lié » (Livre de comptes, pris là-bas).");
+    expect(r.monde.lieu).toBe("page-s1");
+    expect(r.effects).toEqual([]);
+  });
+
+  it("Changement de plan : vers la page qui a la pastille « Autre plan », nommée par un alias ; sans plan décrit, rien ne bouge", async () => {
+    const plan: ResolvedEffect = { action: "travel_far", who: "pj", to: "plane", travelers: 9 };
+    const spell = { key: "plane-shift", label: "Changement de plan", durationRounds: null, concentration: false };
+    const rien = await leMondeRepondEnSolo(supabase, { ...base, text: "Changement de plan vers l'Astral", spell, resolus: [plan] });
+    expect(rien.monde.lieu).toBeUndefined();
+    expect(rien.facts[0]).toContain("aucun autre plan");
+    particularites = { astral: { other_plane: true, teleport_circle: false } };
+    const r = await leMondeRepondEnSolo(supabase, { ...base, text: "Changement de plan vers l'Astral", spell, resolus: [plan] });
+    expect(r.monde.lieu).toBe("astral");
+    // Depuis le plan astral, la Téléportation vers une ville de la carte ne part pas (« du même plan »).
+    scene = emptyScene("astral");
+    const t = await leMondeRepondEnSolo(supabase, { ...base, text: "Téléportation vers Ostral", spell: teleport, resolus: [tp] });
+    expect(t.monde.lieu).toBeUndefined();
+    // Changement de plan vers une ville de la carte ramène sur le plan de la carte.
+    const retour = await leMondeRepondEnSolo(supabase, { ...base, text: "Changement de plan vers Ostral", spell, resolus: [plan] });
+    expect(retour.monde.lieu).toBe("page-s1");
+  });
+
+  it("Cercle de téléportation : la première fois, le moteur donne les deux villes à cercle les plus proches ; le portail mène à celle que nomme la phrase", async () => {
+    const cercle: ResolvedEffect = { action: "travel_far", who: "pj", to: "circle", travelers: 20 };
+    const spell = { key: "teleportation-circle", label: "Cercle de téléportation", durationRounds: 1, concentration: false };
+    const r = await leMondeRepondEnSolo(supabase, { ...base, text: "Cercle de téléportation vers Givreval", spell, resolus: [cercle] });
+    expect(r.facts[0]).toBe("Cercle de téléportation : le personnage connaît la séquence de runes des cercles permanents de Givreval et d'Ostral.");
+    expect(r.monde.lieu).toBe("page-s3");
+    expect(r.monde.cerclesConnus?.pj?.map((c) => c.siteId)).toEqual(["s3", "s1"]);
+  });
+
+  it("étudier le cercle d'un temple marqué apprend sa séquence", async () => {
+    scene = emptyScene("temple");
+    particularites = { temple: { other_plane: false, teleport_circle: true } };
+    const tour = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je mémorise la séquence de runes du cercle", jetDInvestigation: () => 1 });
+    expect(tour.faits[0]).toBe("Le personnage étudie le cercle permanent de Temple d'Ostral une minute et en grave la séquence de runes.");
+    expect(tour.scene.cerclesConnus?.pj).toEqual([{ locationId: "temple", nom: "Temple d'Ostral" }]);
+  });
+
+  it("Voie végétale : vers une ville déjà vue qui a de grands arbres ; jamais vue ou sur la glace, le lien ne s'ouvre pas", async () => {
+    const plante: ResolvedEffect = { action: "travel_far", who: "pj", to: "plant", travelers: 20 };
+    const spell = { key: "transport-via-plants", label: "Voie végétale", durationRounds: 10, concentration: false };
+    const jamais = await leMondeRepondEnSolo(supabase, { ...base, text: "Voie végétale vers Ostral", spell, resolus: [plante] });
+    expect(jamais.monde.lieu).toBeUndefined();
+    scene = { ...scene, tempsEnVille: { s1: { minutes: 30, sejours: 1 }, s3: { minutes: 30, sejours: 1 } } };
+    const ok = await leMondeRepondEnSolo(supabase, { ...base, text: "Voie végétale vers Ostral", spell, resolus: [plante] });
+    expect(ok.monde.lieu).toBe("page-s1");
+    const glace = await leMondeRepondEnSolo(supabase, { ...base, text: "Voie végétale vers Givreval", spell, resolus: [plante] });
+    expect(glace.monde.lieu).toBeUndefined();
+    expect(glace.facts[0]).toContain("rien d'assez grand");
   });
 });

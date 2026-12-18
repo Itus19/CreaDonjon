@@ -91,7 +91,7 @@ import { cleDUsage } from "@/src/core/rules/npcSpells";
 import { lancerUnSortPaye } from "@/src/server/services/npcSpellCasting";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import type { SceneState } from "@/src/core/rules/scene";
+import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { zPriceListBlockData, type PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { itemCostPrice, priceCp, resaleCp } from "@/src/core/rules/priceList";
 import { totalValueCp } from "@/src/core/rules/currency";
@@ -848,7 +848,9 @@ async function executeTrade(
 
   let missing: TradeMissing[] = [];
   if (trade) {
-    const applied = await applyTrade(supabase, { entityId: params.entityId, trade, actorUserId: params.callerId, system });
+    // V4-196 (G3) : ce qu'on achète ici en garde la provenance (l'objet lié d'une Téléportation).
+    const provenance = sceneBefore ? { locationId: sceneBefore.locationId, siteId: villeDeLaScene(sceneBefore), jour: sceneBefore.time.day } : undefined;
+    const applied = await applyTrade(supabase, { entityId: params.entityId, trade, actorUserId: params.callerId, system, ...(provenance ? { provenance } : {}) });
     if ("error" in applied) {
       if (applied.error === "not_found" || applied.error === "forbidden" || applied.error === "item_not_found" || applied.error === "conflict") return { error: applied.error };
       return { error: "trade_refused" };
