@@ -57,7 +57,7 @@ import {
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { modificateurDeRouille } from "@/src/core/rules/armesEtArmures";
-import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
+import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
@@ -216,6 +216,9 @@ export interface CharacterActionContext {
   ruleNameByKey: Record<string, string>;
   /** V3.2-10 : le prix unitaire des objets de règle du sac, déjà lu avec l'équipement (aucune lecture de plus) — pour la revente. */
   costByKey: Record<string, ItemCost | null>;
+  /** V4-116 (G1, contenir) : le poids unitaire (lb) des objets de règle du sac, et la contenance (lb) des objets qui contiennent sans que leur contenu pèse (Sac sans fond), par identifiant d'objet. */
+  poidsParCle?: Record<string, number | null>;
+  contenances?: Record<string, number>;
   /** Total de des de vie par de ("d10" -> 5), pour l'initialisation et les repos longs. */
   hitDiceTotals: Record<string, number>;
   /** Choix non resolus (competences/langues/maitrise d'armes) du personnage — V2-G1, necessaire au repos long pour retrouver les cles de maitrise d'armes a effacer. */
@@ -323,7 +326,16 @@ export async function resolveCharacterActionContext(
     equipmentKeys.length > 0 ? resolveRuleNames(supabase, rulesetId, locale, [...equipmentKeys, ...sortsInscrits]) : Promise.resolve(new Map<string, string>()),
   ]);
   const ruleNameByKey: Record<string, string> = Object.fromEntries(ruleNames);
-  const carriedWeight = totalCarriedWeight(inventoryData?.items ?? [], weightByKey);
+  // V4-116 (G1, contenir) : un objet dont la fiche porte une contenance (`contain.lb`, Sac sans fond) garde son poids propre ;
+  // ce que contient son contenant (même identifiant que l'objet) ne pèse pas, tant qu'il n'est pas surchargé.
+  const contenances: Record<string, number> = {};
+  for (const item of inventoryData?.items ?? []) {
+    const r = itemRef(item);
+    const cle = item.magic?.kind === "rule" ? item.magic.key : r?.kind === "rule" ? r.key : null;
+    const contenance = cle ? contenanceDesModificateurs(magicByKey[cle]?.modifiers ?? []) : null;
+    if (contenance !== null) contenances[item.id] = contenance;
+  }
+  const carriedWeight = poidsPorteAvecContenants(inventoryData?.items ?? [], weightByKey, inventoryData?.containers ?? [], contenances).total;
   // V4-97 : en solo, les porteurs à gages prennent leur part de la charge (leur Force). Une lecture de la scène, en solo seulement.
   const porteurs = campaign?.mode === "solo" && campaignId ? forceDesPorteurs((await getSceneState(supabase, campaignId))?.gages?.[entityId] ?? []) : 0;
 
@@ -474,6 +486,8 @@ export async function resolveCharacterActionContext(
     weaponByKey,
     objetsMagiques: magicByKey,
     ruleNameByKey,
+    poidsParCle: weightByKey,
+    contenances,
     costByKey,
     hitDiceTotals,
     openChoices: grantedChoices.open,

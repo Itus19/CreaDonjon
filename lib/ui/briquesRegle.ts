@@ -1110,6 +1110,10 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "end_effect":
     // V4-113 (C12) : la téléportation ne se saisit pas encore dans le formulaire (V4-63) ; conservée telle quelle.
     case "teleport":
+    // V4-116 (G1, G2, G3) : conservés tels quels (V4-63).
+    case "object_effect":
+    case "create_illusion":
+    case "travel_far":
     case "transfer_effect":
       return { ...base, who: e.who, type: "opaque", effet: e };
     // V4-114 (G4) : la table tirée, conservée telle quelle (V4-63) ; elle ne vise personne, ses entrées le font.

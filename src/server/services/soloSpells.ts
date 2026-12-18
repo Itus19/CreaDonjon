@@ -71,6 +71,7 @@ import { sensDe, type ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
@@ -1072,6 +1073,30 @@ export async function castSoloSpell(
       }
     }
     detail[spell.genre] = { target_id: visee?.id ?? null };
+  } else if (spell.genre === "world" && params.campaignId) {
+    // V4-116 (G1, G2, G3) : l'exécuteur résout l'effet avec les nombres du lanceur (le DD des sorts d'une illusion) ;
+    // le service le joue contre la scène (la porte nommée, l'illusion posée là, la ville de la carte) ; la boucle de tour reporte.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, jeu: { casterId: ctx.entityId, cibles: [{ id: ctx.entityId, etat: { conditions: [], features: [], numbers: {} } }] } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    facts.push(`${who} lance ${spell.label}.`);
+    const monde = await leMondeRepondEnSolo(supabase, {
+      campaignId: params.campaignId,
+      worldId: params.worldId,
+      callerId: params.callerId,
+      casterId: ctx.entityId,
+      casterName: who,
+      text: params.text ?? "",
+      spell: { key: spell.key, label: spell.label, durationRounds: spell.durationRounds, concentration: spell.concentration },
+      resolus: cast.jeu?.effects ?? [],
+    });
+    facts.push(...monde.facts);
+    effects.push(...monde.effects);
+    detail.world = monde.monde;
+    // Une déviation sans ville voisine : la marche jusqu'à la destination fait avancer l'horloge.
+    if (monde.minutesDeMarche > 0) {
+      const sort = detail.spell as { minutes?: number };
+      sort.minutes = (sort.minutes ?? 0) + monde.minutesDeMarche;
+    }
   } else if (spell.genre === "teleport") {
     // V4-113 (C12) : Foulée brumeuse, Porte dimensionnelle — le moteur choisit la place (près de qui la phrase nomme, sinon loin des menaces).
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });

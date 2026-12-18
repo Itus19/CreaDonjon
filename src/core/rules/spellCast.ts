@@ -34,10 +34,12 @@ import { evaluate } from "../formula/evaluate";
  *   cible et suit la branche (Mot de pouvoir mortel, étourdissant) ;
  * - `described` (V3.2-213) : aucune conséquence mécanique (Élémentalisme, Réparation) ; le moteur
  *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
+ * - `world` (V4-116, G1 G2 G3) : le monde répond — un objet s'ouvre, se verrouille, se répare (Déblocage,
+ *   Verrou magique, Réparation), une illusion se pose (Image silencieuse), le groupe part au loin (Téléportation) ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "narrative";
+export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "world" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -81,6 +83,8 @@ export interface SpellSummary {
   /** V4-112 (C17, C20) : l'effet tel que la fiche l'écrit ; résolu au lancer avec les nombres du lanceur. */
   raise: Extract<EffectNode, { action: "raise_dead" }> | null;
   endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
+  /** V4-116 (G1, G2, G3) : l'effet sur le monde tel que la fiche l'écrit (objet, illusion, voyage lointain). */
+  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" }> | null;
   /**
    * V4-114 (C18) : les ordres fixés que le sort peut imposer, un par variante (Injonction : cinq) ;
    * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
@@ -133,7 +137,7 @@ function amountOf(list: readonly EffectNode[] | undefined): { formula: FormulaNo
 
 export function spellSummary(effects: EffectsBlockData | undefined): SpellSummary {
   const first = effects?.effects[0];
-  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, targetCount: null, healFull: false, reveal: null, raise: null, endEffect: null, orders: [] };
+  const empty: SpellSummary = { genre: "narrative", save: null, formula: null, damageType: undefined, conditions: [], filter: null, repeatSave: false, described: null, damageTypeChoices: null, attackRange: null, push: null, teleport: null, buff: null, maxTargets: 1, targetCount: null, healFull: false, reveal: null, raise: null, endEffect: null, world: null, orders: [] };
   if (!effects || !first) return empty;
   const conditions = imposedConditions(effects.effects, effects.durable_effects);
   // V4-114 : un JS refait aux dégâts (Domination) n'est pas celui de fin de tour que lisent les lanceurs.
@@ -154,6 +158,10 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "raise", raise: first };
     case "end_effect":
       return { ...empty, ...common, genre: "end_effect", endEffect: first };
+    case "object_effect":
+    case "create_illusion":
+    case "travel_far":
+      return { ...empty, ...common, genre: "world", world: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);
       return { ...empty, ...common, genre: "save", save: { ability: first.ability, half: (first.on_pass ?? []).some((e) => e.action === "deal_damage"), ...(first.advantage_if_fighting ? { advantageIfFighting: true as const } : {}) }, formula: fail?.formula ?? null, damageType: fail?.type, push: pushOf(first.on_fail) };
