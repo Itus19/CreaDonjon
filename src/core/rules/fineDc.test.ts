@@ -159,3 +159,11 @@ describe("la hâte lue dans la phrase", () => {
     expect(hasteInText("je fouille la pièce avec soin")).toBe(false);
   });
 });
+
+describe("V4-92 — la tempête de sable", () => {
+  it("donne le désavantage à un test de regard dehors", () => {
+    const r = fineDc({ base: { label: "x", dc: 12 }, task: "look", scene: { lighting: "bright", darkvision: false, outdoors: { precipitation: "none", wind: "gale", sable: true }, haste: false, tools: [], help: false } });
+    expect(r.advantage).toBe("disadvantage");
+    expect(r.detail.conditions.map((c) => c.label)).toContain("tempête de sable");
+  });
+});

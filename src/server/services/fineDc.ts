@@ -1,4 +1,5 @@
 import "server-only";
+import { tempeteDeSable } from "@/src/core/rules/milieu";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CheckTier } from "@/src/core/rules/checkDifficulty";
@@ -75,7 +76,7 @@ export async function ddFinDuTest(
   if (scene && WEATHER_TASKS.has(task)) {
     const weatherCtx = await loadWeatherContext(supabase, { worldId: params.worldId, campaignId: params.campaignId, locationId: scene.locationId, ...(scene.voyage ? { voyage: scene.voyage } : {}) });
     const meteo = weatherForScene(weatherCtx, scene.time, pieceCourante(scene));
-    if (meteo.exposure === "outdoor") outdoors = { precipitation: meteo.weather.precipitation, wind: meteo.weather.wind };
+    if (meteo.exposure === "outdoor") outdoors = { precipitation: meteo.weather.precipitation, wind: meteo.weather.wind, ...(tempeteDeSable(meteo.weather.wind, weatherCtx.biome) ? { sable: true } : {}) };
   }
 
   const tools = (params.ctx.inventoryData?.items ?? []).flatMap((item) => {

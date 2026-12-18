@@ -84,7 +84,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (411 Ko, 33 sections)
+## OutilsMJ.dc.html (415 Ko, 34 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -100,6 +100,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
 | `table` | Outil Table | OutilTable.tsx · FeuilleToutelaTable.tsx · RangeeChiffree.tsx | 12 |
 | `afflictions` | Afflictions | afflictions/ExposerAUneAffliction.tsx · afflictions/PanneauDesAfflictions.tsx · combat/VoletDeLaSelection.tsx · V4-94 | 5 |
+| `milieu` | Milieu | milieu/PanneauDuMilieu.tsx · V4-92 | 4 |
 | `table-aleatoire` | Table aléatoire | RandomTableBlockEditor.tsx · shared/DeAnime.tsx · lib/ui/tirageTable.ts · lib/ui/animationDe.ts | 8 |
 | `quete` | Quête | QuestBlockEditor.tsx · quest/QuestLigne.tsx · PublicQuestBlock.tsx · lib/ui/quete.ts | 12 |
 | `musique` | Musique | MusicBlockEditor.tsx · lib/ui/musique.ts | 15 |

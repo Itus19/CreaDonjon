@@ -87,7 +87,7 @@ export function porteeEnMetres(r: { normalFt: number; longFt: number | null }): 
  * normale le tir rate d'office, et en deçà il a le désavantage. Distance
  * inconnue (ni plan ni zone) : seul le contact compte, le MJ tranche le reste.
  */
-export function porteeDuTir(p: { distanceM: number | null; portee: PorteeM; ennemiAuContact: boolean; sousLEau?: boolean }): {
+export function porteeDuTir(p: { distanceM: number | null; portee: PorteeM; ennemiAuContact: boolean; sousLEau?: boolean; /** V4-92 : un vent fort souffle (désavantage aux attaques à distance avec une arme). */ ventFort?: boolean }): {
   refus: "hors_de_portee" | null;
   rateDOffice: boolean;
   desavantages: string[];
@@ -101,6 +101,7 @@ export function porteeDuTir(p: { distanceM: number | null; portee: PorteeM; enne
   if (d !== null && d > p.portee.normale + eps) desavantages.push("longue portée");
   if (p.ennemiAuContact) desavantages.push("un ennemi au contact");
   if (p.sousLEau) desavantages.push("sous l'eau");
+  if (p.ventFort) desavantages.push("vent fort");
   return { refus: null, rateDOffice: false, desavantages };
 }
 
