@@ -11,6 +11,7 @@ import { formatFormulaNode } from "@/src/core/formula/format";
 import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
 import { itemLabel, itemRef } from "./inventoryItem";
+import { munitionsDuSac } from "@/lib/ui/armeDuJet";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { frappeDuMoine, frappeSansArtsMartiaux } from "@/src/core/rules/moine";
 import { classerSort, zoneDuSort } from "@/lib/ui/initiative";
@@ -282,12 +283,15 @@ export default function ActionsTab({
   onGesteEmplacement,
   emplacementsDesactives,
   activations,
+  inventaire = [],
 }: {
   worldSlug: string;
   busy: boolean;
   advantage: AdvantageState;
   setAdvantage: (a: AdvantageState) => void;
   equippedWeapons: InventoryItem[];
+  /** V4-189 (esquisse A) : tout le sac, pour compter les munitions au jet ciblé. Absent : pas de compte affiché. */
+  inventaire?: readonly InventoryItem[];
   itemChips: Map<string, ResolvedChipView>;
   weaponByKey: Record<string, WeaponData | null>;
   /** Armes actuellement maitrisees (V2-G1, retour utilisateur) — choix vit dans l'onglet dedie "Maîtrise d'armes", ici seulement pour savoir quelle botte afficher comme disponible. */
@@ -459,7 +463,12 @@ export default function ActionsTab({
         // V4-137 : l'arme liée par le pacte porte la propriété `pact` et son type, comme le serveur la lit (même fonction).
         const lienDePacte = activations ? armeDePacteLiee(activations.effets, item.id) : null;
         const armeTenue = weapon ? avecLePacte(weapon, lienDePacte) : null;
-        const arme = armeTenue ? armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }) : null;
+        const arme = armeTenue
+          ? {
+              ...armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }),
+              tir: { donnees: armeTenue, munitions: ref?.kind === "rule" ? munitionsDuSac(ref.key, armeTenue, inventaire) : null },
+            }
+          : null;
         return (
           <div key={item.id} className="flex flex-col gap-1">
             <ItemCard

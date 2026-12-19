@@ -1,5 +1,5 @@
 {
-  "_source": "SRD 5.2.1 (CC-BY-4.0) : Équipement, « Armures » (Force, Discrétion, Formation aux armures ; le temps pour enfiler et retirer vit dans actions-2024.json, V4-185), « Propriétés » des armes (Munitions, Lourde, Chargement, Portée, Allonge, Lancer) ; glossaire : « Armes improvisées », « Briser des objets », « Seuil de dégâts » ; Comment jouer : « Assommer une créature », « Combat sous l'eau », « Combat monté ». Distances en pieds comme la fiche (1,5 m pour 5 pieds). V4-93.",
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : Équipement, « Armures » (Force, Discrétion, Formation aux armures ; le temps pour enfiler et retirer vit dans actions-2024.json, V4-185), « Propriétés » des armes (Munitions, Lourde, Chargement, Portée, Allonge, Lancer) ; glossaire : « Armes improvisées », « Briser des objets », « Seuil de dégâts » ; Comment jouer : « Assommer une créature », « Combat sous l'eau », « Combat monté ». Distances en pieds comme la fiche (1,5 m pour 5 pieds). V4-93, V4-189 (« Armure de mithral »).",
   "metresParPied": 0.3,
   "armure": {
     "sansFormation": { "desavantage": ["str", "dex"], "sortsInterdits": true, "bouclierSansCa": true },
@@ -14,8 +14,12 @@
     "sling": "bullets-sling", "blowgun": "needles",
     "musket": "bullets-firearm", "pistol": "bullets-firearm"
   } },
-  "improvisee": { "des": "1d4", "maitrise": false, "portee": { "normale": 20, "longue": 60 } },
-  "assommer": { "pv": 1, "etat": "unconscious" },
+  "improvisee": { "des": "1d4", "maitrise": false, "portee": { "normale": 20, "longue": 60 },
+    "_note": "V4-189 — les choses qu'on empoigne pour frapper (« je lui fracasse une chaise »), et les verbes qui font d'une arme à distance sans Lancer une arme improvisée au contact. Sans accents ; choix d'auteur, à compléter sur des cas rencontrés en jouant.",
+    "termes": ["chaise", "tabouret", "banc", "bouteille", "chope", "cruche", "pichet", "pierre", "caillou", "buche", "chandelier", "bougeoir", "poele", "casserole", "planche", "branche", "pied de table", "tisonnier", "pelle", "fourche", "rame", "bout de bois", "arme improvisee"],
+    "verbesAuContact": ["frappe", "frapper", "cogne", "cogner", "tape", "taper", "assomme", "assommer", "fracasse", "fracasser", "assene", "assener", "matraque", "matraquer"] },
+  "mithral": { "_note": "V4-189 — SRD 5.2.1, « Armure de mithral » : la version en mithral n'a ni Force minimale ni désavantage en Discrétion. Reconnue à la clé de sa fiche (magique posée sur la base, ou l'armure) qui contient ce mot.", "motDeCle": "mithral" },
+  "assommer": { "pv": 1, "etat": "unconscious", "marque": "assomme", "_note": "V4-189 — la marque posée avec l'état : l'assommé se réveille dès qu'il regagne des PV, ou après un repos court." },
   "sousLEau": { "corpsACorpsSansDesavantage": ["piercing"], "resistance": "fire" },
   "monte": { "coutMonterPart": 0.5, "porteeMonterPieds": 5, "ddChute": 10, "actionsMontureControlee": ["dash", "disengage", "dodge"], "montureDresseeMots": ["cheval", "chevaux", "jument", "etalon", "destrier", "palefroi", "poney", "mule", "mulet", "ane", "chameau", "dromadaire", "elephant", "molosse", "horse", "warhorse", "pony", "camel", "mastiff"] },
   "abriSansPlan": { "_note": "V4-188 — sans plan, ce que la pièce contient (son nom, ses éléments, le nom du lieu) abrite une cible qui n'est pas au contact de l'attaquant. Mots sans accents, comparés mot à mot.", "half": ["comptoir", "comptoirs", "tonneau", "tonneaux", "barrique", "barriques", "fut", "futs", "caisse", "caisses", "barricade", "barricades", "muret", "murets", "charrette", "charrettes", "chariot", "chariots", "etal", "etals", "rocher", "rochers", "colonne", "colonnes", "pilier", "piliers", "palissade", "haie", "haies"], "three_quarters": ["meurtriere", "meurtrieres", "creneau", "creneaux", "archere", "archeres"] },
@@ -28,7 +32,29 @@
       "large": { "fragile": 5, "resilient": 27 }
     },
     "immunites": ["poison", "psychic"],
-    "vulnerabilites": { "cloth": ["fire"], "paper": ["fire"] }
+    "vulnerabilites": { "cloth": ["fire"], "paper": ["fire"] },
+    "chosesABriser": {
+      "_note": "V4-189 — ce qu'on brise en jeu, d'après le nom que la phrase donne (fineDc.ts, objetDuMonde.ts) : matière et taille (SRD 5.2.1, « Briser des objets ») ; `genre` : la qualité est tirée comme celle du DD fin. Choix d'auteur : la qualité basse est fragile, les deux autres résistantes ; la plus haute (renforcée, serrure de maître) a un seuil de dégâts. Un mur se brise par ses pans (V4-179), pas ici.",
+      "seuilDeLaQualiteHaute": 5,
+      "choses": {
+        "porte": { "libelle": "la porte", "genre": "forcible", "matiere": "wood", "taille": "medium" },
+        "portail": { "libelle": "le portail", "genre": "forcible", "matiere": "wood", "taille": "large" },
+        "volet": { "libelle": "le volet", "genre": "forcible", "matiere": "wood", "taille": "medium" },
+        "trappe": { "libelle": "la trappe", "genre": "forcible", "matiere": "wood", "taille": "medium" },
+        "ecoutille": { "libelle": "l'écoutille", "genre": "forcible", "matiere": "wood", "taille": "medium" },
+        "coffre": { "libelle": "le coffre", "genre": "forcible", "matiere": "wood", "taille": "small" },
+        "malle": { "libelle": "la malle", "genre": "forcible", "matiere": "wood", "taille": "small" },
+        "coffret": { "libelle": "le coffret", "genre": "forcible", "matiere": "wood", "taille": "tiny" },
+        "boite": { "libelle": "la boîte", "genre": "forcible", "matiere": "wood", "taille": "tiny" },
+        "fenetre": { "libelle": "la fenêtre", "genre": "forcible", "matiere": "glass", "taille": "medium" },
+        "grille": { "libelle": "la grille", "genre": "forcible", "matiere": "iron", "taille": "large" },
+        "herse": { "libelle": "la herse", "genre": "forcible", "matiere": "iron", "taille": "large" },
+        "serrure": { "libelle": "la serrure", "genre": "lock", "matiere": "iron", "taille": "tiny" },
+        "cadenas": { "libelle": "le cadenas", "genre": "lock", "matiere": "iron", "taille": "tiny" },
+        "verrou": { "libelle": "le verrou", "genre": "lock", "matiere": "iron", "taille": "tiny" },
+        "menottes": { "libelle": "les menottes", "genre": "lock", "matiere": "iron", "taille": "tiny" }
+      }
+    }
   },
   "enMetal": {
     "_note": "V4-184 (Antennes de l'oxydeur) : choix d'auteur d'après les descriptions du SRD 5.2.1. Armures de métal et leur CA de base ; le bouclier (bois ou métal) est laissé de côté. Armes dont la frappe est de métal : ni le bois (gourdin, massue, bâton, arcs), ni le cuir (fouet, fronde), ni la sarbacane.",

@@ -22,6 +22,8 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   not_found: { status: 404, error: "Fiche introuvable." },
   invalid_target: { status: 422, error: "Cet effet ne peut pas viser cette cible." },
   untargetable: { status: 422, error: "L'arme spirituelle est un objet de sort : on ne peut pas la viser." },
+  beyond_range: { status: 422, error: "La cible est au-delà de la longue portée de cette arme." },
+  no_ammunition: { status: 409, error: "Plus de munitions pour cette arme dans le sac." },
   total_cover: { status: 422, error: "La cible est entièrement à l'abri (un mur sur la ligne) : on ne peut pas la viser directement." },
   familiar_cannot_attack: {
     status: 409,

@@ -105,7 +105,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -123,7 +123,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -215,6 +215,7 @@ export function useJetsDeLaFiche(params: {
           touche: true,
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
+          ...(arme.tir ? { arme: arme.tir } : {}),
           ...pastillesDArme,
           ...pastillesRodeur,
           ...pastillesMoine,
@@ -229,6 +230,7 @@ export function useJetsDeLaFiche(params: {
           touche: true,
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
+          ...(arme.tir ? { arme: arme.tir } : {}),
           ...pastillesDArme,
           ...pastillesRodeur,
           ...pastillesMoine,

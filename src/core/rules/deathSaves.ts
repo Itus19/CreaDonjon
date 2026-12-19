@@ -1,5 +1,6 @@
 import { applyDamageToHp, type HpPool } from "./tempHp";
 import type { Modifier } from "./sheet";
+import { reveilDeLAssomme } from "./armesEtArmures";
 
 /**
  * Jets contre la mort, regles 2024 (V3.1-24, ADR 0036 §8). Fonctions pures :
@@ -114,9 +115,11 @@ export function rollDeathSave(state: DeathState, d20: number, options: { critFro
 export function applyHealing(state: DeathState, amount: number): DeathState {
   if (amount <= 0 || isDead(state)) return state;
   const wasDown = state.hp.current === 0;
+  // V4-189 : un assommé (Inconscient à 1 PV) se réveille aussi dès qu'il regagne des PV.
+  const reveil = reveilDeLAssomme(state.conditions);
   return {
     hp: { ...state.hp, current: Math.min(state.hp.max, state.hp.current + amount) },
-    conditions: wasDown ? withoutCondition(state.conditions, UNCONSCIOUS) : state.conditions,
+    conditions: reveil ?? (wasDown ? withoutCondition(state.conditions, UNCONSCIOUS) : state.conditions),
     deathSaves: { success: 0, fail: 0 },
   };
 }

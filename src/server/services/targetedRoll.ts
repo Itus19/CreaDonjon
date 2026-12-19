@@ -53,6 +53,9 @@ import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuComb
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { tirDuPjALaTable, tirerUneMunition } from "@/src/server/services/tirDuPj";
+import { lancerALaTable } from "@/src/server/services/armesEnJeuSolo";
+import { avecUneMunitionTiree } from "@/src/core/rules/armesEtArmures";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -855,6 +858,9 @@ export type TargetedRollErrorReason =
   | "invalid_target"
   /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
   | "untargetable"
+  /** V4-189 (esquisse A) : au-delà de la longue portée de l'arme, ou plus de munitions dans le sac. */
+  | "beyond_range"
+  | "no_ammunition"
   /** V4-161 : un mur sur la ligne, la cible a un abri total. */
   | "total_cover"
   /** V4-138 : un familier sans le Pacte de la chaîne de son maître, ou plus rien pour payer son attaque. */
@@ -869,9 +875,11 @@ export type TargetedRollErrorReason =
 
 /** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
 function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
-  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined)) return action;
+  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined && action.knockOut === undefined)) return action;
   const reste = { ...action };
   delete reste.brutalEffects;
+  // V4-189 : « Assommer » se choisit aux dégâts.
+  delete reste.knockOut;
   // V4-172 : les techniques du moine se choisissent aussi aux dégâts.
   delete reste.monkTechniques;
   return reste;
@@ -1728,11 +1736,17 @@ export async function resolveTargetedRoll(
           hintsBefore.push(r.ok ? "Arme sacrée : l'arme est imprégnée pour 10 minutes." : `Arme sacrée impossible (${RAISON_ARME_SACREE[r.reason] ?? r.reason}).`);
         }
       }
+      // V4-189 (esquisse A) : le tir sur le plan : au-delà de la longue portée ou sans munition, refusé avant le dé ;
+      // longue portée ou ennemi au contact du tireur, désavantage ; la munition quitte le sac au lancer.
+      const tirDuJet = !panVise ? tirDuPjALaTable({ ctx, itemId: action.itemId, attaquant, cible: target, lignes: tousParticipants }) : null;
+      if (tirDuJet && "refus" in tirDuJet) return { ok: false, reason: tirDuJet.refus };
+      if (tirDuJet && tirDuJet.notes.length > 0) hintsBefore.push(`Tir : ${tirDuJet.notes.join(" ; ")}.`);
+      const avantageDuTir = tirDuJet ? combineAdvantage(avantage, tirDuJet.avantage) : avantage;
       const rolled = await rollWeaponAttack(supabase, {
         entityId: ctx.entityId,
         campaignId: params.campaignId,
         itemId: action.itemId,
-        advantage: barbare?.forcerNormal && avantage === "advantage" ? "normal" : avantage,
+        advantage: barbare?.forcerNormal && avantageDuTir === "advantage" ? "normal" : avantageDuTir,
         ...(barbare?.forcerNormal ? { renonceALAvantage: true } : {}),
         locale: params.locale,
         faits: faitsDuJet,
@@ -1740,6 +1754,24 @@ export async function resolveTargetedRoll(
       });
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
+      if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.munition) {
+        const tire = await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tirDuJet.munition });
+        if (tire.fait) hintsBefore.push(tire.fait);
+        // V4-189 : la ligne du tireur la compte (ses usages) ; la moitié reviendra quand le MJ terminera le combat.
+        if (attaquant && tire.tiree) {
+          await patchCombatParticipant(supabase, {
+            participantId: attaquant.id,
+            patch: { resourcesUsed: avecUneMunitionTiree(attaquant.resources_used, tirDuJet.munition.ligne, tirDuJet.munition.cle) },
+            actorUserId: params.callerId,
+            note: `Munition tirée par ${attaquant.label}`,
+          });
+        }
+      }
+      // V4-189 : une arme lancée quitte la main du tireur (elle reste au sol, près de sa cible).
+      if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.lancee) {
+        const lance = await lancerALaTable(supabase, { ctx, callerId: params.callerId, itemId: action.itemId, cible: target.label });
+        if (lance) hintsBefore.push(lance);
+      }
       attack = rolled.attack;
       label = rolled.weaponLabel;
       critRange = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", ...(armeDuJet ? { properties: armeDuJet.properties } : {}), item: `item:${action.itemId}` }).critRange;
@@ -2249,7 +2281,13 @@ export async function resolveTargetedRoll(
     }
     amount = total;
     fait(`Dégâts sur ${target.label} : ${total}${critique ? " (critique)" : ""}.`);
-    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique });
+    // V4-189 (esquisse A) : la pastille « Assommer », au corps à corps : un coup qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente.
+    const assommer = action.kind === "weapon" && action.knockOut === true && ctx ? (() => {
+      const arme = armeDuPersonnage(ctx, action.itemId);
+      return !("error" in arme) && !arme.weapon.isRanged;
+    })() : false;
+    if (action.kind === "weapon" && action.knockOut && !assommer) fait("Assommer : seulement d'un coup au corps à corps ; les dégâts s'appliquent normalement.");
+    effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
     degatsAPart(extras, critique);
     // V4-132 sur le modèle de V4-94 : une arme enduite qui blesse expose la cible au poison, et la dose part.
     if (action.kind === "weapon" && ctx && !params.preset?.damage) {
