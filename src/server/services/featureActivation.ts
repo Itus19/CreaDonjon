@@ -135,6 +135,8 @@ export interface ActivateFeatureSuccess {
   applied: { bearer: string; label: string }[];
   /** Usages consommés après l'activation. */
   used: Record<string, number>;
+  /** V4-196 : hors solo, les illusions qu'un objet a fait paraître (une lame du Tarot), pour le bloc « Magie du lieu » du MJ. */
+  illusions?: { apparence: string; dd: number }[];
   /** V3.1-165 (ADR 0076) : le budget du tour est dépassé (en combat) ; signalé, jamais bloquant (ADR 0029). */
   overBudget: boolean;
   /**
@@ -1099,6 +1101,8 @@ export async function activateFeature(
     campaign.mode === "solo"
       ? await illusionsDeLObjetEnSolo(supabase, { campaignId: params.campaignId, casterId: params.entityId, casterName: ctx.entityName, label: ctx.ruleNameByKey?.[params.ruleKey] ?? activation.label[params.locale] ?? activation.label.fr ?? activation.id, ruleKey: params.ruleKey, resolus: plan.plan.effects, callerId: params.callerId })
       : [];
+  const illusionsALaTable =
+    campaign.mode === "solo" ? [] : plan.plan.effects.flatMap((e) => (e.action === "create_illusion" && e.appearance ? [{ apparence: e.appearance, dd: e.dc }] : []));
 
   return {
     ok: true,
@@ -1109,6 +1113,7 @@ export async function activateFeature(
     used: usesApres,
     overBudget: budget?.over ?? false,
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(illusionsALaTable.length > 0 ? { illusions: illusionsALaTable } : {}),
   };
 }
 

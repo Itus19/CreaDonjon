@@ -18,9 +18,17 @@ vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => sc
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: concentration ? { spell_key: concentration } : null }) }));
 // V4-196 : les « Particularités du lieu » des pages (autre plan, cercle).
 let particularites: Record<string, { other_plane: boolean; teleport_circle: boolean }> = {};
+// V4-196 : la « Magie du lieu » que le MJ a posée sur une page.
+let magies: Record<string, unknown> = {};
+let lectures = 0;
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) =>
-    type === "place_traits" ? ids.filter((id) => particularites[id]).map((id) => ({ entity_id: id, data: { __v: 1, ...particularites[id] } })) : [],
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => {
+    if (type === "world_magic") {
+      lectures++;
+      return ids.filter((id) => magies[id]).map((id) => ({ entity_id: id, data: magies[id] }));
+    }
+    return type === "place_traits" ? ids.filter((id) => particularites[id]).map((id) => ({ entity_id: id, data: { __v: 1, ...particularites[id] } })) : [];
+  },
   listBlocksOfTypeForWorld: async () => Object.entries(particularites).map(([id, d]) => ({ entity_id: id, data: { __v: 1, ...d } })),
 }));
 let inventaire: { items: unknown[] } | null = null;
@@ -58,6 +66,8 @@ beforeEach(() => {
   concentration = "silent-image";
   faces = [];
   particularites = {};
+  magies = {};
+  lectures = 0;
   inventaire = null;
 });
 
@@ -209,5 +219,25 @@ describe("V4-196 — les illusions d'un objet, en solo", () => {
     expect(await illusionsDeLObjetEnSolo(supabase, { ...p, resolus: [{ action: "narrate_hint", text: "x" }] })).toEqual([]);
     const touche = await mondeDuTour(supabase, { scene: ecrite!, record: { detail: {} }, campaignId: "c", pcId: "garde", text: "je touche le troll", jetDInvestigation: () => 1 });
     expect(touche.scene.illusions?.[0]?.percee).toEqual(["garde"]);
+  });
+});
+
+describe("V4-196 — la mimique du bloc « Magie du lieu », en solo", () => {
+  it("la scène reprend la magie du lieu une fois ; toucher la mimique la révèle et l'englue", async () => {
+    const { jouerSurLaMagieDuLieu } = await import("@/src/core/rules/magieDuLieu");
+    const { DEFAULT_WORLD_MAGIC_BLOCK_DATA } = await import("@/src/core/schemas/blocks/worldMagic");
+    const r = jouerSurLaMagieDuLieu(DEFAULT_WORLD_MAGIC_BLOCK_DATA, "geole", { kind: "mimique_poser", apparence: "un coffre cerclé de fer", piece: null, id: "m" });
+    if ("erreur" in r) throw new Error(r.erreur);
+    magies = { geole: r.data };
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1 });
+    expect(vu.scene.magieLue).toEqual(["geole"]);
+    expect(vu.faits).toEqual(["On voit ici : un coffre cerclé de fer."]);
+    expect(vu.mimique).toBeUndefined();
+    const touche = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je touche le coffre", jetDInvestigation: () => 1 });
+    expect(lectures).toBe(1);
+    expect(touche.mimique).toEqual({ apparence: "un coffre cerclé de fer" });
+    expect(touche.scene.illusions).toBeUndefined();
+    expect(touche.faits[0]).toContain("c'est une mimique");
+    expect(touche.faits[0]).toContain("évasion DD 13");
   });
 });

@@ -130,6 +130,7 @@ import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaV
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
 import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
+import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { apportDeCueillette, cueilletteEcrite, ddDeCueillette, MINUTES_DE_CUEILLETTE, phraseDeCueillette } from "@/src/core/voyage/cueillette";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
@@ -1084,6 +1085,7 @@ async function applyResolvedTurn(
   let route: TourDeRoute | null = null;
   /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
   let lieuLointain: string | null = null;
+  let mimiqueTouchee: { apparence: string } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
   let faitsDeLaNuit: string[] = [];
@@ -1464,6 +1466,7 @@ async function applyResolvedTurn(
       scene = monde.scene;
       faitsDuPlan = [...faitsDuPlan, ...monde.faits];
       lieuLointain = monde.lieu;
+      mimiqueTouchee = monde.mimique ?? null;
     } catch (e) {
       // Le tour passe d'abord : le monde se relira au prochain.
       console.error("Le monde n'a pas répondu au sort", e);
@@ -1504,6 +1507,18 @@ async function applyResolvedTurn(
       }
     }
     await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+    // V4-196 — une mimique touchée se révèle : elle prend corps, ouvre le combat et tient le personnage Agrippé.
+    if (mimiqueTouchee) {
+      try {
+        const r = await laMimiqueSeRevele(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, apparence: mimiqueTouchee.apparence });
+        faitsDuPlan = [...faitsDuPlan, ...r.faits];
+        embuscade = embuscade || r.combat;
+        scene = (await getSceneState(supabase, params.campaignId)) ?? scene;
+      } catch (e) {
+        // Le tour passe d'abord : la mimique, révélée, reste sans fiche ni combat.
+        console.error("Mimique non matérialisée", e);
+      }
+    }
     // V3.2-225 — la scène quitte le lieu : la page de la route, ou la ville d'arrivée (découverte, alentours, réputation).
     // V4-116 (G3) : un voyage lointain (Téléportation, Mot de retour) pose la scène à l'arrivée, sans route.
     const versLieu = route?.lieu ?? lieuLointain;

@@ -493,7 +493,12 @@ export interface SceneState {
   derniereVille?: string;
   /** V4-196 (G3) — les séquences de runes de cercles permanents que connaît chaque lanceur (Cercle de téléportation). */
   cerclesConnus?: Record<string, CercleConnu[]>;
+  /** V4-196 — les lieux dont la scène a déjà repris le bloc « Magie du lieu » (une lecture par lieu, au plus `MAGIE_LUE_MAX`). */
+  magieLue?: string[];
 }
+
+/** V4-196 — les lieux dont la scène garde la trace d'avoir lu la « Magie du lieu ». */
+export const MAGIE_LUE_MAX = 60;
 
 export interface SceneCombatMinds {
   combatId: string;
@@ -776,6 +781,7 @@ export const zSceneState = z.object({
     .refine((v) => Object.keys(v).length <= VILLES_SUIVIES)
     .optional(),
   derniereVille: z.string().min(1).max(64).optional(),
+  magieLue: z.array(z.string().min(1).max(64)).max(MAGIE_LUE_MAX).optional(),
   cerclesConnus: z
     .record(z.string(), z.array(z.object({ siteId: z.string().min(1).max(64).optional(), locationId: z.string().min(1).max(64).optional(), nom: z.string().min(1).max(120) })).max(CERCLES_CONNUS_MAX))
     .optional(),

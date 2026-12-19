@@ -2,10 +2,11 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { etatDObjet, jouerSurLaMagieDuLieu, PAS_DE_TEMPS, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, tempsDuLieu, type GesteDeMagieDuLieu, type SortDIllusion, type SortSurObjet } from "@/src/core/rules/magieDuLieu";
+import { etatDObjet, jouerSurLaMagieDuLieu, lesRoundsDuCombat, PAS_DE_TEMPS, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, tempsDuLieu, type GesteDeMagieDuLieu, type SortDIllusion, type SortSurObjet } from "@/src/core/rules/magieDuLieu";
 import { cleDObjet, FERMETURES } from "@/src/core/rules/objetDuMonde";
 import { FAMILIARITES, familiariteDuLieu, objetLie, phraseDeTeleportation, resoudreTeleportation, villeACercle, type Familiarite } from "@/src/core/rules/voyageLointain";
 import { consequenceVide } from "@/src/core/rules/afflictions";
+import { LAMES_DU_TAROT, TAROT } from "@/src/core/rules/objetsDIllusion";
 import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData, type WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -15,6 +16,7 @@ import { createBlockWithData, updateBlockContent } from "@/src/server/services/b
 import { getCampaign } from "@/src/server/services/campaigns";
 import { changeConditions, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { activateFeature } from "@/src/server/services/featureActivation";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { jouerLaConsequence } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
@@ -89,6 +91,12 @@ async function estMj(supabase: TypedClient, p: { campaignId: string; userId: str
   return mj || admin ? { worldId: campagne.worldId } : "forbidden";
 }
 
+/** Le combat de la campagne qui tourne (ses rounds font passer le temps du lieu), ou `null`. */
+async function combatQuiTourne(supabase: TypedClient, campaignId: string): Promise<{ id: string; round: number } | null> {
+  const c = await getActiveCombatForCampaign(supabase, campaignId);
+  return c && c.status === "running" ? { id: c.id, round: c.round } : null;
+}
+
 async function lireLeBloc(supabase: TypedClient, locationId: string): Promise<{ row: BlockRow; data: WorldMagicBlockData } | null> {
   const [row] = await listBlocksByTypesForEntities(supabase, [locationId], ["world_magic"]);
   if (!row) return null;
@@ -112,8 +120,9 @@ export async function vueDeLaMagieDuLieu(supabase: TypedClient, p: { campaignId:
   if (typeof mj === "string") return mj;
   const [lieu] = await listEntitiesByIds(supabase, [p.locationId]);
   if (lieu?.world_id !== mj.worldId) return "not_found" as const;
-  const [bloc, personnages, carte] = await Promise.all([lireLeBloc(supabase, p.locationId), personnagesJoueurs(supabase, p.campaignId), lireLaCarte(supabase, mj.worldId)]);
-  const data = bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA;
+  const [bloc, personnages, carte, combat] = await Promise.all([lireLeBloc(supabase, p.locationId), personnagesJoueurs(supabase, p.campaignId), lireLaCarte(supabase, mj.worldId), combatQuiTourne(supabase, p.campaignId)]);
+  // V4-196 (compléments) : le temps que les rounds du combat ont fait passer, montré sans rien écrire (le prochain geste l'écrit).
+  const data = bloc ? lesRoundsDuCombat(bloc.data, p.locationId, combat).data : DEFAULT_WORLD_MAGIC_BLOCK_DATA;
   return {
     objets: data.objets.map((o) => ({ cle: cleDObjet(o), nom: o.nom, piece: o.piece, etat: etatDObjet(o), lanceurVerrou: o.verrouMagique?.lanceurId ?? null, reste: o.verrouMagique?.leveJusquA !== undefined ? resteEnMots(o.verrouMagique.leveJusquA, tempsDuLieu(data)) : null })),
     illusions: data.illusions.map((i) => ({ ...i, reste: resteEnMots(i.jusquA, tempsDuLieu(data)) })),
@@ -172,7 +181,12 @@ export async function jouerUnGesteDeMagieDuLieu(
     case "illusion_tarot": {
       const nom = nomDe(g.lanceurId);
       if (!nom) return { erreur: "Ce personnage n'est pas de la campagne." };
-      geste = { ...g, lanceurNom: nom, d100: serverRng.nextInt(100) + 1, id: crypto.randomUUID().slice(0, 12) };
+      // V4-196 (compléments) : la lame se tire du paquet du personnage, par son activation (une carte dépensée, le d100 du serveur).
+      const tire = await activateFeature(supabase, { entityId: g.lanceurId, campaignId: p.campaignId, ruleKey: TAROT.cle, activationId: "draw", variantId: null, targetParticipantIds: [], callerId: p.userId, callerIsGm: true, locale: "fr" });
+      if (!tire.ok) return { erreur: tire.reason === "not_enough_resource" ? `Le Tarot fantasmagorique de ${nom} n'a plus de lame.` : tire.reason === "feature_not_owned" || tire.reason === "no_activation_block" ? `${nom} n'a pas de Tarot fantasmagorique.` : `La lame ne se tire pas (${tire.reason}).` };
+      const lame = LAMES_DU_TAROT.find((l) => l.apparence === tire.illusions?.[0]?.apparence);
+      if (!lame) return { erreur: "La lame tirée ne se lit pas dans le Tarot." };
+      geste = { ...g, lanceurNom: nom, d100: lame.de, id: crypto.randomUUID().slice(0, 12) };
       break;
     }
     case "mimique_poser":
@@ -183,8 +197,11 @@ export async function jouerUnGesteDeMagieDuLieu(
   }
 
   const bloc = await lireLeBloc(supabase, p.locationId);
-  const r = jouerSurLaMagieDuLieu(bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA, p.locationId, geste);
-  if ("erreur" in r) return r;
+  // V4-196 (compléments) : les rounds du combat en cours font d'abord passer le temps du lieu.
+  const rounds = lesRoundsDuCombat(bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA, p.locationId, await combatQuiTourne(supabase, p.campaignId), { neuf: !bloc });
+  const joue = jouerSurLaMagieDuLieu(rounds.data, p.locationId, geste);
+  if ("erreur" in joue) return joue;
+  const r = rounds.fait ? { ...joue, fait: `${rounds.fait} ${joue.fait}` } : joue;
   // V4-196 : la mimique touchée adhère au personnage : l'état Agrippé se pose sur sa fiche.
   if (r.agrippe) await changeConditions(supabase, { entityId: r.agrippe.id, campaignId: p.campaignId, add: "Agrippé", actorUserId: p.userId });
   if (!bloc) {

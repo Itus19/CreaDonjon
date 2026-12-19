@@ -34,4 +34,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **« Sortir » du sac en combat** dépense l'action Utilisation (SRD 5.2.1) sur le budget du tour.
 - **Provenance** : une récompense de quête garde d'où elle vient (les dons et achats du tour la gardaient déjà).
 
-**Limites, reprises par V4-198.** PNJ qui posent des illusions (attend la PR 402 sur `npcSpells.ts`) ; la mimique en solo (aucun tirage n'en place une) ; « Piocher une lame » du bloc de la table ne décompte pas les lames de la fiche (la fiche, elle, les décompte) ; les rounds de combat n'avancent pas le temps du lieu ; la Téléportation à la table ne déplace pas de scène ; « Sortir » par la phrase du tour solo ne dépense pas l'action ; l'arrivée sur un plan est la page elle-même, sans pièce tirée.
+**Deuxième tour** (Gab, « Compléter d'abord », 19 décembre).
+- **Mimique en solo** : la première fois dans un lieu, la scène reprend son bloc « Magie du lieu » (`magieDuBlocDansLaScene`, durées décalées à l'horloge de la partie, `magieLue`). Toucher la mimique la révèle : la Mimique du SRD devient une page avec sa fiche, entre au contact, ouvre le combat (ou s'y joint) et tient le personnage Agrippé avec elle pour source (`mimiqueSolo.ts`).
+- **Tarot depuis le bloc** : « Piocher une lame » joue l'activation du paquet du personnage (`activateFeature`) : une lame dépensée, refus sans paquet ou sans lame.
+- **Rounds** : les rounds du combat qui tourne font passer le temps du lieu, dix par minute (`lesRoundsDuCombat`, tampon `combat` du bloc) ; la vue le montre, le geste suivant l'écrit.
+
+**Limites, reprises par V4-198.** PNJ qui posent des illusions (attend la PR 402 sur `npcSpells.ts`) ; une mimique que le moteur place seul en solo (sans MJ) ; le désavantage du SRD pour se dégager de l'Engluage n'est pas appliqué (le DD 13 l'est) ; une lame dépensée reste dépensée si l'écriture du bloc échoue (conflit) ; la Téléportation à la table ne déplace pas de scène ; « Sortir » par la phrase du tour solo ne dépense pas l'action ; l'arrivée sur un plan est la page elle-même, sans pièce tirée.

@@ -1,6 +1,6 @@
 import { normalizeForMatching } from "../linker/normalize";
-import { appliquerSurObjet, cleDObjet, FERMETURES, phraseSurObjet, type EffetSurObjet, type Fermeture, type ObjetDuMonde } from "./objetDuMonde";
-import { examinerIllusion, toucherIllusion, type Illusion } from "./illusion";
+import { appliquerSurObjet, cleDObjet, FERMETURES, OBJETS_DU_MONDE_GARDES, phraseSurObjet, type EffetSurObjet, type Fermeture, type ObjetDuMonde } from "./objetDuMonde";
+import { examinerIllusion, ILLUSIONS_GARDEES, toucherIllusion, type Illusion } from "./illusion";
 import { lameDuTarot, MIMIQUE, phraseDEngluage, TAROT } from "./objetsDIllusion";
 import { MAX_ILLUSIONS_DU_LIEU, MAX_OBJETS_DU_LIEU, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
 
@@ -67,6 +67,31 @@ export function resteEnMots(jusquA: number, maintenant: number): string | null {
   if (jusquA >= TOUJOURS) return null;
   const m = Math.max(0, jusquA - maintenant);
   return m >= 120 ? `encore ${Math.round(m / 60)} h` : `encore ${m} min`;
+}
+
+/**
+ * V4-196 (compléments) — en solo, la scène reprend une fois la magie que le
+ * bloc « Magie du lieu » garde (une mimique posée par le MJ, un Verrou
+ * magique) : les durées se décalent du temps du bloc à l'horloge de la
+ * partie (`maintenant`, minutes absolues), ce qui a fini tombe, et ce que la
+ * scène sait déjà (même illusion, même objet) l'emporte.
+ */
+export function magieDuBlocDansLaScene(
+  scene: { illusions: readonly Illusion[]; objetsDuMonde: Readonly<Record<string, ObjetDuMonde>> },
+  data: WorldMagicBlockData,
+  maintenant: number
+): { illusions: Illusion[]; objetsDuMonde: Record<string, ObjetDuMonde> } {
+  const t = tempsDuLieu(data);
+  const decale = (jusquA: number) => (jusquA >= TOUJOURS ? TOUJOURS : maintenant + (jusquA - t));
+  const venues = data.illusions.filter((i) => i.jusquA > t && !scene.illusions.some((x) => x.id === i.id)).map((i) => ({ ...i, jusquA: decale(i.jusquA) }));
+  const objets: Record<string, ObjetDuMonde> = { ...scene.objetsDuMonde };
+  for (const o of data.objets) {
+    const cle = cleDObjet(o);
+    if (objets[cle] || Object.keys(objets).length >= OBJETS_DU_MONDE_GARDES) continue;
+    const leve = o.verrouMagique?.leveJusquA;
+    objets[cle] = leve === undefined || !o.verrouMagique ? o : { ...o, verrouMagique: { ...o.verrouMagique, leveJusquA: Math.max(0, decale(leve)) } };
+  }
+  return { illusions: [...scene.illusions, ...venues].slice(-ILLUSIONS_GARDEES), objetsDuMonde: objets };
 }
 
 /** Le nom d'un objet tel que le noyau le compare (sans accents ni casse). */
@@ -200,6 +225,32 @@ export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: str
       return { data: { ...data, illusions: data.illusions.filter((x) => x.id !== g.illusionId) }, fait: `${i.sortNom} se dissipe : ${i.apparence} disparaît.` };
     }
   }
+}
+
+/** Les rounds d'un combat durent 6 secondes : dix font une minute. */
+export const ROUNDS_PAR_MINUTE = 10;
+
+/**
+ * V4-196 (compléments) — les rounds du combat de la campagne font passer le
+ * temps du lieu, par minutes pleines (le reste attend les rounds suivants).
+ * Un combat que le bloc ne connaît pas encore compte depuis son premier round
+ * (le bloc existait avant lui), sauf pour un bloc `neuf`, qui part du round en
+ * cours. Ce qui finit tombe comme au geste « Le temps passe ».
+ */
+export function lesRoundsDuCombat(
+  data: WorldMagicBlockData,
+  locationId: string,
+  combat: { id: string; round: number } | null,
+  o: { neuf: boolean } = { neuf: false }
+): { data: WorldMagicBlockData; minutes: number; fait: string | null } {
+  if (!combat) return { data, minutes: 0, fait: null };
+  const depuis = data.combat?.id === combat.id ? data.combat.round : o.neuf ? combat.round : 1;
+  const minutes = Math.floor(Math.max(0, combat.round - depuis) / ROUNDS_PAR_MINUTE);
+  const tampon = { id: combat.id, round: depuis + minutes * ROUNDS_PAR_MINUTE };
+  if (minutes === 0) return { data: { ...data, combat: tampon }, minutes: 0, fait: null };
+  const r = jouerSurLaMagieDuLieu(data, locationId, { kind: "temps", minutes: Math.min(minutes, 7 * 24 * 60) });
+  if ("erreur" in r) return { data: { ...data, combat: tampon }, minutes: 0, fait: null };
+  return { data: { ...r.data, combat: tampon }, minutes, fait: `Les rounds du combat : ${r.fait}` };
 }
 
 /** Le gabarit d'une illusion posée par un objet ou une créature : une image, qui tient jusqu'à dissipation. */

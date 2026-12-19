@@ -15,7 +15,8 @@ import { zIllusion } from "../../rules/illusion";
  * `illusion.ts`). La table n'a pas d'horloge à la minute : le bloc garde son
  * propre temps écoulé (`minutes`, avancé par le geste « Le temps passe » du
  * MJ), contre lequel finissent les illusions et le Verrou magique réprimé
- * (V4-196, compléments). Absent : 0.
+ * (V4-196, compléments). Absent : 0. Les rounds d'un combat le font passer
+ * aussi, dix rounds par minute (`combat`, `lesRoundsDuCombat`).
  */
 export const MAX_OBJETS_DU_LIEU = 40;
 export const MAX_ILLUSIONS_DU_LIEU = 24;
@@ -26,6 +27,8 @@ export const zWorldMagicBlockData = z
     objets: z.array(zObjetDuMonde).max(MAX_OBJETS_DU_LIEU),
     illusions: z.array(zIllusion).max(MAX_ILLUSIONS_DU_LIEU),
     minutes: z.number().int().nonnegative().max(10_000_000).optional(),
+    /** V4-196 (compléments) : le combat de la campagne et le round jusqu'où ses rounds (6 s chacun) ont fait passer `minutes`. */
+    combat: z.object({ id: z.string().min(1).max(64), round: z.number().int().nonnegative() }).strict().optional(),
   })
   .strict();
 export type WorldMagicBlockData = z.infer<typeof zWorldMagicBlockData>;

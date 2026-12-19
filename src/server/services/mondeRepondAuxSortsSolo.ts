@@ -1,7 +1,10 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { MAGIE_LUE_MAX, pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { magieDuBlocDansLaScene } from "@/src/core/rules/magieDuLieu";
+import { phraseDEngluage } from "@/src/core/rules/objetsDIllusion";
+import { zWorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { appliquerSurObjet, minutesAbsolues, objetDeLaScene, objetNomme, phraseSurObjet, rangerObjet, type ObjetDuMonde } from "@/src/core/rules/objetDuMonde";
 import {
@@ -451,7 +454,7 @@ export async function mondeDuTour(
     /** Le total d'un test d'Intelligence (Investigation) du personnage, lancé par le serveur (règle 8). */
     jetDInvestigation: () => number;
   }
-): Promise<{ scene: SceneState; faits: string[]; lieu: string | null }> {
+): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string } }> {
   let scene = p.scene;
   const faits: string[] = [];
   const lance = p.record.detail.world as MondeDuLancer | undefined;
@@ -472,6 +475,9 @@ export async function mondeDuTour(
     scene = sans;
   }
 
+  // V4-196 (compléments) : la première fois dans un lieu, la scène reprend la magie que son bloc « Magie du lieu » garde (une mimique posée par le MJ).
+  if (scene.locationId && !(scene.magieLue ?? []).includes(scene.locationId)) scene = await reprendreLaMagieDuLieu(supabase, scene);
+
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };
   const maintenant = minutesAbsolues(scene.time);
@@ -486,7 +492,13 @@ export async function mondeDuTour(
   // Le geste du personnage sur une illusion qu'il ne sait pas en être une (pas au tour même de son lancer).
   const geste = lance?.illusions ? null : gesteSurIllusion(p.text);
   const visee = geste ? illusionVisee(ici, p.text) : null;
-  if (visee && geste && trompe(visee, p.pcId)) {
+  let mimique: { apparence: string } | undefined;
+  if (visee && geste === "toucher" && visee.engluage !== undefined && trompe(visee, p.pcId)) {
+    // V4-196 : c'était une mimique ; elle se révèle et adhère (le combat s'ouvre une fois la scène écrite, `laMimiqueSeRevele`).
+    tiennent = tiennent.filter((i) => i.id !== visee.id);
+    faits.push(phraseDEngluage("Le personnage", visee.apparence, visee.engluage));
+    mimique = { apparence: visee.apparence };
+  } else if (visee && geste && trompe(visee, p.pcId)) {
     const r = geste === "toucher" ? toucherIllusion(visee, p.pcId) : examinerIllusion(visee, p.pcId, p.jetDInvestigation());
     tiennent = tiennent.map((i) => (i.id === visee.id ? r.illusion : i));
     faits.push(r.percee ? phraseDIllusionPourLeJoueur(r.illusion, p.pcId) : `Le personnage examine ${visee.apparence} et n'y trouve rien d'étrange.`);
@@ -529,5 +541,24 @@ export async function mondeDuTour(
   }
   const suite: SceneState = { ...scene, illusions: tiennent };
   if (tiennent.length === 0) delete suite.illusions;
-  return { scene: suite, faits, lieu: lance?.lieu ?? null };
+  return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}) };
+}
+
+/**
+ * V4-196 (compléments) — une lecture par lieu : le bloc « Magie du lieu » de
+ * la page du lieu (si le MJ en a posé un) passe dans la scène, durées décalées
+ * à l'horloge de la partie ; le lieu est noté lu, bloc ou pas.
+ */
+async function reprendreLaMagieDuLieu(supabase: TypedClient, scene: SceneState): Promise<SceneState> {
+  const lieu = scene.locationId!;
+  const blocs = await listBlocksByTypeForEntities(supabase, [lieu], "world_magic");
+  let suite: SceneState = { ...scene, magieLue: [...(scene.magieLue ?? []).slice(-(MAGIE_LUE_MAX - 1)), lieu] };
+  const lu = blocs.length > 0 ? zWorldMagicBlockData.safeParse(blocs[0]!.data) : null;
+  if (lu && !lu.success) console.error("Magie du lieu illisible", lieu, lu.error.issues[0]);
+  if (!lu?.success) return suite;
+  const r = magieDuBlocDansLaScene({ illusions: scene.illusions ?? [], objetsDuMonde: scene.objetsDuMonde ?? {} }, lu.data, minutesAbsolues(scene.time));
+  suite = { ...suite, objetsDuMonde: r.objetsDuMonde };
+  if (r.illusions.length > 0) suite = { ...suite, illusions: r.illusions };
+  if (Object.keys(r.objetsDuMonde).length === 0) delete suite.objetsDuMonde;
+  return suite;
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { etatDObjet, jouerSurLaMagieDuLieu, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
+import { etatDObjet, jouerSurLaMagieDuLieu, lesRoundsDuCombat, magieDuBlocDansLaScene, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
 import { LAMES_DU_TAROT, lameDuTarot } from "./objetsDIllusion";
 import { cleDObjet } from "./objetDuMonde";
 import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
@@ -112,5 +112,34 @@ describe("V4-196 — le bloc « Magie du lieu » à la table", () => {
     expect(r.data.illusions).toEqual([]);
     expect(r.fait).toContain("Agrippé·e (évasion DD 13");
     expect(zWorldMagicBlockData.safeParse(d).success).toBe(true);
+  });
+  it("en solo, la scène reprend la magie du bloc à son heure : ce qui reste se décale, ce qui a fini tombe, la scène l'emporte", () => {
+    let d = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "mimique_poser", apparence: "un coffre", piece: null, id: "m" }).data;
+    d = jouer(d, { kind: "illusion_poser", sort: "silent-image", lanceurId: "x", apparence: "un éboulis", piece: null, son: false, dd: 13, id: "pas" }).data;
+    d = jouer(d, { kind: "objet_poser", nom: "porte", piece: null, fermetures: ["lock"] }).data;
+    d = jouer(d, { kind: "temps", minutes: 4 }).data;
+    const r = magieDuBlocDansLaScene({ illusions: [], objetsDuMonde: {} }, d, 1000);
+    expect(r.illusions.find((i) => i.id === "m")!.jusquA).toBe(Number.MAX_SAFE_INTEGER);
+    expect(r.illusions.find((i) => i.id === "m")!.engluage).toBe(13);
+    expect(r.illusions.find((i) => i.id === "pas")!.jusquA).toBe(1000 + 6);
+    expect(Object.keys(r.objetsDuMonde)).toEqual([cleDObjet({ locationId: LIEU, piece: null, nom: "porte" })]);
+    const plusTard = jouer(d, { kind: "temps", minutes: 10 }).data;
+    expect(magieDuBlocDansLaScene({ illusions: [], objetsDuMonde: {} }, plusTard, 1000).illusions.map((i) => i.id)).toEqual(["m"]);
+    const dejaLa = { ...r.illusions.find((i) => i.id === "m")!, percee: ["pj"] };
+    expect(magieDuBlocDansLaScene({ illusions: [dejaLa], objetsDuMonde: {} }, d, 2000).illusions.filter((i) => i.id === "m")).toEqual([dejaLa]);
+  });
+  it("les rounds du combat font passer le temps du lieu, dix par minute, le reste attend", () => {
+    const d = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "illusion_poser", sort: "minor-illusion", lanceurId: "x", apparence: "des pas", piece: null, son: true, dd: 13, id: "pas" }).data;
+    expect(lesRoundsDuCombat(d, LIEU, null)).toEqual({ data: d, minutes: 0, fait: null });
+    const neuf = lesRoundsDuCombat(d, LIEU, { id: "k", round: 4 }, { neuf: true });
+    expect(neuf).toMatchObject({ minutes: 0, data: { combat: { id: "k", round: 4 } } });
+    const ancien = lesRoundsDuCombat(d, LIEU, { id: "k", round: 14 });
+    expect(ancien.minutes).toBe(1);
+    expect(ancien.data.combat).toEqual({ id: "k", round: 11 });
+    expect(ancien.data.illusions).toEqual([]);
+    expect(ancien.fait).toContain("Illusion mineure se dissipe");
+    expect(lesRoundsDuCombat(ancien.data, LIEU, { id: "k", round: 20 }).minutes).toBe(0);
+    expect(lesRoundsDuCombat(ancien.data, LIEU, { id: "k", round: 21 }).data).toMatchObject({ minutes: 2, combat: { round: 21 } });
+    expect(zWorldMagicBlockData.safeParse(ancien.data).success).toBe(true);
   });
 });
