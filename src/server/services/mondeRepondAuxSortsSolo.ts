@@ -42,7 +42,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
-import { illusionDAppat, illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
+import { appatSuivi, illusionDAppat, illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
 import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
 import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -460,7 +460,7 @@ export async function mondeDuTour(
     /** Le total d'un test d'Intelligence (Investigation) du personnage, lancé par le serveur (règle 8). */
     jetDInvestigation: () => number;
   }
-): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string } }> {
+): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string } }> {
   let scene = p.scene;
   const faits: string[] = [];
   const lance = p.record.detail.world as MondeDuLancer | undefined;
@@ -523,6 +523,14 @@ export async function mondeDuTour(
     tiennent = tiennent.map((i) => (i.id === visee.id ? r.illusion : i));
     faits.push(r.percee ? phraseDIllusionPourLeJoueur(r.illusion, p.pcId) : `Le personnage examine ${visee.apparence} et n'y trouve rien d'étrange.`);
   }
+  // V4-198 : le personnage, trompé, suit le bruit d'un PNJ hostile ; la voix se tait, son lanceur l'attend caché (`lAppatSeReferme`, une fois la scène écrite).
+  let appat: { lanceurId: string } | undefined;
+  const suivi = !visee && !scene.activeCombatId ? appatSuivi(ici, p.pcId, p.text) : null;
+  if (suivi) {
+    tiennent = tiennent.filter((i) => i.id !== suivi.id);
+    faits.push("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
+    if (scene.present.some((x) => x.entityId === suivi.lanceurId)) appat = { lanceurId: suivi.lanceurId };
+  }
 
   // Les PNJ méfiants présents examinent une fois l'illusion du personnage (dé du serveur, fiche allégée).
   const presents = scene.present.filter((x) => x.entityId !== p.pcId && (x.room ?? pieceCourante(scene) ?? null) === (pieceCourante(scene) ?? null));
@@ -567,7 +575,7 @@ export async function mondeDuTour(
     if (Object.keys(gardees).length > 0) suite.concentrationsPnj = gardees;
     else delete suite.concentrationsPnj;
   }
-  return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}) };
+  return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}), ...(appat ? { appat } : {}) };
 }
 
 /**

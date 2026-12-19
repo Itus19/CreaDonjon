@@ -1,4 +1,4 @@
-import type { Illusion } from "./illusion";
+import { trompe, type Illusion } from "./illusion";
 import { SORTS_D_ILLUSION, type SortDIllusion } from "./magieDuLieu";
 import { cleDUsage, type IncantationPnj, type SortDePnj } from "./npcSpells";
 
@@ -103,7 +103,36 @@ export function illusionDePiege(p: Lancer): { illusion: Illusion; sort: SortDePn
 /** Attirer le personnage hors combat, faute d'image : un bruit trompeur d'Illusion mineure (sans concentration). */
 export function illusionDAppat(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
   const sort = choisir(p, ["minor-illusion"]);
-  return sort ? { illusion: poser(p, sort, BRUIT_D_APPAT), sort } : null;
+  if (!sort) return null;
+  const illusion = poser(p, sort, BRUIT_D_APPAT);
+  // À volonté, il relance son bruit tant qu'il attend : l'appât tient une demi-heure, le temps que le personnage le suive.
+  return { illusion: sort.usages === null ? { ...illusion, jusquA: p.maintenant + APPAT_RELANCE_MINUTES } : illusion, sort };
+}
+
+/** V4-198 : combien de temps un PNJ qui sait Illusion mineure à volonté relance son appât. */
+export const APPAT_RELANCE_MINUTES = 30;
+
+const VERS = String.raw`(?:suis|suivre|suit|vais|va|aller|allons|me dirige|se dirige|m'approche|approche|cours|courir|rejoins|rejoindre|cherche|chercher)`;
+const LE_BRUIT = String.raw`(?:voix|appel|appels|appelle|cri|cris|bruit|bruits)`;
+const SUIT = new RegExp(String.raw`\b${VERS}\b.*\b${LE_BRUIT}\b|\b${LE_BRUIT}\b.*\b${VERS}\b`, "i");
+
+/** La phrase du personnage va-t-elle vers le bruit (« je suis la voix », « je vais voir d'où vient l'appel à l'aide ») ? */
+export function suitLAppat(texte: string): boolean {
+  return SUIT.test(texte);
+}
+
+/** L'appât d'un PNJ que le personnage, trompé, suit ce tour ; `null` : aucun. */
+export function appatSuivi(illusions: readonly Illusion[], pcId: string, texte: string): Illusion | null {
+  if (!suitLAppat(texte)) return null;
+  return illusions.find((i) => i.apparence === BRUIT_D_APPAT && i.lanceurId !== pcId && trompe(i, pcId)) ?? null;
+}
+
+/**
+ * Le personnage qui suit l'appât tombe sur son lanceur, caché à l'attendre : il est surpris (désavantage à
+ * l'Initiative, règles 2024) si la Discrétion du PNJ dépasse sa Perception passive ; le DD de ce jet.
+ */
+export function ddDeLEmbuscade(perceptionPassive: number): number {
+  return perceptionPassive + 1;
 }
 
 /**

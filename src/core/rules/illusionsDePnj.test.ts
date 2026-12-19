@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BRUIT_D_APPAT, CACHETTE, illusionDAppat, illusionDeCachette, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
+import { appatSuivi, BRUIT_D_APPAT, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -56,6 +56,33 @@ describe("V4-198 — un PNJ couvre sa fuite d'une illusion", () => {
     expect(appat.illusion).toMatchObject({ sortCle: "minor-illusion", sens: "sound", apparence: BRUIT_D_APPAT, concentration: false, dd: 16 });
     expect(phraseDIllusionPourLeJoueur(appat.illusion, "pj")).toContain("On entend");
     expect(trompe(appat.illusion, "pj")).toBe(true);
+    // À volonté, il le relance : il tient une demi-heure (une seule minute pour un sort compté).
+    expect(appat.illusion.jusquA).toBe(1030);
+    const compte = incantationDuPnj([{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Minor Illusion" }])!;
+    expect(illusionDAppat({ ...base, incantation: compte, utilises: {} })!.illusion.jusquA).toBe(1001);
     expect(illusionDAppat({ ...base, incantation: { ...incantation, sorts: incantation.sorts.filter((s) => s.key !== "minor-illusion") }, utilises: {} })).toBeNull();
+  });
+});
+
+describe("V4-198 — l'appât se referme : qui suit le bruit tombe sur son lanceur", () => {
+  const incantation = incantationDuPnj([{ name: "Spellcasting", text: DRAGON }])!;
+  const appat = illusionDAppat({ ...base, incantation, utilises: {} })!.illusion;
+  it("la phrase qui va vers le bruit, pas une autre", () => {
+    expect(suitLAppat("Je suis la voix")).toBe(true);
+    expect(suitLAppat("je vais voir d'où vient cet appel")).toBe(true);
+    expect(suitLAppat("Je m'approche prudemment du bruit")).toBe(true);
+    expect(suitLAppat("D'où vient ce cri ? Je cours")).toBe(true);
+    expect(suitLAppat("je vais chercher son épée")).toBe(false);
+    expect(suitLAppat("j'écoute la voix sans bouger")).toBe(false);
+  });
+  it("seulement l'appât d'un PNJ auquel le personnage croit encore", () => {
+    expect(appatSuivi([appat], "pj", "je suis la voix")?.id).toBe("i1");
+    expect(appatSuivi([appat], "pj", "je reste là")).toBeNull();
+    expect(appatSuivi([{ ...appat, percee: ["pj"] }], "pj", "je suis la voix")).toBeNull();
+    expect(appatSuivi([{ ...appat, lanceurId: "pj" }], "pj", "je suis la voix")).toBeNull();
+    expect(appatSuivi([{ ...appat, apparence: MUR_DU_PIEGE }], "pj", "je suis la voix")).toBeNull();
+  });
+  it("surpris si sa Discrétion dépasse la Perception passive du personnage", () => {
+    expect(ddDeLEmbuscade(13)).toBe(14);
   });
 });

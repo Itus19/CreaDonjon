@@ -296,6 +296,11 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(vu.scene.illusions).toEqual([expect.objectContaining({ lanceurId: "mage", sortCle: "minor-illusion", concentration: false })]);
     expect(vu.scene.concentrationsPnj).toBeUndefined();
     expect(vu.scene.usagesPnj).toBeUndefined();
+    // Le personnage suit la voix : elle se tait, la mage l'attend (le combat s'ouvre une fois la scène écrite).
+    const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je suis la voix", jetDInvestigation: () => 1 });
+    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
+    expect(suivie.scene.illusions).toBeUndefined();
     statblocks = {};
   });
 
