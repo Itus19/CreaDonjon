@@ -40,6 +40,11 @@ const zItemCommon = z.object({
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.
    */
   corrosion: z.number().int().min(1).max(10).optional(),
+  /**
+   * V4-118 (H6) : un petit objet fabriqué par un effet (l'appareil mécanique du gnome des roches), avec sa CA et ses
+   * PV. Il tombe en morceaux quand l'effet `effect` de la règle `rule` prend fin : le moteur retire alors la ligne.
+   */
+  crafted: z.object({ rule: z.string().min(1), effect: z.string().min(1), ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100) }).optional(),
 });
 
 /**

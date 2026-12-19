@@ -7,7 +7,7 @@ import { spendFromBudget, type ActionBudget, type BudgetKind } from "./actionBud
 import type { ActiveDurableEffect } from "./durableEffects";
 import { filtreDeCible, type TargetProfile } from "./targetRestriction";
 import { runEffectList } from "./effectList";
-import { portEffet, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
+import { portEffet, tiragesDesTables, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
  * V3.1-129 (ADR 0060 §2 et §5) — jouer une règle, en fonction PURE.
@@ -306,7 +306,7 @@ export function planActivation(p: {
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;
     const applied = run.applied;
-    for (const e of resolved) if (e.action === "roll_table" && e.drawn) used[e.drawn.key] = e.drawn.mask;
+    Object.assign(used, tiragesDesTables(resolved));
 
     return {
       ok: true,

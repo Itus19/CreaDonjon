@@ -13,7 +13,9 @@ import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
-import { aRetirerSousLePlafond, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -893,6 +895,16 @@ export async function activateFeature(
   const porteursDirects = plan.plan.applied
     .map((effet) => ({ effet, porteur: bearerOf(effet, participants, pcEntityIds) }))
     .filter(({ porteur }) => params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId));
+  // V4-118 (H6) : les lignes du sac que des effets fabriquent (à poser) ou qui tombent avec un effet retiré sous le plafond.
+  const lignesFabriqueesFinies: { entityId: string; id: string }[] = [];
+  const lignesFabriquees: { entityId: string; ligne: InventoryItem }[] = [];
+  for (const { effet, porteur } of porteursDirects) {
+    if (!effet.objetAFabriquer || !("entityId" in porteur)) continue;
+    const ligne = ligneFabriquee(effet, { id: `fabrique-${crypto.randomUUID()}`, ruleKey: params.ruleKey });
+    if (!ligne) continue;
+    effet.fabrique = ligne.id;
+    lignesFabriquees.push({ entityId: porteur.entityId, ligne });
+  }
   if (porteursDirects.length > 0) {
     const existants = await listFeatureEffectsForBearers(supabase, {
       campaignId: params.campaignId,
@@ -905,7 +917,11 @@ export async function activateFeature(
       if (effet.maxActive !== undefined) {
         const plafonnes = existants.filter((row) => memePorteur(row) && row.source_key === params.ruleKey && (row.payload as { maxActive?: unknown } | null)?.maxActive !== undefined);
         const nouveaux = porteursDirects.filter((x) => x.effet.maxActive !== undefined && x.porteur === porteur).length;
-        for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) await deleteFeatureEffect(supabase, id);
+        for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) {
+          await deleteFeatureEffect(supabase, id);
+          const fabrique = (plafonnes.find((r) => r.id === id)?.payload as { fabrique?: unknown } | null)?.fabrique;
+          if (typeof fabrique === "string" && "entityId" in porteur) lignesFabriqueesFinies.push({ entityId: porteur.entityId, id: fabrique });
+        }
         continue;
       }
       for (const row of existants) {
@@ -954,6 +970,13 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
+  for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
+    const ajout = lignesFabriquees.filter((x) => x.entityId === entityId).map((x) => x.ligne);
+    const retrait = lignesFabriqueesFinies.filter((x) => x.entityId === entityId).map((x) => x.id);
+    const ecrit = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sansLesLignesFabriquees(sac, retrait), items: [...sansLesLignesFabriquees(sac, retrait).items, ...ajout] }) });
+    if (!ecrit || "error" in ecrit) console.error("Objet fabriqué : le sac n'a pas été écrit", { entityId, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+  }
 
   // V4-107 (D7) : les effets déplacés, leur temps restant compris.
   const phrasesTransferts: string[] = [];

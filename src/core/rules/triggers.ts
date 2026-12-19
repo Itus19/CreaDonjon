@@ -1346,3 +1346,10 @@ export function runTriggers(params: {
 
   return { effects, trace, failures };
 }
+
+/** V4-118 (H13) : ce que les tables sans remise d'un lot ont tiré, par clé des usages (le dernier masque de chaque table). */
+export function tiragesDesTables(effects: readonly ResolvedEffect[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of effects) if (e.action === "roll_table" && e.drawn) out[e.drawn.key] = e.drawn.mask;
+  return out;
+}

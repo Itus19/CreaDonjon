@@ -19495,7 +19495,7 @@
     }
   },
   "gnomish-lineage-rock-gnome": {
-    "_regle": "Gnome des roches (V4-118 H6) : un appareil mécanique de taille TP, une variante par effet de prestidigitation (une seule option fixée à la création), 8 heures, trois à la fois (`max_active` : un quatrième fait tomber le plus ancien), démonté par simple contact (fin `dismissed`). Les 10 minutes de création se jouent hors combat ; l'appareil n'a ni CA ni PV en jeu (il n'est pas un objet du monde), et son effet, activé par une action Bonus, reste au récit.",
+    "_regle": "Gnome des roches (V4-118 H6) : un appareil mécanique de taille TP, une variante par effet de prestidigitation (une seule option fixée à la création), 8 heures, trois à la fois (`max_active` : un quatrième fait tomber le plus ancien), démonté par simple contact (fin `dismissed`). Les 10 minutes de création se jouent hors combat ; l'appareil est une ligne du sac (CA 5, 1 PV, `crafted_item`) qui tombe en morceaux avec son effet ; son effet, activé par une action Bonus, reste au récit.",
     "activation": {
       "activations": [
         {
@@ -19680,6 +19680,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19702,6 +19706,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19724,6 +19732,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19746,6 +19758,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19768,6 +19784,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19790,6 +19810,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19812,6 +19836,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19834,6 +19862,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19856,6 +19888,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         },
         {
@@ -19878,6 +19914,10 @@
           ],
           "token": null,
           "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
           "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
         }
       ]

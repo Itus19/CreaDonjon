@@ -263,6 +263,7 @@ export async function fireActorTriggers(
         runtime,
         event,
         scene: params.scene ?? undefined,
+        garde: { entityId: params.actorEntityId, campaignId: params.campaignId },
       });
       effects.push(...out.effects);
     } catch (err) {

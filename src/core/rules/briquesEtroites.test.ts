@@ -12,7 +12,9 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { abriApresLesRegles } from "./abri";
 import { lignesQuiSeSeparent, refusDeSeSeparer, tenirUnObjetMaudit } from "./maledictions";
 import { tirerSansRemise } from "./tableTiree";
-import { aRetirerSousLePlafond, effectFromRow, effectToRow, type ActiveDurableEffect } from "./durableEffects";
+import { aRetirerSousLePlafond, effectFromRow, effectToRow, ligneFabriquee, sansLesLignesFabriquees, type ActiveDurableEffect } from "./durableEffects";
+import { tiragesDesTables } from "./triggers";
+import { zInventoryItem } from "../schemas/blocks/inventory";
 
 /**
  * V4-118 — les briques étroites du groupe H (`docs/briques-de-regles.md` §7) :
@@ -323,5 +325,43 @@ describe("H6 — un petit objet fabriqué, à variantes (appareil mécanique du 
     expect(def.max_active).toBe(3);
     const ligne = effectToRow({ instanceId: "i", effectId: "x", activationId: "x", label: "X", bearer: "pj", source: "pj", conditions: [], modifiers: [], concentration: false, endsOn: [], remainingRounds: 4800, untilTurnEnd: null, untilRest: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null, maxActive: 3 }, "regle");
     expect(effectFromRow({ id: "r1", ...ligne }, "pj")?.maxActive).toBe(3);
+  });
+});
+
+describe("H6 — l'appareil est une vraie ligne du sac (CA 5, 1 PV)", () => {
+  const bloc = zActivationBlockData.parse(PLAYABLE["gnomish-lineage-rock-gnome"]!.activation);
+  const r = planActivation({
+    actorId: "pj", resources: [], used: {}, budget: null, currentTurn: "pj", round: 1, locale: "fr", block: bloc, activationId: "clockwork-device", variantId: "sensory", targetIds: ["pj"],
+    ctx: { actors: { pj: { conditions: [], features: [], numbers: {} } } }, rng: { nextInt: () => 0 },
+  });
+  if (!r.ok) throw new Error("refusée");
+  const effet = r.plan.applied[0]!;
+
+  it("l'effet dit l'objet à fabriquer ; la ligne porte son nom, sa CA, ses PV et la règle qui la tient", () => {
+    expect(effet.objetAFabriquer).toEqual({ ac: 5, hp: 1 });
+    expect(ligneFabriquee(effet, { id: "fab-1", ruleKey: "gnomish-lineage-rock-gnome" })).toEqual({
+      id: "fab-1", label: "Appareil mécanique : effet sensoriel", qty: 1, crafted: { rule: "gnomish-lineage-rock-gnome", effect: "clockwork-device-sensory", ac: 5, hp: 1 },
+    });
+    expect(zInventoryItem.safeParse(ligneFabriquee(effet, { id: "fab-1", ruleKey: "r" })).success).toBe(true);
+  });
+
+  it("la ligne liée se relit de l'effet en base, et tombe du sac quand il prend fin", () => {
+    const ligne = effectToRow({ ...effet, fabrique: "fab-1" }, "gnomish-lineage-rock-gnome");
+    expect(effectFromRow({ id: "r1", ...ligne }, "pj")?.fabrique).toBe("fab-1");
+    const sac = { items: [{ id: "fab-1" }, { id: "corde" }] };
+    expect(sansLesLignesFabriquees(sac, ["fab-1"]).items).toEqual([{ id: "corde" }]);
+    expect(sansLesLignesFabriquees(sac, [])).toBe(sac);
+  });
+});
+
+describe("H13 — les tirages d'un lot, gardés hors d'une activation", () => {
+  it("le dernier masque de chaque table sans remise ; une table avec remise n'en laisse aucun", () => {
+    expect(
+      tiragesDesTables([
+        { action: "roll_table", label: "A", die: 3, roll: 1, entry: "x", drawn: { key: "table:A", mask: 1 } },
+        { action: "roll_table", label: "A", die: 3, roll: 2, entry: "y", drawn: { key: "table:A", mask: 3 } },
+        { action: "roll_table", label: "B", die: 3, roll: 2, entry: "y" },
+      ]),
+    ).toEqual({ "table:A": 3 });
   });
 });
