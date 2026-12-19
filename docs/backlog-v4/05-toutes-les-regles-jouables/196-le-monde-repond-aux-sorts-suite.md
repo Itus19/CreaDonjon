@@ -47,4 +47,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Sixième tour** (Gab, « Compléter d'abord », 19 décembre, la PR 402 fusionnée) : V4-198 fait ici, voir sa fiche.
 
-**Limites.** Un PNJ ne pose une illusion qu'en fuyant (sa tactique fixe) ; son illusion ne tombe pas avec sa concentration (le moteur ne la suit pas hors du combat) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.
+**Septième tour** (Gab, « Compléter d'abord », 19 décembre) : un PNJ se cache aussi dans une illusion, et son image tombe avec sa concentration (fiche de V4-198).
+
+**Limites.** Un PNJ ne pose une illusion qu'en combat (fuir, se cacher) ; hors combat, sa concentration n'est plus suivie (son image tient sa durée) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.

@@ -41,6 +41,7 @@ import { zPlaceTraitsBlockData, type PlaceTraitsBlockData } from "@/src/core/sch
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
+import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { serverRng } from "@/src/server/services/rng";
@@ -485,9 +486,20 @@ export async function mondeDuTour(
   const maintenant = minutesAbsolues(scene.time);
   let tiennent = illusionsQuiTiennent(toutes, maintenant);
   // Une illusion tenue par concentration tombe quand son lanceur ne se concentre plus sur ce sort.
-  for (const lanceur of new Set(tiennent.filter((i) => i.concentration).map((i) => i.lanceurId))) {
+  const lanceurs = [...new Set(tiennent.filter((i) => i.concentration).map((i) => i.lanceurId))];
+  for (const lanceur of lanceurs.filter((x) => x === p.pcId)) {
     const etat = await getEntityRuntimeState(supabase, lanceur, p.campaignId);
     tiennent = illusionsSansConcentration(tiennent, lanceur, etat.concentration?.spell_key ?? null);
+  }
+  // V4-198 : un PNJ se concentre sur sa ligne de combat (`{ label }`, le nom du sort) ; rompue, son image tombe.
+  const lanceursPnj = lanceurs.filter((x) => x !== p.pcId);
+  if (lanceursPnj.length > 0) {
+    const lignes = await listLatestCombatLinesForEntities(supabase, { campaignId: p.campaignId, entityIds: lanceursPnj });
+    for (const lanceur of lanceursPnj) {
+      const ligne = lignes.get(lanceur);
+      if (!ligne) continue;
+      tiennent = tiennent.filter((i) => !(i.concentration && i.lanceurId === lanceur && i.sortNom !== ligne.concentration));
+    }
   }
   const ici = tiennent.filter((i) => i.locationId === scene.locationId && (i.piece ?? null) === (pieceCourante(scene) ?? null));
 

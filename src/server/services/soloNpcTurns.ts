@@ -236,7 +236,7 @@ import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rules/scene";
-import { illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
+import { CACHETTE, illusionDeCachette, illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
 import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
 import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
@@ -879,6 +879,40 @@ async function jouerTourDesPnjSansSelles(
    * Discrétion (d20 du serveur) d'au moins 15, et plus haut que la Perception passive du personnage, qui le
    * verrait sinon. Caché, son total est ce contre quoi on le cherchera (`stealth_total`, comme pour le personnage).
    */
+  /** V4-198 : il ne tient aucune concentration (ni avant ce tour, ni posée ce tour). */
+  const peutSeConcentrer = (pnj: CombatParticipantRow) => (pnj.concentration ?? null) === null && !concentrationsApres.has(pnj.id);
+  /**
+   * V4-198 — se cacher dans une illusion (tendre une embuscade), son action : qui sait Image silencieuse ou
+   * Image majeure, ne peut frapper personne ce tour et n'a aucun ennemi debout à son contact s'entoure d'une
+   * image (une pile de caisses), tenue par sa concentration, et s'y cache : un test de Discrétion (d20 du
+   * serveur) plus haut que la Perception passive du personnage. Le personnage le trouve en cherchant, ou en
+   * perçant l'image (Étude, toucher). `false` : il ne le fait pas.
+   */
+  const seCacherDansUneIllusion = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const incantation = pnj.entity_id ? illusionnistes.get(pnj.entity_id) : undefined;
+    const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
+    if (!incantation || !fiche || !pnj.entity_id || !scene.locationId || clesDEtats(pnj).includes("hidden") || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    const auContact = lignes.some((l) => l.is_ally !== pnj.is_ally && (pv.get(l.id) ?? 0) > 0 && !estNeutralise(etatsActuels(l)) && (contactEntre(pnj, l) ?? (l.id === pj.id && present.find((x) => x.entityId === pnj.entity_id)?.zone === "engaged")));
+    if (auContact) return false;
+    const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+    const cache = illusionDeCachette({ incantation, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}`, peutSeConcentrer: peutSeConcentrer(pnj) });
+    if (!cache) return false;
+    if (cache.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(cache.sort)]: (utilises[cleDUsage(cache.sort)] ?? 0) + 1 });
+    concentrationsApres.set(pnj.id, { label: cache.illusion.sortNom });
+    illusionsDesPnj.push(cache.illusion);
+    const total = serverRng.nextInt(20) + 1 + bonusDeDiscretion(fiche);
+    if (pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    const passive = ficheDuPj?.sheet.passives.perception.value ?? 10;
+    const vu = (connuDuPj.get(pnj.entity_id) ?? new Set<string>()).has(facetteSortReconnu(cache.sort.key)) ? cache.illusion.sortNom : "un sort";
+    if (passive >= total) {
+      faits.push(`${pnj.label} lance ${vu} : ${CACHETTE} apparaît, où il se glisse ; ${pj.label} l'y voit entrer (Discrétion : ${total}).`);
+      return true;
+    }
+    effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "hidden" });
+    await updateCombatParticipant(supabase, pnj.id, { stealthTotal: total });
+    faits.push(`${pnj.label} lance ${vu} : ${CACHETTE} apparaît, et il disparaît derrière (Discrétion : ${total}).`);
+    return true;
+  };
   const seCacherApres = async (pnj: CombatParticipantRow) => {
     if (!pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
     const geste = cacheBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj), lightingAt(scene.time));
@@ -4895,9 +4929,10 @@ async function jouerTourDesPnjSansSelles(
       const illusionniste = pnj.entity_id ? illusionnistes.get(pnj.entity_id) : undefined;
       if (illusionniste && pnj.entity_id && !(meta && envol && !meta.bonus) && scene.locationId) {
         const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
-        const couverture = illusionDeFuite({ incantation: illusionniste, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}` });
+        const couverture = illusionDeFuite({ incantation: illusionniste, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}`, peutSeConcentrer: peutSeConcentrer(pnj) });
         if (couverture) {
           if (couverture.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(couverture.sort)]: (utilises[cleDUsage(couverture.sort)] ?? 0) + 1 });
+          if (couverture.illusion.concentration) concentrationsApres.set(pnj.id, { label: couverture.illusion.sortNom });
           illusionsDesPnj.push(couverture.illusion);
           faits.push(couverture.fait);
         }
@@ -5716,6 +5751,8 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : le Chant envoûtant de la harpie, son action, tant qu'elle ne chante pas déjà ; l'Aura de ténèbres
     // de la mante obscure ; les Rugissements du sphinx valeureux.
     if (esprit?.but !== "survivre") {
+      // V4-198 : sans coup à porter ce tour, l'illusionniste s'entoure d'une image et s'y cache.
+      if (action.kind !== "attack" && (await seCacherDansUneIllusion(pnj))) continue;
       if (await auraDeTenebres(pnj)) continue;
       if (await animerLesArbres(pnj)) continue;
       if (await lireLeCoeur(pnj)) continue;

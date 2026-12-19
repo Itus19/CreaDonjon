@@ -91,6 +91,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     sheet: {
       proficiencyBonus: 2,
       features: [],
+      passives: { perception: { value: 10 } },
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
@@ -175,6 +176,17 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(faits).toContain("le garde lance Illusion mineure pour couvrir sa fuite : des pas qui s'éloignent dans la direction opposée.");
     expect(faits).toContain("s'enfuit");
     expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "minor-illusion", dd: 12, locationId: "cour" })]);
+  });
+
+  it("V4-198 : il sait Image silencieuse et ne peut frapper personne : il s'entoure d'une pile de caisses et s'y cache", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): At Will: Silent Image" }];
+    des = [20];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde lance un sort : une pile de caisses apparaît, et il disparaît derrière");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-garde", key: "hidden" }));
+    expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "silent-image", dd: 12 })]);
   });
 
   it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {

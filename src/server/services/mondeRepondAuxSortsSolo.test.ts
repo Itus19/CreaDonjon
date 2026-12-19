@@ -31,6 +31,12 @@ vi.mock("@/src/server/repos/blocks", () => ({
   },
   listBlocksOfTypeForWorld: async () => Object.entries(particularites).map(([id, d]) => ({ entity_id: id, data: { __v: 1, ...d } })),
 }));
+// V4-198 : la concentration des PNJ, sur leur dernière ligne de combat.
+let concentrationsDesPnj: Record<string, string | null> = {};
+vi.mock("@/src/server/repos/combats", () => ({
+  listLatestCombatLinesForEntities: async (_s: unknown, p: { entityIds: string[] }) =>
+    new Map(p.entityIds.filter((id) => id in concentrationsDesPnj).map((id) => [id, { hpCurrent: 1, hpMax: 1, conditions: [], concentration: concentrationsDesPnj[id] }])),
+}));
 let inventaire: { items: unknown[] } | null = null;
 vi.mock("@/src/server/services/inventoryActions", () => ({ readInventorySnapshot: async () => inventaire }));
 const NOMS: Record<string, string> = { garde: "Le garde", astral: "Plan astral", temple: "Temple d'Ostral" };
@@ -68,6 +74,7 @@ beforeEach(() => {
   particularites = {};
   magies = {};
   lectures = 0;
+  concentrationsDesPnj = {};
   inventaire = null;
 });
 
@@ -257,5 +264,22 @@ describe("V4-196 — la mimique que le moteur cache seul, en solo", () => {
     const apres = await mondeDuTour(supabase, { scene: touche.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1 });
     expect(apres.scene.illusions).toBeUndefined();
     delete NOMS[id];
+  });
+});
+
+describe("V4-198 — l'image d'un PNJ tombe avec sa concentration", () => {
+  it("tenue tant que sa ligne de combat se concentre sur ce sort ; rompue, elle disparaît", async () => {
+    const { illusionDeCachette } = await import("@/src/core/rules/illusionsDePnj");
+    const { incantationDuPnj } = await import("@/src/core/rules/npcSpells");
+    const { minutesAbsolues } = await import("@/src/core/rules/objetDuMonde");
+    const incantation = incantationDuPnj([{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Silent Image" }])!;
+    const { illusion } = illusionDeCachette({ incantation, utilises: {}, lanceurId: "mage", lanceurNom: "Le mage", locationId: "geole", piece: null, maintenant: minutesAbsolues(emptyScene("geole").time), id: "c", peutSeConcentrer: true })!;
+    scene = { ...emptyScene("geole"), illusions: [illusion], magieLue: ["geole"] };
+    concentrationsDesPnj = { mage: "Image silencieuse" };
+    const tient = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(tient.faits).toContain("On voit ici : une pile de caisses.");
+    concentrationsDesPnj = { mage: null };
+    const tombe = await mondeDuTour(supabase, { scene: tient.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(tombe.scene.illusions).toBeUndefined();
   });
 });
