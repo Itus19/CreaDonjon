@@ -364,6 +364,10 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     const lueur: ActiveEffect = { key: "beacon", label: "Lueur d'espoir", modifiers: [{ target: "heal.received_max", op: "set", value: 1, layer: 7, source: "effect:beacon-of-hope", label: "Lueur d'espoir" }] };
     expect(characterSheet(build, ruleset, [], []).healing.receivedMax).toBeUndefined();
     expect(characterSheet(build, ruleset, [], [lueur]).healing.receivedMax).toBe(true);
+    // Lenteur : 25 % d'échec d'un sort à composante somatique ; sans l'effet, rien.
+    const lent: ActiveEffect = { key: "slow", label: "Lenteur", modifiers: [{ target: "spell_failure.somatic", op: "set", value: 25, layer: 7, source: "effect:slow", label: "Lenteur" }] };
+    expect(characterSheet(build, ruleset, [], [lent]).spellFailureSomatic).toBe(25);
+    expect(characterSheet(build, ruleset, [], []).spellFailureSomatic).toBeUndefined();
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

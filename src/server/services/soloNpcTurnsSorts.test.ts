@@ -137,7 +137,7 @@ vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => {
                 scaling: undefined, zone: null,
               }
             : {
-            key: "thunderwave", nom: "Vague tonnante", niveau: 1, genre: "save", sauvegarde: { caracteristique: "con", surReussite: "half" }, typeDegats: "thunder", impose: false,
+            key: "thunderwave", nom: "Vague tonnante", niveau: 1, genre: "save", composantes: ["V", "S"], sauvegarde: { caracteristique: "con", surReussite: "half" }, typeDegats: "thunder", impose: false,
             effets: effectsV1ToV2({ effects: [{ id: "e1", damage_type: "thunder", formula: { op: "dice", count: 2, faces: 8 }, save: { ability: "con", effect_on_success: "half" }, ...(recul ? { push: { metres: 3, direction: "away" } } : {}) }] }),
             scaling: undefined, zone: null,
           },
@@ -217,6 +217,22 @@ describe("V4-195 — Image miroir contre un sort d'attaque de PNJ", () => {
     enAttaque = true;
     const faits = (await jouer()).join(" ");
     expect(faits).toContain("une réplique de Ysolde prend le coup");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(false);
+  });
+});
+
+describe("V4-195 — Lenteur : un sort à composante somatique peut échouer", () => {
+  it("le mage ralenti : 25 % d'échec, le dé du serveur tombe dedans ; le sort ne part pas, son usage si", async () => {
+    const { effectToRow, instantiateDurableEffect } = await import("@/src/core/rules/durableEffects");
+    const lent = instantiateDurableEffect(
+      { id: "slow", label: { fr: "Lenteur" }, conditions: [], modifiers: [{ target: "spell_failure.somatic", op: "set", value: 25 }], duration: { unit: "minute", amount: 1 }, concentration: true, ends_on: [], token: null },
+      { bearer: "participant:p-garde", source: "pj", activationId: "slow", round: 1, currentTurn: null },
+    );
+    const row = effectToRow(lent, "slow");
+    effetsEnBase = [{ id: "fx1", entity_id: null, combat_participant_id: "p-garde", ...row } as never];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("ses gestes trop lents le font échouer (25 % de chances)");
+    expect(faits).not.toContain("sauvegarde de Constitution DD 14");
     expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(false);
   });
 });

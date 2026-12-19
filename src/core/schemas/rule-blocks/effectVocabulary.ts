@@ -613,6 +613,13 @@ export const zDurableEffect = z.object({
    * pose) ; raté, il doit choisir une autre cible ou renoncer.
    */
   ward: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
+  /**
+   * V4-195 (Hâte) : à la fin de l'effet, quelle qu'en soit la raison, le porteur subit ces états et ces interdits
+   * jusqu'à la fin de son prochain tour (la vague de léthargie : Neutralisé, Vitesse 0).
+   */
+  after_end: z
+    .object({ label: zLocalized, conditions: z.array(z.string().min(1)).max(4), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional() })
+    .optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
 

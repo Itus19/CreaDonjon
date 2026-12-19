@@ -5351,6 +5351,14 @@ async function jouerTourDesPnjSansSelles(
             const reste = objet.qty - 1;
             sac.data = { ...sac.data, items: reste > 0 ? sac.data.items.map((i) => (i.id === objet.id ? { ...i, qty: reste } : i)) : sac.data.items.filter((i) => i.id !== objet.id) };
           }
+          // V4-195 (Lenteur) : un sort à composante somatique peut échouer, ses gestes trop lents ; l'usage part quand même.
+          const echec = mecanique.composantes?.includes("S") ? ((await effetsDeLaLigne(pnj))?.echecDesSortsGestuels ?? 0) : 0;
+          if (echec > 0 && serverRng.nextInt(100) < echec) {
+            const vu = (connuDuPj.get(entityId) ?? new Set<string>()).has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort";
+            faits.push(`${pnj.label} lance ${vu}, mais ses gestes trop lents le font échouer (${echec} % de chances).`);
+            if (sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(sort)]: (utilises[cleDUsage(sort)] ?? 0) + 1 });
+            return "joue";
+          }
           const cibles: CibleDeSort[] = [];
           const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
           for (const id of prises.cibles) {

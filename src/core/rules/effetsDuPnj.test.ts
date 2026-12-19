@@ -36,6 +36,12 @@ describe("V4-193 — ce que les effets qui durent donnent à un PNJ à fiche all
     expect(ceQueDonnentSesEffets([benediction], "participant:p1").uneSeuleAttaque).toBe(false);
   });
 
+  it("V4-195 — Lenteur : 25 % d'échec d'un sort à composante somatique ; sans elle, aucun", () => {
+    const lenteur = effet("slow", [{ target: "spell_failure.somatic", op: "set", value: 25 }]);
+    expect(ceQueDonnentSesEffets([lenteur], "participant:p1").echecDesSortsGestuels).toBe(25);
+    expect(ceQueDonnentSesEffets([benediction], "participant:p1").echecDesSortsGestuels).toBe(0);
+  });
+
   it("Bouclier de la foi : +2 à la CA ; Peau d'écorce : au moins 17", () => {
     const r = ceQueDonnentSesEffets([effet("shield-of-faith", [{ target: "ac", op: "add", value: 2 }])], "participant:p1");
     expect(r.ca(13)).toBe(15);

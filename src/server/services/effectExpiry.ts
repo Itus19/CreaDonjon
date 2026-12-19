@@ -2,9 +2,9 @@ import "server-only";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { effectFromRow, effectToRow, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, effetApresLaFin, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
-import { deleteFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect, type ActiveEffectRow } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect, type ActiveEffectRow } from "@/src/server/repos/activeEffects";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
@@ -214,14 +214,39 @@ export async function expireFeatureEffects(
   const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
-  for (const [bearer, keys] of aRetirer) {
-    const sans = (liste: readonly string[]) => liste.filter((c) => !keys.has(c));
+  // V4-195 (Hâte) : ce qui suit la fin d'un effet (la léthargie), posé sur le même porteur ; ses états s'ajoutent plus bas.
+  // Le tour qui commence (s'il y en a un parmi les événements) dit si le porteur agit : son prochain tour est alors le suivant.
+  const tourEnCours = params.events.find((ev): ev is Extract<ExpiryEvent, { kind: "turn_start" }> => ev.kind === "turn_start")?.actor ?? null;
+  const aAjouter = new Map<string, Set<string>>();
+  for (const { effect } of partis) {
+    const suite = effetApresLaFin(effect, tourEnCours);
+    if (!suite || !aMoi(effect)) continue;
+    const row = effectToRow(suite, effect.ruleKey ?? effect.effectId);
+    await insertFeatureEffect(supabase, {
+      campaignId: params.campaignId,
+      bearer: effect.bearer.startsWith("participant:") ? { participantId: effect.bearer.slice("participant:".length) } : { entityId: effect.bearer },
+      label: row.label,
+      sourceKey: row.source_key,
+      modifiers: row.modifiers as unknown as Json,
+      duration: row.duration as unknown as Json,
+      payload: row.payload as unknown as Json,
+    });
+    if (suite.conditions.length > 0) aAjouter.set(effect.bearer, new Set([...(aAjouter.get(effect.bearer) ?? []), ...suite.conditions]));
+  }
+
+  for (const bearer of new Set([...aRetirer.keys(), ...aAjouter.keys()])) {
+    const keys = aRetirer.get(bearer) ?? new Set<string>();
+    const plus = [...(aAjouter.get(bearer) ?? [])];
+    const sans = (liste: readonly string[]) => {
+      const reste = liste.filter((c) => !keys.has(c) || plus.includes(c));
+      return [...reste, ...plus.filter((c) => !reste.includes(c))];
+    };
     if (bearer.startsWith("participant:")) {
       const p = participants.find((x) => `participant:${x.id}` === bearer);
       if (!p) continue;
       const avantEtats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
       const apres = sans(avantEtats);
-      if (apres.length === avantEtats.length) continue;
+      if (apres.length === avantEtats.length && apres.every((c) => avantEtats.includes(c))) continue;
       if (gm) {
         const ligne = await updateCombatParticipant(supabase, p.id, { conditions: apres as unknown as Json });
         await journalParticipant(supabase, { combatId: p.combat_id, sessionId, before: p, after: ligne, note, actorUserId: params.callerId });
@@ -233,7 +258,7 @@ export async function expireFeatureEffects(
     // Une fiche : la sienne (ou le MJ) en direct ; un autre PJ par changement signé.
     const etat = await getEntityRuntimeState(supabase, bearer, params.campaignId);
     const apres = sans(etat.conditions);
-    if (apres.length === etat.conditions.length) continue;
+    if (apres.length === etat.conditions.length && apres.every((c) => etat.conditions.includes(c))) continue;
     if (gm || bearer === params.ownEntityId) {
       await applyRuntimeStateChange(supabase, { entityId: bearer, campaignId: params.campaignId, patch: { conditions: apres }, note, sessionId, actor: gm ? "gm" : "player", actorUserId: params.callerId });
     } else {

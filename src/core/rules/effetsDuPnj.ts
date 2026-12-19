@@ -15,6 +15,8 @@ export interface CeQueDonnentSesEffets {
   ca: (base: number) => number;
   /** V4-195 (Lenteur) : une seule attaque par action Attaque (`attacks_per_action.one`) ; sa multiattaque se réduit à un coup. */
   uneSeuleAttaque: boolean;
+  /** V4-195 (Lenteur) : la chance, en pourcentage, qu'un sort à composante somatique échoue (`spell_failure.somatic`). */
+  echecDesSortsGestuels: number;
 }
 
 const desDe = (cibles: readonly string[], mods: readonly Modifier[]): BonusDie[] =>
@@ -40,5 +42,6 @@ export function ceQueDonnentSesEffets(effets: readonly ActiveDurableEffect[], po
     sauvegarde: (a) => ({ valeur: somme(sauvegarde(a), mods), des: desDe(sauvegarde(a), mods), etat: resolveRollState(sauvegarde(a), mods) }),
     ca: (base) => pileSurUneValeur("ac", mods, base),
     uneSeuleAttaque: mods.some((m) => m.target === "attacks_per_action.one"),
+    echecDesSortsGestuels: Math.min(100, Math.max(0, pileSurUneValeur("spell_failure.somatic", mods, 0))),
   };
 }

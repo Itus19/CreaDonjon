@@ -627,6 +627,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   attacks_per_action: "Attaques par action Attaque",
   "attacks_per_action.pact": "Attaques par action Attaque avec l'arme de pacte",
   "attacks_per_action.one": "Une seule attaque par action Attaque",
+  "spell_failure.somatic": "Chance d'échec (%) d'un sort à composante somatique",
   "action_as_bonus.dash": "Foncer en action bonus",
   "action_as_bonus.disengage": "Se désengager en action bonus",
   "action_as_bonus.hide": "Se cacher en action bonus",

@@ -791,6 +791,21 @@ describe("V4-195 — Couteau de glace : l'éclat explose autour de la cible", ()
   });
 });
 
+describe("V4-195 — Lenteur : un sort à composante somatique peut échouer", () => {
+  it("25 % d'échec, le dé du serveur tombe dedans : ni dé ni emplacement, l'action perdue ; un sort sans geste part", async () => {
+    const lent = { ...ctx, sheet: { ...ctx.sheet, spellFailureSomatic: 25 } } as unknown as CharacterActionContext;
+    const avecGestes = SORTS.map((s) => (s.key === "fire-bolt" ? { ...s, components: ["V", "S"] as ("V" | "S" | "M")[] } : s));
+    naturels = [10];
+    const r = await castSoloSpell(supabase, { ctx: lent, spells: avecGestes, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "fire-bolt", slotLevel: 0, advantage: "normal" }, target: gobelin });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts).toContain("Ysolde lance Trait de feu, mais ses gestes trop lents le font échouer (25 % de chances) : l'action est perdue, pas l'emplacement.");
+    expect(appels).toEqual([]);
+    const sansGeste = await castSoloSpell(supabase, { ctx: lent, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "fire-bolt", slotLevel: 0, advantage: "normal" }, target: gobelin });
+    if ("error" in sansGeste) throw new Error(sansGeste.error);
+    expect(appels).toContain("rollSpellAttack");
+  });
+});
+
 describe("V4-113 — un sort qui pousse ou qui téléporte", () => {
   it("Vague tonnante (sauvegarde ratée) : la cible recule de 3 m depuis le lanceur, la zone revient à la boucle", async () => {
     poussePush = { metres: 3, direction: "away" };

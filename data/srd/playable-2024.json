@@ -18371,11 +18371,6 @@
           "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
           "missing": "L'action en plus (une attaque, Désengagement, Furtivité, Pointe ou Utilisation) se donne à la main (V4-195).",
           "brick": "other"
-        },
-        {
-          "text": "la cible en proie à une vague de léthargie subit l’état Neutralisé et sa vitesse est de 0",
-          "missing": "La léthargie à la fin du sort se pose à la main (V4-195).",
-          "brick": "other"
         }
       ]
     }
@@ -18506,7 +18501,7 @@
         },
         {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec d'un sort à composante somatique se lancent à la main (V4-195).",
+          "missing": "En solo, les 25 % d'échec se lancent pour le personnage (l'action perdue, pas l'emplacement) et pour un PNJ ; à la table, ils se lancent à la main (V4-195).",
           "brick": "other"
         }
       ]

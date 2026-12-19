@@ -107,6 +107,8 @@ export interface ActiveDurableEffect {
   clignote?: true;
   /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
   garde?: { ability: Ability; dc: number };
+  /** V4-195 (Hâte) : ce que subit le porteur à la fin de l'effet, jusqu'à la fin de son prochain tour (`effetApresLaFin`). */
+  ensuite?: { label: string; conditions: string[]; restrictions?: ActionRestriction[] };
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
@@ -289,6 +291,7 @@ export function instantiateDurableEffect(
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
+    ...(def.after_end ? { ensuite: { label: localized(def.after_end.label, at.locale), conditions: [...def.after_end.conditions], ...(def.after_end.restrictions?.length ? { restrictions: [...def.after_end.restrictions] } : {}) } } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
@@ -662,6 +665,7 @@ export const zStoredEffectPayload = z.object({
   doubles: z.number().int().min(0).max(5).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
+  ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
 });
 
 export interface StoredEffectRow {
@@ -715,6 +719,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
+      ...(e.ensuite ? { ensuite: e.ensuite } : {}),
     },
   };
 }
@@ -750,4 +755,27 @@ export function objetsQuiQuittentLaMain(
   apres: readonly { id: string; equipped?: boolean }[]
 ): string[] {
   return avant.filter((a) => a.equipped === true && apres.find((b) => b.id === a.id)?.equipped !== true).map((a) => `item:${a.id}`);
+}
+
+/**
+ * V4-195 (Hâte) — l'effet qui suit la fin de `e` (la léthargie), sur le même porteur, jusqu'à la fin de son prochain
+ * tour ; `null` sans suite. Hors du tour du porteur (`tourEnCours` : qui agit), son prochain tour est le suivant ;
+ * pendant son tour, c'est encore le suivant (celui-ci ne compte pas).
+ */
+export function effetApresLaFin(e: ActiveDurableEffect, tourEnCours: string | null, locale?: string): ActiveDurableEffect | null {
+  if (!e.ensuite) return null;
+  return instantiateDurableEffect(
+    {
+      id: `${e.effectId}-apres`,
+      label: { fr: e.ensuite.label },
+      conditions: [...e.ensuite.conditions],
+      modifiers: [],
+      duration: { unit: "until_turn_end", whose: "bearer", which: "next" },
+      concentration: false,
+      ends_on: [],
+      token: null,
+      ...(e.ensuite.restrictions ? { restrictions: [...e.ensuite.restrictions] } : {}),
+    },
+    { bearer: e.bearer, source: e.source, activationId: e.activationId, round: null, currentTurn: tourEnCours, ...(locale ? { locale } : {}) },
+  );
 }

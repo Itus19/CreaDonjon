@@ -76,6 +76,11 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Clignotement** : en solo, le personnage passé sur le Plan Éthéré sort aussi des zones des sorts et capacités des PNJ, et des cibles de leurs actions légendaires (`horsDeLEthere`).
 - **Fou rire** : `repeat_save.also_on_damage` (le JS refait aussi à chaque dégât, avec l'Avantage, en plus de la fin du tour) ; restriction `no_stand_up`, lue en solo par le geste « se relever ».
 
+## Compléter d'abord, 9e passe (19 décembre)
+
+- **Lenteur** : modificateur `spell_failure.somatic` (25 %) ; en solo, un sort à composante somatique du personnage échoue sur le dé du serveur (l'action perdue, pas l'emplacement), et celui d'un PNJ ralenti aussi (son usage part).
+- **Hâte** : brique `after_end` (ce que subit le porteur à la fin de l'effet, quelle qu'en soit la raison, jusqu'à la fin de son prochain tour) ; la léthargie pose Neutralisé et Vitesse 0, par `expireFeatureEffects`, en solo comme à la table.
+
 ## Limites
 
 Reprises par **V4-195** :

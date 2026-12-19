@@ -632,6 +632,18 @@ export async function castSoloSpell(
       };
     }
   }
+  // V4-195 (Lenteur) : un sort à composante somatique peut échouer, les gestes trop lents (le dé du serveur, en pourcentage).
+  // Comme un sort dissipé : l'action est perdue, l'emplacement n'est pas dépensé.
+  const echecGestuel = ctx.sheet.spellFailureSomatic ?? 0;
+  if (echecGestuel > 0 && composantes.includes("S") && !subtil && serverRng.nextInt(100) < echecGestuel) {
+    facts.push(`${who} lance ${spell.label}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances) : l'action est perdue, pas l'emplacement.`);
+    return {
+      facts,
+      detail: { spell: { key: spell.key, label: spell.label, level: spell.level, slot_level: slotLevel, genre: spell.genre, cost: spell.cost }, fizzled: true, ...(ouverture ? { combat_opened_id: ouverture.combatId } : {}) },
+      effects: [],
+      runtimeBefore,
+    };
+  }
   const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
   const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
   const ac = acBase === null ? null : acBase + bonusAbri;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, effetApresLaFin, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -440,5 +440,29 @@ describe("V4-192 — un modificateur qui suit l'emplacement est figé à la pose
 
   it("sans emplacement connu, la formule reste telle quelle", () => {
     expect(instantiateDurableEffect(aide, at).modifiers).toEqual(aide.modifiers);
+  });
+});
+
+describe("V4-195 — Hâte : la léthargie à la fin de l'effet", () => {
+  const hate = instantiateDurableEffect(
+    {
+      id: "haste", label: { fr: "Hâte" }, conditions: [], modifiers: [{ target: "ac", op: "add", value: 2 }], duration: { unit: "minute", amount: 1 }, concentration: true, ends_on: [], token: null,
+      after_end: { label: { fr: "Léthargie (Hâte)" }, conditions: ["incapacitated"], restrictions: ["no_movement"] },
+    },
+    { bearer: "pj", source: "mage", activationId: "haste", round: 1, currentTurn: "mage" },
+  );
+
+  it("la suite se garde à la pose, et se relit d'une ligne stockée", () => {
+    expect(hate.ensuite).toEqual({ label: "Léthargie (Hâte)", conditions: ["incapacitated"], restrictions: ["no_movement"] });
+    const row = effectToRow(hate, "haste");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "pj")?.ensuite).toEqual(hate.ensuite);
+  });
+
+  it("à la fin : Neutralisé et Vitesse 0 jusqu'à la fin du prochain tour du porteur", () => {
+    const apres = effetApresLaFin(hate, "mage")!;
+    expect(apres).toMatchObject({ label: "Léthargie (Hâte)", bearer: "pj", conditions: ["incapacitated"], restrictions: ["no_movement"], concentration: false, untilTurnEnd: { actor: "pj", left: 1 } });
+    // Pendant son propre tour, celui-ci ne compte pas : la fin du suivant.
+    expect(effetApresLaFin(hate, "pj")!.untilTurnEnd).toEqual({ actor: "pj", left: 2 });
+    expect(effetApresLaFin({ ...hate, ensuite: undefined }, null)).toBeNull();
   });
 });
