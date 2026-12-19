@@ -27,6 +27,7 @@ import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import { actionsDeMonstre, choixDuMagicien, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
+import { armeDuJet } from "@/lib/ui/armeDuJet";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
 import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
@@ -114,6 +115,8 @@ interface OuvrirJet {
   soiSeul?: boolean;
   /** V4-175 (esquisse A) : un sort qui relève, son délai en minutes ; chaque cible porte sa pastille. */
   delaiMinutes?: number;
+  /** V4-189 (esquisse A) : l'arme du jet (portée, munitions, « Assommer »). */
+  arme?: ParametresJetCible["arme"];
 }
 
 /** Ouvre l'outil de dés (le même que partout) pré-rempli, avec « Cibler » parmi les participants. */
@@ -172,6 +175,7 @@ function useOuvrirJet(params: {
         ...(jet.testDIncantation ? { testDIncantation: true } : {}),
         ...(jet.soiSeul ? { soiSeul: true } : {}),
         ...(jet.delaiMinutes !== undefined ? { delaiMinutes: jet.delaiMinutes } : {}),
+        ...(jet.arme ? { arme: jet.arme } : {}),
         ...(porteurs.length > 0 ? { boucliers: { porteurs, libelle: (nom: string) => t("bouclierMaudit", { nom }) } } : {}),
       })
     );
@@ -514,9 +518,11 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
       {armes.map((o) => {
         const nom = nomDe(o.ref);
         const action = { kind: "weapon" as const, itemId: o.itemId };
+        // V4-189 (esquisse A) : la portée de l'arme et les munitions du sac, montrées avant le dé.
+        const arme = o.ref.kind === "rule" ? armeDuJet(o.ref.key, blocsDeRegle[o.ref.key], items) : undefined;
         return (
           <Rangee key={o.itemId} nom={nom}>
-            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques, rodeur })} className={BOUTON_JET}>
+            <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, pastillesDuMoine: moine.techniques, rodeur, ...(arme ? { arme } : {}) })} className={BOUTON_JET}>
               {t("touche")} ▸
             </button>
             <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: nom, titre: `${nom} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>

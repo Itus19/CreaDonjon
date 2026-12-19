@@ -1,4 +1,4 @@
-# ☐ V4-189 — L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-189 — L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Né de : [V4-93](93-l-emploi-des-armes-et-des-armures.md) · Relevé : [couverture-regles-generales.md](../../couverture-regles-generales.md)
 
@@ -14,13 +14,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Assommer, la suite** : l'Inconscient assommé se réveille après un repos court, ou dès qu'il regagne des PV.
 
 **Critères d'acceptation**
-- [ ] À la table, un tir au-delà de la longue portée est refusé, et une flèche quitte le sac (test).
-- [ ] « Je frappe la porte » en solo lui retire des PV ; un coup sous son seuil ne lui fait rien (test).
-- [ ] Une dague lancée tombe au sol près de la cible (test).
-- [ ] Un harnois de mithral ne réduit pas la vitesse d'un personnage à 13 en Force (test).
-- [ ] Les lignes de `docs/couverture-regles-generales.md` sont à jour.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] À la table, un tir au-delà de la longue portée est refusé, et une flèche quitte le sac (test).
+- [x] « Je frappe la porte » en solo lui retire des PV ; un coup sous son seuil ne lui fait rien (test).
+- [x] Une dague lancée tombe au sol près de la cible (test).
+- [x] Un harnois de mithral ne réduit pas la vitesse d'un personnage à 13 en Force (test).
+- [x] Les lignes de `docs/couverture-regles-generales.md` sont à jour.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-93.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+- **Table** (esquisse A choisie par l'auteur) : le jet ciblé d'une arme mesure la distance sur le plan (`tirDuPjALaTable`, `tirDuPj.ts`), refuse au-delà de la longue portée (`beyond_range`) ou sans munition (`no_ammunition`), ajoute les désavantages (longue portée, ennemi au contact) et retire une munition du sac. L'outil de dés montre la distance sous chaque cible (grisée hors de portée), les munitions dans le titre, et la pastille « Assommer » aux dégâts d'une arme de corps à corps (`knockOut`).
+- **Briser un objet** : `chosesABriser.ts` reconnaît porte, coffre, fenêtre, grille, serrure… (liste dans `armes-et-armures-2024.json`) ; les dégâts s'additionnent sur l'objet de la scène (`degats` de `objetsDuMonde`), sous le seuil rien, à 0 PV l'objet cède. « Frapper à la porte » reste toquer.
+- **Arme improvisée** : « avec une chaise » et autres mots des données, ou un objet du sac ; 1d4, sans maîtrise.
+- **Arme lancée** : elle quitte la main et reste au sol près de la cible (`lancerLArmeAuSol`, `auSol` de V4-180), annulable.
+- **Allonge** : l'attaque d'opportunité du personnage contre un PNJ qui s'éloigne suit l'allonge de ses armes tenues (`allongeDesArmesTenues`).
+- **Mithral** : `armureSansGeneDuMithral` lève Force minimale et désavantage en Discrétion.
+- **Réveil de l'assommé** : marque `assomme` posée au K.-O. ; tout soin ou un repos court la lève avec Inconscient.
+- Limites : à la table, ni la moitié des munitions rendue ni l'arme lancée laissée au sol ; un PNJ assommé laissé après le combat n'a pas de suite ; les murs restent ceux du plan.

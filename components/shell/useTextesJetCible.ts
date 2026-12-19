@@ -43,5 +43,12 @@ export function useTextesJetCible(): TextesJetCible {
       enVie: t("delaiEnVie"),
       encore: (n, unite) => t("delaiEncore", { n, unite }),
     },
+    // V4-189 (esquisse A) : la distance d'un tir, les munitions, la pastille « Assommer ».
+    tir: {
+      distance: (metres, etat) => t("tirDistance", { metres: String(metres).replace(".", ","), etat }),
+      contact: t("tirContact"),
+      munitions: (n) => t("tirMunitions", { n }),
+      assommer: t("tirAssommer"),
+    },
   };
 }

@@ -20,6 +20,9 @@ import {
   type GenreJetCible,
 } from "@/lib/ui/initiative";
 import { saisieDeLaTable, type DeSaisiUi } from "@/lib/ui/deDeLaTable";
+import { tirALaTable } from "@/src/core/rules/armesEtArmures";
+import { CONTACT_METRES } from "@/src/core/rules/geometry";
+import type { WeaponData } from "@/src/core/rules/srdMapping";
 import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui/initiativeApi";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -57,6 +60,20 @@ export interface TextesJetCible {
   pan?: (pan: PanDeMurTouche) => string;
   /** V4-175 (esquisse A) : les pastilles du délai d'un sort qui relève ; absentes, aucune pastille. */
   delai?: TextesDuDelai;
+  /** V4-189 (esquisse A) : la distance d'une cible pour un tir, et les munitions du sac ; absents, rien ne s'affiche. */
+  tir?: TextesDuTir;
+}
+
+/** V4-189 (esquisse A) — les textes du tir dans l'outil de dés, déjà traduits. */
+export interface TextesDuTir {
+  /** « 12 m », « 48 m · longue portée : désavantage », « 200 m · hors de portée ». */
+  distance: (metres: number, etat: "normale" | "longue" | "hors") => string;
+  /** « un ennemi au contact : désavantage », ajouté à la distance. */
+  contact: string;
+  /** « Munitions : 12 », après le titre. */
+  munitions: (n: number) => string;
+  /** La pastille des dégâts d'un coup au corps à corps : « Assommer ». */
+  assommer: string;
 }
 
 /** V4-175 (esquisse A) — les mots de la pastille du délai, déjà traduits. */
@@ -183,6 +200,39 @@ export interface ParametresJetCible {
    * cochée, le tir va sur le porteur. Le serveur revérifie (tir à distance, malédiction qui tient).
    */
   boucliers?: { porteurs: readonly { id: string; label: string }[]; libelle: (porteur: string) => string };
+  /**
+   * V4-189 (esquisse A) : l'arme d'un jet d'arme, telle que sa fiche la décrit. Sur une attaque, chaque cible dit sa
+   * distance (longue portée : désavantage ; au-delà, elle ne se choisit pas) et le titre dit les munitions du sac ;
+   * aux dégâts d'un coup au corps à corps, la pastille « Assommer ». Le serveur revérifie tout.
+   */
+  arme?: { donnees: Pick<WeaponData, "isRanged" | "properties" | "range">; munitions: number | null };
+}
+
+/** V4-189 (esquisse A) — la pastille « Assommer » aux dégâts d'un coup au corps à corps. */
+export const PASTILLE_ASSOMMER = "knock-out";
+
+/** V4-189 (esquisse A) — ce que chaque cible dit d'un tir : sa distance sur le plan, et si elle est hors de portée. */
+export function porteesDuTir(p: ParametresJetCible): Record<string, { texte: string; hors: boolean }> {
+  const textes = p.textes.tir;
+  if (!p.arme || !textes || p.kind !== "attack") return {};
+  const creatures = creaturesDeLaDemande(p);
+  const acteur = p.acteur;
+  const moiId = p.joueur ? (acteur.kind === "character" ? (p.joueur.find((x) => x.entityId === acteur.entityId)?.id ?? null) : acteur.participantId) : ligneDeLActeur(p);
+  const moi = creatures.find((c) => c.id === moiId);
+  if (!moi?.pos) return {};
+  const ici = moi.pos;
+  const auContact = creatures.some((c) => c.id !== moi.id && c.camp !== moi.camp && !c.abattu && c.pos !== null && Math.hypot(c.pos.x - ici.x, c.pos.y - ici.y) <= CONTACT_METRES + 1e-6);
+  const sortie: Record<string, { texte: string; hors: boolean }> = {};
+  for (const c of creatures) {
+    if (c.id === moi.id || !c.pos) continue;
+    const d = Math.hypot(c.pos.x - ici.x, c.pos.y - ici.y);
+    const tir = tirALaTable({ arme: p.arme.donnees, distanceM: d, ennemiAuContact: auContact });
+    if (!tir) continue;
+    const etat = tir.verdict.refus ? "hors" : tir.verdict.desavantages.includes("longue portée") ? "longue" : "normale";
+    const metres = Math.round(d * 10) / 10;
+    sortie[c.id] = { texte: [textes.distance(metres, etat), ...(etat !== "hors" && auContact ? [textes.contact] : [])].join(" · "), hors: etat === "hors" };
+  }
+  return sortie;
 }
 
 /** V4-95 (esquisse A) — la pastille d'un porteur du bouclier maudit : `bouclier:<ligne>`. */
@@ -301,6 +351,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
+      ...(cochees.includes(PASTILLE_ASSOMMER) ? { knockOut: true } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
       // Le Déluge l'emporte sur la frappe d'action Bonus si les deux sont cochées.
       ...(cochees.includes(PASTILLE_DELUGE) ? { monkStrike: "flurry" as const } : cochees.includes(PASTILLE_FRAPPE_BONUS) ? { monkStrike: "bonus" as const } : {}),
@@ -353,7 +404,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
   // V4-138 : la rangée « Depuis » ne se pose que sur un sort (jamais une arme, ni les dégâts qui suivent).
   const sortCible = p.kind === "spell_attack" || p.kind === "spell_save" || p.kind === "spell_effect";
   const pastillesDuJet = [...(p.pastilles ?? []), ...(sortCible && p.depuisLie ? pastillesDepuis(p.depuisLie.lien, p.nomActeur, p.depuisLie.titre) : []), ...pastillesDesBoucliers(p)];
-  const ciblesBrutes = p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes);
+  const portees = porteesDuTir(p);
+  const ciblesBrutes = (p.joueur ? ciblesDuCombatJoueur(p.joueur, textes, p.savoir) : ciblesDuCombat(participants, textes)).map((c) => (portees[c.id] ? { ...c, portee: portees[c.id] } : c));
   // V4-175 (esquisse A) : un sort qui relève, chaque cible porte sa pastille du délai (« encore 7 rounds » sous le nom).
   const delai = p.delaiMinutes;
   const textesDelai = textes.delai;
@@ -368,8 +420,10 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
   // V4-175 : un sort de détection vise la personne qui le lance, sans choix.
   const soi = p.soiSeul ? (p.joueur ? (p.acteur.kind === "character" ? (() => { const e = p.acteur.entityId; return p.joueur.find((x) => x.entityId === e)?.id ?? null; })() : null) : ligneDeLActeur(p)) : null;
 
+  // V4-189 (esquisse A) : les munitions du sac, après le titre d'une attaque (une flèche part au lancer).
+  const munitions = p.kind === "attack" && p.arme?.munitions !== null && p.arme?.munitions !== undefined && textes.tir ? textes.tir.munitions(p.arme.munitions) : null;
   return {
-    label: p.titre,
+    label: munitions ? `${p.titre} · ${munitions}` : p.titre,
     dice: grille.dice,
     modifier: grille.modifier,
     advantage: p.avantageInitial,
@@ -440,7 +494,9 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
               groupe: "proie",
               ...(i === 0 ? { titreGroupe: p.rodeur!.proieTitre } : {}),
             }));
-        const toutes = [...brutal, ...techniquesPourLaFrappe(p.pastillesDuMoine, action), ...proie];
+        // V4-189 (esquisse A) : « Assommer », aux dégâts d'un coup d'arme de corps à corps.
+        const assommer: PastilleDeJet[] = p.arme && !p.arme.donnees.isRanged && textes.tir ? [{ id: PASTILLE_ASSOMMER, libelle: textes.tir.assommer }] : [];
+        const toutes = [...brutal, ...techniquesPourLaFrappe(p.pastillesDuMoine, action), ...proie, ...assommer];
         return toutes.length > 0 ? toutes : undefined;
       };
 

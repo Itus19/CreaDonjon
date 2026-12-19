@@ -856,6 +856,7 @@ export default function PlayableCharacterSheet({
                 advantage={advantage}
                 setAdvantage={setAdvantage}
                 equippedWeapons={equippedWeapons}
+                inventaire={inventory?.items ?? []}
                 itemChips={itemChips}
                 weaponByKey={weaponByKey}
                 masteredWeaponKeys={masteredWeaponKeys}

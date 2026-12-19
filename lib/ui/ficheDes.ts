@@ -5,6 +5,7 @@ import type { TraceStep } from "@/src/core/formula/evaluate";
 import type { WeaponData } from "@/src/core/rules/srdMapping";
 import { sortieSansDes, type SortieJet } from "@/lib/ui/outilDes";
 import type { GenreSort, GesteDuSort } from "@/lib/ui/initiative";
+import type { ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 
 /**
  * Logique pure des boutons d'attaque, de dégâts et de sort de la fiche
@@ -30,6 +31,8 @@ export interface ArmeFiche {
   formuleDegats: string;
   /** À deux mains (propriété polyvalente), `null` sinon. */
   formuleDeuxMains: string | null;
+  /** V4-189 (esquisse A) : l'arme et ses munitions, pour montrer distance, portée et « Assommer » au jet ciblé. */
+  tir?: ParametresJetCible["arme"];
 }
 
 export function armeFiche(params: {
