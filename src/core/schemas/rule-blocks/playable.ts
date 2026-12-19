@@ -425,6 +425,11 @@ export const zActivation = z.object({
    * de cible (« TG ou moins ») peut la refuser : la réaction reste jouée.
    */
   follow_up: z.string().min(1).optional(),
+  /**
+   * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
+   * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
+   */
+  after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
   /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
   event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */

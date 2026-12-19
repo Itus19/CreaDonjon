@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "./patches";
+import { onceAJouer, onceApresLaRegle } from "./activation";
+import { optionEnBonusDuSolo } from "./sortsRapides";
+import { aurasDeLaLanceuseSur, saveRuleOutcome } from "./forcedSaveFailure";
 import { figerZone } from "./zones";
 import { runEffectList } from "./effectList";
 import { suiteDeLOpportunite } from "./vengeurImplacable";
@@ -141,6 +144,66 @@ describe("V4-197 — des PV temporaires partagés entre les cibles", () => {
       rng: { nextInt: () => 2 },
     });
     // Deux d8 à 3 (nextInt 2 → 3) + 5 = 11 : 4, 4, 3.
+    if (!r.ok) throw new Error(r.detail);
     expect(r.effects.filter((e) => e.action === "temp_hp").map((e) => (e.action === "temp_hp" ? [e.who, e.amount] : null))).toEqual([["aldric", 4], ["brann", 4], ["lyra", 3]]);
+  });
+});
+
+describe("V4-197 — Adversité diminuée (sauvegardes contre la lanceuse dans son aura)", () => {
+  const regle = { caster_effect: "forme-ancienne", within_own_aura: "aura-x", channel_divinity: true as const, imposed_by_caster: false, outcome: "disadvantage" as const };
+  const base = { spellKey: "eclair", casterId: "pj", targetConditions: [] };
+  it("désavantage seulement si la lanceuse porte l'effet et que la cible est dans l'aura", () => {
+    expect(saveRuleOutcome([regle], { ...base, casterConditions: [], casterEffects: ["forme-ancienne"], withinAurasOf: ["aura-x"] })).toBe("disadvantage");
+    expect(saveRuleOutcome([regle], { ...base, casterConditions: [], casterEffects: [], withinAurasOf: ["aura-x"] })).toBeNull();
+    expect(saveRuleOutcome([regle], { ...base, casterConditions: [], casterEffects: ["forme-ancienne"], withinAurasOf: [] })).toBeNull();
+  });
+  it("vaut contre une option de Conduit divin seulement si la règle le dit", () => {
+    const cd = { ...base, spellKey: "courroux", casterConditions: [], casterEffects: ["forme-ancienne"], withinAurasOf: ["aura-x"], channelDivinity: true };
+    expect(saveRuleOutcome([regle], cd)).toBe("disadvantage");
+    expect(saveRuleOutcome([{ ...regle, channel_divinity: undefined }], cd)).toBeNull();
+  });
+  it("l'aura couvre une adversaire à son rayon (agrandi), ou dite à la main sans plan", () => {
+    const aptitudes = [{ key: "aura-x", auras: [{ radius: 9 }] }];
+    const lanceuse = { id: "l1", pos: { x: 0, y: 0 }, team: "pj" };
+    expect(aurasDeLaLanceuseSur({ regles: [regle], aptitudes, lanceuse, cible: { pos: { x: 6, y: 0 }, team: "adv" } })).toEqual(["aura-x"]);
+    expect(aurasDeLaLanceuseSur({ regles: [regle], aptitudes, lanceuse, cible: { pos: { x: 12, y: 0 }, team: "adv" } })).toEqual([]);
+    expect(aurasDeLaLanceuseSur({ regles: [regle], aptitudes, lanceuse, cible: { pos: { x: 3, y: 0 }, team: "pj" } })).toEqual([]);
+    expect(aurasDeLaLanceuseSur({ regles: [regle], aptitudes, lanceuse, cible: { pos: null, team: "adv", declared: ["l1"] } })).toEqual(["aura-x"]);
+  });
+});
+
+describe("V4-197 — Sorts rapides en solo", () => {
+  const features = [
+    {
+      activation: {
+        activations: [
+          {
+            id: "rapides",
+            label: { fr: "Sorts rapides" },
+            requires: { op: "bears_effect" as const, who: "self" as const, key: "forme" },
+            cost: { action: "none" as const, resources: [] },
+            targets: { kind: "self" as const },
+            effects: [],
+            variants: null,
+            cast_options: [{ id: "r", label: { fr: "Sort rapide" }, cost: { resources: [] }, changes: { action: "bonus" as const }, only_action_spells: true as const }],
+          },
+        ],
+      },
+    },
+  ] as unknown as Parameters<typeof optionEnBonusDuSolo>[0]["features"];
+  it("se lance en action Bonus pendant la forme, pour un sort d'une action que la phrase demande ainsi", () => {
+    expect(optionEnBonusDuSolo({ features, effetsPortes: ["forme"], coutDuSort: "action", phrase: "je lance Éclair en action bonus" })).toBe("Sort rapide");
+    expect(optionEnBonusDuSolo({ features, effetsPortes: [], coutDuSort: "action", phrase: "je lance Éclair en action bonus" })).toBeNull();
+    expect(optionEnBonusDuSolo({ features, effetsPortes: ["forme"], coutDuSort: "action", phrase: "je lance Éclair" })).toBeNull();
+    expect(optionEnBonusDuSolo({ features, effetsPortes: ["forme"], coutDuSort: "reaction", phrase: "en action bonus" })).toBeNull();
+  });
+});
+
+describe("V4-197 — une activation qui suit une autre règle (after_rule)", () => {
+  it("date la règle suivie seulement quand une règle du personnage dit la suivre", () => {
+    const features = [{ activation: { activations: [{ after_rule: ["chatiment"] }] } }];
+    expect(onceAJouer("chatiment", features)).toEqual([onceApresLaRegle("chatiment")]);
+    expect(onceAJouer("autre", features)).toEqual([]);
+    expect(onceAJouer("chatiment", [{}])).toEqual([]);
   });
 });

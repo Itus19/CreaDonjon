@@ -350,3 +350,11 @@ export function coverageState(p: { blockTypes: readonly string[]; gaps: readonly
   if (p.gaps.length > 0) return "partial";
   return p.blockTypes.some((t) => (MECHANICAL_BLOCK_TYPES as readonly string[]).includes(t)) ? "playable" : "unevaluated";
 }
+
+/** V4-197 — la clé d'usage du tour qui date une règle jouée, pour une activation qui la suit (`after_rule`). */
+export const onceApresLaRegle = (ruleKey: string): string => `apres:${ruleKey}`;
+
+/** V4-197 — les clés à dater quand on joue `ruleKey` : seulement si l'une des règles du personnage dit la suivre. */
+export function onceAJouer(ruleKey: string, features: readonly { activation?: { activations: readonly { after_rule?: readonly string[] }[] } }[]): string[] {
+  return features.some((f) => (f.activation?.activations ?? []).some((a) => a.after_rule?.includes(ruleKey))) ? [onceApresLaRegle(ruleKey)] : [];
+}

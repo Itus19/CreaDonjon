@@ -22,3 +22,9 @@ export function suiteDeLOpportunite(p: {
   ];
   return { marque: s.speedZero ? MARQUE_IMMOBILISE : null, phrase: morceaux.length > 0 ? `${nom} : ${morceaux.join(" ; ")}.` : null };
 }
+
+/**
+ * V4-197 (Vengeur implacable) — l'usage du tour posé sur l'assaillant, daté du tour EN COURS (celui de la cible) :
+ * tant qu'il vaut, son déplacement ne provoque pas d'attaque d'Opportunité. Il ne déborde pas sur son propre tour.
+ */
+export const ONCE_SANS_OPPORTUNITE = "deplacement-sans-opportunite";
