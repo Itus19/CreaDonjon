@@ -2493,6 +2493,13 @@ async function jouerTourDesPnjSansSelles(
         ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
       ];
       if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);
+      // V4-195 (Tempête de neige) : le coup raté rompt aussi sa Concentration, et ce qu'elle tenait.
+      const tenue = pnj.concentration as { label?: unknown } | null;
+      if (issue.rompConcentration && tenue) {
+        await patchCombatParticipant(supabase, { participantId: pnj.id, patch: { concentration: null }, actorUserId: params.callerId, note: `Concentration rompue (${du.zone.label})` });
+        pnj.concentration = null;
+        dits.push(`${pnj.label} perd sa concentration${typeof tenue.label === "string" ? ` sur ${tenue.label}` : ""}.`);
+      }
     }
     return dits;
   };

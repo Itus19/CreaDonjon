@@ -30,6 +30,8 @@ export interface CoupFige {
   /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
   per_metres?: number;
   conditions?: string[];
+  /** V4-195 (Tempête de neige) : raté, la créature frappée perd sa Concentration. */
+  breaks_concentration?: boolean;
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
@@ -248,6 +250,7 @@ export function figerZone(
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
+            ...(h.breaks_concentration ? { breaks_concentration: true } : {}),
             ...(h.escape
               ? {
                   escape: {
@@ -1377,6 +1380,8 @@ export interface IssueDuCoup {
   degats: { amount: number; damage_type: string } | null;
   /** Les états posés (sur un échec, ou sans sauvegarde). */
   conditions: string[];
+  /** V4-195 (Tempête de neige) : la créature frappée perd sa Concentration ; absent : rien. */
+  rompConcentration?: true;
 }
 
 /**
@@ -1393,7 +1398,7 @@ export function resoudreCoup(coup: CoupFige, totalDeSauvegarde: number | null, r
     const brut = Math.max(0, evaluate(coup.damage.amount, {}, rng, "roll").value);
     degats = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.damage.damage_type };
   }
-  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])] };
+  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
 }
 
 // --- l'effet de chaque tour ---

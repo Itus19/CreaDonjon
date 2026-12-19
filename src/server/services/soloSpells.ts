@@ -1117,7 +1117,9 @@ export async function castSoloSpell(
   } else if (spell.genre === "heal") {
     // V4-195 (Lueur d'espoir) : le personnage qui se soigne lui-même sous son effet reçoit le maximum.
     const surSoi = !target || target.id === ctx.entityId || target.id === `entity:${ctx.entityId}`;
-    cast = await castSpell(supabase, { ...castBase, critical: false, ...(surSoi && ctx.sheet.healing.receivedMax ? { cibleSoigneeAuMax: true } : {}) });
+    // V4-195 : une autre cible (un compagnon, un PNJ) sous Lueur d'espoir aussi : ses effets lus, une lecture, seulement pour ce soin.
+    const auMax = surSoi ? ctx.sheet.healing.receivedMax === true : await soigneeAuMax(supabase, { campaignId: params.campaignId, cible: target, combatId: running?.id ?? null });
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(auMax ? { cibleSoigneeAuMax: true } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"} : ${amount} PV rendus.`);
@@ -1556,6 +1558,25 @@ async function summaryOf(
       const noeud = liste.find((e) => e.action === "apply_effect" && e.unwilling_save);
       return noeud?.action === "apply_effect" && noeud.unwilling_save ? abilityKey(noeud.unwilling_save.ability) : null;
     } };
+}
+
+/**
+ * V4-195 (Lueur d'espoir) — la cible d'un soin reçoit-elle le maximum ? Un effet qui dure qu'elle porte
+ * (sa fiche, ou sa ligne de combat) a le modificateur `heal.received_max`.
+ */
+async function soigneeAuMax(supabase: TypedClient, p: { campaignId: string | null | undefined; cible: IntentTargetDetail | undefined; combatId: string | null }): Promise<boolean> {
+  if (!p.campaignId || !p.cible) return false;
+  const entityIds: string[] = [];
+  const participantIds: string[] = [];
+  if (p.cible.id.startsWith("entity:")) entityIds.push(p.cible.id.slice("entity:".length));
+  else if (p.cible.id.startsWith("participant:")) {
+    const id = p.cible.id.slice("participant:".length);
+    participantIds.push(id);
+    const ligne = p.combatId ? (await listCombatParticipants(supabase, p.combatId)).find((l) => l.id === id) : undefined;
+    if (ligne?.entity_id) entityIds.push(ligne.entity_id);
+  } else return false;
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds, participantIds });
+  return rows.some((r) => Array.isArray(r.modifiers) && r.modifiers.some((m) => typeof m === "object" && m !== null && !Array.isArray(m) && m.target === "heal.received_max"));
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

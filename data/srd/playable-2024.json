@@ -18306,7 +18306,7 @@
       "gaps": [
         {
           "text": "récupère le maximum possible de points de vie chaque fois qu’on la soigne",
-          "missing": "Le personnage sous Lueur d'espoir reçoit le maximum de ses propres sorts de soin en solo ; le soin d'un autre lanceur, d'une potion, à la table ou sur un compagnon se compte à la main (V4-195).",
+          "missing": "En solo, un sort de soin du personnage donne le maximum à qui est sous Lueur d'espoir (lui-même, un compagnon, un PNJ) ; le soin d'un PNJ, d'une potion, ou à la table se compte à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18461,7 +18461,8 @@
                 },
                 "conditions": [
                   "prone"
-                ]
+                ],
+                "breaks_concentration": true
               }
             ]
           }
@@ -18472,7 +18473,7 @@
       "gaps": [
         {
           "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
-          "missing": "La Concentration perdue sur un échec, et les flammes nues éteintes, se jouent à la main (V4-195).",
+          "missing": "La Concentration se perd sur un échec (solo et table) ; les flammes nues éteintes se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
