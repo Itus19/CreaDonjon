@@ -215,7 +215,7 @@ import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
-import { allongeDesArmesTenues, allongeEnMetres, armesEnMain } from "@/src/core/rules/armesEtArmures";
+import { allongeDesArmesTenues, allongeEnMetres, armesEnMain, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
@@ -236,7 +236,7 @@ import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecS
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
-import { lightingAt, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { laisserLesAssommes, lightingAt, type ConvoqueEnScene } from "@/src/core/rules/scene";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
@@ -6238,7 +6238,9 @@ async function jouerTourDesPnjSansSelles(
       }
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
-      await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
+      // V4-189 : le combat fini, un PNJ assommé reste sans connaissance une heure de jeu, là où il est tombé.
+      const assommes = fini ? lignes.filter((l) => l.id !== pj.id && l.entity_id !== null && (pv.get(l.id) ?? 0) > 0 && etatsActuels(l).includes(MARQUE_ASSOMME)).map((l) => l.entity_id!) : [];
+      await putSceneState(supabase, { campaignId: params.campaignId, state: laisserLesAssommes(state, assommes), updatedBy: params.callerId });
     }
   }
   // Après l'écriture de la scène : `endCombat` la relit pour avancer l'heure et oublier le combat.

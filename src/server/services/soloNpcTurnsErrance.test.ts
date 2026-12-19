@@ -194,3 +194,15 @@ describe("V4-114 — l'errance de Confusion sur le plan", () => {
     expect(faits).toMatch(/vers l'ouest( \(0,\d m\)\.|, mais aucun passage ne s'ouvre de ce côté\.)/);
   });
 });
+
+describe("V4-189 — l'ennemi assommé, le combat fini", () => {
+  it("le seul ennemi assommé : le combat finit, il reste sans connaissance une heure aux Présents", async () => {
+    lignes = [pj(1, 8), { ...garde(2, 8), hp_current: 1, conditions: ["unconscious", "assomme"] }];
+    des = [];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Le combat est terminé.");
+    const ecrite = scenesEcrites.at(-1) as { assommes?: unknown; present?: { entityId: string; disposition?: string }[] };
+    expect(ecrite.assommes).toEqual([{ entityId: "garde", locationId: "cour", reveil: { day: 1, hour: 13, minute: 0 }, zone: "far" }]);
+    expect(ecrite.present?.find((p) => p.entityId === "garde")?.disposition).toBe("sans connaissance");
+  });
+});

@@ -55,6 +55,7 @@ import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstr
 import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
 import { tirDuPjALaTable, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { lancerALaTable } from "@/src/server/services/armesEnJeuSolo";
+import { avecUneMunitionTiree } from "@/src/core/rules/armesEtArmures";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -1749,8 +1750,17 @@ export async function resolveTargetedRoll(
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.munition) {
-        const tire = await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tirDuJet.munition, enCombat: true });
+        const tire = await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tirDuJet.munition });
         if (tire.fait) hintsBefore.push(tire.fait);
+        // V4-189 : la ligne du tireur la compte (ses usages) ; la moitié reviendra quand le MJ terminera le combat.
+        if (attaquant && tire.tiree) {
+          await patchCombatParticipant(supabase, {
+            participantId: attaquant.id,
+            patch: { resourcesUsed: avecUneMunitionTiree(attaquant.resources_used, tirDuJet.munition.ligne, tirDuJet.munition.cle) },
+            actorUserId: params.callerId,
+            note: `Munition tirée par ${attaquant.label}`,
+          });
+        }
       }
       // V4-189 : une arme lancée quitte la main du tireur (elle reste au sol, près de sa cible).
       if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.lancee) {

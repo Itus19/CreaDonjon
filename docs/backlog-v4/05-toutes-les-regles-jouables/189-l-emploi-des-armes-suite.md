@@ -33,4 +33,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Mithral** : `armureSansGeneDuMithral` lève Force minimale et désavantage en Discrétion.
 - **Réveil de l'assommé** : marque `assomme` posée au K.-O. ; tout soin ou un repos court la lève avec Inconscient.
 - Complément (« Compléter d'abord », choix de l'auteur) : à la table, la moitié des munitions tirées revient au sac quand le MJ termine le combat (fait au journal de la séance), et l'arme lancée quitte la main du tireur, à rééquiper dans le sac une fois ramassée (la table n'a pas de sol sur son plan).
-- Limites : une table sans scène (ni lieu ni heure posés) ne retient pas les munitions tirées ; un PNJ assommé laissé après le combat n'a pas de suite ; les murs restent ceux du plan.
+- Second complément (« Compléter d'abord ») : à la table, les munitions tirées se comptent sur la ligne d'initiative du tireur (`munitions:<ligne>:<clé>` dans ses usages), rendues une seule fois à la fin du combat, avec ou sans scène. En solo, un PNJ assommé laissé après le combat reste « sans connaissance » aux Présents une heure de jeu (le repos court du SRD), même si la vie du lieu bouge, puis reprend connaissance (`assommes` de la scène).
+- Limites : les murs restent ceux du plan ; le personnage assommé par un PNJ n'existe pas (aucun PNJ ne choisit d'assommer).

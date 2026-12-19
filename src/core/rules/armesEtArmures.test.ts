@@ -27,6 +27,9 @@ import {
   maitriseDeLArme,
   MARQUE_ASSOMME,
   reveilDeLAssomme,
+  avecUneMunitionTiree,
+  munitionsTireesDesUsages,
+  sansMunitionsTirees,
 } from "./armesEtArmures";
 import { applyHealing } from "./deathSaves";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
@@ -356,5 +359,16 @@ describe("V4-189 — l'arme lancée quitte la main", () => {
       { id: "n", qty: 1, ref: { kind: "rule", key: "dagger" }, equipped: false },
     ]);
     expect(lancerUnExemplaire(sac(1), "x", () => "n")).toBeNull();
+  });
+});
+
+describe("V4-189 — les munitions tirées à la table, sur la ligne du tireur", () => {
+  it("chaque tir s'ajoute aux usages ; la fin du combat les relit par ligne du sac", () => {
+    const un = avecUneMunitionTiree({ "Souffle de feu": 1 }, "f", "arrows");
+    const deux = avecUneMunitionTiree(un, "f", "arrows");
+    expect(deux).toEqual({ "Souffle de feu": 1, "munitions:f:arrows": 2 });
+    expect(munitionsTireesDesUsages(deux)).toEqual({ f: { cle: "arrows", nombre: 2 } });
+    expect(munitionsTireesDesUsages(null)).toEqual({});
+    expect(sansMunitionsTirees(deux)).toEqual({ "Souffle de feu": 1 });
   });
 });

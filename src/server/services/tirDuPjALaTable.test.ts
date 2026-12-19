@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
+import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 
 vi.mock("server-only", () => ({}));
 const ecritures: { data: unknown }[] = [];
@@ -12,16 +13,24 @@ vi.mock("@/src/server/repos/blocks", () => ({
     return true;
   },
 }));
-let scene: unknown = null;
-vi.mock("@/src/server/repos/sceneStates", () => ({
-  getSceneState: async () => scene,
-  putSceneState: async (_s: unknown, p: { state: unknown }) => {
-    scene = p.state;
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null, putSceneState: async () => undefined }));
+let lignesDuCombat: { id: string; entity_id: string | null; resources_used: unknown }[] = [];
+const lignesEcrites: { id: string; patch: unknown }[] = [];
+vi.mock("@/src/server/repos/combats", () => ({
+  getCombatParticipantById: async () => null,
+  listCombatParticipants: async () => lignesDuCombat,
+  updateCombatParticipant: async (_s: unknown, id: string, patch: unknown) => {
+    lignesEcrites.push({ id, patch });
   },
 }));
-vi.mock("@/src/server/repos/combats", () => ({ getCombatParticipantById: async () => null }));
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({ lireTourDuPj: async () => null }));
-vi.mock("@/src/server/services/inventoryActions", () => ({ modifierLeSac: async () => null }));
+let sacRendu: InventoryBlockData = { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
+vi.mock("@/src/server/services/inventoryActions", () => ({
+  modifierLeSac: async (_s: unknown, p: { changer: (inv: InventoryBlockData) => InventoryBlockData }) => {
+    sacRendu = p.changer(sacRendu);
+    return { ok: true };
+  },
+}));
 const ARC = { damageDice: "1d8", damageType: "piercing", versatileDamageDice: null, properties: ["ammunition", "heavy", "two-handed"], isRanged: true, masteryKey: null, range: { normalFt: 150, longFt: 600 } };
 const DAGUE = { damageDice: "1d4", damageType: "piercing", versatileDamageDice: null, properties: ["finesse", "light", "thrown"], isRanged: false, masteryKey: null, range: { normalFt: 20, longFt: 60 } };
 vi.mock("@/src/server/services/characterActions", () => ({
@@ -29,7 +38,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
   armeDuPersonnage: (_c: unknown, id: string) => (id === "arc" ? { label: "Arc long", weapon: ARC } : { label: "Dague", weapon: DAGUE }),
 }));
 
-const { tirDuPjALaTable, tirerUneMunition } = await import("./tirDuPj");
+const { rendreLesMunitionsDeLaTable, tirDuPjALaTable, tirerUneMunition } = await import("./tirDuPj");
 
 const ctx = (fleches: number): CharacterActionContext =>
   ({
@@ -79,10 +88,12 @@ describe("V4-189 (esquisse A) — le tir d'un personnage à la table", () => {
     expect((ecritures.at(-1)?.data as { items: { id: string; qty: number }[] }).items.find((i) => i.id === "f")?.qty).toBe(11);
   });
 
-  it("à la table, la scène retient la flèche tirée même sans combat suivi par la scène (la moitié reviendra)", async () => {
-    scene = { __v: 4, locationId: "l", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", activeCombatId: null, recentEvents: [], budgets: {}, sketches: [], weather: null };
-    await tirerUneMunition({} as SupabaseClient<Database>, { ctx: ctx(12), campaignId: "c", callerId: "u", munition: { ligne: "f", cle: "arrows", label: "Flèches" }, enCombat: true });
-    expect((scene as { munitionsTirees?: unknown }).munitionsTirees).toEqual({ pj: { f: { cle: "arrows", nombre: 1, label: "Flèches" } } });
-    scene = null;
+  it("le combat de la table fini : la moitié des flèches comptées sur la ligne revient au sac, une seule fois", async () => {
+    sacRendu = { __v: 1, items: [{ id: "f", qty: 4, ref: { kind: "rule", key: "arrows" } }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
+    lignesDuCombat = [{ id: "l-pj", entity_id: "pj", resources_used: { "munitions:f:arrows": 6 } }];
+    const faits = await rendreLesMunitionsDeLaTable({} as SupabaseClient<Database>, { combatId: "k", callerId: "u" });
+    expect(faits).toEqual(["Après le combat, 3 munitions sur 6 tirées se retrouvent."]);
+    expect(sacRendu.items[0]?.qty).toBe(7);
+    expect(lignesEcrites).toEqual([{ id: "l-pj", patch: { resourcesUsed: {} } }]);
   });
 });

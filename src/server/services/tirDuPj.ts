@@ -2,14 +2,14 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { AdvantageState } from "@/src/core/rules/action";
-import { cleDeMunition, desavantageSousLEau, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirALaTable, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
+import { cleDeMunition, desavantageSousLEau, munitionsTireesDesUsages, sansMunitionsTirees, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirALaTable, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
 import { cleDEtat } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import type { SceneState } from "@/src/core/rules/scene";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
-import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatParticipantById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { armeDuPersonnage, itemLabel, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
@@ -148,15 +148,13 @@ export async function tirerUneMunition(
     campaignId: string;
     callerId: string;
     munition: { ligne: string; cle: string; label: string };
-    /** V4-189 : un tir du jet ciblé de la table, toujours en combat (la scène d'une table ne suit pas son combat). */
-    enCombat?: boolean;
   },
-): Promise<{ fait: string | null; inventaireAvant: CharacterActionContext["inventoryData"]; sceneAvant: SceneState | null }> {
+): Promise<{ fait: string | null; tiree: boolean; inventaireAvant: CharacterActionContext["inventoryData"]; sceneAvant: SceneState | null }> {
   const row = p.ctx.inventoryBlockRow;
   const avant = p.ctx.inventoryData;
   const scene = await getSceneState(supabase, p.campaignId);
   const apres = avant ? retirerUneMunition(avant, p.munition.ligne) : null;
-  if (!row || !avant || !apres) return { fait: null, inventaireAvant: avant, sceneAvant: scene };
+  if (!row || !avant || !apres) return { fait: null, tiree: false, inventaireAvant: avant, sceneAvant: scene };
   const ecrit = await updateBlockWithVersionCheck(supabase, {
     id: row.id,
     expectedVersion: row.version,
@@ -167,10 +165,10 @@ export async function tirerUneMunition(
   });
   if (!ecrit) {
     console.error("V4-93 : le sac a changé entre-temps, la munition tirée n'est pas retirée", p.ctx.entityId, p.munition.ligne);
-    return { fait: `Le sac a changé entre-temps : une munition (${p.munition.label}) est à retirer à la main.`, inventaireAvant: avant, sceneAvant: scene };
+    return { fait: `Le sac a changé entre-temps : une munition (${p.munition.label}) est à retirer à la main.`, tiree: false, inventaireAvant: avant, sceneAvant: scene };
   }
   const reste = apres.items.find((i) => i.id === p.munition.ligne)?.qty ?? 0;
-  if (scene && (scene.activeCombatId || p.enCombat === true)) {
+  if (scene?.activeCombatId) {
     const duPj = scene.munitionsTirees?.[p.ctx.entityId] ?? {};
     const deja = duPj[p.munition.ligne]?.nombre ?? 0;
     await putSceneState(supabase, {
@@ -179,7 +177,7 @@ export async function tirerUneMunition(
       updatedBy: p.callerId,
     });
   }
-  return { fait: `Une munition tirée (${p.munition.label}) : ${reste === 0 ? "plus aucune" : `il en reste ${reste}`}.`, inventaireAvant: avant, sceneAvant: scene };
+  return { fait: `Une munition tirée (${p.munition.label}) : ${reste === 0 ? "plus aucune" : `il en reste ${reste}`}.`, tiree: true, inventaireAvant: avant, sceneAvant: scene };
 }
 
 /**
@@ -192,10 +190,42 @@ export async function rendreLesMunitionsTirees(supabase: TypedClient, p: { campa
   const scene = await getSceneState(supabase, p.campaignId);
   const tirees = scene?.munitionsTirees;
   if (!scene || !tirees || Object.keys(tirees).length === 0) return [];
+  const faits = await rendreAuxTireurs(supabase, { tirees, callerId: p.callerId });
+  const { munitionsTirees: _oubliees, ...reste } = scene;
+  void _oubliees;
+  await putSceneState(supabase, { campaignId: p.campaignId, state: reste, updatedBy: p.callerId });
+  return faits;
+}
+
+/**
+ * V4-189 — le MJ termine le combat de la table : la moitié des munitions tirées au jet ciblé (comptées sur la ligne du
+ * tireur, `munitionsTireesDesUsages`) revient à son sac. Coût : une lecture des lignes ; une écriture du sac par tireur.
+ */
+export async function rendreLesMunitionsDeLaTable(supabase: TypedClient, p: { combatId: string; callerId: string }): Promise<string[]> {
+  const tireurs = (await listCombatParticipants(supabase, p.combatId)).flatMap((l) => {
+    const parLigne = munitionsTireesDesUsages(l.resources_used);
+    return l.entity_id && Object.keys(parLigne).length > 0 ? [{ ligne: l, entityId: l.entity_id, parLigne }] : [];
+  });
+  if (tireurs.length === 0) return [];
+  const faits = await rendreAuxTireurs(supabase, { tirees: Object.fromEntries(tireurs.map((t) => [t.entityId, t.parLigne])), callerId: p.callerId });
+  // Rendues une fois : un combat rouvert puis terminé encore ne les rend pas deux fois.
+  for (const t of tireurs) await updateCombatParticipant(supabase, t.ligne.id, { resourcesUsed: sansMunitionsTirees(t.ligne.resources_used) });
+  return faits;
+}
+
+/**
+ * La moitié des munitions tirées revient au sac de chaque tireur (par entité, puis par ligne du sac). Partagé par
+ * le solo (la scène les retient) et la table (V4-189 : les usages des lignes du combat). Une écriture du sac par tireur.
+ */
+export async function rendreAuxTireurs(
+  supabase: TypedClient,
+  p: { tirees: Readonly<Record<string, Readonly<Record<string, { cle: string; nombre: number; label?: string }>>>>; callerId: string },
+): Promise<string[]> {
   const faits: string[] = [];
-  for (const [entityId, parLigne] of Object.entries(tirees)) {
+  for (const [entityId, parLigne] of Object.entries(p.tirees)) {
+    if (Object.keys(parLigne).length === 0) continue;
     let rendues: ReturnType<typeof rendreLesMunitions>["rendues"] = [];
-    const noms = new Map(Object.values(parLigne).map((t) => [t.cle, t.label ?? t.cle]));
+    const noms = new Map(Object.values(parLigne).flatMap((t) => (t.label ? [[t.cle, t.label] as const] : [])));
     const ecrit = await modifierLeSac(supabase, {
       entityId,
       actorUserId: p.callerId,
@@ -210,11 +240,11 @@ export async function rendreLesMunitionsTirees(supabase: TypedClient, p: { campa
       faits.push("Les munitions ramassées après le combat n'ont pas pu revenir au sac : à ajouter à la main.");
       continue;
     }
-    for (const r of rendues.filter((x) => x.tirees > 0)) faits.push(`Après le combat, ${r.rendues} munition${r.rendues > 1 ? "s" : ""} sur ${r.tirees} tirée${r.tirees > 1 ? "s" : ""} se retrouve${r.rendues > 1 ? "nt" : ""} (${noms.get(r.cle) ?? r.cle}).`);
+    for (const r of rendues.filter((x) => x.tirees > 0)) {
+      const nom = noms.get(r.cle);
+      faits.push(`Après le combat, ${r.rendues} munition${r.rendues > 1 ? "s" : ""} sur ${r.tirees} tirée${r.tirees > 1 ? "s" : ""} se retrouve${r.rendues > 1 ? "nt" : ""}${nom ? ` (${nom})` : ""}.`);
+    }
   }
-  const { munitionsTirees: _oubliees, ...reste } = scene;
-  void _oubliees;
-  await putSceneState(supabase, { campaignId: p.campaignId, state: reste, updatedBy: p.callerId });
   return faits;
 }
 

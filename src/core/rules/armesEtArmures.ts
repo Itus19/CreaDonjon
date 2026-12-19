@@ -344,6 +344,43 @@ export interface MunitionsTirees {
 }
 
 /**
+ * V4-189 — à la table, les munitions tirées se comptent sur la ligne d'initiative du tireur (ses usages, clé
+ * `munitions:<ligne du sac>:<clé de la fiche>`) : le combat de la table ne vit pas dans une scène. Ces clés ne
+ * nomment aucune action de monstre, l'écran ne les montre pas.
+ */
+export const PREFIXE_MUNITIONS_TIREES = "munitions:";
+
+/** Les usages de la ligne, une munition de plus tirée de cette ligne du sac. */
+export function avecUneMunitionTiree(usages: unknown, ligne: string, cle: string): Record<string, number> {
+  const lus = usagesNumeriques(usages);
+  const k = `${PREFIXE_MUNITIONS_TIREES}${ligne}:${cle}`;
+  return { ...lus, [k]: (lus[k] ?? 0) + 1 };
+}
+
+/** Les munitions tirées que les usages d'une ligne retiennent, par ligne du sac (la forme de `rendreLesMunitions`). */
+export function munitionsTireesDesUsages(usages: unknown): Record<string, MunitionsTirees> {
+  const sortie: Record<string, MunitionsTirees> = {};
+  for (const [k, n] of Object.entries(usagesNumeriques(usages))) {
+    if (!k.startsWith(PREFIXE_MUNITIONS_TIREES) || n < 1) continue;
+    const reste = k.slice(PREFIXE_MUNITIONS_TIREES.length);
+    const i = reste.indexOf(":");
+    if (i <= 0 || i === reste.length - 1) continue;
+    sortie[reste.slice(0, i)] = { cle: reste.slice(i + 1), nombre: Math.floor(n) };
+  }
+  return sortie;
+}
+
+/** Les usages de la ligne, sans les munitions tirées (rendues à la fin du combat). */
+export function sansMunitionsTirees(usages: unknown): Record<string, number> {
+  return Object.fromEntries(Object.entries(usagesNumeriques(usages)).filter(([k]) => !k.startsWith(PREFIXE_MUNITIONS_TIREES)));
+}
+
+function usagesNumeriques(usages: unknown): Record<string, number> {
+  if (!usages || typeof usages !== "object" || Array.isArray(usages)) return {};
+  return Object.fromEntries(Object.entries(usages as Record<string, unknown>).flatMap(([k, v]) => (typeof v === "number" && Number.isFinite(v) ? [[k, v] as const] : [])));
+}
+
+/**
  * Retire une munition de la ligne du sac : `null` si la ligne n'est plus là
  * ou vide (le tir est refusé avant, ce cas ne se voit qu'en course). La ligne
  * vidée quitte le sac, comme une composante consumée.
