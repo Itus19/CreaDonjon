@@ -69,3 +69,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Flou** : le jet subi porte `unless_attacker_senses` ; un assaillant doté de vision aveugle ou de vision véritable (fiche du monstre, sens de la fiche du PJ) n'a pas le Désavantage, en solo comme à la table (`situationDAttaque`, `sensDeLAssaillant`). Le sort est jouable.
 - **Lien de protection** : effet qui dure `ends_beyond_m` (18) ; à la bascule de la table et au tour des PNJ en solo, porteur et source à plus de 18 m sur le plan font tomber l'effet (`effetsRompusParLaDistance`), sans positions il tient. Le dégât qu'une personne qui joue écrit à la table se reporte aussi sur le lanceur (lecture signée des effets du combat, report par le même changement signé). Le sort est jouable.
+
+## Fait, neuvième lot (nouvelle PR, 19 décembre)
+
+- **Invocation d'animaux** : brique de zone `source_modifiers {within_m, modifiers}`, ce que la zone donne à son seul lanceur tant qu'il se tient près de son centre. La meute (taille G) donne l'Avantage aux sauvegardes de Force à 3 m au plus de son centre (1,50 m de son bord), lu par le même chemin que les modificateurs de zone (sauvegardes en solo, demandes de sauvegarde et jets ciblés à la table). Le sort est jouable.
+- **Image miroir** : le manque relevé (un assaillant qui perçoit les vibrations) ne tient pas, le SRD 5.2.1 ne nomme que l'Aveuglé, la Vision aveugle et la Vision lucide, ce que le moteur joue déjà. Le sort est jouable.

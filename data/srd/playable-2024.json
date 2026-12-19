@@ -17263,7 +17263,7 @@
     }
   },
   "conjure-animals": {
-    "_regle": "V4-192, V4-193 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m, déplacée de 9 m au plus à chaque tour ; une créature désignée qui entre à 3 m d'elle, dont la meute s'approche, ou qui y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement.",
+    "_regle": "V4-192, V4-193 — Invocation d'animaux (sort, niveau 3, concentration 10 minutes) : une meute d'esprits de taille G posée en un point à 18 m, déplacée de 9 m au plus à chaque tour ; une créature désignée qui entre à 3 m d'elle, dont la meute s'approche, ou qui y finit son tour fait un JS de Dextérité, 3d10 tranchants sur un échec (une fois par tour) ; +1d10 par niveau au-delà du 3e. Zone de 3 m autour de l'objet du sort (V4-108), créatures épargnées désignées au lancement. V4-195 : l'Avantage du lanceur aux sauvegardes de Force à 3 m au plus du centre de la meute (1,50 m de la meute de taille G), brique de zone `source_modifiers`.",
     "activation": {
       "activations": [
         {
@@ -17348,17 +17348,17 @@
                   "damage_type": "slashing"
                 }
               }
-            ]
+            ],
+            "source_modifiers": {
+              "within_m": 3,
+              "modifiers": [
+                {
+                  "target": "save.str",
+                  "op": "advantage"
+                }
+              ]
+            }
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute",
-          "missing": "L'Avantage du lanceur près de la meute se donne à la main.",
-          "brick": "other"
         }
       ]
     }
@@ -19296,18 +19296,6 @@
         {
           "text": "il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)",
           "missing": "Les dégâts de force au choix, et la fin du sort quand l'arme est lâchée, se jouent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "mirror-image": {
-    "_regle": "V4-195 — Image miroir : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque fois qu’une créature vous touche avec une attaque",
-          "missing": "Joué en solo et à la table, pour toute attaque qui touche (arme, monstre, sort d'attaque) ; un assaillant qui voit sans la vue (vision aveugle, perception des vibrations) reste trompé, le moteur ne connaît que l'Aveuglé, la vision aveugle et la vision véritable (V4-195).",
           "brick": "other"
         }
       ]

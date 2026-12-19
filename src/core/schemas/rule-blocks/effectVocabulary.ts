@@ -484,6 +484,8 @@ export const zZoneBrick = z
      * choix du lanceur au moment de la pose.
      */
     modifiers: z.array(zModifier).optional(),
+    /** V4-195 (Invocation d'animaux) : ce que la zone donne à son lanceur seul, tant qu'il se tient à `within_m` mètres au plus de son centre (l'Avantage aux sauvegardes de Force près de la meute). */
+    source_modifiers: z.object({ within_m: z.number().positive().max(30), modifiers: z.array(zModifier).min(1) }).optional(),
     /** V4-193 (Cercle magique) : les jets subis de qui s'y trouve (le Désavantage des attaques des types retenus). */
     rolls: zRollsBrick.optional(),
     /** V4-193 (Cercle magique) : l'immunité d'état de qui s'y trouve, contre une source des types retenus. */
