@@ -15,6 +15,7 @@ import { tirerSansRemise } from "./tableTiree";
 import { aRetirerSousLePlafond, effectFromRow, effectToRow, ligneFabriquee, sansLesLignesFabriquees, type ActiveDurableEffect } from "./durableEffects";
 import { tiragesDesTables } from "./triggers";
 import { zInventoryItem } from "../schemas/blocks/inventory";
+import { zTrapInstance } from "../schemas/blocks/traps";
 
 /**
  * V4-118 — les briques étroites du groupe H (`docs/briques-de-regles.md` §7) :
@@ -363,5 +364,13 @@ describe("H13 — les tirages d'un lot, gardés hors d'une activation", () => {
         { action: "roll_table", label: "B", die: 3, roll: 2, entry: "y" },
       ]),
     ).toEqual({ "table:A": 3 });
+  });
+});
+
+describe("H13 — un piège garde ses tirages dans son instance", () => {
+  it("l'instance accepte les tirages par clé `table:` ; une autre clé est refusée", () => {
+    const base = { id: "p1", cle: "fosse", palier: 1, piece: null, objet: null, etat: "arme" as const, declenchements: 0 };
+    expect(zTrapInstance.safeParse({ ...base, tirages: { "table:Rouages": 3 } }).success).toBe(true);
+    expect(zTrapInstance.safeParse({ ...base, tirages: { autre: 3 } }).success).toBe(false);
   });
 });

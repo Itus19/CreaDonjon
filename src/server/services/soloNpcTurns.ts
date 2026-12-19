@@ -3924,7 +3924,10 @@ async function jouerTourDesPnjSansSelles(
       niveauLance: sort.niveauLance,
       nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
       modIncantation: abilityModifier(statblocks.get(l.entity_id!)!.abilities[incantation.caracteristique]),
+      usages: usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>),
     });
+    // V4-118 (H13) : ses tables sans remise gardent leurs tirages sur sa ligne.
+    if (lance.tirages) usagesApres.set(l.id, { ...(usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>)), ...lance.tirages });
     faits.push(`${l.label} joue une action légendaire : ${nom}.`, ...lance.faits);
     await detournerSurUnDouble(l, mecanique, lance);
     const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
@@ -5446,7 +5449,10 @@ async function jouerTourDesPnjSansSelles(
             modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
             // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
             variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
+            usages: usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>),
           });
+          // V4-118 (H13) : ses tables sans remise gardent leurs tirages sur sa ligne.
+          if (lance.tirages) usagesApres.set(pnj.id, { ...(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>)), ...lance.tirages });
           // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
           // V4-197 : une réaction au sort qui le vise (Voleur de sorts) ne s'offre que s'il est parmi les cibles.
           const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast", prises.cibles.includes(pj.id)) : null;

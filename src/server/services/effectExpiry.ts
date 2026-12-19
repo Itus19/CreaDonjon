@@ -1,4 +1,5 @@
 import "server-only";
+import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -210,11 +211,14 @@ export async function expireFeatureEffects(
     else consumees.add(effect.instanceId);
   }
 
-  // V4-118 (H6) : l'objet qu'un effet avait fabriqué (l'appareil mécanique) tombe en morceaux avec lui ; une écriture par porteur.
+  // V4-118 (H6) : l'objet qu'un effet avait fabriqué (l'appareil mécanique) tombe en morceaux avec lui, dans le sac
+  // qui le tient, celui de son auteur ou celui de la créature à qui il l'a donné ; une écriture par sac.
   const fabriquees = new Map<string, string[]>();
   for (const { effect } of partis) {
     if (!effect.fabrique || effect.bearer.startsWith("participant:") || !aMoi(effect)) continue;
-    fabriquees.set(effect.bearer, [...(fabriquees.get(effect.bearer) ?? []), effect.fabrique]);
+    const tenants = await listEntitiesHoldingItem(supabase, effect.fabrique);
+    if (tenants.length === 0) console.error("V4-118 : objet fabriqué introuvable (déjà parti, ou dans un sac que l'appelant ne lit pas)", effect.fabrique);
+    for (const entityId of tenants) fabriquees.set(entityId, [...(fabriquees.get(entityId) ?? []), effect.fabrique]);
   }
   for (const [entityId, ids] of fabriquees) {
     const ecrit = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (inv) => sansLesLignesFabriquees(inv, ids) });

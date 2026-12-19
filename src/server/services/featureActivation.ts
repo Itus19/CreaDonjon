@@ -1,4 +1,5 @@
 import "server-only";
+import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
@@ -920,7 +921,8 @@ export async function activateFeature(
         for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) {
           await deleteFeatureEffect(supabase, id);
           const fabrique = (plafonnes.find((r) => r.id === id)?.payload as { fabrique?: unknown } | null)?.fabrique;
-          if (typeof fabrique === "string" && "entityId" in porteur) lignesFabriqueesFinies.push({ entityId: porteur.entityId, id: fabrique });
+          // Dans le sac qui le tient : celui de son auteur, ou celui de la créature à qui il l'a donné.
+          if (typeof fabrique === "string") for (const tenant of await listEntitiesHoldingItem(supabase, fabrique)) lignesFabriqueesFinies.push({ entityId: tenant, id: fabrique });
         }
         continue;
       }

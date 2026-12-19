@@ -1,4 +1,5 @@
 import "server-only";
+import { tiragesDesTables } from "@/src/core/rules/triggers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITIES, ABILITY_LABELS } from "@/src/core/rules/abilities";
@@ -107,7 +108,7 @@ export async function subirUnPiege(
 ): Promise<string[]> {
   await ecrireLePiege(supabase, { bloc: p.bloc, instance: apresLeDeclenchement(p.piege, p.instance), callerId: p.callerId });
   await apprendreDuPiege(supabase, { campaignId: p.campaignId, locationId: p.locationId, trapId: p.instance.id, quoi: ["declenche"], callerId: p.callerId, eventId: p.eventId });
-  return frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: p.instance, piege: p.piege, victime: { kind: "pj", ctx: p.ctx } });
+  return frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: p.instance, piege: p.piege, victime: { kind: "pj", ctx: p.ctx }, bloc: p.bloc });
 }
 
 /**
@@ -118,7 +119,15 @@ export async function subirUnPiege(
  */
 export async function frapperAvecLePiege(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; instance: TrapInstance; piege: PiegeSrd; victime: VictimeDuPiege },
+  p: {
+    campaignId: string;
+    callerId: string;
+    instance: TrapInstance;
+    piege: PiegeSrd;
+    victime: VictimeDuPiege;
+    /** V4-118 (H13) : le bloc des pièges, pour y garder ce que ses tables sans remise tirent ; absent, le tirage ne vaut que pour ce coup. */
+    bloc?: BlocDesPieges;
+  },
 ): Promise<string[]> {
   const palier = palierDuPiege(p.piege, p.instance.palier) ?? p.piege.paliers[0]!;
   const v = p.victime;
@@ -157,7 +166,11 @@ export async function frapperAvecLePiege(
     durableEffects,
     actorId: "piege",
     targetIds: [cle],
-    ctx: { actors: { piege: { conditions: [], features: [], numbers: {} }, [cle]: { conditions: [], features: [], numbers, saveDice } } },
+    ctx: {
+      actors: { piege: { conditions: [], features: [], numbers: {} }, [cle]: { conditions: [], features: [], numbers, saveDice } },
+      // V4-118 (H13) : l'état du bloc, s'il est là (plusieurs victimes d'un même déclenchement) ; sinon celui de l'instance lue.
+      tablesDrawn: (p.bloc?.data.traps.find((t) => t.id === p.instance.id) ?? p.instance).tirages ?? {},
+    },
     originId: `piege:${p.instance.id}`,
     currentTurn: null,
     round: null,
@@ -167,6 +180,13 @@ export async function frapperAvecLePiege(
   if (!joue.ok) {
     console.error("Piège injouable", p.piege.cle, joue.detail);
     return [`${p.piege.nom} se déclenche, mais le moteur n'a pas pu en jouer l'effet : le MJ tranche.`];
+  }
+
+  const tirages = tiragesDesTables(joue.effects);
+  if (p.bloc && Object.keys(tirages).length > 0) {
+    const courante = p.bloc.data.traps.find((t) => t.id === p.instance.id) ?? p.instance;
+    const ecrit = await ecrireLePiege(supabase, { bloc: p.bloc, instance: { ...courante, tirages: { ...(courante.tirages ?? {}), ...tirages } }, callerId: p.callerId });
+    if (!ecrit) console.error("Piège : ses tirages sans remise ne sont pas gardés (le bloc a changé)", p.instance.id);
   }
 
   const consequence = {
