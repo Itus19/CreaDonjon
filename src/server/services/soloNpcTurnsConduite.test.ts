@@ -36,8 +36,8 @@ let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 /** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
 let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
 /** V4-198 : les usages par jour des PNJ que garde la scène. */
-let usagesPnj: Record<string, { jour: number; cles: Record<string, number> }> | undefined;
-let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[] } | null = null;
+let usagesPnj: Record<string, { dernier: number; cles: Record<string, number> }> | undefined;
+let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[]; usagesPnj?: Record<string, { dernier: number; cles: Record<string, number> }> } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -197,16 +197,21 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "silent-image", dd: 12 })]);
   });
 
-  it("V4-198 : son Image silencieuse 1/jour, lancée plus tôt dans la journée, ne revient pas : il ne se cache pas", async () => {
+  it("V4-198 : son Image silencieuse 1/jour, lancée plus tôt, ne revient qu'après son repos long", async () => {
     zone = "near";
     lignes = [pj(), garde()];
     actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Silent Image" }];
     des = [20];
     expect((await jouer()).join(" ")).toContain("une pile de caisses");
-    expect(sceneEcrite).toMatchObject({ usagesPnj: { garde: { jour: 1, cles: { "spell:silent-image": 1 } } } });
-    usagesPnj = { garde: { jour: 1, cles: { "spell:silent-image": 1 } } };
+    const ecrits = sceneEcrite?.usagesPnj?.garde;
+    expect(ecrits).toMatchObject({ cles: { "spell:silent-image": 1 } });
+    usagesPnj = { garde: ecrits! };
     const faits = (await jouer()).join(" ");
     expect(faits).not.toContain("une pile de caisses");
+    // Deux jours plus tôt : il a dormi depuis, l'image revient.
+    usagesPnj = { garde: { dernier: ecrits!.dernier - 2 * 24 * 60, cles: { "spell:silent-image": 1 } } };
+    des = [20];
+    expect((await jouer()).join(" ")).toContain("une pile de caisses");
   });
 
   it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {

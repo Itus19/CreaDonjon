@@ -43,7 +43,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesDuJour, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesAvantLeRepos, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
@@ -771,12 +771,12 @@ async function jouerTourDesPnjSansSelles(
     else delete concentrationsPnj[l.entity_id];
     concentrationsPnjChange = true;
   }
-  // V4-198 : les usages par jour qu'il a déjà dépensés aujourd'hui (hors combat, ou dans un combat d'avant) reviennent sur sa ligne.
+  // V4-198 : les usages bornés qu'il a déjà dépensés depuis son dernier repos long (hors combat, ou dans un combat d'avant) reviennent sur sa ligne.
   const incantationDuJour = (entityId: string) => incantations.get(entityId) ?? illusionnistes.get(entityId);
   for (const l of lignes) {
     const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
     if (!inc || !l.entity_id) continue;
-    const reportes = usagesReportes(inc, usagesDuJour(scene.usagesPnj?.[l.entity_id], scene.time.day), (l.resources_used ?? {}) as Record<string, number>);
+    const reportes = usagesReportes(inc, usagesAvantLeRepos(scene.usagesPnj?.[l.entity_id], minutesAbsolues(scene.time)), (l.resources_used ?? {}) as Record<string, number>);
     if (reportes) usagesApres.set(l.id, reportes);
   }
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
@@ -6298,16 +6298,16 @@ async function jouerTourDesPnjSansSelles(
     return concentrationsPnjChange;
   };
   const imagesChangent = suiviDesImages();
-  // V4-198 : ce que ses lignes ont dépensé de ses sorts bornés revient à la scène, pour la journée.
-  const usagesPnj: Record<string, { jour: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
+  // V4-198 : ce que ses lignes ont dépensé de ses sorts bornés revient à la scène, jusqu'à son repos long.
+  const usagesPnj: Record<string, { dernier: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
   let usagesPnjChangent = false;
   for (const l of lignes) {
     const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
     if (!inc || !l.entity_id) continue;
-    const duJour = usagesDuJour(usagesPnj[l.entity_id], scene.time.day);
-    const plusHauts = usagesReportes(inc, (usagesApres.get(l.id) ?? l.resources_used ?? {}) as Record<string, number>, duJour);
+    const avant = usagesAvantLeRepos(usagesPnj[l.entity_id], minutesAbsolues(scene.time));
+    const plusHauts = usagesReportes(inc, (usagesApres.get(l.id) ?? l.resources_used ?? {}) as Record<string, number>, avant);
     if (plusHauts) {
-      usagesPnj[l.entity_id] = { jour: scene.time.day, cles: plusHauts };
+      usagesPnj[l.entity_id] = { dernier: minutesAbsolues(scene.time), cles: plusHauts };
       usagesPnjChangent = true;
     }
   }
