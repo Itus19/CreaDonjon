@@ -288,6 +288,17 @@ describe("V4-198 — l'image d'un PNJ tombe avec sa concentration", () => {
 });
 
 describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
+  it("faute d'image, avec Illusion mineure, il attire le personnage d'un bruit trompeur, sans concentration", async () => {
+    statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Minor Illusion" }], reactions: [], legendary_actions: [] } };
+    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "mage", zone: "near", disposition: "hostile" }] };
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(vu.faits).toContain("On entend ici : une voix qui appelle à l'aide, un peu plus loin.");
+    expect(vu.scene.illusions).toEqual([expect.objectContaining({ lanceurId: "mage", sortCle: "minor-illusion", concentration: false })]);
+    expect(vu.scene.concentrationsPnj).toBeUndefined();
+    expect(vu.scene.usagesPnj).toBeUndefined();
+    statblocks = {};
+  });
+
   it("une fois par PNJ et par pièce ; sa concentration suivie par la scène tient l'image", async () => {
     statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Silent Image" }], reactions: [], legendary_actions: [] } };
     scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "mage", zone: "near", disposition: "hostile" }] };

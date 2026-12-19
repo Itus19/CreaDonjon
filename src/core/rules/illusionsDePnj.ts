@@ -35,6 +35,8 @@ const APPARENCES: Record<SortDIllusion, string> = {
 export const CACHETTE = "une pile de caisses";
 /** V4-198 : le piège d'un lieu, hors combat : la sortie paraît murée. */
 export const MUR_DU_PIEGE = "un mur de pierre qui ferme la sortie";
+/** V4-198 : l'appât d'un lieu, hors combat, d'Illusion mineure (un son) : de quoi attirer le personnage. */
+export const BRUIT_D_APPAT = "une voix qui appelle à l'aide, un peu plus loin";
 
 interface Lancer {
   incantation: IncantationPnj;
@@ -96,6 +98,12 @@ export function illusionDeCachette(p: Lancer): { illusion: Illusion; sort: SortD
 export function illusionDePiege(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
   const sort = choisir(p, ["silent-image", "major-image"]);
   return sort ? { illusion: poser(p, sort, MUR_DU_PIEGE), sort } : null;
+}
+
+/** Attirer le personnage hors combat, faute d'image : un bruit trompeur d'Illusion mineure (sans concentration). */
+export function illusionDAppat(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
+  const sort = choisir(p, ["minor-illusion"]);
+  return sort ? { illusion: poser(p, sort, BRUIT_D_APPAT), sort } : null;
 }
 
 /**

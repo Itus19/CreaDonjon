@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHETTE, illusionDeCachette, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
+import { BRUIT_D_APPAT, CACHETTE, illusionDAppat, illusionDeCachette, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -47,5 +47,15 @@ describe("V4-198 — un PNJ couvre sa fuite d'une illusion", () => {
     expect(imageTenueParLePnj(piege, { entree: { sort: "Image majeure", combatId: "k" }, combatEnCours: "k", ligne: "Image majeure" })).toBe(true);
     expect(imageTenueParLePnj(piege, { entree: { sort: "Image majeure", combatId: "k" }, combatEnCours: "k", ligne: null })).toBe(false);
     expect(imageTenueParLePnj({ ...piege, concentration: false }, { entree: undefined, combatEnCours: null, ligne: undefined })).toBe(true);
+  });
+
+  it("faute d'image, hors combat, il attire le personnage d'un bruit trompeur d'Illusion mineure, sans concentration", () => {
+    const incantation = incantationDuPnj([{ name: "Spellcasting", text: DRAGON }])!;
+    expect(illusionDePiege({ ...base, incantation, utilises: { "spell:major-image": 1 } })).toBeNull();
+    const appat = illusionDAppat({ ...base, incantation, utilises: { "spell:major-image": 1 } })!;
+    expect(appat.illusion).toMatchObject({ sortCle: "minor-illusion", sens: "sound", apparence: BRUIT_D_APPAT, concentration: false, dd: 16 });
+    expect(phraseDIllusionPourLeJoueur(appat.illusion, "pj")).toContain("On entend");
+    expect(trompe(appat.illusion, "pj")).toBe(true);
+    expect(illusionDAppat({ ...base, incantation: { ...incantation, sorts: incantation.sorts.filter((s) => s.key !== "minor-illusion") }, utilises: {} })).toBeNull();
   });
 });

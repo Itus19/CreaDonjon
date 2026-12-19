@@ -42,7 +42,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
-import { illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
+import { illusionDAppat, illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
 import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
 import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -592,7 +592,8 @@ async function cacherUneMimique(supabase: TypedClient, scene: SceneState): Promi
 
 /**
  * V4-198 — hors combat, un PNJ hostile de la pièce, qui sait Image silencieuse
- * ou Image majeure et ne tient aucune concentration, mure la sortie (une fois
+ * ou Image majeure et ne tient aucune concentration, mure la sortie ; faute
+ * d'image, avec Illusion mineure, il attire le personnage d'un bruit trompeur (une fois
  * par PNJ, par lieu et par pièce : `mimiquesTirees` garde les tirages du
  * moteur). Les fiches ne sont lues que pour des PNJ hostiles pas encore
  * tirés. Un sort borné (« 1/Day ») se décompte jusqu'à son repos long (`usagesPnj`).
@@ -612,9 +613,12 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, ca
     if (!incantation) continue;
     const [page] = await listEntitiesByIds(supabase, [h.entityId]);
     const utilises = usagesAvantLeRepos(suite.usagesPnj?.[h.entityId], minutesAbsolues(scene.time));
-    const piege = illusionDePiege({ incantation, utilises, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true });
+    const lancer = { incantation, utilises, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true };
+    // Le mur d'une image d'abord ; faute d'image, un bruit trompeur d'Illusion mineure pour attirer le personnage.
+    const piege = illusionDePiege(lancer) ?? illusionDAppat(lancer);
     if (!piege) continue;
-    suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion), concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
+    suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion) };
+    if (piege.illusion.concentration) suite = { ...suite, concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
     // V4-198 : un sort borné (« 1/Day ») se décompte jusqu'à son repos long, comme en combat.
     if (piege.sort.usages !== null) {
       const cle = cleDUsage(piege.sort);
