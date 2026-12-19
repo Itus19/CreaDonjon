@@ -112,6 +112,17 @@ export default function WorldMagicBlockEditor({
         />
       )}
 
+      {vue && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <span className="text-ink-muted">Ici depuis {dureeEnMots(vue.minutes)}</span>
+          {vue.pasDeTemps.map((m) => (
+            <BoutonPetit key={m} disabled={occupe} onClick={() => void jouer({ kind: "temps", minutes: m })}>
+              +{dureeEnMots(m)}
+            </BoutonPetit>
+          ))}
+        </div>
+      )}
+
       {vue?.objets.map((o) => (
         <LigneDObjet key={o.cle} objet={o} personnages={personnages} sorts={vue.sortsSurObjet} occupe={occupe} jouer={jouer} />
       ))}
@@ -120,9 +131,12 @@ export default function WorldMagicBlockEditor({
         <div key={i.id} className="flex flex-col gap-1.5 rounded-md border border-edge p-2">
           <div className="flex items-start justify-between gap-2 text-sm">
             <span className="min-w-0">
-              <b>{i.apparence}</b> <span className="text-ink-muted">({i.sortNom}, {nomDe(i.lanceurId)}){i.piece ? ` · ${i.piece}` : ""}</span>
+              <b>{i.apparence}</b> <span className="text-ink-muted">({i.engluage !== undefined ? i.sortNom : `${i.sortNom}, ${nomDe(i.lanceurId)}`}){i.piece ? ` · ${i.piece}` : ""}</span>
             </span>
-            <Pastille ton="gris">DD {i.dd}{i.sens === "sound" ? " · son" : ""}</Pastille>
+            <span className="flex shrink-0 flex-wrap justify-end gap-1">
+              <Pastille ton={i.engluage !== undefined ? "or" : "gris"}>DD {i.dd}{i.sens === "sound" ? " · son" : ""}</Pastille>
+              {i.reste && <Pastille ton="gris">{i.reste}</Pastille>}
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="text-ink-muted">Percée par</span>
@@ -171,6 +185,16 @@ export default function WorldMagicBlockEditor({
   );
 }
 
+/** « 12 min », « 1 h », « 2 h 10 », « 3 j 4 h ». */
+function dureeEnMots(minutes: number): string {
+  if (minutes < 60) return `${minutes} min`;
+  const j = Math.floor(minutes / 1440);
+  const h = Math.floor((minutes % 1440) / 60);
+  const m = minutes % 60;
+  if (j > 0) return h > 0 ? `${j} j ${h} h` : `${j} j`;
+  return m > 0 ? `${h} h ${String(m).padStart(2, "0")}` : `${h} h`;
+}
+
 function ChoixDePersonnage({ libelle, personnages, occupe, onChoisir }: { libelle: string; personnages: { id: string; nom: string }[]; occupe: boolean; onChoisir: (id: string) => void }) {
   if (personnages.length === 0) return null;
   return (
@@ -211,6 +235,7 @@ function LigneDObjet({
         <Pastille ton={objet.etat.ton}>
           {objet.etat.texte}
           {lanceur ? ` · ${lanceur}` : ""}
+          {objet.reste ? ` · ${objet.reste}` : ""}
         </Pastille>
       </div>
       <div className="flex flex-wrap gap-1.5">
@@ -271,13 +296,15 @@ function FormulaireDObjet({ pieces, occupe, onPoser, onAnnuler }: { pieces: stri
 }
 
 function FormulaireDIllusion({ vue, pieces, occupe, onPoser, onAnnuler }: { vue: VueDeLaMagieDuLieu; pieces: string[]; occupe: boolean; onPoser: (g: GesteDeMagieUi) => void; onAnnuler: () => void }) {
-  const [sort, setSort] = useState(vue.sortsDIllusion[0]?.cle ?? "silent-image");
+  const [sort, setSort] = useState<VueDeLaMagieDuLieu["sortsDIllusion"][number]["cle"] | "tarot" | "mimique">(vue.sortsDIllusion[0]?.cle ?? "silent-image");
   const [lanceur, setLanceur] = useState(vue.personnages[0]?.id ?? "");
   const [apparence, setApparence] = useState("");
   const [piece, setPiece] = useState<string | null>(null);
   const [son, setSon] = useState(false);
   const [dd, setDd] = useState("");
   const auChoix = vue.sortsDIllusion.find((s) => s.cle === sort)?.auChoix ?? false;
+  const tarot = sort === "tarot";
+  const mimique = sort === "mimique";
   return (
     <div className="flex flex-col gap-2 rounded-md border border-accent/50 p-2">
       <span className="text-xs uppercase tracking-wider text-ink-muted">+ Illusion</span>
@@ -288,17 +315,27 @@ function FormulaireDIllusion({ vue, pieces, occupe, onPoser, onAnnuler }: { vue:
               {s.nom}
             </option>
           ))}
+          <option value="tarot">Tarot fantasmagorique</option>
+          <option value="mimique">Mimique (Changement d&apos;aspect)</option>
         </select>
-        <select aria-label="Lancée par" value={lanceur} onChange={(e) => setLanceur(e.target.value)} className={CHAMP}>
-          {vue.personnages.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.nom}
-            </option>
-          ))}
-        </select>
+        {!mimique && (
+          <select aria-label={tarot ? "Tirée par" : "Lancée par"} value={lanceur} onChange={(e) => setLanceur(e.target.value)} className={CHAMP}>
+            {vue.personnages.map((p) => (
+              <option key={p.id} value={p.id}>
+                {tarot ? `tirée par ${p.nom}` : p.nom}
+              </option>
+            ))}
+          </select>
+        )}
         <ChampPiece pieces={pieces} value={piece} onChange={setPiece} />
       </div>
-      <input value={apparence} onChange={(e) => setApparence(e.target.value)} placeholder="Ce qu'elle montre : un éboulis bouche le couloir" maxLength={200} className={CHAMP} />
+      {tarot ? (
+        <p className="text-xs text-ink-muted">Le serveur lance le d100 : la lame dit la créature. DD 15 pour la percer, jusqu&apos;à dissipation.</p>
+      ) : (
+        <input value={apparence} onChange={(e) => setApparence(e.target.value)} placeholder={mimique ? "Ce qu'elle imite : un coffre cerclé de fer" : "Ce qu'elle montre : un éboulis bouche le couloir"} maxLength={200} className={CHAMP} />
+      )}
+      {mimique && <p className="text-xs text-ink-muted">DD 15 pour la reconnaître (10 + sa Discrétion, choix du moteur) ; qui la touche lui adhère, Agrippé (évasion DD 13).</p>}
+      {!tarot && !mimique && (
       <div className="flex flex-wrap items-center gap-3 text-xs text-ink-soft">
         {auChoix && (
           <label className="flex items-center gap-1.5">
@@ -311,10 +348,21 @@ function FormulaireDIllusion({ vue, pieces, occupe, onPoser, onAnnuler }: { vue:
         </label>
         <span className="text-ink-muted">Vide : le DD des sorts de la fiche du lanceur.</span>
       </div>
+      )}
       <div className="flex gap-2">
-        <BoutonPetit disabled={occupe || !lanceur || apparence.trim() === ""} onClick={() => onPoser({ kind: "illusion_poser", sort, lanceurId: lanceur, apparence, piece, son, ...(dd ? { dd: Number(dd) } : {}) })}>
-          Poser
-        </BoutonPetit>
+        {tarot ? (
+          <BoutonPetit disabled={occupe || !lanceur} onClick={() => onPoser({ kind: "illusion_tarot", lanceurId: lanceur, piece })}>
+            Piocher une lame
+          </BoutonPetit>
+        ) : mimique ? (
+          <BoutonPetit disabled={occupe || apparence.trim() === ""} onClick={() => onPoser({ kind: "mimique_poser", apparence, piece })}>
+            Poser
+          </BoutonPetit>
+        ) : (
+          <BoutonPetit disabled={occupe || !lanceur || apparence.trim() === ""} onClick={() => onPoser({ kind: "illusion_poser", sort, lanceurId: lanceur, apparence, piece, son, ...(dd ? { dd: Number(dd) } : {}) })}>
+            Poser
+          </BoutonPetit>
+        )}
         <BoutonPetit onClick={onAnnuler}>Annuler</BoutonPetit>
       </div>
     </div>

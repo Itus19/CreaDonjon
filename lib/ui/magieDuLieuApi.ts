@@ -9,8 +9,12 @@ import type { WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
  */
 
 export interface VueDeLaMagieDuLieu {
-  objets: { cle: string; nom: string; piece: string | null; etat: { texte: string; ton: "ok" | "mal" | "or" | "gris" }; lanceurVerrou: string | null }[];
-  illusions: Illusion[];
+  objets: { cle: string; nom: string; piece: string | null; etat: { texte: string; ton: "ok" | "mal" | "or" | "gris" }; lanceurVerrou: string | null; reste: string | null }[];
+  /** `reste` : ce qu'il lui reste à tenir (« encore 8 min »), `null` : jusqu'à dissipation. */
+  illusions: (Illusion & { reste: string | null })[];
+  /** Le temps écoulé dans ce lieu, en minutes, et les pas de « Le temps passe ». */
+  minutes: number;
+  pasDeTemps: readonly number[];
   personnages: { id: string; nom: string }[];
   sortsSurObjet: { cle: "knock" | "arcane-lock" | "mending"; nom: string }[];
   sortsDIllusion: { cle: "minor-illusion" | "silent-image" | "major-image" | "hallucinatory-terrain"; nom: string; auChoix: boolean }[];
@@ -27,6 +31,9 @@ export type GesteDeMagieUi =
   | { kind: "illusion_touchee"; illusionId: string; parId: string }
   | { kind: "illusion_percee"; illusionId: string; parId: string; percee: boolean }
   | { kind: "illusion_retirer"; illusionId: string }
+  | { kind: "illusion_tarot"; lanceurId: string; piece: string | null }
+  | { kind: "mimique_poser"; apparence: string; piece: string | null }
+  | { kind: "temps"; minutes: number }
   | { kind: "teleport"; lanceurId: string; siteId: string; familiarite?: Familiarite; voyageurs: string[] };
 
 export interface IssueDeMagie {

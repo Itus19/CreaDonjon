@@ -115,7 +115,7 @@ export async function vueDeLaMagieDuLieu(supabase: TypedClient, p: { campaignId:
   const [bloc, personnages, carte] = await Promise.all([lireLeBloc(supabase, p.locationId), personnagesJoueurs(supabase, p.campaignId), lireLaCarte(supabase, mj.worldId)]);
   const data = bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA;
   return {
-    objets: data.objets.map((o) => ({ cle: cleDObjet(o), nom: o.nom, piece: o.piece, etat: etatDObjet(o), lanceurVerrou: o.verrouMagique?.lanceurId ?? null })),
+    objets: data.objets.map((o) => ({ cle: cleDObjet(o), nom: o.nom, piece: o.piece, etat: etatDObjet(o), lanceurVerrou: o.verrouMagique?.lanceurId ?? null, reste: o.verrouMagique?.leveJusquA !== undefined ? resteEnMots(o.verrouMagique.leveJusquA, tempsDuLieu(data)) : null })),
     illusions: data.illusions.map((i) => ({ ...i, reste: resteEnMots(i.jusquA, tempsDuLieu(data)) })),
     minutes: tempsDuLieu(data),
     pasDeTemps: PAS_DE_TEMPS,

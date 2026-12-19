@@ -527,8 +527,8 @@ Briques étroites (§7) :
 | 19 | Anneau d'invisibilité | Anneau | A1 C6 D1 | — | exprimable |
 | 20 | Bâton de guérison | Bâton | A5 C9 | — | exprimable (V4-111) |
 | 21 | Pierre porte-bonheur | Objet merveilleux | E1 | — | exprimable |
-| 22 | Carafe intarissable | Objet merveilleux | G1 E12 | **G1** **E12** | brique manquante |
-| 23 | Tarot fantasmagorique | Objet merveilleux | A1 G2 | **G2** | brique manquante |
+| 22 | Carafe intarissable | Objet merveilleux | G1 E12 | — | exprimable (V4-196 : Éclaboussure, Fontaine, Geyser) |
+| 23 | Tarot fantasmagorique | Objet merveilleux | A1 G2 | — | exprimable (V4-196 : table d100, illusion jusqu'à dissipation) |
 | 24 | Armure en adamantium | Armure | D9 | *D9* | à compléter |
 | 25 | Baguette de boules de feu | Baguette | A5 C9 | — | exprimable (V4-111) |
 | 26 | Sac à malices | Objet merveilleux | G4 C14 A5 | — | exprimable (V4-114) |
@@ -548,7 +548,7 @@ Briques étroites (§7) :
 | 9 | Dragon rouge adulte | Monstre FP 17 | F2 F1 A6 B2 C1 C3 F3 E2 F4 | **F2** *A6* *B2* **F3** | brique manquante |
 | 10 | Liche | Monstre FP 21 | F3 F4 E2 C2 C6 B2 C1 C3 | **F3** *C2* *B2* | brique manquante |
 | 11 | Vampire | Monstre FP 13 | F2 F1 F3 D11 F5 E3 E7 C1 C6 D10 C7 D1 C13 | **F2** **F3** **D11** **F5** **E7** **D10** | brique manquante |
-| 12 | Mimique | Monstre FP 2 | F1 C2 C6 G2 | *C2* **G2** | brique manquante |
+| 12 | Mimique | Monstre FP 2 | F1 C2 C6 G2 | *C2* | à compléter (G2 : V4-196, forme d'objet et Engluage posés par le MJ à la table) |
 | 13 | Cube gélatineux | Monstre FP 2 | D5 C1 C6 D11 E12 | **D5** **D11** **E12** | brique manquante |
 | 14 | Basilic | Monstre FP 3 | C1 C6 D2 | — | exprimable · brique étroite |
 | 15 | Ombre | Monstre FP 1/2 | F1 C2 C7 D1 E12 E7 E2 | *C2* **E12** **E7** | brique manquante |
