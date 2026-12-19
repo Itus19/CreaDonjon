@@ -64,4 +64,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Le pas d'une joueuse en combat** (quatrième « Compléter d'abord ») : `frapperAvecLePiege` reçoit `garderLesTirages`, et `piegesAuPas` garde les tirages par une seconde écriture signée du même piège (`engine_spring_trap` remplace l'instance entière, l'état d'après compris ; aucune migration).
 
+- **L'Épuisement qui tue** (cinquième « Compléter d'abord ») : toute écriture de l'état de jeu qui fait monter le niveau (`applyRuntimeStateChange` : voyage, milieu, survie, correction à la main…) lit l'échelle du ruleset (campagne, sinon monde) ; au niveau fatal, la créature meurt (`mortParEpuisement` : 0 PV, trois échecs aux jets contre la mort), ce que la fin de partie solo lit déjà. L'écart de couverture de l'Épuisement tombe.
+
 **Limites qui restent.** L'effet de l'appareil, activé par une action Bonus, reste au récit ; un joueur dont l'appareil est dans le sac d'une autre personne ne peut pas l'en retirer (la RLS), le fait est consigné ; H12 ne lit pas les malédictions des monstres sans fiche (`tenu:`) au sac, ils n'en ont pas. Autres limites : la mort au niveau fatal de l'Épuisement n'est pas appliquée par le jeu (écart de couverture) ; une échelle ne dépasse pas 6 niveaux (le stockage `exhaustion` est borné à 6) ; H4 ne répartit pas encore des dégâts.

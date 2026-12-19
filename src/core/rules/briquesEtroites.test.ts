@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { planActivation } from "./activation";
 import { runEffectList } from "./effectList";
-import { appliquerLEpuisement, malusDEpuisement, niveauApresReposLong, niveauFatal } from "./epuisement";
+import { appliquerLEpuisement, malusDEpuisement, mortParEpuisement, niveauApresReposLong, niveauFatal } from "./epuisement";
 import { definitionsDesFiches, SRD_CONDITION_EFFECTS } from "./etats";
 import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -372,5 +372,22 @@ describe("H13 — un piège garde ses tirages dans son instance", () => {
     const base = { id: "p1", cle: "fosse", palier: 1, piece: null, objet: null, etat: "arme" as const, declenchements: 0 };
     expect(zTrapInstance.safeParse({ ...base, tirages: { "table:Rouages": 3 } }).success).toBe(true);
     expect(zTrapInstance.safeParse({ ...base, tirages: { autre: 3 } }).success).toBe(false);
+  });
+});
+
+describe("H9 — l'Épuisement qui tue (`mortParEpuisement`)", () => {
+  const etat = (exhaustion: number, fail = 0) => ({ exhaustion, hp: { current: 12, max: 30, temp: 4 }, death_saves: { success: 1, fail } });
+
+  it("au 6e niveau du SRD, la créature meurt : 0 PV, trois échecs aux jets contre la mort", () => {
+    expect(mortParEpuisement(etat(5)).mort).toBe(false);
+    const r = mortParEpuisement(etat(6));
+    expect(r.mort).toBe(true);
+    expect(r.etat).toMatchObject({ hp: { current: 0, max: 30, temp: 0 }, death_saves: { success: 0, fail: 3 } });
+  });
+
+  it("une échelle maison tue plus tôt, ou jamais ; un mort ne meurt pas deux fois", () => {
+    expect(mortParEpuisement(etat(3), { max: 4, d20_penalty: 1, speed_ft: 5, fatal: 3, long_rest_loss: 1 }).mort).toBe(true);
+    expect(mortParEpuisement(etat(6), { max: 6, d20_penalty: 1, speed_ft: 5, long_rest_loss: 1 }).mort).toBe(false);
+    expect(mortParEpuisement(etat(6, 3)).mort).toBe(false);
   });
 });

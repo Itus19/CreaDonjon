@@ -96,3 +96,16 @@ export function etatsAvecEpuisement(etats: readonly string[], niveau: number): s
 export function sansMarqueDEpuisement(etats: readonly string[]): string[] {
   return etats.filter((e) => !e.startsWith(`${MARQUE_EPUISEMENT}:`));
 }
+
+/**
+ * V4-118 (H9) — l'Épuisement qui tue : un état de jeu dont le niveau atteint le niveau fatal de l'échelle meurt.
+ * La mort se lit dans `death_saves` (trois échecs, `deathSaves.ts`), à 0 PV ; rien n'est stocké en plus. Rend
+ * l'état inchangé si le niveau ne tue pas, ou s'il était déjà mort.
+ */
+export function mortParEpuisement<T extends { exhaustion: number; hp: { current: number; temp: number }; death_saves: { success: number; fail: number } }>(
+  etat: T,
+  echelle: EchelleDEtat = ECHELLE_EPUISEMENT_SRD,
+): { etat: T; mort: boolean } {
+  if (!niveauFatal(etat.exhaustion, echelle) || etat.death_saves.fail >= 3) return { etat, mort: false };
+  return { etat: { ...etat, hp: { ...etat.hp, current: 0, temp: 0 }, death_saves: { success: 0, fail: 3 } }, mort: true };
+}

@@ -630,8 +630,7 @@ export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   stunned: NEUTRALISE,
   petrified: [...NEUTRALISE, "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
-  // V4-118 (H9) : le niveau, ses malus et le repos long sont joués ; la mort au niveau qui tue reste à la table.
-  exhaustion: ["La mort au niveau qui tue (le 6e) : `niveauFatal` la dit, le jeu ne l'applique pas encore"],
+  // V4-118 (H9) : le niveau, ses malus, le repos long et la mort au niveau qui tue sont joués (`mortParEpuisement`).
 };
 
 /**
