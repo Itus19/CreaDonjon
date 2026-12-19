@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaTargetsInScene, cleDeSort, reposLongDuPnjFini, usagesAvantLeRepos, usagesReportes, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { areaTargetsInScene, cleDeSort, usagesReportes, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -228,23 +228,6 @@ describe("sculpteLesSorts — V3.2-164", () => {
 
 describe("V4-198 — les usages bornés d'un PNJ, d'un combat à l'autre et hors combat, jusqu'à son repos long", () => {
   const incantation = incantationDuPnj([{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 1/Day Each: Silent Image, Fireball" }])!;
-  const h = (jour: number, heure: number) => jour * 24 * 60 + heure * 60;
-  it("il se repose la nuit et se lève à l'aube : ses usages reviennent à la première aube d'au moins 8 heures après son dernier sort", () => {
-    // Lancé à 20 h : revient le lendemain à 6 h, pas avant ; minuit passé ne suffit pas.
-    expect(reposLongDuPnjFini(h(3, 20), h(4, 1))).toBe(false);
-    expect(reposLongDuPnjFini(h(3, 20), h(4, 5) + 59)).toBe(false);
-    expect(reposLongDuPnjFini(h(3, 20), h(4, 6))).toBe(true);
-    // Lancé à 3 h : 6 h le jour même vient trop tôt, il revient le lendemain à l'aube.
-    expect(reposLongDuPnjFini(h(3, 3), h(3, 12))).toBe(false);
-    expect(reposLongDuPnjFini(h(3, 3), h(4, 6))).toBe(true);
-    // Lancé à 22 h pile : 6 h le lendemain fait juste 8 heures.
-    expect(reposLongDuPnjFini(h(3, 22), h(4, 6))).toBe(true);
-  });
-  it("garde les usages des sorts bornés jusqu'à son repos long, puis les rend", () => {
-    expect(usagesAvantLeRepos({ dernier: h(3, 20), cles: { "spell:silent-image": 1 } }, h(4, 2))).toEqual({ "spell:silent-image": 1 });
-    expect(usagesAvantLeRepos({ dernier: h(3, 20), cles: { "spell:silent-image": 1 } }, h(4, 7))).toEqual({});
-    expect(usagesAvantLeRepos(undefined, h(3, 3))).toEqual({});
-  });
   it("reporte sur la ligne le plus haut des deux, pour ses seuls sorts bornés ; rien à écrire s'il n'y a rien de neuf", () => {
     expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:fireball": 1, "recharge:breath": 1 })).toEqual({ "spell:fireball": 1, "recharge:breath": 1, "spell:silent-image": 1 });
     expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:silent-image": 1 })).toBeNull();

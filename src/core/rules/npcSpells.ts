@@ -47,32 +47,10 @@ export function cleDUsage(s: Pick<SortDePnj, "key" | "cleUsage">): string {
   return s.cleUsage ?? `spell:${s.key}`;
 }
 
-/** V4-198 — l'heure où un PNJ se lève de son repos long : l'aube, 6 h (en minutes depuis minuit). */
-export const AUBE_DU_PNJ = 6 * 60;
-/** Son repos long dure 8 heures, comme celui du personnage (`LONG_REST_MIN_MINUTES`). */
-export const REPOS_LONG_DU_PNJ = 8 * 60;
-
-/**
- * V4-198 — un PNJ a-t-il fini un repos long depuis son dernier sort borné (minute absolue `dernier`) ? Il dort
- * la nuit et se lève à l'aube : ses usages reviennent à la première aube qui suit d'au moins 8 heures ce dernier
- * sort (un sort lancé à 3 h ne revient pas à 6 h le jour même, mais le lendemain à l'aube).
- */
-export function reposLongDuPnjFini(dernier: number, maintenant: number): boolean {
-  const auPlusTot = dernier + REPOS_LONG_DU_PNJ;
-  let aube = Math.floor(auPlusTot / (24 * 60)) * 24 * 60 + AUBE_DU_PNJ;
-  if (aube < auPlusTot) aube += 24 * 60;
-  return aube <= maintenant;
-}
-
 /**
  * V4-198 — les usages bornés d'un PNJ (« 1/Day ») vivent sur sa ligne de combat (`resources_used`) ; la
- * scène les garde jusqu'à son repos long (`usagesPnj`), d'un combat à l'autre et hors combat. Ceux qui
- * n'ont pas encore été rendus à `maintenant` (minute absolue).
+ * scène les garde jusqu'à son repos long (`usagesPnj`, `reposDuPnj.ts`), d'un combat à l'autre et hors combat.
  */
-export function usagesAvantLeRepos(entree: { dernier: number; cles: Readonly<Record<string, number>> } | undefined, maintenant: number): Record<string, number> {
-  return entree && !reposLongDuPnjFini(entree.dernier, maintenant) ? { ...entree.cles } : {};
-}
-
 /** Les usages de la ligne complétés par ceux d'avant le repos (le plus haut des deux), pour ses seuls sorts bornés ; `null` : rien de neuf. */
 export function usagesReportes(incantation: IncantationPnj, dejaUtilises: Readonly<Record<string, number>>, ligne: Readonly<Record<string, number>>): Record<string, number> | null {
   const bornes = new Set(incantation.sorts.filter((s) => s.usages !== null).map(cleDUsage));

@@ -43,7 +43,9 @@ import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
 import { illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
-import { cleDUsage, incantationDuPnj, usagesAvantLeRepos } from "@/src/core/rules/npcSpells";
+import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
+import { vieDesPnj } from "@/src/server/services/vieDesPnj";
+import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { seedFromId } from "@/src/core/rules/priceList";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
@@ -616,7 +618,7 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): P
     // V4-198 : un sort borné (« 1/Day ») se décompte jusqu'à son repos long, comme en combat.
     if (piege.sort.usages !== null) {
       const cle = cleDUsage(piege.sort);
-      suite = { ...suite, usagesPnj: { ...(suite.usagesPnj ?? {}), [h.entityId]: { dernier: minutesAbsolues(scene.time), cles: { ...utilises, [cle]: (utilises[cle] ?? 0) + 1 } } } };
+      suite = { ...suite, usagesPnj: { ...(suite.usagesPnj ?? {}), [h.entityId]: { retour: retourDesUsages(minutesAbsolues(scene.time), (await vieDesPnj(supabase, scene, [h.entityId])).get(h.entityId) ?? null), cles: { ...utilises, [cle]: (utilises[cle] ?? 0) + 1 } } } };
     }
     break;
   }

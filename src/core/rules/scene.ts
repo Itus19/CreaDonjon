@@ -509,9 +509,9 @@ export interface SceneState {
   concentrationsPnj?: Record<string, { sort: string; combatId?: string }>;
   /**
    * V4-198 — les usages bornés (« 1/Day ») de chaque PNJ, d'un combat à l'autre et hors combat, jusqu'à son
-   * repos long (`usagesAvantLeRepos`) ; `dernier` : la minute absolue de son dernier sort borné.
+   * repos long (`reposDuPnj.ts`) ; `retour` : la minute absolue où ils lui reviennent.
    */
-  usagesPnj?: Record<string, { dernier: number; cles: Record<string, number> }>;
+  usagesPnj?: Record<string, { retour: number; cles: Record<string, number> }>;
 }
 
 /** V4-196 — les lieux dont la scène garde la trace d'avoir lu la « Magie du lieu ». */
@@ -808,7 +808,7 @@ export const zSceneState = z.object({
     .refine((o) => Object.keys(o).length <= 40)
     .optional(),
   usagesPnj: z
-    .record(z.string().min(1).max(64), z.object({ dernier: z.number().int(), cles: z.record(z.string().min(1).max(120), z.number().int().nonnegative()) }))
+    .record(z.string().min(1).max(64), z.object({ retour: z.number().int(), cles: z.record(z.string().min(1).max(120), z.number().int().nonnegative()) }))
     .refine((o) => Object.keys(o).length <= 60)
     .optional(),
   cerclesConnus: z

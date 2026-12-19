@@ -300,7 +300,7 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(rompue.scene.illusions).toBeUndefined();
     expect(rompue.scene.mimiquesTirees?.some((k) => k.startsWith("piege:"))).toBe(true);
     // Son Image silencieuse 1/jour est dépensée jusqu'à son repos long : dans une autre pièce, plus de mur.
-    expect(vu.scene.usagesPnj).toEqual({ mage: { dernier: (await import("@/src/core/rules/objetDuMonde")).minutesAbsolues(vu.scene.time), cles: { "spell:silent-image": 1 } } });
+    expect(vu.scene.usagesPnj).toEqual({ mage: { retour: (await import("@/src/core/rules/reposDuPnj")).retourDesUsages((await import("@/src/core/rules/objetDuMonde")).minutesAbsolues(vu.scene.time), null), cles: { "spell:silent-image": 1 } } });
     const ailleurs = await mondeDuTour(supabase, { scene: { ...rompue.scene, room: { locationId: "geole", name: "Cellier", description: "", anchored: false }, present: [{ entityId: "mage", zone: "near", disposition: "hostile", room: "Cellier" }] }, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
     expect(ailleurs.scene.illusions).toBeUndefined();
     statblocks = {};

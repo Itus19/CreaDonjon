@@ -36,8 +36,8 @@ let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 /** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
 let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
 /** V4-198 : les usages par jour des PNJ que garde la scène. */
-let usagesPnj: Record<string, { dernier: number; cles: Record<string, number> }> | undefined;
-let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[]; usagesPnj?: Record<string, { dernier: number; cles: Record<string, number> }> } | null = null;
+let usagesPnj: Record<string, { retour: number; cles: Record<string, number> }> | undefined;
+let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[]; usagesPnj?: Record<string, { retour: number; cles: Record<string, number> }> } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -208,8 +208,10 @@ describe("V4-114 — Injonction au tour du garde", () => {
     usagesPnj = { garde: ecrits! };
     const faits = (await jouer()).join(" ");
     expect(faits).not.toContain("une pile de caisses");
-    // Deux jours plus tôt : il a dormi depuis, l'image revient.
-    usagesPnj = { garde: { dernier: ecrits!.dernier - 2 * 24 * 60, cles: { "spell:silent-image": 1 } } };
+    // Sans routine connue, il dort la nuit : ses sorts lui reviennent à l'aube.
+    expect(ecrits!.retour % (24 * 60)).toBe(6 * 60);
+    // Son retour passé : il a dormi depuis, l'image revient.
+    usagesPnj = { garde: { retour: ecrits!.retour - 2 * 24 * 60, cles: { "spell:silent-image": 1 } } };
     des = [20];
     expect((await jouer()).join(" ")).toContain("une pile de caisses");
   });

@@ -43,7 +43,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesAvantLeRepos, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
@@ -239,6 +239,8 @@ import { lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rule
 import { CACHETTE, illusionDeCachette, illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
 import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
 import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
+import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
+import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
@@ -6299,18 +6301,20 @@ async function jouerTourDesPnjSansSelles(
   };
   const imagesChangent = suiviDesImages();
   // V4-198 : ce que ses lignes ont dépensé de ses sorts bornés revient à la scène, jusqu'à son repos long.
-  const usagesPnj: Record<string, { dernier: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
-  let usagesPnjChangent = false;
+  const usagesPnj: Record<string, { retour: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
+  const maintenant = minutesAbsolues(scene.time);
+  const usagesNeufs = new Map<string, Record<string, number>>();
   for (const l of lignes) {
     const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
     if (!inc || !l.entity_id) continue;
-    const avant = usagesAvantLeRepos(usagesPnj[l.entity_id], minutesAbsolues(scene.time));
+    const avant = usagesAvantLeRepos(usagesPnj[l.entity_id], maintenant);
     const plusHauts = usagesReportes(inc, (usagesApres.get(l.id) ?? l.resources_used ?? {}) as Record<string, number>, avant);
-    if (plusHauts) {
-      usagesPnj[l.entity_id] = { dernier: minutesAbsolues(scene.time), cles: plusHauts };
-      usagesPnjChangent = true;
-    }
+    if (plusHauts) usagesNeufs.set(l.entity_id, plusHauts);
   }
+  // Ses sorts lui reviennent à son repos long, d'après sa routine (une requête, seulement s'il en a dépensé).
+  const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, [...usagesNeufs.keys()]) : new Map();
+  for (const [id, cles] of usagesNeufs) usagesPnj[id] = { retour: retourDesUsages(maintenant, vies.get(id) ?? null), cles };
+  const usagesPnjChangent = usagesNeufs.size > 0;
   if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
