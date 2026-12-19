@@ -127,15 +127,15 @@ export function nomAideDans(reste: string, noms: readonly string[]): number | nu
 export function jouerActionCommune(
   budget: TurnBudget,
   action: ActionCommune,
-  p: { vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; /** La table ne compte pas les gestes (V4-64 : solo seulement). */ compterGeste?: boolean },
-): { budget: TurnBudget; over: boolean; enBonus: boolean } {
+  p: { vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; /** La table ne compte pas les gestes (V4-64 : solo seulement). */ compterGeste?: boolean; /** V4-195 (Hâte) : Foncer et Se désengager entrent dans son action en plus. */ actionLimitee?: boolean },
+): { budget: TurnBudget; over: boolean; enBonus: boolean; /** V4-195 : l'action en plus de Hâte l'a payée (l'appelant la date). */ actionLimitee?: true } {
   const enBonus = enActionBonus(budget, action, p.enBonusPermis);
-  const cout = { kind: enBonus ? ("bonus" as const) : ("action" as const) };
-  const r = p.compterGeste === false ? spendTurnBudget(budget, cout.kind, p.attacksPerAction) : depenserGeste(budget, cout, p.attacksPerAction);
+  const cout = { kind: enBonus ? ("bonus" as const) : ("action" as const), ...(p.actionLimitee && (action === "dash" || action === "disengage") ? { actionLimitee: true } : {}) };
+  const r: { budget: TurnBudget; over: boolean; actionLimitee?: true } = p.compterGeste === false ? spendTurnBudget(budget, cout.kind, p.attacksPerAction) : depenserGeste(budget, cout, p.attacksPerAction);
   let suite = r.budget;
   if (action === "disengage") suite = { ...suite, disengaged: true };
   if (action === "dash") suite = grantTurnBudget(suite, { kind: "movement", amount: p.vitesseMetres });
-  return { budget: suite, over: r.over, enBonus };
+  return { budget: suite, over: r.over, enBonus, ...(r.actionLimitee ? { actionLimitee: true as const } : {}) };
 }
 
 /** L'action se paie-t-elle en action bonus ? L'action est dépensée, l'action bonus reste, et une règle le permet. */

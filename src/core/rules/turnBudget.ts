@@ -146,6 +146,11 @@ export function actionPrise(avant: TurnBudget, apres: TurnBudget): boolean {
  * l'action Magie a été payée (l'action Attaque se lit par `attaque:premiere`).
  */
 export const ONCE_MAGIE = "action:magie";
+/**
+ * V4-195 (Hâte) — l'action en plus du tour, limitée, est prise : datée dans `turn_usage.once` (pas dans le budget,
+ * dont les clés sont contrôlées par le SQL des écritures signées).
+ */
+export const ONCE_ACTION_LIMITEE = "action:limitee";
 
 /**
  * V4-90 — l'interaction gratuite avec un objet (SRD 5.2.1, « Interagir avec

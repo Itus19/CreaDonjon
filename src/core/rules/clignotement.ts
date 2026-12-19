@@ -1,0 +1,33 @@
+import type { Rng } from "../dice/rng";
+import type { ActiveDurableEffect } from "./durableEffects";
+
+/**
+ * V4-195 — Clignotement (SRD 5.2.1) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il
+ * disparaît sur le Plan Éthéré, et revient au début de son tour suivant. Entre les deux, les créatures de
+ * l'autre plan ne le perçoivent pas et ne peuvent l'affecter : en solo, les PNJ ne le visent pas ce round.
+ *
+ * Le noyau tranche (le dé vient du `Rng` du serveur, règle 8) ; le service tient le passage pour le round.
+ */
+export const CLIGNOTE_A_PARTIR_DE = 4;
+
+export interface FinDeTourQuiClignote {
+  effet: ActiveDurableEffect;
+  de: number;
+  /** Il passe sur le Plan Éthéré jusqu'au début de son tour suivant. */
+  ethere: boolean;
+}
+
+/** Le d6 de fin de tour de `bearer`, s'il porte un Clignotement ; `null` sinon. */
+export function clignoteALaFinDuTour(effets: readonly ActiveDurableEffect[], bearer: string, rng: Rng): FinDeTourQuiClignote | null {
+  const effet = effets.find((e) => e.bearer === bearer && e.clignote);
+  if (!effet) return null;
+  const de = rng.nextInt(6) + 1;
+  return { effet, de, ethere: de >= CLIGNOTE_A_PARTIR_DE };
+}
+
+/** La phrase du journal. */
+export function phraseDuClignotement(f: FinDeTourQuiClignote, porteur: string): string {
+  return f.ethere
+    ? `${f.effet.label} : ${f.de} — ${porteur} disparaît sur le Plan Éthéré jusqu'au début de son prochain tour ; personne ici ne peut l'atteindre.`
+    : `${f.effet.label} : ${f.de} — ${porteur} reste sur ce plan.`;
+}

@@ -74,6 +74,22 @@ function evalNode(
           ? extremeDice(count, faces, mode, node.keep)
           : rollDice(count, faces, rng, node.keep);
 
+      // V4-195 : au jet réel seulement, chaque dé tombé sur `on` en ajoute un (plafonné).
+      if (mode === "roll" && node.explode && node.explode.on <= faces) {
+        const plafond = Math.max(0, Math.floor(typeof node.explode.max === "number" ? node.explode.max : evalNode(node.explode.max, ctx, rng, "roll").value));
+        const ajoutes: number[] = [];
+        let aRelancer = result.rolls.filter((r) => r === node.explode?.on).length;
+        while (aRelancer > 0 && ajoutes.length < plafond) {
+          const de = rng.nextInt(faces) + 1;
+          ajoutes.push(de);
+          aRelancer += (de === node.explode.on ? 1 : 0) - 1;
+        }
+        if (ajoutes.length > 0) {
+          const total = result.total + ajoutes.reduce((a, b) => a + b, 0);
+          return { value: total, trace: [{ text: `${label} (${[...result.rolls, ...ajoutes].join(", ")}) = ${total}`, value: total }] };
+        }
+      }
+
       return {
         value: result.total,
         trace: [{ text: `${label} (${result.rolls.join(", ")}) = ${result.total}`, value: result.total }],

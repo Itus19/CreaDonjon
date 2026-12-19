@@ -12,6 +12,7 @@ import type { TriggerEvent } from "./triggers";
 import type { GameTime } from "./scene";
 import { afflictionEnBase, zEtatDAffliction, type EtatDAffliction } from "./afflictions";
 import { zPeriodiqueFige, zZoneFigee, type PeriodiqueFige, type ZoneFigee } from "./zones";
+import { lancerUnDeDeBonus } from "../dice/roll";
 
 /**
  * V3.1-129 (ADR 0060 §3) — les effets qui DURENT, en fonctions pures.
@@ -105,6 +106,16 @@ export interface ActiveDurableEffect {
   sortVole?: SortVole;
   /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
   conduct?: ConductBrick;
+  /** V4-195 (Image miroir) : les doubles qui restent ; à zéro, l'effet est retiré (`imageMiroir.ts`). */
+  doubles?: number;
+  /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
+  clignote?: true;
+  /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
+  garde?: { ability: Ability; dc: number };
+  /** V4-195 (Hâte) : ce que subit le porteur à la fin de l'effet, jusqu'à la fin de son prochain tour (`effetApresLaFin`). */
+  ensuite?: { label: string; conditions: string[]; restrictions?: ActionRestriction[] };
+  /** V4-195 (Lien de protection) : les dégâts du porteur, reportés sur la source (`lienDeDegats` du tour). */
+  lieALaSource?: true;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
@@ -134,6 +145,8 @@ export interface RepeatSave {
   /** V4-114 : refait quand le porteur subit des dégâts (Domination), plutôt qu'à la fin de son tour ; absent : fin de tour. */
   /** V4-181 : `source_turn_start`, au début du tour de la source (la couche violette du Mur prismatique). */
   on?: "damage_taken" | "source_turn_start" | "turn_start";
+  /** V4-195 (Fou rire) : refait aussi aux dégâts, en plus de `on` ; `advantage` : avec l'Avantage à ce jet-là. */
+  alsoOnDamage?: { advantage?: true };
   /**
    * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
    * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
@@ -226,6 +239,8 @@ export function instantiateDurableEffect(
     repeatSaveDc?: number;
     /** V4-193 : le DD de la libération, déjà calculé avec les nombres de la source (`escape.dc`). */
     escapeDc?: number;
+    /** V4-195 : le DD de la garde (Sanctuaire), déjà calculé avec les nombres de la source (`ward.dc`). */
+    wardDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
@@ -261,7 +276,8 @@ export function instantiateDurableEffect(
     source: at.source,
     conditions: [...def.conditions],
     modifiers: at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : [...def.modifiers],
-    concentration: def.concentration,
+    // V4-195 (Malédiction) : lancé assez haut, l'effet ne demande plus de Concentration.
+    concentration: def.concentration && !(def.no_concentration_from_slot !== undefined && at.slotLevel !== undefined && at.slotLevel >= def.no_concentration_from_slot),
     endsOn: [...def.ends_on],
     remainingRounds,
     untilTurnEnd,
@@ -270,7 +286,7 @@ export function instantiateDurableEffect(
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     startedRound: at.round,
-    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}) } } : {}),
+    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}), ...(def.repeat_save.also_on_damage ? { alsoOnDamage: def.repeat_save.also_on_damage } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
@@ -280,6 +296,11 @@ export function instantiateDurableEffect(
     ...(def.zone && at.zone ? { zone: at.zone } : {}),
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
+    ...(def.duplicates ? { doubles: def.duplicates } : {}),
+    ...(def.blink ? { clignote: true as const } : {}),
+    ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
+    ...(def.damage_link ? { lieALaSource: true as const } : {}),
+    ...(def.after_end ? { ensuite: { label: localized(def.after_end.label, at.locale), conditions: [...def.after_end.conditions], ...(def.after_end.restrictions?.length ? { restrictions: [...def.after_end.restrictions] } : {}) } } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
@@ -429,7 +450,8 @@ export function activationUnlocked(
 export function effectsDueForRepeatSave(effects: readonly ActiveDurableEffect[], actor: string, quand: "turn_end" | "damage_taken" | "source_turn_start" | "turn_start" = "turn_end"): ActiveDurableEffect[] {
   // V4-181 : au début du tour de la source, ce sont les effets qu'elle a posés sur d'autres.
   if (quand === "source_turn_start") return effects.filter((e) => e.source === actor && e.repeatSave?.on === "source_turn_start");
-  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && (e.repeatSave.on ?? "turn_end") === quand);
+  // V4-195 (Fou rire) : un effet refait aussi aux dégâts est dû à ce moment-là, en plus du sien.
+  return effects.filter((e) => e.bearer === actor && e.repeatSave !== undefined && ((e.repeatSave.on ?? "turn_end") === quand || (quand === "damage_taken" && e.repeatSave.alsoOnDamage !== undefined)));
 }
 
 /**
@@ -441,11 +463,14 @@ export function rollRepeatSave(
   e: ActiveDurableEffect,
   save: { bonus: number; dice: readonly { count: number; faces: number }[] },
   rng: { nextInt(max: number): number },
+  /** V4-195 (Fou rire) : l'Avantage à ce jet (deux d20, le meilleur). */
+  options: { avantage?: boolean } = {},
 ): { roll: number; total: number; dc: number; passed: boolean } {
   const dc = e.repeatSave?.dc ?? 0;
-  const roll = rng.nextInt(20) + 1;
+  const premier = rng.nextInt(20) + 1;
+  const roll = options.avantage ? Math.max(premier, rng.nextInt(20) + 1) : premier;
   let des = 0;
-  for (const d of save.dice) for (let i = 0; i < d.count; i++) des += rng.nextInt(d.faces) + 1;
+  for (const d of save.dice) des += lancerUnDeDeBonus(d, rng).total;
   const total = roll + save.bonus + des;
   return { roll, total, dc, passed: total >= dc };
 }
@@ -600,6 +625,8 @@ export const zStoredEffectPayload = z.object({
       ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
       dc: z.number().int(),
       on: z.enum(["damage_taken", "source_turn_start", "turn_start"]).optional(),
+      /** V4-195 : absent des lignes antérieures. */
+      alsoOnDamage: z.object({ advantage: z.literal(true).optional() }).optional(),
       /** V4-184 : absent des lignes antérieures. */
       escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
       /** V4-181 : absent des lignes antérieures. */
@@ -643,6 +670,12 @@ export const zStoredEffectPayload = z.object({
     })
     .optional(),
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
+  /** V4-195 : absent des lignes antérieures. */
+  doubles: z.number().int().min(0).max(5).optional(),
+  clignote: z.literal(true).optional(),
+  garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
+  ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
+  lieALaSource: z.literal(true).optional(),
   /** V4-197 : absent des lignes antérieures. */
   sortVole: z.object({ cle: z.string().min(1), vers: z.enum(["voleur", "vole"]) }).optional(),
 });
@@ -705,6 +738,11 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.malusDuRetour !== undefined ? { malusDuRetour: e.malusDuRetour } : {}),
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
       ...(e.malediction ? { malediction: e.malediction } : {}),
+      ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
+      ...(e.clignote ? { clignote: true as const } : {}),
+      ...(e.garde ? { garde: e.garde } : {}),
+      ...(e.ensuite ? { ensuite: e.ensuite } : {}),
+      ...(e.lieALaSource ? { lieALaSource: true as const } : {}),
       ...(e.sortVole ? { sortVole: e.sortVole } : {}),
     },
   };
@@ -741,6 +779,29 @@ export function objetsQuiQuittentLaMain(
   apres: readonly { id: string; equipped?: boolean }[]
 ): string[] {
   return avant.filter((a) => a.equipped === true && apres.find((b) => b.id === a.id)?.equipped !== true).map((a) => `item:${a.id}`);
+}
+
+/**
+ * V4-195 (Hâte) — l'effet qui suit la fin de `e` (la léthargie), sur le même porteur, jusqu'à la fin de son prochain
+ * tour ; `null` sans suite. Hors du tour du porteur (`tourEnCours` : qui agit), son prochain tour est le suivant ;
+ * pendant son tour, c'est encore le suivant (celui-ci ne compte pas).
+ */
+export function effetApresLaFin(e: ActiveDurableEffect, tourEnCours: string | null, locale?: string): ActiveDurableEffect | null {
+  if (!e.ensuite) return null;
+  return instantiateDurableEffect(
+    {
+      id: `${e.effectId}-apres`,
+      label: { fr: e.ensuite.label },
+      conditions: [...e.ensuite.conditions],
+      modifiers: [],
+      duration: { unit: "until_turn_end", whose: "bearer", which: "next" },
+      concentration: false,
+      ends_on: [],
+      token: null,
+      ...(e.ensuite.restrictions ? { restrictions: [...e.ensuite.restrictions] } : {}),
+    },
+    { bearer: e.bearer, source: e.source, activationId: e.activationId, round: null, currentTurn: tourEnCours, ...(locale ? { locale } : {}) },
+  );
 }
 
 /**

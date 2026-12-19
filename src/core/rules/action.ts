@@ -5,12 +5,14 @@ import { formatFormulaNode } from "../formula/format";
 import { parseFormula } from "../formula/parser";
 import { doubleDiceCounts } from "../formula/doubleDice";
 import type { BonusDie } from "./sheet";
+import type { Ability } from "./abilities";
 import { PROPRIETE_ARTS_MARTIAUX } from "./moine";
 
 /** V3.1-156 (ADR 0074) : les dés de bonus de la fiche, ajoutés à l'arbre du jet — lancés par le serveur, gardés au détail et dans l'historique. */
 function withBonusDice(ast: FormulaNode, dice: readonly BonusDie[] | undefined): FormulaNode {
   let out = ast;
-  for (const d of dice ?? []) out = { op: "add", args: [out, { op: "dice", count: d.count, faces: d.faces }] };
+  // V4-195 : un dé `soustrait` (Imprécation) se retire du jet.
+  for (const d of dice ?? []) out = { op: d.soustrait ? "sub" : "add", args: [out, { op: "dice", count: d.count, faces: d.faces }] };
   return out;
 }
 
@@ -209,18 +211,48 @@ export function weaponAttackAbilityMod(
   strMod: number,
   dexMod: number,
   chaMod?: number,
+  /** V4-195 : les modificateurs de la fiche (Crosse des druides). */
+  mods?: Partial<Record<Ability, number>>,
 ): number {
-  const ability = weaponAttackAbility(properties, isRanged, strMod, dexMod, chaMod);
-  return ability === "cha" ? chaMod! : ability === "dex" ? dexMod : strMod;
+  const ability = weaponAttackAbility(properties, isRanged, strMod, dexMod, chaMod, mods);
+  return ability === "cha" ? chaMod! : ability === "dex" ? dexMod : ability === "str" ? strMod : (mods?.[ability] ?? strMod);
 }
 
 /** V3.1-156 : la caractéristique de l'attaque d'arme (même règle que `weaponAttackAbilityMod`) — `damage.weapon.str` (la Rage) en dépend. */
-export function weaponAttackAbility(properties: readonly string[], isRanged: boolean, strMod: number, dexMod: number, chaMod?: number): "str" | "dex" | "cha" {
+export function weaponAttackAbility(
+  properties: readonly string[],
+  isRanged: boolean,
+  strMod: number,
+  dexMod: number,
+  chaMod?: number,
+  /** V4-195 : les modificateurs de la fiche, pour une arme qui porte `ability:<car>` (Crosse des druides : la caractéristique d'incantation). */
+  mods?: Partial<Record<Ability, number>>,
+): Ability {
   // V4-172 : une arme de Moine sous Arts martiaux (Attaques lestes) se lit comme Finesse.
   const ordinaire: "str" | "dex" = isRanged ? "dex" : properties.includes("finesse") || properties.includes(PROPRIETE_ARTS_MARTIAUX) ? (dexMod > strMod ? "dex" : "str") : "str";
+  let meilleure: Ability = ordinaire;
+  let valeur = ordinaire === "dex" ? dexMod : strMod;
   // V4-137 (Pacte de la lame) : « vous pouvez utiliser votre modificateur de Charisme à la place ».
-  if (chaMod !== undefined && properties.includes("pact") && chaMod > (ordinaire === "dex" ? dexMod : strMod)) return "cha";
-  return ordinaire;
+  if (chaMod !== undefined && properties.includes("pact") && chaMod > valeur) {
+    meilleure = "cha";
+    valeur = chaMod;
+  }
+  // V4-195 (Crosse des druides) : « votre caractéristique d'incantation plutôt que la Force », quand elle vaut mieux.
+  for (const p of properties) {
+    if (!p.startsWith("ability:")) continue;
+    const a = p.slice("ability:".length) as Ability;
+    const m = mods?.[a];
+    if (m !== undefined && m > valeur) {
+      meilleure = a;
+      valeur = m;
+    }
+  }
+  return meilleure;
+}
+
+/** V4-195 — les modificateurs de caractéristique d'une fiche, pour `weaponAttackAbility`. */
+export function modsDeLaFiche(abilities: Readonly<Record<Ability, { mod: number }>>): Record<Ability, number> {
+  return Object.fromEntries(Object.entries(abilities).map(([a, v]) => [a, v.mod])) as Record<Ability, number>;
 }
 
 /** V3.1-156 : l'avantage choisi au jet et celui que donne la fiche s'annulent s'ils s'opposent, jamais ne s'empilent. */
@@ -247,7 +279,8 @@ export function resolveTypedBonusDice(dice: readonly BonusDie[], critical: boole
   for (const d of dice) if (d.damageType) parType.set(d.damageType, [...(parType.get(d.damageType) ?? []), d]);
   return [...parType].map(([damageType, des]) => {
     const [premier, ...reste] = des;
-    let ast: FormulaNode = withBonusDice({ op: "dice", count: premier!.count, faces: premier!.faces }, reste);
+    const de: FormulaNode = { op: "dice", count: premier!.count, faces: premier!.faces };
+    let ast: FormulaNode = withBonusDice(premier!.soustrait ? { op: "sub", args: [{ op: "num", value: 0 }, de] } : de, reste);
     if (critical) ast = doubleDiceCounts(ast);
     const r = evaluate(ast, {}, rng, "roll");
     return { damageType, roll: { total: r.value, trace: r.trace, ast, expression: formatFormulaNode(ast) } };

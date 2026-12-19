@@ -55,6 +55,8 @@ export interface SoinsDeLaFiche {
   selfOnOthers: number;
   /** Guérison suprême (`heal.max_dice`) : les dés de soin d'un sort ou d'une aptitude valent leur maximum. */
   maxDice: boolean;
+  /** V4-195 (Lueur d'espoir, `heal.received_max`) : les soins que ce personnage REÇOIT valent leur maximum. Absent : non. */
+  receivedMax?: boolean;
 }
 
 export const AUCUN_SOIN_RENFORCE: SoinsDeLaFiche = { slotBonus: 0, selfOnOthers: 0, maxDice: false };

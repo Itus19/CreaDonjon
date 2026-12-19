@@ -3,7 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { resolveDamageRoll, weaponAttackAbility, type DamageRollResult } from "@/src/core/rules/action";
+import { modsDeLaFiche, resolveDamageRoll, weaponAttackAbility, type DamageRollResult } from "@/src/core/rules/action";
+import type { Ability } from "@/src/core/rules/abilities";
 import {
   COUP_BRUTAL,
   FICHES_DE_COUP_BRUTAL,
@@ -56,10 +57,10 @@ export const temeraire = (ctx: CharacterActionContext) => ctx.activeEffects.some
 export const enRage = (ctx: CharacterActionContext) => ctx.activeEffects.some((e) => e.ruleKey === RAGE && e.effectId === RAGE_EFFECT);
 
 /** La caractéristique de l'attaque avec cet objet du sac (Force, ou Dextérité pour une arme à distance ou de finesse qui y gagne). */
-export function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): "str" | "dex" | "cha" | null {
+export function caracteristiqueDeLArme(ctx: CharacterActionContext, itemId: string): Ability | null {
   const tenue = armeDuPersonnage(ctx, itemId);
   const arme = "error" in tenue ? null : tenue.weapon;
-  return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod) : null;
+  return arme ? weaponAttackAbility(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities)) : null;
 }
 
 export interface BarbareALaPose {

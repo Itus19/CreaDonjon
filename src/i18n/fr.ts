@@ -578,6 +578,7 @@ export const SKILL_LABELS_FR: Record<Skill, string> = {
 export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, string> = {
   ac: "Classe d'armure",
   speed: "Vitesse",
+  damage_reduction: "Dégâts réduits d'un dé",
   hp_max: "Points de vie maximum",
   ability: "Caractéristique",
   save: "Jet de sauvegarde",
@@ -610,6 +611,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   world: "Capacité de monde",
   heal: "Soins",
   martial_arts: "Dé d'Arts martiaux",
+  spell_weapon: "Arme imprégnée par un sort (Crosse des druides)",
 };
 
 /** V3.1-155 : libellés des cibles nouvelles, quand la catégorie ne suffit pas. */
@@ -631,6 +633,9 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "death_save.crit_range": "Jet contre la mort : vaut un 20 à partir de",
   attacks_per_action: "Attaques par action Attaque",
   "attacks_per_action.pact": "Attaques par action Attaque avec l'arme de pacte",
+  "attacks_per_action.one": "Une seule attaque par action Attaque",
+  "spell_failure.somatic": "Chance d'échec (%) d'un sort à composante somatique",
+  "extra_action.limited": "Une action en plus par tour (une attaque, Foncer, Se désengager, Se cacher, Utiliser)",
   "action_as_bonus.dash": "Foncer en action bonus",
   "action_as_bonus.disengage": "Se désengager en action bonus",
   "action_as_bonus.hide": "Se cacher en action bonus",
@@ -649,6 +654,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   empowered_strikes: "Frappes renforcées : dégâts de force à mains nues",
   "jump.double": "Distance de saut doublée",
   speed_halved: "Vitesse réduite de moitié",
+  speed_doubled: "Vitesse doublée",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
   "opportunity_attacks_against.disadvantage": "Désavantage aux attaques d'opportunité contre soi",
   "short_rest.exhaustion": "Un niveau d'Épuisement en moins à chaque repos court",
@@ -656,6 +662,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "heal.slot_bonus": "Soins par emplacement : la valeur plus le niveau de l'emplacement de plus (Disciple de la Vie)",
   "heal.self_on_others": "Soigner autrui par un emplacement soigne aussi soi-même : la valeur plus le niveau (Guérisseur béni)",
   "heal.max_dice": "Les dés de soin valent leur maximum (Guérison suprême)",
+  "heal.received_max": "Les soins reçus valent leur maximum (Lueur d'espoir)",
   "speed.fly": "Vitesse de vol",
   "speed.swim": "Vitesse de nage",
   "speed.climb": "Vitesse d'escalade",
@@ -682,6 +689,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "hide.behind_larger": "Se cache derrière une créature plus grande",
   "hearing.none": "N'entend rien",
   "sight.darkness": "Voit dans les ténèbres, même magiques (m)",
+  "sight.invisible": "Voit l'invisible (m)",
 };
 
 
@@ -712,6 +720,7 @@ export function modifierTargetLabel(target: string): string {
     const etat = target.slice("immune_condition.".length);
     return `${MODIFIER_TARGET_CATEGORY_LABELS_FR.condition_immunity} — ${(CONDITION_LABELS_FR[etat.charAt(0).toUpperCase() + etat.slice(1)] ?? etat).toLowerCase()}`;
   }
+  if (option.category === "damage_reduction" && option.damageType) return `Dégâts réduits — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;
   if (option.category === "defense" && option.damageType) {
     const genre = target.startsWith("resist.") ? "Résistance" : target.startsWith("vulnerable.") ? "Vulnérabilité" : "Immunité";
     return `${genre} — ${(DAMAGE_TYPE_LABELS_FR[option.damageType] ?? option.damageType).toLowerCase()}`;

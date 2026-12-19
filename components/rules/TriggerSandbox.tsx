@@ -142,6 +142,8 @@ export default function TriggerSandbox() {
         return effect.hp === null ? `${effect.who} — PV inconnus, seuil de ${effect.max} non tranché` : `${effect.who} — ${effect.hp} PV ${effect.under ? "≤" : ">"} ${effect.max}`;
       case "heal":
         return `${effect.who} récupère ${effect.amount} points de vie`;
+      case "stabilize":
+        return `${effect.who} devient stable`;
       case "temp_hp":
         return `${effect.who} reçoit ${effect.amount} PV temporaires`;
       case "grant_budget":

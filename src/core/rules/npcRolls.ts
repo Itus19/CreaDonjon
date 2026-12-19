@@ -36,7 +36,7 @@ export interface NpcAttack {
   ranged: boolean;
   attackBonus: number;
   /** V4-177 : des dés lancés avec le jet d'attaque (Bénédiction, 1d4), ceux de la fiche d'un compagnon. Absent : aucun. */
-  attackDice?: { count: number; faces: number; label: string }[];
+  attackDice?: { count: number; faces: number; label: string; /** V4-195 : un dé retiré du jet (Imprécation). */ soustrait?: true }[];
   damage: NpcDamage[];
   /**
    * V4-104 — ce que la touche fait en plus des dégâts, en effets du vocabulaire
@@ -112,7 +112,7 @@ export function effetDAttaque(attack: NpcAttack): EffectNode {
     who: "target",
     reach: attack.melee ? "melee" : "ranged",
     source: "weapon",
-    bonus: (attack.attackDice ?? []).reduce<FormulaNode>((f, d) => ({ op: "add", args: [f, { op: "dice", count: d.count, faces: d.faces }] }), { op: "num", value: attack.attackBonus }),
+    bonus: (attack.attackDice ?? []).reduce<FormulaNode>((f, d) => ({ op: d.soustrait ? "sub" : "add", args: [f, { op: "dice", count: d.count, faces: d.faces }] }), { op: "num", value: attack.attackBonus }),
     on_hit: [
       ...attack.damage.map((d): EffectNode => ({ action: "deal_damage", who: "target", amount: formuleDeDegats(d), damage_type: d.type })),
       ...(attack.onHit ?? []),

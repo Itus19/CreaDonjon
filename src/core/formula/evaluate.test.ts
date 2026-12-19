@@ -130,3 +130,27 @@ describe("evaluate — trace", () => {
     expect(formatTrace([])).toBe("");
   });
 });
+
+describe("evaluate — dés qui explosent (V4-195, Éruption ensorcelée)", () => {
+  const suite = (valeurs: number[]) => {
+    let i = 0;
+    return { nextInt: (faces: number) => { const v = valeurs[i++]; if (v === undefined) throw new Error("plus de dé"); return Math.min(v, faces) - 1; } };
+  };
+  const burst = { op: "dice" as const, count: 2, faces: 8, explode: { on: 8, max: { op: "ref" as const, name: "spell_ability_mod" } } };
+
+  it("chaque 8 ajoute un d8, y compris un 8 du dé ajouté", () => {
+    const r = evaluate(burst, { spell_ability_mod: 3 }, suite([8, 3, 8, 2]), "roll");
+    expect(r.value).toBe(21);
+    expect(r.trace[0]!.text).toContain("8, 3, 8, 2");
+  });
+
+  it("jamais plus de dés ajoutés que le plafond", () => {
+    const r = evaluate(burst, { spell_ability_mod: 2 }, suite([8, 8, 8, 8, 8]), "roll");
+    expect(r.value).toBe(32);
+  });
+
+  it("sans 8, aucun dé ajouté ; plafond nul, rien non plus", () => {
+    expect(evaluate(burst, { spell_ability_mod: 3 }, suite([1, 2]), "roll").value).toBe(3);
+    expect(evaluate(burst, { spell_ability_mod: 0 }, suite([8, 8]), "roll").value).toBe(16);
+  });
+});
