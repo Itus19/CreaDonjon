@@ -2,9 +2,9 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { MAGIE_LUE_MAX, pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
-import { magieDuBlocDansLaScene } from "@/src/core/rules/magieDuLieu";
+import { jouerSurLaMagieDuLieu, magieDuBlocDansLaScene, mimiqueTiree } from "@/src/core/rules/magieDuLieu";
 import { phraseDEngluage } from "@/src/core/rules/objetsDIllusion";
-import { zWorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
+import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { appliquerSurObjet, minutesAbsolues, objetDeLaScene, objetNomme, phraseSurObjet, rangerObjet, type ObjetDuMonde } from "@/src/core/rules/objetDuMonde";
 import {
@@ -477,6 +477,8 @@ export async function mondeDuTour(
 
   // V4-196 (compléments) : la première fois dans un lieu, la scène reprend la magie que son bloc « Magie du lieu » garde (une mimique posée par le MJ).
   if (scene.locationId && !(scene.magieLue ?? []).includes(scene.locationId)) scene = await reprendreLaMagieDuLieu(supabase, scene);
+  // V4-196 (compléments) : dans une ruine, une crypte, une cave… le moteur tire une fois s'il y cache une mimique.
+  if (scene.locationId && !scene.activeCombatId) scene = await cacherUneMimique(supabase, scene);
 
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };
@@ -542,6 +544,26 @@ export async function mondeDuTour(
   const suite: SceneState = { ...scene, illusions: tiennent };
   if (tiennent.length === 0) delete suite.illusions;
   return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}) };
+}
+
+/**
+ * V4-196 (compléments) — le tirage de la mimique cachée, une fois par lieu et
+ * par pièce (`mimiquesTirees`) : le nom du lieu n'est lu que pour un endroit
+ * pas encore tiré. Une mimique tirée entre dans la scène comme celle du MJ.
+ */
+async function cacherUneMimique(supabase: TypedClient, scene: SceneState): Promise<SceneState> {
+  const lieu = scene.locationId!;
+  const piece = pieceCourante(scene);
+  const essai = mimiqueTiree({ locationId: lieu, lieuNom: "", piece });
+  if ((scene.mimiquesTirees ?? []).includes(essai.cle)) return scene;
+  const [page] = await listEntitiesByIds(supabase, [lieu]);
+  const tirage = mimiqueTiree({ locationId: lieu, lieuNom: page?.name ?? "", piece });
+  const suite: SceneState = { ...scene, mimiquesTirees: [...(scene.mimiquesTirees ?? []).slice(-(MAGIE_LUE_MAX - 1)), tirage.cle] };
+  if (!tirage.apparence) return suite;
+  const posee = jouerSurLaMagieDuLieu(DEFAULT_WORLD_MAGIC_BLOCK_DATA, lieu, { kind: "mimique_poser", apparence: tirage.apparence, piece, id: tirage.cle });
+  if ("erreur" in posee) return suite;
+  const r = magieDuBlocDansLaScene({ illusions: suite.illusions ?? [], objetsDuMonde: suite.objetsDuMonde ?? {} }, posee.data, minutesAbsolues(scene.time));
+  return { ...suite, illusions: r.illusions };
 }
 
 /**

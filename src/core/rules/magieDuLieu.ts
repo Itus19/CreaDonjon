@@ -1,4 +1,5 @@
 import { normalizeForMatching } from "../linker/normalize";
+import { seedFromId } from "./priceList";
 import { appliquerSurObjet, cleDObjet, FERMETURES, OBJETS_DU_MONDE_GARDES, phraseSurObjet, type EffetSurObjet, type Fermeture, type ObjetDuMonde } from "./objetDuMonde";
 import { examinerIllusion, ILLUSIONS_GARDEES, toucherIllusion, type Illusion } from "./illusion";
 import { lameDuTarot, MIMIQUE, phraseDEngluage, TAROT } from "./objetsDIllusion";
@@ -251,6 +252,27 @@ export function lesRoundsDuCombat(
   const r = jouerSurLaMagieDuLieu(data, locationId, { kind: "temps", minutes: Math.min(minutes, 7 * 24 * 60) });
   if ("erreur" in r) return { data: { ...data, combat: tampon }, minutes: 0, fait: null };
   return { data: { ...r.data, combat: tampon }, minutes, fait: `Les rounds du combat : ${r.fait}` };
+}
+
+/** V4-196 — les lieux et pièces où une mimique peut attendre (ruines, cryptes, caves, trésors…), sur le nom sans accents. */
+export const LIEUX_A_MIMIQUE = /\b(ruines?|cryptes?|caveaux?|tombeaux?|tombes?|catacombes?|donjons?|souterrains?|tresors?|reserves?|caves?|grottes?|repaires?|mines?|oubliettes?)\b/;
+/** Une fois sur six dans un tel endroit (choix du moteur, V4-196). */
+const UNE_MIMIQUE_SUR = 6;
+const DEGUISEMENTS = ["un coffre cerclé de fer", "une malle cloutée", "une porte de bois renforcée", "un tonneau cerclé", "une armoire massive", "un coffret orné"] as const;
+
+/**
+ * V4-196 (compléments) — en solo, le moteur cache seul une mimique : dans un
+ * lieu ou une pièce dont le nom dit un endroit sombre (`LIEUX_A_MIMIQUE`),
+ * une fois sur six, à graine fixe (ADR 0104 : la même pièce redonne le même
+ * tirage, rien n'est stocké avant). `cle` : ce qui marque l'endroit tiré dans
+ * la scène ; `apparence` `null` : pas de mimique ici.
+ */
+export function mimiqueTiree(p: { locationId: string; lieuNom: string; piece: string | null }): { cle: string; apparence: string | null } {
+  const graine = seedFromId(`${p.locationId}|${p.piece ?? ""}|mimique`);
+  const cle = `mimique:${graine.toString(36)}`;
+  const sombre = LIEUX_A_MIMIQUE.test(normalizeForMatching(p.lieuNom)) || (p.piece !== null && LIEUX_A_MIMIQUE.test(normalizeForMatching(p.piece)));
+  if (!sombre || graine % UNE_MIMIQUE_SUR !== 0) return { cle, apparence: null };
+  return { cle, apparence: DEGUISEMENTS[Math.floor(graine / UNE_MIMIQUE_SUR) % DEGUISEMENTS.length]! };
 }
 
 /** Le gabarit d'une illusion posée par un objet ou une créature : une image, qui tient jusqu'à dissipation. */

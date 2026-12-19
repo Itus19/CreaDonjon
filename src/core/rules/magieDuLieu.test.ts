@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { etatDObjet, jouerSurLaMagieDuLieu, lesRoundsDuCombat, magieDuBlocDansLaScene, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
+import { etatDObjet, jouerSurLaMagieDuLieu, lesRoundsDuCombat, LIEUX_A_MIMIQUE, magieDuBlocDansLaScene, mimiqueTiree, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
 import { LAMES_DU_TAROT, lameDuTarot } from "./objetsDIllusion";
 import { cleDObjet } from "./objetDuMonde";
 import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
@@ -141,5 +141,21 @@ describe("V4-196 — le bloc « Magie du lieu » à la table", () => {
     expect(lesRoundsDuCombat(ancien.data, LIEU, { id: "k", round: 20 }).minutes).toBe(0);
     expect(lesRoundsDuCombat(ancien.data, LIEU, { id: "k", round: 21 }).data).toMatchObject({ minutes: 2, combat: { round: 21 } });
     expect(zWorldMagicBlockData.safeParse(ancien.data).success).toBe(true);
+  });
+  it("le moteur cache une mimique dans un lieu sombre, à graine fixe : une fois sur six, jamais dans une auberge", () => {
+    expect(LIEUX_A_MIMIQUE.test("la crypte des rois")).toBe(true);
+    expect(mimiqueTiree({ locationId: "auberge", lieuNom: "L'auberge du Pont", piece: "Grande salle" })).toEqual({ cle: expect.any(String), apparence: null });
+    const tirages = Array.from({ length: 600 }, (_, k) => mimiqueTiree({ locationId: `l${k}`, lieuNom: "Ruines de Vael", piece: null }));
+    const cachees = tirages.filter((t) => t.apparence !== null);
+    expect(cachees.length).toBeGreaterThan(70);
+    expect(cachees.length).toBeLessThan(130);
+    // La même pièce redonne le même tirage ; une autre pièce, sa propre clé.
+    expect(mimiqueTiree({ locationId: "l1", lieuNom: "Ruines de Vael", piece: null })).toEqual(tirages[1]);
+    expect(mimiqueTiree({ locationId: "l1", lieuNom: "Ruines de Vael", piece: "Caveau" }).cle).not.toBe(tirages[1]!.cle);
+    // Une pièce sombre suffit, dans un lieu ordinaire.
+    expect(Array.from({ length: 60 }, (_, k) => mimiqueTiree({ locationId: `t${k}`, lieuNom: "La Taverne", piece: "La cave" })).some((t) => t.apparence)).toBe(true);
+    const une = cachees[0]!;
+    const d = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "mimique_poser", apparence: une.apparence!, piece: null, id: une.cle }).data;
+    expect(d.illusions[0]!.engluage).toBe(13);
   });
 });

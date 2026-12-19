@@ -241,3 +241,21 @@ describe("V4-196 — la mimique du bloc « Magie du lieu », en solo", () => {
     expect(touche.faits[0]).toContain("évasion DD 13");
   });
 });
+
+describe("V4-196 — la mimique que le moteur cache seul, en solo", () => {
+  it("dans une crypte tirée, une mimique attend ; le tirage ne se refait pas, et la toucher l'englue", async () => {
+    const { mimiqueTiree } = await import("@/src/core/rules/magieDuLieu");
+    const id = Array.from({ length: 200 }, (_, k) => `crypte${k}`).find((x) => mimiqueTiree({ locationId: x, lieuNom: "La crypte", piece: null }).apparence)!;
+    const apparence = mimiqueTiree({ locationId: id, lieuNom: "La crypte", piece: null }).apparence!;
+    NOMS[id] = "La crypte";
+    scene = emptyScene(id);
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1 });
+    expect(vu.faits).toEqual([`On voit ici : ${apparence}.`]);
+    expect(vu.scene.mimiquesTirees).toHaveLength(1);
+    const touche = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: `je touche ${apparence.split(" ").slice(0, 2).join(" ")}`, jetDInvestigation: () => 1 });
+    expect(touche.mimique).toEqual({ apparence });
+    const apres = await mondeDuTour(supabase, { scene: touche.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1 });
+    expect(apres.scene.illusions).toBeUndefined();
+    delete NOMS[id];
+  });
+});
