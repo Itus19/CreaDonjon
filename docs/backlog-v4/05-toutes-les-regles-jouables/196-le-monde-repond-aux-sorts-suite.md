@@ -45,4 +45,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Cinquième tour** (Gab, « Compléter d'abord », 19 décembre). En solo, le moteur cache seul une mimique (`mimiqueTiree`, choix du moteur) : dans un lieu ou une pièce dont le nom dit un endroit sombre (ruine, crypte, caveau, tombeau, catacombe, donjon, souterrain, trésor, réserve, cave, grotte, repaire, mine, oubliette), une fois sur six, à graine fixe (la même pièce redonne le même tirage), déguisée en coffre, malle, porte, tonneau, armoire ou coffret ; le tirage se fait une fois par endroit (`mimiquesTirees`), hors combat.
 
-**Limites, reprises par V4-198.** PNJ qui posent des illusions (attend la PR 402 sur `npcSpells.ts`) ; le désavantage d'évasion ne vaut que pour le personnage en solo (un PNJ agrippé par une telle créature, rare, se dégage sans) ; une table sans scène ne bouge pas (la Téléportation reste un fait) ; l'arrivée sur un plan est la page elle-même, sans pièce tirée.
+**Sixième tour** (Gab, « Compléter d'abord », 19 décembre, la PR 402 fusionnée) : V4-198 fait ici, voir sa fiche.
+
+**Limites.** Un PNJ ne pose une illusion qu'en fuyant (sa tactique fixe) ; son illusion ne tombe pas avec sa concentration (le moteur ne la suit pas hors du combat) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.

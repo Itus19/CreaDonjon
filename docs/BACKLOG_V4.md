@@ -187,7 +187,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-195](backlog-v4/05-toutes-les-regles-jouables/195-les-briques-qui-manquent-aux-sorts-0-a-3.md) | ☐ | Opus | sans | Les briques qui manquent aux sorts de classe des niveaux 0 à 3 : sorts non écrits, bonus négatif en dé, lumière portée, restes partiels | V4-194 |
 | [V4-196](backlog-v4/05-toutes-les-regles-jouables/196-le-monde-repond-aux-sorts-suite.md) | ☑ | Opus | sans | Le monde répond aux sorts, suite : la table, l'onglet Sac, les plans | — |
 | [V4-197](backlog-v4/05-toutes-les-regles-jouables/197-les-sous-classes-du-manuel-jouables.md) | ☐ | Opus | sans | Les 36 sous-classes du Manuel jouables à 100 %, en solo comme à la table | — |
-| [V4-198](backlog-v4/05-toutes-les-regles-jouables/198-le-monde-repond-aux-sorts-les-restes.md) | ☐ | Opus | sans | Le monde répond aux sorts, les restes : PNJ illusionnistes | V4-196 |
+| [V4-198](backlog-v4/05-toutes-les-regles-jouables/198-le-monde-repond-aux-sorts-les-restes.md) | ☑ | Opus | sans | Le monde répond aux sorts, les restes : PNJ illusionnistes | V4-196 |
 | [V4-166](backlog-v4/05-toutes-les-regles-jouables/166-recaser-les-gestes-de-combat-dans-l-ecran-de-bataille.md) | ☐ | Opus | sans | Recaser chaque geste de combat déjà codé dans l'écran de bataille | V4-158 |
 | [V4-167](backlog-v4/05-toutes-les-regles-jouables/167-le-druide-complet.md) | ☑ | Opus | sans | Le druide complet, niveaux 1 à 20, Cercle de la Terre compris | V4-122, V4-133 |
 | [V4-168](backlog-v4/05-toutes-les-regles-jouables/168-la-concentration-d-un-pj-a-la-table.md) | ☑ | Opus | sans | La concentration d'un PJ touché à la table : une sauvegarde demandée | V4-162 |

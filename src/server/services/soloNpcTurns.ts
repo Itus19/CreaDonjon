@@ -235,7 +235,10 @@ import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecS
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
-import { lightingAt, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
+import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
+import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
@@ -474,6 +477,8 @@ async function jouerTourDesPnjSansSelles(
   const incantations = new Map<string, IncantationPnj>();
   /** V4-115 : l'incantation d'une créature dont une action légendaire lance un sort (sa mécanique se charge aussi). */
   const incantationsLegendaires = new Map<string, IncantationPnj>();
+  /** V4-198 : les PNJ qui savent une illusion (à volonté comprise), pour couvrir leur fuite. */
+  const illusionnistes = new Map<string, IncantationPnj>();
   /** V4-197 (Voleur de sorts) : les sorts qu'une ligne s'est fait voler, qu'elle ne peut plus lancer (remplis avec les effets des lignes). */
   const sortsPerdus = new Map<string, Set<string>>();
   const incantationDe = (l: CombatParticipantRow, depuis: Map<string, IncantationPnj> = incantations): IncantationPnj | undefined => {
@@ -658,6 +663,7 @@ async function jouerTourDesPnjSansSelles(
     }
     const incantation = incantationDuPnj(parsed.data.actions);
     if (incantation && incantation.sorts.some((s) => s.usages !== null)) incantations.set(b.entity_id, incantation);
+    if (incantation && incantation.sorts.some((s) => SORTS_DE_FUITE.has(s.key))) illusionnistes.set(b.entity_id, incantation);
     // V4-115 (F3) : une action légendaire qui lance un sort de l'incantation (« uses Spellcasting to cast Scorching Ray »).
     if (incantation && parsed.data.legendary_actions.some((a) => sortDeLegendaire(a.text, incantation))) incantationsLegendaires.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
@@ -1127,6 +1133,8 @@ async function jouerTourDesPnjSansSelles(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+  /** V4-198 : les illusions que les PNJ en fuite ont posées ce tour, écrites avec la scène. */
+  const illusionsDesPnj: Illusion[] = [];
   /** V4-180 : ce que les PNJ ont lâché (Injonction « Lâche ») et reprennent ; la scène l'écrit à la fin. */
   let solDesPnj = { ...scene };
 
@@ -4883,6 +4891,17 @@ async function jouerTourDesPnjSansSelles(
           : `reprend sa vraie forme et ses ailes (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`;
         motifDeFuite = `${motifDeFuite}, ${geste}`;
       }
+      // V4-198 : qui sait une illusion couvre sa fuite (son action, si la métamorphose ne l'a pas prise).
+      const illusionniste = pnj.entity_id ? illusionnistes.get(pnj.entity_id) : undefined;
+      if (illusionniste && pnj.entity_id && !(meta && envol && !meta.bonus) && scene.locationId) {
+        const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+        const couverture = illusionDeFuite({ incantation: illusionniste, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}` });
+        if (couverture) {
+          if (couverture.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(couverture.sort)]: (utilises[cleDUsage(couverture.sort)] ?? 0) + 1 });
+          illusionsDesPnj.push(couverture.illusion);
+          faits.push(couverture.fait);
+        }
+      }
       // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
       if (prepPj?.declencheur === "sortie") {
         faits.push(`${pnj.label} ${motifDeFuite} et tourne les talons.`);
@@ -6201,7 +6220,7 @@ async function jouerTourDesPnjSansSelles(
   // Tombée dans un combat suivant, elle ne hante plus personne.
   const tombees = new Set(lignes.filter((l) => l.entity_id !== null && dejaHantes.some((h) => h.entityId === l.entity_id) && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
   const hantisesChangent = nouvellesHantises.length > 0 || tombees.size > 0;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent) {
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -6226,6 +6245,7 @@ async function jouerTourDesPnjSansSelles(
         delete autres[pj.entity_id];
         state.hantises = gardees.length > 0 ? { ...autres, [pj.entity_id]: gardees } : Object.keys(autres).length > 0 ? autres : undefined;
       }
+      if (illusionsDesPnj.length > 0) state.illusions = illusionsDesPnj.reduce<Illusion[]>((toutes, i) => poserIllusion(toutes, i), apres.illusions ?? []);
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       await putSceneState(supabase, { campaignId: params.campaignId, state, updatedBy: params.callerId });
