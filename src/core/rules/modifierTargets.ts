@@ -19,6 +19,8 @@ export const LISTES_DE_SORTS = ["bard", "cleric", "druid", "paladin", "ranger", 
 export type ModifierTargetCategory =
   | "ac"
   | "speed"
+  /** V4-195 (Résistance, le sort mineur) : des dégâts d'un type réduits d'un dé. */
+  | "damage_reduction"
   | "hp_max"
   | "ability"
   | "save"
@@ -69,7 +71,9 @@ export type ModifierTargetCategory =
   /** V4-171 : les soins renforcés (Domaine de la Vie), des drapeaux lus par `castSpell` et l'activation. */
   | "heal"
   /** V4-172 : le dé d'Arts martiaux (faces), posé sans armure ni bouclier. */
-  | "martial_arts";
+  | "martial_arts"
+  /** V4-195 (Crosse des druides) : le gourdin ou le bâton tenu frappe par la caractéristique d'incantation, avec ce dé. */
+  | "spell_weapon";
 
 export interface ModifierTargetOption {
   target: string;
@@ -126,10 +130,16 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attacks_per_action", category: "attacks" },
   // V4-137 : Lame assoiffée, Lame dévorante — avec l'arme de pacte seulement.
   { target: "attacks_per_action.pact", category: "attacks" },
+  // V4-195 (Lenteur) : une seule attaque par action Attaque.
+  { target: "attacks_per_action.one", category: "attacks" },
+  // V4-195 (Lenteur) : la chance, en pourcentage, qu'un sort à composante somatique échoue.
+  { target: "spell_failure.somatic", category: "spell_dc" },
+  { target: "extra_action.limited", category: "attacks" },
   ...BONUS_ACTION_OPTIONS.map((a): ModifierTargetOption => ({ target: `action_as_bonus.${a}`, category: "bonus_action" })),
   ...(["resist", "vulnerable", "immune"] as const).flatMap((d) =>
     SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `${d}.${t}`, category: "defense", damageType: t }))
   ),
+  ...SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `damage_reduction.${t}`, category: "damage_reduction", damageType: t })),
   { target: "light.bright", category: "light" },
   { target: "light.dim", category: "light" },
   // `immune.spell.<clé>` vise un sort précis : il se saisit en données, pas dans cette liste fermée.
@@ -177,17 +187,24 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "heal.slot_bonus", category: "heal" },
   { target: "heal.self_on_others", category: "heal" },
   { target: "heal.max_dice", category: "heal" },
+  { target: "heal.received_max", category: "heal" },
   // V4-172 : le dé d'Arts martiaux et Frappes renforcées (des dégâts de force à mains nues).
   { target: "martial_arts.die", category: "martial_arts" },
+  // V4-195 (Crosse des druides) : le dé de dégâts du gourdin ou du bâton (faces, puis nombre de dés).
+  { target: "spell_weapon.die", category: "spell_weapon" },
+  { target: "spell_weapon.count", category: "spell_weapon" },
   { target: "empowered_strikes", category: "defense_trait" },
   { target: "jump.double", category: "jump" },
   { target: "speed_halved", category: "defense_trait" },
+  // V4-195 (Hâte) : la Vitesse doublée.
+  { target: "speed_doubled", category: "defense_trait" },
 ];
 
 /** Effets valides pour une categorie de cible — ex. la maitrise/l'expertise n'ont de sens que sur une sauvegarde ou une competence, jamais sur la CA. */
 export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly ModifierOp[]> = {
   ac: ["add", "set", "min"],
   speed: ["add", "set"],
+  damage_reduction: ["add"],
   hp_max: ["add", "set"],
   ability: ["add", "set"],
   save: ["add", "proficiency", "advantage", "disadvantage"],
@@ -221,6 +238,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   world: ["set", "max"],
   heal: ["set"],
   martial_arts: ["set", "max"],
+  spell_weapon: ["set", "max"],
 };
 
 /** `add`/`set`/`min`/`max` portent un montant ; les quatre autres (avantage, desavantage, maitrise, expertise) sont des drapeaux, jamais de valeur associee (meme distinction que `Modifier.value` dans sheet.ts, optionnel). */

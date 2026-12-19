@@ -155,6 +155,20 @@ describe("V4-68 — la lutte du personnage solo", () => {
     expect((await jouer("je me relève"))!.fait).toContain("ne peut pas se relever");
   });
 
+  it("V4-195 : sous Fou rire, il ne peut pas se relever par ses propres moyens", async () => {
+    lignes = [ligne("pj", "Ysolde", true, ["prone", "incapacitated"]), ligne("garde", "le garde", false)];
+    const { effectToRow, instantiateDurableEffect } = await import("@/src/core/rules/durableEffects");
+    const rire = instantiateDurableEffect(
+      { id: "hideous-laughter", label: { fr: "Fou rire" }, conditions: ["prone", "incapacitated"], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: true, ends_on: [], token: null, restrictions: ["no_stand_up"] },
+      { bearer: "pj", source: "mage", activationId: "hideous-laughter", round: 1, currentTurn: null },
+    );
+    const row = effectToRow(rire, "hideous-laughter");
+    effetsEnBase = [{ id: "fx1", entity_id: "pj", combat_participant_id: null, ...row }];
+    const r = await jouer("je me relève");
+    expect(r!.fait).toBe("Ysolde ne peut pas se relever par ses propres moyens (Fou rire).");
+    expect(patches).toHaveLength(0);
+  });
+
   it("« je me dégage » : Athlétisme (le meilleur) contre le DD de l'agrippeur, l'effet retiré", async () => {
     lignes = [ligne("pj", "Ysolde", true, ["grappled"]), ligne("garde", "le garde", false)];
     const { effectToRow } = await import("@/src/core/rules/durableEffects");

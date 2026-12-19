@@ -36,10 +36,12 @@ import { evaluate } from "../formula/evaluate";
  *   paie le coût et donne au récit ce que le sort permet, sans rien trancher : la règle est jouée ;
  * - `world` (V4-116, G1 G2 G3) : le monde répond — un objet s'ouvre, se verrouille, se répare (Déblocage,
  *   Verrou magique, Réparation), une illusion se pose (Image silencieuse), le groupe part au loin (Téléportation) ;
+ * - `weapon_attack` (V4-195) : le sort est une attaque d'arme, par la caractéristique d'incantation (Coup au but) ;
+ *   le solo la joue par le chemin de l'attaque d'arme (`coupAuBut.ts`) ;
  * - `narrative` : rien que le moteur sache jouer — l'emplacement se dépense,
  *   l'effet est laissé au récit, et l'écran le dit.
  */
-export type SpellGenre = "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "world" | "narrative";
+export type SpellGenre = "weapon_attack" | "attack" | "save" | "heal" | "damage" | "temp_hp" | "detect" | "described" | "teleport" | "buff" | "threshold" | "raise" | "end_effect" | "world" | "narrative";
 
 export function spellGenre(effects: EffectsBlockData | undefined): SpellGenre {
   return spellSummary(effects).genre;
@@ -150,6 +152,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
   switch (first.action) {
     case "attack": {
       const hit = amountOf(first.on_hit);
+      // V4-195 (Coup au but) : une attaque faite avec l'arme du lanceur, pas un jet d'attaque de sort.
+      if (first.source === "weapon") return { ...empty, ...common, genre: "weapon_attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach };
       return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach, push: pushOf(first.on_hit) };
     }
     case "reveal":

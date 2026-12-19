@@ -48,7 +48,8 @@ export function defensesSousLEau(
   if (!defenses && !sousLEau) return undefined;
   const base = defenses ?? { resist: [], vulnerable: [], immune: [] };
   const resist = sousLEau && !base.resist.includes(RESISTANCE_SOUS_L_EAU) ? [...base.resist, RESISTANCE_SOUS_L_EAU] : [...base.resist];
-  return { resist, vulnerable: [...base.vulnerable], immune: [...base.immune] };
+  // V4-195 : le reste des défenses (la réduction d'un dé de Résistance) passe tel quel.
+  return { ...base, resist, vulnerable: [...base.vulnerable], immune: [...base.immune] };
 }
 
 /**

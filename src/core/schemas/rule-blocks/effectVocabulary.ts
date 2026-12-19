@@ -172,6 +172,8 @@ export const ACTION_RESTRICTIONS = [
    * quitte pas le porteur : ni lâché, ni donné, ni vendu, ni ôté. Délivrance des malédictions (C20) lève l'effet.
    */
   "keep_item",
+  /** V4-195 : ne peut se relever d'elle-même (Fou rire) ; lu par le geste « se relever ». */
+  "no_stand_up",
 ] as const;
 export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
 
@@ -218,9 +220,11 @@ export const zSourceLinkBrick = z
     no_harm: z.boolean().optional(),
     disadvantage_in_sight: z.array(z.enum(["attack", "check"])).optional(),
     others_attack_disadvantage: z.boolean().optional(),
+    /** V4-195 (Malédiction) : désavantage aux attaques contre la source seule. */
+    source_attack_disadvantage: z.boolean().optional(),
     source_social_advantage: z.boolean().optional(),
   })
-  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_social_advantage, {
+  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage, {
     message: "Un lien à la source sans aucun effet.",
   });
 export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
@@ -549,7 +553,15 @@ export const zDurableEffect = z.object({
   /** V3.1-195 : à la fin de chacun de ses tours, le porteur refait ce JS ; une réussite retire l'effet. Le DD se calcule à la pose. */
   /** V4-114 : `on: damage_taken`, refait quand le porteur subit des dégâts (Domination) ; absent : à la fin de chacun de ses tours. */
   /** V4-192 : `on: turn_start`, au début de chacun de ses tours, après l'effet de chaque tour (Châtiment de fournaise). */
-  repeat_save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, on: z.enum(["damage_taken", "turn_start"]).optional() }).optional(),
+  /** V4-195 (Fou rire) : `also_on_damage`, refait aussi quand le porteur subit des dégâts (en plus du moment `on`), avec l'Avantage si dit. */
+  repeat_save: z
+    .object({
+      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
+      dc: zFormulaNode,
+      on: z.enum(["damage_taken", "turn_start"]).optional(),
+      also_on_damage: z.object({ advantage: z.literal(true).optional() }).optional(),
+    })
+    .optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
@@ -617,6 +629,37 @@ export const zDurableEffect = z.object({
       long_rest_loss: z.number().int().min(0).max(6),
     })
     .refine((l) => l.fatal === undefined || l.fatal <= l.max, { message: "Le niveau qui tue ne dépasse pas le niveau maximal." })
+    .optional(),
+  /**
+   * V4-195 (Image miroir) : des doubles illusoires. Chaque attaque qui touche le porteur lance un d6 par double
+   * restant ; un 3 ou plus, et c'est un double qui est touché, et détruit. Le dernier détruit, l'effet tombe.
+   * Un assaillant Aveuglé, ou doté de vision aveugle ou de vision véritable, n'est pas trompé (`imageMiroir.ts`).
+   */
+  duplicates: z.number().int().min(1).max(5).optional(),
+  /**
+   * V4-195 (Clignotement) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il passe sur le Plan
+   * Éthéré jusqu'au début de son tour suivant : les créatures de l'autre plan ne le perçoivent ni ne l'affectent
+   * (`clignotement.ts`).
+   */
+  blink: z.literal(true).optional(),
+  /**
+   * V4-195 (Sanctuaire) : qui vise le porteur d'une attaque ou d'un sort nuisible fait d'abord ce JS (DD figé à la
+   * pose) ; raté, il doit choisir une autre cible ou renoncer.
+   */
+  ward: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode }).optional(),
+  /**
+   * V4-195 (Hâte) : à la fin de l'effet, quelle qu'en soit la raison, le porteur subit ces états et ces interdits
+   * jusqu'à la fin de son prochain tour (la vague de léthargie : Neutralisé, Vitesse 0).
+   */
+  /** V4-195 (Lien de protection) : chaque fois que le porteur subit des dégâts, la source (le lanceur) en subit autant. */
+  damage_link: z.object({ to: z.literal("source") }).optional(),
+  /**
+   * V4-195 (Malédiction) — à partir de cet emplacement, l'effet ne demande plus de Concentration (« au niveau 4,
+   * plus besoin de Concentration ») ; le lanceur ne se concentre pas, l'effet ne tombe pas avec une concentration rompue.
+   */
+  no_concentration_from_slot: z.number().int().min(1).max(9).optional(),
+  after_end: z
+    .object({ label: zLocalized, conditions: z.array(z.string().min(1)).max(4), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional() })
     .optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;

@@ -486,6 +486,10 @@ export function situationDAttaque(p: {
       desavantages++;
       raisons.push("il est empoigné par une autre créature");
     }
+    if (lien.source_attack_disadvantage && cEstLaSource) {
+      desavantages++;
+      raisons.push("une malédiction de sa cible le gêne");
+    }
   }
   const avantage: Avantage = avantages > 0 && desavantages > 0 ? "normal" : avantages > 0 ? "advantage" : desavantages > 0 ? "disadvantage" : "normal";
   const jamais = p.cible.critiqueContre.jamais;

@@ -203,3 +203,21 @@ describe("V4-132 (SRD 5.1) — les pieds blessés par des chausse-trappes", () =
     expect(applyEffects(stateWith({ bram: plein }), [{ action: "heal", who: "bram", amount: 3 }]).state.actors.bram!.conditions).toEqual(["pieds-blesses"]);
   });
 });
+
+describe("V4-195 — Lien de protection : les dégâts de la cible, reportés sur le lanceur", () => {
+  const liee = (): TurnActor => ({ ...actor(20, 20), defenses: { resist: ["fire"], vulnerable: [], immune: [] }, lienDeDegats: { vers: "clerc", label: "Lien de protection" } });
+
+  it("le lanceur subit ce que la cible subit, après la Résistance de la cible, sans ses propres défenses", () => {
+    const state = stateWith({ garde: liee(), clerc: { ...actor(15, 15), defenses: { resist: [], vulnerable: [], immune: ["fire"] } } });
+    const r = applyEffects(state, [{ action: "deal_damage", who: "garde", amount: 10, damage_type: "fire" }]);
+    expect(r.state.actors.garde!.hp.current).toBe(15);
+    expect(r.state.actors.clerc!.hp.current).toBe(10);
+    expect(r.changes).toContainEqual(expect.objectContaining({ kind: "hp", who: "clerc", note: "Dégâts : 5 (Lien de protection)" }));
+  });
+
+  it("le lanceur absent du tour : la cible seule", () => {
+    const r = applyEffects(stateWith({ garde: liee() }), [{ action: "deal_damage", who: "garde", amount: 4 }]);
+    expect(r.state.actors.garde!.hp.current).toBe(16);
+    expect(r.changes.filter((c) => c.kind === "hp")).toHaveLength(1);
+  });
+});

@@ -23,16 +23,26 @@ export interface CoutDuGeste {
    * 1,5 m de la cible initiale (`distanceM` de l'une à l'autre ; `null` sans plan), une fois par tour.
    */
   horde?: { aLOption: boolean; cible: string; distanceM: number | null };
+  /**
+   * V4-195 (Hâte) : le porteur a l'action en plus limitée, pas encore prise ce tour (l'appelant le lit dans
+   * `turn_usage.once`), et ce geste y entre (une attaque, Foncer, Se désengager, Se cacher, Utiliser) ; l'action
+   * épuisée, elle le paie, une seule attaque pour une attaque. `actionLimitee` du résultat : l'appelant la date.
+   */
+  actionLimitee?: boolean;
 }
 
 /** Dépenser un geste : la dépense de la table, et un geste de plus compté dans le tour. */
-export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean; hordeBreaker?: true } {
+export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerAction: number): { budget: TurnBudget; over: boolean; hordeBreaker?: true; actionLimitee?: true } {
   const h = cout.horde;
   if (h && cout.kind === "attack" && cout.light === undefined && actionEpuisee(budget) && briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: h.distanceM })) {
     return { budget: { ...depenserBriseurDeHordes(budget, h.cible), gestures: (budget.gestures ?? 0) + 1 }, over: false, hordeBreaker: true };
   }
   const kind = cout.enBonusSi && cout.kind === "action" && actionEpuisee(budget) && budget.bonus > 0 ? "bonus" : cout.kind;
   const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
+  if (r.over && cout.actionLimitee && cout.light === undefined && (kind === "attack" || kind === "action")) {
+    const cibleH = h && cout.kind === "attack" ? { derniereCible: h.cible } : {};
+    return { budget: { ...budget, ...cibleH, attacks: 0, gestures: (budget.gestures ?? 0) + 1 }, over: false, actionLimitee: true };
+  }
   // La cible de la dernière attaque d’arme : la cible initiale d’un Briseur de hordes qui suivrait.
   const cible = h && cout.kind === "attack" ? { derniereCible: h.cible } : {};
   return { budget: { ...r.budget, ...cible, gestures: (budget.gestures ?? 0) + 1 }, over: r.over };
@@ -76,9 +86,10 @@ export function bonusUtile(budget: TurnBudget, options: OptionsBonus): boolean {
  * le tour : se déplacer après avoir tout dépensé se dit dans la même phrase
  * que la dernière attaque, ou avant.
  */
-export function tourDuPjFini(budget: TurnBudget, p: { finDemandee: boolean; bonus: OptionsBonus; adversairesDebout: number; pjATerre?: boolean }): boolean {
+export function tourDuPjFini(budget: TurnBudget, p: { finDemandee: boolean; bonus: OptionsBonus; adversairesDebout: number; pjATerre?: boolean; /** V4-195 (Hâte) : le porteur a l'action en plus limitée, pas encore prise ce tour. */ actionLimitee?: boolean }): boolean {
   // À terre, le tour du personnage est son jet contre la mort, rien d'autre (règles 2024).
   if (p.finDemandee || p.adversairesDebout <= 0 || p.pjATerre === true) return true;
+  if (p.actionLimitee && actionEpuisee(budget)) return false;
   return actionEpuisee(budget) && !bonusUtile(budget, p.bonus);
 }
 

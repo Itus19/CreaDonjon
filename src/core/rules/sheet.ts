@@ -33,7 +33,7 @@ import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/p
 import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
-import { additiveTerms, containsDice } from "../formula/inspect";
+import { containsDice } from "../formula/inspect";
 
 // --- Vocabulaire de base -------------------------------------------------
 
@@ -103,6 +103,8 @@ export interface BonusDie {
   source: string;
   /** V4-107 : des dégâts d'un autre type que ceux du jet, lancés et appliqués à part (`separerDesTypes`). */
   damageType?: string;
+  /** V4-195 : un dé qu'on retire du jet (Imprécation : « 0 - 1d4 »), lancé comme les autres. */
+  soustrait?: true;
 }
 
 export interface Source {
@@ -484,10 +486,16 @@ export interface DerivedSheet {
   attacksPerAction: number;
   /** V4-137 (Lame assoiffée, Lame dévorante ; cible `attacks_per_action.pact`) : les attaques de l'action Attaque avec l'arme de pacte seulement ; 0 sans. */
   pactAttacksPerAction: number;
+  /** V4-195 (Lenteur ; cible `spell_failure.somatic`) : la chance, en pourcentage, qu'un sort à composante somatique échoue ; absent : aucune. */
+  spellFailureSomatic?: number;
+  /** V4-195 (Hâte ; cible `extra_action.limited`) : une action en plus à chaque tour, limitée (une attaque, Foncer, Se désengager, Se cacher, Utiliser). */
+  actionEnPlusLimitee?: true;
   /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Ruse). */
   bonusActionOptions: BonusActionOption[];
   /** V3.1-168 (ADR 0077) : types de dégâts résistés, doublés, ignorés — appliqués d'office par le moteur à tout dégât typé. */
   damageDefenses: DamageDefenses;
+  /** V4-195 : les dégâts réduits d'un dé (Résistance), par type. */
+  damageReduction: ReductionDeDegats[];
   /** V3.1-180 (ADR 0078) : la lumière que le personnage émet (`light.bright`, `light.dim`, en mètres) ; `null` s'il n'en émet pas. */
   light: { bright: number; dim: number } | null;
   /** V3.1-180 (M15) : les étiquettes qui ne peuvent pas le viser (`untargetable.divination`). */
@@ -544,6 +552,11 @@ export interface DerivedSheet {
   healing: SoinsDeLaFiche;
   /** V4-172 (Arts martiaux, cible `martial_arts.die`) : les faces du dé d'Arts martiaux, sans armure ni bouclier ; absent : pas d'Arts martiaux. */
   martialArtsDie?: number;
+  /**
+   * V4-195 (Crosse des druides, cibles `spell_weapon.die` et `spell_weapon.count`) : le gourdin ou le bâton tenu
+   * frappe avec ce dé, par la caractéristique d'incantation. Absent : pas de sort sur l'arme.
+   */
+  armeDeSort?: { count: number; faces: number; label: string };
   /** V4-172 (Frappes renforcées, cible `empowered_strikes`) : la frappe à mains nues peut infliger des dégâts de force. */
   empoweredStrikes?: boolean;
 }
@@ -552,6 +565,16 @@ export interface DamageDefenses {
   resist: string[];
   vulnerable: string[];
   immune: string[];
+  /** V4-195 : des dégâts d'un type réduits d'un montant déjà lancé (Résistance) ; posé par le serveur avant un coup, jamais par la fiche. */
+  reduction?: { type: string; amount: number; label: string }[];
+}
+
+/** V4-195 (Résistance, le sort mineur ; cible `damage_reduction.<type>`) : des dégâts d'un type réduits d'un dé, lancé par le serveur à chaque coup. */
+export interface ReductionDeDegats {
+  type: string;
+  count: number;
+  faces: number;
+  label: string;
 }
 
 /** V3.1-164 : les actions standard qu'une règle peut rendre disponibles en action bonus. */
@@ -808,6 +831,13 @@ export function materialiserModificateurs(mods: readonly Modifier[], refs: Reado
   return mods.map((m) => materializeModifier(m, { ...refs }, ignores));
 }
 
+/** V4-195 — les termes d'une somme, avec leur signe : « 0 - 1d4 » donne 0 (+) et 1d4 (−). */
+function termesSignes(n: FormulaNode, signe: 1 | -1 = 1): { term: FormulaNode; signe: 1 | -1 }[] {
+  if (n.op === "add") return [...termesSignes(n.args[0], signe), ...termesSignes(n.args[1], signe)];
+  if (n.op === "sub") return [...termesSignes(n.args[0], signe), ...termesSignes(n.args[1], signe === 1 ? -1 : 1)];
+  return [{ term: n, signe }];
+}
+
 function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modifier {
   if (!m.formula) return m;
   const { formula, ...rest } = m;
@@ -815,17 +845,17 @@ function materializeModifier(m: Modifier, refs: Refs, warnings: Warning[]): Modi
   let hasNumber = false;
   const dice: BonusDie[] = [];
   try {
-    for (const term of additiveTerms(formula)) {
+    for (const { term, signe } of termesSignes(formula)) {
       if (!containsDice(term)) {
-        value += evaluate(term, refs, SANS_DE, "average").value;
+        value += signe * evaluate(term, refs, SANS_DE, "average").value;
         hasNumber = true;
         continue;
       }
-      if (term.op !== "dice") throw new Error("un dé de bonus s'écrit seul, ou ajouté à un nombre (« 1d4 + 1 »)");
+      if (term.op !== "dice") throw new Error("un dé de bonus s'écrit seul, ajouté à un nombre (« 1d4 + 1 ») ou retiré (« 0 - 1d4 »)");
       const count = evalSide(term.count, refs);
       const faces = evalSide(term.faces, refs);
       if (faces < 1 || count < 0) throw new Error(`dé invalide (${count}d${faces})`);
-      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}) });
+      if (count > 0) dice.push({ count, faces, label: m.label, source: m.source, ...(m.damageType ? { damageType: m.damageType } : {}), ...(signe < 0 ? { soustrait: true as const } : {}) });
     }
   } catch (err) {
     warnings.push({ kind: "modifier_formula", source: m.source, message: `${m.label} : ${err instanceof Error ? err.message : String(err)}` });
@@ -1224,11 +1254,14 @@ export function characterSheet(
 
   const hitPoints = computeHitPoints(build, ruleset, abilities.con.mod, allModifiers);
   const vitesse = resolveTargetStack("speed", allModifiers, 30, "Vitesse de base");
+  // V4-195 (Hâte) : la Vitesse doublée (cible `speed_doubled`), avant une éventuelle moitié.
+  const vitesseDoublee = allModifiers.find((m) => m.target === "speed_doubled" && (m.value ?? 0) > 0);
+  const vitesseAvantMoitie = vitesseDoublee ? { value: vitesse.value * 2, sources: [...vitesse.sources, { label: vitesseDoublee.label, value: vitesse.value }] } : vitesse;
   // V4-172 (Frappe étourdissante réussie) : la Vitesse réduite de moitié (cible `speed_halved`).
   const vitesseMoitie = allModifiers.find((m) => m.target === "speed_halved" && (m.value ?? 0) > 0);
   const speed = vitesseMoitie
-    ? { value: Math.floor(vitesse.value / 2), sources: [...vitesse.sources, { label: vitesseMoitie.label, value: Math.floor(vitesse.value / 2) - vitesse.value }] }
-    : vitesse;
+    ? { value: Math.floor(vitesseAvantMoitie.value / 2), sources: [...vitesseAvantMoitie.sources, { label: vitesseMoitie.label, value: Math.floor(vitesseAvantMoitie.value / 2) - vitesseAvantMoitie.value }] }
+    : vitesseAvantMoitie;
 
   // Temps 3 : les vitesses spéciales, qui peuvent lire la vitesse au sol (« vitesse de vol égale à votre vitesse »).
   allModifiers.push(...materialize(bruts.filter(pourVitessesSpeciales), { ...abilityRefs, speed: speed.value }));
@@ -1262,15 +1295,23 @@ export function characterSheet(
   const defensesDe = (prefixe: string) => [...new Set(allModifiers.filter((m) => m.target.startsWith(prefixe) && (m.value ?? 1) > 0).map((m) => m.target.slice(prefixe.length)))].sort();
   // `immune.spell.<clé>` est une immunité à un SORT (M15, plus bas), pas à un type de dégâts.
   const damageDefenses = { resist: defensesDe("resist."), vulnerable: defensesDe("vulnerable."), immune: defensesDe("immune.").filter((t) => !t.startsWith("spell.")) };
+  const damageReduction: ReductionDeDegats[] = allModifiers
+    .filter((m) => m.target.startsWith("damage_reduction.") && m.op === "add" && m.dice)
+    .flatMap((m) => m.dice!.filter((d) => !d.soustrait).map((d) => ({ type: m.target.slice("damage_reduction.".length), count: d.count, faces: d.faces, label: m.label })));
   // V3.1-180 (ADR 0078) : la lumière émise ; les cibles et sorts qui ne peuvent pas le viser.
   const rayon = (cible: string) => (allModifiers.some((m) => m.target === cible) ? resolveTargetStack(cible, allModifiers, 0, null).value : 0);
   const light = rayon("light.bright") > 0 || rayon("light.dim") > 0 ? { bright: rayon("light.bright"), dim: rayon("light.dim") } : null;
   const untargetable = defensesDe("untargetable.");
   const immuneSpells = defensesDe("immune.spell.");
   // V3.1-164 (ADR 0076) : le plus grand nombre d'attaques l'emporte (Attaque supplémentaire, puis au niveau 11).
-  const attacksPerAction = Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  // V4-195 (Lenteur) : une seule attaque par action Attaque, quoi que donnent les aptitudes (`attacks_per_action.one`).
+  const uneSeuleAttaque = allModifiers.some((m) => m.target === "attacks_per_action.one" && (m.value ?? 0) > 0);
+  const attacksPerAction = uneSeuleAttaque ? 1 : Math.max(1, ...allModifiers.filter((m) => m.target === "attacks_per_action" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   // V4-137 : avec l'arme de pacte seulement (Lame assoiffée : 2, Lame dévorante : 3).
-  const pactAttacksPerAction = Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  const pactAttacksPerAction = uneSeuleAttaque ? 0 : Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
+  // V4-195 (Lenteur) : la plus haute chance d'échec posée l'emporte, bornée à 100 %.
+  const actionEnPlusLimitee = allModifiers.some((m) => m.target === "extra_action.limited" && (m.value ?? 0) > 0);
+  const echecGestuel = Math.min(100, Math.max(0, ...allModifiers.filter((m) => m.target === "spell_failure.somatic" && m.value !== undefined).map((m) => m.value!)));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
   // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
@@ -1297,7 +1338,7 @@ export function characterSheet(
   const worldCapabilities = capacitesDesModificateurs(allModifiers);
   // V4-171 : la plus haute valeur posée l'emporte (deux règles qui donnent la même chose ne s'additionnent pas).
   const plusHaut = (cible: string) => Math.max(0, ...allModifiers.filter((m) => m.target === cible && m.value !== undefined).map((m) => m.value!));
-  const healing: SoinsDeLaFiche = { slotBonus: plusHaut("heal.slot_bonus"), selfOnOthers: plusHaut("heal.self_on_others"), maxDice: drapeau("heal.max_dice") };
+  const healing: SoinsDeLaFiche = { slotBonus: plusHaut("heal.slot_bonus"), selfOnOthers: plusHaut("heal.self_on_others"), maxDice: drapeau("heal.max_dice"), ...(drapeau("heal.received_max") ? { receivedMax: true } : {}) };
   const sautDex = drapeau("jump.dex");
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   // V4-172 (Porté par le vent avec un point de Credo) : la distance de saut doublée pour ce tour (cible `jump.double`).
@@ -1307,6 +1348,11 @@ export function characterSheet(
   const desArtsMartiaux = allModifiers.filter((m) => m.target === "martial_arts.die" && m.value !== undefined && m.value > 0 && (m.op === "set" || m.op === "max")).map((m) => m.value!);
   const martialArtsDie = desArtsMartiaux.length > 0 ? Math.max(...desArtsMartiaux) : undefined;
   const empoweredStrikes = drapeau("empowered_strikes");
+  // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
+  const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
+  const armeDeSort = facesDeSort.length > 0
+    ? { faces: Math.max(...facesDeSort.map((m) => m.value!)), count: Math.max(1, ...allModifiers.filter((m) => m.target === "spell_weapon.count" && (m.value ?? 0) > 0).map((m) => m.value!)), label: facesDeSort[0]!.label }
+    : undefined;
   const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
@@ -1384,9 +1430,10 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
+    ...(armeDeSort ? { armeDeSort } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
   };

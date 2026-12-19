@@ -1400,10 +1400,23 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
  * du bloc `effects` (cree s'il manque), `scaling` la montee en puissance.
  * Propre au SRD 2024. Un sort saisi mais jamais rencontre arrete l'import.
  */
-const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; payload?: unknown; scaling?: Record<string, string> }> = JSON.parse(
+const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; payload?: unknown; scaling?: Record<string, string>; scaling_axis?: "slot_level" | "character_level" }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/spell-effects-2024.json"), "utf-8")
 );
 const mergedSpellEffects = new Set<string>();
+
+/**
+ * La montée en puissance saisie (`scaling`) remplace celle du SRD : par l'emplacement, ou, V4-194, par le niveau
+ * du personnage pour un sort mineur (`scaling_axis`, Éruption ensorcelée). Une charge entière (`payload`) la reçoit aussi.
+ */
+function poserLaMonteeSaisie(authored: { scaling?: Record<string, string>; scaling_axis?: "slot_level" | "character_level" }, blocks: EntryBlock[]): void {
+  if (!authored.scaling) return;
+  const scalingData = { axis: authored.scaling_axis ?? ("slot_level" as const), base: Number(Object.keys(authored.scaling)[0] ?? 1), rule: null, table: authored.scaling };
+  validateBlockData("scaling", scalingData);
+  const others = blocks.filter((b) => b.block_type !== "scaling");
+  blocks.length = 0;
+  blocks.push(...others, { block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
+}
 
 function mergeSpellEffects(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
   if (category !== "Spells" || baseSystem !== "dnd_srd_52" || entryIndex.startsWith("_")) return;
@@ -1415,6 +1428,7 @@ function mergeSpellEffects(category: string, entryIndex: string, baseSystem: str
     const others = blocks.filter((b) => b.block_type !== "effects");
     blocks.length = 0;
     blocks.push(...others, { block_type: "effects", display: { label: "Effets", layout: "formula_list" }, data, display_order: 300 });
+    poserLaMonteeSaisie(authored, blocks);
     mergedSpellEffects.add(entryIndex);
     return;
   }
@@ -1431,13 +1445,7 @@ function mergeSpellEffects(category: string, entryIndex: string, baseSystem: str
   const effects = (block.data as { effects: Record<string, unknown>[] }).effects;
   effects[0] = effect;
   zEffectsV1.parse(block.data);
-  if (authored.scaling) {
-    const scalingData = { axis: "slot_level" as const, base: Number(Object.keys(authored.scaling)[0] ?? 1), rule: null, table: authored.scaling };
-    validateBlockData("scaling", scalingData);
-    const others = blocks.filter((b) => b.block_type !== "scaling");
-    blocks.length = 0;
-    blocks.push(...others, { block_type: "scaling", display: { label: "Montée en puissance", layout: "progression_table" }, data: scalingData, display_order: 400 });
-  }
+  poserLaMonteeSaisie(authored, blocks);
   mergedSpellEffects.add(entryIndex);
 }
 

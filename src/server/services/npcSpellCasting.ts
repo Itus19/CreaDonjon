@@ -5,7 +5,7 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { formatFormulaNode } from "@/src/core/formula";
 import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
-import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
+import { chargeDuSort, eclatsDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import { runEffectList } from "@/src/core/rules/effectList";
 import type { EffectNode, ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
@@ -87,7 +87,7 @@ export function lancerUnSoin(m: MecaniqueSort, niveau: number, modIncantation: n
     durableEffects: charge.durable_effects,
     actorId: "pnj:lanceur",
     targetIds: ["pnj:cible"],
-    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau, [SPELL_MOD_REF]: modIncantation } }, "pnj:cible": { conditions: [], features: [], numbers: {} } } },
+    ctx: { actors: { "pnj:lanceur": { conditions: [], features: [], numbers: { "slot.level": niveau, [SPELL_MOD_REF]: modIncantation, spell_ability_mod: modIncantation } }, "pnj:cible": { conditions: [], features: [], numbers: {} } } },
     originId: `npc-spell:${m.key}`,
     currentTurn: null,
     round: null,
@@ -136,7 +136,7 @@ export function lancerUnSoinTotal(m: MecaniqueSort, niveau: number, cible: { id:
 export function lancerUnSortPaye(p: { m: MecaniqueSort; niveau: number; modIncantation: number; incantation: IncantationPnj; pjId: string }): ResolvedEffect[] {
   if (!p.m.effets) return [];
   const charge = chargeDuSort({ effects: p.m.effets, scaling: p.m.scaling, level: p.niveau });
-  const numbers: Record<string, number> = { "slot.level": p.niveau, [SPELL_MOD_REF]: p.modIncantation };
+  const numbers: Record<string, number> = { "slot.level": p.niveau, [SPELL_MOD_REF]: p.modIncantation, spell_ability_mod: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const joue = runEffectList({
@@ -262,12 +262,17 @@ export interface SortLance {
    * V4-151 — un mot de pouvoir : les dégâts résolus de chaque cible (`lethal` : morte sur le coup, sans type), et
    * les effets qui durent qu'il pose (Étourdi avec sa sauvegarde répétée, Vitesse 0), porteur = l'identifiant de la cible.
    */
-  motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[] };
+  motDePouvoir?: { degats: Extract<ResolvedEffect, { action: "deal_damage" }>[]; tenus: ActiveDurableEffect[]; /** V4-195 : les cibles stabilisées (Stabilisation lancée par le MJ). */ stables?: Extract<ResolvedEffect, { action: "stabilize" }>[] };
   /**
    * V4-114 (C18) — les effets qui portent une conduite imposée (l'ordre d'Injonction, la table de Confusion), posés
    * sur ceux qui ont raté, porteur = l'identifiant de la cible ; le tour des PNJ les range sur leur ligne.
    */
   conduites?: ActiveDurableEffect[];
+  /**
+   * V4-195 (Couteau de glace) — touché ou raté, le sort explose : la sauvegarde de la cible et des autres `cibles`
+   * (ses voisines, que l'appelant lit sur le plan), et leurs dégâts, d'un autre type que ceux de l'attaque.
+   */
+  eclats?: { degats: Map<string, number>; type: string | null; /** À la table : les dégâts qu'une cible `demandee` subirait en ratant, figés pour sa demande. */ figes: Record<string, number>; caracteristique: Ability };
 }
 
 export interface CibleDeSort {
@@ -316,7 +321,10 @@ export function resoudreSortDePnj(p: {
   const degats = new Map<string, number>();
   const premiere = p.cibles[0]!;
   // V4-120 : la charge de la fiche, montée au niveau du lancer, jouée par l'exécuteur unique. Un sort d'attaque ne vise que la première.
-  const charge = m.effets ? chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau, damageType: p.variante ?? null }) : null;
+  const chargeEntiere = m.effets ? chargeDuSort({ effects: m.effets, scaling: m.scaling, level: niveau, damageType: p.variante ?? null }) : null;
+  // V4-195 (Couteau de glace) : l'explosion d'un sort d'attaque se joue à part, sur la cible et ses voisines (`cibles`).
+  const eclats = m.genre === "attack" && chargeEntiere ? eclatsDuSort(chargeEntiere) : null;
+  const charge = eclats && chargeEntiere ? sansEclats(chargeEntiere) : chargeEntiere;
   const sauvegarde = m.genre === "save" ? m.sauvegarde : null;
   // V4-114 : l'ordre se prononce à voix haute ; il s'entend, qu'il prenne ou non.
   const ordre = m.effets ? spellSummary(m.effets).orders.find((o) => o.variant === (p.variante ?? null)) : undefined;
@@ -324,7 +332,7 @@ export function resoudreSortDePnj(p: {
   const visees = m.genre === "save" ? p.cibles : [premiere];
   const avantageSiCombattue = m.effets ? spellSummary(m.effets).save?.advantageIfFighting === true : false;
   const lanceurId = "pnj:lanceur";
-  const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation };
+  const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation, spell_ability_mod: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
   if (p.incantation.bonusAttaque !== null) numbers.spell_attack_bonus = p.incantation.bonusAttaque;
   const actors: Record<string, TriggerActorState> = { [lanceurId]: { conditions: [], features: [], numbers } };
@@ -373,6 +381,7 @@ export function resoudreSortDePnj(p: {
       const pose = (joue?.ok ? joue.applied : []).filter((a) => a.bearer === c.id);
       if (!seuil || seuil.under === null) return `${c.label} : points de vie inconnus, le mot n'est pas tranché`;
       if (coup?.lethal) return `${c.label} meurt`;
+      if (resolus.some((e) => e.action === "stabilize" && e.who === c.id)) return `${c.label} devient stable`;
       if (coup) return `${c.label} subit ${coup.amount}${coup.damage_type ? ` dégâts ${DAMAGE_TYPE_LABELS_FR[coup.damage_type] ?? coup.damage_type}` : " dégâts"}`;
       if (pose.some((a) => a.conditions.includes("stunned"))) return `${c.label} est étourdi·e (sauvegarde de Constitution DD ${pose.find((a) => a.repeatSave)?.repeatSave?.dc ?? "?"} à la fin de chacun de ses tours)`;
       if (pose.some((a) => a.modifiers.length > 0)) return `${c.label} : Vitesse 0 jusqu'au début du prochain tour de ${p.lanceur}`;
@@ -385,18 +394,24 @@ export function resoudreSortDePnj(p: {
       niveau,
       // Les états posés (Étourdi) suivent le chemin des sorts qui imposent : `ratees` les nomme.
       ratees: tenus.filter((a) => a.conditions.length > 0).map((a) => a.bearer),
-      motDePouvoir: { degats: resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage"), tenus },
+      motDePouvoir: {
+        degats: resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage"),
+        tenus,
+        ...(resolus.some((e) => e.action === "stabilize") ? { stables: resolus.filter((e): e is Extract<ResolvedEffect, { action: "stabilize" }> => e.action === "stabilize") } : {}),
+      },
     };
   }
   if (m.genre === "attack") {
     const jet = resolus.find((e): e is Extract<ResolvedEffect, { action: "attack" }> => e.action === "attack");
     const total = degats.get(premiere.id) ?? 0;
     const verdict = !jet || jet.hit === null ? "" : jet.hit ? ` contre CA ${premiere.ac} — touché` : ` contre CA ${premiere.ac} — raté`;
+    const explosion = eclats ? eclatsDuSortDePnj({ eclats: eclats.effet, cibles: p.cibles, numbers, lanceurId, quoi, cle: m.key }) : null;
     return {
-      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet?.total ?? 0} (dé : ${jet?.natural ?? 0})${verdict}${jet?.critical ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`],
+      faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : ${jet?.total ?? 0} (dé : ${jet?.natural ?? 0})${verdict}${jet?.critical ? " — critique" : ""}.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`, ...(explosion?.faits ?? [])],
       degats,
       niveau,
       ratees: jet?.hit ? [premiere.id] : [],
+      ...(explosion && eclats ? { eclats: { degats: explosion.degats, type: explosion.type, figes: explosion.figes, caracteristique: eclats.effet.ability as Ability } } : {}),
     };
   }
   // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
@@ -429,6 +444,62 @@ export function resoudreSortDePnj(p: {
   }
   const faits = [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)];
   return { faits, degats, niveau, ratees, jets, figes, ...avecConduites };
+}
+
+/**
+ * V4-195 (Couteau de glace) — l'explosion d'un sort d'attaque de PNJ : la sauvegarde `splash_m` jouée par l'exécuteur
+ * sur chaque cible donnée (la visée d'abord, puis ses voisines), un seul jet de dégâts pour toutes. Une cible
+ * `demandee` (un PJ joué à la table) fait son jet elle-même : ses dégâts en cas d'échec sont figés (`figes`).
+ */
+function eclatsDuSortDePnj(p: {
+  eclats: NonNullable<ReturnType<typeof eclatsDuSort>>["effet"];
+  cibles: readonly CibleDeSort[];
+  numbers: Record<string, number>;
+  lanceurId: string;
+  quoi: string;
+  cle: string;
+}): { faits: string[]; degats: Map<string, number>; type: string | null; figes: Record<string, number> } {
+  const carac = p.eclats.ability as Ability;
+  const actors: Record<string, TriggerActorState> = { [p.lanceurId]: { conditions: [], features: [], numbers: p.numbers } };
+  // Une cible `demandee` est jouée comme ratée : ses dégâts en cas d'échec, figés pour sa demande (même jet que les autres).
+  for (const c of p.cibles) {
+    const issue = c.demandee ? "fail" : (c.selonEtats?.(carac) ?? null);
+    actors[c.id] = { conditions: [], features: [], numbers: { [`save.${carac}`]: c.bonusSauvegarde(carac) }, ...(issue ? { saveOutcomes: { [carac]: issue } } : {}) };
+  }
+  const joue = runEffectList({
+    effects: [{ ...p.eclats, who: "target" }],
+    durableEffects: [],
+    actorId: p.lanceurId,
+    targetIds: p.cibles.map((c) => c.id),
+    ctx: { actors },
+    originId: `npc-spell:${p.cle}:eclats`,
+    currentTurn: null,
+    round: null,
+    rng: serverRng,
+    sharedDice: true,
+  });
+  const degats = new Map<string, number>();
+  if (!joue.ok) {
+    console.error("Éclats d'un sort de PNJ injouables par l'exécuteur", p.cle, joue.reason, joue.detail);
+    return { faits: [], degats, type: null, figes: {} };
+  }
+  let type: string | null = null;
+  const figes: Record<string, number> = {};
+  for (const c of p.cibles.filter((x) => x.demandee)) {
+    figes[c.id] = joue.effects.reduce((n, e) => (e.action === "deal_damage" && e.who === c.id ? n + Math.max(0, e.amount) : n), 0);
+    type ??= joue.effects.find((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id)?.damage_type ?? null;
+  }
+  const dits = p.cibles.filter((c) => !c.demandee).map((c) => {
+    const jet = joue.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === c.id);
+    const coups = joue.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id);
+    const total = coups.reduce((n, e) => n + Math.max(0, e.amount), 0);
+    if (total > 0) degats.set(c.id, total);
+    type ??= coups[0]?.damage_type ?? null;
+    return `${c.label} ${jet?.automatic ? "rate d'office (ses états)" : jet?.passed ? "réussit" : "rate"}${total > 0 ? `, ${total} dégâts${coups[0]?.damage_type ? ` ${DAMAGE_TYPE_LABELS_FR[coups[0].damage_type] ?? coups[0].damage_type}` : ""}` : ", aucun dégât"}`;
+  });
+  const aLaMain = p.cibles.filter((c) => c.demandee).map((c) => `${c.label} fait sa sauvegarde`);
+  const tous = [...dits, ...aLaMain];
+  return { faits: tous.length > 0 ? [`${p.quoi.charAt(0).toUpperCase()}${p.quoi.slice(1)} explose : sauvegarde de ${ABILITY_LABELS[carac]} — ${tous.join(" ; ")}.`] : [], degats, type, figes };
 }
 
 /**

@@ -26,6 +26,7 @@ import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { serverRng } from "@/src/server/services/rng";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import type { ApplyEffectsOutcome } from "@/src/server/services/targetedRoll";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -185,7 +186,7 @@ export async function jetsDuPorteur(supabase: TypedClient, p: { campaignId: stri
       const a = d20();
       const deux = avantage === "normal" ? a : avantage === "advantage" ? Math.max(a, d20()) : Math.min(a, d20());
       let des = 0;
-      for (const d of b.dice) for (let i = 0; i < d.count; i++) des += serverRng.nextInt(d.faces) + 1;
+      for (const d of b.dice) des += lancerUnDeDeBonus(d, serverRng).total;
       return deux + b.bonus + des;
     },
     de: (faces) => serverRng.nextInt(faces) + 1,

@@ -6,12 +6,14 @@ import {
   layerForFeatureSource,
   resolveDeclaredModifiers,
   resolveHpGain,
+  rollBonus,
   type ActiveEffect,
   type CharacterBuild,
   type EquippedItem,
   type ResolvedRuleset,
 } from "./sheet";
 import type { Rng } from "../dice/rng";
+import { parseFormula } from "../formula";
 
 // Classes reutilisees par plusieurs cas.
 const FIGHTER = {
@@ -332,6 +334,40 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     expect(sheet.skills.perception.rollState).toBe("advantage");
     // Cible non touchee : aucun effet.
     expect(sheet.savingThrows.str.rollState).toBe("normal");
+  });
+
+  it("V4-195 — Hâte double la Vitesse et Imprécation retire 1d4 aux attaques ; Lenteur ensuite la divise", () => {
+    const build: CharacterBuild = { species: "human", classes: [{ key: "fighter", level: 1 }], abilities: { assigned: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 } }, featureKeys: [] };
+    const ruleset: ResolvedRuleset = { classes: { fighter: FIGHTER }, features: {} };
+    const hate: ActiveEffect = { key: "haste", label: "Hâte", modifiers: [{ target: "speed_doubled", op: "set", value: 1, layer: 7, source: "effect:haste", label: "Hâte" }] };
+    const imprecation: ActiveEffect = { key: "bane", label: "Imprécation", modifiers: [{ target: "attack", op: "add", formula: parseFormula("0 - 1d4"), layer: 7, source: "effect:bane", label: "Imprécation" }] };
+    const sheet = characterSheet(build, ruleset, [], [hate, imprecation]);
+    expect(sheet.speed.value).toBe(60);
+    expect(rollBonus(sheet, { roll: "attack", kind: "weapon" }).dice).toEqual([expect.objectContaining({ count: 1, faces: 4, soustrait: true })]);
+    const lente: ActiveEffect = { key: "slow", label: "Lenteur", modifiers: [{ target: "speed_halved", op: "set", value: 1, layer: 7, source: "effect:slow", label: "Lenteur" }] };
+    expect(characterSheet(build, ruleset, [], [hate, lente]).speed.value).toBe(30);
+    // Lenteur : une seule attaque, même avec Attaque supplémentaire.
+    const extra: ActiveEffect = { key: "extra", label: "Attaque supplémentaire", modifiers: [{ target: "attacks_per_action", op: "set", value: 2, layer: 7, source: "feature:extra", label: "Attaque supplémentaire" }] };
+    const uneSeule: ActiveEffect = { key: "slow-one", label: "Lenteur", modifiers: [{ target: "attacks_per_action.one", op: "set", value: 1, layer: 7, source: "effect:slow", label: "Lenteur" }] };
+    expect(characterSheet(build, ruleset, [], [extra]).attacksPerAction).toBe(2);
+    expect(characterSheet(build, ruleset, [], [extra, uneSeule]).attacksPerAction).toBe(1);
+    // Résistance (le sort mineur) : 1d4 de moins aux dégâts de feu, posé par la fiche.
+    const resistance: ActiveEffect = { key: "resistance-fire", label: "Résistance (feu)", modifiers: [{ target: "damage_reduction.fire", op: "add", formula: parseFormula("1d4"), layer: 7, source: "effect:resistance", label: "Résistance (feu)" }] };
+    expect(characterSheet(build, ruleset, [], [resistance]).damageReduction).toEqual([{ type: "fire", count: 1, faces: 4, label: "Résistance (feu)" }]);
+    // Crosse des druides : le dé lu sur la fiche, selon le niveau (ici 1 : 1d8).
+    const crosse: ActiveEffect = { key: "shillelagh", label: "Crosse des druides", modifiers: [
+      { target: "spell_weapon.die", op: "set", formula: parseFormula("8 + 2 * min(2, floor(({level} + 1) / 6)) - 6 * floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
+      { target: "spell_weapon.count", op: "set", formula: parseFormula("1 + floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
+    ] };
+    expect(characterSheet(build, ruleset, [], [crosse]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides" });
+    // Lueur d'espoir : les soins reçus valent leur maximum.
+    const lueur: ActiveEffect = { key: "beacon", label: "Lueur d'espoir", modifiers: [{ target: "heal.received_max", op: "set", value: 1, layer: 7, source: "effect:beacon-of-hope", label: "Lueur d'espoir" }] };
+    expect(characterSheet(build, ruleset, [], []).healing.receivedMax).toBeUndefined();
+    expect(characterSheet(build, ruleset, [], [lueur]).healing.receivedMax).toBe(true);
+    // Lenteur : 25 % d'échec d'un sort à composante somatique ; sans l'effet, rien.
+    const lent: ActiveEffect = { key: "slow", label: "Lenteur", modifiers: [{ target: "spell_failure.somatic", op: "set", value: 25, layer: 7, source: "effect:slow", label: "Lenteur" }] };
+    expect(characterSheet(build, ruleset, [], [lent]).spellFailureSomatic).toBe(25);
+    expect(characterSheet(build, ruleset, [], []).spellFailureSomatic).toBeUndefined();
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

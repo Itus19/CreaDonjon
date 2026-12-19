@@ -68,7 +68,8 @@ export async function rollRepeatSavesAtTurnEnd(
   for (const e of dus) {
     const ability = e.repeatSave!.ability;
     const save = await targetSaveBonus(supabase, { target: params.ending, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: "fr" });
-    const r = rollRepeatSave(e, save, serverRng);
+    // V4-195 (Fou rire) : refait aux dégâts avec l'Avantage quand la fiche le dit.
+    const r = rollRepeatSave(e, save, serverRng, { avantage: params.quand === "damage_taken" && e.repeatSave?.alsoOnDamage?.advantage === true });
     // V4-115 (F3) : ratée, le monstre emploie une Résistance légendaire qui lui reste (d'office, annulable).
     const legendaire = !r.passed && (save.legendaire ?? 0) > resistancesEmployees;
     if (legendaire) resistancesEmployees += 1;
