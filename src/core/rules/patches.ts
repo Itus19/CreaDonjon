@@ -3,7 +3,7 @@ import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
 import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
 import { zModifier } from "../schemas/rule-blocks/primitives";
-import { zRemovableConditions } from "../schemas/rule-blocks/playable";
+import { rollOperationProblems, zRemovableConditions, zRollOperation } from "../schemas/rule-blocks/playable";
 
 /**
  * V3.1-168 (ADR 0077) — une règle qui en modifie une autre, par des
@@ -16,6 +16,9 @@ import { zRemovableConditions } from "../schemas/rule-blocks/playable";
  * V4-125 : des variantes (`activation.<id>.variants`, `{ append: [...] }`).
  * V4-130 : des modificateurs ajoutés à un effet qui dure (`durable_effect.<id>.modifiers`,
  * `{ append: [...] }` : Savoir primal et Rage aveugle ajoutent à la Rage).
+ * V4-197 : des variantes remplacées par identifiant (`activation.<id>.variants`, `{ replace: [...] }`) ;
+ * des opérations ajoutées au jet d'une activation (`activation.<id>.roll_operations`, `{ append: [...] }` :
+ * Assassinat et Coup meurtrier ajoutent à l'Attaque sournoise), seulement celles que son déclencheur admet.
  * V4-149 : la taille de la zone d'un effet qui dure (`durable_effect.<id>.zone_size`,
  * un nombre de mètres : Aura étendue porte le Nimbe sacré à 9 m).
  */
@@ -25,6 +28,12 @@ const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
 const zAppendVariants = z.object({
   append: z.array(zEffectVariant).min(1).max(8),
 });
+/** V4-197 : des variantes remplacées à leur place, par identifiant (Armes envenimées : le Poison inflige aussi des dégâts). */
+const zReplaceVariants = z.object({
+  replace: z.array(zEffectVariant).min(1).max(8),
+});
+/** V4-197 : des opérations ajoutées au jet d'une activation à déclencheur ; une opération identique n'est pas doublée. */
+const zAppendRollOperations = z.object({ append: z.array(zRollOperation).min(1).max(8) });
 
 export function applyPatches(
   features: readonly ResolvedFeature[],
@@ -128,7 +137,19 @@ export function applyPatches(
       ) {
         // V4-125 : une variante déjà là (même identifiant) n'est pas doublée.
         const lu = zAppendVariants.safeParse(p.value);
-        if (lu.success) {
+        const remplace = zReplaceVariants.safeParse(p.value);
+        if (remplace.success) {
+          const parId = new Map(remplace.data.replace.map((v) => [v.id, v]));
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              activations: out.activation.activations.map((a) =>
+                a.id === rest[0] ? { ...a, variants: (a.variants ?? []).map((v) => parId.get(v.id) ?? v) } : a,
+              ),
+            },
+          };
+        } else if (lu.success) {
           out = {
             ...out,
             activation: {
@@ -146,6 +167,22 @@ export function applyPatches(
                     }
                   : a,
               ),
+            },
+          };
+        }
+      } else if (kind === "activation" && rest.length === 2 && rest[1] === "roll_operations" && out.activation) {
+        const lu = zAppendRollOperations.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              activations: out.activation.activations.map((a) => {
+                if (a.id !== rest[0]) return a;
+                const deja = (a.roll_operations ?? []).map((o) => JSON.stringify(o));
+                const admises = lu.data.append.filter((o) => rollOperationProblems(a.trigger, [o]).length === 0 && !deja.includes(JSON.stringify(o)));
+                return admises.length > 0 ? { ...a, roll_operations: [...(a.roll_operations ?? []), ...admises] } : a;
+              }),
             },
           };
         }

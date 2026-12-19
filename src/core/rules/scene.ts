@@ -368,6 +368,11 @@ export interface SceneState {
         etats?: { ratees: string[]; etats: string[]; concentration: boolean; repete: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number } | null };
         /** V4-114 (C18) : la conduite qu'il impose à ceux qui ont raté, rangée s'il part. */
         conduites?: ConduiteEnAttente[];
+        /** V4-197 (Voleur de sorts) : le niveau où il le lance et sa caractéristique d'incantation, pour le voler. */
+        niveau?: number;
+        carac?: "str" | "dex" | "con" | "int" | "wis" | "cha";
+        /** Son vrai nom (le voleur l'apprend en le volant), quand `nom` le cache (« un sort »). */
+        nomReel?: string;
       };
     };
   };
@@ -691,6 +696,9 @@ export const zSceneState = z.object({
                 })
                 .optional(),
               conduites: z.array(zConduiteEnAttente).max(20).optional(),
+              niveau: z.number().int().min(0).max(9).optional(),
+              carac: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional(),
+              nomReel: z.string().min(1).max(120).optional(),
             })
             .optional(),
         })

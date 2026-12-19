@@ -33,7 +33,7 @@ const combat = { id: "c", campaign_id: "camp", status: "running", round: 2, turn
 const ecrits: { id: string; turnUsage?: unknown }[] = [];
 const patchs: { participantId: string; patch: Record<string, unknown> }[] = [];
 const effets: ResolvedEffect[][] = [];
-let contreurs: { regle: string; label: string; activation: { event_operations: { op: string }[] } }[] = [];
+let contreurs: { regle: string; label: string; activation: { event_operations: { op: string; scope?: string }[] } }[] = [];
 let annule = false;
 let impose = false;
 /** V4-180 : la sauvegarde du sort a l'Avantage si on combat la cible (Domination). */
@@ -94,7 +94,11 @@ vi.mock("@/src/server/services/engineSigning", () => ({
   },
 }));
 const effetsDurables: { bearer: unknown; payload: Record<string, unknown> }[] = [];
+/** V4-197 : les effets lus sur la ligne du lanceur (un sort volé). */
+let effetsDuLanceur: { combat_participant_id: string; entity_id: null; id: string; label: string; source_key: string; modifiers: unknown; duration: unknown; payload: unknown }[] = [];
+let seulSurSoi = false;
 vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => effetsDuLanceur,
   insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: Record<string, unknown> }) => {
     effetsDurables.push(p);
   },
@@ -102,7 +106,7 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
 vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: async () => [] }));
 vi.mock("@/src/server/services/characterActions", () => ({ resolveCharacterActionContext: async () => ({ entityId: "kaelis" }) }));
 vi.mock("@/src/server/services/reactionsDuPj", () => ({ reactionsDuPj: async () => contreurs }));
-vi.mock("@/src/server/services/contresortDuPj", () => ({ contrerLeSortDUnPnj: async () => ({ annule, faits: [annule ? "Le sort se dissipe." : "Le sort passe."] }) }));
+vi.mock("@/src/server/services/contresortDuPj", () => ({ contrerLeSortDUnPnj: async () => ({ annule, seulSurSoi, faits: [annule ? "Le sort se dissipe." : "Le sort passe."] }) }));
 vi.mock("@/src/server/services/targetedRoll", () => ({
   applyResolvedEffects: async (_s: unknown, p: { effects: ResolvedEffect[]; signedWrites?: unknown }) => {
     effets.push(p.effects);
@@ -155,6 +159,8 @@ beforeEach(() => {
   joueuse = null;
   demandes.length = 0;
   alliesNotes = [];
+  effetsDuLanceur = [];
+  seulSurSoi = false;
 });
 
 describe("V4-127 — un monstre lance par le moteur, à la table", () => {
@@ -202,6 +208,34 @@ describe("V4-127 — un monstre lance par le moteur, à la table", () => {
     expect(r).toEqual({ ok: true, faits: ["Le sort se dissipe."] });
     expect(effets).toEqual([]);
     expect(patchs).toEqual([]);
+  });
+
+  it("V4-197 — Voleur de sorts : annulé pour qui réagit seulement ; le sort part sur l'autre cible cochée", async () => {
+    contreurs = [{ regle: "arnaqueur-voleur", label: "Voleur de sorts", activation: { event_operations: [{ op: "cancel", scope: "self" }] } }];
+    annule = true;
+    seulSurSoi = true;
+    const attente = JSON.stringify({ stamp: "2:0", quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj", "garde"] });
+    lignes[0] = ligne({ id: "dragonne", entity_id: "dragonne", turn_usage: { reaction_at: null, once: { [SORT_DE_MONSTRE_EN_ATTENTE]: attente } } });
+    const r = await repondreContresortDuPj(supabase, { campaignId: "camp", combat, lignes, reacteur: lignes[1]!, lanceur: lignes[0]!, userId: "mj", contrer: true, callerIsGm: true, locale: "fr" });
+    expect(r.ok).toBe(true);
+    expect(effets.flat().filter((e) => e.action === "deal_damage").map((e) => e.who)).toEqual(["participant:garde"]);
+  });
+
+  it("V4-197 — un sort qu'on lui a volé ne se lance plus", async () => {
+    effetsDuLanceur = [
+      {
+        id: "e1",
+        combat_participant_id: "dragonne",
+        entity_id: null,
+        label: "Sort perdu",
+        source_key: "arnaqueur-voleur",
+        modifiers: [],
+        duration: { remainingRounds: 4800, untilTurnEnd: null, untilRest: false },
+        payload: { effectId: "x", activationId: "vol:fireball", source: "kaelis", conditions: [], endsOn: [], concentration: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null, sortVole: { cle: "fireball", vers: "vole" } },
+      },
+    ];
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    expect(r).toEqual({ ok: false, reason: "sort_vole" });
   });
 
   it("laissé passer : le sort part tel quel, sans se suspendre de nouveau", async () => {

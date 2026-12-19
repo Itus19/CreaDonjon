@@ -13,7 +13,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, reveilleParUneAction, effectToRow, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, reveilleParUneAction, effectToRow, sortsVoles, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -366,7 +366,8 @@ async function jouerTourDesPnjSansSelles(
       /** V4-67 (esquisse B) : la réponse à l'action prête offerte : la cible choisie, ou `null` pour « Pas encore ». */
       pret?: { cibleId: string | null };
       /** V4-109 (esquisse A) : la réponse à la réaction offerte (Contresort, Représailles), déjà jouée ; `annule` : le sort est dissipé. */
-      reaction?: { reagi: boolean; annule: boolean; faits: string[] };
+      /** V4-197 : `seulSurSoi`, le sort n'est annulé que pour le personnage (Voleur de sorts) ; il part pour les autres. */
+      reaction?: { reagi: boolean; annule: boolean; seulSurSoi?: boolean; faits: string[] };
       /** V4-150 : la fenêtre portait sur les dégâts (`npcEnPause.surLesDegats`) : les dégâts après la réaction. */
       degats?: number;
       /** V4-150 : la fenêtre portait sur un test du PNJ (`npcEnPause.degagement`) : son issue après la réaction. */
@@ -456,6 +457,13 @@ async function jouerTourDesPnjSansSelles(
   const incantations = new Map<string, IncantationPnj>();
   /** V4-115 : l'incantation d'une créature dont une action légendaire lance un sort (sa mécanique se charge aussi). */
   const incantationsLegendaires = new Map<string, IncantationPnj>();
+  /** V4-197 (Voleur de sorts) : les sorts qu'une ligne s'est fait voler, qu'elle ne peut plus lancer (remplis avec les effets des lignes). */
+  const sortsPerdus = new Map<string, Set<string>>();
+  const incantationDe = (l: CombatParticipantRow, depuis: Map<string, IncantationPnj> = incantations): IncantationPnj | undefined => {
+    const inc = l.entity_id ? depuis.get(l.entity_id) : undefined;
+    const perdus = sortsPerdus.get(l.id);
+    return inc && perdus ? { ...inc, sorts: inc.sorts.filter((x) => !perdus.has(x.key)) } : inc;
+  };
   /** V4-104 : la multiattaque, les usages (recharge 5-6, x par jour) et les capacités à sauvegarde qu'ils bornent, par fiche. */
   const multiattaques = new Map<string, Multiattack>();
   const ressources = new Map<string, RuleResource[]>();
@@ -878,7 +886,7 @@ async function jouerTourDesPnjSansSelles(
    * blessé ; un sort au contact (Soins) seulement à son contact sur le plan. `null` : rien à soigner.
    */
   const soinBonus = (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[], cout: "bonus" | "action" = "bonus") => {
-    const incantation = pnj.entity_id ? incantations.get(pnj.entity_id) : undefined;
+    const incantation = incantationDe(pnj);
     const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
     if (!incantation || !fiche || (cout === "bonus" && bonusJoues.has(pnj.id))) return null;
     const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -1273,6 +1281,10 @@ async function jouerTourDesPnjSansSelles(
         })
       );
     }
+  }
+  for (const [id, effets] of effetsDesLignes) {
+    const perdus = sortsVoles(effets, "vole");
+    if (perdus.length > 0) sortsPerdus.set(id, new Set(perdus));
   }
   /**
    * V4-175 : le malus du retour d'un PNJ au moment du jet (un repos long compté par jour de jeu entier). Un compagnon
@@ -1791,7 +1803,7 @@ async function jouerTourDesPnjSansSelles(
     if (!ficheDuPj) return null;
     return poserDefenseMultiattaque({ aLOption: clesDesAptitudes(ficheDuPj.sheet.features).includes(DEFENSE_MULTIATTAQUE), touche: true, assaillant: pnj.id, round: combat.round, etatsDuRodeur: clesDEtats(pj) });
   };
-  const reactionOfferteAuPj = async (pnj: CombatParticipantRow, evenement: "spell_cast" | "damaged"): Promise<ReactionOfferte | null> => {
+  const reactionOfferteAuPj = async (pnj: CombatParticipantRow, evenement: "spell_cast" | "damaged", viseCeluiQuiReagit?: boolean): Promise<ReactionOfferte | null> => {
     if (!pj.entity_id || pnj.is_ally === pj.is_ally) return null;
     ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
     if (!ficheDuPj) return null;
@@ -1801,7 +1813,7 @@ async function jouerTourDesPnjSansSelles(
       campaignId: params.campaignId,
       combat,
       ligne: pj,
-      evenement: { event: evenement, relation: evenement === "damaged" ? "self" : "enemy", distanceM },
+      evenement: { event: evenement, relation: evenement === "damaged" ? "self" : "enemy", distanceM, ...(viseCeluiQuiReagit !== undefined ? { viseCeluiQuiReagit } : {}) },
     });
     return offres[0] ?? null;
   };
@@ -3346,7 +3358,7 @@ async function jouerTourDesPnjSansSelles(
    * lit), sinon Sanctuaire sur l'allié debout le plus blessé, en péril. Marques `benediction:` et `sanctuaire:`.
    */
   const renfortBonus = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[]) => {
-    const incantation = pnj.entity_id ? incantations.get(pnj.entity_id) : undefined;
+    const incantation = incantationDe(pnj);
     if (!incantation || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
     if (!lignes.some((l) => campDe(l) !== campDe(pnj) && auCombat(l))) return;
     const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -3876,7 +3888,7 @@ async function jouerTourDesPnjSansSelles(
       const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
       // Un sort de son incantation que l'action lance, si le moteur sait le jouer et qu'il lui en reste l'usage.
       const sortDe = (a: ActionDeFiche) => {
-        const incantation = incantations.get(l.entity_id!) ?? incantationsLegendaires.get(l.entity_id!);
+        const incantation = incantationDe(l) ?? incantationDe(l, incantationsLegendaires);
         const sort = incantation ? sortDeLegendaire(a.text, incantation) : null;
         const mecanique = sort ? mecaniques.get(sort.key) : undefined;
         if (!incantation || !sort || !mecanique) return null;
@@ -4119,10 +4131,13 @@ async function jouerTourDesPnjSansSelles(
         const sortEnAttente = enAttente.reactionPj.sort;
         if (enAttente.reactionPj.kind === "contresort" && sortEnAttente) {
           // Dissipé : aucun effet, et l'usage n'est pas dépensé (comme l'emplacement d'un sort, règles 2024).
-          if (reponse?.annule) continue;
-          faits.push(...sortEnAttente.faits);
+          if (reponse?.annule && !reponse.seulSurSoi) continue;
+          // V4-197 (Voleur de sorts) : annulé pour le personnage seul ; le sort part (son usage aussi) pour les autres.
+          const epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          const autresCibles = Object.keys(sortEnAttente.degats).some((id) => id !== epargne) || (sortEnAttente.etats?.ratees ?? []).some((id) => id !== epargne);
+          if (!epargne || autresCibles) faits.push(...sortEnAttente.faits.filter((f) => !epargne || !f.startsWith(`${pj.label} : `)));
           for (const [id, montant] of Object.entries(sortEnAttente.degats)) {
-            if ((pv.get(id) ?? 0) <= 0) continue;
+            if (id === epargne || (pv.get(id) ?? 0) <= 0) continue;
             const coup = await coupPorte(id, montant, clesDesTypesDeDegats(enAttente.types));
             effets.push(coup);
             if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
@@ -4134,14 +4149,14 @@ async function jouerTourDesPnjSansSelles(
           if (sortEnAttente.concentration) concentrationsApres.set(pnj.id, { label: sortEnAttente.concentration });
           // V4-154 : l'état du sort qui part, sur ceux qui ont raté (sans nouvelle fenêtre : la réaction du personnage est prise).
           const tenu = sortEnAttente.etats;
-          for (const id of tenu?.ratees ?? []) {
+          for (const id of (tenu?.ratees ?? []).filter((x) => x !== epargne)) {
             const ligne = lignes.find((l) => l.id === id);
             if (!tenu || !ligne || (pv.get(id) ?? 0) <= 0) continue;
             await toucher(ligne, 0, tenu.etats);
             if (tenu.concentration || tenu.repete) await tenirLEtatDuSort(ligne, { sortKey: sortEnAttente.cle, nom: sortEnAttente.nom, etats: tenu.etats, concentration: tenu.concentration, repete: tenu.repete, lanceurId: pnj.id });
           }
           // V4-114 : la conduite qu'il impose (relue comme une ligne d'effet).
-          const conduitesEnAttente = (sortEnAttente.conduites ?? []).flatMap((c) => {
+          const conduitesEnAttente = (sortEnAttente.conduites ?? []).filter((c) => !epargne || (c.bearer !== `participant:${epargne}` && c.bearer !== pj.entity_id)).flatMap((c) => {
             const e = effectFromRow({ id: "en-attente", ...c }, c.bearer);
             return e ? [e] : [];
           });
@@ -4827,7 +4842,7 @@ async function jouerTourDesPnjSansSelles(
     // permet de lire. Hors délai, il ne le tente pas : le moteur le sait avant lui. La partie solo ne finit alors pas
     // (ADR 0124). Les deux camps le font : un prêtre adverse relève aussi les siens.
     if (esprit?.but !== "survivre") {
-      const incantation = incantations.get(pnj.entity_id);
+      const incantation = incantationDe(pnj);
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
       const sortRelever = incantation?.sorts.find((x) => {
         const m = mecaniques.get(x.key);
@@ -4865,7 +4880,7 @@ async function jouerTourDesPnjSansSelles(
     // V4-175 : un sort hostile tient un allié du PNJ (posé par un adversaire, un état ou une malédiction) ; s'il sait
     // le lever (Dissipation de la magie, une Restauration, Délivrance des malédictions), il le fait, à son contact pour
     // un sort au contact. Le noyau tranche ce qui tombe (`dissiper`), test d'incantation compris (règle 8).
-    const incantationFin = esprit?.but !== "survivre" ? incantations.get(pnj.entity_id) : undefined;
+    const incantationFin = esprit?.but !== "survivre" ? incantationDe(pnj) : undefined;
     const ficheFin = statblocks.get(pnj.entity_id);
     const utilisesFin = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
     const leveurs =
@@ -5094,7 +5109,7 @@ async function jouerTourDesPnjSansSelles(
 
     // V4-151 : Mot de pouvoir guérisseur (son action) sur l'allié le plus mal en point, lui compris : tombé à 0 PV
     // (encore au combat), ou à la moitié de ses PV ou moins. Tous ses PV, ses états levés ; À terre, s'il a sa Réaction.
-    const incantationSoin = incantations.get(pnj.entity_id);
+    const incantationSoin = incantationDe(pnj);
     const ficheSoin = statblocks.get(pnj.entity_id);
     if (incantationSoin && ficheSoin && esprit?.but !== "survivre") {
       const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
@@ -5159,7 +5174,7 @@ async function jouerTourDesPnjSansSelles(
     const sortDeLAction = async (moyenneArme: number | null, viseeId?: string): Promise<"pause" | "joue" | null> => {
       const entityId = pnj.entity_id;
       if (!entityId) return null;
-      const incantation = incantations.get(entityId);
+      const incantation = incantationDe(pnj);
       if (incantation && ennemis.length > 0) {
         const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
         const visee = lignes.find((p) => p.id === (viseeId ?? (action.kind === "attack" ? action.targetId : (ennemis.find((e) => e.joueur) ?? ennemis[0]!).id)))!;
@@ -5310,7 +5325,8 @@ async function jouerTourDesPnjSansSelles(
             variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
           });
           // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
-          const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast") : null;
+          // V4-197 : une réaction au sort qui le vise (Voleur de sorts) ne s'offre que s'il est parmi les cibles.
+          const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast", prises.cibles.includes(pj.id)) : null;
           if (contre) {
             const nomVu = connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "un sort";
             pause = {
@@ -5345,10 +5361,13 @@ async function jouerTourDesPnjSansSelles(
                   })(),
                   // V4-114 : la conduite qu'il impose, rangée s'il part.
                   ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
+                  niveau: sort.niveauLance ?? mecanique.niveau,
+                  carac: incantation.caracteristique,
+                  ...(nomVu !== mecanique.nom ? { nomReel: mecanique.nom } : {}),
                 },
               },
             };
-            faits.push(`${pnj.label} commence à lancer ${nomVu}… ${pj.label} peut le contrer (${contre.label}${contre.emplacement ? `, emplacement de niveau ${contre.emplacement.level}` : ""}).`);
+            faits.push(`${pnj.label} commence à lancer ${nomVu}… ${pj.label} peut ${contre.emplacement ? "le contrer" : "réagir"} (${contre.label}${contre.emplacement ? `, emplacement de niveau ${contre.emplacement.level}` : ""}).`);
             return "pause";
           }
           // V3.2-221 — Projectile magique sur le personnage : Bouclier peut le parer (immunité tant qu'il dure).

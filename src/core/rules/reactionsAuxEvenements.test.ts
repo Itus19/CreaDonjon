@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zActivationBlockData, type Activation, type EventOperation, type EventTrigger } from "../schemas/rule-blocks/playable";
-import { annulationParSauvegarde, decisionDeChute, declencheurRepond, distanceDeZone, initiativeUtile, offresDeReaction, pnjContreLeSort, poserOffreDeReaction, reactionsAUnEvenement, retirerOffreDeReaction, robustesseDesTraits } from "./reactionsAuxEvenements";
+import { annulationParSauvegarde, caracDeLaSauvegardeDAnnulation, decisionDeChute, declencheurRepond, distanceDeZone, initiativeUtile, offresDeReaction, pnjContreLeSort, poserOffreDeReaction, reactionsAUnEvenement, retirerOffreDeReaction, robustesseDesTraits } from "./reactionsAuxEvenements";
 import { EMPTY_TURN_USAGE } from "./rollWindow";
 import { rechargeAtInitiative, rechargeTrackers } from "./resourceRecharge";
 import { applyEffects, type TurnState } from "./turn";
@@ -123,6 +123,43 @@ describe("A8 — réagir à un événement", () => {
     expect(mauvais.success).toBe(false);
     const sujet = zActivationBlockData.safeParse({ activations: [{ ...acharnement, trigger: { on: "event", event: "drops_to_zero", subject: "ally" } }] });
     expect(sujet.success).toBe(false);
+  });
+});
+
+describe("V4-197 — une réaction au sort qui te vise (Voleur de sorts)", () => {
+  const voleur: Activation = {
+    id: "voler",
+    label: { fr: "Voleur de sorts" },
+    cost: { action: "reaction", resources: [{ key: "voleur", amount: { op: "num", value: 1 } }] },
+    targets: { kind: "self" },
+    variants: null,
+    trigger: { on: "event", event: "spell_cast", subject: "enemy", targets_self: true },
+    effects: [],
+    event_operations: [{ op: "cancel", scope: "self", save: { ability: "spellcasting", dc: { op: "ref", name: "spell_save_dc" } }, steal_spell: { hours: 8 } }],
+  } as unknown as Activation;
+
+  it("le schéma l'accepte ; « te vise » n'a de sens que sur un sort, le vol seulement sur une annulation pour soi", () => {
+    expect(zActivationBlockData.safeParse({ activations: [voleur] }).success).toBe(true);
+    const ailleurs = { ...voleur, trigger: { on: "event", event: "damaged", subject: "self", targets_self: true }, event_operations: [] };
+    expect(zActivationBlockData.safeParse({ activations: [ailleurs] }).success).toBe(false);
+    const volSansSoi = { ...voleur, event_operations: [{ op: "cancel", steal_spell: { hours: 8 } }] };
+    expect(zActivationBlockData.safeParse({ activations: [volSansSoi] }).success).toBe(false);
+  });
+
+  it("ne répond qu'au sort qui vise celui qui réagit (ou l'inclut dans sa zone) ; inconnu, on fait confiance", () => {
+    const t = declencheur(voleur);
+    expect(declencheurRepond(t, { event: "spell_cast", relation: "enemy", distanceM: null, viseCeluiQuiReagit: true })).toBe(true);
+    expect(declencheurRepond(t, { event: "spell_cast", relation: "enemy", distanceM: null, viseCeluiQuiReagit: false })).toBe(false);
+    expect(declencheurRepond(t, { event: "spell_cast", relation: "enemy", distanceM: null })).toBe(true);
+    // Contresort, lui, répond aussi à un sort qui vise quelqu'un d'autre.
+    expect(declencheurRepond(declencheur(contresort), { event: "spell_cast", relation: "enemy", distanceM: 9, viseCeluiQuiReagit: false })).toBe(true);
+  });
+
+  it("la sauvegarde se fait avec la caractéristique d'incantation du lanceur, ou celle que la règle nomme", () => {
+    const op = operation(voleur, "cancel");
+    expect(caracDeLaSauvegardeDAnnulation(op, "wis")).toBe("wis");
+    expect(caracDeLaSauvegardeDAnnulation(op, null)).toBe("int");
+    expect(caracDeLaSauvegardeDAnnulation(operation(contresort, "cancel"), "wis")).toBe("con");
   });
 });
 

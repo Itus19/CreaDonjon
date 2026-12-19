@@ -152,6 +152,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "spell_miss.half_damage", category: "defense_trait" },
   { target: "spell_miss.half_damage.cantrip", category: "defense_trait" },
   { target: "attacks_against.no_advantage", category: "defense_trait" },
+  // V4-197 (Omniprésence) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature (lu par le moteur).
+  { target: "cunning_strike.trip_second_target", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.

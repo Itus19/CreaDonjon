@@ -60,6 +60,10 @@ export interface PendingRoll {
   } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
+  /** V4-197 (Coup meurtrier) : les bonus de sauvegarde de la cible, quand une réaction lui en impose une (`target_save`). Absent : +0. */
+  targetSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
+  /** V4-197 (Assassin) : le jet a lieu au premier round d'un combat ; absent : inconnu, et une opération « au premier round » ne joue pas. */
+  firstRound?: boolean;
   /** V3.1-207 : l'attaque rate quoi qu'en dise le dé (sauvegarde de l'assaillant ratée). */
   forcedMiss?: boolean;
   /** V4-133 (Visée infaillible) : l'attaque touche quoi qu'en dise le dé, CA inconnue ; connue, le total y monte aussi. */
@@ -498,7 +502,7 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           break;
         }
         case "add_damage": {
-          if (!roll.damage) break;
+          if (!roll.damage || (op.first_round && roll.firstRound !== true)) break;
           // V4-146 : au critique, les dés ajoutés sont doublés ; contre un type de créature visé, encore des dés (Châtiment divin).
           const auCritique = (f: FormulaNode) => (roll.critical ? doubleDiceCounts(f) : f);
           const vise = op.extra_vs && roll.targetCreatureType ? op.extra_vs.creature_types.includes(roll.targetCreatureType.toLowerCase()) : false;
@@ -564,6 +568,16 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
         }
+        case "target_save": {
+          // V4-197 (Coup meurtrier) : la cible sauvegarde ; ratée, les dégâts sont multipliés (le moteur lance son d20, règle 8).
+          if (!roll.damage || (op.first_round && roll.firstRound !== true)) break;
+          const d = rollDie(20, rng);
+          const total = d + (roll.targetSaves?.[op.ability] ?? 0);
+          const dc = evaluate(op.dc, a.numbers, rng, "roll").value;
+          if (total < dc) roll = withDamageTotal({ ...roll, damage: { ...roll.damage, multiplier: roll.damage.multiplier * op.factor } });
+          steps.push({ actorId: a.actorId, op: op.op, value: total, dice: [d] });
+          break;
+        }
         case "attacker_save": {
           if (roll.kind !== "attack") break;
           const d = rollDie(20, rng);
@@ -597,7 +611,7 @@ function attempt<T>(f: () => T): T | Error {
   }
 }
 
-const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "add_damage", "attacker_save", "reroll_weapon_dice"]);
+const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
 
 /**
  * La réaction changerait-elle l'issue ? Seulement quand rien n'est laissé au
@@ -623,4 +637,20 @@ export function varianteSelonLesDegats(activation: { variants?: readonly { id: s
   if (!type) return null;
   const t = type.toLowerCase();
   return activation.variants?.find((v) => v.damage_type?.toLowerCase() === t)?.id ?? null;
+}
+
+/**
+ * V4-197 — ce que le jet doit savoir pour les opérations du réservoir : le
+ * premier round (Assassinat, Coup meurtrier) et les sauvegardes de la cible
+ * qu'une opération lui impose. Lu seulement quand une réaction en dépend.
+ */
+export function exigencesDuJet(candidates: readonly { activation: { roll_operations?: readonly RollOperation[] } }[]): {
+  premierRound: boolean;
+  sauvegardesDeLaCible: ("str" | "dex" | "con" | "int" | "wis" | "cha")[];
+} {
+  const ops = candidates.flatMap((c) => c.activation.roll_operations ?? []);
+  return {
+    premierRound: ops.some((o) => (o.op === "add_damage" || o.op === "target_save") && o.first_round === true),
+    sauvegardesDeLaCible: [...new Set(ops.flatMap((o) => (o.op === "target_save" ? [o.ability] : [])))],
+  };
 }

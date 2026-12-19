@@ -1,5 +1,6 @@
 "use client";
 
+import { armesDAptitude } from "@/src/core/rules/armesDAptitude";
 import { aLaManifestation } from "@/lib/ui/pacteDeLaChaine";
 import { PERCEPTION_TRANSFEREE } from "@/src/core/rules/pacteDeLaChaine";
 import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
@@ -870,6 +871,8 @@ export default function PlayableCharacterSheet({
                 onExtraAttack={(_item, arme) => jets.attaquerArme(arme, advantage, { enPlus: true })}
                 mainsNues={{ de: sheet.martialArtsDie ?? null, renforcee: sheet.empoweredStrikes === true }}
                 onUnarmed={(arme, quoi) => (quoi === "attaque" ? jets.attaquerArme(arme, advantage) : jets.degatsArme(arme, false))}
+                armesDAptitude={armesDAptitude(sheet.features)}
+                onArmeDAptitude={(arme, quoi, enPlus) => (quoi === "attaque" ? jets.attaquerArme(arme, advantage, { enPlus }) : jets.degatsArme(arme, false))}
                 spellcasting={spellcasting}
                 preparedSpells={preparedSpells}
                 spellSlots={sheet.spellcasting?.slots ?? {}}

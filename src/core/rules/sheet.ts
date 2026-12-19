@@ -30,7 +30,7 @@ import { rollDice } from "../dice/roll";
 import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
 import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/playable";
-import type { ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
+import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import { additiveTerms, containsDice } from "../formula/inspect";
@@ -209,6 +209,8 @@ export interface ResolvedFeature {
   auras?: Aura[];
   /** V3.1-168 : les retouches que cette règle apporte à d'autres (Aura étendue). */
   patches?: Patch[];
+  /** V4-197 : les armes que donne la règle, sans objet du sac (Lames psychiques). */
+  weapons?: ArmeDAptitude[];
   /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
   option?: string;
 }
@@ -500,6 +502,8 @@ export interface DerivedSheet {
   initiativeSwap: boolean;
   /** V4-118 (H5, cibles `spell_miss.half_damage[.cantrip]`) : un sort raté, ou réussi par la cible, inflige quand même la moitié de ses dégâts (Sort mineur appuyé : les sorts mineurs). */
   halfDamageOnSpellMiss: "none" | "cantrip" | "all";
+  /** V4-197 (Omniprésence, cible `cunning_strike.trip_second_target`) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature. */
+  tripSecondTarget?: true;
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
@@ -1274,6 +1278,7 @@ export function characterSheet(
   // V4-118 (H3, H5) : l'échange d'Initiative, la moitié des dégâts d'un sort raté.
   const initiativeSwap = drapeau("initiative.swap");
   const halfDamageOnSpellMiss: DerivedSheet["halfDamageOnSpellMiss"] = drapeau("spell_miss.half_damage") ? "all" : drapeau("spell_miss.half_damage.cantrip") ? "cantrip" : "none";
+  const tripSecondTarget = drapeau("cunning_strike.trip_second_target");
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
   const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
@@ -1377,7 +1382,7 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
