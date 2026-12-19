@@ -777,7 +777,10 @@ export async function repondreContresortDuPj(
     const incantation = fiche ? incantationDuPnj(fiche.actions) : null;
     const cleLancee = lu.quoi.kind === "sort" ? lu.quoi.cle : null;
     const sortLance = cleLancee ? incantation?.sorts.find((x) => x.key === cleLancee) : undefined;
-    const niveauLance = sortLance && incantation ? (sortLance.niveauLance ?? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key)?.niveau) : undefined;
+    // Sa fiche de sort (son niveau, son nom) n'est lue que si la réaction peut le voler.
+    const vole = (contre.activation.event_operations ?? []).some((o) => o.op === "cancel" && o.steal_spell !== undefined);
+    const ficheDuSort = vole && sortLance && incantation ? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key) : undefined;
+    const niveauLance = sortLance?.niveauLance ?? ficheDuSort?.niveau;
     const issue = await contrerLeSortDUnPnj(supabase, {
       ctx,
       campaignId: p.campaignId,
@@ -787,7 +790,7 @@ export async function repondreContresortDuPj(
       pnj: p.lanceur,
       sortNom: `Le sort de ${p.lanceur.label} (${nomDuSort})`,
       ...(fiche ? { bonusDuPnj: fiche.sauvegarde } : {}),
-      ...(sortLance && niveauLance !== undefined ? { sort: { cle: sortLance.key, niveau: niveauLance } } : {}),
+      ...(sortLance && niveauLance !== undefined ? { sort: { cle: sortLance.key, niveau: niveauLance, ...(ficheDuSort ? { nom: ficheDuSort.nom } : {}) } } : {}),
       ...(incantation ? { caracIncantation: incantation.caracteristique } : {}),
       peutEcrireLePnj: p.callerIsGm,
     });

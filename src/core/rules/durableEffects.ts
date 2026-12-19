@@ -742,3 +742,21 @@ export function objetsQuiQuittentLaMain(
 ): string[] {
   return avant.filter((a) => a.equipped === true && apres.find((b) => b.id === a.id)?.equipped !== true).map((a) => `item:${a.id}`);
 }
+
+/**
+ * V4-197 (Voile psychique) — ce que font les auteurs d'une liste d'effets appliqués : infliger des dégâts à une
+ * autre créature (`damage_dealt`, sujet : l'auteur du coup) et imposer une sauvegarde à une autre créature
+ * (`forced_save`, sujet : celui qui agit). Pur ; l'appelant les passe à l'expiration des effets.
+ */
+export function evenementsDesAuteurs(
+  coups: readonly { who: string; by?: string | undefined }[],
+  sauvegardes: readonly { who: string }[],
+  auteur: string | undefined,
+): { kind: "game_event"; event: "damage_dealt" | "forced_save"; subject: string }[] {
+  const soi = (who: string) => auteur !== undefined && (who === auteur || who === `entity:${auteur}`);
+  const blesseurs = [...new Set(coups.flatMap(({ who, by }) => (by && by !== who ? [by] : [])))];
+  return [
+    ...blesseurs.map((subject) => ({ kind: "game_event" as const, event: "damage_dealt" as const, subject })),
+    ...(auteur !== undefined && sauvegardes.some((x) => !soi(x.who)) ? [{ kind: "game_event" as const, event: "forced_save" as const, subject: auteur }] : []),
+  ];
+}

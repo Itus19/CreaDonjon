@@ -10,6 +10,7 @@ import { incantationDuPnj } from "@/src/core/rules/npcSpells";
 import type { Activation } from "@/src/core/schemas/rule-blocks/playable";
 import type { Json } from "@/src/types/database";
 import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { slotLevelsAvailable } from "@/src/core/rules/spellCast";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -60,9 +61,9 @@ export async function contrerLeSortDUnPnj(
     /** V4-127 : le bonus de sauvegarde du PNJ déjà connu (une fiche de monstre du catalogue, à la table) ; absent : lu dans sa fiche du wiki. */
     bonusDuPnj?: (ability: Ability) => number;
     /** V4-197 : le sort lancé (clé, niveau), pour le voler ; et la caractéristique d'incantation du lanceur si elle est déjà connue. */
-    sort?: { cle: string; niveau: number };
+    sort?: { cle: string; niveau: number; /** Son vrai nom : le voleur le connaît une fois volé, même s'il ne l'avait pas reconnu. */ nom?: string };
     caracIncantation?: Ability;
-    /** V4-197 : faux, une joueuse répond à la table : l'effet sur la ligne du PNJ revient au MJ. */
+    /** V4-197 : faux, une joueuse répond à la table : l'effet sur la ligne du PNJ passe par l'écriture signée du moteur (ADR 0041). */
     peutEcrireLePnj?: boolean;
   },
 ): Promise<IssueDAnnulation> {
@@ -145,9 +146,11 @@ export async function contrerLeSortDUnPnj(
     if (!vole) faits.push(`${p.ctx.entityName} ne peut pas voler ce sort (${p.sort.niveau < 1 ? "un sort mineur" : "d'un niveau qu'il lui est impossible de lancer"}).`);
     else {
       const heures = op.steal_spell.hours;
-      await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { entityId: p.ctx.entityId }, source: p.ctx.entityId, cle: p.sort.cle, vers: "voleur", label: `Sort volé : ${p.sortNom}`, regle: p.regle, heures });
-      if (p.peutEcrireLePnj !== false) await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { participantId: p.pnj.id }, source: p.ctx.entityId, cle: p.sort.cle, vers: "vole", label: `Sort perdu : ${p.sortNom}`, regle: p.regle, heures });
-      faits.push(`${p.ctx.entityName} vole ${p.sortNom} : préparé pendant ${heures} heures ; ${p.pnj.label} ne peut plus le lancer d'ici là${p.peutEcrireLePnj === false ? " (au MJ de le retenir)" : ""}.`);
+      const nom = p.sort.nom ?? p.sortNom;
+      const signee = p.peutEcrireLePnj === false;
+      await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { entityId: p.ctx.entityId }, source: p.ctx.entityId, cle: p.sort.cle, vers: "voleur", label: `Sort volé : ${nom}`, regle: p.regle, heures, signee: false });
+      await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { participantId: p.pnj.id }, source: p.ctx.entityId, cle: p.sort.cle, vers: "vole", label: `Sort perdu : ${nom}`, regle: p.regle, heures, signee });
+      faits.push(`${p.ctx.entityName} vole ${nom} : préparé pendant ${heures} heures ; ${p.pnj.label} ne peut plus le lancer d'ici là.`);
     }
   }
   return { annule: issue.annule, seulSurSoi, faits };
@@ -156,7 +159,7 @@ export async function contrerLeSortDUnPnj(
 /** V4-197 — un côté du vol, posé comme un effet qui dure `heures` heures. */
 async function poserLeVol(
   supabase: TypedClient,
-  p: { campaignId: string; bearer: { entityId: string } | { participantId: string }; source: string; cle: string; vers: "voleur" | "vole"; label: string; regle: string; heures: number },
+  p: { campaignId: string; bearer: { entityId: string } | { participantId: string }; source: string; cle: string; vers: "voleur" | "vole"; label: string; regle: string; heures: number; /** Au nom d'une joueuse : la ligne d'un PNJ s'écrit par le changement signé du moteur. */ signee: boolean },
 ): Promise<void> {
   const bearer = "entityId" in p.bearer ? p.bearer.entityId : `participant:${p.bearer.participantId}`;
   const effet: ActiveDurableEffect = {
@@ -179,6 +182,13 @@ async function poserLeVol(
     sortVole: { cle: p.cle, vers: p.vers },
   };
   const row = effectToRow(effet, p.regle);
+  if (p.signee && "participantId" in p.bearer) {
+    await applySignedEngineChange(supabase, {
+      campaignId: p.campaignId,
+      changes: [{ kind: "effect_add", id: p.bearer.participantId, bearer: "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers as unknown[], duration: row.duration as unknown as Record<string, unknown>, payload: row.payload as unknown as Record<string, unknown> } }],
+    });
+    return;
+  }
   await insertFeatureEffect(supabase, {
     campaignId: p.campaignId,
     bearer: p.bearer,

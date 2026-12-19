@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { evenementsDesAuteurs, sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -427,5 +427,19 @@ describe("V4-192 — un modificateur qui suit l'emplacement est figé à la pose
 
   it("sans emplacement connu, la formule reste telle quelle", () => {
     expect(instantiateDurableEffect(aide, at).modifiers).toEqual(aide.modifiers);
+  });
+});
+
+describe("V4-197 — ce que font les auteurs (Voile psychique)", () => {
+  it("infliger des dégâts à une autre créature, imposer une sauvegarde à une autre créature", () => {
+    expect(evenementsDesAuteurs([{ who: "participant:g1", by: "pj" }, { who: "participant:g2", by: "pj" }], [{ who: "participant:g1" }], "pj")).toEqual([
+      { kind: "game_event", event: "damage_dealt", subject: "pj" },
+      { kind: "game_event", event: "forced_save", subject: "pj" },
+    ]);
+  });
+
+  it("se blesser soi-même ou sauvegarder soi-même ne compte pas ; sans auteur, pas de sauvegarde imposée", () => {
+    expect(evenementsDesAuteurs([{ who: "pj", by: "pj" }], [{ who: "pj" }, { who: "entity:pj" }], "pj")).toEqual([]);
+    expect(evenementsDesAuteurs([], [{ who: "participant:g1" }], undefined)).toEqual([]);
   });
 });

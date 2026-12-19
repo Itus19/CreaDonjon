@@ -5363,6 +5363,7 @@ async function jouerTourDesPnjSansSelles(
                   ...(lance.conduites?.length ? { conduites: lance.conduites.map((c) => ({ bearer: c.bearer, ...effectToRow(c, sort.key) })) } : {}),
                   niveau: sort.niveauLance ?? mecanique.niveau,
                   carac: incantation.caracteristique,
+                  ...(nomVu !== mecanique.nom ? { nomReel: mecanique.nom } : {}),
                 },
               },
             };

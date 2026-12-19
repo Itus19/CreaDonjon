@@ -67,7 +67,7 @@ export async function repondreReaction(
         pnj,
         sortNom: sort?.nom ?? "son sort",
         // V4-197 (Voleur de sorts) : le sort à voler, et la caractéristique de la sauvegarde du lanceur.
-        ...(sort && sort.niveau !== undefined ? { sort: { cle: sort.cle, niveau: sort.niveau } } : {}),
+        ...(sort && sort.niveau !== undefined ? { sort: { cle: sort.cle, niveau: sort.niveau, nom: sort.nomReel ?? sort.nom } } : {}),
         ...(sort?.carac ? { caracIncantation: sort.carac } : {}),
       });
       faits = r.faits;

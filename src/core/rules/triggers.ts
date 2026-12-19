@@ -62,6 +62,8 @@ export const TRIGGER_EVENTS = [
   // V4-133 (ADR 0161) : le sujet vient de payer une action, une action Bonus ou une Réaction
   // (« aussitôt après que vous avez entrepris une action » : Fusion avec l'ombre).
   "action_taken",
+  // V4-197 (Voile psychique, ADR 0180) : le sujet vient d'imposer une sauvegarde à une autre créature.
+  "forced_save",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 

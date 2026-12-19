@@ -5,7 +5,7 @@ import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
-import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, evenementsDesAuteurs } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
@@ -547,11 +547,18 @@ export async function applyResolvedEffects(
     if (!ligne) return [auteur];
     return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
   };
-  if (blesses.length > 0) {
+  // V4-197 (Voile psychique) : l'auteur des dégâts (`damage_dealt`) et celui qui impose une sauvegarde à une autre créature
+  // (`forced_save`) font aussi tomber leurs effets qui finissent ainsi ; une lecture des effets seulement s'il y a l'un ou l'autre.
+  const evenementsDeLAuteur = evenementsDesAuteurs(
+    blesses,
+    params.effects.filter((e) => e.action === "saving_throw"),
+    params.actor?.entityId,
+  );
+  if (blesses.length > 0 || evenementsDeLAuteur.length > 0) {
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })),
+        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })), ...evenementsDeLAuteur],
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,
@@ -2881,7 +2888,7 @@ export async function resolveTargetedRoll(
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
-    const gestes: TriggerEvent[] = input.kind === "spell_save" || input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
+    const gestes: TriggerEvent[] = input.kind === "spell_save" ? ["spell_cast", "forced_save"] : input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }

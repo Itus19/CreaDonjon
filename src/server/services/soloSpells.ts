@@ -1301,7 +1301,7 @@ export async function castSoloSpell(
   // V4-133 (Fusion avec l'ombre) : lancer un sort (ou attaquer par un sort) fait tomber les effets du personnage qui finissent ainsi.
   if (params.campaignId) {
     const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
-    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
+    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : []), ...(spell.genre === "save" ? (["forced_save"] as const) : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé donne ses PV temporaires à l'allié nommé, sinon au clerc.
