@@ -3189,6 +3189,8 @@
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "libererAllie": "Libérer {allie} de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "secouer": "Secouer {allie}",
+    "erreurSecouer": "Le geste n'a pas pu être joué.",
     "eteindre": "Éteindre les flammes (action)",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "retendre": "Retendre {piege} (action)",

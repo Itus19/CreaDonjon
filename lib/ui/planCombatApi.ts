@@ -122,20 +122,29 @@ export interface RetensionOfferte {
 /** V4-132 — un objet posé (chausse-trappes, billes, piège) que la ligne peut ramasser. */
 export type RamassageOffert = RetensionOfferte;
 
+/** V4-195 — « Secouer {allié} » offert à une ligne : un allié à son contact, endormi ou hébété. */
+export interface ReveilOffert {
+  participantId: string;
+  allieId: string;
+  allie: string;
+  dort: boolean;
+}
+
 /** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes, retendre un piège, ramasser un objet posé), en une lecture des zones du combat. */
-export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[] }> {
+export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[]; reveils: ReveilOffert[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
     console.error("Gestes de secours illisibles", res.status);
-    return { liberations: [], extinctions: [], retensions: [], ramassages: [] };
+    return { liberations: [], extinctions: [], retensions: [], ramassages: [], reveils: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown }) : {};
+  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown; reveils?: unknown }) : {};
   return {
     liberations: Array.isArray(lu.liberations) ? (lu.liberations as LiberationOfferte[]) : [],
     extinctions: Array.isArray(lu.extinctions) ? (lu.extinctions as ExtinctionOfferte[]) : [],
     retensions: Array.isArray(lu.retensions) ? (lu.retensions as RetensionOfferte[]) : [],
     ramassages: Array.isArray(lu.ramassages) ? (lu.ramassages as RamassageOffert[]) : [],
+    reveils: Array.isArray(lu.reveils) ? (lu.reveils as ReveilOffert[]) : [],
   };
 }
 
@@ -159,6 +168,17 @@ export async function ramasser(campaignId: string, combatId: string, corps: { pa
     throw new Error(message);
   }
   return lu as { ramasse: boolean; phrase: string; over: boolean };
+}
+
+/** V4-195 — secouer un allié : le serveur revérifie, paie l'action et lève le sommeil ou l'hébétude. Un refus lève son message. */
+export async function secouer(campaignId: string, combatId: string, corps: { participantId: string; allieId: string }, parDefaut: string): Promise<{ reveille: boolean; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/shake-awake`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { reveille: boolean; phrase: string; over: boolean };
 }
 
 /** Éteindre les flammes : le serveur paie l'action, retire « En feu » et met À terre. Un refus lève son message. */

@@ -18376,11 +18376,6 @@
     "coverage": {
       "gaps": [
         {
-          "text": "si quelqu’un d’autre consacre une action à la sortir de son hébétude",
-          "missing": "En solo, « je secoue X » (et un PNJ pour son allié) tire la créature de son hébétude par une action ; à la table, le MJ retire l'effet à la main (V4-195).",
-          "brick": "other"
-        },
-        {
           "text": "Chaque créature prise dans la zone, si elle voit le motif",
           "missing": "Le Cube de 9 m n'est pas sur la fiche du sort : chaque créature visée se nomme ; qui ne voit pas le motif s'en défait à la main (V4-195).",
           "brick": "other"

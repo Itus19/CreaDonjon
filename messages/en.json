@@ -3184,6 +3184,8 @@
     "seLiberer": "Break free of {zone} (DC {dd})",
     "libererAllie": "Free {allie} from {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
+    "secouer": "Shake {allie}",
+    "erreurSecouer": "The gesture could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",

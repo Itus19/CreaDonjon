@@ -54,4 +54,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Image miroir contre un sort de monstre à la table** : le sort d'attaque qu'un monstre du MJ lance (`lancerPourUnMonstre`) passe par le même d6 par double ; un double qui le prend retire la cible des dégâts et de l'état. La fiche du lanceur lit ses sens (vision aveugle, vision véritable).
 - **Clignotement hors d'atteinte à la table** : le d6 réussi pose sur la ligne la marque `ethere` (« Sur le Plan Éthéré »), levée au début de son tour suivant avec la phrase du retour. Tant qu'elle tient, un jet ciblé (attaque, sort) d'une autre ligne ne part pas, et un sort de monstre la retire de ses cibles. Le retour à 3 m au plus de l'espace quitté se place à la main.
-- **Secouer à la table** (Motif hypnotique) : non fait, il faut un geste nouveau à l'écran de la table, donc des esquisses.
+
+## Fait, sixième lot (« Compléter d'abord », 19 décembre)
+
+- **Secouer à la table** — Forme : rangée d'action (`specs/grammaire-des-mecaniques.md` §2.2), à côté de « Libérer un allié » dans `SeLibererDeZone`, sans esquisse. « Secouer Brann », un bouton par allié du même camp à 1,50 m (sans positions : toujours), endormi par un sommeil qu'une action secoue ou hébété par Motif hypnotique (`reveilsDesLignes`, lu dans la même réponse que les autres secours). Route `shake-awake` (Zod, MJ ou son seul PJ, revérifié par `secouerUnAllie`) : l'action se paie, les effets tombent avec leurs états (écriture signée pour une joueuse), la phrase va au Journal.
