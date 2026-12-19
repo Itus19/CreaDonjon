@@ -70,6 +70,15 @@ export function ddDEvasion(actions: readonly { name?: string; text: string }[]):
   return dds.length > 0 ? Math.max(...dds) : null;
 }
 
+/**
+ * V4-196 — la prise se défait mal (l'Engluage de la mimique) : « Ability checks
+ * made to escape this grapple have Disadvantage », ou sa traduction, dans
+ * l'un de ses traits ou actions.
+ */
+export function evasionAuDesavantage(entrees: readonly { name?: string; text: string }[]): boolean {
+  return entrees.some((e) => /checks? made to escape (?:this|the) grapple ha(?:ve|s) disadvantage|(?:se (?:dégager|libérer)|s['’](?:échapper|extraire))[^.]{0,40}(?:prise|empoignade)[^.]{0,40}désavantage/i.test(e.text));
+}
+
 // ---------------------------------------------------------------------------
 // Engloutir
 // ---------------------------------------------------------------------------

@@ -22,6 +22,7 @@ import { jouerLaConsequence } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { serverRng } from "@/src/server/services/rng";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -152,6 +153,8 @@ export async function jouerUnGesteDeMagieDuLieu(
 
   // Le geste du noyau, complété par ce que sait le serveur (noms, DD de la fiche, dé d'Investigation).
   let geste: GesteDeMagieDuLieu;
+  /** V4-196 : la lame du Tarot déjà dépensée, rendue au paquet si le bloc ne s'écrit pas. */
+  let rendreLaLame: (() => Promise<void>) | null = null;
   switch (g.kind) {
     case "objet_sort": {
       const nom = nomDe(g.lanceurId);
@@ -182,10 +185,19 @@ export async function jouerUnGesteDeMagieDuLieu(
       const nom = nomDe(g.lanceurId);
       if (!nom) return { erreur: "Ce personnage n'est pas de la campagne." };
       // V4-196 (compléments) : la lame se tire du paquet du personnage, par son activation (une carte dépensée, le d100 du serveur).
+      const avant = (await getEntityRuntimeState(supabase, g.lanceurId, p.campaignId)).resources ?? {};
       const tire = await activateFeature(supabase, { entityId: g.lanceurId, campaignId: p.campaignId, ruleKey: TAROT.cle, activationId: "draw", variantId: null, targetParticipantIds: [], callerId: p.userId, callerIsGm: true, locale: "fr" });
       if (!tire.ok) return { erreur: tire.reason === "not_enough_resource" ? `Le Tarot fantasmagorique de ${nom} n'a plus de lame.` : tire.reason === "feature_not_owned" || tire.reason === "no_activation_block" ? `${nom} n'a pas de Tarot fantasmagorique.` : `La lame ne se tire pas (${tire.reason}).` };
       const lame = LAMES_DU_TAROT.find((l) => l.apparence === tire.illusions?.[0]?.apparence);
-      if (!lame) return { erreur: "La lame tirée ne se lit pas dans le Tarot." };
+      const rendus = Object.fromEntries(Object.entries(tire.used).filter(([k, n]) => n > (avant[k] ?? 0)).map(([k]) => [k, avant[k] ?? 0]));
+      rendreLaLame = async () => {
+        if (Object.keys(rendus).length === 0) return;
+        await applyRuntimeStateChange(supabase, { entityId: g.lanceurId, campaignId: p.campaignId, patch: { resources: rendus }, note: "Tarot fantasmagorique : lame rendue (bloc non écrit)", actor: "gm", actorUserId: p.userId });
+      };
+      if (!lame) {
+        await rendreLaLame();
+        return { erreur: "La lame tirée ne se lit pas dans le Tarot." };
+      }
       geste = { ...g, lanceurNom: nom, d100: lame.de, id: crypto.randomUUID().slice(0, 12) };
       break;
     }
@@ -200,17 +212,24 @@ export async function jouerUnGesteDeMagieDuLieu(
   // V4-196 (compléments) : les rounds du combat en cours font d'abord passer le temps du lieu.
   const rounds = lesRoundsDuCombat(bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA, p.locationId, await combatQuiTourne(supabase, p.campaignId), { neuf: !bloc });
   const joue = jouerSurLaMagieDuLieu(rounds.data, p.locationId, geste);
-  if ("erreur" in joue) return joue;
+  if ("erreur" in joue) {
+    await rendreLaLame?.();
+    return joue;
+  }
   const r = rounds.fait ? { ...joue, fait: `${rounds.fait} ${joue.fait}` } : joue;
   // V4-196 : la mimique touchée adhère au personnage : l'état Agrippé se pose sur sa fiche.
   if (r.agrippe) await changeConditions(supabase, { entityId: r.agrippe.id, campaignId: p.campaignId, add: "Agrippé", actorUserId: p.userId });
   if (!bloc) {
     const cree = await createBlockWithData(supabase, { entityId: p.locationId, blockType: "world_magic", label: "Magie du lieu", visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.userId, data: r.data });
-    if (!cree.ok) return "forbidden";
+    if (!cree.ok) {
+      await rendreLaLame?.();
+      return "forbidden";
+    }
     const relu = await lireLeBloc(supabase, p.locationId);
     return { fait: r.fait, bloc: relu ? { id: relu.row.id, version: relu.row.version, data: relu.data } : null };
   }
   const ecrit = await updateBlockContent(supabase, { id: bloc.row.id, expectedVersion: bloc.row.version, display: bloc.row.display, data: r.data, visibilityLevel: bloc.row.visibility_level, visibilityScopeId: bloc.row.visibility_scope_id, changedBy: p.userId });
+  if (!ecrit.ok) await rendreLaLame?.();
   if (!ecrit.ok) return ecrit.reason === "conflict" ? { erreur: "Le bloc a changé entre-temps. Recharge-le." } : "forbidden";
   return { fait: r.fait, bloc: { id: ecrit.block.id, version: ecrit.block.version, data: r.data } };
 }

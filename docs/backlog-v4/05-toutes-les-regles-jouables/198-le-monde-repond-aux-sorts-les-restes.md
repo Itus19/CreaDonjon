@@ -6,8 +6,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **À faire.**
 - **PNJ** : un PNJ lanceur pose une illusion (sorts de PNJ, `npcSpells.ts`, après la PR 402) ; elle trompe le personnage jusqu'à son Étude.
-- **Mimique tirée** : en solo, une mimique que le moteur place seul dans une pièce (un donjon, un trésor), sans bloc du MJ ; se dégager de l'Engluage avec le désavantage du SRD.
-- **La table** : une Téléportation à la table déplace le groupe (pas seulement le fait) ; une lame du Tarot rendue si l'écriture du bloc échoue.
+- **Mimique tirée** : en solo, une mimique que le moteur place seul dans une pièce (un donjon, un trésor), sans bloc du MJ.
+- **La table** : une Téléportation à la table déplace le groupe (pas seulement le fait).
 - **Solo** : « Sortir » par la phrase du tour dépense l'action Utilisation en combat.
 
 **Critères d'acceptation**

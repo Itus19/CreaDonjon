@@ -1,4 +1,5 @@
 import "server-only";
+import { combineAdvantage } from "@/src/core/rules/action";
 import { modDeLutte } from "@/src/core/rules/moine";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -20,7 +21,7 @@ import {
   type GesteDeLutte,
 } from "@/src/core/rules/lutte";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { MARQUE_ENTRAVE_PAR_PRISE, ddDEvasion, issueEnForceAffaiblie } from "@/src/core/rules/declencheursDeMonstre";
+import { MARQUE_ENTRAVE_PAR_PRISE, ddDEvasion, evasionAuDesavantage, issueEnForceAffaiblie } from "@/src/core/rules/declencheursDeMonstre";
 import type { SceneState } from "@/src/core/rules/scene";
 import { depenserGeste, suiteDuTour } from "@/src/core/rules/tourSolo";
 import { spendMovement, type TurnBudget } from "@/src/core/rules/turnBudget";
@@ -187,10 +188,13 @@ export async function jouerLutteSolo(
       const agrippeur = tenue ? lu.lignes.find((l) => l.id === tenue.sourceId) : undefined;
       // Sans source connue (une attaque qui empoigne, un état posé sans « par qui ») : le plus fort des ennemis à son contact.
       let dd = 10;
+      let desavantage = false;
       if (agrippeur) {
         const fiche = await ficheDe(supabase, agrippeur);
         // V4-142 : le DD d'évasion que sa fiche écrit (« escape DC 19 »), sinon celui de la lutte.
         if (fiche) dd = ddDEvasion(fiche.actions) ?? ddDeLaFiche(fiche);
+        // V4-196 : une prise qui se défait au désavantage (l'Engluage de la mimique).
+        if (fiche) desavantage = evasionAuDesavantage([...fiche.traits, ...fiche.actions]);
       } else {
         for (const e of lu.lignes.filter((l) => l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0 && auContact(pj, l, params.scene))) {
           const fiche = await ficheDe(supabase, e);
@@ -200,7 +204,7 @@ export async function jouerLutteSolo(
       const paye = await payer("action");
       if (paye.interdit) return { geste: { budget: paye.budget, over: true, neuf, lu, interdit: paye.interdit }, fait: `${qui} ne peut pas tenter de se dégager.` };
       const skills: Skill[] = ["athletics", "acrobatics"];
-      const choix = meilleurJet(skills.map((s) => ({ cle: s, bonus: ctx.sheet.skills[s].mod, issue: testSelonEtats(profilPj, { ability: SKILL_ABILITIES[s] }).avantage })));
+      const choix = meilleurJet(skills.map((s) => ({ cle: s, bonus: ctx.sheet.skills[s].mod, issue: desavantage ? combineAdvantage("disadvantage", testSelonEtats(profilPj, { ability: SKILL_ABILITIES[s] }).avantage) : testSelonEtats(profilPj, { ability: SKILL_ABILITIES[s] }).avantage })));
       const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue);
       const nomJet = choix.cle === "athletics" ? "Athlétisme" : "Acrobaties";
       const lu2 = { ...lu, budget: paye.budget };
