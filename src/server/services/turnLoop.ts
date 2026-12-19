@@ -1,4 +1,5 @@
 import "server-only";
+import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
@@ -201,7 +202,10 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       if (intent?.light_extra === true) return { kind: "attack", light: "extra" };
       const item = ctx.inventoryData?.items.find((i) => i.id === intent?.action_id);
       const ref = (item as { ref?: { kind?: string; key?: string } } | undefined)?.ref;
-      const legere = ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true;
+      // V4-197 : une arme d'aptitude qui a une attaque en plus (Lames psychiques) l'ouvre comme une arme Légère.
+      const legere =
+        (ref?.kind === "rule" && typeof ref.key === "string" && ctx.weaponByKey[ref.key]?.properties.includes("light") === true) ||
+        (typeof intent?.action_id === "string" && ouvreUneAttaqueEnPlus(ctx.sheet.features, intent.action_id));
       // V4-173 : la cible de l'attaque, pour Briseur de hordes (la distance est lue sur le plan au moment de payer).
       const cible = (intent as { target_id?: unknown } | undefined)?.target_id;
       const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};

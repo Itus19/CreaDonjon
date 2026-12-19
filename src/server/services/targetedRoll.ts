@@ -5,12 +5,12 @@ import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
-import { briquesDeLEffet, effectFromRow } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, evenementsDesAuteurs } from "@/src/core/rules/durableEffects";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
@@ -42,7 +42,7 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -99,6 +99,8 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { reductionsALaTable } from "@/src/server/services/reductionsALaTable";
+import { cibleNAPasJoue } from "@/src/server/services/combatOrder";
+import { armeDAptitude, ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
@@ -141,7 +143,7 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import { partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { exigencesDuJet, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { ARME_SACREE } from "@/src/core/rules/armeSacree";
 import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
 
@@ -577,11 +579,18 @@ export async function applyResolvedEffects(
     if (!ligne) return [auteur];
     return participants.filter((p) => p.is_ally === ligne.is_ally).flatMap((p) => [`participant:${p.id}`, ...(p.entity_id ? [p.entity_id] : [])]);
   };
-  if (blesses.length > 0) {
+  // V4-197 (Voile psychique) : l'auteur des dégâts (`damage_dealt`) et celui qui impose une sauvegarde à une autre créature
+  // (`forced_save`) font aussi tomber leurs effets qui finissent ainsi ; une lecture des effets seulement s'il y a l'un ou l'autre.
+  const evenementsDeLAuteur = evenementsDesAuteurs(
+    blesses,
+    params.effects.filter((e) => e.action === "saving_throw"),
+    params.actor?.entityId,
+  );
+  if (blesses.length > 0 || evenementsDeLAuteur.length > 0) {
     try {
       await expireFeatureEffects(supabase, {
         campaignId: params.campaignId,
-        events: blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })),
+        events: [...blesses.map(({ who, by }) => ({ kind: "game_event" as const, event: "damage_taken" as const, subject: who, ...(by ? { by: campDe(by) } : {}) })), ...evenementsDeLAuteur],
         callerId: params.callerId,
         callerIsGm: !params.signedWrites,
         combatId: params.combatId,
@@ -1403,6 +1412,9 @@ export async function resolveTargetedRoll(
     // V4-167 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
     const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
     if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
+    // V4-197 : une arme que donne une règle (Lames psychiques), étiquetée par son identifiant.
+    const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
+    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon) };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
     const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
@@ -1625,6 +1637,8 @@ export async function resolveTargetedRoll(
         ...(marquesDuJet?.situations ?? []),
         ...(allieAuContact(posDe(target), alliesDeLAssaillant.map((p) => ({ pos: posDe(p), conditions: etats(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
         ...(vue?.targetSees === "unseen" ? (["unseen_by_target"] as const) : []),
+        // V4-197 (Assassinat) : au premier round, la cible n'a pas encore joué ; l'ordre n'est lu que si la fiche du PJ le demande.
+        ...(action.kind === "weapon" && ctx && litLaSituation(ctx.sheet.situationalModifiers, "target_not_acted") && cibleNAPasJoue(combat, tousParticipants, attaquant, target) ? (["target_not_acted"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
         ...(enPleinSoleil(combat.lighting) || soleilDeZone ? (["in_sunlight"] as const) : []),
       ],
@@ -1750,7 +1764,8 @@ export async function resolveTargetedRoll(
     if (!params.preset) {
       // Combat à deux armes : l'attaque en plus d'une arme Légère se paie en action Bonus, après une attaque Légère.
       const enPlus = action.kind === "weapon" && action.extra === "light";
-      const legere = armeDuJet?.properties.includes("light") === true;
+      // V4-197 : une arme d'aptitude qui a une attaque en plus (Lames psychiques) l'ouvre comme une arme Légère.
+      const legere = armeDuJet?.properties.includes("light") === true || (action.kind === "weapon" && ctx !== null && ouvreUneAttaqueEnPlus(ctx.sheet.features, action.itemId));
       // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
       const frappeDuMoine = action.kind === "weapon" && action.monkStrike && ctx && params.moine ? await params.moine.payer(ctx, action.monkStrike) : null;
       if (frappeDuMoine) for (const f of frappeDuMoine.faits) fait(f);
@@ -1893,12 +1908,17 @@ export async function resolveTargetedRoll(
       Object.fromEntries(c.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, c.characterData.choices[r.id]]));
     if (action.kind === "weapon" && ctx && target.ac !== null && verdict !== null) {
       const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
-      const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
-      const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
-      const arme = brute && ref?.kind === "rule" ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)), ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : null;
+      const refObjet = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
+      // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
+      const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
+      const ref = donnee ? { kind: "rule" as const, key: donnee.id } : refObjet;
+      const brute = donnee ? donnee.weapon : ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
+      const pacte = brute ? avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)) : null;
+      // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
+      const arme = pacte && !donnee && ref?.kind === "rule" ? sousLaCrosse(pacte, ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : pacte;
       const botteJouee =
         ref?.kind === "rule" && arme
-          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
+          ? effectiveMastery({ weaponMastery: arme.masteryKey ?? null, mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises(ctx), ref.key), override: botteTactique, tacticalMaster: ctx.sheet.features.some((f) => f.key === "fighter-tactical-master") })
           : null;
       if (ref?.kind === "rule" && arme && botteJouee) {
         const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
@@ -2138,6 +2158,15 @@ export async function resolveTargetedRoll(
       if (reactionSelonLeType(pool.candidates)) {
         roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).creatureType };
       }
+      // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
+      const exigences = exigencesDuJet(pool.candidates);
+      if (exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+      if (exigences.sauvegardesDeLaCible.length > 0) {
+        const targetSaves: NonNullable<PendingRoll["targetSaves"]> = {};
+        for (const carac of exigences.sauvegardesDeLaCible)
+          targetSaves[carac] = (await targetSaveBonus(supabase, { target, isPc: targetIsPc, ability: carac, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale })).bonus;
+        roll = { ...roll, targetSaves };
+      }
       // V4-125 (esquisse A) : un roublard qui frappe à l'arme voit ses options de Frappe malicieuse avec son Attaque sournoise.
       const regles = ctx?.sheet.features.map((f) => f.key) ?? [];
       const frappes =
@@ -2150,6 +2179,14 @@ export async function resolveTargetedRoll(
                 trousseDEmpoisonneur: porteUneTrousseDEmpoisonneur((ctx.inventoryData?.items ?? []) as { ref?: { kind?: string; key?: string }; name?: string; label?: string }[]),
                 tailleCible: await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale }),
                 table: true,
+                // V4-197 (Omniprésence, esquisse A) : les autres créatures debout du combat, lues seulement si la fiche le permet.
+                ...(ctx.sheet.tripSecondTarget
+                  ? {
+                      secondesCibles: (participantsSignes ?? (await listCombatParticipants(supabase, combat.id)))
+                        .filter((l) => l.id !== target.id && l.entity_id !== ctx.entityId && (l.hp_current ?? 1) > 0)
+                        .map((l) => ({ id: l.id, nom: l.label })),
+                    }
+                  : {}),
               }),
             }
           : undefined;
@@ -2329,7 +2366,8 @@ export async function resolveTargetedRoll(
             participantIds: [...cibles.map((c) => c.id), ...(lanceuse ? [lanceuse.id] : [])],
           });
       const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
-      const casterConditions = conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key);
+      // V4-197 : Cachée compte comme Invisible ; lus avant que le sort ne fasse tomber l'Invisibilité (« pendant ce tour »).
+      const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key));
       for (const c of cibles) {
         const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === c.entity_id) || e.combat_participant_id === c.id);
         const issue = saveRuleOutcome(echecsImposes, { spellKey: action.spellKey, casterId: ctx.entityId, targetConditions: conditionsWithSource(etats(c), surCible), casterConditions });
@@ -2860,6 +2898,12 @@ export async function resolveTargetedRoll(
           })
         : [];
     if (allies.length > 0) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, allies } };
+    // V4-197 (ADR 0180) : la sauvegarde demandée à la personne qui joue la cible est imposée par le lanceur, dès la demande ;
+    // le sort aussi est lancé (ce chemin rend la main avant les gestes de fin).
+    if (ctx) {
+      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", "forced_save"], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+      for (const t of tombes) fait(`${t.label} : l'effet prend fin.`);
+    }
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
       combatId: combat.id,
@@ -2937,7 +2981,12 @@ export async function resolveTargetedRoll(
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
-    const gestes: TriggerEvent[] = input.kind === "spell_save" || input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
+    // V4-197 (ADR 0180) : une sauvegarde demandée à une personne de la table (coup qui impose une sauvegarde) est imposée aussi.
+    const imposee = input.kind === "spell_save" || demandesDeZone.length > 0;
+    const gestes: TriggerEvent[] = [
+      ...(input.kind === "spell_save" || input.kind === "spell_effect" ? (["spell_cast"] as const) : [verdict === "hit" ? ("attack_hit" as const) : ("attack_miss" as const), ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])]),
+      ...(imposee ? (["forced_save"] as const) : []),
+    ];
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }

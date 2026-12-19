@@ -36,13 +36,14 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { DurableEffect } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
-import { listCombatParticipants, listCombatsForCampaign } from "@/src/server/repos/combats";
+import { listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getRuntimeState } from "@/src/server/repos/runtimeState";
@@ -404,6 +405,43 @@ function abilityKey(raw: string): Ability | null {
 
 function advantageLabel(advantage: AdvantageState): string {
   return advantage === "advantage" ? " (avantage)" : advantage === "disadvantage" ? " (désavantage)" : "";
+}
+
+/**
+ * V3.1-191/207, V4-197 — ce que les règles du lanceur imposent aux sauvegardes
+ * contre son sort, en solo comme à la table : désavantage (Embuscade magique,
+ * lanceur Invisible ou Caché au lancer), échec d'office (Mante de majesté).
+ * Les états sont lus avant que le sort ne fasse tomber l'Invisibilité, ce qui
+ * tient la règle « pendant ce tour ». Une lecture des effets, seulement en
+ * combat et seulement si une aptitude du lanceur en impose.
+ */
+async function issuesImposeesEnSolo(
+  supabase: TypedClient,
+  params: { ctx: CharacterActionContext; campaignId: string | null; combatId: string | null; spellKey: string; cibles: readonly string[] }
+): Promise<Map<string, "fail" | "disadvantage">> {
+  const issues = new Map<string, "fail" | "disadvantage">();
+  const regles = params.ctx.sheet.features.flatMap((f) => f.forcedSaveFailures ?? []);
+  if (regles.length === 0 || !params.campaignId || !params.combatId || params.cibles.length === 0) return issues;
+  const lignes = await listCombatParticipants(supabase, params.combatId);
+  const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+  const lanceur = lignes.find((l) => l.entity_id === params.ctx.entityId);
+  const visees = params.cibles.flatMap((id) => {
+    const l = lignes.find((x) => `participant:${x.id}` === id);
+    return l ? [{ id, ligne: l }] : [];
+  });
+  const effets = await listFeatureEffectsForBearers(supabase, {
+    campaignId: params.campaignId,
+    entityIds: [params.ctx.entityId, ...visees.flatMap((v) => (v.ligne.entity_id ? [v.ligne.entity_id] : []))],
+    participantIds: [...(lanceur ? [lanceur.id] : []), ...visees.map((v) => v.ligne.id)],
+  });
+  const surLanceur = effets.filter((e) => e.entity_id === params.ctx.entityId || (lanceur !== undefined && e.combat_participant_id === lanceur.id));
+  const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key));
+  for (const v of visees) {
+    const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === v.ligne.entity_id) || e.combat_participant_id === v.ligne.id);
+    const issue = saveRuleOutcome(regles, { spellKey: params.spellKey, casterId: params.ctx.entityId, targetConditions: conditionsWithSource(etats(v.ligne), surCible), casterConditions });
+    if (issue) issues.set(v.id, issue);
+  }
+  return issues;
 }
 
 /**
@@ -854,6 +892,8 @@ export async function castSoloSpell(
       indices.set(cible.id, lu.hint);
       lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats, ...("legendaire" in lu && lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) });
     }
+    // V4-197 : Embuscade magique (désavantage) et Mante de majesté (échec d'office), lus au lancer.
+    const imposees = await issuesImposeesEnSolo(supabase, { ctx, campaignId: params.campaignId, combatId: running?.id ?? null, spellKey: spell.key, cibles: lues.map((l) => l.id) });
     // V4-184 : l'Élan d'ingéniosité d'un sphinx proche, pour les cibles de son camp.
     const elans = await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: lues.map((l) => l.id) });
     // V4-180 : les cibles combattues par le camp du lanceur : en combat, celles qui ont une ligne de combat (hors le lanceur).
@@ -864,7 +904,9 @@ export async function castSoloSpell(
       const jouees = lues.filter((l) => !(payee.includes("careful") && prudentsVoulus.includes(l.id)));
       intensifiee = payee.includes("heightened") ? (jouees[0]?.id ?? null) : null;
       return jouees.map((l) => {
-        const issueLue = l.id === intensifiee ? avecDesavantage(l.selonEtats) : l.selonEtats;
+        const imposee = imposees.get(l.id);
+        const selon = imposee === "fail" ? "fail" : imposee === "disadvantage" ? avecDesavantage(l.selonEtats) : l.selonEtats;
+        const issueLue = l.id === intensifiee ? avecDesavantage(selon) : selon;
         // V4-180 (Domination) : en combat, la cible que le camp du lanceur combat fait son jet avec l'Avantage.
         const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue) : issueLue;
         const etat: TriggerActorState = {
@@ -911,6 +953,8 @@ export async function castSoloSpell(
         continue;
       }
       if (cible.id === intensifiee) facts.push(`Sort intensifié : ${cible.label} fait sa sauvegarde avec le désavantage.`);
+      const imposee = imposees.get(cible.id);
+      if (imposee) facts.push(imposee === "fail" ? `${cible.label} rate d'office sa sauvegarde contre ${spell.label} (aptitude de ${who}).` : `${cible.label} fait sa sauvegarde avec le désavantage : ${who} n'est pas vu·e au lancer.`);
       const plein = resolus.reduce((n, e) => n + (e.action === "deal_damage" && e.who === cible.id ? Math.max(0, e.amount) : 0), 0);
       // V4-129 (Sort mineur appuyé) : une sauvegarde réussie contre un sort mineur coûte quand même la moitié.
       const appuyee = jet.passed && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
@@ -1309,7 +1353,7 @@ export async function castSoloSpell(
   // V4-133 (Fusion avec l'ombre) : lancer un sort (ou attaquer par un sort) fait tomber les effets du personnage qui finissent ainsi.
   if (params.campaignId) {
     const verdictDuSort = detail.verdict === "hit" ? ("attack_hit" as const) : detail.verdict === "miss" ? ("attack_miss" as const) : null;
-    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : [])] });
+    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", ...(verdictDuSort ? [verdictDuSort] : []), ...(spell.genre === "save" ? (["forced_save"] as const) : [])] });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-171 (Incantation puissante améliorée) : un sort mineur de clerc qui a blessé donne ses PV temporaires à l'allié nommé, sinon au clerc.

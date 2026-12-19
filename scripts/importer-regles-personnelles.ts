@@ -16,6 +16,11 @@
 //                          leurs briques jouables que l'import n'écrit pas restent
 //   --rendre-personnel     passe la variante en `personal_reference` (irréversible) et révoque ses liens de partage
 //
+// V4-197 — Un fichier `mecanique-*.json` du dossier ne porte pas de fiches mais
+// leurs briques jouables, par clé de fiche (même forme que les fichiers de
+// briques du SRD) : elles sont posées sur les fiches du lot (`appliquerMecanique`)
+// avant l'écriture. Une brique mal écrite arrête tout ; une clé sans fiche est listée.
+//
 // Écriture : `import_srd_entries` (service, migration 20260730180001), la même
 // fonction que l'import du SRD : upsert par `entry_key`, blocs remplacés en
 // entier, donc idempotent. Ici elle écrit une VARIANTE, jamais un ruleset
@@ -31,6 +36,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
+  appliquerMecanique,
   disambiguateKeys,
   duplicateKeys,
   findConflicts,
@@ -119,11 +125,17 @@ async function listHomebrewKeys(rulesetId: string): Promise<Set<string>> {
   return new Set((data ?? []).map((r) => r.entry_key));
 }
 
-function readFolder(folder: string): { entries: { family: PersonalFamily; entry: PersonalEntry; file: string }[]; incomplete: (IncompleteEntry & { file: string })[]; rejected: (RejectedRecord & { file: string })[] } {
+function readFolder(folder: string): {
+  entries: { family: PersonalFamily; entry: PersonalEntry; file: string }[];
+  incomplete: (IncompleteEntry & { file: string })[];
+  rejected: (RejectedRecord & { file: string })[];
+  mecaniques: string[];
+} {
   if (!statSync(folder, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`Dossier introuvable : ${folder}`);
-  const files = readdirSync(folder).filter((f) => f.endsWith(".json")).sort();
+  const tous = readdirSync(folder).filter((f) => f.endsWith(".json")).sort();
+  const files = tous.filter((f) => !f.startsWith("mecanique-"));
   if (files.length === 0) throw new Error(`Aucun fichier .json dans ${folder}`);
-  const out: ReturnType<typeof readFolder> = { entries: [], incomplete: [], rejected: [] };
+  const out: ReturnType<typeof readFolder> = { entries: [], incomplete: [], rejected: [], mecaniques: tous.filter((f) => f.startsWith("mecanique-")) };
   for (const file of files) {
     let content: unknown;
     try {
@@ -178,10 +190,15 @@ async function main(): Promise<void> {
   const middleRows = chain.slice(1).filter((r) => !r.is_official_base);
   console.log(`Cible : « ${target.name} » (${target.content_origin}) — chaîne : ${chain.map((r) => r.name).join(" → ")}`);
 
-  const { entries: tagged, incomplete, rejected } = readFolder(FOLDER);
+  const { entries: tagged, incomplete, rejected, mecaniques } = readFolder(FOLDER);
   const entries = tagged.map((t) => t.entry);
   const official = (await Promise.all(officialRows.map((r) => listEntries(r.id)))).flat();
   for (const r of disambiguateKeys(entries, official)) console.log(`Clé déjà prise par une fiche officielle d'un autre type : ${r.from} devient ${r.to}`);
+  // Après le suffixe : la mécanique se saisit sous la clé finale de la fiche (`assassin-subclass-…`).
+  for (const file of mecaniques) {
+    const { inconnues } = appliquerMecanique(entries, JSON.parse(readFileSync(join(FOLDER, file), "utf-8")) as Record<string, unknown>);
+    console.log(`Mécanique ${file} posée${inconnues.length > 0 ? ` ; clés sans fiche : ${inconnues.join(", ")}` : ""}.`);
+  }
   const dups = duplicateKeys(entries);
   if (dups.length > 0) throw new Error(`Clés en double dans les fichiers : ${dups.join(", ")}. Corrige les fichiers avant d'importer.`);
 

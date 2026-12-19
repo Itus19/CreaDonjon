@@ -11,6 +11,7 @@ import { corrigerALaMain, jouerActionCommune, jouerActionRestante, poserOrdreDes
 import type { OptionsDesActions } from "@/src/server/services/combatActionsRestantes";
 import type { Correction, RenduAuTour } from "@/src/core/rules/correctionsALaMain";
 import { resultatActionCommune } from "@/lib/ui/actionsCommunes";
+import { secondeLameOuverteAuVolet } from "@/lib/ui/armesDAptitudeALaTable";
 import { actionsDeBaseDuVolet, capsuleDuTour, correctionDepuisSaisie, droitsDuVolet, resteAFaire, valeurApresDelta, type ChampCorrection, type DroitsVolet } from "@/lib/ui/voletDeCombat";
 import BandeauDeCombat, { CapsuleDesEtats, CapsuleDuTour } from "./BandeauDeCombat";
 import SelecteurDAllure from "./SelecteurDAllure";
@@ -124,7 +125,7 @@ export default function VoletDeCombat(props: VoletDeCombatProps) {
           entityName={cible.entityName}
           enTete={(contexte) => <EnTetePj contexte={contexte} {...props} />}
           apresActions={actionsDeBase}
-          jetsALaTable={{ estMj: props.estMj, ...(props.apresGeste ? { apres: props.apresGeste } : {}) }}
+          jetsALaTable={{ estMj: props.estMj, ...(props.apresGeste ? { apres: props.apresGeste } : {}), secondeLameOuverte: secondeLameOuverteAuVolet(props.tour) }}
         />
       </div>
     );

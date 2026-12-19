@@ -462,6 +462,7 @@
           "damage_multiplier": "Multiply the damage",
           "add_damage": "Add damage",
           "attacker_save": "Attacker's save, or the attack misses",
+          "target_save": "Target's save, or the damage is multiplied",
           "redirect": "Interpose (the attack targets the reactor)",
           "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
           "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
@@ -2671,6 +2672,8 @@
     "mainsNues": "Unarmed",
     "mainsNuesDetail": "Martial Arts",
     "mainsNuesCommun": "1 + Strength",
+    "armeDAptitudeBonus": "Bonus Action · after an attack with {arme} this turn",
+    "armeDAptitudeFermee": "After an attack with {arme}, on their turn",
     "delugeRestant": "Flurry {n} / {total}",
     "frappeBonus": "Bonus Action",
     "frappeBonusDetail": "Martial Arts: one Unarmed Strike as a Bonus Action",
@@ -2965,8 +2968,8 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
-    "detailJoueuseContresort": "Counterspell · your reaction and a spell slot; the spell waits for your answer",
-    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
+    "detailJoueuseContresort": "Counterspell or Spell Thief · your reaction (and a spell slot for Counterspell); the spell waits for your answer",
+    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell or Spell Thief). The spell waits for your answer.",
     "contrer": "Counter",
     "aria": "Reaction against {source}",
     "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
@@ -3312,6 +3315,8 @@
     "jetTestReussi": "{what}: {total}, success",
     "jetTestRate": "{what}: {total}, failure",
     "jetTestSansVerdict": "{what}: {total}",
+    "frappeSecondeCible": "Also near the mage hand:",
+    "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
     "frappeCout": "{cout}d6",
@@ -3356,6 +3361,7 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
       "normes": "Norms",
       "aideNormes": "What the city condemns (−100) or values (+100); grip enforces it.",

@@ -324,4 +324,19 @@ describe("V4-154 — réagir à la sauvegarde qu'impose un sort de PNJ", () => {
     expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "paralyzed" }));
     expect(effetsPoses).toHaveLength(1);
   });
+  it("V4-197 — Voleur de sorts réussi : le sort n'a aucun effet sur le personnage, mais l'usage part", async () => {
+    lignes = [pj(), garde()];
+    pauseEnBase = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "",
+      reactionPj: {
+        kind: "contresort", regle: "arnaqueur-voleur", label: "Voleur de sorts",
+        sort: { nom: "Immobilisation de personne", cle: "hold-person", degats: {}, faits: ["le garde lance Immobilisation de personne sur Ysolde."], usage: true, concentration: "Immobilisation de personne", etats: { ratees: ["p-pj"], etats: ["paralyzed"], concentration: true, repete: { ability: "wis", dc: 13 } }, niveau: 2, carac: "wis" },
+      },
+    };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reaction: { reagi: true, annule: true, seulSurSoi: true, faits: ["Le sort n'a aucun effet sur Ysolde."] } } });
+    expect(faits.join(" ")).toContain("aucun effet sur Ysolde");
+    expect(faits.join(" ")).not.toContain("lance Immobilisation de personne sur Ysolde");
+    expect(effetsAppliques.some((e) => e.action === "apply_condition" && e.key === "paralyzed")).toBe(false);
+    expect(effetsPoses).toEqual([]);
+  });
 });

@@ -67,6 +67,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 }));
 const comptesEcrits: { id: string; turnUsage?: unknown }[] = [];
 vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => [],
   insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
     effetsPoses.push(e);
     return {};
@@ -982,5 +983,31 @@ describe("V4-151 — les mots de pouvoir en solo", () => {
     expect(r.effects.some((e) => e.action === "remove_condition" && e.key === "prone")).toBe(false);
     expect(r.facts.join(" ")).toContain("reste à terre");
     expect(comptesEcrits).toHaveLength(0);
+  });
+});
+
+describe("V4-197 — Embuscade magique en solo : désavantage si le lanceur est Invisible ou Caché au lancer", () => {
+  const embuscade = {
+    ...ctx,
+    sheet: { ...ctx.sheet, features: [{ key: "arnaqueur-embuscade", forcedSaveFailures: [{ imposed_by_caster: false, caster_condition: "invisible", outcome: "disadvantage" }] }] },
+  } as unknown as CharacterActionContext;
+  const lancerCache = (etats: string[]) => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    lignesDuCombat = [...LIGNES_DE_BASE.map((l) => ({ ...l })), { id: "p1", entity_id: "pj", ac: 15, hp_current: 20, hp_max: 20, temp_hp: 0, pos_x: null, pos_y: null, conditions: etats } as (typeof lignesDuCombat)[number]];
+    naturels.push(18, 3);
+    return castSoloSpell(supabase, { ctx: embuscade, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "hold-person", slotLevel: 1, advantage: "normal" }, target: gobelin });
+  };
+
+  it("Caché au lancer : deux d20, le plus bas gardé, et la phrase le dit", async () => {
+    const r = await lancerCache(["hidden"]);
+    if ("error" in r) throw new Error(r.error);
+    expect(effetsPoses).toHaveLength(1);
+    expect(r.facts.some((f) => f.includes("désavantage") && f.includes("Ysolde"))).toBe(true);
+  });
+
+  it("vu au lancer : le premier d20 seul", async () => {
+    const r = await lancerCache([]);
+    if ("error" in r) throw new Error(r.error);
+    expect(effetsPoses).toEqual([]);
   });
 });

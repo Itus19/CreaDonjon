@@ -30,7 +30,7 @@ import { rollDice } from "../dice/roll";
 import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
 import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/playable";
-import type { ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
+import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
 import { containsDice } from "../formula/inspect";
@@ -211,6 +211,8 @@ export interface ResolvedFeature {
   auras?: Aura[];
   /** V3.1-168 : les retouches que cette règle apporte à d'autres (Aura étendue). */
   patches?: Patch[];
+  /** V4-197 : les armes que donne la règle, sans objet du sac (Lames psychiques). */
+  weapons?: ArmeDAptitude[];
   /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
   option?: string;
 }
@@ -502,6 +504,8 @@ export interface DerivedSheet {
   immuneSpells: string[];
   /** V4-125 (Esquive totale, cible `evasion`) : une sauvegarde de Dextérité pour moitié des dégâts n'en laisse aucun, ou la moitié si elle rate. */
   evasion: boolean;
+  /** V4-197 (Omniprésence, cible `cunning_strike.trip_second_target`) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature. */
+  tripSecondTarget?: true;
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
@@ -1284,6 +1288,7 @@ export function characterSheet(
   // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
   const evasion = drapeau("evasion");
+  const tripSecondTarget = drapeau("cunning_strike.trip_second_target");
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
   const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
@@ -1392,7 +1397,7 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
-    evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),

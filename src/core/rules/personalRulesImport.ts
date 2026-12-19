@@ -688,12 +688,34 @@ export function disambiguateKeys(entries: PersonalEntry[], official: readonly Ex
   for (const entry of entries) {
     const officialType = typeByKey.get(entry.entry_key);
     if (officialType && officialType !== entry.entry_type) {
-      const to = `${entry.entry_key}-${entry.entry_type}`;
-      renamed.push({ from: entry.entry_key, to });
+      const from = entry.entry_key;
+      const to = `${from}-${entry.entry_type}`;
+      renamed.push({ from, to });
       entry.entry_key = to;
+      // V4-197 : une sous-classe emmène ses aptitudes (`<sous-classe>-<nom>`) et les renvois de sa progression,
+      // sinon la sous-classe suffixée citerait des aptitudes neuves et laisserait les siennes orphelines.
+      if (entry.entry_type === "subclass") renommerAptitudes(entries, entry, from, to, renamed);
     }
   }
   return renamed;
+}
+
+function renommerAptitudes(entries: PersonalEntry[], sousClasse: PersonalEntry, from: string, to: string, renamed: { from: string; to: string }[]): void {
+  const nouvelles = new Map<string, string>();
+  for (const e of entries) {
+    const sc = e.source_raw.subclass as { index?: unknown; name?: unknown } | undefined;
+    if (e.entry_type !== "feature" || sc?.index !== from || !e.entry_key.startsWith(`${from}-`)) continue;
+    const cle = `${to}${e.entry_key.slice(from.length)}`;
+    nouvelles.set(e.entry_key, cle);
+    renamed.push({ from: e.entry_key, to: cle });
+    e.entry_key = cle;
+    e.source_raw = { ...e.source_raw, index: cle, subclass: { ...sc, index: to } };
+  }
+  sousClasse.blocks = sousClasse.blocks.map((b) => {
+    if (b.block_type !== "subclass_features") return b;
+    const data = b.data as { features: { feature: string; level: number }[] };
+    return { ...b, data: { ...data, features: data.features.map((f) => ({ ...f, feature: nouvelles.get(f.feature) ?? f.feature })) } };
+  });
 }
 
 /** Clés de fiche présentes deux fois dans le lot (deux fichiers, ou deux entrées d'un même fichier). */
@@ -730,4 +752,93 @@ export function referencedRuleKeys(entries: readonly PersonalEntry[]): string[] 
     }
   }
   return [...keys];
+}
+
+// --------------------------------------------------------------------
+// V4-197 — La mécanique saisie à part : un fichier `mecanique-*.json` du
+// dossier personnel, de même forme que les fichiers de briques du SRD
+// (`data/srd/modifiers-2024.json`, `choices-2024.json`, `triggers-2024.json`,
+// `playable-2024.json`) mais réunis par fiche. L'import les pose sur la fiche
+// importée de même clé, sous les mêmes libellés et au même rang que l'import
+// du SRD : une aptitude personnelle se joue alors par le même moteur.
+// --------------------------------------------------------------------
+
+/** Les briques d'une fiche, telles qu'on les saisit (chaque clé optionnelle). */
+export interface MecaniqueSaisie {
+  modifiers?: unknown[];
+  auras?: unknown[];
+  patches?: unknown[];
+  grants?: unknown[];
+  presets?: Record<string, string[]>;
+  triggers?: unknown[];
+  resources?: unknown;
+  activation?: unknown;
+  coverage?: unknown;
+  /** Une sous-classe : ses colonnes propres (dés psioniques), fusionnées dans son bloc `subclass_features`, ses renvois gardés. */
+  subclass_columns?: { columns?: unknown[]; rows?: unknown[] };
+}
+
+const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "coverage", { label: string; order: number }> = {
+  modifiers: { label: "Modificateurs", order: 190 },
+  choices: { label: "Choix", order: 195 },
+  triggers: { label: "Déclencheurs", order: 200 },
+  resources: { label: "Ressources", order: 210 },
+  activation: { label: "Activations", order: 220 },
+  coverage: { label: "Couverture", order: 230 },
+};
+
+function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
+  const blocs: PersonalBlock[] = [];
+  const plein = (l: unknown[] | undefined): l is unknown[] => Array.isArray(l) && l.length > 0;
+  if (Array.isArray(m.modifiers) || plein(m.auras) || plein(m.patches)) {
+    const data = { modifiers: m.modifiers ?? [], ...(plein(m.auras) ? { auras: m.auras } : {}), ...(plein(m.patches) ? { patches: m.patches } : {}) };
+    blocs.push(block("modifiers", RANGS.modifiers.label, "key_values", data, RANGS.modifiers.order));
+  }
+  if (plein(m.grants) || m.presets) blocs.push(block("choices", RANGS.choices.label, "key_values", { grants: m.grants ?? [], ...(m.presets ? { presets: m.presets } : {}) }, RANGS.choices.order));
+  if (plein(m.triggers)) blocs.push(block("triggers", RANGS.triggers.label, "key_values", { triggers: m.triggers }, RANGS.triggers.order));
+  for (const type of ["resources", "activation", "coverage"] as const) {
+    if (m[type] !== undefined) blocs.push(block(type, RANGS[type].label, "key_values", m[type], RANGS[type].order));
+  }
+  return blocs;
+}
+
+/**
+ * Pose sur chaque fiche du lot les briques saisies pour sa clé (une brique de
+ * même type est remplacée, jamais doublée), blocs triés par rang. Une brique
+ * mal écrite arrête l'import en nommant sa fiche (même règle que l'import du
+ * SRD) ; une clé sans fiche dans le lot est rendue dans `inconnues`. Les clés
+ * qui commencent par `_` (`_lisezmoi`, `_regle`) sont des commentaires.
+ */
+export function appliquerMecanique(entries: PersonalEntry[], saisie: Record<string, unknown>): { inconnues: string[] } {
+  const parCle = new Map(entries.map((e) => [e.entry_key, e]));
+  const inconnues: string[] = [];
+  for (const [cle, valeur] of Object.entries(saisie)) {
+    if (cle.startsWith("_")) continue;
+    const entry = parCle.get(cle);
+    if (!entry) {
+      inconnues.push(cle);
+      continue;
+    }
+    let blocs: PersonalBlock[];
+    try {
+      blocs = blocsSaisis((valeur ?? {}) as MecaniqueSaisie);
+    } catch (error) {
+      throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const colonnes = (valeur as MecaniqueSaisie | null)?.subclass_columns;
+    if (colonnes) {
+      const i = entry.blocks.findIndex((b) => b.block_type === "subclass_features");
+      if (i < 0) throw new Error(`Mécanique de ${cle} : des colonnes de sous-classe sur une fiche sans bloc d'aptitudes.`);
+      const actuel = entry.blocks[i]!;
+      try {
+        const nouveau = block("subclass_features", actuel.display.label, actuel.display.layout, { ...(actuel.data as Record<string, unknown>), ...colonnes }, actuel.display_order);
+        entry.blocks = entry.blocks.map((b, j) => (j === i ? nouveau : b));
+      } catch (error) {
+        throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    const types = new Set(blocs.map((b) => b.block_type));
+    entry.blocks = [...entry.blocks.filter((b) => !types.has(b.block_type)), ...blocs].sort((a, b) => a.display_order - b.display_order);
+  }
+  return { inconnues };
 }

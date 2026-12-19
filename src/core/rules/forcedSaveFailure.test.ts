@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionsWithSource, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy } from "./forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy } from "./forcedSaveFailure";
 import { zForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 
 /**
@@ -78,6 +78,12 @@ describe("V3.1-191 — une sauvegarde contre vos sorts : désavantage, état de 
     const deux = [...EMBUSCADE.failures, ...MANTE.failures];
     expect(saveRuleOutcome(deux, tout({ spellKey: "command", casterConditions: ["invisible"], targetConditions: [{ key: "charmed", sourceId: "rufus" }] }))).toBe("fail");
     expect(saveRuleOutcome(MANTE.failures, { spellKey: "command", casterId: "lyra", targetConditions: [{ key: "charmed", sourceId: "lyra" }], casterConditions: [] })).toBe("fail");
+  });
+
+  it("V4-197 : Cachée (Se cacher, règles 2024) compte comme Invisible pour la lanceuse", () => {
+    expect(etatsDeLaLanceuse(["hidden", "prone"])).toEqual(["invisible", "prone"]);
+    expect(etatsDeLaLanceuse(["Caché", "invisible"])).toEqual(["invisible"]);
+    expect(saveRuleOutcome(EMBUSCADE.failures, tout({ casterConditions: etatsDeLaLanceuse(["hidden"]) }))).toBe("disadvantage");
   });
 
   it("le schéma exige au moins une condition, sur la cible ou sur la lanceuse", () => {
