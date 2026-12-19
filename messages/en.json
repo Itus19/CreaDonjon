@@ -642,7 +642,8 @@
         "long_rest": "Long rest",
         "enters_area": "Enters an area",
         "dies": "Dies",
-        "dismissed": "At the source's choice"
+        "dismissed": "At the source's choice",
+        "shaken": "An action by a creature next to it"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",

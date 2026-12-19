@@ -18377,7 +18377,7 @@
       "gaps": [
         {
           "text": "si quelqu’un d’autre consacre une action à la sortir de son hébétude",
-          "missing": "Sortir une créature de son hébétude par une action se joue à la main (V4-195).",
+          "missing": "En solo, « je secoue X » (et un PNJ pour son allié) tire la créature de son hébétude par une action ; à la table, le MJ retire l'effet à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -19341,7 +19341,7 @@
       "gaps": [
         {
           "text": "Chaque fois qu’une créature vous touche avec une attaque",
-          "missing": "Les répliques détournent les attaques des PNJ en solo ; à la table, et contre un sort d'attaque d'un PNJ, le d6 par réplique se lance à la main (V4-195).",
+          "missing": "Joué en solo et à la table pour les coups d'arme, de monstre et les sorts d'attaque d'un personnage ; un sort d'attaque lancé par un monstre du MJ à la table garde son d6 à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -19353,7 +19353,7 @@
       "gaps": [
         {
           "text": "Lancez 1d6 à la fin de chacun de vos tours",
-          "missing": "Joué en solo (les PNJ ne visent pas le personnage passé sur le Plan Éthéré) ; à la table, le d6 et le passage se jouent à la main, comme le retour à 3 m au plus de l'espace quitté et l'action contre une créature éthérée (V4-195).",
+          "missing": "Le d6 de fin de tour est joué en solo et à la table (Journal) ; à la table, rien n'empêche encore de viser la créature éthérée, et le retour à 3 m au plus de l'espace quitté se place à la main (V4-195).",
           "brick": "other"
         }
       ]

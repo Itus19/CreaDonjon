@@ -643,7 +643,8 @@
         "long_rest": "Repos long",
         "enters_area": "Entre dans une zone",
         "dies": "Meurt",
-        "dismissed": "Au choix de la source"
+        "dismissed": "Au choix de la source",
+        "shaken": "Une action d'une créature à son contact"
       },
       "titreEditeur": "Briques de la règle · {nom}",
       "annuler": "Annuler",

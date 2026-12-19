@@ -145,6 +145,8 @@ export const zEndsOn = z.union([
     by: z.literal("source_side").optional(),
   }),
   z.object({ event: z.literal("dismissed") }),
+  /** V4-195 — une créature à son contact y consacre une action (Motif hypnotique : « tirer de son hébétude ») : le geste « je secoue ». */
+  z.object({ event: z.literal("shaken") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
 

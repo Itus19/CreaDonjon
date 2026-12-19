@@ -1386,9 +1386,17 @@ async function jouerTourDesPnjSansSelles(
   ]);
   /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
   const sommeils = new Map<string, string[]>();
-  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
-  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction).map((e) => e.instanceId);
-  if (sommeilsDuPj.length > 0) sommeils.set(pj.id, sommeilsDuPj);
+  /** V4-195 : les états que ces effets tiennent (Motif hypnotique : Charmé, Neutralisé ; pas d'Inconscient). */
+  const etatsSecoues = new Map<string, string[]>();
+  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) {
+    sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
+    etatsSecoues.set(x.ligneId, [...(etatsSecoues.get(x.ligneId) ?? []), ...x.e.conditions]);
+  }
+  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction);
+  if (sommeilsDuPj.length > 0) {
+    sommeils.set(pj.id, sommeilsDuPj.map((e) => e.instanceId));
+    etatsSecoues.set(pj.id, sommeilsDuPj.flatMap((e) => e.conditions));
+  }
   /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
   const conduitesSuivies: string[] = [];
   /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
@@ -2809,9 +2817,12 @@ async function jouerTourDesPnjSansSelles(
   const reveiller = async (qui: CombatParticipantRow, dormeur: CombatParticipantRow) => {
     const ids = sommeils.get(dormeur.id) ?? [];
     sommeils.delete(dormeur.id);
+    const etatsTenus = [...new Set(etatsSecoues.get(dormeur.id) ?? ["unconscious"])];
+    etatsSecoues.delete(dormeur.id);
     await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
-    retirerMarque(dormeur, "unconscious");
-    faits.push(`${qui.label} secoue ${dormeur.label}, qui se réveille.`);
+    for (const etat of etatsTenus) retirerMarque(dormeur, etat);
+    // V4-195 : un Motif hypnotique n'endort pas : la créature sort de son hébétude.
+    faits.push(etatsTenus.includes("unconscious") ? `${qui.label} secoue ${dormeur.label}, qui se réveille.` : `${qui.label} secoue ${dormeur.label}, qui sort de son hébétude.`);
   };
   /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
   const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
