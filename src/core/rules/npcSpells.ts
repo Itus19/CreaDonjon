@@ -47,6 +47,21 @@ export function cleDUsage(s: Pick<SortDePnj, "key" | "cleUsage">): string {
   return s.cleUsage ?? `spell:${s.key}`;
 }
 
+/**
+ * V4-198 — les usages par jour d'un PNJ (« 1/Day ») vivent sur sa ligne de combat (`resources_used`) ; la
+ * scène les garde pour la journée (`usagesPnj`), d'un combat à l'autre et hors combat. Ceux du jour `jour`.
+ */
+export function usagesDuJour(entree: { jour: number; cles: Readonly<Record<string, number>> } | undefined, jour: number): Record<string, number> {
+  return entree && entree.jour === jour ? { ...entree.cles } : {};
+}
+
+/** Les usages de la ligne complétés par ceux du jour (le plus haut des deux), pour ses seuls sorts bornés ; `null` : rien de neuf. */
+export function usagesReportes(incantation: IncantationPnj, duJour: Readonly<Record<string, number>>, ligne: Readonly<Record<string, number>>): Record<string, number> | null {
+  const bornes = new Set(incantation.sorts.filter((s) => s.usages !== null).map(cleDUsage));
+  const neufs = Object.entries(duJour).filter(([cle, n]) => bornes.has(cle) && n > (ligne[cle] ?? 0));
+  return neufs.length > 0 ? { ...ligne, ...Object.fromEntries(neufs) } : null;
+}
+
 export interface IncantationPnj {
   caracteristique: Ability;
   dd: number | null;

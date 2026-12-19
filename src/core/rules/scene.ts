@@ -507,6 +507,8 @@ export interface SceneState {
    * sur la ligne duquel elle est passée (le tour des PNJ la pose et la relit), absent hors combat.
    */
   concentrationsPnj?: Record<string, { sort: string; combatId?: string }>;
+  /** V4-198 — les usages par jour (« 1/Day ») de chaque PNJ ce jour-là, d'un combat à l'autre et hors combat (`usagesDuJour`). */
+  usagesPnj?: Record<string, { jour: number; cles: Record<string, number> }>;
 }
 
 /** V4-196 — les lieux dont la scène garde la trace d'avoir lu la « Magie du lieu ». */
@@ -801,6 +803,10 @@ export const zSceneState = z.object({
   concentrationsPnj: z
     .record(z.string().min(1).max(64), z.object({ sort: z.string().min(1).max(80), combatId: z.string().min(1).max(64).optional() }))
     .refine((o) => Object.keys(o).length <= 40)
+    .optional(),
+  usagesPnj: z
+    .record(z.string().min(1).max(64), z.object({ jour: z.number().int(), cles: z.record(z.string().min(1).max(120), z.number().int().nonnegative()) }))
+    .refine((o) => Object.keys(o).length <= 60)
     .optional(),
   cerclesConnus: z
     .record(z.string(), z.array(z.object({ siteId: z.string().min(1).max(64).optional(), locationId: z.string().min(1).max(64).optional(), nom: z.string().min(1).max(120) })).max(CERCLES_CONNUS_MAX))

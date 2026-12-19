@@ -43,7 +43,7 @@ import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
 import { illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
-import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { cleDUsage, incantationDuPnj, usagesDuJour } from "@/src/core/rules/npcSpells";
 import { seedFromId } from "@/src/core/rules/priceList";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
@@ -593,7 +593,7 @@ async function cacherUneMimique(supabase: TypedClient, scene: SceneState): Promi
  * ou Image majeure et ne tient aucune concentration, mure la sortie (une fois
  * par PNJ, par lieu et par pièce : `mimiquesTirees` garde les tirages du
  * moteur). Les fiches ne sont lues que pour des PNJ hostiles pas encore
- * tirés. Ses usages ne sont pas décomptés hors combat (limite).
+ * tirés. Un sort borné (« 1/Day ») se décompte pour la journée (`usagesPnj`).
  */
 async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): Promise<SceneState> {
   const lieu = scene.locationId!;
@@ -609,9 +609,15 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): P
     const incantation = fiche.success ? incantationDuPnj(fiche.data.actions) : null;
     if (!incantation) continue;
     const [page] = await listEntitiesByIds(supabase, [h.entityId]);
-    const piege = illusionDePiege({ incantation, utilises: {}, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true });
+    const utilises = usagesDuJour(suite.usagesPnj?.[h.entityId], scene.time.day);
+    const piege = illusionDePiege({ incantation, utilises, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true });
     if (!piege) continue;
     suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion), concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
+    // V4-198 : un sort borné (« 1/Day ») se décompte pour la journée, comme en combat.
+    if (piege.sort.usages !== null) {
+      const cle = cleDUsage(piege.sort);
+      suite = { ...suite, usagesPnj: { ...(suite.usagesPnj ?? {}), [h.entityId]: { jour: scene.time.day, cles: { ...utilises, [cle]: (utilises[cle] ?? 0) + 1 } } } };
+    }
     break;
   }
   return suite;

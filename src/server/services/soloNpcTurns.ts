@@ -43,7 +43,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { type ZoneDeSort, areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesDuJour, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
@@ -770,6 +770,14 @@ async function jouerTourDesPnjSansSelles(
     if (tenue === null || tenue === e.sort) concentrationsPnj[l.entity_id] = { sort: e.sort, combatId: combat.id };
     else delete concentrationsPnj[l.entity_id];
     concentrationsPnjChange = true;
+  }
+  // V4-198 : les usages par jour qu'il a déjà dépensés aujourd'hui (hors combat, ou dans un combat d'avant) reviennent sur sa ligne.
+  const incantationDuJour = (entityId: string) => incantations.get(entityId) ?? illusionnistes.get(entityId);
+  for (const l of lignes) {
+    const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
+    if (!inc || !l.entity_id) continue;
+    const reportes = usagesReportes(inc, usagesDuJour(scene.usagesPnj?.[l.entity_id], scene.time.day), (l.resources_used ?? {}) as Record<string, number>);
+    if (reportes) usagesApres.set(l.id, reportes);
   }
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
@@ -6290,7 +6298,20 @@ async function jouerTourDesPnjSansSelles(
     return concentrationsPnjChange;
   };
   const imagesChangent = suiviDesImages();
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent) {
+  // V4-198 : ce que ses lignes ont dépensé de ses sorts bornés revient à la scène, pour la journée.
+  const usagesPnj: Record<string, { jour: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
+  let usagesPnjChangent = false;
+  for (const l of lignes) {
+    const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
+    if (!inc || !l.entity_id) continue;
+    const duJour = usagesDuJour(usagesPnj[l.entity_id], scene.time.day);
+    const plusHauts = usagesReportes(inc, (usagesApres.get(l.id) ?? l.resources_used ?? {}) as Record<string, number>, duJour);
+    if (plusHauts) {
+      usagesPnj[l.entity_id] = { jour: scene.time.day, cles: plusHauts };
+      usagesPnjChangent = true;
+    }
+  }
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -6315,6 +6336,7 @@ async function jouerTourDesPnjSansSelles(
         delete autres[pj.entity_id];
         state.hantises = gardees.length > 0 ? { ...autres, [pj.entity_id]: gardees } : Object.keys(autres).length > 0 ? autres : undefined;
       }
+      if (usagesPnjChangent) state.usagesPnj = usagesPnj;
       if (concentrationsPnjChange) state.concentrationsPnj = Object.keys(concentrationsPnj).length > 0 ? concentrationsPnj : undefined;
       if (illusionsDesPnj.length > 0) state.illusions = illusionsDesPnj.reduce<Illusion[]>((toutes, i) => poserIllusion(toutes, i), apres.illusions ?? []);
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };

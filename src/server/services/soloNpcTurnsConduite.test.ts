@@ -35,6 +35,8 @@ const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 /** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
 let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
+/** V4-198 : les usages par jour des PNJ que garde la scène. */
+let usagesPnj: Record<string, { jour: number; cles: Record<string, number> }> | undefined;
 let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[] } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
@@ -45,6 +47,7 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
     ...(auSol ? { auSol } : {}),
+    ...(usagesPnj ? { usagesPnj } : {}),
   }),
   putSceneState: async (_s: unknown, p: { state: NonNullable<typeof sceneEcrite> }) => {
     sceneEcrite = p.state;
@@ -122,6 +125,10 @@ vi.mock("@/src/server/services/bottesDesPnj", () => ({
     { noms: ["Longbow", "Arc long"], botte: "slow" },
   ],
 }));
+// V4-198 : un PNJ aux sorts bornés lit la mécanique de ses sorts et ce que le personnage en a reconnu ; ici, rien.
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
+vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), chargerSortsDesPnj: async () => new Map() }));
+vi.mock("@/src/server/services/tableSettings", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), readTableSettings: async () => ({}) }));
 let des: number[] = [];
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max - 1, (des.shift() ?? 10) - 1) } }));
 
@@ -153,6 +160,7 @@ beforeEach(() => {
   auSol = undefined;
   sceneEcrite = null;
   actionsDuGarde = [epee];
+  usagesPnj = undefined;
 });
 
 describe("V4-114 — Injonction au tour du garde", () => {
@@ -187,6 +195,18 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(faits).toContain("le garde lance un sort : une pile de caisses apparaît, et il disparaît derrière");
     expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-garde", key: "hidden" }));
     expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "silent-image", dd: 12 })]);
+  });
+
+  it("V4-198 : son Image silencieuse 1/jour, lancée plus tôt dans la journée, ne revient pas : il ne se cache pas", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Silent Image" }];
+    des = [20];
+    expect((await jouer()).join(" ")).toContain("une pile de caisses");
+    expect(sceneEcrite).toMatchObject({ usagesPnj: { garde: { jour: 1, cles: { "spell:silent-image": 1 } } } });
+    usagesPnj = { garde: { jour: 1, cles: { "spell:silent-image": 1 } } };
+    const faits = (await jouer()).join(" ");
+    expect(faits).not.toContain("une pile de caisses");
   });
 
   it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {
