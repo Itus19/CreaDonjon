@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evenementsDesAuteurs, sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { evenementsDesAuteurs, sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, effetApresLaFin, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -323,6 +323,27 @@ describe("V4-114 — une fin sur les dégâts du camp de la source seulement (Su
   });
 });
 
+describe("V4-195 — Fou rire : le JS refait en fin de tour ET aux dégâts, avec l'Avantage", () => {
+  const rire = instantiateDurableEffect(
+    { ...EFFRAYE, id: "hideous-laughter", conditions: ["prone", "incapacitated"], ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 13 }, also_on_damage: { advantage: true } } },
+    { bearer: "garde", source: "mira", activationId: "hideous-laughter", round: 1, currentTurn: "mira", repeatSaveDc: 13 },
+  );
+  it("garde les deux moments, et l'Avantage aux dégâts", () => {
+    expect(rire.repeatSave).toEqual({ ability: "wis", dc: 13, alsoOnDamage: { advantage: true } });
+    expect(effectsDueForRepeatSave([rire], "garde")).toEqual([rire]);
+    expect(effectsDueForRepeatSave([rire], "garde", "damage_taken")).toEqual([rire]);
+  });
+  it("l'Avantage : deux d20, le meilleur gardé", () => {
+    const des = [3, 15];
+    const rng = { nextInt: () => des.shift()! - 1 };
+    expect(rollRepeatSave(rire, { bonus: 0, dice: [] }, rng, { avantage: true })).toEqual({ roll: 15, total: 15, dc: 13, passed: true });
+  });
+  it("se relit d'une ligne stockée", () => {
+    const row = effectToRow(rire, "hideous-laughter");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "garde")?.repeatSave).toEqual(rire.repeatSave);
+  });
+});
+
 describe("V4-114 — un JS répété quand le porteur subit des dégâts (Domination)", () => {
   const domine = instantiateDurableEffect(
     { ...EFFRAYE, id: "dominate-person", conditions: ["charmed"], ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 15 }, on: "damage_taken" } },
@@ -427,6 +448,62 @@ describe("V4-192 — un modificateur qui suit l'emplacement est figé à la pose
 
   it("sans emplacement connu, la formule reste telle quelle", () => {
     expect(instantiateDurableEffect(aide, at).modifiers).toEqual(aide.modifiers);
+  });
+});
+
+describe("V4-195 — Hâte : la léthargie à la fin de l'effet", () => {
+  const hate = instantiateDurableEffect(
+    {
+      id: "haste", label: { fr: "Hâte" }, conditions: [], modifiers: [{ target: "ac", op: "add", value: 2 }], duration: { unit: "minute", amount: 1 }, concentration: true, ends_on: [], token: null,
+      after_end: { label: { fr: "Léthargie (Hâte)" }, conditions: ["incapacitated"], restrictions: ["no_movement"] },
+    },
+    { bearer: "pj", source: "mage", activationId: "haste", round: 1, currentTurn: "mage" },
+  );
+
+  it("la suite se garde à la pose, et se relit d'une ligne stockée", () => {
+    expect(hate.ensuite).toEqual({ label: "Léthargie (Hâte)", conditions: ["incapacitated"], restrictions: ["no_movement"] });
+    const row = effectToRow(hate, "haste");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "pj")?.ensuite).toEqual(hate.ensuite);
+  });
+
+  it("à la fin : Neutralisé et Vitesse 0 jusqu'à la fin du prochain tour du porteur", () => {
+    const apres = effetApresLaFin(hate, "mage")!;
+    expect(apres).toMatchObject({ label: "Léthargie (Hâte)", bearer: "pj", conditions: ["incapacitated"], restrictions: ["no_movement"], concentration: false, untilTurnEnd: { actor: "pj", left: 1 } });
+    // Pendant son propre tour, celui-ci ne compte pas : la fin du suivant.
+    expect(effetApresLaFin(hate, "pj")!.untilTurnEnd).toEqual({ actor: "pj", left: 2 });
+    expect(effetApresLaFin({ ...hate, ensuite: undefined }, null)).toBeNull();
+  });
+});
+
+describe("V4-195 — Lien de protection : la brique `damage_link`", () => {
+  it("se garde à la pose et se relit d'une ligne stockée", () => {
+    const lien = instantiateDurableEffect(
+      { id: "warding-bond", label: { fr: "Lien de protection" }, conditions: [], modifiers: [], duration: { unit: "hour", amount: 1 }, concentration: false, ends_on: [], token: null, damage_link: { to: "source" } },
+      { bearer: "participant:p1", source: "clerc", activationId: "warding-bond", round: 1, currentTurn: null },
+    );
+    expect(lien.lieALaSource).toBe(true);
+    const row = effectToRow(lien, "warding-bond");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "participant:p1")?.lieALaSource).toBe(true);
+  });
+});
+
+describe("V4-195 — Malédiction : la Concentration et la durée selon l'emplacement", () => {
+  const malediction = {
+    id: "curse",
+    label: { fr: "Malédiction" },
+    conditions: [],
+    modifiers: [],
+    duration: { unit: "minute" as const, amount: 1, amount_by_slot: [{ from_level: 4, amount: 10 }, { from_level: 5, amount: 480 }] },
+    concentration: true,
+    no_concentration_from_slot: 5,
+    ends_on: [],
+    token: null,
+  };
+  const poser = (slotLevel: number) => instantiateDurableEffect(malediction, { bearer: "participant:p1", source: "clerc", activationId: "bestow-curse", round: 1, currentTurn: null, slotLevel });
+
+  it("au niveau 4 : Concentration, 10 minutes ; au niveau 5 : sans Concentration, 8 heures", () => {
+    expect(poser(4)).toMatchObject({ concentration: true, remainingRounds: 100 });
+    expect(poser(5)).toMatchObject({ concentration: false, remainingRounds: 4800 });
   });
 });
 

@@ -72,6 +72,8 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t("lecture.seuilPv", { max: formatFormulaNode(e.max) }) };
     case "kill":
       return { titre: t("lecture.mort") };
+    case "stabilize":
+      return { titre: t("lecture.stabiliser") };
     case "temp_hp":
       return { titre: t("lecture.pvTemporaires", { montant: formatFormulaNode(e.amount) }) };
     case "apply_condition":

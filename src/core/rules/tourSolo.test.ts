@@ -168,3 +168,27 @@ describe("V4-125 : un geste permis en action bonus (Ruse, Mains lestes)", () => 
     expect(depenserGeste(apres, { kind: "action" }, 1).over).toBe(true);
   });
 });
+
+describe("V4-195 — Hâte : l'action en plus, limitée", () => {
+  const sansBonus = { attaqueEnPlus: false, autres: 0 };
+
+  it("l'action épuisée, une attaque de plus se paie par l'action de Hâte : une seule attaque ; l'appelant la date", () => {
+    let b = depenserGeste(neuf(), { kind: "attack", actionLimitee: true }, 2).budget;
+    const deux = depenserGeste(b, { kind: "attack", actionLimitee: true }, 2);
+    expect(deux.actionLimitee).toBeUndefined();
+    b = deux.budget;
+    expect(tourDuPjFini(b, { finDemandee: false, bonus: sansBonus, adversairesDebout: 1, actionLimitee: true })).toBe(false);
+    const hate = depenserGeste(b, { kind: "attack", actionLimitee: true }, 2);
+    expect(hate.over).toBe(false);
+    expect(hate.actionLimitee).toBe(true);
+    expect(hate.budget).toMatchObject({ attacks: 0, gestures: 3 });
+    // Datée, elle n'est plus offerte : le tour finit, une autre attaque dépasse.
+    expect(tourDuPjFini(hate.budget, { finDemandee: false, bonus: sansBonus, adversairesDebout: 1 })).toBe(true);
+    expect(depenserGeste(hate.budget, { kind: "attack" }, 2).over).toBe(true);
+  });
+
+  it("un geste hors de la liste (la Magie) ne la prend pas", () => {
+    const b = depenserGeste(neuf(), { kind: "magic" }, 1).budget;
+    expect(depenserGeste(b, { kind: "magic", actionLimitee: true }, 1).over).toBe(true);
+  });
+});

@@ -5,8 +5,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
 import { advantageFromMarkers, effectiveMastery, pousseePossible, isWeaponMastered, masteryOnAttack, studiedAttackMark, tacticalMasteryFromText, type TacticalMastery } from "@/src/core/rules/weaponMastery";
-import { weaponAttackAbilityMod } from "@/src/core/rules/action";
+import { modsDeLaFiche, weaponAttackAbilityMod } from "@/src/core/rules/action";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
+import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
@@ -119,7 +120,8 @@ export async function bottesALaResolution(
   const regle = donnee ? donnee.id : objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
   const brute = donnee ? donnee.weapon : regle ? p.ctx.weaponByKey[regle] : null;
   // V4-137 : l'arme de pacte frappe au Charisme.
-  const arme = brute && objet ? avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)) : brute;
+  // V4-195 : sous Crosse des druides, le gourdin ou le bâton frappe par la caractéristique d'incantation.
+  const arme = brute && objet && regle ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)), regle, p.ctx.sheet.armeDeSort, p.ctx.sheet.spellcasting?.ability) : brute;
   if (!regle || !arme) return { effects, facts };
   const maitrises = Object.fromEntries(p.ctx.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, p.ctx.characterData.choices[r.id]]));
   const botte = effectiveMastery({
@@ -130,7 +132,7 @@ export async function bottesALaResolution(
   });
   if (!botte) return { effects, facts };
   if (p.pending.tactical_mastery && botte === p.pending.tactical_mastery && botte !== arme.masteryKey) facts.push("Botte tactique : la botte de l'arme est remplacée.");
-  const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod);
+  const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod, modsDeLaFiche(p.ctx.sheet.abilities));
   const issue = masteryOnAttack({
     mastery: botte,
     verdict: p.verdict,

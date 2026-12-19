@@ -166,6 +166,58 @@ describe("resoudreSortDePnj — V4-120, l'attaque de sort par l'exécuteur", () 
   });
 });
 
+describe("V4-195 — Couteau de glace lancé par un PNJ : la cible et ses voisines sauvegardent", () => {
+  const donnees = JSON.parse(readFileSync("data/srd/spell-effects-2024.json", "utf8")) as Record<string, { payload?: Mecanique["effets"] }>;
+  const couteau: Mecanique = { ...bouleDeFeu, key: "ice-knife", nom: "Couteau de glace", niveau: 1, genre: "attack", sauvegarde: null, typeDegats: "piercing", effets: donnees["ice-knife"]!.payload, scaling: undefined, zone: null };
+  const dragon: IncantationPnj = { caracteristique: "cha", dd: 14, bonusAttaque: 6, sorts: [{ key: "ice-knife", nom: "Ice Knife", usages: null, niveauLance: null }] };
+
+  it("raté ou touché, l'éclat explose : un jet de dégâts de froid pour toutes celles qui ratent, la réussite n'en subit aucun", () => {
+    // Le d20 de l'attaque, les 2d6 de froid (un seul jet pour toutes), puis les trois sauvegardes.
+    des = [2, 3, 3, 4, 4, 19];
+    const lance = resoudreSortDePnj({
+      lanceur: "Le dragon",
+      cibles: [
+        { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0 },
+        { id: "brann", label: "Brann", ac: 14, bonusSauvegarde: () => 0 },
+        { id: "mira", label: "Mira", ac: 12, bonusSauvegarde: () => 0 },
+      ],
+      incantation: dragon,
+      mecanique: couteau,
+      niveauLance: null,
+      nomVu: "Couteau de glace",
+      modIncantation: 4,
+    });
+    // L'attaque (2 + 6 contre CA 15) rate : aucun dégât perforant.
+    expect(lance.degats.size).toBe(0);
+    expect(lance.eclats?.type).toBe("cold");
+    const surPj = lance.eclats?.degats.get("pj") ?? 0;
+    expect(surPj).toBe(6);
+    expect(lance.eclats?.degats.get("brann")).toBe(surPj);
+    expect(lance.eclats?.degats.has("mira")).toBe(false);
+    expect(lance.faits[1]).toMatch(/^Couteau de glace explose : sauvegarde de Dextérité — Ysolde rate, \d+ dégâts de froid ; Brann rate, \d+ dégâts de froid ; Mira réussit, aucun dégât\.$/);
+  });
+
+  it("à la table, le PJ joué par une personne fait sa sauvegarde lui-même : ses dégâts en cas d'échec sont figés", () => {
+    des = [2, 3, 3, 4];
+    const lance = resoudreSortDePnj({
+      lanceur: "Le dragon",
+      cibles: [
+        { id: "gob", label: "Gobelin", ac: 13, bonusSauvegarde: () => 0 },
+        { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0, demandee: true },
+      ],
+      incantation: dragon,
+      mecanique: couteau,
+      niveauLance: null,
+      nomVu: "Couteau de glace",
+      modIncantation: 4,
+    });
+    expect(lance.eclats?.degats).toEqual(new Map([["gob", 6]]));
+    expect(lance.eclats?.figes).toEqual({ pj: 6 });
+    expect(lance.eclats?.caracteristique).toBe("dex");
+    expect(lance.faits[1]).toContain("Ysolde fait sa sauvegarde");
+  });
+});
+
 describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
 
   const donnees = JSON.parse(readFileSync("data/srd/spell-effects-2024.json", "utf8")) as Record<string, { payload?: Mecanique["effets"] }>;
@@ -192,6 +244,16 @@ describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
       { key: "power-word-kill", usages: 1, utilises: 0, moyenne: 78, impose: false },
       { key: "power-word-stun", usages: 1, utilises: 0, moyenne: 0, impose: true, etats: ["stunned"] },
     ]);
+  });
+
+  it("V4-195 — Stabilisation ne vaut rien comme attaque ; lancée par le MJ, la cible à 0 PV devient stable", () => {
+    const stab = { ...mot("spare-the-dying", "Stabilisation", 0), impose: false };
+    const pretre: IncantationPnj = { caracteristique: "wis", dd: 13, bonusAttaque: null, sorts: [{ key: "spare-the-dying", nom: "Spare the Dying", usages: null, niveauLance: null }] };
+    // Sans dégâts ni état imposé, il ne vaut rien comme attaque : `sortDuTour` ne le choisit jamais contre un ennemi.
+    expect(sortsJouables(pretre, new Map([["spare-the-dying", stab]]), {})).toEqual([{ key: "spare-the-dying", usages: null, utilises: 0, moyenne: 0, impose: false }]);
+    const lance = resoudreSortDePnj({ lanceur: "Le prêtre", cibles: [ysolde(0)], incantation: pretre, mecanique: stab, niveauLance: null, nomVu: "Stabilisation", modIncantation: 3 });
+    expect(lance.faits[0]).toContain("Ysolde devient stable");
+    expect(lance.motDePouvoir?.stables).toEqual([{ action: "stabilize", who: "pj" }]);
   });
 
   it("Mortel sur une cible à 100 PV ou moins : morte sur le coup, des dégâts qui passent son maximum", () => {

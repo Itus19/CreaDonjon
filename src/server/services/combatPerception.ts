@@ -7,7 +7,7 @@ import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, porteeDeLInvisible, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -64,7 +64,7 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
   const pos = posOf(row);
   return {
     // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
-    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities) },
+    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities), seesInvisible: porteeDeLInvisible(ctx.sheet.worldCapabilities) },
     passive: ctx.sheet.passives.perception.value,
     // V4-187 : la lumière de la fiche en rond, et la lanterne sourde, un cône à part.
     lumieres: pos ? sourcesPortees(pos, ctx.sheet.light, ctx.activeEffects) : [],

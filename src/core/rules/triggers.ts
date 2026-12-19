@@ -12,6 +12,7 @@ import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { lancerUnDeDeBonus } from "../dice/roll";
 import { FERMETURES, OPERATIONS_SUR_OBJET, type Fermeture, type OperationSurObjet } from "./objetDuMonde";
 import { SENS_D_ILLUSION, type SensDIllusion } from "./illusion";
 import { DESTINATIONS_LOINTAINES, type DestinationLointaine } from "./voyageLointain";
@@ -209,6 +210,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
+      /**
+       * V4-195 (Couteau de glace) : le jet s'étend aux créatures à `splash_m` mètres de la cible.
+       * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
+       */
+      splash_m?: number;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -246,6 +252,8 @@ export type EffectNode =
   | { action: "hp_threshold"; who: string; max: FormulaNode; on_under?: EffectNode[]; on_over?: EffectNode[] }
   /** V4-151 — `who` meurt, sans jet ni dégâts typés (Mot de pouvoir mortel) : se résout en dégâts mortels (PJ : mort sur le coup). */
   | { action: "kill"; who: string }
+  /** V4-195 — `who`, à 0 PV et pas mort, devient Stable (Stabilisation) : trois réussites aux jets contre la mort. */
+  | { action: "stabilize"; who: string }
   /** ADR 0095 (V3.1-204) — des PV temporaires : on garde le plus grand des deux, jamais la somme. */
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
@@ -443,6 +451,7 @@ export type ResolvedEffect =
   /** V4-151 : le seuil lu ; `hp` et `under` valent `null` quand les PV de la cible sont inconnus (aucune branche suivie). */
   | { action: "hp_threshold"; who: string; max: number; hp: number | null; under: boolean | null }
   | { action: "heal"; who: string; amount: number }
+  | { action: "stabilize"; who: string }
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
@@ -558,6 +567,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
+      splash_m: z.number().positive().max(30).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -591,6 +601,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_over: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
     }),
     z.object({ action: z.literal("kill"), who: z.string().min(1) }),
+    z.object({ action: z.literal("stabilize"), who: z.string().min(1) }),
     z.object({ action: z.literal("temp_hp"), who: z.string().min(1), amount: zFormulaNode }),
     z.object({
       action: z.literal("spend_resource"),
@@ -990,7 +1001,7 @@ function resolveEffect(
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;
-      for (const d of porteur.saveDice?.[effect.ability] ?? []) for (let i = 0; i < d.count; i++) desBonus += rng.nextInt(d.faces) + 1;
+      for (const d of porteur.saveDice?.[effect.ability] ?? []) desBonus += lancerUnDeDeBonus(d, rng).total;
       const total = roll + bonus + desBonus;
       const rate = total < dc;
       const legendaire = rate && resiste();
@@ -1085,6 +1096,8 @@ function resolveEffect(
       }
       return { resolved: { action: "deal_damage", who: effect.who, amount: n["hp.current"] + (n["hp.temp"] ?? 0) + n["hp.max"], lethal: true }, branch: [] };
     }
+    case "stabilize":
+      return { resolved: { action: "stabilize", who: effect.who }, branch: [] };
     case "temp_hp":
       return { resolved: { action: "temp_hp", who: effect.who, amount: Math.max(0, evalNumber(effect.amount, ctx, fired, rng)) }, branch: [] };
     case "spend_resource":
