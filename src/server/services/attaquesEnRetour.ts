@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { listCombatParticipants } from "@/src/server/repos/combats";
+import { distance } from "@/src/core/rules/geometry";
 import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 
@@ -27,7 +28,18 @@ export async function jouerLesAttaquesEnRetour(
     const cible = r.cible.startsWith("participant:") ? lignes.find((l) => l.id === r.cible.slice("participant:".length)) : lignes.find((l) => l.entity_id === r.cible);
     const moi = lignes.find((l) => l.entity_id === r.actorId);
     if (!cible || !moi || cible.hp_current === 0) continue;
-    const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: r.actorId, label: moi.label, cible: { label: cible.label, ac: cible.ac } });
+    // L'allonge de l'arme se vérifie sur le plan ; sans les deux jetons posés, la table en juge.
+    const posDe = (l: typeof moi) => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+    const a = posDe(moi);
+    const b = posDe(cible);
+    const coup = await jetAuPassageDuPj(supabase, {
+      campaignId: p.campaignId,
+      locale: p.locale,
+      entityId: r.actorId,
+      label: moi.label,
+      cible: { label: cible.label, ac: cible.ac },
+      retour: { distanceM: a && b ? distance(a, b) : null, contactSeulement: r.melee },
+    });
     faits.push(coup.phrase);
     if (coup.degats <= 0) continue;
     const { changes } = await applyResolvedEffects(supabase, {

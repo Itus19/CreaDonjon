@@ -260,7 +260,7 @@ function CarteCapacite(
   // V3.1-166 : un sort se lance avec un emplacement (niveau de base ou plus) et, au choix, une option de lancement d'une aptitude.
   const niveauDeBase = activation.cost.slot?.level ?? 0;
   const offerts = p.sort && p.emplacements ? emplacementsOfferts({ base: niveauDeBase, ...p.emplacements }) : [];
-  const options = p.sort ? optionsDeLancement(p.features, activation.cost.action) : [];
+  const options = p.sort ? optionsDeLancement(p.features, activation.cost.action, p.effets) : [];
   const [niveauChoisi, setNiveauChoisi] = useState<number | null>(null);
   const [optionChoisie, setOptionChoisie] = useState<string | null>(null);
   const niveauEffectif = offerts.some((o) => o.niveau === niveauChoisi) ? niveauChoisi : (offerts[0]?.niveau ?? null);

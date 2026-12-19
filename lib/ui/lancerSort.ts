@@ -1,5 +1,6 @@
 import type { ResolvedFeature } from "@/src/core/rules/sheet";
 import type { ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 
 /**
  * V3.1-166 (ADR 0076) — lancer un sort par son activation, côté fiche. Pur :
@@ -48,9 +49,14 @@ export interface OptionLancement {
 }
 
 /** Les options de lancement que les aptitudes du personnage offrent (Sort accéléré de la Métamagie). */
-export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[], actionDuSort?: string): OptionLancement[] {
+export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[], actionDuSort?: string, effets?: readonly Pick<ActiveDurableEffect, "effectId">[]): OptionLancement[] {
+  // V4-197 (Sorts rapides) : une option dont l'activation exige un effet porté (Champion des anciens) ne s'offre que pendant qu'il dure.
+  const permise = (a: { requires?: unknown }) => {
+    const r = a.requires as { op?: string; who?: string; key?: string } | undefined;
+    return effets === undefined || r?.op !== "bears_effect" || r.who !== "self" || effets.some((e) => e.effectId === r.key);
+  };
   return features.flatMap((f) =>
-    (f.activation?.activations ?? []).flatMap((a) =>
+    (f.activation?.activations ?? []).filter(permise).flatMap((a) =>
       (a.cast_options ?? [])
         // V4-197 : une option pour les sorts d'une action seulement (Sorts rapides) ne s'offre pas aux autres.
         .filter((o) => !o.only_action_spells || actionDuSort === undefined || actionDuSort === "action" || actionDuSort === "magic")

@@ -1,4 +1,5 @@
 import "server-only";
+import { allongeDesArmesTenues, armesEnMain } from "@/src/core/rules/armesEtArmures";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -29,12 +30,19 @@ export async function jetAuPassageDuPj(
     preparee?: { distance: boolean };
     /** V4-162 (V4-159) : le dé de la table, saisi par la joueuse ou par le MJ pour elle ; le d20 à l'attaque, le reste aux dégâts. */
     tableDice?: readonly DeSaisi[];
+    /**
+     * V4-197 (attaque en retour) : la distance à la cible sur le plan (`null` sans plan, rien de vérifié). Au-delà de
+     * l'allonge des armes tenues, une arme à distance seulement ; `contactSeulement` (Esprit de la vengeance) : aucune.
+     */
+    retour?: { distanceM: number | null; contactSeulement: boolean };
   }
 ): Promise<{ phrase: string; degats: number; sansArme?: true; surLaTouche?: { speedZero: boolean; moveHalf: boolean; vitesseMetres: number } }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
   const items = ctx.inventoryData?.items ?? [];
-  const aDistance = p.preparee?.distance === true;
+  const horsDAllonge = p.retour?.distanceM != null && p.retour.distanceM > allongeDesArmesTenues(armesEnMain(ctx)) + 1e-9;
+  if (horsDAllonge && p.retour?.contactSeulement) return { phrase: `${p.cible.label} est hors d'allonge de ${p.label} : pas d'attaque en retour.`, degats: 0, sansArme: true };
+  const aDistance = p.preparee?.distance === true || horsDAllonge;
   const auContact = (i: (typeof items)[number]) => {
     const ref = "ref" in i ? i.ref : null;
     const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
@@ -82,11 +90,11 @@ export async function jetAuPassageDuPj(
   const touche = verdict !== "miss" && degats > 0;
   return {
     phrase:
-      `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
+      `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (attaque en retour)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
-    ...(touche && ctx.sheet.opportunityHit ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) } } : {}),
+    ...(touche && ctx.sheet.opportunityHit && !p.retour ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) } } : {}),
   };
 }
 

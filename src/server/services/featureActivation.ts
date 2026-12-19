@@ -8,7 +8,9 @@ import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
@@ -54,7 +56,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -459,6 +461,16 @@ export async function activateFeature(
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
   }
+  // V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — la règle jouée pendant son tour.
+  if (activation.after_rule) {
+    const apres = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: activation.after_rule.map(onceApresLaRegle), callerIsGm: params.callerIsGm });
+    if (apres === false) return { ok: false, reason: "requires_not_met" };
+  }
+  // V4-197 (Vœu d'hostilité) : « lorsque vous entreprenez l'action Attaque » — prise ou encore possible ce tour ; hors combat, permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_action"')) {
+    const prise = await actionAttaqueCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+    actorNumbers["turn.attack_action"] = prise === false ? 0 : 1;
+  }
   // V4-171 (Incantation puissante améliorée) : « lorsque vous lancez un sort mineur de Clerc et infligez des dégâts » — daté du tour
   // par le lancer (`apresSortMineurDeClerc`) ; hors combat, il n'y a pas de tour : permis.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.cantrip_damage"')) {
@@ -501,6 +513,12 @@ export async function activateFeature(
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
   const selonLaTaille = JSON.stringify(effectNodes).includes('"advantage_if_size_at_least"');
   const attaque = faitUneAttaque(effectNodes);
+  // V4-197 (Adversité diminuée) : une option de Conduit divin à sauvegarde, et des règles du lanceur qui la changent.
+  const reglesDuConduit = sheet.features.flatMap((f) => f.forcedSaveFailures ?? []).filter((r) => r.channel_divinity);
+  const duConduit = abilities.length > 0 && reglesDuConduit.length > 0 && activation.cost.resources.some((r) => r.key === "channel-divinity");
+  const dansLAura = duConduit
+    ? await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: reglesDuConduit, ctx, lanceuse: lanceur, cibles: participants.filter((p) => cibles.includes(p.id)), pcEntityIds })
+    : new Map<string, string[]>();
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -519,11 +537,24 @@ export async function activateFeature(
       // V3.1-156 (ADR 0074) : un PJ béni lance son 1d4 avec sa sauvegarde.
       if (found.dice.length > 0) saveDice[ability] = found.dice;
     }
+    const etatsDeLaCible = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+    const issueDuConduit = duConduit
+      ? saveRuleOutcome(reglesDuConduit, {
+          spellKey: params.activationId,
+          casterId: params.entityId,
+          targetConditions: etatsDeLaCible.map((key) => ({ key, sourceId: null })),
+          casterConditions: [...state.conditions],
+          casterEffects: ctx.activeEffects.map((e) => e.effectId),
+          withinAurasOf: dansLAura.get(id) ?? [],
+          channelDivinity: true,
+        })
+      : null;
     actors[`participant:${id}`] = {
-      conditions: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      conditions: etatsDeLaCible,
       features: [],
       numbers,
       saveDice,
+      ...(issueDuConduit ? { saveOutcomes: Object.fromEntries(abilities.flatMap((a) => [[a, issueDuConduit], [a.toUpperCase(), issueDuConduit]])) } : {}),
     };
   }
   const sceneCtx: TriggerContext = { actors };
@@ -1084,7 +1115,7 @@ export async function activateFeature(
         ...(cleLimite ? { limitKey: cleLimite } : {}),
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
-        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : [])],
+        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,

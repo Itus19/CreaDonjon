@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { aurasCovering, immunitesDEtatRecues, porteUneAura, type AuraSource } from "@/src/core/rules/auras";
+import { aurasDeLaLanceuseSur } from "@/src/core/rules/forcedSaveFailure";
+import type { ForcedSaveFailuresBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { distance, type Point } from "@/src/core/rules/geometry";
 import { abriDesModificateurs, MARQUE_CHATIMENT_DE_PROTECTION } from "@/src/core/rules/abri";
@@ -304,4 +306,33 @@ async function aurasDesPjProches(
     .map((r) => ({ ...r, modifiers: r.modifiers.filter((m) => p.filtre.test(m.target)) }))
     .filter((r) => r.modifiers.length > 0);
   return enEffets(recues);
+}
+
+/**
+ * V4-197 (Adversité diminuée) — pour chaque cible, les règles de la lanceuse dont l'aura la couvre quand ses règles
+ * de sauvegarde le demandent (`within_own_aura`) : une adversaire posée à son rayon, ou dite dans l'aura par le MJ.
+ *
+ * Coût (QUOTAS) : rien sans règle qui nomme une aura ; sinon les PJ de la campagne (une lecture), pour les camps.
+ */
+export async function aurasDeLaLanceusePourSauvegardes(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    regles: ForcedSaveFailuresBlockData["failures"];
+    ctx: Pick<CharacterActionContext, "sheet">;
+    lanceuse: CombatParticipantRow | undefined;
+    cibles: readonly CombatParticipantRow[];
+    pcEntityIds?: ReadonlySet<string>;
+  },
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  if (!p.lanceuse || !p.regles.some((r) => r.within_own_aura)) return out;
+  const pcs = p.pcEntityIds ?? new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const teamOf = (l: CombatParticipantRow) => (l.is_ally || (l.entity_id !== null && pcs.has(l.entity_id)) ? "pj" : "adv");
+  const lanceuse = { id: p.lanceuse.id, pos: posOf(p.lanceuse), team: teamOf(p.lanceuse) };
+  for (const c of p.cibles) {
+    const cles = aurasDeLaLanceuseSur({ regles: p.regles, aptitudes: p.ctx.sheet.features, lanceuse, cible: { pos: posOf(c), team: teamOf(c), declared: declareesDe(c) } });
+    if (cles.length > 0) out.set(c.id, cles);
+  }
+  return out;
 }

@@ -220,6 +220,25 @@ export async function actionBonusPriseCeTour(supabase: TypedClient, params: { ca
 }
 
 /**
+ * V4-197 (Vœu d'hostilité) — « lorsque vous entreprenez l'action Attaque » : l'action Attaque est prise ce tour
+ * (une première attaque faite) ou peut encore l'être (l'action n'est pas dépensée). Faux quand l'action est partie
+ * ailleurs (Magie, Foncer) sans attaque. `null` hors combat. Coût : le combat et ses lignes (deux lectures).
+ */
+export async function actionAttaqueCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  return usage.once[ONCE_PREMIERE_ATTAQUE] === stamp || budgetForTurn(usage.budget, stamp).action >= 1;
+}
+
+/**
  * V4-125 (Visée appliquée) — les mètres parcourus pendant le tour en cours du
  * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
  * Coût : le combat et ses lignes (deux lectures).

@@ -47,7 +47,7 @@ import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, prof
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
-import { abriRecuDesAuras, aurasDeDefensePour, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, aurasDeDefensePour, aurasDeLaLanceusePourSauvegardes, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
@@ -1116,7 +1116,11 @@ export async function targetDamageDefenses(
   // V4-179 : ce que donnent les zones où il se tient (le Silence : Immunité au tonnerre) ; rien sans objet de sort posé.
   if (!params.zones || !params.lireLignes) return base;
   const deZones = await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm });
-  return defensesAvecLesZones(base, deZones.flatMap((z) => z.modifiers));
+  // V4-197 (Aura de garde) : un allié (compagnon, monture) reçoit aussi les Résistances des auras des PJ proches.
+  const deDefense = params.target.is_ally
+    ? await aurasDeDefensePour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, locale: params.locale })
+    : [];
+  return defensesAvecLesZones(base, [...deZones.flatMap((z) => z.modifiers), ...deDefense.flatMap((e) => e.modifiers)]);
 }
 
 async function defensesDeLaFiche(supabase: TypedClient, params: { target: CombatParticipantRow; worldId: string; locale: Locale }): Promise<TurnActor["defenses"]> {
@@ -2412,9 +2416,19 @@ export async function resolveTargetedRoll(
       const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
       // V4-197 : Cachée compte comme Invisible ; lus avant que le sort ne fasse tomber l'Invisibilité (« pendant ce tour »).
       const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key));
+      // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
+      const casterEffects = ctx.activeEffects.map((e) => e.effectId);
+      const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: echecsImposes, ctx, lanceuse, cibles });
       for (const c of cibles) {
         const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === c.entity_id) || e.combat_participant_id === c.id);
-        const issue = saveRuleOutcome(echecsImposes, { spellKey: action.spellKey, casterId: ctx.entityId, targetConditions: conditionsWithSource(etats(c), surCible), casterConditions });
+        const issue = saveRuleOutcome(echecsImposes, {
+          spellKey: action.spellKey,
+          casterId: ctx.entityId,
+          targetConditions: conditionsWithSource(etats(c), surCible),
+          casterConditions,
+          casterEffects,
+          withinAurasOf: dansLAura.get(c.id) ?? [],
+        });
         if (issue) issues.set(c.id, issue);
       }
       return issues;
