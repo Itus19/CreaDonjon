@@ -17327,7 +17327,7 @@
             "value": 1
           },
           "recharge": "long_rest",
-          "passage": "Une fois ce trait utilisé, vous ne pouvez plus le réutiliser avant d'avoir terminé un Repos long."
+          "passage": "Une fois ce trait utilisé, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
         }
       ]
     },
@@ -17376,7 +17376,7 @@
           ],
           "variants": null,
           "passages": {
-            "cost": "vous pouvez passer à la taille G par une action Bonus"
+            "cost": "devenir de taille G par une action Bonus"
           }
         }
       ],
@@ -17415,7 +17415,7 @@
             }
           ],
           "token": null,
-          "passage": "Pendant toute la durée, vous avez l'Avantage aux tests de Force, et votre Vitesse augmente de 3 m."
+          "passage": "Pour toute la durée, vous avez l’Avantage aux tests de Force et votre Vitesse augmente de 3 m."
         }
       ]
     }

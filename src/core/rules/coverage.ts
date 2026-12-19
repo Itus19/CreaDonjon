@@ -55,7 +55,7 @@ export type CoverageFacts =
  * Les états que le moteur joue en entier : Aveuglé et Invisible changent
  * l'avantage d'une attaque (perception, ADR 0078). Depuis V4-105, les autres
  * s'écrivent en briques (`etats.ts`) : joués, et « en partie » tant qu'il leur
- * reste un écart (`ECARTS_DES_ETATS`) ; l'Épuisement attend.
+ * reste un écart (`ECARTS_DES_ETATS`) ; l'Épuisement aussi depuis V4-118 (H9).
  */
 export const ENGINE_CONDITIONS: readonly string[] = ["blinded", "invisible"];
 
