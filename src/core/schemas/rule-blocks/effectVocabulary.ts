@@ -586,8 +586,31 @@ export const zDurableEffect = z.object({
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
    */
   conduct: zConductBrick.optional(),
+  /**
+   * V4-118 (brique étroite H9) — un état à niveaux (l'Épuisement) : un niveau
+   * courant qui s'empile, un malus par niveau à chaque test d20 et à la
+   * Vitesse, le niveau qui tue, et ce qu'un repos long retire. Le niveau vit
+   * dans l'état de jeu (`exhaustion`, borné à 6), pas dans l'effet : d'où
+   * `max` au plus 6. Une variante maison change les valeurs, pas la forme.
+   */
+  levels: z
+    .object({
+      max: z.number().int().min(1).max(6),
+      /** Retranché à chaque test d20 (attaque, sauvegarde, test, Initiative, jet contre la mort), par niveau. */
+      d20_penalty: z.number().int().min(0).max(10),
+      /** Pieds retirés à chaque Vitesse, par niveau. */
+      speed_ft: z.number().int().min(0).max(30),
+      /** À ce niveau, la créature meurt. Absent : aucun niveau ne tue. */
+      fatal: z.number().int().min(1).max(6).optional(),
+      /** Niveaux retirés par un repos long terminé (au moins 0). */
+      long_rest_loss: z.number().int().min(0).max(6),
+    })
+    .refine((l) => l.fatal === undefined || l.fatal <= l.max, { message: "Le niveau qui tue ne dépasse pas le niveau maximal." })
+    .optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
+/** V4-118 (H9) : l'échelle d'un état à niveaux. */
+export type EchelleDEtat = NonNullable<DurableEffect["levels"]>;
 
 // --- la charge d'effets ------------------------------------------------------
 

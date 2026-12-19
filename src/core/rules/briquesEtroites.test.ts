@@ -4,6 +4,10 @@ import { effectsForSaveOutcome } from "./saveRequest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { planActivation } from "./activation";
+import { runEffectList } from "./effectList";
+import { appliquerLEpuisement, malusDEpuisement, niveauApresReposLong, niveauFatal } from "./epuisement";
+import { definitionsDesFiches, SRD_CONDITION_EFFECTS } from "./etats";
+import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 
 /**
@@ -125,5 +129,53 @@ describe("H7 — changer de taille pour une durée (Forme de géant)", () => {
     expect(fiche.size.value).toBe("large");
     expect(fiche.speed.value).toBe(sansEffet.speed.value + 10);
     expect(fiche.abilityChecks.str.rollState).toBe("advantage");
+  });
+});
+
+describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
+  it("H4 : une réserve de 10 PV (et non 5 × niveau), au plus la moitié du maximum, répartie dans l'ordre", () => {
+    const r = runEffectList({
+      effects: [{ action: "heal", who: "target", amount: { op: "num", value: 10 }, up_to_half: true, pool: true }],
+      durableEffects: [],
+      actorId: "soigneur",
+      targetIds: ["a", "b"],
+      ctx: {
+        actors: {
+          soigneur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 2, "hp.max": 12 } },
+          b: { conditions: [], features: [], numbers: { "hp.current": 1, "hp.max": 20 } },
+        },
+      },
+      originId: "souffle-de-vie",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // « a » monte à 6 (la moitié de 12) : 4 PV ; « b » reçoit le reste, 6 PV (1 → 7, sous 10).
+    expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 4], ["b", 6]]);
+  });
+
+  it("H9 : une variante de l'Épuisement (−1 par niveau, −10 pieds, mort au 4e, deux niveaux par repos long) se lit sur sa fiche et se joue", () => {
+    const fiche = zDurableEffect.parse({
+      id: "exhaustion", label: { fr: "Épuisement (variante)" }, conditions: [], modifiers: [],
+      duration: { unit: "permanent" }, concentration: false, ends_on: [], token: null,
+      levels: { max: 4, d20_penalty: 1, speed_ft: 10, fatal: 4, long_rest_loss: 2 },
+    });
+    const echelle = definitionsDesFiches([{ key: "exhaustion", effect: fiche }]).definitions.exhaustion!.levels!;
+    expect(malusDEpuisement(3, echelle)).toBe(-3);
+    expect(malusDEpuisement(6, echelle)).toBe(-4); // borné à son maximum
+    expect(niveauApresReposLong(3, echelle)).toBe(1);
+    expect(niveauFatal(3, echelle)).toBe(false);
+    expect(niveauFatal(4, echelle)).toBe(true);
+    const base = ficheAvec([]);
+    const epuisee = appliquerLEpuisement(base, 2, echelle);
+    expect(epuisee.savingThrows.wis.mod).toBe(base.savingThrows.wis.mod - 2);
+    expect(epuisee.speed.value).toBe(base.speed.value - 20);
+    // Sans variante, le glossaire 2024.
+    expect(malusDEpuisement(3)).toBe(-6);
+    expect(SRD_CONDITION_EFFECTS.exhaustion!.levels!.fatal).toBe(6);
+    expect(() => zDurableEffect.parse({ ...fiche, levels: { max: 3, d20_penalty: 1, speed_ft: 5, fatal: 5, long_rest_loss: 1 } })).toThrow();
   });
 });

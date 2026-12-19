@@ -62,7 +62,9 @@ import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
-import { appliquerLEpuisement } from "@/src/core/rules/epuisement";
+import { appliquerLEpuisement, niveauApresReposLong } from "@/src/core/rules/epuisement";
+import type { EchelleDEtat } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -234,6 +236,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-118 (H9) : l'échelle de l'Épuisement de son ruleset, lue quand il est épuisé ; absente : le glossaire 2024. */
+  echelleDEpuisement?: EchelleDEtat;
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -462,7 +466,10 @@ export async function resolveCharacterActionContext(
     carriedWeight,
     porteurs
   );
-  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement);
+  // V4-118 (H9) : l'échelle de l'Épuisement vient de sa fiche dans le ruleset (une variante peut la changer) ;
+  // lue seulement quand le personnage est épuisé (définitions gardées 5 minutes en mémoire, `definitionsDEtats.ts`).
+  const echelleDEpuisement = epuisement > 0 ? (await definitionsDEtatsDuRuleset(supabase, rulesetId)).exhaustion?.levels : undefined;
+  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement, echelleDEpuisement);
 
   const hitDiceTotals: Record<string, number> = {};
   for (const cl of build.classes) {
@@ -477,6 +484,7 @@ export async function resolveCharacterActionContext(
     entityName: entity.name,
     worldId: entity.world_id,
     campaignId,
+    ...(echelleDEpuisement ? { echelleDEpuisement } : {}),
     characterData,
     characterBlockRow: characterRow,
     inventoryBlockRow: inventoryRow ?? null,
@@ -1643,7 +1651,7 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
