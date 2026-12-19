@@ -161,6 +161,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-197 (Vengeur implacable) : l'attaque d'Opportunité qui touche arrête la cible, puis le porteur bouge.
   { target: "opportunity_hit.speed_zero", category: "defense_trait" },
   { target: "opportunity_hit.move_half", category: "defense_trait" },
+  // V4-197 (Ange vengeur) : un vol stationnaire, qui ne fait pas tomber (lu par le moteur).
+  { target: "fly.hover", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.

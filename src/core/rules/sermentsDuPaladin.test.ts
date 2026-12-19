@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "./patches";
+import { garderLaVitesseDAura, vitesseDAuraGardee } from "./auras";
 import { onceAJouer, onceApresLaRegle } from "./activation";
 import { optionEnBonusDuSolo } from "./sortsRapides";
 import { aurasDeLaLanceuseSur, saveRuleOutcome } from "./forcedSaveFailure";
@@ -205,5 +206,18 @@ describe("V4-197 — une activation qui suit une autre règle (after_rule)", () 
     expect(onceAJouer("chatiment", features)).toEqual([onceApresLaRegle("chatiment")]);
     expect(onceAJouer("autre", features)).toEqual([]);
     expect(onceAJouer("chatiment", [{}])).toEqual([]);
+  });
+});
+
+describe("V4-197 — Aura d'entrain jusqu'à la fin du tour suivant", () => {
+  it("le bonus gagné à son tour 3 vaut encore à son tour 4, plus au 5", () => {
+    const once = garderLaVitesseDAura({}, 10, "3:1");
+    expect(vitesseDAuraGardee(once, "3:1")).toBe(10);
+    expect(vitesseDAuraGardee(once, "4:1")).toBe(10);
+    expect(vitesseDAuraGardee(once, "5:1")).toBe(0);
+  });
+  it("un bonus tombé est retiré quand on en garde un nouveau", () => {
+    const once = garderLaVitesseDAura({ "aura-de-vitesse:10": "1:0", autre: "1:0" }, 10, "4:0");
+    expect(once).toEqual({ autre: "1:0", "aura-de-vitesse:10": "4:0" });
   });
 });
