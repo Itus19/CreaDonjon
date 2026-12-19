@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CACHETTE, illusionDeCachette, illusionDeFuite } from "./illusionsDePnj";
+import { CACHETTE, illusionDeCachette, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -35,5 +35,17 @@ describe("V4-198 — un PNJ couvre sa fuite d'une illusion", () => {
     expect(cache.illusion).toMatchObject({ sortCle: "major-image", apparence: CACHETTE, concentration: true });
     expect(illusionDeCachette({ ...base, incantation, utilises: {}, peutSeConcentrer: false })).toBeNull();
     expect(illusionDeCachette({ ...base, incantation, utilises: { "spell:major-image": 1 } })).toBeNull();
+  });
+
+  it("hors combat, il mure la sortie ; sa concentration se suit dans la scène, puis sur sa ligne de combat", () => {
+    const incantation = incantationDuPnj([{ name: "Spellcasting", text: DRAGON }])!;
+    const piege = illusionDePiege({ ...base, incantation, utilises: {} })!.illusion;
+    expect(piege).toMatchObject({ apparence: MUR_DU_PIEGE, concentration: true, sortNom: "Image majeure" });
+    expect(imageTenueParLePnj(piege, { entree: { sort: "Image majeure" }, combatEnCours: null, ligne: undefined })).toBe(true);
+    expect(imageTenueParLePnj(piege, { entree: undefined, combatEnCours: null, ligne: undefined })).toBe(false);
+    expect(imageTenueParLePnj(piege, { entree: { sort: "Bourrasque" }, combatEnCours: null, ligne: undefined })).toBe(false);
+    expect(imageTenueParLePnj(piege, { entree: { sort: "Image majeure", combatId: "k" }, combatEnCours: "k", ligne: "Image majeure" })).toBe(true);
+    expect(imageTenueParLePnj(piege, { entree: { sort: "Image majeure", combatId: "k" }, combatEnCours: "k", ligne: null })).toBe(false);
+    expect(imageTenueParLePnj({ ...piege, concentration: false }, { entree: undefined, combatEnCours: null, ligne: undefined })).toBe(true);
   });
 });

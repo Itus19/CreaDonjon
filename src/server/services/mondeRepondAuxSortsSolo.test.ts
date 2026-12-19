@@ -20,9 +20,12 @@ vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: as
 let particularites: Record<string, { other_plane: boolean; teleport_circle: boolean }> = {};
 // V4-196 : la « Magie du lieu » que le MJ a posée sur une page.
 let magies: Record<string, unknown> = {};
+// V4-198 : les fiches allégées des PNJ.
+let statblocks: Record<string, unknown> = {};
 let lectures = 0;
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => {
+    if (type === "statblock") return ids.filter((id) => statblocks[id]).map((id) => ({ entity_id: id, data: statblocks[id] }));
     if (type === "world_magic") {
       lectures++;
       return ids.filter((id) => magies[id]).map((id) => ({ entity_id: id, data: magies[id] }));
@@ -274,12 +277,28 @@ describe("V4-198 — l'image d'un PNJ tombe avec sa concentration", () => {
     const { minutesAbsolues } = await import("@/src/core/rules/objetDuMonde");
     const incantation = incantationDuPnj([{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Silent Image" }])!;
     const { illusion } = illusionDeCachette({ incantation, utilises: {}, lanceurId: "mage", lanceurNom: "Le mage", locationId: "geole", piece: null, maintenant: minutesAbsolues(emptyScene("geole").time), id: "c", peutSeConcentrer: true })!;
-    scene = { ...emptyScene("geole"), illusions: [illusion], magieLue: ["geole"] };
+    scene = { ...emptyScene("geole"), activeCombatId: "k", illusions: [illusion], magieLue: ["geole"], concentrationsPnj: { mage: { sort: "Image silencieuse", combatId: "k" } } };
     concentrationsDesPnj = { mage: "Image silencieuse" };
     const tient = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
     expect(tient.faits).toContain("On voit ici : une pile de caisses.");
     concentrationsDesPnj = { mage: null };
     const tombe = await mondeDuTour(supabase, { scene: tient.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
     expect(tombe.scene.illusions).toBeUndefined();
+  });
+});
+
+describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
+  it("une fois par PNJ et par pièce ; sa concentration suivie par la scène tient l'image", async () => {
+    statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Silent Image" }], reactions: [], legendary_actions: [] } };
+    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "mage", zone: "near", disposition: "hostile" }] };
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(vu.faits).toContain("On voit ici : un mur de pierre qui ferme la sortie.");
+    expect(vu.scene.concentrationsPnj).toEqual({ mage: { sort: "Image silencieuse" } });
+    const encore = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(encore.scene.illusions).toHaveLength(1);
+    const rompue = await mondeDuTour(supabase, { scene: { ...encore.scene, concentrationsPnj: undefined }, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(rompue.scene.illusions).toBeUndefined();
+    expect(rompue.scene.mimiquesTirees?.some((k) => k.startsWith("piege:"))).toBe(true);
+    statblocks = {};
   });
 });

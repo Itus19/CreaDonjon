@@ -42,6 +42,9 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
+import { illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
+import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { seedFromId } from "@/src/core/rules/priceList";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { serverRng } from "@/src/server/services/rng";
@@ -480,6 +483,8 @@ export async function mondeDuTour(
   if (scene.locationId && !(scene.magieLue ?? []).includes(scene.locationId)) scene = await reprendreLaMagieDuLieu(supabase, scene);
   // V4-196 (compléments) : dans une ruine, une crypte, une cave… le moteur tire une fois s'il y cache une mimique.
   if (scene.locationId && !scene.activeCombatId) scene = await cacherUneMimique(supabase, scene);
+  // V4-198 : hors combat, un PNJ hostile de la pièce où arrive le personnage mure la sortie d'une image.
+  if (scene.locationId && !scene.activeCombatId) scene = await pieger(supabase, scene, p.pcId);
 
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };
@@ -491,15 +496,14 @@ export async function mondeDuTour(
     const etat = await getEntityRuntimeState(supabase, lanceur, p.campaignId);
     tiennent = illusionsSansConcentration(tiennent, lanceur, etat.concentration?.spell_key ?? null);
   }
-  // V4-198 : un PNJ se concentre sur sa ligne de combat (`{ label }`, le nom du sort) ; rompue, son image tombe.
+  // V4-198 : la concentration d'un PNJ, suivie par la scène ; passée sur sa ligne du combat en cours, la ligne fait foi.
   const lanceursPnj = lanceurs.filter((x) => x !== p.pcId);
   if (lanceursPnj.length > 0) {
-    const lignes = await listLatestCombatLinesForEntities(supabase, { campaignId: p.campaignId, entityIds: lanceursPnj });
-    for (const lanceur of lanceursPnj) {
-      const ligne = lignes.get(lanceur);
-      if (!ligne) continue;
-      tiennent = tiennent.filter((i) => !(i.concentration && i.lanceurId === lanceur && i.sortNom !== ligne.concentration));
-    }
+    const entrees = scene.concentrationsPnj ?? {};
+    const enCombat = scene.activeCombatId ?? null;
+    const surLaLigne = lanceursPnj.filter((x) => enCombat !== null && entrees[x]?.combatId === enCombat);
+    const lignes = surLaLigne.length > 0 ? await listLatestCombatLinesForEntities(supabase, { campaignId: p.campaignId, entityIds: surLaLigne }) : new Map<string, { concentration: string | null }>();
+    tiennent = tiennent.filter((i) => i.lanceurId === p.pcId || imageTenueParLePnj(i, { entree: entrees[i.lanceurId], combatEnCours: enCombat, ligne: lignes.has(i.lanceurId) ? lignes.get(i.lanceurId)!.concentration : undefined }));
   }
   const ici = tiennent.filter((i) => i.locationId === scene.locationId && (i.piece ?? null) === (pieceCourante(scene) ?? null));
 
@@ -555,6 +559,12 @@ export async function mondeDuTour(
   }
   const suite: SceneState = { ...scene, illusions: tiennent };
   if (tiennent.length === 0) delete suite.illusions;
+  // V4-198 : une concentration de PNJ sans image à tenir ne sert plus.
+  if (suite.concentrationsPnj) {
+    const gardees = Object.fromEntries(Object.entries(suite.concentrationsPnj).filter(([id, e]) => tiennent.some((i) => i.lanceurId === id && i.concentration && i.sortNom === e.sort)));
+    if (Object.keys(gardees).length > 0) suite.concentrationsPnj = gardees;
+    else delete suite.concentrationsPnj;
+  }
   return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}) };
 }
 
@@ -576,6 +586,35 @@ async function cacherUneMimique(supabase: TypedClient, scene: SceneState): Promi
   if ("erreur" in posee) return suite;
   const r = magieDuBlocDansLaScene({ illusions: suite.illusions ?? [], objetsDuMonde: suite.objetsDuMonde ?? {} }, posee.data, minutesAbsolues(scene.time));
   return { ...suite, illusions: r.illusions };
+}
+
+/**
+ * V4-198 — hors combat, un PNJ hostile de la pièce, qui sait Image silencieuse
+ * ou Image majeure et ne tient aucune concentration, mure la sortie (une fois
+ * par PNJ, par lieu et par pièce : `mimiquesTirees` garde les tirages du
+ * moteur). Les fiches ne sont lues que pour des PNJ hostiles pas encore
+ * tirés. Ses usages ne sont pas décomptés hors combat (limite).
+ */
+async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): Promise<SceneState> {
+  const lieu = scene.locationId!;
+  const piece = pieceCourante(scene);
+  const deja = new Set(scene.mimiquesTirees ?? []);
+  const cleDe = (id: string) => `piege:${seedFromId(`${lieu}|${piece ?? ""}|${id}`).toString(36)}`;
+  const hostiles = scene.present.filter((x) => x.entityId !== pcId && /hostil/i.test(x.disposition ?? "") && (x.room ?? piece ?? null) === (piece ?? null) && !deja.has(cleDe(x.entityId)) && !scene.concentrationsPnj?.[x.entityId]);
+  if (hostiles.length === 0) return scene;
+  const blocs = await listBlocksByTypeForEntities(supabase, hostiles.map((x) => x.entityId), "statblock");
+  let suite: SceneState = { ...scene, mimiquesTirees: [...(scene.mimiquesTirees ?? []), ...hostiles.map((x) => cleDe(x.entityId))].slice(-MAGIE_LUE_MAX) };
+  for (const h of hostiles) {
+    const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.entity_id === h.entityId)?.data);
+    const incantation = fiche.success ? incantationDuPnj(fiche.data.actions) : null;
+    if (!incantation) continue;
+    const [page] = await listEntitiesByIds(supabase, [h.entityId]);
+    const piege = illusionDePiege({ incantation, utilises: {}, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true });
+    if (!piege) continue;
+    suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion), concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
+    break;
+  }
+  return suite;
 }
 
 /**

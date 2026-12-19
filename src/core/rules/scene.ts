@@ -502,6 +502,11 @@ export interface SceneState {
   magieLue?: string[];
   /** V4-196 — les lieux et pièces où le moteur a déjà tiré s'il cache une mimique (`mimiqueTiree`), au plus `MAGIE_LUE_MAX`. */
   mimiquesTirees?: string[];
+  /**
+   * V4-198 — la concentration de chaque PNJ qui tient une image (par entité) : le nom du sort, et le combat
+   * sur la ligne duquel elle est passée (le tour des PNJ la pose et la relit), absent hors combat.
+   */
+  concentrationsPnj?: Record<string, { sort: string; combatId?: string }>;
 }
 
 /** V4-196 — les lieux dont la scène garde la trace d'avoir lu la « Magie du lieu ». */
@@ -793,6 +798,10 @@ export const zSceneState = z.object({
   derniereVille: z.string().min(1).max(64).optional(),
   magieLue: z.array(z.string().min(1).max(64)).max(MAGIE_LUE_MAX).optional(),
   mimiquesTirees: z.array(z.string().min(1).max(40)).max(MAGIE_LUE_MAX).optional(),
+  concentrationsPnj: z
+    .record(z.string().min(1).max(64), z.object({ sort: z.string().min(1).max(80), combatId: z.string().min(1).max(64).optional() }))
+    .refine((o) => Object.keys(o).length <= 40)
+    .optional(),
   cerclesConnus: z
     .record(z.string(), z.array(z.object({ siteId: z.string().min(1).max(64).optional(), locationId: z.string().min(1).max(64).optional(), nom: z.string().min(1).max(120) })).max(CERCLES_CONNUS_MAX))
     .optional(),

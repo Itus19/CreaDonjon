@@ -10,7 +10,9 @@ import { cleDUsage, type IncantationPnj, type SortDePnj } from "./npcSpells";
  *   silencieuse, puis Illusion mineure, un son) ;
  * - **se cacher** (tendre une embuscade) : qui ne peut frapper personne ce
  *   tour, loin de tout ennemi, s'entoure d'une image (une pile de caisses) et
- *   s'y cache ; il faut Image silencieuse ou Image majeure.
+ *   s'y cache ; il faut Image silencieuse ou Image majeure ;
+ * - **piéger le lieu**, hors combat : un PNJ hostile de la pièce où arrive le
+ *   personnage mure la sortie d'une image (Image silencieuse ou majeure).
  * Le personnage y croit jusqu'à la percer (Étude contre le DD des sorts de la
  * fiche, ou toucher), comme toute illusion (`illusion.ts`). Une image tenue
  * par concentration tombe avec elle (le serveur pose la concentration du PNJ
@@ -31,6 +33,8 @@ const APPARENCES: Record<SortDIllusion, string> = {
   "hallucinatory-terrain": "un terrain qui n'est pas le vrai",
 };
 export const CACHETTE = "une pile de caisses";
+/** V4-198 : le piège d'un lieu, hors combat : la sortie paraît murée. */
+export const MUR_DU_PIEGE = "un mur de pierre qui ferme la sortie";
 
 interface Lancer {
   incantation: IncantationPnj;
@@ -86,4 +90,26 @@ export function illusionDeFuite(p: Lancer): { illusion: Illusion; sort: SortDePn
 export function illusionDeCachette(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
   const sort = choisir(p, ["silent-image", "major-image"]);
   return sort ? { illusion: poser(p, sort, CACHETTE), sort } : null;
+}
+
+/** Piéger le lieu hors combat : la sortie murée d'une image (Image silencieuse ou majeure). */
+export function illusionDePiege(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
+  const sort = choisir(p, ["silent-image", "major-image"]);
+  return sort ? { illusion: poser(p, sort, MUR_DU_PIEGE), sort } : null;
+}
+
+/**
+ * V4-198 — la concentration d'un PNJ sur une image, suivie par la scène :
+ * `combatId` dit qu'elle est passée sur sa ligne de ce combat (le tour des PNJ
+ * l'y pose et la relit). Tient-elle encore cette illusion ?
+ */
+export function imageTenueParLePnj(
+  illusion: Pick<Illusion, "concentration" | "sortNom" | "lanceurId">,
+  p: { entree: { sort: string; combatId?: string } | undefined; combatEnCours: string | null; ligne: string | null | undefined }
+): boolean {
+  if (!illusion.concentration) return true;
+  if (!p.entree || p.entree.sort !== illusion.sortNom) return false;
+  // Sur la ligne du combat en cours : la ligne fait foi (un coup a pu la rompre).
+  if (p.entree.combatId && p.entree.combatId === p.combatEnCours && p.ligne !== undefined) return p.ligne === illusion.sortNom;
+  return true;
 }

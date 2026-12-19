@@ -213,7 +213,7 @@ import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from
 import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
-import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
@@ -758,6 +758,19 @@ async function jouerTourDesPnjSansSelles(
   const sortsVus = new Map<string, Set<string>>();
   /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
   const concentrationsApres = new Map<string, { label: string }>();
+  // V4-198 : la concentration qu'un PNJ tient sur une image hors combat passe sur sa ligne quand il entre au combat ;
+  // la scène la suit (`concentrationsPnj`), relue ici et réécrite avec elle.
+  const concentrationsPnj: Record<string, { sort: string; combatId?: string }> = { ...(scene.concentrationsPnj ?? {}) };
+  let concentrationsPnjChange = false;
+  for (const l of lignes) {
+    const e = l.entity_id ? concentrationsPnj[l.entity_id] : undefined;
+    if (!e || !l.entity_id || e.combatId === combat.id) continue;
+    const tenue = concentrationDeLaLigne(l);
+    if (tenue === null) concentrationsApres.set(l.id, { label: e.sort });
+    if (tenue === null || tenue === e.sort) concentrationsPnj[l.entity_id] = { sort: e.sort, combatId: combat.id };
+    else delete concentrationsPnj[l.entity_id];
+    concentrationsPnjChange = true;
+  }
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
@@ -899,6 +912,8 @@ async function jouerTourDesPnjSansSelles(
     if (!cache) return false;
     if (cache.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(cache.sort)]: (utilises[cleDUsage(cache.sort)] ?? 0) + 1 });
     concentrationsApres.set(pnj.id, { label: cache.illusion.sortNom });
+    concentrationsPnj[pnj.entity_id] = { sort: cache.illusion.sortNom, combatId: combat.id };
+    concentrationsPnjChange = true;
     illusionsDesPnj.push(cache.illusion);
     const total = serverRng.nextInt(20) + 1 + bonusDeDiscretion(fiche);
     if (pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
@@ -4932,7 +4947,11 @@ async function jouerTourDesPnjSansSelles(
         const couverture = illusionDeFuite({ incantation: illusionniste, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}`, peutSeConcentrer: peutSeConcentrer(pnj) });
         if (couverture) {
           if (couverture.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(couverture.sort)]: (utilises[cleDUsage(couverture.sort)] ?? 0) + 1 });
-          if (couverture.illusion.concentration) concentrationsApres.set(pnj.id, { label: couverture.illusion.sortNom });
+          if (couverture.illusion.concentration) {
+            concentrationsApres.set(pnj.id, { label: couverture.illusion.sortNom });
+            concentrationsPnj[pnj.entity_id] = { sort: couverture.illusion.sortNom, combatId: combat.id };
+            concentrationsPnjChange = true;
+          }
           illusionsDesPnj.push(couverture.illusion);
           faits.push(couverture.fait);
         }
@@ -6257,7 +6276,21 @@ async function jouerTourDesPnjSansSelles(
   // Tombée dans un combat suivant, elle ne hante plus personne.
   const tombees = new Set(lignes.filter((l) => l.entity_id !== null && dejaHantes.some((h) => h.entityId === l.entity_id) && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
   const hantisesChangent = nouvellesHantises.length > 0 || tombees.size > 0;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0) {
+  // V4-198 : la concentration de chaque image passée sur une ligne de ce combat, relue ; rompue ou remplacée, l'entrée tombe.
+  const suiviDesImages = () => {
+    for (const [id, e] of Object.entries(concentrationsPnj)) {
+      if (e.combatId !== combat.id) continue;
+      const ligne = lignes.find((l) => l.entity_id === id);
+      const finale = ligne ? (concentrationsApres.get(ligne.id)?.label ?? concentrationDeLaLigne(ligne)) : null;
+      if (finale !== e.sort) {
+        delete concentrationsPnj[id];
+        concentrationsPnjChange = true;
+      }
+    }
+    return concentrationsPnjChange;
+  };
+  const imagesChangent = suiviDesImages();
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -6282,6 +6315,7 @@ async function jouerTourDesPnjSansSelles(
         delete autres[pj.entity_id];
         state.hantises = gardees.length > 0 ? { ...autres, [pj.entity_id]: gardees } : Object.keys(autres).length > 0 ? autres : undefined;
       }
+      if (concentrationsPnjChange) state.concentrationsPnj = Object.keys(concentrationsPnj).length > 0 ? concentrationsPnj : undefined;
       if (illusionsDesPnj.length > 0) state.illusions = illusionsDesPnj.reduce<Illusion[]>((toutes, i) => poserIllusion(toutes, i), apres.illusions ?? []);
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
