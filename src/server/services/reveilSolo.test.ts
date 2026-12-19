@@ -68,4 +68,18 @@ describe("V4-184 — secouer un allié endormi par un souffle (solo)", () => {
     expect(await reveilSolo(supabase, params("je secoue Brann"))).toBeNull();
     expect(await reveilSolo(supabase, params("j'attaque le dragon"))).toBeNull();
   });
+
+  it("V4-195 — Motif hypnotique : la fin `shaken` se secoue aussi, sans endormir", async () => {
+    const e = effetDEtatsDuSort({ sortKey: "hypnotic-pattern", nom: "Motif hypnotique", etats: ["charmed", "incapacitated"], concentration: true, repete: null, lanceurId: "d", porteur: "participant:l-brann", round: 1 });
+    effets = [{ ...effectToRow({ ...e, endsOn: [{ event: "damage_taken", subject: "bearer" }, { event: "shaken" }] }, "hypnotic-pattern"), id: "e2", entity_id: null, combat_participant_id: "l-brann" }];
+    const r = await reveilSolo(supabase, params("je secoue Brann"));
+    expect(r?.fait).toBe("Ysolde secoue Brann, qui sort de son hébétude (action).");
+    expect(expirations).toEqual([[{ kind: "ended", effectInstanceIds: ["e2"] }]]);
+  });
+
+  it("un Charmé que rien ne secoue (sans la fin `shaken`) : null", async () => {
+    const e = effetDEtatsDuSort({ sortKey: "charm-person", nom: "Charme-personne", etats: ["charmed"], concentration: false, repete: null, lanceurId: "d", porteur: "participant:l-brann", round: 1 });
+    effets = [{ ...effectToRow({ ...e, endsOn: [{ event: "damage_taken", subject: "bearer" }] }, "charm-person"), id: "e3", entity_id: null, combat_participant_id: "l-brann" }];
+    expect(await reveilSolo(supabase, params("je secoue Brann"))).toBeNull();
+  });
 });

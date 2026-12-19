@@ -11,7 +11,7 @@ import { pastilleDeConduite } from "@/src/core/rules/conduite";
 import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
-import { estEnFeu, estObjetPose, ramassagesDesLignes, type RamassageDuPlan, extinctionsDesLignes, liberationsDesLignes, retensionsDesLignes, zonesDuPlan, type ExtinctionDuPlan, type LiberationDuPlan, type RetensionDuPlan, type ZoneDuPlan } from "@/src/server/services/zonesLecture";
+import { estEnFeu, estObjetPose, ramassagesDesLignes, type RamassageDuPlan, extinctionsDesLignes, liberationsDesLignes, retensionsDesLignes, reveilsDesLignes, zonesDuPlan, type ReveilDuPlan, type ExtinctionDuPlan, type LiberationDuPlan, type RetensionDuPlan, type ZoneDuPlan } from "@/src/server/services/zonesLecture";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -48,7 +48,7 @@ export function conduitesDesLignes(effets: readonly ActiveDurableEffect[], ligne
 export async function lireZonesDuPlan(
   supabase: TypedClient,
   p: { campaignId: string; combatId: string; userId: string },
-): Promise<{ ok: true; zones: ZoneDuPlan[]; liberations: LiberationDuPlan[]; extinctions: ExtinctionDuPlan[]; retensions: RetensionDuPlan[]; ramassages: RamassageDuPlan[]; conduites: ConduiteDeLigne[] } | { ok: false; reason: "not_found" }> {
+): Promise<{ ok: true; zones: ZoneDuPlan[]; liberations: LiberationDuPlan[]; extinctions: ExtinctionDuPlan[]; retensions: RetensionDuPlan[]; ramassages: RamassageDuPlan[]; conduites: ConduiteDeLigne[]; reveils: ReveilDuPlan[] } | { ok: false; reason: "not_found" }> {
   const combat = await getCombatById(supabase, p.combatId);
   if (!combat || combat.campaign_id !== p.campaignId) return { ok: false, reason: "not_found" };
   const pcIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
@@ -56,20 +56,20 @@ export async function lireZonesDuPlan(
   if (gm) {
     const lignes = await listCombatParticipants(supabase, combat.id);
     const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
-    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, undefined, true, () => true), liberations: liberationsDesLignes(effets, lignes, pcIds, lignes), extinctions: extinctionsDesLignes(effets, pcIds, lignes), retensions: retensionsDesLignes(effets, lignes, pcIds, lignes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, lignes), conduites: conduitesDesLignes(effets, lignes, pcIds) };
+    return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, undefined, true, () => true), liberations: liberationsDesLignes(effets, lignes, pcIds, lignes), extinctions: extinctionsDesLignes(effets, pcIds, lignes), retensions: retensionsDesLignes(effets, lignes, pcIds, lignes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, lignes), conduites: conduitesDesLignes(effets, lignes, pcIds), reveils: reveilsDesLignes(effets, lignes, pcIds, lignes) };
   }
   const vue = await listPlayerCombatViewRows(supabase, combat.id);
   if (!vue) return { ok: false, reason: "not_found" };
   // V4-174 : plan caché aux joueuses à distance, ses zones le sont aussi.
   const campagne = await getCampaignById(supabase, p.campaignId);
-  if (!campagne || !planVisibleAuxJoueuses(parseTableSettings(campagne.table_settings))) return { ok: true, zones: [], liberations: [], extinctions: [], retensions: [], ramassages: [], conduites: [] };
+  if (!campagne || !planVisibleAuxJoueuses(parseTableSettings(campagne.table_settings))) return { ok: true, zones: [], liberations: [], extinctions: [], retensions: [], ramassages: [], conduites: [], reveils: [] };
   const visibles = new Set(vue.filter((r) => r.pos_x !== null && r.pos_y !== null).map((r) => r.id));
-  if (visibles.size === 0) return { ok: true, zones: [], liberations: [], extinctions: [], retensions: [], ramassages: [], conduites: [] };
+  if (visibles.size === 0) return { ok: true, zones: [], liberations: [], extinctions: [], retensions: [], ramassages: [], conduites: [], reveils: [] };
   const lignes = await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
   const effets = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: false });
   // Son personnage : lu seulement quand une zone laisse s'en libérer, qu'un mur peut être le sien (V4-143), une lanterne sourde (V4-187),
   // ou qu'une créature est en feu, qu'un piège refermé se retend, qu'un objet posé se ramasse (V4-132).
   const mine = effets.some((e) => e.zone?.hits?.some((h) => h.escape) || e.zone?.wall || e.faisceau || e.zone?.sprung || estObjetPose(e) || estEnFeu(e)) ? await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.userId }) : null;
   const miennes = mine ? lignes.filter((l) => l.entity_id === mine) : [];
-  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles, false, (e) => mine !== null && e.bearer === mine), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes), extinctions: extinctionsDesLignes(effets, pcIds, miennes), retensions: retensionsDesLignes(effets, lignes, pcIds, miennes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, miennes), conduites: [] };
+  return { ok: true, zones: zonesDuPlan(effets, lignes, pcIds, visibles, false, (e) => mine !== null && e.bearer === mine), liberations: liberationsDesLignes(effets, lignes, pcIds, miennes), extinctions: extinctionsDesLignes(effets, pcIds, miennes), retensions: retensionsDesLignes(effets, lignes, pcIds, miennes), ramassages: ramassagesDesLignes(effets, lignes, pcIds, miennes), conduites: [], reveils: reveilsDesLignes(effets, lignes, pcIds, miennes) };
 }

@@ -377,6 +377,8 @@ export interface SceneState {
         carac?: "str" | "dex" | "con" | "int" | "wis" | "cha";
         /** Son vrai nom (le voleur l'apprend en le volant), quand `nom` le cache (« un sort »). */
         nomReel?: string;
+        /** V4-195 (Image miroir) : un sort d'attaque qui touche le personnage ; s'il part, ses répliques le jouent alors. */
+        attaqueSurLePj?: true;
       };
     };
   };
@@ -703,6 +705,7 @@ export const zSceneState = z.object({
               niveau: z.number().int().min(0).max(9).optional(),
               carac: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional(),
               nomReel: z.string().min(1).max(120).optional(),
+              attaqueSurLePj: z.literal(true).optional(),
             })
             .optional(),
         })

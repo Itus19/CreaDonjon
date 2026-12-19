@@ -413,3 +413,36 @@ describe("V4-195 — Sanctuaire : le monstre qui vise le porteur de la garde fai
     expect(effets.flat()).toEqual([{ action: "deal_damage", who: "participant:pj", amount: 20, damage_type: "fire" }]);
   });
 });
+
+describe("V4-195 — Clignotement : la cible passée sur le Plan Éthéré sort du sort", () => {
+  it("seule cible éthérée : le sort est perdu, rien ne s'applique, l'usage part", async () => {
+    lignes = lignes.map((l) => (l.id === "pj" ? { ...l, conditions: ["ethere"] } : l));
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    if (!r.ok) throw new Error("refusé");
+    expect(r.faits.join(" ")).toContain("sur le Plan Éthéré");
+    expect(r.faits.join(" ")).toContain("est perdu");
+    expect(effets.flat()).toEqual([]);
+  });
+});
+
+describe("V4-195 — Lenteur : le sort somatique d'un monstre ralenti peut échouer", () => {
+  it("100 % d'échec : le sort échoue, rien ne s'applique, l'usage part", async () => {
+    effetsDuLanceur = [
+      {
+        id: "e-lent",
+        combat_participant_id: "dragonne",
+        entity_id: null,
+        label: "Lenteur",
+        source_key: "slow",
+        modifiers: [{ target: "spell_failure.somatic", op: "set", value: 100 }],
+        duration: { remainingRounds: 10, untilTurnEnd: null, untilRest: false },
+        payload: { effectId: "slow", activationId: "slow", source: "kaelis", conditions: [], endsOn: [], concentration: true, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1 },
+      },
+    ];
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sort", cle: "fireball" }, cibleIds: ["pj"] });
+    if (!r.ok) throw new Error("refusé");
+    expect(r.faits.join(" ")).toContain("gestes trop lents");
+    expect(effets.flat()).toEqual([]);
+    expect(patchs[0]?.patch).toEqual({ resourcesUsed: { "spell:fireball": 1 } });
+  });
+});

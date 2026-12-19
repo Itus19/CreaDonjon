@@ -643,7 +643,8 @@
         "long_rest": "Repos long",
         "enters_area": "Entre dans une zone",
         "dies": "Meurt",
-        "dismissed": "Au choix de la source"
+        "dismissed": "Au choix de la source",
+        "shaken": "Une action d'une créature à son contact"
       },
       "titreEditeur": "Briques de la règle · {nom}",
       "annuler": "Annuler",
@@ -3188,6 +3189,8 @@
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "libererAllie": "Libérer {allie} de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "secouer": "Secouer {allie}",
+    "erreurSecouer": "Le geste n'a pas pu être joué.",
     "eteindre": "Éteindre les flammes (action)",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "retendre": "Retendre {piege} (action)",

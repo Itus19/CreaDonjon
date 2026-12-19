@@ -76,6 +76,9 @@ import { finDEffetsSolo, releverSolo, revelationSolo } from "@/src/server/servic
 import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { serverRng } from "@/src/server/services/rng";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
+import { varianteDansLaPhrase } from "@/src/core/rules/varianteDansLaPhrase";
+import { desSurLaCibleDuSort } from "@/src/core/rules/sheet";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
@@ -522,7 +525,7 @@ export async function castSoloSpell(
   const mechanics = spell.genre === "save" ? await readSpellMechanics(supabase, { rulesetId: ctx.rulesetId, spellKey: spell.key }) : null;
   // V3.2-213 : les briques propres à un sort (énergie au choix, rebond, texte décrit), lues seulement quand le genre en a.
   const premierEffet =
-    spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" || spell.genre === "detect" || spell.genre === "raise" || spell.genre === "end_effect"
+    spell.genre === "attack" || spell.genre === "described" || spell.genre === "teleport" || spell.genre === "buff" || spell.genre === "detect" || spell.genre === "raise" || spell.genre === "end_effect" || spell.genre === "save"
       ? await summaryOf(supabase, ctx.rulesetId, spell.key) : null;
   // Un sort accordé par une aptitude peut porter son propre DD (V3.1-116) ; sinon celui de la classe.
   const granted = ctx.sheet.grantedSpells.find((g) => g.key === spell.key);
@@ -897,7 +900,9 @@ export async function castSoloSpell(
     // V4-184 : l'Élan d'ingéniosité d'un sphinx proche, pour les cibles de son camp.
     const elans = await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: lues.map((l) => l.id) });
     // V4-180 : les cibles combattues par le camp du lanceur : en combat, celles qui ont une ligne de combat (hors le lanceur).
-    const combattues = new Set(mechanics?.save?.advantageIfFighting && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
+    // V4-195 (Discours captivant) : celles-là réussissent d'office.
+    const siCombattue = mechanics?.save?.successIfFighting ? ("success" as const) : ("advantage" as const);
+    const combattues = new Set((mechanics?.save?.advantageIfFighting || mechanics?.save?.successIfFighting) && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
     let intensifiee: string | null = null;
     const ciblesDuJeu = (payee: readonly MetamagieId[]) => {
@@ -908,7 +913,7 @@ export async function castSoloSpell(
         const selon = imposee === "fail" ? "fail" : imposee === "disadvantage" ? avecDesavantage(l.selonEtats) : l.selonEtats;
         const issueLue = l.id === intensifiee ? avecDesavantage(selon) : selon;
         // V4-180 (Domination) : en combat, la cible que le camp du lanceur combat fait son jet avec l'Avantage.
-        const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue) : issueLue;
+        const issue = combattues.has(l.id) ? issueSiCombattue(issueLue === "normal" ? null : issueLue, siCombattue) : issueLue;
         const etat: TriggerActorState = {
           conditions: [],
           features: [],
@@ -924,10 +929,14 @@ export async function castSoloSpell(
     const ordres = mechanics?.orders ?? [];
     const ordreNomme = ordres.length > 0 ? ordreDansLaPhrase(params.text ?? "", ordres.map((o) => o.order)) : null;
     const ordreChoisi = ordres.find((o) => o.order === ordreNomme) ?? ordres.find((o) => o.variant === null) ?? null;
-    cast = await castSpell(supabase, { ...castBase, critical: false, ...(ordreChoisi?.variant ? { variant: ordreChoisi.variant } : {}), jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
+    // V4-195 : sans ordre, la variante que la phrase nomme (Cécité ou Surdité, la caractéristique de Malédiction) ; aucune, l'effet de base.
+    const varianteLue = ordres.length === 0 ? (premierEffet?.varianteNommee(params.text ?? "") ?? null) : null;
+    const varianteDuJet = ordreChoisi?.variant ?? varianteLue?.id ?? null;
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(varianteDuJet ? { variant: varianteDuJet } : {}), jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
     if ("error" in cast) return { error: spellError(cast.error) };
     const resolus = cast.jeu?.effects ?? [];
     const poses = cast.jeu?.applied ?? [];
+    if (varianteLue) facts.push(`${spell.label} : ${varianteLue.label}, comme la phrase le demande.`);
     if (ordreChoisi && ordres.length > 1) facts.push(`${spell.label} : ordre « ${ORDRE_FR[ordreChoisi.order]} »${ordreNomme ? "" : " (la phrase n'en nomme aucun : celui de base)"}.`);
     // V4-115 (F3) : les Résistances légendaires employées, décomptées sur leur ligne.
     facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
@@ -963,12 +972,18 @@ export async function castSoloSpell(
       const abriDex = abris.get(cible.id) ?? 0;
       // ADR 0118 §5 : ni le dé ni le total de la cible — ils trahiraient sa fiche. Le DD et l'issue suffisent au récit.
       facts.push(
-        `${cible.label} : sauvegarde ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatic ? ` (abri : +${abriDex})` : ""}` +
+        `${cible.label} : sauvegarde ${jet.automatic ? (!jet.passed ? "ratée d'office (ses états)" : jet.legendary_resistance ? "réussie (Résistance légendaire)" : "réussie d'office (cible combattue)") : jet.passed ? "réussie" : "ratée"}${abriDex > 0 && !jet.automatic ? ` (abri : +${abriDex})` : ""}` +
           (cast.damage ? (amount > 0 ? `, ${amount} dégâts.` : `, aucun dégât.`) : ".")
       );
       const hint = indices.get(cible.id);
       if (hint) facts.push(hint);
       issues.push({ id: cible.id, label: cible.label, passed: jet.passed, damage: amount });
+      // V4-195 (Malédiction) : les dés en plus sur cette cible-ci (1d8 nécrotiques sur la victime du lanceur), lancés à part.
+      if (amount > 0) {
+        const enPlus = await desEnPlusSurLaCible(supabase, ctx, cible);
+        effects.push(...enPlus.effects);
+        facts.push(...enPlus.facts);
+      }
       // Une seule cible : ses dégâts passent par `detail.damage`, comme une arme ; une zone en pose un par cible.
       if (zone && amount > 0) effects.push({ action: "deal_damage", who: cible.id, amount });
       // Les états que la branche ratée impose : posés directement, ou portés par un effet qui dure du sort.
@@ -1110,7 +1125,9 @@ export async function castSoloSpell(
   } else if (spell.genre === "heal") {
     // V4-195 (Lueur d'espoir) : le personnage qui se soigne lui-même sous son effet reçoit le maximum.
     const surSoi = !target || target.id === ctx.entityId || target.id === `entity:${ctx.entityId}`;
-    cast = await castSpell(supabase, { ...castBase, critical: false, ...(surSoi && ctx.sheet.healing.receivedMax ? { cibleSoigneeAuMax: true } : {}) });
+    // V4-195 : une autre cible (un compagnon, un PNJ) sous Lueur d'espoir aussi : ses effets lus, une lecture, seulement pour ce soin.
+    const auMax = surSoi ? ctx.sheet.healing.receivedMax === true : await soigneeAuMax(supabase, { campaignId: params.campaignId, cible: target, combatId: running?.id ?? null });
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(auMax ? { cibleSoigneeAuMax: true } : {}) });
     if ("error" in cast) return { error: spellError(cast.error) };
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"} : ${amount} PV rendus.`);
@@ -1122,6 +1139,11 @@ export async function castSoloSpell(
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label}${sur} : ${amount} dégâts, sans jet d'attaque ni sauvegarde.`);
     if (cast.damage) detail.damage = { expression: cast.damage.expression, total: amount, trace: cast.damage.trace };
+    if (amount > 0 && target) {
+      const enPlus = await desEnPlusSurLaCible(supabase, ctx, target);
+      effects.push(...enPlus.effects);
+      facts.push(...enPlus.facts);
+    }
   } else if (spell.genre === "temp_hp") {
     // V3.2-213 : Simulacre de vie — des PV temporaires pour le lanceur, qui ne s'additionnent pas (on garde le plus grand).
     cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -1209,7 +1231,9 @@ export async function castSoloSpell(
     // V4-192 (Protection contre l'énergie) : le type nommé dans la phrase choisit la variante ; aucun nommé, l'effet de base.
     const variantes = premierEffet?.variantesDuBuff ?? [];
     const choix = variantes.length > 0 ? chooseDamageType(variantes.map((v) => v.id), params.text ?? "", null) : null;
-    const variante = choix?.by === "player" ? variantes.find((v) => v.id === choix.type) : undefined;
+    // V4-195 : sinon la variante que la phrase nomme par son nom (Assistance : la compétence ; Modification d'apparence : l'option).
+    const nommee = choix?.by === "player" ? choix.type : (premierEffet?.varianteNommee(params.text ?? "")?.id ?? null);
+    const variante = nommee ? variantes.find((v) => v.id === nommee) : undefined;
     const def = variante?.def ?? resume?.buff ?? null;
     // V4-192 (Arme magique) : un effet « avec cette arme » se lie à l'arme que le lanceur tient en main ; sans arme, rien n'est dépensé.
     const armeLiee = def && lieAUneArme(def.modifiers) ? armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey))) : undefined;
@@ -1218,8 +1242,30 @@ export async function castSoloSpell(
     // V4-192 : ce que le sort fait en plus de l'effet qui dure (Aide : les points de vie actuels montent aussi), résolu
     // par l'exécuteur avec les nombres du lanceur, pour chaque porteur.
     const porteursDuJeu = nommees.length > 0 ? nommees.map((c) => c.id) : [ctx.entityId];
-    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, ...(variante ? { variant: variante.id } : {}), jeu: { casterId: ctx.entityId, cibles: porteursDuJeu.map((id) => ({ id, etat: { conditions: [], features: [], numbers: {} } })) } });
+    // V4-195 (Agrandissement/rapetissement) : en combat, une cible de l'autre camp ne consent pas ; elle sauvegarde d'abord.
+    // Hors combat, le récit dit qui accepte : personne ne sauvegarde (limite de V4-195).
+    const contre = premierEffet?.nonConsentante(variante?.id ?? null) ?? null;
+    const etatsDesPorteurs = new Map<string, TriggerActorState>();
+    if (contre && running) {
+      const lignes = await listCombatParticipants(supabase, running.id);
+      const moi = lignes.find((l) => l.entity_id === ctx.entityId);
+      for (const c of nommees) {
+        const ligne = lignes.find((l) => `participant:${l.id}` === c.id || (l.entity_id !== null && c.id === `entity:${l.entity_id}`));
+        if (!moi || !ligne || ligne.id === moi.id || ligne.is_ally === moi.is_ally) continue;
+        const lu = await saveBonusOf(supabase, { target: c, ability: contre, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: [] } });
+        etatsDesPorteurs.set(c.id, { conditions: [], features: [], numbers: { [`save.${contre}`]: lu.bonus }, unwilling: true, ...(lu.selonEtats ? { saveOutcomes: { [contre]: lu.selonEtats } } : {}) });
+      }
+    }
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false, ...(variante ? { variant: variante.id } : {}), jeu: { casterId: ctx.entityId, ...(contre && saveDc !== undefined ? { saveDc } : {}), cibles: porteursDuJeu.map((id) => ({ id, etat: etatsDesPorteurs.get(id) ?? { conditions: [], features: [], numbers: {} } })) } });
     if ("error" in cast) return { error: spellError(cast.error) };
+    const resistantes = new Set<string>();
+    for (const e of cast.jeu?.effects ?? []) {
+      if (e.action !== "saving_throw" || !etatsDesPorteurs.has(e.who)) continue;
+      const nom = nommees.find((c) => c.id === e.who)?.label ?? e.who;
+      if (e.passed) resistantes.add(e.who);
+      // ADR 0118 §5 : ni le dé ni le total de la cible ; le DD et l'issue suffisent au récit.
+      facts.push(`${nom} ne consent pas : sauvegarde de ${ABILITY_LABELS[contre!]} DD ${e.dc} ${e.passed ? "réussie : le sort est sans effet" : "ratée"}.`);
+    }
     for (const e of cast.jeu?.effects ?? []) {
       if ((e.action === "heal" || e.action === "temp_hp") && e.amount > 0) {
         effects.push(e);
@@ -1248,7 +1294,7 @@ export async function castSoloSpell(
       facts.push(...(await dirigerLeVentEnSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, pjEntityId: ctx.entityId, zoneId: pose.id, cibleId: target?.id ?? null, label: spell.label })));
       detail.buff = { effect: def.id, bearers: [`entity:${ctx.entityId}`] };
     } else if (def && params.campaignId) {
-      const porteurs = nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }];
+      const porteurs = (nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }]).filter((c) => !resistantes.has(c.id));
       const poses: string[] = [];
       for (const c of porteurs) {
         const porteur: { entityId: string } | { participantId: string } = c.id.startsWith("participant:")
@@ -1267,7 +1313,7 @@ export async function castSoloSpell(
         poses.push(c.label);
       }
       const capacites = def.modifiers.map((m) => m.target).filter(estCapaciteDeMonde);
-      if (capacites.length > 0) facts.push(`${listeFr(poses)} : ${capacites.map((cap) => PHRASE_DE_CAPACITE[cap]).join(", ")}, tant que dure le sort.`);
+      if (capacites.length > 0 && poses.length > 0) facts.push(`${listeFr(poses)} : ${capacites.map((cap) => PHRASE_DE_CAPACITE[cap]).join(", ")}, tant que dure le sort.`);
       detail.buff = { effect: def.id, bearers: porteurs.map((c) => c.id) };
     } else {
       facts.push(`Effet de ${spell.label} laissé au récit : le moteur ne le joue pas encore.`);
@@ -1502,7 +1548,7 @@ async function summaryOf(
   supabase: TypedClient,
   rulesetId: string,
   spellKey: string,
-): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[]; variantesDuBuff: { id: string; def: DurableEffect }[]; eclats: ReturnType<typeof eclatsDuSort> } | null> {
+): Promise<{ summary: SpellSummary; leap: { range_m: number } | null; savesOnHit: Ability[]; variantesDuBuff: { id: string; def: DurableEffect }[]; eclats: ReturnType<typeof eclatsDuSort>; varianteNommee: (texte: string) => { id: string; label: string } | null; nonConsentante: (variante: string | null) => Ability | null } | null> {
   const resolved = await resolveEntryBlocksInRuleset(supabase, rulesetId, spellKey);
   const effets = zEffectsBlockData.safeParse(resolved?.blocksByType.get("effects"));
   if (!effets.success) return null;
@@ -1514,7 +1560,54 @@ async function summaryOf(
   });
   // V4-120 : les sauvegardes que la touche d'une attaque de sort impose (Rayon empoisonné) : la cible y répond avec sa fiche.
   // V4-195 (Couteau de glace) : la sauvegarde qui s'étend autour de la cible, jouée à part, touché ou raté.
-  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data), variantesDuBuff, eclats: eclatsDuSort(effets.data) };
+  return { summary: spellSummary(effets.data), leap: effets.data.leap ?? null, savesOnHit: sauvegardesALaTouche(effets.data), variantesDuBuff, eclats: eclatsDuSort(effets.data), varianteNommee: (texte) => {
+      const id = varianteDansLaPhrase(effets.data, texte);
+      const v = id ? (effets.data.variants ?? []).find((x) => x.id === id) : undefined;
+      return v ? { id: v.id, label: v.label.fr ?? v.label.en ?? v.id } : null;
+    },
+    // V4-195 (Agrandissement/rapetissement) : la sauvegarde d'une cible non consentante, si la liste jouée en demande une.
+    nonConsentante: (variante) => {
+      const liste = (variante ? effets.data.variants?.find((v) => v.id === variante)?.effects : undefined) ?? effets.data.effects;
+      const noeud = liste.find((e) => e.action === "apply_effect" && e.unwilling_save);
+      return noeud?.action === "apply_effect" && noeud.unwilling_save ? abilityKey(noeud.unwilling_save.ability) : null;
+    } };
+}
+
+/**
+ * V4-195 (Malédiction) — les dés de dégâts qu'un sort du personnage ajoute à une cible qu'il blesse, d'après ce
+ * qu'il lui a posé (`desSurLaCibleDuSort`) : lancés par le serveur, à part du jet commun du sort. Une lecture des
+ * marques de la cible, seulement si la fiche a un tel modificateur.
+ */
+async function desEnPlusSurLaCible(supabase: TypedClient, ctx: CharacterActionContext, cible: { id: string; label: string }): Promise<{ effects: ResolvedEffect[]; facts: string[] }> {
+  const out: { effects: ResolvedEffect[]; facts: string[] } = { effects: [], facts: [] };
+  if (!(ctx.sheet.situationalModifiers ?? []).some((m) => m.target === "damage.spell_target")) return out;
+  const faits = await marquesDeLaCibleSolo(supabase, { ctx, targetId: cible.id });
+  for (const d of faits ? desSurLaCibleDuSort(ctx.sheet, faits) : []) {
+    const jet = lancerUnDeDeBonus(d, serverRng).total;
+    if (jet <= 0) continue;
+    out.effects.push({ action: "deal_damage", who: cible.id, amount: jet, ...(d.damageType ? { damage_type: d.damageType } : {}) });
+    out.facts.push(`${d.label} : ${cible.label} subit ${jet} dégâts${d.damageType ? ` ${DAMAGE_TYPE_FR[d.damageType] ?? d.damageType}s` : ""} de plus.`);
+  }
+  return out;
+}
+
+/**
+ * V4-195 (Lueur d'espoir) — la cible d'un soin reçoit-elle le maximum ? Un effet qui dure qu'elle porte
+ * (sa fiche, ou sa ligne de combat) a le modificateur `heal.received_max`.
+ */
+async function soigneeAuMax(supabase: TypedClient, p: { campaignId: string | null | undefined; cible: IntentTargetDetail | undefined; combatId: string | null }): Promise<boolean> {
+  if (!p.campaignId || !p.cible) return false;
+  const entityIds: string[] = [];
+  const participantIds: string[] = [];
+  if (p.cible.id.startsWith("entity:")) entityIds.push(p.cible.id.slice("entity:".length));
+  else if (p.cible.id.startsWith("participant:")) {
+    const id = p.cible.id.slice("participant:".length);
+    participantIds.push(id);
+    const ligne = p.combatId ? (await listCombatParticipants(supabase, p.combatId)).find((l) => l.id === id) : undefined;
+    if (ligne?.entity_id) entityIds.push(ligne.entity_id);
+  } else return false;
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds, participantIds });
+  return rows.some((r) => Array.isArray(r.modifiers) && r.modifiers.some((m) => typeof m === "object" && m !== null && !Array.isArray(m) && m.target === "heal.received_max"));
 }
 
 /** V3.2-213 — les défenses connues d'une cible (fiche allégée d'un PNJ), pour choisir l'énergie à sa place. Sans fiche : rien de connu. */

@@ -2,9 +2,9 @@ import "server-only";
 import type { BriquesDEffet } from "@/src/core/rules/etats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { reveilleParUneAction, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { EN_FEU } from "@/src/core/rules/objetsJetes";
-import type { Point } from "@/src/core/rules/geometry";
+import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
 import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
@@ -225,6 +225,35 @@ export function extinctionsDesLignes(effets: readonly ActiveDurableEffect[], pcE
     const cle = porteurDeLaLigne(l, pcEntityIds);
     return enFeu.filter((e) => e.bearer === cle).map((e) => ({ participantId: l.id, effetId: e.instanceId, label: e.label }));
   });
+}
+
+/** V4-195 — « Secouer {allié} » : un allié debout de la ligne, à son contact, tenu par un effet qu'une action secoue. */
+export interface ReveilDuPlan {
+  participantId: string;
+  allieId: string;
+  allie: string;
+  /** Il dort (Souffle de sommeil) ou il est hébété (Motif hypnotique). */
+  dort: boolean;
+}
+
+/**
+ * V4-195 (Motif hypnotique, Souffle de sommeil) — les alliés que chaque ligne de `pour` peut secouer d'une action :
+ * même camp, à 1,50 m sur le plan (sans positions : toujours), tenus par un effet `reveilleParUneAction`.
+ */
+export function reveilsDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): ReveilDuPlan[] {
+  const secouables = effets.filter(reveilleParUneAction);
+  if (secouables.length === 0) return [];
+  return pour.flatMap((l) =>
+    lignes.flatMap((x) => {
+      if (x.id === l.id || campDeLaLigne(x, pcEntityIds) !== campDeLaLigne(l, pcEntityIds)) return [];
+      const a = posOf(l);
+      const b = posOf(x);
+      if (a && b && distance(a, b) > CONTACT_METRES + 0.01) return [];
+      const cle = porteurDeLaLigne(x, pcEntityIds);
+      const siens = secouables.filter((e) => e.bearer === cle);
+      return siens.length > 0 ? [{ participantId: l.id, allieId: x.id, allie: x.label, dort: siens.some((e) => e.conditions.includes("unconscious")) }] : [];
+    }),
+  );
 }
 
 /** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */
