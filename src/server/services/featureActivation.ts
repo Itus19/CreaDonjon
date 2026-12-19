@@ -33,6 +33,8 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
+import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/reserveALaTable";
+import type { Repartition } from "@/src/core/rules/effectList";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -148,6 +150,8 @@ export interface ActivateFeatureSuccess {
   targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts lancée, à répartir sous la rangée avant « Infliger » ; ses dégâts ne sont pas encore appliqués. */
+  reserve?: ReserveARepartir;
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
@@ -220,6 +224,8 @@ export async function activateFeature(
      * désignés au lancement. Chacun doit être du combat en cours.
      */
     sparedParticipantIds?: readonly string[];
+    /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo) ; à la table, les parts se choisissent après le jet. */
+    repartition?: Repartition;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -572,6 +578,7 @@ export async function activateFeature(
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    ...(params.repartition ? { repartition: params.repartition } : {}),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
@@ -788,6 +795,8 @@ export async function activateFeature(
   const enCombat = marquePossible !== null && (combatId !== null || (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running");
   const marque = enCombat ? marquePossible : null;
   if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
+  // V4-118 (H4, esquisse table A) : à la table, les dégâts d'une réserve sur plusieurs cibles attendent les parts choisies.
+  const retenue = retenirLaReserve({ reserve: params.repartition ? undefined : plan.plan.reserve, effects: plan.plan.effects, solo: campaign.mode === "solo", combatId, entityId: params.entityId, label, participants });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
@@ -797,7 +806,7 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter(
+      ...retenue.effects.filter(
         (e) =>
           e.action !== "apply_effect" &&
           e.action !== "cast_spell" &&
@@ -1136,6 +1145,7 @@ export async function activateFeature(
     used: usesApres,
     overBudget: budget?.over ?? false,
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(retenue.aRepartir ? { reserve: retenue.aRepartir } : {}),
   };
 }
 

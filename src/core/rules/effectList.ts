@@ -51,7 +51,13 @@ export interface AttackVerdict {
 export type EffectListRefusal = "unknown_effect" | "invalid_formula";
 
 export type EffectListResult =
-  | { ok: true; effects: ResolvedEffect[]; applied: ActiveDurableEffect[] }
+  | {
+      ok: true;
+      effects: ResolvedEffect[];
+      applied: ActiveDurableEffect[];
+      /** V4-118 (H4) : la première réserve de dégâts de la liste — lancée, son plafond, ses parts par cible. */
+      reserve?: ReserveDeDegats;
+    }
   | { ok: false; reason: EffectListRefusal; detail: string };
 
 /** Remplace `self` et `target` par des identifiants d'acteurs, partout où un acteur est nommé. */
@@ -143,8 +149,8 @@ export function runEffectList(p: {
   resoudreCible?: (target: string) => string | null;
   /** V4-191 : ce que l'appelant sait de chaque cible (son type), pour les dégâts qui épargnent un type. Absent : rien n'est retiré. */
   profiles?: Readonly<Record<string, TargetProfile>>;
-  /** V4-118 (H4) : les parts de la réserve de dégâts que le lanceur a choisies, par cible. Absentes : la répartition par défaut. */
-  parts?: Readonly<Record<string, number>>;
+  /** V4-118 (H4) : comment répartir une réserve de dégâts (parts choisies, une cible d'abord, à parts égales). Absente : la répartition par défaut. */
+  repartition?: Repartition;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -158,11 +164,15 @@ export function runEffectList(p: {
     const reserves = new Map<number, number>();
     // V4-118 (H4) : des dégâts à réserve aussi, mais leur part se décide ici, avant la cible (la Résistance joue ensuite).
     const parts = new Map<number, Map<string, number>>();
+    let reserve: ReserveDeDegats | undefined;
     liste.forEach((e, i) => {
       if (e.action === "heal" && e.pool) reserves.set(i, Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))));
       if (e.action === "deal_damage" && e.pool) {
         const plafond = e.max_per_target ? Math.max(0, Math.floor(nombre(e.max_per_target, refs, p.rng))) : null;
-        parts.set(i, repartirDesDegats(Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))), p.targetIds, plafond, p.parts));
+        const total = Math.max(0, Math.floor(nombre(e.amount, refs, p.rng)));
+        const repartie = repartirDesDegats(total, p.targetIds, plafond, p.repartition);
+        parts.set(i, repartie);
+        reserve ??= { total, plafond, parts: Object.fromEntries(repartie), ...(e.damage_type ? { damage_type: e.damage_type } : {}) };
       }
     });
     for (const cible of p.targetIds) {
@@ -237,7 +247,7 @@ export function runEffectList(p: {
         }),
       );
     }
-    return { ok: true, effects, applied };
+    return { ok: true, effects, applied, ...(reserve ? { reserve } : {}) };
   } catch (err) {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };
     throw err;
@@ -364,33 +374,70 @@ function figerLesDes(tranche: readonly EffetTranche[], lancer: SharedDiceRoller)
   });
 }
 
+/** V4-118 (H4) — une réserve de dégâts lancée : son total, son plafond par cible, la part de chaque cible. */
+export interface ReserveDeDegats {
+  total: number;
+  plafond: number | null;
+  parts: Record<string, number>;
+  damage_type?: string;
+}
+
 /**
- * V4-118 (H4) — répartir une réserve de dégâts entre des cibles. Les parts
- * choisies par le lanceur passent d'abord, dans l'ordre des cibles, chacune
- * bornée par ce qui reste et par le plafond ; une cible sans part ne prend
- * rien. Sans parts : avec un plafond, chaque cible prend au plus le plafond,
- * dans l'ordre ; sans plafond, des parts égales, le reste aux premières
- * cibles. Ce qui n'est pas distribué est perdu.
+ * V4-118 (H4) — comment le lanceur répartit une réserve : des parts choisies
+ * (la table, après le jet), une cible servie d'abord (« tout sur le chef »,
+ * « le plus sur le chef » : la phrase du solo), ou des parts égales.
  */
-export function repartirDesDegats(
-  reserve: number,
-  cibles: readonly string[],
-  plafond: number | null,
-  choisies?: Readonly<Record<string, number>>,
-): Map<string, number> {
-  let reste = Math.max(0, Math.floor(reserve));
-  const borne = (n: number) => Math.min(reste, plafond ?? Infinity, Math.max(0, Math.floor(n)));
+export type Repartition = { parts: Readonly<Record<string, number>> } | { priorite: string } | { egal: true };
+
+/** Des parts égales, le reste aux premières ; chacune bornée par le plafond. */
+function partsEgales(reserve: number, cibles: readonly string[], plafond: number | null): Map<string, number> {
+  const n = cibles.length;
+  return new Map(cibles.map((c, i) => [c, Math.min(plafond ?? Infinity, Math.floor(reserve / n) + (i < reserve % n ? 1 : 0))]));
+}
+
+/**
+ * V4-118 (H4) — répartir une réserve de dégâts entre des cibles. Ce qui
+ * n'est pas distribué est perdu ; aucune part ne passe le plafond.
+ * - Parts choisies : dans l'ordre des cibles, chacune bornée par ce qui reste ;
+ *   une cible sans part ne prend rien.
+ * - Une cible d'abord : elle prend tout ce qu'elle peut, les autres se
+ *   partagent le reste à parts égales.
+ * - À parts égales : le reste de la division aux premières cibles.
+ * - Par défaut : avec un plafond, chaque cible prend au plus le plafond, dans
+ *   l'ordre ; sans plafond, à parts égales.
+ */
+export function repartirDesDegats(reserve: number, cibles: readonly string[], plafond: number | null, repartition?: Repartition): Map<string, number> {
+  const total = Math.max(0, Math.floor(reserve));
+  if (cibles.length === 0) return new Map();
+  if (repartition && "priorite" in repartition && cibles.includes(repartition.priorite)) {
+    const premiere = Math.min(total, plafond ?? Infinity);
+    const autres = cibles.filter((c) => c !== repartition.priorite);
+    const reste = autres.length > 0 ? partsEgales(total - premiere, autres, plafond) : new Map<string, number>();
+    return new Map(cibles.map((c) => [c, c === repartition.priorite ? premiere : (reste.get(c) ?? 0)]));
+  }
+  if ((repartition && "egal" in repartition) || (!repartition && plafond === null) || (repartition && "priorite" in repartition)) return partsEgales(total, cibles, plafond);
+  let reste = total;
   const out = new Map<string, number>();
-  const voulu = (cible: string, i: number): number => {
-    if (choisies) return choisies[cible] ?? 0;
-    if (plafond !== null) return plafond;
-    const n = cibles.length;
-    return Math.floor(reserve / n) + (i < reserve % n ? 1 : 0);
-  };
-  cibles.forEach((cible, i) => {
-    const part = borne(voulu(cible, i));
+  for (const cible of cibles) {
+    const voulu = repartition && "parts" in repartition ? (repartition.parts[cible] ?? 0) : (plafond ?? 0);
+    const part = Math.min(reste, plafond ?? Infinity, Math.max(0, Math.floor(voulu)));
     reste -= part;
     out.set(cible, part);
-  });
+  }
   return out;
+}
+
+/**
+ * V4-118 (H4) — des parts envoyées par une personne (la table) sont-elles
+ * permises ? Des entiers positifs, pour les cibles de la réserve seulement,
+ * chacune sous le plafond, leur somme sous le total. Une part absente vaut 0.
+ */
+export function partsPermises(reserve: Pick<ReserveDeDegats, "total" | "plafond">, cibles: readonly string[], parts: Readonly<Record<string, number>>): boolean {
+  let somme = 0;
+  for (const [cible, part] of Object.entries(parts)) {
+    if (!cibles.includes(cible) || !Number.isInteger(part) || part < 0) return false;
+    if (reserve.plafond !== null && part > reserve.plafond) return false;
+    somme += part;
+  }
+  return somme <= reserve.total;
 }

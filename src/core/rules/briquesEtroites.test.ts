@@ -4,7 +4,7 @@ import { effectsForSaveOutcome } from "./saveRequest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { planActivation } from "./activation";
-import { runEffectList } from "./effectList";
+import { partsPermises, runEffectList, type Repartition } from "./effectList";
 import { appliquerLEpuisement, malusDEpuisement, mortParEpuisement, niveauApresReposLong, niveauFatal } from "./epuisement";
 import { definitionsDesFiches, SRD_CONDITION_EFFECTS } from "./etats";
 import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -173,7 +173,7 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     },
   };
   const degatsRepartis = (who: string, amount: unknown) => [who, amount];
-  const tirerDegats = (extra: { max_per_target?: { op: "num"; value: number } }, parts?: Record<string, number>, targetIds = ["a", "b", "c"]) => {
+  const tirerDegats = (extra: { max_per_target?: { op: "num"; value: number } }, repartition?: Repartition, targetIds = ["a", "b", "c"]) => {
     const r = runEffectList({
       effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 10 }, damage_type: "fire", pool: true, ...extra }],
       durableEffects: [],
@@ -184,7 +184,7 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
       currentTurn: null,
       round: null,
       rng: { nextInt: () => 0 },
-      ...(parts ? { parts } : {}),
+      ...(repartition ? { repartition } : {}),
     });
     if (!r.ok) throw new Error(r.reason);
     return r.effects.filter((e) => e.action === "deal_damage").map((e) => (e.action === "deal_damage" ? degatsRepartis(e.who, e.amount) : null));
@@ -200,9 +200,35 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
   });
 
   it("H4 : les parts choisies par le lanceur passent avant, bornées par la réserve et le plafond", () => {
-    expect(tirerDegats({}, { a: 7, b: 1, c: 2 })).toEqual([["a", 7], ["b", 1], ["c", 2]]);
-    expect(tirerDegats({}, { a: 8, b: 8 }, ["a", "b"])).toEqual([["a", 8], ["b", 2]]);
-    expect(tirerDegats({ max_per_target: { op: "num", value: 5 } }, { a: 9, c: 3 })).toEqual([["a", 5], ["b", 0], ["c", 3]]);
+    expect(tirerDegats({}, { parts: { a: 7, b: 1, c: 2 } })).toEqual([["a", 7], ["b", 1], ["c", 2]]);
+    expect(tirerDegats({}, { parts: { a: 8, b: 8 } }, ["a", "b"])).toEqual([["a", 8], ["b", 2]]);
+    expect(tirerDegats({ max_per_target: { op: "num", value: 5 } }, { parts: { a: 9, c: 3 } })).toEqual([["a", 5], ["b", 0], ["c", 3]]);
+  });
+
+  it("H4 : « tout sur » une cible la sert d'abord, les autres se partagent le reste ; « à parts égales » reste sous le plafond", () => {
+    expect(tirerDegats({}, { priorite: "b" })).toEqual([["a", 0], ["b", 10], ["c", 0]]);
+    expect(tirerDegats({ max_per_target: { op: "num", value: 6 } }, { priorite: "b" })).toEqual([["a", 2], ["b", 6], ["c", 2]]);
+    expect(tirerDegats({ max_per_target: { op: "num", value: 3 } }, { egal: true })).toEqual([["a", 3], ["b", 3], ["c", 3]]);
+  });
+
+  it("H4 : la réserve lancée revient à l'appelant, et ses parts marquées", () => {
+    const r = runEffectList({
+      effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 9 }, damage_type: "force", pool: true, max_per_target: { op: "num", value: 5 } }],
+      durableEffects: [], actorId: "lanceur", targetIds: ["a", "b"], ctx: ctxDegats, originId: "gerbe", currentTurn: null, round: null, rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.reserve).toEqual({ total: 9, plafond: 5, parts: { a: 5, b: 4 }, damage_type: "force" });
+    expect(r.effects.every((e) => e.action !== "deal_damage" || e.pool === true)).toBe(true);
+  });
+
+  it("H4 : des parts envoyées par la table sont vérifiées (cibles, entiers, plafond, total)", () => {
+    const reserve = { total: 14, plafond: 10 };
+    expect(partsPermises(reserve, ["a", "b"], { a: 10, b: 4 })).toBe(true);
+    expect(partsPermises(reserve, ["a", "b"], { a: 10, b: 5 })).toBe(false);
+    expect(partsPermises(reserve, ["a", "b"], { a: 11 })).toBe(false);
+    expect(partsPermises(reserve, ["a", "b"], { z: 1 })).toBe(false);
+    expect(partsPermises(reserve, ["a", "b"], { a: 1.5 })).toBe(false);
+    expect(partsPermises(reserve, ["a", "b"], { a: -1 })).toBe(false);
   });
 
   it("H4 : le schéma refuse un plafond sans réserve", () => {

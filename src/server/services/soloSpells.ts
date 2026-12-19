@@ -1,4 +1,5 @@
 import "server-only";
+import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
@@ -590,6 +591,8 @@ export async function castSoloSpell(
     : nommees;
   if (surLePlan && cibles.length > 0) facts.push(`${spell.label} : la zone prend ${listeFr(cibles.map((c) => (c.id === ctx.entityId ? `${who} (le lanceur)` : c.label)))}, d'après le plan.`);
   const sur = cibles.length > 0 ? ` sur ${listeFr(cibles.map((c) => c.label))}` : "";
+  // V4-118 (H4, esquisse solo B) : « tout sur le chef », « à parts égales » — la consigne d'une réserve de dégâts, sans nombre.
+  const repartitionDite = cibles.length > 1 ? repartitionDeLaPhrase(params.text ?? "", cibles.map((c) => ({ id: c.id, nom: c.label }))) : null;
 
   // ADR 0121 : un sort de dégâts sur un présent de la scène ouvre le combat, comme une arme ; la CA vient alors de sa fiche.
   // V3.2-97 : un état imposé (Immobilisation de personne) est aussi une agression, même sans dégâts.
@@ -927,7 +930,7 @@ export async function castSoloSpell(
     const ordres = mechanics?.orders ?? [];
     const ordreNomme = ordres.length > 0 ? ordreDansLaPhrase(params.text ?? "", ordres.map((o) => o.order)) : null;
     const ordreChoisi = ordres.find((o) => o.order === ordreNomme) ?? ordres.find((o) => o.variant === null) ?? null;
-    cast = await castSpell(supabase, { ...castBase, critical: false, ...(ordreChoisi?.variant ? { variant: ordreChoisi.variant } : {}), jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu } });
+    cast = await castSpell(supabase, { ...castBase, critical: false, ...(ordreChoisi?.variant ? { variant: ordreChoisi.variant } : {}), jeu: { casterId: ctx.entityId, saveDc, cibles: ciblesDuJeu, ...(repartitionDite ? { repartition: repartitionDite } : {}) } });
     if ("error" in cast) return { error: spellError(cast.error) };
     const resolus = cast.jeu?.effects ?? [];
     const poses = cast.jeu?.applied ?? [];
@@ -1119,6 +1122,15 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label} sur ${target ? target.label : "soi-même"} : ${amount} PV rendus.`);
     if (amount > 0) effects.push({ action: "heal", who: target ? target.id : ctx.entityId, amount });
     detail.heal = { total: amount, target_id: target?.id ?? null };
+  } else if (spell.genre === "damage" && cibles.length > 1 && (await summaryOf(supabase, ctx.rulesetId, spell.key))?.summary.pool === true) {
+    // V4-118 (H4) : des dégâts sur plusieurs cibles passent par l'exécuteur ; une réserve suit la consigne de la phrase.
+    cast = await castSpell(supabase, { ...castBase, critical: false, jeu: { casterId: ctx.entityId, cibles: cibles.map((c) => ({ id: c.id, etat: { conditions: [], features: [], numbers: {} } })), ...(repartitionDite ? { repartition: repartitionDite } : {}) } });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    const coups = (cast.jeu?.effects ?? []).filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage");
+    const parCible = cibles.map((c) => `${c.label} ${coups.filter((e) => e.who === c.id).reduce((n, e) => n + Math.max(0, e.amount), 0)}`);
+    facts.push(`${who} lance ${spell.label}${sur} : ${parCible.join(", ")} dégâts, sans jet d'attaque ni sauvegarde.`);
+    effects.push(...coups.filter((e) => e.amount > 0));
+    if (cast.damage) detail.damage_rolled = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace };
   } else if (spell.genre === "damage") {
     cast = await castSpell(supabase, { ...castBase, critical: false });
     if ("error" in cast) return { error: spellError(cast.error) };

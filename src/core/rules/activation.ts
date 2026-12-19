@@ -6,7 +6,7 @@ import type { Activation, ActivationBlockData } from "../schemas/rule-blocks/pla
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import type { ActiveDurableEffect } from "./durableEffects";
 import { filtreDeCible, type TargetProfile } from "./targetRestriction";
-import { runEffectList } from "./effectList";
+import { runEffectList, type Repartition, type ReserveDeDegats } from "./effectList";
 import { portEffet, tiragesDesTables, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
@@ -58,6 +58,8 @@ export interface ActivationPlan {
   applied: ActiveDurableEffect[];
   /** V3.1-182 : l'objet de l'inventaire consommé (une fiole, une munition) ; le service le retire. */
   consume?: { key: string; count: number };
+  /** V4-118 (H4) : la réserve de dégâts lancée (total, plafond, parts par défaut), pour la faire répartir à la table. */
+  reserve?: ReserveDeDegats;
 }
 
 /** V4-118 (H13) : les tirages des tables sans remise, lus dans les usages (`table:<nom>` → un bit par entrée tirée). */
@@ -182,6 +184,8 @@ export function planActivation(p: {
   maxHealDice?: boolean;
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
   resoudreCible?: (target: string) => string | null;
+  /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo). */
+  repartition?: Repartition;
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -302,6 +306,7 @@ export function planActivation(p: {
       ...(p.spared ? { spared: p.spared } : {}),
       ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
       ...(p.profiles ? { profiles: p.profiles } : {}),
+      ...(p.repartition ? { repartition: p.repartition } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;
@@ -313,6 +318,7 @@ export function planActivation(p: {
       plan: {
         activationId: activation.id, variantId: variant?.id ?? null, spend, used, budget, overBudget, effects: resolved, applied,
         ...(cost.consume_item ? { consume: { key: cost.consume_item.key, count: cost.consume_item.count } } : {}),
+        ...(run.reserve ? { reserve: run.reserve } : {}),
       },
     };
   } catch (err) {

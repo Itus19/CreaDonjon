@@ -132,7 +132,7 @@ import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
-import { runEffectList, type SharedDiceInfo } from "@/src/core/rules/effectList";
+import { runEffectList, type Repartition, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
@@ -991,7 +991,8 @@ export async function castSpell(
      * font à leur sauvegarde ; `casterId`, l'identifiant du lanceur dans les effets (`self`) ; `saveDc`, le DD d'une
      * aptitude ou d'un objet qui l'emporte sur celui du personnage. Absent : les dés seuls (la table).
      */
-    jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
+    /** V4-118 (H4) : `repartition`, la consigne de la phrase du solo pour une réserve de dégâts (« tout sur le chef »). */
+    jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu); repartition?: Repartition };
     /** V4-159 : les dés de la formule principale saisis à la table (`rngDeLaTable`) ; le reste se lance au serveur. */
     rngDegats?: Rng;
     /**
@@ -1192,6 +1193,7 @@ export async function castSpell(
         rng: serverRng,
         locale: params.locale,
         sharedDice: lancer,
+        ...(params.jeu?.repartition ? { repartition: params.jeu.repartition } : {}),
         // L'attaque de sort est le jet du personnage (`rollSpellAttack`) ; `rollDamage` dit si ses dégâts se lancent.
         ...(estAttaque ? { attackVerdict: { hit: params.rollDamage === false ? null : true, critical: params.critical } } : {}),
       });
