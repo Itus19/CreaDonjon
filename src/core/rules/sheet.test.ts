@@ -368,6 +368,10 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     const lent: ActiveEffect = { key: "slow", label: "Lenteur", modifiers: [{ target: "spell_failure.somatic", op: "set", value: 25, layer: 7, source: "effect:slow", label: "Lenteur" }] };
     expect(characterSheet(build, ruleset, [], [lent]).spellFailureSomatic).toBe(25);
     expect(characterSheet(build, ruleset, [], []).spellFailureSomatic).toBeUndefined();
+    // V4-195 (Modification d'apparence) : des griffes, 1d6 tranchants à mains nues.
+    const griffes: ActiveEffect = { key: "alter-self-claws", label: "Griffes", modifiers: [{ target: "natural_weapon.slashing", op: "set", value: 6, layer: 7, source: "effect:alter-self", label: "Modification d'apparence" }] };
+    expect(characterSheet(build, ruleset, [], [griffes]).armeNaturelle).toEqual({ faces: 6, damageType: "slashing", label: "Modification d'apparence" });
+    expect(characterSheet(build, ruleset, [], []).armeNaturelle).toBeUndefined();
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

@@ -208,6 +208,8 @@ export type EffectNode =
       on_pass?: EffectNode[];
       /** V4-180 (Domination) : la cible a l'Avantage si le lanceur ou ses alliés la combattent (lu par le lanceur, en combat). */
       advantage_if_fighting?: true;
+      /** V4-195 (Discours captivant) : la cible que le lanceur ou ses compagnons combattent réussit d'office (lu par l'appelant, issue `success`). */
+      success_if_fighting?: true;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
       /**
@@ -287,7 +289,16 @@ export type EffectNode =
    * l'interprète pas : il le restitue tel quel, et c'est l'activation
    * (`activation.ts`) qui l'instancie avec son porteur et sa source.
    */
-  | { action: "apply_effect"; who: string; effect: string }
+  | {
+      action: "apply_effect";
+      who: string;
+      effect: string;
+      /**
+       * V4-195 (Agrandissement/rapetissement) : une cible non consentante (`unwilling` dans son état, dit par
+       * l'appelant) fait ce jet d'abord ; réussi, rien n'est posé. Qui consent ne lance rien.
+       */
+      unwilling_save?: { ability: string; dc: FormulaNode };
+    }
   /**
    * V3.1-164 (ADR 0076) — lance un sort par son activation ; sans emplacement si `free` (Compagnon sauvage). Le service le joue.
    * V4-59 (ADR 0157) : depuis un objet — `level` (niveau lancé, lit `amount`), `dc` et `attack_bonus` fixes (lisent `spell.level`),
@@ -566,6 +577,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_fail: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
+      success_if_fighting: z.literal(true).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
       splash_m: z.number().positive().max(30).optional(),
     }),
@@ -629,7 +641,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       not_magic: z.boolean().optional(),
     }),
     z.object({ action: z.literal("grant_inspiration"), who: z.string().min(1) }),
-    z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1) }),
+    z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1), unwilling_save: z.object({ ability: z.string().min(1), dc: zFormulaNode }).optional() }),
     z.object({
       action: z.literal("cast_spell"),
       who: z.string().min(1),
@@ -756,7 +768,10 @@ export interface TriggerActorState {
    */
   attacksAgainst?: { advantage: "normal" | "advantage" | "disadvantage"; critOnHit: boolean; noCrit: boolean };
   /** V4-105 (D9) : ses sauvegardes changées par ses états (`sauvegardeSelonEtats`), par caractéristique. */
-  saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
+  /** V4-195 : `success`, réussie d'office (Discours captivant contre qui on combat). */
+  saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage" | "success">>>;
+  /** V4-195 : ce porteur ne consent pas à l'effet qu'on lui pose (`apply_effect.unwilling_save`). Dit par l'appelant. */
+  unwilling?: boolean;
   /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
   evasion?: boolean;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
@@ -982,6 +997,13 @@ function resolveEffect(
         resistances.set(effect.who, employees + 1);
         return true;
       };
+      // V4-195 (Discours captivant) : réussie d'office, sans dé ; la branche de réussite part seule.
+      if (issue === "success") {
+        return {
+          resolved: { action: "saving_throw", who: effect.who, ability: effect.ability, dc, roll: 0, total: 0, passed: true, automatic: true },
+          branch: brancheAvecDerobade(effect, true, porteur),
+        };
+      }
       if (issue === "fail") {
         if (resiste()) {
           return {
@@ -1184,6 +1206,19 @@ function resolveEffect(
         },
         branch: [],
       };
+    }
+    case "apply_effect": {
+      // V4-195 : la cible non consentante sauvegarde d'abord ; l'effet n'est posé que sur un échec.
+      if (effect.unwilling_save && ctx.actors[effect.who]?.unwilling) {
+        return resolveEffect(
+          { action: "saving_throw", who: effect.who, ability: effect.unwilling_save.ability, dc: effect.unwilling_save.dc, on_fail: [{ action: "apply_effect", who: effect.who, effect: effect.effect }] },
+          ctx,
+          fired,
+          rng,
+          resistances,
+        );
+      }
+      return { resolved: { action: "apply_effect", who: effect.who, effect: effect.effect }, branch: [] };
     }
     default:
       return { resolved: effect, branch: [] };

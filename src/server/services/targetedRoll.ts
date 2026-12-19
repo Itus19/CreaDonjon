@@ -2640,6 +2640,14 @@ export async function resolveTargetedRoll(
         pendingSave = null;
         amount = 0;
       }
+      // V4-195 (Discours captivant) : une créature que le camp du personnage combat réussit d'office ; rien à lui demander.
+      if (pendingSave && mechanics.save.successIfFighting === true && !targetIsPc && !target.is_ally) {
+        const reussite = pendingSave.effect.on_success;
+        effects.push(...effectsForSaveOutcome(pendingSave.effect, true, targetKey));
+        fait(`${actorName} lance ${spellName} sur ${target.label} : cible combattue, sauvegarde réussie d'office.` + (reussite.damage > 0 ? ` Dégâts : ${reussite.damage}.` : ""));
+        pendingSave = null;
+        amount = reussite.damage;
+      }
       if (pendingSave) {
         // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
         // V3.1-191 : ou qui se fait avec le désavantage (Embuscade magique : la lanceuse est Invisible).

@@ -18241,19 +18241,7 @@
       "gaps": [
         {
           "text": "Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.",
-          "missing": "La sauvegarde d'une cible non consentante se joue à la main avant de poser l'effet (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "enthrall": {
-    "_regle": "V4-194 — Discours captivant : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Toute créature que vous ou vos compagnons êtes en train d’affronter réussit automatiquement ce JS.",
-          "missing": "La réussite d'office des créatures qu'on affronte se donne à la main (V4-195).",
+          "missing": "En combat, une cible de l'autre camp sauvegarde d'abord (solo et table) ; hors combat, le récit dit qui consent (V4-195).",
           "brick": "other"
         }
       ]
@@ -18639,18 +18627,6 @@
         {
           "text": "La créature reste sous votre contrôle pendant 24 heures",
           "missing": "Le contrôle de 24 heures, et sa reprise sur quatre créatures en relançant le sort, se suivent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "alter-self": {
-    "_regle": "V4-195 — Modification d'apparence : les armes naturelles attendent l'attaque à mains nues par la caractéristique d'incantation.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation",
-          "missing": "Les armes naturelles (1d6 du type choisi, caractéristique d'incantation à l'attaque et aux dégâts) se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
