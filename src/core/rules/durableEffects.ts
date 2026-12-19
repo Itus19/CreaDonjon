@@ -108,6 +108,8 @@ export interface ActiveDurableEffect {
   conduct?: ConductBrick;
   /** V4-195 (Image miroir) : les doubles qui restent ; à zéro, l'effet est retiré (`imageMiroir.ts`). */
   doubles?: number;
+  /** V4-195 (Lien de protection) : il tombe quand porteur et source sont à plus de ces mètres. */
+  finAuDelaDe?: number;
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
   clignote?: true;
   /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
@@ -300,6 +302,7 @@ export function instantiateDurableEffect(
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
+    ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
     ...(def.damage_link ? { lieALaSource: true as const } : {}),
@@ -675,6 +678,7 @@ export const zStoredEffectPayload = z.object({
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
+  finAuDelaDe: z.number().positive().max(1000).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
@@ -742,6 +746,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
+      ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),
