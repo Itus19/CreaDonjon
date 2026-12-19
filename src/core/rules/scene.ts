@@ -181,6 +181,11 @@ export interface SceneState {
    * Facultative et sans changer `__v`.
    */
   releve?: true;
+  /**
+   * V4-189 — les PNJ assommés laissés après le combat : sans connaissance là où ils sont tombés, jusqu'à la fin du
+   * repos court que l'assommé commence (SRD 5.2.1, « Assommer une créature »), une heure de jeu. Facultative, sans changer `__v`.
+   */
+  assommes?: { entityId: string; locationId: string; reveil: GameTime; zone: TriggerZone; room?: string | null }[];
   /** V4-180 (esquisse C) : ce que chaque personnage a lâché, là où il l'a lâché (`auSol.ts`). Facultative, sans changer `__v`. */
   auSol?: { entityId: string; itemId: string; label: string; locationId: string; room: string | null; point?: { x: number; y: number } }[];
   /**
@@ -773,6 +778,7 @@ export const zSceneState = z.object({
   illusions: z.array(zIllusion).max(12).optional(),
   sanctuaires: z.record(z.string(), z.object({ locationId: z.string().min(1), nom: z.string().min(1).max(120) })).optional(),
   releve: z.literal(true).optional(),
+  assommes: z.array(z.object({ entityId: z.string().min(1), locationId: z.string().min(1), reveil: zGameTime, zone: z.enum(TRIGGER_ZONES), room: z.string().min(1).max(80).nullable().optional() })).max(40).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
   heritage: z.object({ defuntId: z.string().min(1), lien: z.enum(LIENS_D_HERITAGE).nullable() }).optional(),
   absence: z.object({ mois: z.number().int().min(1).max(1200), faits: z.array(z.string().min(1).max(400)).max(20) }).optional(),
@@ -844,7 +850,51 @@ export function advanceSceneTime(scene: SceneState, minutes: number): SceneState
   const time = advanceTime(scene.time, minutes);
   // V3.2-31 : les gens du lieu vont et viennent avec l'heure, au même endroit pour la même raison.
   // V3.2-34 : et la ville vit les heures passées ; le personnage voit ce qui arrive dans son lieu.
-  return rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time);
+  return garderLesAssommes(rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time));
+}
+
+/** V4-189 — le mot des Présents pour un PNJ assommé (épicène). */
+export const SANS_CONNAISSANCE = "sans connaissance";
+
+const enMinutes = (t: GameTime) => t.day * DAY_MINUTES + t.hour * 60 + t.minute;
+
+/**
+ * V4-189 — le combat fini, ces PNJ assommés restent sans connaissance là où ils sont, une heure de jeu (le repos
+ * court qu'ils commencent). Rien si la liste est vide.
+ */
+export function laisserLesAssommes(scene: SceneState, entityIds: readonly string[]): SceneState {
+  const nouveaux = entityIds.filter((id) => !(scene.assommes ?? []).some((a) => a.entityId === id));
+  if (nouveaux.length === 0) return scene;
+  const reveil = advanceTime(scene.time, 60);
+  const ajoutes = nouveaux.flatMap((id) => {
+    const p = scene.present.find((x) => x.entityId === id);
+    return p ? [{ entityId: id, locationId: scene.locationId, reveil, zone: p.zone, ...(p.room !== undefined ? { room: p.room } : {}) }] : [];
+  });
+  if (ajoutes.length === 0) return scene;
+  return garderLesAssommes({ ...scene, assommes: [...(scene.assommes ?? []), ...ajoutes] });
+}
+
+/**
+ * V4-189 — après chaque avance de l'heure : un assommé encore endormi reste aux Présents (la vie du lieu ne le fait
+ * pas partir), « sans connaissance » ; l'heure passée, il reprend connaissance et la liste l'oublie.
+ */
+export function garderLesAssommes(scene: SceneState): SceneState {
+  const liste = scene.assommes;
+  if (!liste || liste.length === 0) return scene;
+  const maintenant = enMinutes(scene.time);
+  const dorment = liste.filter((a) => enMinutes(a.reveil) > maintenant);
+  const reveilles = new Set(liste.filter((a) => enMinutes(a.reveil) <= maintenant).map((a) => a.entityId));
+  let present = scene.present.map((p) => (reveilles.has(p.entityId) && p.disposition === SANS_CONNAISSANCE ? { entityId: p.entityId, zone: p.zone, ...(p.room !== undefined ? { room: p.room } : {}) } : p));
+  // Ailleurs (le personnage a changé de lieu), l'assommé dort où il est tombé : rien à poser ici.
+  for (const a of dorment.filter((x) => x.locationId === scene.locationId)) {
+    const ici = present.find((p) => p.entityId === a.entityId);
+    present = ici
+      ? present.map((p) => (p.entityId === a.entityId ? { ...p, disposition: SANS_CONNAISSANCE } : p))
+      : [...present, { entityId: a.entityId, zone: a.zone, disposition: SANS_CONNAISSANCE, ...(a.room !== undefined ? { room: a.room } : {}) }];
+  }
+  const { assommes: _liste, ...reste } = scene;
+  void _liste;
+  return { ...reste, present, ...(dorment.length > 0 ? { assommes: dorment } : {}) };
 }
 
 /**

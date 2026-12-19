@@ -127,7 +127,9 @@ import { attaqueAuCorpsACorps, soloCritRange, soloRollWindow } from "@/src/serve
 import { detournerLAttaque, devierLeProjectile, paradeDuPnj, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { antennesReflexes, protectionDuGardien } from "@/src/server/services/protectionEtAntennes";
 import { tirALaPose, tirerUneMunition } from "@/src/server/services/tirDuPj";
-import { assommeDemande } from "@/src/core/rules/armesEtArmures";
+import { choseABriserNommee } from "@/src/core/rules/chosesABriser";
+import { avecCoupAuContact, choseVisee, frapperLaChoseVisee, lancerLArmeAuSol } from "@/src/server/services/armesEnJeuSolo";
+import { assommeDemande, IMPROVISED_ACTION_ID, maitriseDeLArme, TERMES_IMPROVISES_FR } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
 import { estUnProjectile } from "@/src/core/rules/zones";
@@ -563,6 +565,8 @@ export async function buildIntentBarData(
   // demande posée (`proposeIntentRequest`) qui sait la jouer.
   if (params.campaignId) {
     actions.push({ id: UNARMED_ACTION_ID, kind: "weapon_attack", label: "Frappe à mains nues", terms: UNARMED_TERMS_FR });
+    // V4-189 : l'arme improvisée (« je lui fracasse une chaise ») : 1d4, sans maîtrise ; pas sous Forme sauvage.
+    if (!ctx.formeSauvage) actions.push({ id: IMPROVISED_ACTION_ID, kind: "weapon_attack", label: "Arme improvisée", terms: [...TERMES_IMPROVISES_FR] });
   }
   // V3.2-96 : les sorts, après les attaques. Lus seulement pour qui en a (`loadSpellBook` ne lit rien sinon).
   const spells = await loadSpellBook(supabase, { ctx, locale: params.locale, state: etat });
@@ -682,6 +686,12 @@ function armeDuCoupAuBut(ctx: CharacterActionContext, phrase: string): string | 
 }
 
 /** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
+/** V4-189 : le type des dégâts de l'arme (contondant, tranchant…), pour les immunités d'une chose qu'on brise. */
+function attaqueTypee(ctx: CharacterActionContext, itemId: string): string | null {
+  const tenue = armeDuPersonnage(ctx, itemId);
+  return "error" in tenue ? null : tenue.weapon.damageType;
+}
+
 function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
   const tenue = armeDuPersonnage(ctx, itemId);
   return !("error" in tenue) && !tenue.weapon.isRanged;
@@ -1113,8 +1123,10 @@ export async function executeIntent(
   const coupDuSort = sortDArme && choixAide.kind === "cast_spell" ? armeDuCoupAuBut(ctx, params.text) : undefined;
   if (sortDArme && !coupDuSort) return { error: "weapon_not_held" };
   if (sortDArme && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
-  const choice: IntentChoice =
+  const choixDuSort: IntentChoice =
     coupDuSort && choixAide.kind === "cast_spell" ? { kind: "weapon_attack", actionId: coupDuSort, targetId: choixAide.targetId, advantage: choixAide.advantage } : choixAide;
+  // V4-189 : une arme à distance qui frappe au contact devient une arme improvisée.
+  const choice: IntentChoice = avecCoupAuContact(ctx, choixDuSort, params.text);
   const caracDuSort = sortDArme ? ctx.sheet.spellcasting?.ability : undefined;
   const target =
     choice.kind === "free" || choice.targetId === null
@@ -1199,6 +1211,8 @@ export async function executeIntent(
     // V4-93 : un tir : sa portée et sa munition, vérifiées avant le dé (comme à la pose).
     const tir = params.campaignId ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
     if (tir && "refus" in tir) return { error: tir.refus };
+    // V4-189 : sans créature visée, la chose que la phrase nomme (« je frappe la porte ») : sa CA, ses PV dans la scène.
+    const chose = !target && params.campaignId ? await choseVisee(supabase, { campaignId: params.campaignId, text: params.text }) : null;
     const avantageDuTir = tir ? tir.avantage : "normal";
     const attackRoll = await rollWeaponAttack(supabase, {
       entityId: params.entityId,
@@ -1217,7 +1231,7 @@ export async function executeIntent(
     // Sans CA connue, il n'y a pas de verdict — et on ne l'invente pas. Le
     // jet reste un fait complet ; c'est la table qui tranche, comme sur un
     // vrai plateau.
-    const ac = target?.ac ?? null;
+    const ac = target?.ac ?? chose?.profil.ac ?? null;
     // Regles 2024, meme verdict que la table (`attackVerdict`, ADR 0042) : un
     // 20 naturel touche, un 1 naturel rate, quelle que soit la CA.
     // Le verdict sur le dé lancé : un 20 naturel touche même quand un état lui retire le critique.
@@ -1231,7 +1245,7 @@ export async function executeIntent(
     if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
-      `${data.actor.name} attaque ${target ? target.label : "sans cible désignée"} avec ${attackRoll.weaponLabel}` +
+      `${data.actor.name} attaque ${target ? target.label : chose ? chose.chose.libelle : "sans cible désignée"} avec ${attackRoll.weaponLabel}` +
         ` : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
         (ac === null ? "" : ` contre CA ${ac} — ${hit ? "touché" : "raté"}`) +
         `${crit}.`
@@ -1241,6 +1255,9 @@ export async function executeIntent(
     // V4-93 : le tir est parti, une munition quitte le sac (le sac et la scène d'avant vont au journal).
     const tire = tir?.munition && params.campaignId ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tir.munition }) : null;
     if (tire?.fait) facts.push(tire.fait);
+    // V4-189 : l'arme lancée reste au sol, près de sa cible ; elle n'est plus en main.
+    const lancer = tir && !("refus" in tir) && tir.lancee && params.campaignId ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: choice.actionId, targetId: target?.id ?? null }) : null;
+    if (lancer?.fait) facts.push(lancer.fait);
     // V4-93 : « je l'assomme », au corps à corps.
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
@@ -1291,9 +1308,16 @@ export async function executeIntent(
         // Le fait est etabli et journalise, ce qui est tout ce dont la
         // narration a besoin — et ce qui permettra de l'appliquer plus tard
         // sans rejouer le de.
-        facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${damage.total}.`);
+        facts.push(`Dégâts sur ${target?.label ?? chose?.chose.libelle ?? "la cible"} : ${damage.total}.`);
       }
     }
+    // V4-189 : le coup porté sur la chose visée lui retire ses PV (sous son seuil, rien).
+    const typeDuCoup = chose ? attaqueTypee(ctx, choice.actionId) : null;
+    const surLaChose =
+      chose && damage && params.campaignId
+        ? await frapperLaChoseVisee(supabase, { campaignId: params.campaignId, callerId: params.callerId, chose: chose.chose, coup: [{ montant: damage.total, ...(typeDuCoup ? { type: typeDuCoup } : {}) }] })
+        : null;
+    if (surLaChose) facts.push(surLaChose.fait);
 
     const payload = {
       intent,
@@ -1312,7 +1336,9 @@ export async function executeIntent(
     entityId: params.entityId,
     kind: "roll",
     payload,
-    ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
+    // Le sac et la scène d'avant le premier changement du tour (la munition, puis le lancer, puis la chose frappée).
+    ...(tire || lancer ? { inventoryBefore: (tire ?? lancer)!.inventaireAvant ?? null } : {}),
+    ...(tire || lancer || surLaChose ? { sceneBefore: (tire ?? lancer ?? surLaChose)!.sceneAvant } : {}),
   });
     return { kind: "roll", facts, eventId, detail: payload, effects: [...effetsDuSort, ...effetsDeDeviation] };
   }
@@ -1487,7 +1513,8 @@ function buildPendingBasis(
     const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
     const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${choice.actionId}` });
-    const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
+    // V4-189 : une arme improvisée se manie sans maîtrise.
+    const modifier = ctx.sheet.abilities[ability].mod + (maitriseDeLArme(weapon) ? ctx.sheet.proficiencyBonus : 0) + extra.value;
     const what = `Attaque — ${tenue.label}${choice.extra === "light" ? " (attaque en plus)" : ""}`;
     return {
       kind: "weapon_attack",
@@ -1616,7 +1643,8 @@ export async function proposeIntentRequest(
   if (!ctx) return { error: "not_found" };
   const data = await buildIntentBarData(supabase, { ...params, ctx });
   if (!data) return { error: "not_found" };
-  let choice = params.choice;
+  // V4-189 : une arme à distance qui frappe au contact devient une arme improvisée.
+  let choice = avecCoupAuContact(ctx, params.choice, params.text);
   const target = choice.targetId === null ? null : (data.targetDetails.find((t) => t.id === choice.targetId) ?? null);
 
   // V4-146 (esquisse A) : la phrase prend l'Arme sacrée avec l'attaque ; posée, la fiche est relue pour que son bonus compte dès ce jet.
@@ -1774,6 +1802,9 @@ export async function proposeIntentRequest(
   const tir = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" ? await tirALaPose(supabase, { ctx, campaignId: params.campaignId, entityId: params.entityId, itemId: choice.actionId, targetId: target?.id ?? null, text: params.text }) : null;
   if (tir && "refus" in tir) return { error: tir.refus };
   if (tir && tir.notes.length > 0) basis.what = `${basis.what} (${tir.notes.join(" ; ")})`;
+  // V4-189 : sans créature visée, la chose que la phrase nomme (« je frappe la porte ») : sa CA est le DD du jet.
+  const chose = basis.kind === "weapon_attack" && !target ? await choseVisee(supabase, { campaignId: params.campaignId, text: params.text }) : null;
+  if (chose) basis.what = `${basis.what}, contre ${chose.chose.libelle} (${chose.restants} PV sur ${chose.profil.hp})`;
   // V4-93 : « je l'assomme », au corps à corps seulement : le coup qui mettrait à 0 PV laissera la cible Inconsciente à 1 PV.
   const assomme = basis.kind === "weapon_attack" && choice.kind === "weapon_attack" && !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
   if (assomme) basis.what = `${basis.what} (pour assommer)`;
@@ -1825,10 +1856,12 @@ export async function proposeIntentRequest(
   const attaque: PendingRequest = {
     ...basis,
     ...(bottes ? bottes.pending : {}),
-    dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
+    dc: basis.kind === "weapon_attack" ? avecAbri(ouverture ? ouverture.cibleAc : (target?.ac ?? chose?.profil.ac ?? null), bonusAbri) : (tierDc ?? basis.dc),
     ...(ouverture ? { combat_opened: ouverture.fait, combat_opened_id: ouverture.combatId } : {}),
     target_id: target?.id ?? null,
-    target_label: target?.label ?? null,
+    target_label: target?.label ?? chose?.chose.libelle ?? null,
+    ...(chose ? { object_hit: true } : {}),
+    ...(tir && !("refus" in tir) && tir.lancee ? { thrown: true } : {}),
     advantage: barbare?.forcerNormal ? "normal" : combinerTous(basis.advantage ?? choice.advantage, bottes?.advantage ?? "normal", etats?.avantage ?? "normal", barbare?.avantage ?? "normal", tir && !("refus" in tir) ? tir.avantage : "normal"),
     ...(tir && !("refus" in tir) && tir.munition ? { ammunition: tir.munition } : {}),
     ...(tir && !("refus" in tir) && tir.rateDOffice ? { auto_miss: true } : {}),
@@ -2310,6 +2343,10 @@ async function finishResolution(
     // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).
     const tire = pending.ammunition && ctx ? await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: pending.ammunition }) : null;
     if (tire?.fait) facts.push(tire.fait);
+    // V4-189 : l'arme lancée reste au sol, près de sa cible ; elle n'est plus en main.
+    const lancer = pending.thrown && ctx ? await lancerLArmeAuSol(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, itemId: pending.action_id, targetId: pending.target_id ?? null }) : null;
+    if (lancer?.fait) facts.push(lancer.fait);
+    const avantLeTir = tire ?? lancer;
     const eventId = await journalTurn(supabase, {
       campaignId: params.campaignId,
       callerId: params.callerId,
@@ -2317,7 +2354,7 @@ async function finishResolution(
       kind: "roll",
       payload,
       ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
-      ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
+      ...(avantLeTir ? { inventoryBefore: avantLeTir.inventaireAvant ?? null, sceneBefore: avantLeTir.sceneAvant } : {}),
     });
 
     let chained: PendingRequest | null = null;
@@ -2346,6 +2383,7 @@ async function finishResolution(
           ...(pending.combat_ref ? { combat_ref: pending.combat_ref } : {}),
           ...(pending.knock_out ? { knock_out: true } : {}),
           ...(pending.ranged_shot ? { ranged_shot: true } : {}),
+          ...(pending.object_hit ? { object_hit: true } : {}),
         };
       }
     }
@@ -2383,6 +2421,13 @@ async function finishResolution(
         : null;
     if (deviation) total = deviation.degats;
     const facts = [...(deviation?.faits ?? []), `Dégâts sur ${pending.target_label ?? "la cible"} : ${total}.`];
+    // V4-189 : le coup porté sur la chose visée lui retire ses PV (sous son seuil, rien).
+    const choseFrappee = pending.object_hit ? choseABriserNommee(pending.player_action_text) : null;
+    const typeDuCoup = choseFrappee && ctx ? attaqueTypee(ctx, pending.action_id) : null;
+    const surLaChose = choseFrappee
+      ? await frapperLaChoseVisee(supabase, { campaignId: params.campaignId, callerId: params.callerId, chose: choseFrappee, coup: [{ montant: total, ...(typeDuCoup ? { type: typeDuCoup } : {}) }] })
+      : null;
+    if (surLaChose) facts.push(surLaChose.fait);
     // V4-146 : les dégâts ajoutés dans leur type (le radiant du Châtiment divin), appliqués à part pour que la cible y
     // oppose ses défenses selon ce type.
     const ajoutsTypes: ResolvedEffect[] = [];
@@ -2431,7 +2476,15 @@ async function finishResolution(
       weapon: pending.what,
       origin,
     };
-    const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
+    const eventId = await journalTurn(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.callerId,
+      entityId: params.entityId,
+      kind: "roll",
+      payload,
+      ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}),
+      ...(surLaChose ? { sceneBefore: surLaChose.sceneAvant } : {}),
+    });
     await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
     // V4-125 : les Frappes malicieuses ne se jouent qu'avec l'Attaque sournoise (leurs dés en sont sortis).
     const sournoise = reglesJouees.includes(SNEAK_ATTACK);

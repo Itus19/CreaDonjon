@@ -101,6 +101,13 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
       "transpercer",
       "poignarde",
       "poignarder",
+      // V4-189 : l'arme improvisée et le coup qui assomme (« je lui fracasse une chaise », « je l'assomme »).
+      "fracasse",
+      "fracasser",
+      "assene",
+      "assener",
+      "assomme",
+      "assommer",
       "decoche",
       "decocher",
       "tire",

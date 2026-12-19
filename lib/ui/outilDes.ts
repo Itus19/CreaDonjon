@@ -313,6 +313,8 @@ export interface CibleDeJet {
   pv?: { current: number; max: number };
   /** V4-175 (esquisse A) : une pastille après le nom (« dans le délai »), déjà traduite ; `ton` en donne la couleur. */
   pastille?: { texte: string; ton: "ok" | "ko" | "neutre" };
+  /** V4-189 (esquisse A) : la distance d'un tir (« 48 m · longue portée : désavantage ») ; `hors` : la cible ne se choisit pas. */
+  portee?: { texte: string; hors: boolean };
 }
 
 /** Ce que la fiche montre de son test avant le lancer. */
