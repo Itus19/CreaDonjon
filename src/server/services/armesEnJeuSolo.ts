@@ -125,3 +125,32 @@ export async function lancerLArmeAuSol(
   await putSceneState(supabase, { campaignId: p.campaignId, state: poserAuSol(scene, p.ctx.entityId, [{ itemId: auSol, label, ...(point ? { point } : {}) }]), updatedBy: p.callerId });
   return { fait: `Lancer : ${label} quitte la main de ${p.ctx.entityName} et reste au sol près de sa cible, jusqu'à « Ramasser ».`, inventaireAvant: avant, sceneAvant: scene };
 }
+
+/**
+ * V4-189 — à la table, l'arme lancée quitte la main (déséquipée, ou un exemplaire de la pile mis à part) : la table
+ * n'a pas de sol sur son plan, la reprendre se fait en la rééquipant dans le sac. Coût : une écriture du sac, après
+ * le jet seulement.
+ */
+export async function lancerALaTable(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; callerId: string; itemId: string; cible: string },
+): Promise<string | null> {
+  const item = p.ctx.inventoryData?.items.find((i) => i.id === p.itemId);
+  if (!item) return null;
+  const label = itemLabel(item, p.ctx.ruleNameByKey) || "l'arme";
+  let lancee = false;
+  const ecrit = await modifierLeSac(supabase, {
+    entityId: p.ctx.entityId,
+    actorUserId: p.callerId,
+    changer: (inv) => {
+      const r = lancerUnExemplaire(inv, p.itemId, () => crypto.randomUUID());
+      lancee = r !== null;
+      return r?.inventaire ?? inv;
+    },
+  });
+  if (!ecrit || "error" in ecrit || !lancee) {
+    console.error("V4-189 : l'arme lancée à la table n'a pas quitté la main", p.ctx.entityId, p.itemId, ecrit && "error" in ecrit ? ecrit.error : "sac introuvable");
+    return `Le sac n'a pas pu changer après le lancer (${label}) : l'arme est à déséquiper à la main.`;
+  }
+  return `Lancer : ${label} reste au sol près de ${p.cible} ; une fois ramassée, la rééquiper dans le sac.`;
+}

@@ -31,7 +31,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     id === "arc" ? { label: "Arc court", weapon: { isRanged: true, properties: ["ammunition", "two-handed"] } } : { label: "Dague", weapon: { isRanged: false, properties: ["finesse", "light", "thrown"] } },
 }));
 
-const { avecCoupAuContact, choseVisee, frapperLaChoseVisee, lancerLArmeAuSol } = await import("./armesEnJeuSolo");
+const { avecCoupAuContact, choseVisee, frapperLaChoseVisee, lancerALaTable, lancerLArmeAuSol } = await import("./armesEnJeuSolo");
 
 const supabase = {} as SupabaseClient<Database>;
 const base = { __v: 4, locationId: "tour", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", zones: {}, budgets: {}, activeCombatId: null } as unknown as SceneState;
@@ -101,5 +101,17 @@ describe("V4-189 — une arme à distance au contact", () => {
     expect(avecCoupAuContact(ctx(), choix, "je le cogne avec mon arc").actionId).toBe("improvised:arc");
     expect(avecCoupAuContact(ctx(), choix, "je tire avec mon arc").actionId).toBe("arc");
     expect(avecCoupAuContact(ctx(), { ...choix, actionId: "dague" }, "je le frappe avec ma dague").actionId).toBe("dague");
+  });
+});
+
+describe("V4-189 — l'arme lancée à la table", () => {
+  it("elle quitte la main sans écrire la scène, et le fait dit où la reprendre", async () => {
+    scene = base;
+    ecrite.mockReset();
+    sac = vide(1);
+    const fait = await lancerALaTable(supabase, { ctx: ctx(), callerId: "u", itemId: "dague", cible: "Gobelin" });
+    expect(sac.items[0]).toMatchObject({ id: "dague", equipped: false });
+    expect(ecrite).not.toHaveBeenCalled();
+    expect(fait).toBe("Lancer : Dague reste au sol près de Gobelin ; une fois ramassée, la rééquiper dans le sac.");
   });
 });

@@ -143,7 +143,14 @@ async function distancesDuTir(
  */
 export async function tirerUneMunition(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; campaignId: string; callerId: string; munition: { ligne: string; cle: string; label: string } },
+  p: {
+    ctx: CharacterActionContext;
+    campaignId: string;
+    callerId: string;
+    munition: { ligne: string; cle: string; label: string };
+    /** V4-189 : un tir du jet ciblé de la table, toujours en combat (la scène d'une table ne suit pas son combat). */
+    enCombat?: boolean;
+  },
 ): Promise<{ fait: string | null; inventaireAvant: CharacterActionContext["inventoryData"]; sceneAvant: SceneState | null }> {
   const row = p.ctx.inventoryBlockRow;
   const avant = p.ctx.inventoryData;
@@ -163,7 +170,7 @@ export async function tirerUneMunition(
     return { fait: `Le sac a changé entre-temps : une munition (${p.munition.label}) est à retirer à la main.`, inventaireAvant: avant, sceneAvant: scene };
   }
   const reste = apres.items.find((i) => i.id === p.munition.ligne)?.qty ?? 0;
-  if (scene?.activeCombatId) {
+  if (scene && (scene.activeCombatId || p.enCombat === true)) {
     const duPj = scene.munitionsTirees?.[p.ctx.entityId] ?? {};
     const deja = duPj[p.munition.ligne]?.nombre ?? 0;
     await putSceneState(supabase, {

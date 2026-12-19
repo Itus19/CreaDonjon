@@ -12,7 +12,13 @@ vi.mock("@/src/server/repos/blocks", () => ({
     return true;
   },
 }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null, putSceneState: async () => undefined }));
+let scene: unknown = null;
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => scene,
+  putSceneState: async (_s: unknown, p: { state: unknown }) => {
+    scene = p.state;
+  },
+}));
 vi.mock("@/src/server/repos/combats", () => ({ getCombatParticipantById: async () => null }));
 vi.mock("@/src/server/services/turnBudgetWrite", () => ({ lireTourDuPj: async () => null }));
 vi.mock("@/src/server/services/inventoryActions", () => ({ modifierLeSac: async () => null }));
@@ -71,5 +77,12 @@ describe("V4-189 (esquisse A) — le tir d'un personnage à la table", () => {
     const r = await tirerUneMunition({} as SupabaseClient<Database>, { ctx: ctx(12), campaignId: "c", callerId: "u", munition: { ligne: "f", cle: "arrows", label: "Flèches" } });
     expect(r.fait).toBe("Une munition tirée (Flèches) : il en reste 11.");
     expect((ecritures.at(-1)?.data as { items: { id: string; qty: number }[] }).items.find((i) => i.id === "f")?.qty).toBe(11);
+  });
+
+  it("à la table, la scène retient la flèche tirée même sans combat suivi par la scène (la moitié reviendra)", async () => {
+    scene = { __v: 4, locationId: "l", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", activeCombatId: null, recentEvents: [], budgets: {}, sketches: [], weather: null };
+    await tirerUneMunition({} as SupabaseClient<Database>, { ctx: ctx(12), campaignId: "c", callerId: "u", munition: { ligne: "f", cle: "arrows", label: "Flèches" }, enCombat: true });
+    expect((scene as { munitionsTirees?: unknown }).munitionsTirees).toEqual({ pj: { f: { cle: "arrows", nombre: 1, label: "Flèches" } } });
+    scene = null;
   });
 });

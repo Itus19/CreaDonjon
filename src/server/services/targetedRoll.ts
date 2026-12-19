@@ -53,6 +53,7 @@ import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/servi
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
 import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
 import { tirDuPjALaTable, tirerUneMunition } from "@/src/server/services/tirDuPj";
+import { lancerALaTable } from "@/src/server/services/armesEnJeuSolo";
 import { effetDuSortSurLeMur, faireTomberLeMur, frapperLePanVise, lirePanVise, type PanVise } from "@/src/server/services/pansDeMur";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
@@ -1670,8 +1671,13 @@ export async function resolveTargetedRoll(
       if ("error" in rolled) return { ok: false, reason: rolled.error };
       if (!rolled.attack) return { ok: false, reason: "not_a_weapon" };
       if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.munition) {
-        const tire = await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tirDuJet.munition });
+        const tire = await tirerUneMunition(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, munition: tirDuJet.munition, enCombat: true });
         if (tire.fait) hintsBefore.push(tire.fait);
+      }
+      // V4-189 : une arme lancée quitte la main du tireur (elle reste au sol, près de sa cible).
+      if (tirDuJet && !("refus" in tirDuJet) && tirDuJet.lancee) {
+        const lance = await lancerALaTable(supabase, { ctx, callerId: params.callerId, itemId: action.itemId, cible: target.label });
+        if (lance) hintsBefore.push(lance);
       }
       attack = rolled.attack;
       label = rolled.weaponLabel;
