@@ -1446,7 +1446,7 @@ async function applyResolvedTurn(
     // V4-116 (G1, contenir) — « je range la corde dans le sac sans fond » : le sac change, le poids porté aussi.
     if (params.choiceKind === "free") {
       try {
-        const range = await rangerDansLeSacSolo(supabase, { ctx, text: params.text, callerId: params.callerId });
+        const range = await rangerDansLeSacSolo(supabase, { ctx, text: params.text, callerId: params.callerId, campaignId: params.campaignId });
         if (range) faitsDuPlan = [...faitsDuPlan, range.fait];
       } catch (e) {
         // Le tour passe d'abord : l'objet reste où il était.

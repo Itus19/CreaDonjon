@@ -21,6 +21,9 @@ import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { jouerLaConsequence } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { setScene } from "@/src/server/services/soloScene";
+import { pageDeLaVille } from "@/src/server/services/voyage";
 import { serverRng } from "@/src/server/services/rng";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 
@@ -274,6 +277,18 @@ async function teleportALaTable(
     const porteurs = voyageurs.map((id) => ({ cle: id, nom: p.nomDe(id)!, entityId: id, participant: null, estPj: true }));
     const consequence = { ...consequenceVide(), degats: voyageurs.map((id) => ({ porteur: id, montant: r.degats, type: "force" })) };
     faits.push(...(await jouerLaConsequence(supabase, { campaignId: p.campaignId, callerId: p.userId, combatId: combat?.id ?? null, porteurs, consequence, avant: [], note: "Téléportation", moteur: MOTEUR_DES_AFFLICTIONS })));
+  }
+  // V4-196 (compléments) : la scène de la table, quand elle en tient une, passe à la ville d'arrivée avec les voyageurs.
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (scene) {
+    if (scene.activeCombatId) faits.push("Un combat tourne : la scène reste où elle est, jusqu'à ce que le MJ le termine.");
+    else {
+      const page = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: arrivee });
+      if (page && page !== scene.locationId) {
+        await setScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, locationId: page, present: voyageurs, callerId: p.userId });
+        faits.push(`La scène passe à ${sites.find((s) => s.id === arrivee)?.name ?? cible.name}.`);
+      }
+    }
   }
   return { fait: faits.join(" "), faits, bloc: null };
 }

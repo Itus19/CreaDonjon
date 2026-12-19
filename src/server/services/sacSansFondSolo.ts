@@ -26,7 +26,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function rangerDansLeSacSolo(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; text: string; callerId: string },
+  params: { ctx: CharacterActionContext; text: string; callerId: string; /** V4-196 : en combat, sortir un objet dépense l'action Utilisation. */ campaignId?: string },
 ): Promise<{ fait: string } | null> {
   const demande = rangementDemande(params.text);
   if (!demande) return null;
@@ -57,6 +57,11 @@ export async function rangerDansLeSacSolo(
   if (!("inventaire" in issue)) return { fait };
   const ecrit = await writeInventory(supabase, sac, issue.inventaire, params.callerId);
   if ("error" in ecrit) return { fait: `${ctx.entityName} n'arrive pas à ranger ${nom(objet)} : le sac a changé entre-temps, il faut recommencer.` };
+  // V4-196 (compléments) : sortir un objet d'un contenant est l'action Utilisation (SRD 5.2.1), en combat.
+  if (demande.sens === "sortir" && params.campaignId && (await getActiveCombatForCampaign(supabase, params.campaignId))) {
+    const r = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, kind: "action", attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: true, callerId: params.callerId });
+    return { fait: `${fait}${r?.interdit ? ` Interdit par son état (${r.interdit}).` : r?.over ? " Plus d'action ce tour." : r ? " (action Utilisation)" : ""}` };
+  }
   return { fait };
 }
 
