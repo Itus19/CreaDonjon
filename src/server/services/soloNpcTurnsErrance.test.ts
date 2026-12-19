@@ -35,6 +35,9 @@ let actions: Record<string, { name: string; text: string }[]> = {};
 const positionsEcrites: { id: string; position: unknown }[] = [];
 
 let enPause: Record<string, unknown> | undefined;
+/** V4-189 : les esprits de combat posés (le but « arreter » d'un garde), sinon aucun. */
+let espritsPoses: Record<string, unknown> | undefined;
+let typeDeCreature = "humanoïde";
 const scenesEcrites: Record<string, unknown>[] = [];
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -43,6 +46,7 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     present: lignes.filter((l) => !l.is_ally).map((l) => ({ entityId: l.entity_id, zone: "far" })),
     time: { day: 1, hour: 12, minute: 0 },
     ...(enPause ? { npcEnPause: enPause } : {}),
+    ...(espritsPoses ? { combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: espritsPoses } } : {}),
   }),
   putSceneState: async (_s: unknown, p: { state: Record<string, unknown> }) => {
     scenesEcrites.push(p.state);
@@ -70,7 +74,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
     ids.filter((id) => actions[id]).map((id) => ({
       entity_id: id,
       data: {
-        __v: 1, size: "medium", creature_type: "humanoïde", alignment: "neutre", ac: { value: 12 }, hp: { value: 11, hit_dice: "2d8" }, speed: "9 m",
+        __v: 1, size: "medium", creature_type: typeDeCreature, alignment: "neutre", ac: { value: 12 }, hp: { value: 11, hit_dice: "2d8" }, speed: "9 m",
         abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: actions[id], reactions: [], legendary_actions: [],
       },
     })),
@@ -92,11 +96,16 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
 let armeDuPj: string[] | null = null;
 vi.mock("@/src/server/services/characterActions", () => ({
   resolveCharacterActionContext: async () => ({
-    sheet: { features: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) },
+    sheet: { features: [], size: { value: "medium" }, savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) },
     ...(armeDuPj
       ? { inventoryData: { items: [{ id: "h", qty: 1, equipped: true, ref: { kind: "rule", key: "halberd" } }] }, weaponByKey: { halberd: { isRanged: false, properties: armeDuPj } } }
       : {}),
   }),
+}));
+/** V4-189 : le sort du personnage vaincu (ligoté par le garde qui voulait l'arrêter), sans base. */
+vi.mock("@/src/server/services/soloDowned", () => ({
+  sortDuPersonnageVaincu: async (_s: unknown, p: { vainqueur: string; pjLabel: string; sort: string }) => ({ fait: `${p.vainqueur} : ${p.sort} de ${p.pjLabel}.`, inventaireAvant: null }),
+  emmenerEnCaptivite: async () => "emmenée",
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));
@@ -147,6 +156,8 @@ beforeEach(() => {
   positionsEcrites.length = 0;
   scenesEcrites.length = 0;
   enPause = undefined;
+  espritsPoses = undefined;
+  typeDeCreature = "humanoïde";
   reaction = { kind: "continue", touche: true };
   usagesEcrits.length = 0;
   actions = { garde: [epee] };
@@ -204,5 +215,31 @@ describe("V4-189 — l'ennemi assommé, le combat fini", () => {
     const ecrite = scenesEcrites.at(-1) as { assommes?: unknown; present?: { entityId: string; disposition?: string }[] };
     expect(ecrite.assommes).toEqual([{ entityId: "garde", locationId: "cour", reveil: { day: 1, hour: 13, minute: 0 }, zone: "far" }]);
     expect(ecrite.present?.find((p) => p.entityId === "garde")?.disposition).toBe("sans connaissance");
+  });
+});
+
+describe("V4-189 — un PNJ qui veut arrêter sans tuer assomme le personnage", () => {
+  const esprit = (but: string) => ({ garde: { but, protege: null, mod: 0, etat: "combat", testes: [] } });
+  // Une bête sans mains n'empoigne pas : elle frappe tout de suite (8 dégâts sur 3 PV).
+  const brute = () => ({ ...garde(2, 8), id: "p-brute" });
+
+  it("but « arreter » : le coup qui mettrait à 0 PV assomme, et le combat est perdu", async () => {
+    typeDeCreature = "bête";
+    espritsPoses = esprit("arreter");
+    lignes = [{ ...pj(1, 8), hp_current: 3 }, brute()];
+    des = [];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le garde assomme Ysolde au lieu de lui porter le coup fatal : 1 PV, sans connaissance.");
+    expect(faits).toContain("Le combat est terminé : Ysolde est sans connaissance");
+    expect(faits).toContain("le garde : capture de Ysolde.");
+  });
+
+  it("but « vaincre » : le même coup la met à terre", async () => {
+    typeDeCreature = "bête";
+    espritsPoses = esprit("vaincre");
+    lignes = [{ ...pj(1, 8), hp_current: 3 }, brute()];
+    des = [];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("assomme");
   });
 });
