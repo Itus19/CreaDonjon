@@ -41,6 +41,13 @@ export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
+import { allieDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { arriveeDansLaPiece, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
+import { rollDice } from "@/src/core/dice/roll";
+import type { SpacePlan } from "@/src/core/worldgen/spacePlan";
+import { sanctuaireDe } from "@/src/core/rules/renfortsPnj";
+import { deNom } from "@/src/core/rules/conduite";
 
 /** V4-130 : une créature stupéfiée par un Coup brutal ne fait pas d'attaque d'opportunité. */
 function peutFrapperEnOpportunite(p: CombatParticipantRow, scene: Parameters<typeof peutReagir>[1], definitions: DefinitionsDEtats): boolean {
@@ -163,6 +170,108 @@ export async function pretsContreLePj(
   const faits = await porterLesCoups(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }, { combat, lignes, scene: params.scene, pj, fiches, preparee: true }, ids, null);
   return { faits, declenches: ids };
 }
+
+/**
+ * V4-184 — la Poursuite du nalfeshnie : le personnage finit son pas sur le plan à 36 m au plus d'un ennemi qui
+ * a cette réaction, le voit, et n'est pas déjà à 3 m de lui : celui-ci se téléporte (Téléport, 36 m, une place
+ * libre qu'il voit) au plus près du personnage, à 3 m au plus. Sa réaction est dépensée. Rend les faits et les
+ * places nouvelles (l'appelant recalcule les zones). Coût : seulement quand le personnage bouge en combat sur le
+ * plan ; le combat, ses lignes, les fiches allégées des ennemis ; une écriture de place et de réaction par poursuite.
+ */
+export async function poursuitesContreLePj(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; combatId: string; pcEntityId: string; apres: Point; at: Readonly<Record<string, Point>>; plan: SpacePlan; scene: SceneState }
+): Promise<{ faits: string[]; places: Record<string, Point> }> {
+  const rien = { faits: [], places: {} };
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, params.combatId), listCombatParticipants(supabase, params.combatId)]);
+  if (!combat || combat.status !== "running") return rien;
+  const pj = lignes.find((p) => p.entity_id === params.pcEntityId);
+  if (!pj) return rien;
+  const candidats = lignes.filter((p) => p.is_ally !== pj.is_ally && p.entity_id !== null && (p.hp_current ?? 0) > 0 && params.at[p.id] !== undefined);
+  if (candidats.length === 0) return rien;
+  const profils = new Map<string, NonNullable<ReturnType<typeof poursuiteDe>>>();
+  for (const b of await listBlocksByTypeForEntities(supabase, [...new Set(candidats.map((p) => p.entity_id!))], "statblock")) {
+    const lu = zStatblockBlockData.safeParse(b.data);
+    const profil = lu.success ? poursuiteDe(lu.data.reactions, lu.data.actions) : null;
+    if (profil) profils.set(b.entity_id, profil);
+  }
+  if (profils.size === 0) return rien;
+  const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
+  const at: Record<string, Point> = { ...params.at, [pj.id]: params.apres };
+  const faits: string[] = [];
+  const places: Record<string, Point> = {};
+  for (const p of candidats) {
+    const profil = profils.get(p.entity_id!);
+    const ici = at[p.id];
+    if (!profil || !ici) continue;
+    const declenchee = poursuiteDeclenchee(profil, {
+      distance: distance(ici, params.apres),
+      voit: vuDansLaPiece(params.plan, ici, params.apres),
+      reactionLibre: peutReagir(p, params.scene, definitions) && reactionLibreCeRound(usageDe(p), combat.round),
+    });
+    if (!declenchee) continue;
+    const arrivee = arriveeDansLaPiece({ plan: params.plan, at, moiId: p.id, porteeM: profil.saut, vise: { pres: params.apres } });
+    if (!arrivee || distance(arrivee, params.apres) > profil.pres + 0.01) continue;
+    await depenserReaction(supabase, p, combat, params.callerId);
+    await updateCombatParticipant(supabase, p.id, { position: arrivee });
+    at[p.id] = arrivee;
+    places[p.id] = arrivee;
+    faits.push(`${p.label} réagit (${profil.nom}) et se téléporte à côté ${deNom(pj.label)}.`);
+  }
+  return { faits, places };
+}
+
+/**
+ * V4-184 — Dévier le projectile (géant de pierre, réaction, Recharge 5-6) : touché par l'attaque à distance du
+ * personnage, dans un type qu'il dévie (contondant, perforant, tranchant), il réduit les dégâts de 1d10 + 6 (dés
+ * du serveur). Réduits à 0, il renvoie la force du coup au personnage (le tireur, qu'il voit) : sauvegarde de
+ * Dextérité DD 17 au d20 du serveur, ratée 1d10 + 6 force. Sa réaction et sa recharge sont dépensées.
+ * `null` : pas de déviation. Coût : la scène, le combat et ses lignes, la fiche de la cible ; deux écritures.
+ */
+export async function devierLeProjectile(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; targetId: string; degats: number; aDistance: boolean; type: string | null; tireur: { cle: string; nom: string; sauvegardeDex: number } }
+): Promise<{ degats: number; faits: string[]; effets: ResolvedEffect[] } | null> {
+  if (!params.aDistance || params.degats <= 0 || !params.type) return null;
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  if (!combat || combat.status !== "running") return null;
+  const geant = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  if (!geant?.entity_id) return null;
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [geant.entity_id], "statblock");
+  const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  if (!fiche?.success) return null;
+  const profil = deviationDe(fiche.data.reactions);
+  if (!profil || !deviationDeclenchee(profil, { aDistance: params.aDistance, type: params.type, degats: params.degats })) return null;
+  const utilises = (geant.resources_used ?? {}) as Record<string, number>;
+  const ressource = profil.usage ? creatureResourcesFrom(fiche.data.reactions).find((r) => r.key === profil.usage) : undefined;
+  if (ressource && usagesRestants(utilises, ressource) <= 0) return null;
+  if (!peutReagir(geant, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(geant), combat.round)) return null;
+  await depenserReaction(supabase, geant, combat, params.callerId);
+  if (ressource) await updateCombatParticipant(supabase, geant.id, { resourcesUsed: depenserUsage(utilises, ressource.key) as unknown as Json });
+  const [reduite] = lancerLesDegats([profil.reduction], serverRng);
+  const reste = Math.max(0, params.degats - reduite!.montant);
+  const faits = [`${geant.label} réagit (${profil.nom}) : il dévie le projectile, les dégâts baissent de ${reduite!.montant} (${params.degats} → ${reste}).`];
+  const effets: ResolvedEffect[] = [];
+  if (reste === 0 && profil.renvoi) {
+    const de = rollDice(1, 20, serverRng).total;
+    const total = de + params.tireur.sauvegardeDex;
+    const reussi = total >= profil.renvoi.dd;
+    const [renvoi] = lancerLesDegats([profil.renvoi.degats], serverRng);
+    const lu = `sauvegarde de ${ABILITY_FR[profil.renvoi.ability]} : ${total} (dé : ${de}) contre DD ${profil.renvoi.dd}`;
+    if (reussi) faits.push(`Il renvoie la force du coup sur ${params.tireur.nom} (${lu}) : réussie, sans dégâts.`);
+    else {
+      faits.push(`Il renvoie la force du coup sur ${params.tireur.nom} (${lu}) : ratée, ${renvoi!.montant} dégâts de force.`);
+      effets.push({ action: "deal_damage", who: params.tireur.cle, amount: renvoi!.montant, damage_type: profil.renvoi.degats.type });
+    }
+  }
+  return { degats: reste, faits, effets };
+}
+
+const ABILITY_FR: Readonly<Record<string, string>> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
 
 interface ContexteDesCoups {
   combat: CombatRow;
@@ -374,3 +483,83 @@ export async function paradeDuPnj(
   };
 }
 
+
+/**
+ * V4-176 — Détourner l'attaque (chef gobelin) : visé par une attaque du personnage qui le toucherait, il
+ * choisit un allié de taille permise à portée (1,5 m sur le plan ; sans plan, un allié dans la même zone que
+ * lui), échange sa place avec lui, et l'allié devient la cible. Sa réaction est dépensée. Comme la Parade, le
+ * moteur ne la joue que si le coup l'aurait touché (le dé est déjà connu). `null` : rien ne change.
+ * Coût : une lecture de la scène, du combat, des fiches (cible et alliés) ; deux écritures de places au plus.
+ */
+export async function detournerLAttaque(
+  supabase: TypedClient,
+  params: { campaignId: string; callerId: string; targetId: string }
+): Promise<{ fait: string; cible: CombatParticipantRow } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
+  if (!combat || combat.status !== "running") return null;
+  const gobelin = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  if (!gobelin?.entity_id) return null;
+  const allies = lignes.filter((l) => l.id !== gobelin.id && l.is_ally === gobelin.is_ally && (l.hp_current ?? 0) > 0 && l.entity_id !== null);
+  if (allies.length === 0) return null;
+  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set([gobelin.entity_id, ...allies.map((a) => a.entity_id!)])], "statblock");
+  const fiches = new Map(blocs.flatMap((b) => {
+    const f = zStatblockBlockData.safeParse(b.data);
+    return f.success ? [[b.entity_id, f.data] as const] : [];
+  }));
+  const profil = detournementDe(fiches.get(gobelin.entity_id)?.reactions ?? []);
+  if (!profil) return null;
+  if (!peutReagir(gobelin, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(gobelin), combat.round)) return null;
+  const etatsDe = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
+  const place = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+  const zoneDe = (l: CombatParticipantRow) => scene.present?.find((x) => x.entityId === l.entity_id)?.zone ?? null;
+  const ici = place(gobelin);
+  const allie = allieDuDetournement(
+    profil,
+    allies.flatMap((l): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
+      const la = place(l);
+      // Sans plan : seulement un allié dans la même zone que lui (au contact du personnage comme lui).
+      if (!ici || !la) return zoneDe(l) !== null && zoneDe(l) === zoneDe(gobelin) ? [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: null }] : [];
+      return [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: distance(ici, la) }];
+    })
+  );
+  const cible = allie ? lignes.find((l) => l.id === allie.id) : undefined;
+  if (!cible) return null;
+  await depenserReaction(supabase, gobelin, combat, params.callerId);
+  const la = place(cible);
+  if (ici && la) {
+    await updateCombatParticipant(supabase, gobelin.id, { position: la });
+    await updateCombatParticipant(supabase, cible.id, { position: ici });
+  }
+  return { fait: `${gobelin.label} réagit (${profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
+}
+
+/**
+ * V4-176 — Sanctuaire (posé par un PNJ lanceur, marque `sanctuaire:<lanceur>:<DD>`) : le personnage qui attaque
+ * la créature protégée fait d'abord une sauvegarde de Sagesse (d20 du serveur) ; ratée, il perd son attaque
+ * (en solo, le dé déjà jeté, il ne peut plus choisir une autre cible). `null` : pas de Sanctuaire, ou réussie
+ * sans rien à dire. Coût : une lecture de la scène et des lignes du combat.
+ */
+export async function sanctuaireContreLePj(
+  supabase: TypedClient,
+  params: { campaignId: string; targetId: string; actorName: string; saveBonus: number }
+): Promise<{ fait: string; perdue: boolean } | null> {
+  const scene = await getSceneState(supabase, params.campaignId);
+  if (!scene?.activeCombatId) return null;
+  const lignes = await listCombatParticipants(supabase, scene.activeCombatId);
+  const cible = params.targetId.startsWith("participant:")
+    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
+    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
+  const etats = cible && Array.isArray(cible.conditions) ? cible.conditions.filter((c): c is string => typeof c === "string") : [];
+  const sanctuaire = sanctuaireDe(etats);
+  if (!cible || !sanctuaire) return null;
+  const naturel = serverRng.nextInt(20) + 1;
+  const total = naturel + params.saveBonus;
+  const lu = `sauvegarde de Sagesse : ${total} (dé : ${naturel}) contre DD ${sanctuaire.dd}`;
+  return total >= sanctuaire.dd
+    ? { fait: `Le Sanctuaire ${deNom(cible.label)} ne retient pas ${params.actorName} (${lu}).`, perdue: false }
+    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : l'attaque est perdue.`, perdue: true };
+}

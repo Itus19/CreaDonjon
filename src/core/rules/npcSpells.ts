@@ -1,12 +1,13 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
+import type { Modifier } from "../schemas/rule-blocks/primitives";
 import { exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
-import type { EffectArea } from "../schemas/rule-blocks/effectVocabulary";
+import type { ActionRestriction, EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
 import { areaTargets, type Point } from "./geometry";
 import { abilityKey } from "./creatureRecharge";
 import type { ZoneCombat } from "./npcRolls";
-import type { ActiveDurableEffect } from "./durableEffects";
+import type { ActiveDurableEffect, AggravationDEtat } from "./durableEffects";
 import type { ConductOrder } from "./conduite";
 
 /**
@@ -144,9 +145,12 @@ export function incantationDuPnj(
   const action = actions.find((a) => estIncantation(a.name));
   const principale = enBriques?.play?.spellcasting ? incantationDuJeu(enBriques.play.spellcasting) : action ? incantationDuTexte(action.text) : null;
   // V4-139 : les sorts lancés en action bonus ou en réaction, avec leur coût ; leurs usages sont ceux de l'action (« 3/Day »).
+  // V4-176 : « casts Bless, …, using the same spellcasting ability as Spellcasting » (Aide divine) : la caractéristique
+  // et le DD de l'incantation, quand l'import n'a pas pu les mettre dans ses briques.
+  const baseLue: CreatureSpellcasting | undefined = principale ? { ability: principale.caracteristique, ...(principale.dd !== null ? { dc: principale.dd } : {}), spells: [] } : undefined;
   const autres = actions.flatMap((a) => {
-    const sc = a.play?.spellcasting;
     const cout = a.play?.cost;
+    const sc = a.play?.spellcasting ?? (baseLue && (cout === "bonus" || cout === "reaction") && /same spellcasting ability as Spellcasting/i.test(a.text) ? (sortsLancesDuTexte(a.text, baseLue) ?? undefined) : undefined);
     if (!sc || (cout !== "bonus" && cout !== "reaction")) return [];
     const usages = a.play?.usage?.kind === "per_day" ? (a.play.usage.times ?? null) : null;
     // V4-140 : un usage par jour de l'action est partagé entre les sorts qu'elle lance (clé de l'action).
@@ -402,6 +406,24 @@ export function effetDEtatsDuSort(p: {
   concentration: boolean;
   repete: { ability: Ability; dc: number } | null;
   round: number | null;
+  /** V4-184 : l'état tombe à la fin du prochain tour de cette ligne de combat (« until the end of the mummy's next turn »). */
+  jusquAuProchainTourDe?: string;
+  /** V4-184 : la sauvegarde refaite ratée aggrave l'état (souffles de Sommeil et de Paralysie). */
+  aggrave?: AggravationDEtat;
+  /** V4-184 : les modificateurs et restrictions d'un souffle qui gêne (Lenteur, Affaiblissement). */
+  modifiers?: Modifier[];
+  restrictions?: ActionRestriction[];
+  /** V4-184 : l'effet tombe à la fin du prochain tour du porteur (posé hors de son tour). */
+  finDuProchainTourDuPorteur?: true;
+  /** V4-184 : il tombe au bout de tant de rounds (« After 1 minute, it succeeds automatically »). */
+  rounds?: number;
+  /** V4-184 : il tombe quand le porteur subit des dégâts (le sommeil du Cauchemar de l'incube). */
+  finSurDegats?: true;
+  /**
+   * V4-184 : il tombe à la fin du prochain tour de cet acteur (sa clé telle quelle : l'entité du personnage), posé
+   * après son tour (« until the end of your next turn » du Regard fiélon de la monture, qui joue après son maître).
+   */
+  finDuProchainTourDe?: string;
 }): ActiveDurableEffect {
   return {
     instanceId: `cast:${p.sortKey}:${p.porteur}`,
@@ -411,16 +433,24 @@ export function effetDEtatsDuSort(p: {
     bearer: p.porteur,
     source: `participant:${p.lanceurId}`,
     conditions: [...p.etats],
-    modifiers: [],
+    modifiers: [...(p.modifiers ?? [])],
+    ...(p.restrictions && p.restrictions.length > 0 ? { restrictions: [...p.restrictions] } : {}),
     concentration: p.concentration,
-    endsOn: [],
-    remainingRounds: null,
-    untilTurnEnd: null,
+    endsOn: p.finSurDegats ? [{ event: "damage_taken", subject: "bearer" }] : [],
+    remainingRounds: p.rounds ?? null,
+    // Posé pendant son tour, il passe la fin de ce tour-ci (2) et tombe à la fin du suivant ; posé hors du tour du porteur, à la fin du prochain (1).
+    untilTurnEnd: p.jusquAuProchainTourDe
+      ? { actor: `participant:${p.jusquAuProchainTourDe}`, left: 2 }
+      : p.finDuProchainTourDuPorteur
+        ? { actor: p.porteur, left: 2 }
+        : p.finDuProchainTourDe
+          ? { actor: p.finDuProchainTourDe, left: 2 }
+          : null,
     untilRest: false,
     tokenGrants: null,
     tokenUsesLeft: 0,
     startedRound: p.round,
-    ...(p.repete ? { repeatSave: p.repete } : {}),
+    ...(p.repete ? { repeatSave: { ...p.repete, ...(p.aggrave ? { escalate: p.aggrave } : {}) } } : {}),
   };
 }
 

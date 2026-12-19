@@ -113,6 +113,8 @@ const zPendingRequestBase = z.object({
   auto_miss: z.boolean().optional(),
   /** V4-93 : « je l'assomme » au corps à corps : un coup qui mettrait la cible à 0 PV la laisse Inconsciente à 1 PV. */
   knock_out: z.boolean().optional(),
+  /** V4-184 : un tir (arme à distance, ou arme lancée), lu à la pose ; ses dégâts chaînés le gardent (Dévier le projectile). */
+  ranged_shot: z.boolean().optional(),
   /** V4-183 : un test d'Influence (la créature, la demande lue) ; raté, la même demande de la même manière attendra 24 heures. */
   influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
 });

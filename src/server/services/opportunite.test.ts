@@ -54,6 +54,43 @@ const BANDIT = {
   traits: [],
 };
 
+/** V4-176 : le chef gobelin et sa réaction Détourner l'attaque. */
+const CHEF = {
+  ...BANDIT,
+  size: "Small",
+  reactions: [
+    {
+      name: "Redirect Attack",
+      text: "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead.",
+    },
+  ],
+};
+
+/** V4-184 : le nalfeshnie et sa réaction Poursuite. */
+const NALFESHNIE = {
+  ...BANDIT,
+  size: "Large",
+  actions: [...BANDIT.actions, { name: "Teleport", text: "The nalfeshnee teleports up to 120 feet to an unoccupied space it can see." }],
+  reactions: [
+    {
+      name: "Pursuit",
+      text: "Trigger: Another creature the nalfeshnee can see ends its move within 120 feet of the nalfeshnee. Response: The nalfeshnee uses Teleport, but its destination space must be within 10 feet of the triggering creature.",
+    },
+  ],
+};
+
+/** V4-184 : le géant de pierre et Dévier le projectile. */
+const GEANT = {
+  ...BANDIT,
+  size: "Huge",
+  reactions: [
+    {
+      name: "Deflect Missile (Recharge 5-6)",
+      text: "Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6), and if that damage is reduced to 0, the giant can redirect some of the attack's force. Dexterity Saving Throw: DC 17, one creature the giant can see within 60 feet. Failure: 11 (1d10 + 6) Force damage.",
+    },
+  ],
+};
+
 let lignes: CombatParticipantRow[] = [];
 let naturels: number[] = [];
 const ecritures: { id: string; turnUsage?: unknown }[] = [];
@@ -77,7 +114,8 @@ vi.mock("@/src/server/repos/combats", () => ({
 }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => ids.map((entity_id) => ({ entity_id, data: { ...BANDIT, saving_throws: { con: 1 } } })),
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
+    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "geant" ? GEANT : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
 const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
@@ -119,7 +157,7 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (naturels.shift() ?? 10) - 1 } }));
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 
-const { opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
+const { detournerLAttaque, devierLeProjectile, poursuitesContreLePj, sanctuaireContreLePj, opportunitesContreLePj, paradeDuPnj, reprendreOpportunites } = await import("./opportunite");
 const { jetsDeConcentrationDesPnj } = await import("./concentrationDesPnj");
 const supabase = {} as SupabaseClient<Database>;
 
@@ -290,5 +328,119 @@ describe("V4-65 — Bouclier contre une attaque d'opportunité", () => {
     });
     expect(faits[0]).toBe("Kaëlis quitte l'allonge de le brigand : attaque d'opportunité avec Cimeterre, 18 (dé : 15) contre CA 14 — touché. Dégâts : 5 tranchants.");
     expect(effets).toEqual([{ action: "deal_damage", who: "participant:lpj", amount: 5 }]);
+  });
+});
+
+describe("V4-176 — Détourner l'attaque (chef gobelin)", () => {
+  const chef = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lc", entity_id: "chef", label: "le chef gobelin", ...p });
+  const detourner = () => detournerLAttaque(supabase, { campaignId: "camp", callerId: "u", targetId: "entity:chef" });
+
+  it("sur le plan, un allié à 1,5 m prend sa place et devient la cible ; sa réaction est dépensée", async () => {
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), bandit({ pos_x: 3.5, pos_y: 2 })];
+    const r = await detourner();
+    expect(r?.fait).toBe("le chef gobelin réagit (Redirect Attack) : le brigand prend sa place et devient la cible de l'attaque.");
+    expect(r?.cible.id).toBe("lb");
+    expect(ecritures).toContainEqual({ id: "lc", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "lc", position: { x: 3.5, y: 2 } });
+    expect(ecritures).toContainEqual({ id: "lb", position: { x: 2, y: 2 } });
+  });
+
+  it("aucun allié à portée, ou trop grand : rien ne change", async () => {
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), bandit({ pos_x: 8, pos_y: 2 })];
+    expect(await detourner()).toBeNull();
+    lignes = [pj(), chef({ pos_x: 2, pos_y: 2 }), ligne({ id: "lo", entity_id: "ogre", label: "l'ogre", pos_x: 3, pos_y: 2 })];
+    expect(await detourner()).toBeNull();
+    expect(ecritures).toEqual([]);
+  });
+
+  it("sans plan, un allié dans la même zone que lui ; sa réaction déjà prise ce round : rien", async () => {
+    scene = { activeCombatId: "c", present: [{ entityId: "chef", zone: "engaged" }, { entityId: "b", zone: "engaged" }] };
+    lignes = [pj(), chef(), bandit()];
+    expect((await detourner())?.cible.id).toBe("lb");
+    lignes = [pj(), chef({ turn_usage: { reaction_at: "2:0", once: {} } }), bandit()];
+    expect(await detourner()).toBeNull();
+  });
+});
+
+describe("V4-176 — Sanctuaire contre l'attaque du personnage", () => {
+  const attaquer = (saveBonus: number) => sanctuaireContreLePj(supabase, { campaignId: "camp", targetId: "entity:b", actorName: "Kaëlis", saveBonus });
+
+  it("une sauvegarde de Sagesse ratée : l'attaque est perdue ; réussie, elle passe", async () => {
+    scene = { activeCombatId: "c", present: [] };
+    lignes = [pj(), bandit({ conditions: ["sanctuaire:lp:13"] })];
+    naturels = [10];
+    expect(await attaquer(0)).toEqual({ fait: "Le Sanctuaire du brigand retient Kaëlis (sauvegarde de Sagesse : 10 (dé : 10) contre DD 13) : l'attaque est perdue.", perdue: true });
+    naturels = [10];
+    expect((await attaquer(3))?.perdue).toBe(false);
+  });
+
+  it("sans Sanctuaire : rien", async () => {
+    scene = { activeCombatId: "c", present: [] };
+    lignes = [pj(), bandit()];
+    expect(await attaquer(0)).toBeNull();
+  });
+});
+
+describe("V4-184 — Poursuite du nalfeshnie", () => {
+  const salle = { width: 40, depth: 10, exits: [], furniture: [], unplaced: [] };
+  const nalf = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "ln", entity_id: "nalf", label: "le nalfeshnie", pos_x: 2, pos_y: 5, ...p });
+  const poursuivre = (apres: { x: number; y: number }) =>
+    poursuitesContreLePj(supabase, { campaignId: "camp", callerId: "u", combatId: "c", pcEntityId: "pj", apres, at: { lpj: { x: 10, y: 5 }, ln: { x: 2, y: 5 } }, plan: salle, scene: { activeCombatId: "c", present: [] } as never });
+
+  it("le personnage finit son pas à 20 m : le nalfeshnie se téléporte à 3 m de lui au plus, réaction dépensée", async () => {
+    lignes = [pj(), nalf()];
+    const r = await poursuivre({ x: 22, y: 5 });
+    expect(r.faits).toEqual(["le nalfeshnie réagit (Pursuit) et se téléporte à côté de Kaëlis."]);
+    const arrivee = r.places.ln!;
+    expect(Math.hypot(arrivee.x - 22, arrivee.y - 5)).toBeLessThanOrEqual(3.01);
+    expect(ecritures).toContainEqual({ id: "ln", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "ln", position: arrivee });
+  });
+
+  it("déjà à 3 m, trop loin, ou sa réaction prise : il ne bouge pas", async () => {
+    lignes = [pj(), nalf()];
+    expect((await poursuivre({ x: 4, y: 5 })).faits).toEqual([]);
+    expect((await poursuivre({ x: 39, y: 5 })).faits).toEqual([]);
+    lignes = [pj(), nalf({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
+    lignes = [pj(), bandit({ pos_x: 2, pos_y: 5 })];
+    expect((await poursuivre({ x: 22, y: 5 })).faits).toEqual([]);
+    expect(ecritures).toEqual([]);
+  });
+});
+
+describe("V4-184 — Dévier le projectile (géant de pierre)", () => {
+  const geant = (p: Partial<CombatParticipantRow> = {}) => ligne({ id: "lg", entity_id: "geant", label: "le géant de pierre", ...p });
+  const tir = (degats: number, type: string | null = "piercing") =>
+    devierLeProjectile(supabase, { campaignId: "camp", callerId: "u", targetId: "participant:lg", degats, aDistance: true, type, tireur: { cle: "pj", nom: "Kaëlis", sauvegardeDex: 2 } });
+
+  it("réduit les dégâts d'un tir de 1d10 + 6 ; réaction et recharge dépensées", async () => {
+    lignes = [pj(), geant()];
+    naturels = [5];
+    const r = await tir(15);
+    expect(r?.degats).toBe(4);
+    expect(r?.faits).toEqual(["le géant de pierre réagit (Deflect Missile (Recharge 5-6)) : il dévie le projectile, les dégâts baissent de 11 (15 → 4)."]);
+    expect(r?.effets).toEqual([]);
+    expect(ecritures).toContainEqual({ id: "lg", turnUsage: { reaction_at: "2:0", once: {} } });
+    expect(ecritures).toContainEqual({ id: "lg", resourcesUsed: { "deflect-missile": 1 } });
+  });
+
+  it("réduits à 0 : il renvoie la force du coup, sauvegarde de Dextérité ratée, dégâts de force sur le tireur", async () => {
+    lignes = [pj(), geant()];
+    naturels = [5, 3, 4];
+    const r = await tir(9);
+    expect(r?.degats).toBe(0);
+    expect(r?.faits[1]).toBe("Il renvoie la force du coup sur Kaëlis (sauvegarde de Dextérité : 5 (dé : 3) contre DD 17) : ratée, 10 dégâts de force.");
+    expect(r?.effets).toEqual([{ action: "deal_damage", who: "pj", amount: 10, damage_type: "force" }]);
+  });
+
+  it("recharge dépensée, réaction prise, type non dévié : rien", async () => {
+    lignes = [pj(), geant({ resources_used: { "deflect-missile": 1 } })];
+    expect(await tir(15)).toBeNull();
+    lignes = [pj(), geant({ turn_usage: { reaction_at: "2:0", once: {} } })];
+    expect(await tir(15)).toBeNull();
+    lignes = [pj(), geant()];
+    expect(await tir(15, "fire")).toBeNull();
+    expect(ecritures).toEqual([]);
   });
 });

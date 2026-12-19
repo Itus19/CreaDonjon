@@ -24,3 +24,15 @@ V4-140 (ADR 0160) avait laissé « décrites » les actions de monstres qui dema
 - Pas de migration (`hp_max` s'écrit déjà sur la ligne ; le repo l'accepte désormais dans un patch).
 - Limites : le personnage qui attaque « le pouding » frappe la première ligne vivante de cette fiche (le récit ne distingue pas les deux) ; « Annuler ce tour » ne recolle pas un pouding divisé ; une division par le coup d'un allié se lit au passage suivant ; une prise posée par une touche suspendue (fenêtre de réaction, Bouclier) n'est pas reprise à la reprise ; une créature non joueuse engloutie ne fait pas régurgiter ; un sort du personnage en solo ne vérifie pas encore l'abri de l'engloutissement (son attaque d'arme, si) ; la grenouille, le crapaud géants et le kraken gardent leur engloutissement décrit (une action sans sauvegarde, ou des dégâts d'abord).
 - Le reste de V4-142 (regards et cris à déclencheur, réactions et actions bonus particulières, sorts de renfort, trajet d'un téléport, taille d'une forme) passe à V4-176.
+
+## Amendement V4-176 (13 décembre 2026)
+
+Même principe, deux règles de plus lues dans le texte : le **Moulinet** (gnoll, hyène géante) s'ouvre sur un coup de dégâts porté à une créature déjà En péril, et se joue en action bonus après les attaques du tour (demi-Vitesse, puis l'attaque nommée) ; **Détourner l'attaque** (chef gobelin) se joue à la résolution de l'attaque du personnage en solo, avant la Parade, et seulement si le coup l'aurait touché : l'allié prend sa place sur le plan et le jet est relu contre sa CA. Limites et suite : V4-184.
+
+Plus tard le même jour (« Compléter d'abord ») : Effroi et Visage troublant, état tenu par un effet à sauvegarde refaite (`npcSaveActionFromText` avec l'option `repetee`, lecture inchangée sans elle) ; Bénédiction et Sanctuaire lancés en action bonus par un PNJ, en marques `benediction:<lanceur>` (effet de concentration) et `sanctuaire:<lanceur>:<DD>` (`renfortsPnj.ts`).
+
+## Amendement V4-184 (13 décembre 2026)
+
+Le Nuage d'encre des pieuvres est une réaction jouée au début du passage des PNJ, comme la division : sa zone n'est pas une marque mais une vraie zone qui dure (ADR 0162), portée par un objet de sort `ink-cloud` posé à la place de la pieuvre et par un effet de 10 rounds sur sa ligne ; la perception la lit comme les Ténèbres. L'Arme spirituelle d'un PNJ reste une marque (`arme_spirituelle:<lanceur>`) tenue par sa concentration, sans jeton sur le plan : le solo n'a pas besoin de la déplacer pour la jouer.
+
+Toujours V4-184 : un état « jusqu'à la fin du prochain tour » d'un monstre est tenu par un effet `untilTurnEnd` au nom de sa ligne de combat, que la fin du round solo fait tomber ; l'immunité de 24 heures après une réussite est une marque sur la ligne de la cible, qui dure le combat.

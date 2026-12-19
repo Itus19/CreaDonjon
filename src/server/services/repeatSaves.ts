@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, rollRepeatSave, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { aggraverLEffet, apresLeJetRepete, effectFromRow, effectToRow, effectsDueForRepeatSave, rollRepeatSave, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { listFeatureEffectsForBearers, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -63,6 +63,7 @@ export async function rollRepeatSavesAtTurnEnd(
 
   const jets: { label: string; roll: number; total: number; dc: number; passed: boolean; legendaire?: true; suite?: string }[] = [];
   const reussis: string[] = [];
+  const aggraves: { avant: ActiveDurableEffect; apres: ActiveDurableEffect }[] = [];
   let resistancesEmployees = 0;
   for (const e of dus) {
     const ability = e.repeatSave!.ability;
@@ -75,6 +76,20 @@ export async function rollRepeatSavesAtTurnEnd(
     const issue = await issueDuJet(supabase, { e, passed: r.passed || legendaire, ligne: params.ending });
     jets.push({ label: e.label, ...r, ...(legendaire ? { passed: true, legendaire: true as const } : {}), ...(issue.suite ? { suite: issue.suite } : {}) });
     if (issue.finit) reussis.push(e.instanceId);
+    else if (!r.passed && !legendaire) {
+      const pire = aggraverLEffet(e);
+      if (pire) aggraves.push({ avant: e, apres: pire });
+    }
+  }
+  // V4-184 : ratée une seconde fois, l'effet s'aggrave (Souffle de sommeil : Inconscient ; Souffle paralysant : Paralysé).
+  if (aggraves.length > 0) {
+    let etats = Array.isArray(params.ending.conditions) ? params.ending.conditions.filter((c): c is string => typeof c === "string") : [];
+    for (const { avant, apres } of aggraves) {
+      const row = effectToRow(apres, avant.ruleKey ?? avant.effectId);
+      await updateFeatureEffect(supabase, avant.instanceId, { duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      etats = [...etats.filter((c) => !avant.conditions.includes(c)), ...apres.conditions.filter((c) => !etats.includes(c) || avant.conditions.includes(c))];
+    }
+    await updateCombatParticipant(supabase, params.ending.id, { conditions: etats as unknown as Json });
   }
   if (resistancesEmployees > 0) {
     await decompterResistancesLegendaires(supabase, {
@@ -89,7 +104,7 @@ export async function rollRepeatSavesAtTurnEnd(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
   if (sessionId) {
     const note = jets
-      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.suite ?? (j.legendaire ? "raté, puis réussi par sa Résistance légendaire, l'effet prend fin" : j.passed ? "réussi, l'effet prend fin" : "raté")}`)
+      .map((j, i) => `${params.ending.label} refait son JS de ${ABILITY_LABELS[dus[i].repeatSave!.ability]} (${j.label}) : ${j.total} contre DD ${j.dc}, ${j.suite ?? (j.legendaire ? "raté, puis réussi par sa Résistance légendaire, l'effet prend fin" : j.passed ? "réussi, l'effet prend fin" : aggraves.some((a) => a.avant.instanceId === dus[i]!.instanceId) ? "raté, l'effet s'aggrave" : "raté")}`)
       .join(" ; ");
     await insertSessionEvent(supabase, {
       sessionId,

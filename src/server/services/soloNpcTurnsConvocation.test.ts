@@ -154,3 +154,32 @@ describe("V4-123 — la créature convoquée au tour des PNJ", () => {
     expect(sceneEcrite?.convoques).toBeUndefined();
   });
 });
+
+describe("V4-184 — l'action bonus de la monture d'outre-monde", () => {
+  const monture = (): Ligne => ({ ...esprit(), id: "p-monture", label: "Monture d'outre-monde (fiélon)" });
+  const regard = { kind: "regard" as const, nom: "Regard fiélon", cle: "monture:regard-fielon", ability: "wis" as const, dc: 13, portee: 18, etat: "frightened" as const };
+  const contact = { kind: "soin" as const, nom: "Contact guérisseur", cle: "monture:contact-guerisseur", count: 2, faces: 8, bonus: 2, portee: 1.5 };
+  const appel = (bonus: ConvoqueEnScene["bonus"]): ConvoqueEnScene => ({ combatId: "c1", participantId: "p-monture", maitreId: "pj", noms: ["monture"], attaques: [saignee], parTour: 1, ordre: { cibleId: "p-garde" }, bonus });
+  it("fiélonne : le Regard sur sa cible, Effrayé jusqu'à la fin du prochain tour du maître", async () => {
+    lignes = [pj, monture(), garde];
+    convoques = [appel([regard])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Monture d'outre-monde (fiélon) darde son Regard fiélon sur le garde (action bonus ; sauvegarde de Sagesse : 10 (dé : 10) contre DD 13) : le garde prend peur (Effrayé)");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "frightened" });
+    expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "p-garde" }, duration: { untilTurnEnd: { actor: "pj", left: 2 } } });
+    expect(faits).toContain("attaque le garde avec Saignée");
+  });
+  it("céleste : le Contact guérisseur sur son maître tombé à la moitié de ses PV", async () => {
+    lignes = [{ ...pj, hp_current: 8 }, monture(), garde];
+    convoques = [appel([contact])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("pose son Contact guérisseur sur Ysolde (action bonus) : 22 points de vie rendus.");
+    expect(effetsAppliques).toContainEqual({ action: "heal", who: "participant:p-pj", amount: 22 });
+  });
+  it("son maître encore en forme : pas de soin", async () => {
+    lignes = [pj, monture(), garde];
+    convoques = [appel([contact])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("Contact guérisseur");
+  });
+});

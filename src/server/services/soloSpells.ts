@@ -56,6 +56,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages } from "@/src/server/services/ecrireUsages";
+import { depenserLesElans, elansPourLesCibles } from "@/src/server/services/elanDIngeniosite";
 import { dansSonAntre, resistancesDeLaLigne } from "@/src/core/rules/legendaires";
 import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
@@ -712,6 +713,7 @@ export async function castSoloSpell(
     // V4-120 : sur une touche, la cible passe par l'exécuteur — ce que la fiche impose à la touche (un état, un effet qui dure,
     // une sauvegarde) s'applique avec les dégâts. Sa CA, et ses sauvegardes si la touche en demande.
     let cibleTouchee: { id: string; etat: TriggerActorState } | null = null;
+    let elansTouche: Awaited<ReturnType<typeof elansPourLesCibles>> = null;
     if (verdict === "hit" && target) {
       const numbers: Record<string, number> = ac !== null ? { ac } : {};
       const saveOutcomes: Partial<Record<string, "fail" | "advantage" | "disadvantage">> = {};
@@ -722,7 +724,10 @@ export async function castSoloSpell(
         if (lu.selonEtats) saveOutcomes[a] = lu.selonEtats;
         legendaire ??= lu.legendaire;
       }
-      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}) } };
+      // V4-184 : l'Élan d'ingéniosité d'un sphinx proche de son camp, seulement si la touche demande une sauvegarde.
+      elansTouche = (premierEffet?.savesOnHit ?? []).length > 0 ? await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: [target.id] }) : null;
+      const elan = elansTouche?.parCible.get(target.id);
+      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}), ...(elan ? { ingenuity: elan } : {}) } };
     }
     cast = await castSpell(supabase, {
       ...castBase,
@@ -739,6 +744,7 @@ export async function castSoloSpell(
       for (const jet of resolus) if (jet.action === "saving_throw" && !jet.legendary_resistance) facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
       // V4-115 (F3) : la Résistance légendaire employée, décomptée sur sa ligne (le personnage solo administre son monde).
       facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
+      facts.push(...(await depenserLesElans(supabase, { elans: elansTouche, resolus, ecrire: ecrireUsages(supabase, params.callerId), callerId: params.callerId, labels: new Map([[target.id, target.label]]) })));
       for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
       if (etats.length > 0) {
         const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
@@ -822,6 +828,8 @@ export async function castSoloSpell(
       indices.set(cible.id, lu.hint);
       lues.push({ id: cible.id, bonus: lu.bonus + (abris.get(cible.id) ?? 0), selonEtats: lu.selonEtats, ...("legendaire" in lu && lu.legendaire !== undefined ? { legendaire: lu.legendaire } : {}) });
     }
+    // V4-184 : l'Élan d'ingéniosité d'un sphinx proche, pour les cibles de son camp.
+    const elans = await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: lues.map((l) => l.id) });
     // V4-180 : les cibles combattues par le camp du lanceur : en combat, celles qui ont une ligne de combat (hors le lanceur).
     const combattues = new Set(mechanics?.save?.advantageIfFighting && combatDuSort ? cibles.filter((c) => c.id !== ctx.entityId && c.source === "combat").map((c) => c.id) : []);
     // V4-134 (Sort intensifié) : la première cible jouée fait son jet avec le désavantage ; Sort prudent : les protégées ne jouent pas.
@@ -839,6 +847,7 @@ export async function castSoloSpell(
           numbers: { [`save.${saveAbility}`]: l.bonus },
           ...(issue && issue !== "normal" ? { saveOutcomes: { [saveAbility]: issue } } : {}),
           ...(l.legendaire !== undefined ? { legendaryResistance: l.legendaire } : {}),
+          ...(elans?.parCible.get(l.id) ? { ingenuity: elans.parCible.get(l.id)! } : {}),
         };
         return { id: l.id, etat };
       });
@@ -854,6 +863,7 @@ export async function castSoloSpell(
     if (ordreChoisi && ordres.length > 1) facts.push(`${spell.label} : ordre « ${ORDRE_FR[ordreChoisi.order]} »${ordreNomme ? "" : " (la phrase n'en nomme aucun : celui de base)"}.`);
     // V4-115 (F3) : les Résistances légendaires employées, décomptées sur leur ligne.
     facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
+    facts.push(...(await depenserLesElans(supabase, { elans, resolus, ecrire: ecrireUsages(supabase, params.callerId), callerId: params.callerId, labels: new Map(cibles.map((c) => [c.id, c.label])) })));
     // Les dégâts se lancent une fois ; chaque cible fait sa propre sauvegarde (règles 2024).
     facts.push(`${who} lance ${spell.label}${sur} : sauvegarde de ${ABILITY_LABELS[saveAbility]} DD ${saveDc}.`);
     if (epargnes.size > 0) facts.push(`Façonneur de sorts : ${listeFr(cibles.filter((c) => epargnes.has(c.id)).map((c) => c.label))} ${epargnes.size > 1 ? "sont épargnés" : "est épargné"} (sauvegarde réussie d'office, aucun dégât).`);

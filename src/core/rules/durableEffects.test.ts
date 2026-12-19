@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -335,6 +335,44 @@ describe("V4-114 — un JS répété quand le porteur subit des dégâts (Domina
   it("se relit d'une ligne stockée", () => {
     const row = effectToRow(domine, "dominate-person");
     expect(effectFromRow({ id: "x", ...row }, "garde")?.repeatSave).toEqual({ ability: "wis", dc: 15, on: "damage_taken" });
+  });
+});
+
+describe("V4-184 — l'état qui s'aggrave à la seconde sauvegarde ratée", () => {
+  const base: ActiveDurableEffect = {
+    instanceId: "e1",
+    effectId: "sleep-breath",
+    activationId: "cast:sleep-breath",
+    label: "Sleep Breath",
+    bearer: "pj",
+    source: "participant:d",
+    conditions: ["incapacitated"],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: null,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: 1,
+    repeatSave: { ability: "con", dc: 11, escalate: { conditions: ["unconscious"], repeat: false, rounds: 10, endsOnDamage: true } },
+  };
+
+  it("Sommeil : Inconscient 1 minute, sans sauvegarde refaite, réveillé par des dégâts ; la forme stockée le garde", () => {
+    const pire = aggraverLEffet(base)!;
+    expect(pire.conditions).toEqual(["unconscious"]);
+    expect(pire.remainingRounds).toBe(10);
+    expect(pire.repeatSave).toBeUndefined();
+    expect(pire.endsOn).toEqual([{ event: "damage_taken", subject: "bearer" }]);
+    expect(effectFromRow({ id: "e1", ...effectToRow(base, "sleep-breath") }, "pj")?.repeatSave?.escalate?.conditions).toEqual(["unconscious"]);
+  });
+
+  it("Paralysie : Paralysé, la sauvegarde refaite à chaque fin de tour, sans s'aggraver encore", () => {
+    const pire = aggraverLEffet({ ...base, repeatSave: { ability: "con", dc: 13, escalate: { conditions: ["paralyzed"], repeat: true, rounds: 10, endsOnDamage: false } } })!;
+    expect(pire.conditions).toEqual(["paralyzed"]);
+    expect(pire.repeatSave).toEqual({ ability: "con", dc: 13 });
+    expect(aggraverLEffet(pire)).toBeNull();
   });
 });
 
