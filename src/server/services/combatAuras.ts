@@ -280,32 +280,46 @@ export async function aurasDeDefensePour(
 
 /**
  * V4-197 (Aura d'entrain) — le bonus de Vitesse, en pieds, que les auras des autres PJ posés près d'elle donnent à
- * une créature au moment où elle bouge (`speed`, ajouté). Même coût qu'`aurasDeDefensePour`.
+ * une créature au moment où elle bouge (`speed`, ajouté) : là où elle part, et là où elle arrive (`arrivee`, pour
+ * « pénètre dans l'aura »), en une seule lecture. Même coût qu'`aurasDeDefensePour`.
  */
 export async function vitesseDesAurasPour(
   supabase: TypedClient,
-  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; locale: Locale },
-): Promise<number> {
-  const effets = await aurasDesPjProches(supabase, { ...p, filtre: /^speed$/ });
-  return effets.flatMap((e) => e.modifiers).reduce((t, m) => t + (m.op === "add" && m.value !== undefined ? m.value : 0), 0);
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; locale: Locale; arrivee?: Point },
+): Promise<{ depart: number; arrivee: number }> {
+  const positions = [posOf(p.cible), ...(p.arrivee ? [p.arrivee] : [])];
+  const parPos = await aurasDesPjProchesAux(supabase, { ...p, filtre: /^speed$/, positions });
+  const pieds = (effets: readonly ActiveEffect[] | undefined) => (effets ?? []).flatMap((e) => e.modifiers).reduce((t, m) => t + (m.op === "add" && m.value !== undefined ? m.value : 0), 0);
+  return { depart: pieds(parPos[0]), arrivee: p.arrivee ? pieds(parPos[1]) : 0 };
 }
 
 async function aurasDesPjProches(
   supabase: TypedClient,
   p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; locale: Locale; filtre: RegExp },
 ): Promise<ActiveEffect[]> {
-  const posCible = posOf(p.cible);
-  const proches = p.lignes.filter((l) => l.id !== p.cible.id && l.entity_id !== null && p.pcEntityIds.has(l.entity_id) && aPortee(l, p.cible, posCible));
-  if (proches.length === 0) return [];
+  return (await aurasDesPjProchesAux(supabase, { ...p, positions: [posOf(p.cible)] }))[0] ?? [];
+}
+
+/** Les auras reçues des autres PJ, pour la même cible à plusieurs positions : les fiches ne se lisent qu'une fois. */
+async function aurasDesPjProchesAux(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cible: CombatParticipantRow; locale: Locale; filtre: RegExp; positions: readonly (Point | null)[] },
+): Promise<ActiveEffect[][]> {
+  const vide = p.positions.map(() => [] as ActiveEffect[]);
+  const proches = p.lignes.filter((l) => l.id !== p.cible.id && l.entity_id !== null && p.pcEntityIds.has(l.entity_id) && p.positions.some((pos) => aPortee(l, p.cible, pos)));
+  if (proches.length === 0) return vide;
   const blocs = await listBlocksByTypeForEntities(supabase, proches.map((l) => l.entity_id!), "character");
   const porteurs = proches.filter((l) => blocs.some((b) => b.entity_id === l.entity_id && porteUneAura(b.data)));
-  if (porteurs.length === 0) return [];
+  if (porteurs.length === 0) return vide;
   const fiches = await Promise.all(porteurs.map((l) => resolveCharacterActionContext(supabase, l.entity_id!, p.campaignId, p.locale)));
   const sources = porteurs.flatMap((l, i) => (fiches[i] ? sourcesOf(fiches[i]!, l, "pj") : []));
-  const recues = aurasCovering({ target: { id: p.cible.id, pos: posCible, team: "pj", declared: declareesDe(p.cible) }, sources })
-    .map((r) => ({ ...r, modifiers: r.modifiers.filter((m) => p.filtre.test(m.target)) }))
-    .filter((r) => r.modifiers.length > 0);
-  return enEffets(recues);
+  return p.positions.map((pos) =>
+    enEffets(
+      aurasCovering({ target: { id: p.cible.id, pos, team: "pj", declared: declareesDe(p.cible) }, sources })
+        .map((r) => ({ ...r, modifiers: r.modifiers.filter((m) => p.filtre.test(m.target)) }))
+        .filter((r) => r.modifiers.length > 0),
+    ),
+  );
 }
 
 /**
@@ -335,4 +349,22 @@ export async function aurasDeLaLanceusePourSauvegardes(
     if (cles.length > 0) out.set(c.id, cles);
   }
   return out;
+}
+
+/**
+ * V4-197 (Aura de garde, solo) — les défenses aux dégâts que les auras du personnage donnent à un allié posé près de
+ * lui (un compagnon) : sa fiche déjà chargée, sans lecture de plus.
+ */
+export function defensesDesAurasDuPjPour(ctx: Pick<CharacterActionContext, "characterData" | "sheet">, ligneDuPj: CombatParticipantRow, allie: CombatParticipantRow): ActiveEffect["modifiers"] {
+  return aurasCovering({ target: { id: allie.id, pos: posOf(allie), team: "pj", declared: declareesDe(allie) }, sources: sourcesOf(ctx, ligneDuPj, "pj") })
+    .flatMap((r) => enEffets([r]))
+    .flatMap((e) => e.modifiers)
+    .filter((m) => DEFENSE_DE_DEGATS.test(m.target));
+}
+
+/** V4-197 (Aura d'entrain, solo) — le bonus de Vitesse (pieds) que les auras du personnage donnent à un allié posé près de lui. */
+export function vitesseDesAurasDuPjPour(ctx: Pick<CharacterActionContext, "characterData" | "sheet">, ligneDuPj: CombatParticipantRow, allie: CombatParticipantRow): number {
+  return aurasCovering({ target: { id: allie.id, pos: posOf(allie), team: "pj", declared: declareesDe(allie) }, sources: sourcesOf(ctx, ligneDuPj, "pj") })
+    .flatMap((r) => r.modifiers)
+    .reduce((t, m) => t + (m.target === "speed" && m.op === "add" && m.value !== undefined ? m.value : 0), 0);
 }

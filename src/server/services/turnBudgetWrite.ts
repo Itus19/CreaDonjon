@@ -15,6 +15,7 @@ import { distance } from "@/src/core/rules/geometry";
 import { briseurDeHordesPermis, depenserBriseurDeHordes } from "@/src/core/rules/rodeur";
 import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
+import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
@@ -297,23 +298,43 @@ async function readTurnUsage(
  */
 export async function spendMovementFor(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; metres: number; speedMetres: number; callerIsGm: boolean },
-): Promise<({ over: boolean; moved: number; budget: TurnBudget } & Interdit) | null> {
+  params: {
+    campaignId: string;
+    actor: { participantId: string };
+    metres: number;
+    speedMetres: number;
+    callerIsGm: boolean;
+    /**
+     * V4-197 (Aura d'entrain) : le bonus de Vitesse des auras (pieds) là où le pas part et là où il arrive, et la
+     * Vitesse en mètres pour un bonus donné. Le bonus gagné se garde jusqu'à la fin de son tour suivant.
+     */
+    aura?: { depart: number; arrivee: number; vitessePour: (piedsEnPlus: number) => number };
+  },
+): Promise<({ over: boolean; moved: number; budget: TurnBudget; speedMetres: number } & Interdit) | null> {
   let moved = 0;
-  const r = await updateTurnBudgetFor(supabase, params, (budget, ctx) => {
-    if (!ctx.ownTurn) return null;
-    // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
-    const interdit = interditParEtats(ctx.profil, "movement", budget);
-    if (interdit) {
-      const spent = spendMovement(budget, params.metres, 0);
+  let vitesse = params.speedMetres;
+  const a = params.aura;
+  const r = await updateTurnBudgetFor(
+    supabase,
+    params,
+    (budget, ctx) => {
+      if (!ctx.ownTurn) return null;
+      if (a) vitesse = a.vitessePour(Math.max(a.depart, vitesseDAuraGardee(ctx.once, ctx.ownStamp)));
+      // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
+      const interdit = interditParEtats(ctx.profil, "movement", budget);
+      if (interdit) {
+        const spent = spendMovement(budget, params.metres, 0);
+        moved = spent.moved;
+        return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+      }
+      const spent = spendMovement(budget, params.metres, vitesse);
       moved = spent.moved;
-      return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
-    }
-    const spent = spendMovement(budget, params.metres, params.speedMetres);
-    moved = spent.moved;
-    return spent;
-  });
-  return r ? { ...r, moved } : null;
+      return spent;
+    },
+    undefined,
+    a && Math.max(a.depart, a.arrivee) > 0 ? (once, stamp) => garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : undefined,
+  );
+  return r ? { ...r, moved, speedMetres: vitesse } : null;
 }
 
 /**

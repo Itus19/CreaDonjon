@@ -6,7 +6,7 @@ import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
-import { arretAvantLeMur, briquesDesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
+import { arretAvantLeMur, briquesDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
@@ -25,7 +25,7 @@ import { DODGE_MARKER, SHIELD_MARKER, aideDuPnjAllie, issuesAvecEsquive, sauvega
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { clesDesTypesDeDegats, DAMAGE_TYPE_LABELS_FR, type PartDeDegats, desEnregistres, desRejoues, empecheDAgir, modificateurJetPnj, moyenneDegats, npcAttackFromAction, npcAttacks, resoudreAttaquePnj, resoudreJetPnj, tactiqueDuPnj, type ActionDeFiche, type NpcAttack, type ZoneCombat } from "@/src/core/rules/npcRolls";
-import { defensesAvecReductions, degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
+import { defensesAvecReductions, defensesFromStatBlock, degatsParPartsSelonLesDefenses, degatsSelonLesDefenses } from "@/src/core/rules/turn";
 import { campDeLaLigne, effetsDesZonesPour, lireLesZones, posOf, zonesDesLignes } from "@/src/server/services/zonesLecture";
 import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodiquesDuMoment, enPleinSoleilDansLesZones, pointADistance, resoudreCoup, zonesAllumees, zonesDuPorteurADistance } from "@/src/core/rules/zones";
 import type { DamageDefenses } from "@/src/core/rules/sheet";
@@ -181,7 +181,7 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
 import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
-import { abriRecuDesAuras, ficheAvecSesPropresAuras } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, defensesDesAurasDuPjPour, ficheAvecSesPropresAuras, vitesseDesAurasDuPjPour } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage, vitesseDeVol } from "@/src/core/rules/npcPlanMoves";
 import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
@@ -827,9 +827,22 @@ async function jouerTourDesPnjSansSelles(
     const pied = fiche ? speedInMetres(fiche.speed) : speedInMetres("");
     return { sousLEau: Object.keys(scene.sousLEau ?? {}).length > 0 || (nage !== null && pied <= 3.01 && nage > pied), nage };
   };
+  // V4-197 (Aura d'entrain) : un compagnon qui débute ce tour des PNJ dans l'aura du personnage va plus loin.
+  // La fiche du personnage n'est lue que s'il a un compagnon posé ; rien sinon.
+  const vitesseDAura = new Map<string, number>();
+  const compagnonsPoses = lignes.filter((l) => l.is_ally && l.id !== pj.id && l.entity_id !== null && l.pos_x !== null && l.pos_y !== null);
+  if (compagnonsPoses.length > 0 && pj.entity_id && pj.pos_x !== null && pj.pos_y !== null) {
+    ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    if (ficheDuPj && ficheDuPj.sheet.features.some((f) => (f.auras ?? []).length > 0)) {
+      for (const c of compagnonsPoses) {
+        const pieds = vitesseDesAurasDuPjPour(ficheDuPj, pj, c);
+        if (pieds > 0) vitesseDAura.set(c.entity_id!, feetToPlanMetres(pieds));
+      }
+    }
+  }
   /** V4-184 : sa Vitesse du tour, en mètres : sous l'eau, sa nage si elle passe sa Vitesse au sol. */
   const vitesseDuMilieu = (l: { entity_id: string | null }): number => {
-    const pied = (l.entity_id ? vitesses.get(l.entity_id) : undefined) ?? speedInMetres("");
+    const pied = ((l.entity_id ? vitesses.get(l.entity_id) : undefined) ?? speedInMetres("")) + (l.entity_id ? (vitesseDAura.get(l.entity_id) ?? 0) : 0);
     const m = milieuDe(l);
     return m.sousLEau && m.nage !== null && m.nage > pied ? m.nage : pied;
   };
@@ -2320,6 +2333,19 @@ async function jouerTourDesPnjSansSelles(
     // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé une fois pour ce tour du PNJ.
     return (defensesDuPjLues = defensesAvecReductions(defensesSousLEau(fiche.sheet.damageDefenses ?? undefined, plonge), fiche.sheet.damageReduction, serverRng) ?? null);
   };
+  /** V4-197 : les défenses d'un compagnon, de sa fiche allégée et des auras du personnage ; lues une fois par tour. */
+  const defensesDesCompagnons = new Map<string, DamageDefenses | undefined>();
+  const defensesDuCompagnon = async (l: CombatParticipantRow): Promise<DamageDefenses | undefined> => {
+    if (defensesDesCompagnons.has(l.id)) return defensesDesCompagnons.get(l.id);
+    const d = l.entity_id ? statblocks.get(l.entity_id)?.defenses : undefined;
+    const base = d ? defensesFromStatBlock(d) : undefined;
+    if (pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    const deLAura = ficheDuPj ? defensesDesAurasDuPjPour(ficheDuPj, pj, l) : [];
+    const avecAura = deLAura.length > 0 ? defensesAvecLesZones(base, deLAura) : base;
+    const lues: DamageDefenses | undefined = avecAura ? { resist: [...avecAura.resist], vulnerable: [...avecAura.vulnerable], immune: [...avecAura.immune] } : undefined;
+    defensesDesCompagnons.set(l.id, lues);
+    return lues;
+  };
   /** V4-114 : le PNJ qui agit, auteur des coups portés (les fins « du camp de la source », Suggestion). */
   let auteurDuCoup: CombatParticipantRow | null = null;
   /** V4-189 : le coup en cours est une attaque au corps à corps (un PNJ qui veut arrêter sans tuer peut assommer). */
@@ -2349,6 +2375,22 @@ async function jouerTourDesPnjSansSelles(
         const dit = (r: string) => (r === "resist" ? "résiste" : r === "immune" ? "est immunisé·e" : r === "reduced" ? "réduit d'un dé les dégâts" : "est vulnérable");
         const quoi = parParts ? parParts.reasons.map((r) => `${dit(r.reason)}${r.reason === "reduced" ? "" : " aux dégâts"} ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}`).join(", ") : dit(raisons[0]!);
         faits.push(`${pj.label} ${quoi} : ${degats} dégâts au lieu de ${brut}.`);
+      }
+    }
+    // V4-197 : un compagnon (allié du personnage) suit aussi ses Résistances, Immunités et Vulnérabilités, et celles
+    // que lui donnent les auras du personnage (Aura de garde).
+    const allie = id !== pj.id && brut > 0 && (types.length > 0 || (parts?.length ?? 0) > 0) ? lignes.find((l) => l.id === id && l.is_ally) : undefined;
+    if (allie) {
+      const defenses = await defensesDuCompagnon(allie);
+      if (defenses) {
+        const parParts = parts && parts.length > 0 ? degatsParPartsSelonLesDefenses(brut, parts, defenses) : null;
+        const unSeul = parParts ? null : degatsSelonLesDefenses(brut, types, defenses);
+        const raisons = parParts ? parParts.reasons.map((r) => r.reason) : unSeul?.reason ? [unSeul.reason] : [];
+        if (raisons.length > 0) {
+          degats = parParts ? parParts.amount : unSeul!.amount;
+          const dit = (r: string) => (r === "resist" ? "résiste" : r === "immune" ? "est immunisé·e" : r === "reduced" ? "réduit d'un dé les dégâts" : "est vulnérable");
+          faits.push(`${allie.label} ${dit(raisons[0]!)} : ${degats} dégâts au lieu de ${brut}.`);
+        }
       }
     }
     const avant = pv.get(id) ?? 0;

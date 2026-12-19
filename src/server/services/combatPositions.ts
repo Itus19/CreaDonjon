@@ -328,10 +328,12 @@ export async function moveParticipant(
       // V4-182 : la vitesse de l'allure (de vol, d'escalade, de nage) remplace celle au sol.
       // V4-197 (Aura d'entrain) : la Vitesse que donnent les auras des autres PJ, lue là où il était en partant.
       const ligneAvant = zones && ligneBougee ? { ...ligneBougee, pos_x: before.x, pos_y: before.y } : null;
-      const enPlus = zones && ligneAvant ? await vitesseDesAurasPour(supabase, { campaignId: params.campaignId, lignes: zones.lignes, pcEntityIds: zones.pcIds, cible: ligneAvant, locale: params.locale }) : 0;
-      const speed = vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value + enPlus)), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
-      const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
-      if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
+      // Là où il arrive aussi (« pénètre dans l'aura ») : le bonus gagné se garde jusqu'à la fin de son tour suivant.
+      const auras = zones && ligneAvant ? await vitesseDesAurasPour(supabase, { campaignId: params.campaignId, lignes: zones.lignes, pcEntityIds: zones.pcIds, cible: ligneAvant, locale: params.locale, arrivee: params.position }) : { depart: 0, arrivee: 0 };
+      const etatsDuPas = Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : [];
+      const vitessePour = (enPlus: number) => vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value + enPlus)), etatsDuPas);
+      const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: vitessePour(auras.depart), callerIsGm, aura: { ...auras, vitessePour } });
+      if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : spent.speedMetres, over: spent.over };
     }
   } else if (objetCompte !== undefined) {
     movement = objetCompte;

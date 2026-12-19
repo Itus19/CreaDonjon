@@ -972,7 +972,7 @@ async function applyResolvedTurn(
   // V4-92 : par vent fort, qui vole doit se poser à la fin de son tour ; resté en l'air, il tombe.
   const plaqueParLeVent = enVolAvant !== null && dangersDuTour !== null && ventFortAuVol(dangersDuTour) && enVolAvant.metres > 0;
   const hauteurDeChute = enVolAvant
-    ? (chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol() }) ?? (plaqueParLeVent ? enVolAvant.metres : null))
+    ? (chuteDuVol({ enVol: enVolAvant, etats: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).conditions.map(cleDEtat), vitesseVol: vitesseVol(), stationnaire: ctx.sheet.hover === true }) ?? (plaqueParLeVent ? enVolAvant.metres : null))
     : null;
   const faitsDeChuteEnVol: string[] = plaqueParLeVent ? [`Le vent fort plaque ${ctx.entityName}, resté·e en l'air.`] : [];
   if (hauteurDeChute !== null) {
