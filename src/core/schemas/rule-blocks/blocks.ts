@@ -374,11 +374,35 @@ export { zPrerequisitesBlockData, zFeatBlockData, type PrerequisitesBlockData, t
 // vrais `Modifier[]` via `resolveDeclaredModifiers` (src/core/rules/sheet.ts),
 // qui attache source/etiquette/couche selon la provenance de la feature —
 // jamais stockes ici (`zModifier` ne porte que cible/effet/valeur).
+/**
+ * V4-197 — une arme que la règle donne sans objet du sac (Lames psychiques) :
+ * ses dés, son type, ses propriétés, sa portée de lancer en mètres, sa botte
+ * (`mastery_free` : jouée sans la maîtriser). `extra` : l'attaque en plus par
+ * une action Bonus, après une attaque avec elle ce tour (la seconde lame,
+ * 1d4 ; le modificateur de caractéristique s'ajoute, à la différence d'une
+ * arme Légère).
+ */
+export const zArmeDAptitude = z.object({
+  id: z.string().regex(/^[a-z][a-z0-9-]*$/, "identifiant en kebab-case"),
+  label: zLocalized,
+  damage_dice: z.string().regex(/^\d*d\d+$/, "des dés simples : 1d6"),
+  damage_type: z.string().min(1).max(30),
+  properties: z.array(z.string().min(1).max(30)).max(10),
+  category: z.enum(["simple", "martial"]).optional(),
+  thrown_m: z.object({ normal: z.number().positive(), long: z.number().positive() }).optional(),
+  mastery: z.string().min(1).max(20).optional(),
+  mastery_free: z.literal(true).optional(),
+  extra: z.object({ label: zLocalized, damage_dice: z.string().regex(/^\d*d\d+$/, "des dés simples : 1d4") }).optional(),
+});
+export type ArmeDAptitude = z.infer<typeof zArmeDAptitude>;
+
 export const zModifiersBlockData = z.object({
   modifiers: z.array(zModifier),
   /** V3.1-168 (ADR 0077) : les auras qu'étend la règle (Aura de protection), et ses retouches d'autres règles (Aura étendue). */
   auras: z.array(zAura).optional(),
   patches: z.array(zPatch).optional(),
+  /** V4-197 : les armes que donne la règle (Lames psychiques). */
+  weapons: z.array(zArmeDAptitude).max(4).optional(),
 });
 export type ModifiersBlockData = z.infer<typeof zModifiersBlockData>;
 

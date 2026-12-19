@@ -109,6 +109,12 @@ export function lisLesMarques(mods: readonly { if?: ModifierCondition }[]): bool
   return mods.some((m) => m.if !== undefined && lit(m.if));
 }
 
+/** V4-197 : une liste de modificateurs demande-t-elle cette situation ? Le serveur ne l'établit que dans ce cas (l'ordre du combat). */
+export function litLaSituation(mods: readonly { if?: ModifierCondition }[], cle: Situation): boolean {
+  const lit = (c: ModifierCondition): boolean => (c.op === "situation" && c.key === cle) || ((c.op === "and" || c.op === "or" || c.op === "not") && c.args.some(lit));
+  return mods.some((m) => m.if !== undefined && lit(m.if));
+}
+
 /** V4-95 : une liste de modificateurs demande-t-elle le type de la cible ? Le serveur ne lit son bloc de stats que dans ce cas. */
 export function lisLeTypeDeLaCible(mods: readonly { if?: ModifierCondition }[]): boolean {
   const lit = (c: ModifierCondition): boolean => c.op === "target_creature_type" || ((c.op === "and" || c.op === "or" || c.op === "not") && c.args.some(lit));

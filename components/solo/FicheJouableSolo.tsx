@@ -9,6 +9,7 @@ import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePas
 import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
 import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
+import { armesDAptitude } from "@/src/core/rules/armesDAptitude";
 import type { ArmeFiche } from "@/lib/ui/ficheDes";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import { useWorldCalendarContext } from "@/components/shared/WorldCalendarProvider";
@@ -191,7 +192,13 @@ export default function FicheJouableSolo({
    * ciblé de la fiche de la table (cible, abri lu sur le plan, dé de la table), comme `PlayableCharacterSheet`.
    * Absent (le solo) : les gestes restent ceux du tour solo.
    */
-  jetsALaTable?: { estMj: boolean; /** V4-166 : après un jet contre la mort, l'écran de bataille relit son journal. */ apres?: () => void };
+  jetsALaTable?: {
+    estMj: boolean;
+    /** V4-166 : après un jet contre la mort, l'écran de bataille relit son journal. */
+    apres?: () => void;
+    /** V4-197 : la seconde lame d'une arme d'aptitude, ouverte d'après le budget du tour que l'écran de combat a déjà lu. */
+    secondeLameOuverte?: boolean;
+  };
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -773,6 +780,14 @@ export default function FicheJouableSolo({
               onDamage={(item, versatile, arme) => (jetsALaTable ? jetsDeTable.degatsArme(arme, versatile) : damage(item, versatile))}
               onExtraAttack={(item, arme) => (jetsALaTable ? jetsDeTable.attaquerArme(arme, advantage, { enPlus: true }) : attack(item, true))}
               {...(jetsALaTable ? { onUnarmed: (arme: ArmeFiche, quoi: "attaque" | "degats") => (quoi === "attaque" ? jetsDeTable.attaquerArme(arme, advantage) : jetsDeTable.degatsArme(arme, false)) } : {})}
+              {...(jetsALaTable
+                ? {
+                    // V4-197 (esquisse A) : la Lame psychique à la table, comme sur la fiche ; la seconde lame grisée tant que la première n'a pas frappé ce tour.
+                    armesDAptitude: armesDAptitude(sheet.features),
+                    onArmeDAptitude: (arme: ArmeFiche, quoi: "attaque" | "degats", enPlus: boolean) => (quoi === "attaque" ? jetsDeTable.attaquerArme(arme, advantage, { enPlus }) : jetsDeTable.degatsArme(arme, false)),
+                    secondeLameFermee: jetsALaTable.secondeLameOuverte !== true,
+                  }
+                : {})}
               spellcasting={spellcasting}
               preparedSpells={preparedSpells}
               spellSlots={sheet.spellcasting?.slots ?? {}}

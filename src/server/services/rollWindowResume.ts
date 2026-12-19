@@ -136,13 +136,13 @@ async function resumeIfAuthor(supabase: TypedClient, closed: RollWindowRow | nul
 /** Répondre « utiliser » ou « passer » ; ferme la fenêtre si c'était la dernière réponse, et la reprend si l'appelant en est l'auteur. */
 export async function answerRollWindow(
   supabase: TypedClient,
-  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[] },
+  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[]; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondTarget?: string },
 ): Promise<RollWindowAnswerResult> {
   // V4-125 (esquisse A) : les Frappes malicieuses cochées, revérifiées et écrites AVANT la réponse (la reprise les relit).
   if (params.use && params.strikes && params.strikes.length > 0) {
     const row = await getRollWindow(supabase, params.windowId);
     if (!row) return { ok: false, reason: "not_found" };
-    if (!(await poserFrappesChoisies(supabase, { row, index: params.index, frappes: params.strikes, campaignId: row.campaign_id }))) return { ok: false, reason: "invalid_strikes" };
+    if (!(await poserFrappesChoisies(supabase, { row, index: params.index, frappes: params.strikes, campaignId: row.campaign_id, ...(params.secondTarget ? { secondeCible: params.secondTarget } : {}) }))) return { ok: false, reason: "invalid_strikes" };
   }
   // V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ ; il la joue ici, avec SES droits
   // (coût, réaction du round, ressources), l'auteur ne lisant pas sa fiche. Refusée (réaction déjà prise) : « passer ».
@@ -217,7 +217,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   // Les réactions utilisées, dans l'ordre de la fenêtre (auteur, cible, autres).
   const used = [];
   /** V4-125 : les Frappes malicieuses à jouer après les dégâts. */
-  const frappes: { actorId: string; choisies: FrappeMalicieuse[] }[] = [];
+  const frappes: { actorId: string; choisies: FrappeMalicieuse[]; secondeCible?: string }[] = [];
   // Sens tactique : les usages d'avant la réaction, pour les rendre si le jet rate encore.
   const avantRemboursable = new Map<string, Record<string, number>>();
   // V4-146 : une seule réaction par action Bonus et par personnage dans une fenêtre (Châtiment divin gratuit OU par emplacement).
@@ -279,10 +279,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     // V4-125 : les Frappes malicieuses cochées avec l'Attaque sournoise : leurs dés sortent avant le jet, leurs effets après.
     const choisies = c.cunning
       ? await lireFrappesChoisies(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, vue: c.cunning, callerIsGm: authorIsGm })
-      : [];
-    if (choisies.length > 0) {
-      const cout = coutDesFrappes(choisies);
-      frappes.push({ actorId: c.actorId, choisies });
+      : { frappes: [] };
+    if (choisies.frappes.length > 0) {
+      const cout = coutDesFrappes(choisies.frappes);
+      frappes.push({ actorId: c.actorId, choisies: choisies.frappes, ...(choisies.secondeCible ? { secondeCible: choisies.secondeCible } : {}) });
       used.push({ ...c, operations: c.operations.map((o) => (o.op === "add_damage" ? { ...o, formula: sournoiseSansLesDes(o.formula, cout) } : o)) });
     } else {
       used.push(c);
@@ -466,6 +466,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         actorEntityId: f.actorId,
         targetKey: state.roll.target,
         frappes: f.choisies,
+        ...(f.secondeCible ? { secondeCible: f.secondeCible } : {}),
         campaignId: params.campaignId,
         callerId: params.callerId,
         callerIsGm: resume.callerIsGm,

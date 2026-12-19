@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
-import { outcomeOf, partsDesDegats, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
+import { exigencesDuJet, outcomeOf, partsDesDegats, type PendingRoll, type PendingRollKind, type ReactionCandidate } from "@/src/core/rules/rollWindow";
 import { coutDesFrappes, FICHES_DE_FRAPPE, sournoiseSansLesDes, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { weaponDiceForRoll } from "@/src/core/rules/action";
 import { rollBonus, usesProficiency, type SkillResult } from "@/src/core/rules/sheet";
@@ -15,6 +15,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { armeDuPersonnage, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { interveneOnRoll, nomsDesReactions, selfReactorPool } from "@/src/server/services/rollWindows";
 import { reactionSelonLeType, targetProfileFor } from "@/src/server/services/targetedRoll";
+import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { listCombatParticipants } from "@/src/server/repos/combats";
 
 type TypedClient = SupabaseClient<Database>;
@@ -224,6 +225,18 @@ export async function soloRollWindow(
     const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
     if (cible && selonLaBlessure && cible.hp_current !== null && cible.hp_max !== null) roll = { ...roll, targetWounded: cible.hp_current < cible.hp_max };
     if (cible && reactionSelonLeType(pool.candidates)) roll = { ...roll, targetCreatureType: (await targetProfileFor(supabase, { target: cible, isPc: false, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).creatureType };
+  }
+  // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
+  const exigences = kind === "damage" ? exigencesDuJet(pool.candidates) : null;
+  if (exigences && combat && exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+  if (exigences && combat && exigences.sauvegardesDeLaCible.length > 0 && roll.target?.startsWith("participant:")) {
+    const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
+    if (cible) {
+      const targetSaves: NonNullable<PendingRoll["targetSaves"]> = {};
+      for (const carac of exigences.sauvegardesDeLaCible)
+        targetSaves[carac] = (await targetSaveBonus(supabase, { target: cible, isPc: false, ability: carac, campaignId: params.campaignId, worldId: params.ctx.worldId, locale: params.locale })).bonus;
+      roll = { ...roll, targetSaves };
+    }
   }
 
   const result = await interveneOnRoll(supabase, {

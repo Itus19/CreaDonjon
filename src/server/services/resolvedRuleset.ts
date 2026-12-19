@@ -1197,6 +1197,8 @@ export async function assembleResolvedRuleset(
       const extras = zModifiersBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("modifiers"));
       const auras = extras.success ? (extras.data.auras ?? []) : [];
       const patches = extras.success ? (extras.data.patches ?? []) : [];
+      // V4-197 : les armes que donne la règle (Lames psychiques).
+      const armes = extras.success ? (extras.data.weapons ?? []) : [];
       // V4-56 : les prérequis lus sur le bloc `prerequisites` résolu (v2), plus sur `source_raw`.
       const prerequis = zPrerequisitesBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("prerequisites"));
       // V4-57 (ADR 0155) : les sorts accordés d'office (domaine, serment, cercle ; sort fixe d'un don).
@@ -1210,6 +1212,7 @@ export async function assembleResolvedRuleset(
         ...(echecs.length > 0 ? { forcedSaveFailures: echecs } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(patches.length > 0 ? { patches } : {}),
+        ...(armes.length > 0 ? { weapons: armes } : {}),
       };
       // V3.1-199 : la progression du SRD liste les aptitudes de la sous-classe d'exemple (Mots cinglants
       // du Collège du Savoir) : elles ne reviennent qu'à qui a choisi cette sous-classe.

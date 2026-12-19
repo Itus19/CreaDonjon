@@ -98,6 +98,11 @@ export interface ActiveDurableEffect {
    * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
    */
   faisceau?: { bright: number; dim: number; vers?: number };
+  /**
+   * V4-197 (Voleur de sorts) : un sort volé. Sur celui qui l'a volé (`vers: "voleur"`), il est préparé tant que
+   * l'effet dure ; sur celui qui l'a perdu (`vers: "vole"`), il ne peut plus le lancer.
+   */
+  sortVole?: SortVole;
   /** V4-114 (C18) : la conduite que suit le porteur à son tour (Injonction, Confusion). */
   conduct?: ConductBrick;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
@@ -638,7 +643,19 @@ export const zStoredEffectPayload = z.object({
     })
     .optional(),
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
+  /** V4-197 : absent des lignes antérieures. */
+  sortVole: z.object({ cle: z.string().min(1), vers: z.enum(["voleur", "vole"]) }).optional(),
 });
+
+export interface SortVole {
+  cle: string;
+  vers: "voleur" | "vole";
+}
+
+/** V4-197 — les sorts qu'un porteur a volés (préparés) ou perdus (interdits), d'après ses effets. */
+export function sortsVoles(effets: readonly Pick<ActiveDurableEffect, "sortVole">[], vers: SortVole["vers"]): string[] {
+  return [...new Set(effets.flatMap((e) => (e.sortVole?.vers === vers ? [e.sortVole.cle] : [])))];
+}
 
 export interface StoredEffectRow {
   id: string;
@@ -688,6 +705,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.malusDuRetour !== undefined ? { malusDuRetour: e.malusDuRetour } : {}),
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
       ...(e.malediction ? { malediction: e.malediction } : {}),
+      ...(e.sortVole ? { sortVole: e.sortVole } : {}),
     },
   };
 }
@@ -723,4 +741,22 @@ export function objetsQuiQuittentLaMain(
   apres: readonly { id: string; equipped?: boolean }[]
 ): string[] {
   return avant.filter((a) => a.equipped === true && apres.find((b) => b.id === a.id)?.equipped !== true).map((a) => `item:${a.id}`);
+}
+
+/**
+ * V4-197 (Voile psychique) — ce que font les auteurs d'une liste d'effets appliqués : infliger des dégâts à une
+ * autre créature (`damage_dealt`, sujet : l'auteur du coup) et imposer une sauvegarde à une autre créature
+ * (`forced_save`, sujet : celui qui agit). Pur ; l'appelant les passe à l'expiration des effets.
+ */
+export function evenementsDesAuteurs(
+  coups: readonly { who: string; by?: string | undefined }[],
+  sauvegardes: readonly { who: string }[],
+  auteur: string | undefined,
+): { kind: "game_event"; event: "damage_dealt" | "forced_save"; subject: string }[] {
+  const soi = (who: string) => auteur !== undefined && (who === auteur || who === `entity:${auteur}`);
+  const blesseurs = [...new Set(coups.flatMap(({ who, by }) => (by && by !== who ? [by] : [])))];
+  return [
+    ...blesseurs.map((subject) => ({ kind: "game_event" as const, event: "damage_dealt" as const, subject })),
+    ...(auteur !== undefined && sauvegardes.some((x) => !soi(x.who)) ? [{ kind: "game_event" as const, event: "forced_save" as const, subject: auteur }] : []),
+  ];
 }

@@ -1,5 +1,6 @@
 import type { ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { zStoredEffectPayload } from "./durableEffects";
+import { perceptionConditions } from "./perception";
 
 /**
  * V3.1-207 — une sauvegarde qui échoue d'office : « une créature Charmée par
@@ -67,4 +68,14 @@ export function conditionsWithSource(
  */
 export function isCharmedBy(conditions: readonly string[], effects: readonly { payload: unknown }[], cibleIds: readonly string[]): boolean {
   return conditionsWithSource(conditions, effects).some((c) => c.key === "charmed" && c.sourceId !== null && cibleIds.includes(c.sourceId));
+}
+
+/**
+ * V4-197 — les états de la lanceuse tels que les lisent les règles : Cachée
+ * (Se cacher, règles 2024) donne l'état Invisible, comme à l'attaque. Lus au
+ * lancer, avant que lancer le sort ne fasse tomber l'Invisibilité : c'est ce
+ * qui tient l'Embuscade magique « pendant ce tour ».
+ */
+export function etatsDeLaLanceuse(conditions: readonly string[]): string[] {
+  return [...new Set(perceptionConditions(conditions).map((c) => (c === "hidden" ? "invisible" : c)))];
 }

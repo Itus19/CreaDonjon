@@ -4,7 +4,8 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
-import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, testEnSituation, type FaitsDuJet, type ModificateurEnSituation } from "@/src/core/rules/situation";
+import { cibleNAPasJoue as cibleNAPasJoueDansLOrdre } from "@/src/server/services/combatOrder";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -54,6 +55,7 @@ import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, s
 import { rollDice } from "@/src/core/dice/roll";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
+import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -321,6 +323,7 @@ async function etatsPourLAttaque(
     situations: [
       ...(allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
       ...(marquesLues?.situations ?? []),
+      ...((await cibleNAPasJoue(supabase, { mods: params.ctx.sheet.situationalModifiers, lignes, attaquant: lignePj, cible: ligneCible })) ? (["target_not_acted"] as const) : []),
     ],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
@@ -332,6 +335,16 @@ async function etatsPourLAttaque(
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
+}
+
+/** V4-197 (Assassinat) : la cible n'a pas encore joué au premier round ; le combat n'est lu que si la fiche le demande. */
+async function cibleNAPasJoue(
+  supabase: TypedClient,
+  p: { mods: readonly ModificateurEnSituation[]; lignes: readonly CombatParticipantRow[]; attaquant: CombatParticipantRow | undefined; cible: CombatParticipantRow }
+): Promise<boolean> {
+  if (!litLaSituation(p.mods, "target_not_acted")) return false;
+  const combat = await getCombatById(supabase, p.cible.combat_id);
+  return combat ? cibleNAPasJoueDansLOrdre(combat, p.lignes, p.attaquant, p.cible) : false;
 }
 
 /**
@@ -537,6 +550,12 @@ export async function buildIntentBarData(
   if (legeres.length >= 2) {
     for (const item of legeres) {
       actions.push({ id: item.id, kind: "weapon_attack", label: `${nameByItemId.get(item.id) || "Arme"} — attaque en plus (action Bonus)`, terms: [], lightExtra: true });
+    }
+  }
+  // V4-197 : les armes que donnent les règles (Lames psychiques) ; leur attaque en plus se paie en action Bonus, comme une arme Légère.
+  if (!ctx.formeSauvage) {
+    for (const a of armesDAptitude(ctx.sheet.features)) {
+      actions.push({ id: a.id, kind: "weapon_attack", label: a.bonus ? `${a.label} (action Bonus)` : a.label, terms: [a.label], ...(a.bonus ? { lightExtra: true as const } : {}) });
     }
   }
   // V3.2-70 : la Frappe à mains nues, toujours possible, après les armes (une
@@ -1543,7 +1562,8 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(faits ? { faits } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
-  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
+  // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
+  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(itemId)) : modCarac) + extra.value;
   // ADR 0119 : avec de vrais dés, la personne qui joue applique le plancher elle-même ; le libellé le lui dit.
   const plancher = extra.dieMin !== null && extra.dieMin > 1 ? extra.dieMin : null;
   const libelle = `Dégâts — ${tenue.label}${lightExtra ? " (attaque en plus)" : ""}`;

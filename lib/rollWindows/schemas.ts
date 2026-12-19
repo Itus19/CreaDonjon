@@ -13,6 +13,8 @@ export const rollWindowActionSchema = z.discriminatedUnion("action", [
     use: z.boolean(),
     /** V4-125 (esquisse A) : les Frappes malicieuses cochées avec l'Attaque sournoise ; revérifiées par le serveur. */
     strikes: z.array(z.enum(CUNNING_STRIKES)).max(2).optional(),
+    /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe, une ligne du combat offerte par la fenêtre. */
+    second_target: z.string().uuid().optional(),
   }),
   z.object({ action: z.literal("continue") }),
   z.object({ action: z.literal("resume") }),

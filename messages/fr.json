@@ -463,6 +463,7 @@
           "damage_multiplier": "Multiplier les dégâts",
           "add_damage": "Ajouter des dégâts",
           "attacker_save": "Sauvegarde de l'assaillant, sinon l'attaque rate",
+          "target_save": "Sauvegarde de la cible, sinon dégâts multipliés",
           "redirect": "S'interposer (l'attaque vise celui qui réagit)",
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
@@ -2675,6 +2676,8 @@
     "mainsNues": "Mains nues",
     "mainsNuesDetail": "Arts martiaux",
     "mainsNuesCommun": "1 + Force",
+    "armeDAptitudeBonus": "Action Bonus · après une attaque avec {arme} ce tour",
+    "armeDAptitudeFermee": "Après une attaque avec {arme}, pendant son tour",
     "delugeRestant": "Déluge {n} / {total}",
     "frappeBonus": "Action Bonus",
     "frappeBonusDetail": "Arts martiaux : une frappe à mains nues en action Bonus",
@@ -2973,8 +2976,8 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Réaction possible : {source} lance un sort",
-    "detailJoueuseContresort": "Contresort · ta réaction et un emplacement ; le sort attend ta réponse",
-    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort). Le sort attend ta réponse.",
+    "detailJoueuseContresort": "Contresort ou Voleur de sorts · ta réaction (et un emplacement pour Contresort) ; le sort attend ta réponse",
+    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort ou Voleur de sorts). Le sort attend ta réponse.",
     "contrer": "Contrer",
     "aria": "Réaction contre {source}",
     "questionMj": "{source} vient de toucher {reacteur} au contact : Représailles possible.",
@@ -3320,6 +3323,8 @@
     "jetTestReussi": "{what} : {total}, réussi",
     "jetTestRate": "{what} : {total}, raté",
     "jetTestSansVerdict": "{what} : {total}",
+    "frappeSecondeCible": "Aussi près de la main du mage :",
+    "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
     "frappeCout": "{cout}d6",
@@ -3364,6 +3369,7 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "armeDAptitude": {"enPlus": "{nom} (action Bonus)", "enPlusDetail": "Après une attaque avec la lame ce tour", "portee": "Lancer {normale}/{longue} m", "botte": "Botte : {botte}", "proprietes": {"finesse": "Finesse", "light": "Légère", "thrown": "Lancer", "reach": "Allonge"}, "bottes": {"vex": "Ouverture", "nick": "Coup double", "sap": "Sape", "slow": "Ralentissement", "topple": "Renversement", "push": "Poussée", "graze": "Écorchure", "cleave": "Enchaînement"}},
     "regime": {
       "normes": "Normes",
       "aideNormes": "Ce que la ville condamne (−100) ou valorise (+100) ; l'emprise la fait respecter.",

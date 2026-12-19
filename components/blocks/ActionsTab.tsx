@@ -28,6 +28,7 @@ import type { WeaponData } from "@/src/core/rules/srdMapping";
 import ActivationsPanel, { type ActivationsPanelProps } from "./ActivationsPanel";
 import { rollBonus, type Modifier } from "@/src/core/rules/sheet";
 import { complementDes, plageCritique, sourcesDesTexte } from "@/lib/ui/valeursCalculees";
+import type { ArmeDAptitudeJouable } from "@/src/core/rules/armesDAptitude";
 import { useTranslations } from "next-intl";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 
@@ -261,6 +262,9 @@ export default function ActionsTab({
   onExtraAttack,
   mainsNues = null,
   onUnarmed,
+  armesDAptitude = [],
+  onArmeDAptitude,
+  secondeLameFermee,
   spellcasting,
   preparedSpells,
   spellSlots,
@@ -308,6 +312,11 @@ export default function ActionsTab({
   /** V4-172 (esquisse 1A) : présent, une carte « Mains nues » précède les armes ; `de` : le dé d'Arts martiaux du moine, `null` hors moine (1 + Force). */
   mainsNues?: { de: number | null; renforcee: boolean } | null;
   onUnarmed?: (arme: ArmeFiche, quoi: "attaque" | "degats") => void;
+  /** V4-197 (esquisse A) : les armes que donnent les règles (Lames psychiques), une carte chacune avant les armes du sac ; l'attaque en plus (seconde lame) en bouton de la même carte. */
+  armesDAptitude?: readonly ArmeDAptitudeJouable[];
+  onArmeDAptitude?: (arme: ArmeFiche, quoi: "attaque" | "degats", enPlus: boolean) => void;
+  /** V4-197 : la seconde lame grisée tant qu'aucune attaque avec la première n'a eu lieu ce tour (écran de combat, qui a le budget) ; absente : ouverte, le serveur tranche. */
+  secondeLameFermee?: boolean;
   spellcasting: SpellcastingBlockData | undefined;
   preparedSpells: PreparedSpellView[];
   spellSlots: Record<string, number>;
@@ -334,6 +343,7 @@ export default function ActionsTab({
 }) {
   const tPacte = useTranslations("fiche.activation.pacte");
   const tMoine = useTranslations("initiative");
+  const tAptitude = useTranslations("fiche.armeDAptitude");
   const cantripSpells = preparedSpells.filter((s) => s.level === 0);
   const leveledSpells = preparedSpells.filter((s) => s.level > 0);
   const preparedSpellKeys = preparedSpells.map((s) => (s.ref.kind === "rule" ? s.ref.key : null)).filter((k): k is string => k !== null);
@@ -407,6 +417,32 @@ export default function ActionsTab({
           </div>
         );
       })()}
+
+      {onArmeDAptitude &&
+        armesDAptitude
+          .filter((a) => !a.bonus)
+          .map((a) => {
+            // V4-197 (esquisse A) : une arme sans objet, comme les mains nues ; la seconde lame se paie en action Bonus, après une attaque avec elle (le serveur le vérifie).
+            const arme = armeFiche({ itemId: a.id, nom: a.label, weapon: a.weapon, strMod, dexMod, proficiencyBonus });
+            const enPlus = armesDAptitude.find((b) => b.bonus?.de === a.id);
+            const armeEnPlus = enPlus ? armeFiche({ itemId: enPlus.id, nom: enPlus.label, weapon: enPlus.weapon, strMod, dexMod, proficiencyBonus }) : null;
+            const proprietes = [...a.weapon.properties.map((p) => (tAptitude.has(`proprietes.${p}`) ? tAptitude(`proprietes.${p}`) : p)), ...(a.weapon.masteryKey ? [tAptitude("botte", { botte: tAptitude.has(`bottes.${a.weapon.masteryKey}`) ? tAptitude(`bottes.${a.weapon.masteryKey}`) : a.weapon.masteryKey })] : []), ...(a.weapon.range ? [tAptitude("portee", { normale: Math.round((a.weapon.range.normalFt * 3) / 10), longue: Math.round(((a.weapon.range.longFt ?? a.weapon.range.normalFt) * 3) / 10) })] : [])];
+            return (
+              <div key={a.id} className="flex flex-col gap-1.5 rounded-lg border border-edge bg-panel p-3">
+                <span className="text-sm font-semibold text-ink">{arme.nom}</span>
+                <div className="flex flex-wrap gap-1.5">
+                  <ActionButton label="Attaquer" resolvedFormula={withModifier("1d20", arme.modificateurAttaque)} detailFormula={proprietes.join(" · ")} busy={busy} primary onClick={() => onArmeDAptitude(arme, "attaque", false)} />
+                  <ActionButton label="Dégâts" resolvedFormula={arme.formuleDegats} detailFormula={arme.formuleDegats} busy={busy} onClick={() => onArmeDAptitude(arme, "degats", false)} />
+                </div>
+                {armeEnPlus && enPlus && (
+                  <div className="flex flex-wrap gap-1.5">
+                    <ActionButton label={tAptitude("enPlus", { nom: enPlus.label })} resolvedFormula={withModifier("1d20", armeEnPlus.modificateurAttaque)} detailFormula={tAptitude("enPlusDetail")} busy={busy || secondeLameFermee === true} titre={secondeLameFermee ? tAptitude("enPlusDetail") : undefined} onClick={() => onArmeDAptitude(armeEnPlus, "attaque", true)} />
+                    <ActionButton label="Dégâts" resolvedFormula={armeEnPlus.formuleDegats} detailFormula={armeEnPlus.formuleDegats} busy={busy || secondeLameFermee === true} onClick={() => onArmeDAptitude(armeEnPlus, "degats", true)} />
+                  </div>
+                )}
+              </div>
+            );
+          })}
 
       {equippedWeapons.length === 0 && <p className="text-sm text-ink-muted">Aucune arme équipée.</p>}
       {/* L'attaque en plus de la propriété Légère se fait avec une AUTRE arme Légère : il en faut deux en main. */}
