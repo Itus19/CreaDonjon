@@ -37,3 +37,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Tempête de neige** : le coup de zone porte `breaks_concentration` (`rompConcentration` de l'issue) ; raté, la créature perd sa Concentration. À la table et pour le personnage en solo (`zonesALaTable` : un PJ par `breakConcentration`, une créature par sa ligne, le MJ directement, une joueuse par l'écriture signée des usages) ; un PNJ en solo qui débute son tour dans la tempête aussi. Les flammes nues éteintes restent à la main.
 - **Lueur d'espoir** : en solo, un sort de soin du personnage donne le maximum à toute cible sous l'effet (un compagnon, un PNJ), lu sur ses effets qui durent (`soigneeAuMax`). Le soin d'un PNJ, d'une potion, et la table restent à la main.
+
+## Fait, troisième lot (« Compléter d'abord », 19 décembre)
+
+- **Malédiction, variante nécrotique, sur un sort** : modificateur `damage.spell_target` (lu par `desSurLaCibleDuSort`, cible par cible, jamais par le jet commun du sort) ; en solo, un sort à sauvegarde ou sans jet (Projectile magique) qui blesse la victime du lanceur lui ajoute 1d8 nécrotiques, lancés à part. Maléfice et la Marque du chasseur, qui ne valent que par un jet d'attaque, ne s'y ajoutent pas. À la table, ce dé reste à la main.
+- **Lumière du jour et Ténèbres** : la zone porte `dispels` (`magical_darkness` jusqu'au niveau 3, `magical_light` jusqu'au niveau 2) et fige son niveau d'emplacement (`level`) ; posée sur le plan (solo et table, `apparitionDesZonesDeLObjet`), elle dissipe les zones qu'elle chevauche (`zonesDissipees`). La zone rangée garde aussi `breaks_concentration` (Tempête de neige), qui se perdait au rangement.
+- **Motif hypnotique** : non fait. Secouer une créature hébétée demande un geste « réveiller » ; celui de l'assommé arrive avec V4-189 (PR 411), à reprendre une fois fusionné.

@@ -929,6 +929,16 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
   };
 }
 
+/**
+ * V4-195 (Malédiction) — les dés de dégâts qu'un sort ajoute à UNE cible, d'après les faits de cette cible
+ * (`damage.spell_target`, sous condition) : un sort à sauvegarde lance ses dés une fois pour toutes ses cibles,
+ * ce dé-ci se lance à part pour chacune. Le modificateur `damage` (les attaques) n'en fait pas partie.
+ */
+export function desSurLaCibleDuSort(sheet: Partial<Pick<DerivedSheet, "situationalModifiers">>, faits: FaitsDuJet): BonusDie[] {
+  const pris = (sheet.situationalModifiers ?? []).filter((m) => m.target === "damage.spell_target" && m.if && conditionVaut(m.if, faits));
+  return collectDice(["damage.spell_target"], pris);
+}
+
 /** Combat à deux armes : le modificateur de caractéristique s'ajoute-t-il aux dégâts de l'attaque en plus d'une arme Légère ? */
 export function lightExtraAddsAbility(sheet: Pick<DerivedSheet, "rollModifiers">): boolean {
   return sheet.rollModifiers.some((m) => m.target === "light_extra.ability_damage" && m.op === "set" && (m.value ?? 0) > 0);

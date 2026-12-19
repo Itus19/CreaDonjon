@@ -82,6 +82,10 @@ export interface ZoneFigee {
   spared?: string[];
   hits?: CoupFige[];
   scene?: NonNullable<ZoneBrick["scene"]>;
+  /** V4-195 : ce que la zone dissipe en se posant (Lumière du jour : les Ténèbres de niveau 3 ou moins). */
+  dispels?: NonNullable<ZoneBrick["dispels"]>;
+  /** V4-195 : le niveau d'emplacement du sort qui l'a posée, figé à la pose ; absent : inconnu. */
+  level?: number;
   /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
   modifiers?: ModificateurDeZone[];
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
@@ -136,6 +140,8 @@ export const zZoneFigee = z.object({
         save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
+        /** V4-195 (Tempête de neige). */
+        breaks_concentration: z.boolean().optional(),
         while_inside: z.boolean().optional(),
         escape: z
           .object({
@@ -174,6 +180,9 @@ export const zZoneFigee = z.object({
     )
     .optional(),
   scene: zZoneScene.optional(),
+  /** V4-195 (Lumière du jour, Ténèbres) : ce qu'elle dissipe en se posant, et le niveau de son sort. */
+  dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
+  level: z.number().int().min(0).max(9).optional(),
   modifiers: z
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
@@ -294,6 +303,8 @@ export function figerZone(
         }
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
+    ...(zone.dispels ? { dispels: { ...zone.dispels } } : {}),
+    ...(refs["slot.level"] !== undefined ? { level: refs["slot.level"] } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
     ...(zone.rolls ? { rolls: zone.rolls } : {}),
     ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
@@ -444,6 +455,33 @@ export function zonesPosees(
 const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.size, ...(z.area.width !== undefined ? { width: z.area.width } : {}) });
 
 /** Le point est-il dans la zone ? Une zone qui dure est ronde ou carrée : la direction n'y entre pas. V4-143 : dans un mur, dans son épaisseur. */
+/** V4-195 — le rayon d'une zone ronde ou carrée, pour savoir si deux zones se chevauchent ; `null` : une ligne ou un mur. */
+function rayonDeLaZone(z: ZonePosee): number | null {
+  if (z.zone.wall || z.zone.aimed) return null;
+  const { shape, size } = z.zone.area;
+  if (shape === "sphere" || shape === "cylinder" || shape === "emanation") return size;
+  if (shape === "cube") return (size / 2) * Math.SQRT2;
+  return null;
+}
+
+/**
+ * V4-195 (Lumière du jour, Ténèbres) — les zones que `nouvelle` dissipe en se posant : celles qu'elle chevauche
+ * (deux disques qui se touchent), qui font ce qu'elle dissipe, et dont le sort a été lancé au niveau qu'elle
+ * permet ou moins (un niveau inconnu compte comme 0). Jamais elle-même.
+ */
+export function zonesDissipees(nouvelle: ZonePosee, zones: readonly ZonePosee[]): ZonePosee[] {
+  const d = nouvelle.zone.dispels;
+  const r1 = rayonDeLaZone(nouvelle);
+  if (!d || r1 === null) return [];
+  return zones.filter((z) => {
+    if (z.instanceId === nouvelle.instanceId) return false;
+    const fait = d.what === "magical_darkness" ? z.zone.scene?.darkness === "magical" : z.zone.scene?.light !== undefined;
+    if (!fait || (z.zone.level ?? 0) > d.max_level) return false;
+    const r2 = rayonDeLaZone(z);
+    return r2 !== null && Math.hypot(z.centre.x - nouvelle.centre.x, z.centre.y - nouvelle.centre.y) < r1 + r2;
+  });
+}
+
 export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
   // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.

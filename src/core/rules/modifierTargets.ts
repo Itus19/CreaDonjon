@@ -107,6 +107,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "damage", category: "damage" },
   { target: "damage.weapon", category: "damage", kind: "weapon" },
   { target: "damage.spell", category: "damage", kind: "spell" },
+  // V4-195 (Malédiction) : des dés en plus sur une cible d'un sort qui la blesse, lus cible par cible (`desSurLaCibleDuSort`).
+  { target: "damage.spell_target", category: "damage", kind: "spell" },
   ...ABILITIES.map((a): ModifierTargetOption => ({ target: `damage.weapon.${a}`, category: "damage", kind: "weapon", ability: a })),
   ...SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `damage.spell.${t}`, category: "damage", kind: "spell", damageType: t })),
   ...SPELL_SCHOOLS.map((sc): ModifierTargetOption => ({ target: `damage.spell.school.${sc.toLowerCase()}`, category: "damage", kind: "spell", school: sc })),

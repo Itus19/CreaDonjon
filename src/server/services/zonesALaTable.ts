@@ -32,13 +32,14 @@ import {
   pointADistance,
   pointDEntree,
   resoudreCoup,
+  zonesDissipees,
   type CoupDue,
   type ZonePosee,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
-import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { applySignedEngineChange, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -765,6 +766,16 @@ export async function apparitionDesZonesDeLObjet(
 ): Promise<string[]> {
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
   const phrases: string[] = [];
+  // V4-195 (Lumière du jour, Ténèbres) : la zone posée dissipe celles qu'elle chevauche (le MJ directement, une joueuse par l'écriture signée).
+  for (const effet of scene.effets) {
+    if (!effet.zone?.dispels || ancreDeLaZone({ ...effet, zone: effet.zone }, p.lignes, p.pcEntityIds) !== p.objetId) continue;
+    const posee = scene.zones.find((z) => z.instanceId === effet.instanceId);
+    for (const z of posee ? zonesDissipees(posee, scene.zones) : []) {
+      if (p.callerIsGm) await deleteFeatureEffect(supabase, z.instanceId);
+      else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: z.instanceId }] });
+      phrases.push(`${effet.label} dissipe ${z.label}`);
+    }
+  }
   for (const effet of scene.effets) {
     const zone = effet.zone;
     if (!zone || zone.wall || zone.anchor !== "spell_object" || !(zone.hits ?? []).some((h) => h.when.includes("appear"))) continue;

@@ -77,6 +77,8 @@ import { leMondeRepondEnSolo } from "@/src/server/services/mondeRepondAuxSortsSo
 import { serverRng } from "@/src/server/services/rng";
 import { chooseDamageType, magicAurasFact, matchingDice, nextLeapTarget, type KnownDefenses, type LeapCandidate } from "@/src/core/rules/spellCastChoices";
 import { varianteDansLaPhrase } from "@/src/core/rules/varianteDansLaPhrase";
+import { desSurLaCibleDuSort } from "@/src/core/rules/sheet";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { IntentTargetDetail, SpellOption } from "@/lib/solo/types";
@@ -976,6 +978,12 @@ export async function castSoloSpell(
       const hint = indices.get(cible.id);
       if (hint) facts.push(hint);
       issues.push({ id: cible.id, label: cible.label, passed: jet.passed, damage: amount });
+      // V4-195 (Malédiction) : les dés en plus sur cette cible-ci (1d8 nécrotiques sur la victime du lanceur), lancés à part.
+      if (amount > 0) {
+        const enPlus = await desEnPlusSurLaCible(supabase, ctx, cible);
+        effects.push(...enPlus.effects);
+        facts.push(...enPlus.facts);
+      }
       // Une seule cible : ses dégâts passent par `detail.damage`, comme une arme ; une zone en pose un par cible.
       if (zone && amount > 0) effects.push({ action: "deal_damage", who: cible.id, amount });
       // Les états que la branche ratée impose : posés directement, ou portés par un effet qui dure du sort.
@@ -1131,6 +1139,11 @@ export async function castSoloSpell(
     const amount = cast.damage?.total ?? 0;
     facts.push(`${who} lance ${spell.label}${sur} : ${amount} dégâts, sans jet d'attaque ni sauvegarde.`);
     if (cast.damage) detail.damage = { expression: cast.damage.expression, total: amount, trace: cast.damage.trace };
+    if (amount > 0 && target) {
+      const enPlus = await desEnPlusSurLaCible(supabase, ctx, target);
+      effects.push(...enPlus.effects);
+      facts.push(...enPlus.facts);
+    }
   } else if (spell.genre === "temp_hp") {
     // V3.2-213 : Simulacre de vie — des PV temporaires pour le lanceur, qui ne s'additionnent pas (on garde le plus grand).
     cast = await castSpell(supabase, { ...castBase, critical: false });
@@ -1558,6 +1571,24 @@ async function summaryOf(
       const noeud = liste.find((e) => e.action === "apply_effect" && e.unwilling_save);
       return noeud?.action === "apply_effect" && noeud.unwilling_save ? abilityKey(noeud.unwilling_save.ability) : null;
     } };
+}
+
+/**
+ * V4-195 (Malédiction) — les dés de dégâts qu'un sort du personnage ajoute à une cible qu'il blesse, d'après ce
+ * qu'il lui a posé (`desSurLaCibleDuSort`) : lancés par le serveur, à part du jet commun du sort. Une lecture des
+ * marques de la cible, seulement si la fiche a un tel modificateur.
+ */
+async function desEnPlusSurLaCible(supabase: TypedClient, ctx: CharacterActionContext, cible: { id: string; label: string }): Promise<{ effects: ResolvedEffect[]; facts: string[] }> {
+  const out: { effects: ResolvedEffect[]; facts: string[] } = { effects: [], facts: [] };
+  if (!(ctx.sheet.situationalModifiers ?? []).some((m) => m.target === "damage.spell_target")) return out;
+  const faits = await marquesDeLaCibleSolo(supabase, { ctx, targetId: cible.id });
+  for (const d of faits ? desSurLaCibleDuSort(ctx.sheet, faits) : []) {
+    const jet = lancerUnDeDeBonus(d, serverRng).total;
+    if (jet <= 0) continue;
+    out.effects.push({ action: "deal_damage", who: cible.id, amount: jet, ...(d.damageType ? { damage_type: d.damageType } : {}) });
+    out.facts.push(`${d.label} : ${cible.label} subit ${jet} dégâts${d.damageType ? ` ${DAMAGE_TYPE_FR[d.damageType] ?? d.damageType}s` : ""} de plus.`);
+  }
+  return out;
 }
 
 /**

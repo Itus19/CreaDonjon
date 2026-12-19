@@ -469,6 +469,11 @@ export const zZoneBrick = z
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
     /**
+     * V4-195 (Lumière du jour, Ténèbres) : posée, la zone dissipe celles qu'elle chevauche et qui font des Ténèbres
+     * magiques (`magical_darkness`) ou de la lumière (`magical_light`), lancées au niveau `max_level` ou moins.
+     */
+    dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
+    /**
      * V4-167 (Sanctuaire de dame Nature) : ce que la zone donne à chaque
      * créature qu'elle touche, tant qu'elle s'y trouve (Abri partiel,
      * Résistance), comme une aura. Une cible `{choice:…}` se résout avec les
