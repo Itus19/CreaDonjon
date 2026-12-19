@@ -1,10 +1,11 @@
 import "server-only";
+import { suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import type { SceneState } from "@/src/core/rules/scene";
 import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { getCombatById, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { depenserReaction } from "@/src/server/services/opportunite";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
@@ -64,6 +65,13 @@ async function frapperAuPassage(
   await depenserReaction(supabase, p.pj, p.combat, p.callerId);
   const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
+  // V4-197 (Vengeur implacable) : le PNJ touché s'arrête là (marque Vitesse 0, lue par son déplacement), le PJ peut bouger.
+  const suite = suiteDeLOpportunite({ surLaTouche: coup.surLaTouche, assaillant: p.pj.label, cible: p.pnj.label });
+  if (suite.phrase) faits.push(suite.phrase);
+  if (suite.marque) {
+    const etats = [...new Set([...(Array.isArray(p.pnj.conditions) ? p.pnj.conditions.filter((c): c is string => typeof c === "string") : []), suite.marque])];
+    await updateCombatParticipant(supabase, p.pnj.id, { conditions: etats });
+  }
   if (coup.degats > 0) {
     const { changes } = await applyResolvedEffects(supabase, {
       campaignId: p.campaignId,

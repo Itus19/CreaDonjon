@@ -7,7 +7,7 @@ import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { applyRollOperations, outcomeOf, partsDesDegats, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
+import { applyRollOperations, attaquesEnRetour, outcomeOf, partsDesDegats, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { reprendreOpportunites } from "@/src/server/services/opportunite";
@@ -20,6 +20,7 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { applySignedEngineChange, readCombatParticipantsSigned, resumeRollWindowState } from "@/src/server/services/engineSigning";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { resolveTargetedRoll, type TargetedRollResult } from "@/src/server/services/targetedRoll";
+import { jouerLesAttaquesEnRetour } from "@/src/server/services/attaquesEnRetour";
 import { answerSaveRequest, type AnswerSaveRequestResult } from "@/src/server/services/saveRequests";
 import { rollAbilityCheck, rollSavingThrow, rollSkillCheck, type CheckRollResult } from "@/src/server/services/checkRolls";
 import { playResumedSoloTurn, type EncashedTurn } from "@/src/server/services/turnLoop";
@@ -302,6 +303,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   const { roll } = applyRollOperations(state.roll, used.map((c) => ({ actorId: c.actorId, operations: c.operations, numbers: c.numbers })), serverRng);
   const preset = { natural: roll.natural, total: roll.total };
+  // V4-197 (Défense glorieuse, Esprit de la vengeance) : les attaques en retour de la même réaction, après le jet.
+  suites.push(...(await jouerLesAttaquesEnRetour(supabase, { campaignId: params.campaignId, combatId: state.combatId, callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, retours: attaquesEnRetour(roll, used) })));
 
   // V4-172 (Déviation d'assaut) : les dégâts ramenés à 0, un point de Credo renvoie l'impact sur l'assaillant (JS de Dextérité, même type).
   const devie = roll.kind === "damage" && roll.total <= 0 && roll.roller.startsWith("participant:") ? used.find((c) => c.ruleKey === DEVIATION || c.ruleKey === PARADE_ENERGETIQUE) : undefined;
@@ -367,7 +370,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         ...(roll.kind === "check" || roll.kind === "save" ? { reussi: outcomeOf(roll) === "success" } : {}),
       },
     });
-    return { origin: "solo_npc_turn", result: { faits } };
+    // V4-197 : les attaques en retour (Défense glorieuse) se disent avant la reprise du tour.
+    return { origin: "solo_npc_turn", result: { faits: [...suites, ...faits] } };
   }
   if (state.origin === "solo_opportunity") {
     const r = zResumeOpportunite.parse(state.resume);

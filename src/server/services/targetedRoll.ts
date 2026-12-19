@@ -47,7 +47,7 @@ import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, prof
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
-import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, aurasDeDefensePour, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
@@ -1095,7 +1095,13 @@ export async function targetDamageDefenses(
       params.zones && params.lireLignes
         ? await effetsDesZonesPour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, callerIsGm: params.zones.callerIsGm })
         : [];
-    const ctx = deZones.length > 0 ? ((await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale, { receivedAuras: deZones })) ?? brut) : brut;
+    // V4-197 (Aura de garde) : les Résistances que donnent les auras des autres PJ posés près de lui.
+    const deDefense =
+      params.zones && params.lireLignes
+        ? await aurasDeDefensePour(supabase, { campaignId: params.campaignId, lignes: await params.lireLignes(), pcEntityIds: params.zones.pcEntityIds, cible: params.target, locale: params.locale })
+        : [];
+    const recues = [...deZones, ...deDefense];
+    const ctx = recues.length > 0 ? ((await resolveCharacterActionContext(supabase, params.target.entity_id, params.campaignId, params.locale, { receivedAuras: recues })) ?? brut) : brut;
     // V4-133 (Forme ombreuse) : une défense en situation se lit avec la lumière à sa place sur le plan ; le combat n'est lu que si la fiche en porte une.
     if (ctx.sheet.situationalModifiers.some((m) => /^(resist|vulnerable|immune)\./.test(m.target))) {
       const combat = await getCombatById(supabase, params.target.combat_id);

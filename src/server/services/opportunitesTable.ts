@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { DeSaisi } from "@/src/core/dice/deLaTable";
 import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -226,6 +227,14 @@ export async function repondreOpportuniteALaTable(
       const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: attaquant.entity_id, label: attaquant.label, cible: { label: partant.label, ac: partant.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
       faits = [coup.phrase];
       degats = coup.degats;
+      // V4-197 (Vengeur implacable) : la cible touchée s'arrête là (marque Vitesse 0), le paladin peut bouger.
+      const suite = suiteDeLOpportunite({ surLaTouche: coup.surLaTouche, assaillant: attaquant.label, cible: partant.label });
+      if (suite.phrase) faits.push(suite.phrase);
+      if (suite.marque) {
+        const etats = [...new Set([...(Array.isArray(partant.conditions) ? partant.conditions.filter((c): c is string => typeof c === "string") : []), suite.marque])];
+        if (callerIsGm) await updateCombatParticipant(supabase, partant.id, { conditions: etats });
+        else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "participant", id: partant.id, conditions: etats }] });
+      }
     } else {
       return { ok: false, reason: "plus_en_attente" };
     }
