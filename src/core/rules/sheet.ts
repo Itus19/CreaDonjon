@@ -506,6 +506,12 @@ export interface DerivedSheet {
   evasion: boolean;
   /** V4-197 (Omniprésence, cible `cunning_strike.trip_second_target`) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature. */
   tripSecondTarget?: true;
+  /**
+   * V4-197 (Vengeur implacable, cibles `opportunity_hit.speed_zero` et `opportunity_hit.move_half`) : une attaque
+   * d'Opportunité qui touche met la Vitesse de la cible à 0 jusqu'à la fin du tour, puis le porteur se déplace de la
+   * moitié de sa Vitesse sans provoquer d'attaque d'Opportunité.
+   */
+  opportunityHit?: { speedZero: boolean; moveHalf: boolean };
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
@@ -1289,6 +1295,8 @@ export function characterSheet(
   const drapeau = (cible: string) => allModifiers.some((m) => m.target === cible && (m.value ?? 0) > 0);
   const evasion = drapeau("evasion");
   const tripSecondTarget = drapeau("cunning_strike.trip_second_target");
+  const opportuniteVitesseZero = drapeau("opportunity_hit.speed_zero");
+  const opportuniteDemiDeplacement = drapeau("opportunity_hit.move_half");
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
   const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
@@ -1309,7 +1317,9 @@ export function characterSheet(
   const sautCarac = sautDex ? abilities.dex : abilities.str;
   // V4-172 (Porté par le vent avec un point de Credo) : la distance de saut doublée pour ce tour (cible `jump.double`).
   const sautFois = drapeau("jump.double") ? 2 : 1;
-  const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score * sautFois, high: Math.max(0, 3 + sautCarac.mod) * sautFois };
+  // V4-197 (Athlète d'exception) : des pieds de plus aux deux sauts (cible `jump.bonus`, additionnée), après le doublement.
+  const sautEnPlus = allModifiers.filter((m) => m.target === "jump.bonus" && m.op === "add" && m.value !== undefined).reduce((t, m) => t + m.value!, 0);
+  const jump = { ability: sautDex ? ("dex" as const) : ("str" as const), long: sautCarac.score * sautFois + sautEnPlus, high: Math.max(0, 3 + sautCarac.mod) * sautFois + sautEnPlus };
   // V4-172 : le plus grand dé d'Arts martiaux posé (le moine multiclassé n'en a qu'un).
   const desArtsMartiaux = allModifiers.filter((m) => m.target === "martial_arts.die" && m.value !== undefined && m.value > 0 && (m.op === "set" || m.op === "max")).map((m) => m.value!);
   const martialArtsDie = desArtsMartiaux.length > 0 ? Math.max(...desArtsMartiaux) : undefined;
@@ -1397,7 +1407,8 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
-    evasion, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}),
+    ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),

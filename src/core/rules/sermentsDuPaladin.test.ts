@@ -1,0 +1,146 @@
+import { describe, expect, it } from "vitest";
+import { applyPatches } from "./patches";
+import { figerZone } from "./zones";
+import { runEffectList } from "./effectList";
+import { suiteDeLOpportunite } from "./vengeurImplacable";
+import type { ResolvedFeature } from "./sheet";
+import { applyRollOperations, attaquesEnRetour, EMPTY_TURN_USAGE, eligibleReactions, outcomeOf, type PendingRoll } from "./rollWindow";
+import type { Activation } from "../schemas/rule-blocks/playable";
+
+/** V4-197 — les briques des serments du Manuel, sur des données inventées (jamais le texte personnel). */
+const feature = (key: string, extra: Partial<ResolvedFeature> = {}): ResolvedFeature => ({ key, label: key, source: "test", modifiers: [], ...extra });
+
+describe("V4-197 — une aura qui suit le rayon d'une autre", () => {
+  const protection = feature("aura-test", { auras: [{ radius: 3, affects: "allies", self: false, modifiers: [] }] });
+  const suiveuse = feature("aura-suiveuse", { auras: [{ radius: 3, radius_of: "aura-test", affects: "allies", self: false, modifiers: [] }] });
+  const zone = feature("zone-suiveuse", {
+    activation: {
+      activations: [],
+      durable_effects: [
+        {
+          id: "ange",
+          label: { fr: "Ange" },
+          conditions: [],
+          modifiers: [],
+          duration: { unit: "minute", amount: 10 },
+          concentration: false,
+          ends_on: [],
+          token: null,
+          zone: { area: { shape: "emanation", size: 3, origin: "self" }, size_of: "aura-test", anchor: "bearer", affects: "enemies", aura: true },
+        },
+      ],
+    },
+  });
+  const etendue = feature("etendue", { patches: [{ rule: "aura-test", field: "aura.radius", value: 9 }] });
+
+  it("sans retouche : le rayon écrit", () => {
+    const [, s] = applyPatches([protection, suiveuse]);
+    expect(s!.auras![0]!.radius).toBe(3);
+  });
+
+  it("l'aura suivie retouchée à 9 m : l'aura et la zone suiveuses aussi", () => {
+    const out = applyPatches([protection, suiveuse, zone, etendue]);
+    expect(out[1]!.auras![0]!.radius).toBe(9);
+    expect(out[2]!.activation!.durable_effects[0]!.zone!.area.size).toBe(9);
+  });
+
+  it("la règle suivie absente : le rayon écrit reste", () => {
+    const [s] = applyPatches([suiveuse, etendue]);
+    expect(s!.auras![0]!.radius).toBe(3);
+  });
+});
+
+describe("V4-197 — une réaction au jet d'une créature qui porte son effet", () => {
+  const activation: Activation = {
+    id: "riposte-test",
+    label: { fr: "Riposte d'essai" },
+    cost: { action: "reaction", resources: [] },
+    targets: { kind: "self" },
+    effects: [],
+    variants: null,
+    trigger: { on: "roll", roll: "attack", subject: "enemy", when: "rolled", roller_bears_effect: "voeu-test" },
+  };
+  const jet: PendingRoll = { kind: "attack", roller: "orc", target: "brann", natural: 12, total: 17, critRange: 20, ac: 16, dc: null, acBonus: 0, damage: null };
+  const offres = (marks: { effect: string; source: string }[]) =>
+    eligibleReactions({
+      roll: jet,
+      candidates: [{ actorId: "aldric", ruleKey: "serment-test", activation, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 }],
+      ctx: { actors: { aldric: { conditions: [], features: [], numbers: {} }, orc: { conditions: [], features: [], numbers: {}, marks } } },
+      teams: { aldric: "pj", brann: "pj", orc: "mj" },
+      stamp: null,
+      rng: { nextInt: () => 0 },
+    }).choices.length;
+
+  it("l'assaillant porte l'effet posé par celui qui réagit : offerte", () => expect(offres([{ effect: "voeu-test", source: "aldric" }])).toBe(1));
+  it("posé par un autre, ou absent : non", () => {
+    expect(offres([{ effect: "voeu-test", source: "brann" }])).toBe(0);
+    expect(offres([])).toBe(0);
+  });
+});
+
+describe("V4-197 — l'attaque en retour de la même réaction", () => {
+  const attaque: PendingRoll = { kind: "attack", roller: "participant:orc", target: "brann", natural: 12, total: 17, critRange: 20, ac: 16, dc: null, acBonus: 0, damage: null };
+  const defense = { actorId: "aldric", operations: [{ op: "ac_bonus" as const, value: { op: "num" as const, value: 3 } }, { op: "weapon_attack" as const, against: "roller" as const, if_missed: true as const }] };
+
+  it("« si elle rate » : la CA relevée fait rater, l'attaque en retour part contre l'assaillant", () => {
+    const { roll } = applyRollOperations(attaque, [{ ...defense, numbers: {} }], { nextInt: () => 0 });
+    expect(outcomeOf(roll)).toBe("miss");
+    expect(attaquesEnRetour(roll, [defense])).toEqual([{ actorId: "aldric", cible: "participant:orc", melee: false }]);
+  });
+
+  it("l'attaque touche malgré tout : pas d'attaque en retour", () => {
+    const { roll } = applyRollOperations({ ...attaque, total: 25 }, [{ ...defense, numbers: {} }], { nextInt: () => 0 });
+    expect(attaquesEnRetour(roll, [defense])).toEqual([]);
+  });
+
+  it("sans condition, au contact : toujours (Esprit de la vengeance)", () => {
+    const esprit = { actorId: "aldric", operations: [{ op: "weapon_attack" as const, against: "roller" as const, reach: "melee" as const }] };
+    expect(attaquesEnRetour({ ...attaque, total: 25 }, [esprit])).toEqual([{ actorId: "aldric", cible: "participant:orc", melee: true }]);
+  });
+});
+
+describe("V4-197 — l'état d'un coup de zone qui tombe aux dégâts et ouvre l'Avantage", () => {
+  it("figé avec la zone : la tenue garde « jusqu'à des dégâts » et les attaques avec l'Avantage", () => {
+    const zone = figerZone(
+      {
+        area: { shape: "emanation", size: 3, origin: "self" },
+        anchor: "bearer",
+        affects: "enemies",
+        aura: true,
+        hits: [{ when: ["turn_start"], save: { ability: "wis", dc: { op: "ref", name: "spell_save_dc" } }, conditions: ["frightened"], hold: { rounds: 10, ends_on_damage: true, attacks_against: [{ roll: "advantage", range: "any" }] } }],
+      },
+      { spell_save_dc: 17 },
+    );
+    expect(zone.hits![0]!.save!.dc).toBe(17);
+    expect(zone.hits![0]!.hold).toEqual({ rounds: 10, ends_on_damage: true, attacks_against: [{ roll: "advantage", range: "any" }] });
+  });
+});
+
+describe("V4-197 — l'attaque d'Opportunité qui arrête la cible", () => {
+  it("les deux drapeaux : la marque Vitesse 0 et la moitié de la Vitesse en mètres", () => {
+    expect(suiteDeLOpportunite({ surLaTouche: { speedZero: true, moveHalf: true, vitesseMetres: 9 }, assaillant: "Aldric", cible: "l'orc" })).toEqual({
+      marque: "immobilise",
+      phrase: "Vengeur implacable : la Vitesse de l'orc tombe à 0 jusqu'à la fin du tour ; Aldric peut se déplacer de 4,5 m sans provoquer d'attaque d'Opportunité.",
+    });
+  });
+  it("sans la règle : rien", () => expect(suiteDeLOpportunite({ surLaTouche: undefined, assaillant: "Aldric", cible: "l'orc" })).toEqual({ marque: null, phrase: null }));
+});
+
+describe("V4-197 — des PV temporaires partagés entre les cibles", () => {
+  const acteurs = { actors: { aldric: { conditions: [], features: [], numbers: { "class.level": 5 } }, brann: { conditions: [], features: [], numbers: {} }, lyra: { conditions: [], features: [], numbers: {} } } };
+  it("2d8 + niveau lancés une fois, à parts égales, le reste aux premières cibles", () => {
+    const r = runEffectList({
+      effects: [{ action: "temp_hp", who: "target", amount: { op: "add", args: [{ op: "dice", count: { op: "num", value: 2 }, faces: 8 }, { op: "ref", name: "class.level" }] }, split: true }],
+      durableEffects: [],
+      actorId: "aldric",
+      targetIds: ["aldric", "brann", "lyra"],
+      ctx: acteurs,
+      originId: "exaltation",
+      currentTurn: null,
+      round: 1,
+      rng: { nextInt: () => 2 },
+    });
+    // Deux d8 à 3 (nextInt 2 → 3) + 5 = 11 : 4, 4, 3.
+    expect(r.effects.filter((e) => e.action === "temp_hp").map((e) => (e.action === "temp_hp" ? [e.who, e.amount] : null))).toEqual([["aldric", 4], ["brann", 4], ["lyra", 3]]);
+  });
+});

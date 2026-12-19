@@ -1,4 +1,5 @@
 import "server-only";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -29,7 +30,7 @@ export async function jetAuPassageDuPj(
     /** V4-162 (V4-159) : le dé de la table, saisi par la joueuse ou par le MJ pour elle ; le d20 à l'attaque, le reste aux dégâts. */
     tableDice?: readonly DeSaisi[];
   }
-): Promise<{ phrase: string; degats: number; sansArme?: true }> {
+): Promise<{ phrase: string; degats: number; sansArme?: true; surLaTouche?: { speedZero: boolean; moveHalf: boolean; vitesseMetres: number } }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
   const items = ctx.inventoryData?.items ?? [];
@@ -84,6 +85,8 @@ export async function jetAuPassageDuPj(
       `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
+    // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
+    ...(touche && ctx.sheet.opportunityHit ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) } } : {}),
   };
 }
 

@@ -157,8 +157,17 @@ export function runEffectList(p: {
     liste.forEach((e, i) => {
       if (e.action === "heal" && e.pool) reserves.set(i, Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))));
     });
-    for (const cible of p.targetIds) {
-      const puisee = reserves.size === 0 ? liste : liste.map((e, i): EffectNode => (reserves.has(i) && e.action === "heal" ? { ...e, amount: { op: "num", value: reserves.get(i)! } } : e));
+    // V4-197 (Châtiment d'exaltation) : des PV temporaires lancés une fois, partagés à parts égales (le reste aux premières cibles).
+    const partages = new Map<number, number[]>();
+    liste.forEach((e, i) => {
+      if (e.action !== "temp_hp" || !e.split || p.targetIds.length === 0) return;
+      const total = Math.max(0, Math.floor(nombre(e.amount, refs, p.rng)));
+      const n = p.targetIds.length;
+      partages.set(i, p.targetIds.map((_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0)));
+    });
+    for (const [k, cible] of p.targetIds.entries()) {
+      const parts = partages.size === 0 ? liste : liste.map((e, i): EffectNode => (partages.has(i) && e.action === "temp_hp" ? { ...e, amount: { op: "num", value: partages.get(i)![k]! } } : e));
+      const puisee = reserves.size === 0 ? parts : parts.map((e, i): EffectNode => (reserves.has(i) && e.action === "heal" ? { ...e, amount: { op: "num", value: reserves.get(i)! } } : e));
       const lies = bindActors(sansDegatsEpargnes(puisee, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {

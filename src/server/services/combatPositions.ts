@@ -20,6 +20,7 @@ import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
 import { piegesAuPas } from "@/src/server/services/piegesAuPas";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
+import { vitesseDesAurasPour } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
@@ -325,7 +326,10 @@ export async function moveParticipant(
       aptitudes = ctx.sheet.features.map((f) => f.key);
       // V4-119 : Ralenti par une botte, 3 m de moins jusqu'au début du prochain tour de son auteur.
       // V4-182 : la vitesse de l'allure (de vol, d'escalade, de nage) remplace celle au sol.
-      const speed = vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value)), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
+      // V4-197 (Aura d'entrain) : la Vitesse que donnent les auras des autres PJ, lue là où il était en partant.
+      const ligneAvant = zones && ligneBougee ? { ...ligneBougee, pos_x: before.x, pos_y: before.y } : null;
+      const enPlus = zones && ligneAvant ? await vitesseDesAurasPour(supabase, { campaignId: params.campaignId, lignes: zones.lignes, pcEntityIds: zones.pcIds, cible: ligneAvant, locale: params.locale }) : 0;
+      const speed = vitesseRalentie(vitesseDeLAllure(allure, feetToPlanMetres(ctx.sheet.speed.value + enPlus)), Array.isArray(etats) ? etats.filter((c): c is string => typeof c === "string") : []);
       const spent = await spendMovementFor(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres, speedMetres: speed, callerIsGm });
       if (spent) movement = { moved: spent.moved, speed: spent.interdit ? 0 : speed, over: spent.over };
     }

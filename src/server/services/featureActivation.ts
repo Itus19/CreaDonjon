@@ -8,7 +8,7 @@ import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
@@ -304,6 +304,12 @@ export async function activateFeature(
       ?.activation?.activations.flatMap((a) => a.cast_options ?? [])
       .find((o) => o.id === ref.optionId);
     if (!option) return { ok: false, reason: "unknown_cast_option" };
+    // V4-197 (Champion des anciens) : l'option ne vaut que pour un sort d'une action, et tant que l'activation qui l'offre
+    // est permise (« tant que l'effet dure » : `requires`, lu avec les effets du lanceur).
+    const hote = ctx.sheet.features.find((f) => f.key === ref.ruleKey)?.activation?.activations.find((a) => (a.cast_options ?? []).some((o) => o.id === ref.optionId));
+    if (option.only_action_spells && found.cost.action !== "action" && found.cost.action !== "magic") return { ok: false, reason: "unknown_cast_option" };
+    const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
+    if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
   }
@@ -488,7 +494,8 @@ export async function activateFeature(
   const deDeVie = activation.cost.resources.some((r) => r.key === CLE_DE_DE_VIE) ? deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice }) : null;
   if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
-    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
+    // V4-197 : ses effets qui durent, déjà lus (`requires bears_effect` : une activation offerte tant qu'un effet dure).
+    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
   };
   const abilities = savedAbilities(effectNodes);
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
@@ -919,6 +926,22 @@ export async function activateFeature(
         const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
         if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
       }
+    }
+  }
+  // V4-197 (Vœu d'hostilité : « jusqu'à ce que vous réutilisiez cette aptitude ») : un effet unique par source tombe
+  // de tout autre porteur du combat quand il est reposé. Une lecture des effets du combat, seulement pour un tel effet.
+  const uniques = new Set(block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id));
+  const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
+  if (aRetirer.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    const nouveaux = new Set(aRetirer.map((e) => `${e.effectId}|${e.bearer}`));
+    for (const row of duCombat) {
+      const payload = row.payload as { effectId?: unknown; source?: unknown } | null;
+      if (row.source_key !== params.ruleKey || typeof payload?.effectId !== "string" || !uniques.has(payload.effectId) || payload.source !== params.entityId) continue;
+      const porteurDeLaLigneEffet = row.entity_id ?? (row.combat_participant_id ? `participant:${row.combat_participant_id}` : "");
+      if (nouveaux.has(`${payload.effectId}|${porteurDeLaLigneEffet}`)) continue;
+      if (params.callerIsGm || row.entity_id === params.entityId) await deleteFeatureEffect(supabase, row.id);
+      else signes.push({ kind: "effect_remove", id: row.id });
     }
   }
   for (const effet of plan.plan.applied) {

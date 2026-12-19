@@ -15,6 +15,7 @@ import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
+import { evaluate } from "@/src/core/formula";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { RAGE, RAGE_EFFECT, RAGE_IMPLACABLE, ddRageImplacable, pvRageImplacable } from "@/src/core/rules/barbare";
 import { pageDesNoms, PRESENT_DES_SAUVEURS, RESSOURCE_DU_PRESENT } from "@/src/core/rules/pacteDeLaChaine";
@@ -47,10 +48,13 @@ async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; c
       const cout = a.cost.resources[0];
       const etat = cout ? await getEntityRuntimeState(supabase, p.entityId, p.campaignId) : null;
       const max = cout ? (ctx.sheet.resources.find((r) => r.key === cout.key)?.max ?? 0) : 0;
+      // V4-197 (Sentinelle impérissable) : 1 PV, plus ce que la formule fait regagner (nombres du porteur, de cette règle).
+      const soin = op.heal ? Math.max(0, Math.floor(evaluate(op.heal, actorNumbersFor(ctx, f.key), serverRng, "roll").value)) : 0;
       return {
         label: a.label[p.locale] ?? a.label.fr ?? a.id,
         nom: ctx.entityName,
         op,
+        ...(soin > 0 ? { pv: 1 + soin } : {}),
         ...(cout ? { ressource: { key: cout.key, disponible: (etat?.resources[cout.key] ?? 0) < max } } : {}),
         ...(op.save ? { sauvegarde: { bonus: ctx.sheet.savingThrows[op.save.ability].mod, d20s: d20s() } } : {}),
       };
