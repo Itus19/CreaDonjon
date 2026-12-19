@@ -37,7 +37,7 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { aptitudesAtteintes, armesDesAptitudes, sousClassesDuPersonnage } from "@/lib/ui/armesDAptitudeALaTable";
+import { aptitudesAtteintes, armesDesAptitudes, secondeLameOuverte, sousClassesDuPersonnage } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
@@ -523,12 +523,15 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           const action = { kind: "weapon" as const, itemId: a.id };
           const de = a.bonus ? armesDesRegles.find((x) => x.id === a.bonus!.de) : undefined;
           const detail = de ? t("armeDAptitudeBonus", { arme: de.label }) : `${a.weapon.damageDice}`;
+          // La seconde lame reste grisée tant que la lame n'a pas attaqué ce tour (le serveur le revérifie).
+          const fermee = de !== undefined && !secondeLameOuverte({ budget: turnUsageOf(contexte.acteur.turn_usage).budget, sonTour: contexte.sonTour, tour: contexte.tour });
+          const titre = fermee && de ? t("armeDAptitudeFermee", { arme: de.label }) : indice;
           return (
             <Rangee key={a.id} nom={a.label} detail={detail}>
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, rodeur })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours || fermee} title={titre} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, rodeur })} className={BOUTON_JET}>
                 {t("touche")} ▸
               </button>
-              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
+              <button type="button" disabled={!contexte.enCours || fermee} title={titre} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
                 {t("degats")} ▸
               </button>
             </Rangee>

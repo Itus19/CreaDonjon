@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aptitudesAtteintes, armesDesAptitudes, sousClassesDuPersonnage } from "./armesDAptitudeALaTable";
+import { aptitudesAtteintes, armesDesAptitudes, secondeLameOuverte, secondeLameOuverteAuVolet, sousClassesDuPersonnage } from "./armesDAptitudeALaTable";
 
 /** Une sous-classe inventée : sa lame au niveau 3, une autre aptitude au niveau 9. */
 const blocs = {
@@ -28,5 +28,23 @@ describe("V4-197 — les armes d'aptitude à l'écran du MJ", () => {
       ["aptitude:lame", "Lame d'essai", "1d6", null],
       ["aptitude:lame:bonus", "Seconde lame", "1d4", "aptitude:lame"],
     ]);
+  });
+
+  it("la seconde lame : ouverte pendant son tour après une attaque à la lame ; grisée sinon, ou une fois jouée", () => {
+    const budget = { at: "2:1", action: 0, bonus: 1, attacks: 0, extraNotMagic: 0, lightAttack: true };
+    expect(secondeLameOuverte({ budget, sonTour: true, tour: "2:1" })).toBe(true);
+    expect(secondeLameOuverte({ budget: { ...budget, lightAttack: false }, sonTour: true, tour: "2:1" })).toBe(false);
+    // Un budget d'un tour passé se lit neuf.
+    expect(secondeLameOuverte({ budget, sonTour: true, tour: "3:1" })).toBe(false);
+    expect(secondeLameOuverte({ budget, sonTour: false, tour: "2:1" })).toBe(false);
+    expect(secondeLameOuverte({ budget: undefined, sonTour: true, tour: undefined })).toBe(false);
+  });
+
+  it("au volet de combat d'un PJ : son rang et le tour du combat datent le budget", () => {
+    const budget = { at: "2:1", action: 0, bonus: 1, attacks: 0, extraNotMagic: 0, lightAttack: true };
+    expect(secondeLameOuverteAuVolet({ budget, combat: { round: 2, turnIndex: 1 }, rang: 2 })).toBe(true);
+    expect(secondeLameOuverteAuVolet({ budget, combat: { round: 2, turnIndex: 0 }, rang: 2 })).toBe(false);
+    expect(secondeLameOuverteAuVolet({ budget: null, combat: { round: 2, turnIndex: 1 }, rang: 2 })).toBe(false);
+    expect(secondeLameOuverteAuVolet(null)).toBe(false);
   });
 });

@@ -263,6 +263,7 @@ export default function ActionsTab({
   onUnarmed,
   armesDAptitude = [],
   onArmeDAptitude,
+  secondeLameFermee,
   spellcasting,
   preparedSpells,
   spellSlots,
@@ -310,6 +311,8 @@ export default function ActionsTab({
   /** V4-197 (esquisse A) : les armes que donnent les règles (Lames psychiques), une carte chacune avant les armes du sac ; l'attaque en plus (seconde lame) en bouton de la même carte. */
   armesDAptitude?: readonly ArmeDAptitudeJouable[];
   onArmeDAptitude?: (arme: ArmeFiche, quoi: "attaque" | "degats", enPlus: boolean) => void;
+  /** V4-197 : la seconde lame grisée tant qu'aucune attaque avec la première n'a eu lieu ce tour (écran de combat, qui a le budget) ; absente : ouverte, le serveur tranche. */
+  secondeLameFermee?: boolean;
   spellcasting: SpellcastingBlockData | undefined;
   preparedSpells: PreparedSpellView[];
   spellSlots: Record<string, number>;
@@ -429,8 +432,8 @@ export default function ActionsTab({
                 </div>
                 {armeEnPlus && enPlus && (
                   <div className="flex flex-wrap gap-1.5">
-                    <ActionButton label={tAptitude("enPlus", { nom: enPlus.label })} resolvedFormula={withModifier("1d20", armeEnPlus.modificateurAttaque)} detailFormula={tAptitude("enPlusDetail")} busy={busy} onClick={() => onArmeDAptitude(armeEnPlus, "attaque", true)} />
-                    <ActionButton label="Dégâts" resolvedFormula={armeEnPlus.formuleDegats} detailFormula={armeEnPlus.formuleDegats} busy={busy} onClick={() => onArmeDAptitude(armeEnPlus, "degats", true)} />
+                    <ActionButton label={tAptitude("enPlus", { nom: enPlus.label })} resolvedFormula={withModifier("1d20", armeEnPlus.modificateurAttaque)} detailFormula={tAptitude("enPlusDetail")} busy={busy || secondeLameFermee === true} titre={secondeLameFermee ? tAptitude("enPlusDetail") : undefined} onClick={() => onArmeDAptitude(armeEnPlus, "attaque", true)} />
+                    <ActionButton label="Dégâts" resolvedFormula={armeEnPlus.formuleDegats} detailFormula={armeEnPlus.formuleDegats} busy={busy || secondeLameFermee === true} onClick={() => onArmeDAptitude(armeEnPlus, "degats", true)} />
                   </div>
                 )}
               </div>
