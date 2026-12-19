@@ -28,11 +28,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : vérifier que les tests ne citent que des fiches du SRD ; recenser dans le corpus les autres règles qui emploieraient chaque brique H (si une en trouve trois, la signaler pour qu'elle passe commune).
 
 **Critères d'acceptation**
-- [ ] Les 13 briques H existent comme données Zod, chacune avec ses tests dans `src/core`, et les 9 règles du SRD du §7 sont jouées par le moteur.
+- [x] Les 13 briques H existent comme données Zod, chacune avec ses tests dans `src/core`, et les 9 règles du SRD du §7 sont jouées par le moteur.
 - [x] Une fiche maison de test reprend au moins H4 et H9 avec d'autres valeurs (une autre réserve, un autre malus) et le moteur la joue.
 - [x] Aucun type d'effet de plus que H3 et H11 : total au plus 27 (`specs/editeur-de-fiche.md` §2.4). (V4-118 n'en ajoute aucun.)
 - [x] Aucun nom ni texte de règle personnelle dans un fichier suivi par Git.
-- [ ] `docs/briques-de-regles.md` §7 : chaque brique livrée est marquée « existe » ; `docs/couverture-srd.md` régénéré ne baisse pas.
+- [x] `docs/briques-de-regles.md` §7 : chaque brique livrée est marquée « existe » ; `docs/couverture-srd.md` régénéré ne baisse pas.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61 (types communs). H9 après V4-105 (états) ; H12 après V4-112 (mettre fin à un effet) ; H13 après V4-114 (table tirée). Les autres peuvent se faire dès V4-61, une à une, en parallèle des tickets V4-104 à V4-117.
@@ -47,4 +47,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **H9** : `levels` sur l'effet qui dure d'une fiche d'état (maximum, malus aux d20, pieds de Vitesse, niveau fatal, perte au repos long). L'Épuisement du SRD s'écrit ainsi et quitte `ETATS_EN_ATTENTE` ; la fiche du personnage et le repos long lisent l'échelle de son ruleset (une variante la change).
 - **Après la fusion** : réimporter le SRD 2024 (`modifiers` et `playable` : Vigilant, Décharge déchirante, Sort mineur appuyé, Forme de géant), puis régénérer `docs/couverture-srd.md`. Tant que l'import n'est pas refait, l'échange de Vigilant, Décharge déchirante et Sort mineur appuyé ne jouent plus en ligne (leur clé n'est plus lue), et la Forme de géant n'y est pas encore.
 
-**Reste (lot suivant).** H6 (objet fabriqué à variantes), H10 (ignorer l'abri), H12 (ne pas pouvoir lâcher un objet), H13 sans remise. H11 existe depuis la PR 408 (V4-197, `steal_spell`). Limites : la mort au niveau fatal de l'Épuisement n'est pas appliquée par le jeu (écart de couverture) ; une échelle ne dépasse pas 6 niveaux (le stockage `exhaustion` est borné à 6) ; H4 ne répartit pas encore des dégâts.
+**Second lot (19 décembre 2026, même PR, « Compléter d'abord »).**
+- **H10** : drapeaux `cover.ignore` (toute attaque), `cover.ignore.ranged_weapon`, `cover.ignore.spell_attack` ; la fiche porte `ignoredCover`, `abriApresLesRegles` (abri.ts) retire l'abri partiel ou important, jamais l'abri total. Lu par l'attaque d'arme en solo (`turnIntent`), le sort d'attaque en solo (`soloSpells`, une sauvegarde garde son abri) et le jet ciblé de la table (`targetedRoll`, `caAvecAbri`).
+- **H12** : restriction `keep_item` d'un effet qui dure : l'objet qu'il nomme (la ligne de sa malédiction, ou sa source `item:<id>`) ne quitte ni le sac ni la main (`refusDeSeSeparer`, `lignesQuiSeSeparent`). Refusée par `writeInventory` (erreur `kept_item`, 409), au geste d'équipement, et l'écriture du bloc la remet. La Hache du berserker la reçoit de `garde_l_objet` ; Délivrance des malédictions (C20) lève l'effet. Coût : une lecture des effets de la fiche, seulement quand une ligne sort du sac ou s'ôte.
+- **H13** : `roll_table` avec `without_replacement` (et `returns` sur une entrée qui revient) : le dé ne désigne qu'une entrée qui reste (`tirerSansRemise`, tableTiree.ts) ; ce qui est tiré se garde dans les usages du personnage (`table:<nom>`, un bit par entrée, hors des recharges de repos). Une table compte jusqu'à 30 entrées.
+- **H6** : `max_active` d'un effet qui dure : le porteur garde au plus N exemplaires de la règle, toutes variantes ; un de plus fait tomber le plus ancien (`aRetirerSousLePlafond`, featureActivation). L'appareil mécanique du gnome des roches est en données (playable-2024.json, 10 variantes, une par effet de prestidigitation, 8 heures, trois à la fois). Le trait et la sous-espèce partagent l'index : l'import ne pose plus de bloc jouable sur une espèce ou une sous-espèce.
+
+**Limites qui restent.** L'appareil n'a ni CA ni PV en jeu et son effet reste au récit ; une table sans remise jouée hors d'une activation (un piège, un PNJ) ne garde pas ses tirages ; H12 ne lit pas les malédictions des monstres sans fiche (`tenu:`) au sac, ils n'en ont pas. Autres limites : la mort au niveau fatal de l'Épuisement n'est pas appliquée par le jeu (écart de couverture) ; une échelle ne dépasse pas 6 niveaux (le stockage `exhaustion` est borné à 6) ; H4 ne répartit pas encore des dégâts.

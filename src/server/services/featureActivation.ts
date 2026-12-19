@@ -13,7 +13,7 @@ import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
-import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { aRetirerSousLePlafond, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -762,11 +762,13 @@ export async function activateFeature(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
-  if (plan.plan.spend.length > 0 || regain || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+  const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
+  if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
+      // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
+      patch: { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
@@ -898,10 +900,17 @@ export async function activateFeature(
       participantIds: porteursDirects.flatMap(({ porteur }) => ("participantId" in porteur ? [porteur.participantId] : [])),
     });
     for (const { effet, porteur } of porteursDirects) {
+      const memePorteur = (row: (typeof existants)[number]) => ("entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId);
+      // V4-118 (H6) : des exemplaires qui coexistent (`max_active`) ; le plus ancien tombe quand le plafond est atteint.
+      if (effet.maxActive !== undefined) {
+        const plafonnes = existants.filter((row) => memePorteur(row) && row.source_key === params.ruleKey && (row.payload as { maxActive?: unknown } | null)?.maxActive !== undefined);
+        const nouveaux = porteursDirects.filter((x) => x.effet.maxActive !== undefined && x.porteur === porteur).length;
+        for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) await deleteFeatureEffect(supabase, id);
+        continue;
+      }
       for (const row of existants) {
-        const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
         const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
+        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
       }
     }
   }

@@ -9,6 +9,10 @@ import { appliquerLEpuisement, malusDEpuisement, niveauApresReposLong, niveauFat
 import { definitionsDesFiches, SRD_CONDITION_EFFECTS } from "./etats";
 import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
+import { abriApresLesRegles } from "./abri";
+import { lignesQuiSeSeparent, refusDeSeSeparer, tenirUnObjetMaudit } from "./maledictions";
+import { tirerSansRemise } from "./tableTiree";
+import { aRetirerSousLePlafond, effectFromRow, effectToRow, type ActiveDurableEffect } from "./durableEffects";
 
 /**
  * V4-118 — les briques étroites du groupe H (`docs/briques-de-regles.md` §7) :
@@ -177,5 +181,147 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(malusDEpuisement(3)).toBe(-6);
     expect(SRD_CONDITION_EFFECTS.exhaustion!.levels!.fatal).toBe(6);
     expect(() => zDurableEffect.parse({ ...fiche, levels: { max: 3, d20_penalty: 1, speed_ft: 5, fatal: 5, long_rest_loss: 1 } })).toThrow();
+  });
+});
+
+describe("H10 — ignorer l'abri d'une cible (`cover.ignore`)", () => {
+  const drapeau = (target: string) => ({ target, op: "set" as const, value: 1, layer: 7 as const, source: "feat:regle-maison", label: "Règle maison" });
+
+  it("le drapeau va sur la fiche ; sans lui, rien", () => {
+    expect(ficheAvec([]).ignoredCover).toBeUndefined();
+    expect(ficheAvec([drapeau("cover.ignore.ranged_weapon")]).ignoredCover).toEqual(["ranged_weapon"]);
+    expect(ficheAvec([drapeau("cover.ignore"), drapeau("cover.ignore.spell_attack")]).ignoredCover).toEqual(["all", "spell_attack"]);
+  });
+
+  it("l'abri partiel et important tombent pour l'attaque visée ; l'abri total reste ; les autres attaques le gardent", () => {
+    expect(abriApresLesRegles(5, ["ranged_weapon"], "ranged_weapon")).toBe(0);
+    expect(abriApresLesRegles(2, ["ranged_weapon"], "melee_weapon")).toBe(2);
+    expect(abriApresLesRegles(2, ["spell_attack"], "spell_attack")).toBe(0);
+    expect(abriApresLesRegles(null, ["all"], "spell_attack")).toBeNull();
+    expect(abriApresLesRegles(5, undefined, "ranged_weapon")).toBe(5);
+    expect(abriApresLesRegles(5, ["all"], "melee_weapon")).toBe(0);
+  });
+
+  it("le drapeau ne se confond pas avec l'abri reçu d'une règle (`cover`)", () => {
+    expect(ficheAvec([drapeau("cover.ignore")]).cover).toBe(0);
+  });
+});
+
+describe("H12 — un objet dont on ne peut se séparer (restriction `keep_item`)", () => {
+  const effet = (p: Partial<ActiveDurableEffect>): ActiveDurableEffect => ({
+    instanceId: "e1", effectId: "x", activationId: "x", label: "Lame jalouse", bearer: "pj", source: "pj", conditions: [], modifiers: [],
+    concentration: false, endsOn: [], remainingRounds: null, untilTurnEnd: null, untilRest: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null, ...p,
+  });
+
+  it("l'objet nommé par l'effet (sa malédiction, ou sa source `item:`) est retenu ; un autre ne l'est pas", () => {
+    const parMalediction = effet({ restrictions: ["keep_item"], malediction: { objet: "lame" } });
+    const parSource = effet({ restrictions: ["keep_item"], source: "item:anneau" });
+    expect(refusDeSeSeparer("lame", [parMalediction])).toBe(parMalediction);
+    expect(refusDeSeSeparer("anneau", [parSource])).toBe(parSource);
+    expect(refusDeSeSeparer("dague", [parMalediction, parSource])).toBeNull();
+    expect(refusDeSeSeparer("lame", [effet({ malediction: { objet: "lame" } })])).toBeNull();
+  });
+
+  it("une ligne qui sort du sac ou qu'on ôte se sépare ; une ligne qui reste portée, non", () => {
+    const avant = [{ id: "lame", equipped: true }, { id: "corde" }, { id: "bouclier", equipped: true }];
+    expect(lignesQuiSeSeparent(avant, [{ id: "bouclier", equipped: false }, { id: "lame", equipped: true }])).toEqual(["corde", "bouclier"]);
+  });
+
+  it("la Hache du berserker reçoit la restriction de `garde_l_objet` ; Délivrance des malédictions la lève (étiquette `curse`)", () => {
+    const r = tenirUnObjetMaudit("berserker-axe", { porteur: "ligne", source: "mj", tirage: 0 });
+    expect(r?.effet.restrictions).toEqual(["keep_item"]);
+    expect(r?.effet.tags).toEqual(["curse"]);
+  });
+});
+
+describe("H13 — un jeu de cartes, tiré sans remise", () => {
+  const entrees = [
+    { from: 1, to: 1, label: "Soleil", effects: [] },
+    { from: 2, to: 2, label: "Lune", effects: [] },
+    { from: 3, to: 3, label: "Fou", effects: [], returns: true as const },
+  ];
+
+  it("une carte tirée ne revient pas ; une carte `returns` revient ; un jeu vide ne tire plus rien", () => {
+    const premier = tirerSansRemise(3, entrees, 0, { nextInt: () => 0 });
+    expect(premier).toMatchObject({ roll: 1, entree: { label: "Soleil" }, masque: 0b001 });
+    // Le dé ne désigne plus que les faces qui restent : la première qui reste est la Lune.
+    const second = tirerSansRemise(3, entrees, premier.masque, { nextInt: () => 0 });
+    expect(second).toMatchObject({ roll: 2, entree: { label: "Lune" }, masque: 0b011 });
+    const fou = tirerSansRemise(3, entrees, second.masque, { nextInt: () => 0 });
+    expect(fou).toMatchObject({ roll: 3, entree: { label: "Fou" }, masque: 0b011 });
+    expect(tirerSansRemise(2, entrees.slice(0, 2), 0b11, { nextInt: () => 0 })).toEqual({ roll: 0, entree: null, masque: 0b11 });
+  });
+
+  it("dans une activation : deux tirages du même lot ne prennent pas la même carte, et ce qui est tiré va dans les usages", () => {
+    const table = { action: "roll_table", label: "Jeu maison", die: 3, without_replacement: true, entries: entrees.map((e) => ({ ...e, effects: [{ action: "narrate_hint", text: e.label }] })) };
+    const bloc = zActivationBlockData.parse({
+      activations: [{ id: "tirer", label: { fr: "Tirer" }, cost: { action: "action", resources: [] }, targets: { kind: "self" }, effects: [table, table], variants: null }],
+      durable_effects: [],
+    });
+    const activer = (used: Record<string, number>) =>
+      planActivation({
+        actorId: "pj", resources: [], used, budget: null, currentTurn: "pj", round: 1, locale: "fr", block: bloc, activationId: "tirer", targetIds: ["pj"],
+        ctx: { actors: { pj: { conditions: [], features: [], numbers: {} } } }, rng: { nextInt: () => 0 },
+      });
+    const r = activer({});
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const tirees = r.plan.effects.filter((e) => e.action === "roll_table").map((e) => (e.action === "roll_table" ? e.entry : null));
+    expect(tirees).toEqual(["Soleil", "Lune"]);
+    expect(r.plan.used["table:Jeu maison"]).toBe(0b011);
+    // L'activation suivante lit les usages : il ne reste que le Fou, qui revient.
+    const r2 = activer(r.plan.used);
+    if (!r2.ok) throw new Error("refusée");
+    expect(r2.plan.effects.filter((e) => e.action === "roll_table").map((e) => (e.action === "roll_table" ? e.entry : null))).toEqual(["Fou", "Fou"]);
+  });
+
+  it("une table avec remise ne touche pas aux usages", () => {
+    const bloc = zActivationBlockData.parse({
+      activations: [{ id: "tirer", label: { fr: "Tirer" }, cost: { action: "action", resources: [] }, targets: { kind: "self" }, effects: [{ action: "roll_table", label: "Sac", die: 3, entries: entrees }], variants: null }],
+      durable_effects: [],
+    });
+    const r = planActivation({
+      actorId: "pj", resources: [], used: {}, budget: null, currentTurn: "pj", round: 1, locale: "fr", block: bloc, activationId: "tirer", targetIds: ["pj"],
+      ctx: { actors: { pj: { conditions: [], features: [], numbers: {} } } }, rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error("refusée");
+    expect(r.plan.used).toEqual({});
+  });
+});
+
+describe("H6 — un petit objet fabriqué, à variantes (appareil mécanique du gnome des roches)", () => {
+  const bloc = zActivationBlockData.parse(PLAYABLE["gnomish-lineage-rock-gnome"]!.activation);
+
+  it("une variante par effet de prestidigitation, chacune un effet de 8 heures plafonné à trois", () => {
+    const act = bloc.activations.find((a) => a.id === "clockwork-device")!;
+    expect(act.variants).toHaveLength(10);
+    for (const d of bloc.durable_effects!) {
+      expect(d.max_active).toBe(3);
+      expect(d.duration).toEqual({ unit: "hour", amount: 8 });
+    }
+    const r = planActivation({
+      actorId: "pj", resources: [], used: {}, budget: null, currentTurn: "pj", round: 1, locale: "fr", block: bloc, activationId: "clockwork-device", variantId: "light-fire", targetIds: ["pj"],
+      ctx: { actors: { pj: { conditions: [], features: [], numbers: {} } } }, rng: { nextInt: () => 0 },
+    });
+    if (!r.ok) throw new Error("refusée");
+    expect(r.plan.applied[0]).toMatchObject({ effectId: "clockwork-device-light-fire", label: "Appareil mécanique : allume-feu", maxActive: 3, remainingRounds: 4800 });
+  });
+
+  it("sous le plafond, le plus ancien tombe ; en dessous, rien ne tombe", () => {
+    const poses = [
+      { id: "b", createdAt: "2026-12-19T10:00:00Z" },
+      { id: "a", createdAt: "2026-12-19T09:00:00Z" },
+      { id: "c", createdAt: "2026-12-19T11:00:00Z" },
+    ];
+    expect(aRetirerSousLePlafond(poses, 1, 3)).toEqual(["a"]);
+    expect(aRetirerSousLePlafond(poses.slice(0, 2), 1, 3)).toEqual([]);
+    expect(aRetirerSousLePlafond(poses, 1, 1)).toEqual(["a", "b", "c"]);
+  });
+
+  it("l'effet relu de sa ligne garde son plafond", () => {
+    const def = zDurableEffect.parse({ id: "x", label: { fr: "X" }, conditions: [], modifiers: [], duration: { unit: "hour", amount: 8 }, concentration: false, ends_on: [], token: null, max_active: 3 });
+    expect(def.max_active).toBe(3);
+    const ligne = effectToRow({ instanceId: "i", effectId: "x", activationId: "x", label: "X", bearer: "pj", source: "pj", conditions: [], modifiers: [], concentration: false, endsOn: [], remainingRounds: 4800, untilTurnEnd: null, untilRest: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: null, maxActive: 3 }, "regle");
+    expect(effectFromRow({ id: "r1", ...ligne }, "pj")?.maxActive).toBe(3);
   });
 });

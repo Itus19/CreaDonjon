@@ -63,6 +63,7 @@ import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible, ciblesDeZoneDuPj, murQuiArreteLeSortSolo } from "@/src/server/services/scenePlan";
+import { abriApresLesRegles } from "@/src/core/rules/abri";
 import { sortSurUnMurEnSolo } from "@/src/server/services/pansDeMur";
 import { origineDuSortSolo } from "@/src/server/services/familierALaTable";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -609,7 +610,9 @@ export async function castSoloSpell(
       try {
         const abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: depuis?.origine ?? ctx.entityId, targetId: c.id });
         if (abri?.bonus === null && spell.genre === "attack") return { error: "total_cover" };
-        if (abri?.bonus) abris.set(c.id, abri.bonus);
+        // V4-118 (H10) : une attaque de sort qui ignore l'abri partiel ou important ; une sauvegarde le garde.
+        const bonusLu = abri?.bonus && spell.genre === "attack" ? abriApresLesRegles(abri.bonus, ctx.sheet.ignoredCover, "spell_attack") : (abri?.bonus ?? 0);
+        if (bonusLu) abris.set(c.id, bonusLu);
       } catch (e) {
         // Le sort passe d'abord : sans plan lisible, il se joue comme sans plan.
         console.error("Abri de la cible du sort non mesuré", e);

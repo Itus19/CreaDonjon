@@ -18,6 +18,7 @@ const RESTRICTIONS: Readonly<Record<ActionRestriction, string>> = {
   no_concentration: "pas de concentration",
   one_thing_per_turn: "une action ou une action Bonus par tour, pas les deux",
   no_attack: "pas d'attaque",
+  keep_item: "ne peut pas se séparer de l'objet",
 };
 
 const ROLL = { advantage: "avantage", disadvantage: "désavantage" } as const;

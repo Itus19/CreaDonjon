@@ -2,7 +2,7 @@ import { z } from "zod";
 import donnees from "../../../data/srd/maledictions-2024.json";
 import type { InventoryItem } from "../schemas/blocks/inventory";
 import { zModifier } from "../schemas/rule-blocks/primitives";
-import { zEffectDuration } from "../schemas/rule-blocks/effectVocabulary";
+import { zEffectDuration, type ActionRestriction } from "../schemas/rule-blocks/effectVocabulary";
 import { cleMagique } from "./identification";
 import type { ActiveDurableEffect } from "./durableEffects";
 import type { EffetEnCours } from "./dissiper";
@@ -100,6 +100,7 @@ function effetDeMalediction(p: {
   source: string;
   modifiers: ActiveDurableEffect["modifiers"];
   conditions?: readonly string[];
+  restrictions?: readonly ActionRestriction[];
   remainingRounds?: number | null;
   delivrance: boolean;
   malediction: NonNullable<ActiveDurableEffect["malediction"]>;
@@ -113,6 +114,7 @@ function effetDeMalediction(p: {
     source: p.source,
     conditions: [...(p.conditions ?? [])],
     modifiers: [...p.modifiers],
+    ...(p.restrictions && p.restrictions.length > 0 ? { restrictions: [...p.restrictions] } : {}),
     concentration: false,
     endsOn: [],
     remainingRounds: p.remainingRounds ?? null,
@@ -146,6 +148,7 @@ export function declencherLaMalediction(
     porteur: p.porteur,
     source: p.source ?? p.porteur,
     modifiers: variante?.modifiers ?? m.modifiers ?? [],
+    ...(m.garde_l_objet ? { restrictions: ["keep_item" as const] } : {}),
     delivrance: true,
     malediction: { ...(cle ? { cle } : {}), objet: item.id },
   });
@@ -175,6 +178,7 @@ export function tenirUnObjetMaudit(cle: string, p: { porteur: string; source: st
     porteur: p.porteur,
     source: p.source,
     modifiers: variante?.modifiers ?? m.modifiers ?? [],
+    ...(m.garde_l_objet ? { restrictions: ["keep_item" as const] } : {}),
     delivrance: true,
     malediction: { cle, objet },
   });
@@ -189,6 +193,28 @@ export function refusDeRompreLeLien(itemId: string, effets: readonly ActiveDurab
 /** L'objet ne s'ôte pas tant que sa malédiction tient (Armure démoniaque) ; `null` : il s'ôte (la malédiction reste). */
 export function refusDOter(itemId: string, effets: readonly ActiveDurableEffect[]): ActiveDurableEffect | null {
   return effets.find((e) => e.malediction?.objet === itemId && e.malediction.cle !== undefined && maledictionDeLObjet(e.malediction.cle)?.ne_s_ote_pas === true) ?? null;
+}
+
+/** La ligne du sac que nomme un effet : celle de sa malédiction, sinon son objet source (`item:<id>`). */
+export function objetDeLEffet(e: ActiveDurableEffect): string | null {
+  if (e.malediction?.objet) return e.malediction.objet;
+  return e.source.startsWith("item:") ? e.source.slice("item:".length) : null;
+}
+
+/**
+ * V4-118 (H12) — l'effet qui interdit de se séparer de cet objet (restriction `keep_item`) ; `null` : permis.
+ * Une règle maison la pose sur n'importe quel effet qui dure ; la Hache du berserker la reçoit de `garde_l_objet`.
+ */
+export function refusDeSeSeparer(itemId: string, effets: readonly ActiveDurableEffect[]): ActiveDurableEffect | null {
+  return effets.find((e) => (e.restrictions ?? []).includes("keep_item") && objetDeLEffet(e) === itemId) ?? null;
+}
+
+/** Les lignes qui quittent le sac, ou qu'on ôte, entre deux états du sac (ce qu'H12 refuse quand un effet les retient). */
+export function lignesQuiSeSeparent(avant: readonly { id: string; equipped?: boolean }[], apres: readonly { id: string; equipped?: boolean }[]): string[] {
+  return avant.filter((a) => {
+    const b = apres.find((x) => x.id === a.id);
+    return !b || (a.equipped === true && b.equipped !== true);
+  }).map((a) => a.id);
 }
 
 /** Les lignes du sac dont le lien se rompt quand ces effets prennent fin (Délivrance des malédictions). */

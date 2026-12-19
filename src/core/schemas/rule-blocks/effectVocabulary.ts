@@ -167,6 +167,11 @@ export const ACTION_RESTRICTIONS = [
   "one_thing_per_turn",
   /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
   "no_attack",
+  /**
+   * V4-118 (H12) : l'objet que l'effet nomme (la ligne du sac d'une malédiction, ou l'objet source `item:<id>`) ne
+   * quitte pas le porteur : ni lâché, ni donné, ni vendu, ni ôté. Délivrance des malédictions (C20) lève l'effet.
+   */
+  "keep_item",
 ] as const;
 export type ActionRestriction = (typeof ACTION_RESTRICTIONS)[number];
 
@@ -581,6 +586,12 @@ export const zDurableEffect = z.object({
    * puis faible au-delà. Elle ne passe pas par les modificateurs `light.*` (des rayons) ; la vue la lit à part.
    */
   beam: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
+  /**
+   * V4-118 (brique étroite H6) — des exemplaires qui coexistent (les appareils mécaniques du gnome des roches) :
+   * le porteur garde au plus `max_active` effets de cette règle qui portent ce plafond, toutes variantes comprises ;
+   * un de plus fait tomber le plus ancien. Sans plafond, relancer un effet le rafraîchit au lieu de l'empiler.
+   */
+  max_active: z.number().int().min(1).max(10).optional(),
   /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).

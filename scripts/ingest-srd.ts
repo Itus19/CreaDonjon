@@ -1287,6 +1287,8 @@ const PLAYABLE_DISPLAY = {
 function playableBlocks(category: string, entryIndex: string, baseSystem: string): EntryBlock[] {
   // V3.1-167 : un index peut désigner un sort ET un équipement (« shield ») ; l'équipement ordinaire ne se joue pas.
   if (baseSystem !== "dnd_srd_52" || entryIndex.startsWith("_") || category === "Equipment") return [];
+  // V4-118 (H6) : une sous-espèce et son trait partagent parfois l'index (« gnomish-lineage-rock-gnome ») ; la brique va au trait.
+  if (category === "Species" || category === "Subspecies") return [];
   const authored = SRD_PLAYABLE[entryIndex];
   if (!authored) return [];
   const blocks: EntryBlock[] = [];

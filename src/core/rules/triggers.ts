@@ -11,7 +11,7 @@ import { REVEAL_KINDS, type RevealKind } from "./reveler";
 import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
-import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { DE_DE_TABLE_MAX, erreurDePlages, TABLE_ENTREES_MAX, tableSansRemiseCle, tirerSansRemise, tirerSurTable } from "./tableTiree";
 import { FERMETURES, OPERATIONS_SUR_OBJET, type Fermeture, type OperationSurObjet } from "./objetDuMonde";
 import { SENS_D_ILLUSION, type SensDIllusion } from "./illusion";
 import { DESTINATIONS_LOINTAINES, type DestinationLointaine } from "./voyageLointain";
@@ -154,6 +154,8 @@ export interface RollTableEntry {
   to: number;
   label: string;
   effects: EffectNode[];
+  /** V4-118 (H13) : tirée d'une table sans remise, l'entrée revient quand même (une carte qui retourne dans le jeu). */
+  returns?: true;
 }
 
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
@@ -327,7 +329,7 @@ export type EffectNode =
    * la créature qui sort du sac). Remplace « le MJ décide » quand le SRD
    * donne une table (`tableTiree.ts`).
    */
-  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[] }
+  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[]; without_replacement?: true }
   /**
    * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
    * `range_m` mètres : la magie (Détection de la magie), des créatures par type
@@ -462,7 +464,15 @@ export type ResolvedEffect =
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
-  | { action: "roll_table"; label: string; die: number; roll: number; entry: string | null }
+  | {
+      action: "roll_table";
+      label: string;
+      die: number;
+      roll: number;
+      entry: string | null;
+      /** V4-118 (H13) : sans remise, ce qui est tiré désormais (`key` dans les usages, `mask` : un bit par entrée) ; `empty` : plus rien à tirer. */
+      drawn?: { key: string; mask: number; empty?: true };
+    }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
   | {
@@ -707,9 +717,18 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         label: z.string().min(1).max(80),
         die: z.number().int().min(2).max(DE_DE_TABLE_MAX),
         entries: z
-          .array(z.object({ from: z.number().int().min(1), to: z.number().int().min(1), label: z.string().min(1).max(80), effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger) }))
+          .array(
+            z.object({
+              from: z.number().int().min(1),
+              to: z.number().int().min(1),
+              label: z.string().min(1).max(80),
+              effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger),
+              returns: z.literal(true).optional(),
+            }),
+          )
           .min(2)
-          .max(20),
+          .max(TABLE_ENTREES_MAX),
+        without_replacement: z.literal(true).optional(),
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);
@@ -765,6 +784,8 @@ export interface TriggerActorState {
 
 export interface TriggerContext {
   actors: Readonly<Record<string, TriggerActorState>>;
+  /** V4-118 (H13) : les entrées déjà tirées des tables sans remise, par clé (`tableSansRemiseCle`), un bit par entrée. */
+  tablesDrawn?: Readonly<Record<string, number>>;
 }
 
 export interface FiredEvent {
@@ -1153,8 +1174,19 @@ function resolveEffect(
     }
     case "roll_table": {
       // V4-114 (G4) : le dé est lancé ICI, par le moteur (règle 8) ; l'entrée désignée se joue dans la foulée.
-      const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
-      return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+      if (!effect.without_replacement) {
+        const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
+        return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+      }
+      // V4-118 (H13) : sans remise, le dé ne désigne qu'une entrée qui reste ; ce lot voit ses propres tirages (deux cartes de suite).
+      const key = tableSansRemiseCle(effect.label);
+      const masque = resistances.get(key) ?? ctx.tablesDrawn?.[key] ?? 0;
+      const t = tirerSansRemise(effect.die, effect.entries, masque, rng);
+      resistances.set(key, t.masque);
+      return {
+        resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: t.roll, entry: t.entree?.label ?? null, drawn: { key, mask: t.masque, ...(t.entree ? {} : { empty: true as const }) } },
+        branch: t.entree ? [...t.entree.effects] : [],
+      };
     }
     case "create_illusion":
       // V4-116 (G2) : le DD de sauvegarde des sorts du lanceur, lu dans ses nombres.

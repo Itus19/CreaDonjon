@@ -13,7 +13,7 @@
  * directement motive par ce critere — pas une extension gratuite.
  */
 
-import { abriDesModificateurs, CIBLE_ABRI, nomDeLAbri } from "./abri";
+import { abriDesModificateurs, cibleDAbriIgnore, CIBLE_ABRI, GENRES_D_ABRI_IGNORE, nomDeLAbri, type AbriIgnore } from "./abri";
 import { capacitesDesModificateurs, type WorldCapabilities } from "./capacitesDeMonde";
 import type { SoinsDeLaFiche } from "./clerc";
 import { wieldingAllows, type Aura, type EquipmentCondition, type ModifierCondition, type Patch } from "../schemas/rule-blocks/primitives";
@@ -502,6 +502,8 @@ export interface DerivedSheet {
   initiativeSwap: boolean;
   /** V4-118 (H5, cibles `spell_miss.half_damage[.cantrip]`) : un sort raté, ou réussi par la cible, inflige quand même la moitié de ses dégâts (Sort mineur appuyé : les sorts mineurs). */
   halfDamageOnSpellMiss: "none" | "cantrip" | "all";
+  /** V4-118 (H10, cibles `cover.ignore[.ranged_weapon|.spell_attack]`) : les attaques qui ne voient pas l'abri partiel ou important de leur cible. Absent : aucune. */
+  ignoredCover?: AbriIgnore[];
   /** V4-197 (Omniprésence, cible `cunning_strike.trip_second_target`) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature. */
   tripSecondTarget?: true;
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
@@ -1277,6 +1279,7 @@ export function characterSheet(
   const evasion = evasionAbilities.includes("dex");
   // V4-118 (H3, H5) : l'échange d'Initiative, la moitié des dégâts d'un sort raté.
   const initiativeSwap = drapeau("initiative.swap");
+  const ignoredCover = GENRES_D_ABRI_IGNORE.filter((g) => drapeau(cibleDAbriIgnore(g)));
   const halfDamageOnSpellMiss: DerivedSheet["halfDamageOnSpellMiss"] = drapeau("spell_miss.half_damage") ? "all" : drapeau("spell_miss.half_damage.cantrip") ? "cantrip" : "none";
   const tripSecondTarget = drapeau("cunning_strike.trip_second_target");
   const elusive = drapeau("attacks_against.no_advantage");
@@ -1382,7 +1385,7 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,

@@ -98,6 +98,8 @@ export interface ActiveDurableEffect {
    * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
    */
   faisceau?: { bright: number; dim: number; vers?: number };
+  /** V4-118 (H6) : le plafond d'exemplaires de la règle que garde le porteur (`max_active`). */
+  maxActive?: number;
   /**
    * V4-197 (Voleur de sorts) : un sort volé. Sur celui qui l'a volé (`vers: "voleur"`), il est préparé tant que
    * l'effet dure ; sur celui qui l'a perdu (`vers: "vole"`), il ne peut plus le lancer.
@@ -283,6 +285,7 @@ export function instantiateDurableEffect(
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
+    ...(def.max_active !== undefined ? { maxActive: def.max_active } : {}),
     ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
@@ -627,6 +630,8 @@ export const zStoredEffectPayload = z.object({
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
   /** V4-187 : absent des lignes antérieures. */
   faisceau: z.object({ bright: z.number().nonnegative(), dim: z.number().nonnegative(), vers: z.number().optional() }).optional(),
+  /** V4-118 (H6) : absent des lignes antérieures. */
+  maxActive: z.number().int().min(1).max(10).optional(),
   /** V4-114 : absent des lignes antérieures. */
   conduct: zConductBrick.optional(),
   tirage: zTirageDeConduite.optional(),
@@ -698,6 +703,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
       ...(e.faisceau ? { faisceau: e.faisceau } : {}),
+      ...(e.maxActive !== undefined ? { maxActive: e.maxActive } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
       ...(e.tirage ? { tirage: e.tirage } : {}),
       // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.
@@ -759,4 +765,15 @@ export function evenementsDesAuteurs(
     ...blesseurs.map((subject) => ({ kind: "game_event" as const, event: "damage_dealt" as const, subject })),
     ...(auteur !== undefined && sauvegardes.some((x) => !soi(x.who)) ? [{ kind: "game_event" as const, event: "forced_save" as const, subject: auteur }] : []),
   ];
+}
+
+/**
+ * V4-118 (H6) — sous un plafond d'exemplaires (`max_active`) : les lignes déjà posées à retirer pour que `nouveaux`
+ * exemplaires de plus tiennent, les plus anciennes d'abord. `existants` : les lignes du même porteur et de la même
+ * règle qui portent un plafond. Sans plafond, l'appelant rafraîchit (il retire le même effet) au lieu d'empiler.
+ */
+export function aRetirerSousLePlafond(existants: readonly { id: string; createdAt: string }[], nouveaux: number, plafond: number): string[] {
+  const enTrop = existants.length + nouveaux - plafond;
+  if (enTrop <= 0) return [];
+  return [...existants].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, enTrop).map((r) => r.id);
 }

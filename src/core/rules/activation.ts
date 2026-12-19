@@ -60,6 +60,11 @@ export interface ActivationPlan {
   consume?: { key: string; count: number };
 }
 
+/** V4-118 (H13) : les tirages des tables sans remise, lus dans les usages (`table:<nom>` → un bit par entrée tirée). */
+export function tablesDesUsages(used: Readonly<Record<string, number>>): Record<string, number> {
+  return Object.fromEntries(Object.entries(used).filter(([k]) => k.startsWith("table:")));
+}
+
 export type ActivationResult = { ok: true; plan: ActivationPlan } | { ok: false; reason: ActivationRefusal; detail?: string };
 
 /** `magic` se paie sur l'action ; `none`, sur rien. */
@@ -287,7 +292,8 @@ export function planActivation(p: {
       durableEffects: p.block.durable_effects,
       actorId: p.actorId,
       targetIds: cibles,
-      ctx: ctxEffets,
+      // V4-118 (H13) : les tables sans remise lisent ce qui en est déjà tiré, gardé dans les usages (`table:<nom>`).
+      ctx: { ...ctxEffets, tablesDrawn: tablesDesUsages(p.used) },
       originId: activation.id,
       currentTurn: p.currentTurn,
       round: p.round,
@@ -300,6 +306,7 @@ export function planActivation(p: {
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;
     const applied = run.applied;
+    for (const e of resolved) if (e.action === "roll_table" && e.drawn) used[e.drawn.key] = e.drawn.mask;
 
     return {
       ok: true,
