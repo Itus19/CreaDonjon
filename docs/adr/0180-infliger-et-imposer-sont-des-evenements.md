@@ -9,6 +9,6 @@
 2. Un champ propre à l'effet : contraire au vocabulaire commun (`specs/editeur-de-fiche.md` §2.4).
 3. **Produire `damage_dealt` et ajouter `forced_save`**, émis là où les effets s'appliquent.
 
-**Décision.** Option 3. `applyResolvedEffects` (solo et table) émet `damage_dealt` pour l'auteur de chaque coup porté à une autre créature, et `forced_save` pour celui qui agit quand la liste appliquée porte une sauvegarde d'une autre créature (`evenementsDesAuteurs`, noyau). Un sort à sauvegarde émet aussi `forced_save` au geste du lanceur, avec `spell_cast`.
+**Décision.** Option 3. `applyResolvedEffects` (solo et table) émet `damage_dealt` pour l'auteur de chaque coup porté à une autre créature, et `forced_save` pour celui qui agit quand la liste appliquée porte une sauvegarde d'une autre créature (`evenementsDesAuteurs`, noyau). Un sort à sauvegarde émet aussi `forced_save` au geste du lanceur, avec `spell_cast` ; à la table, une sauvegarde demandée à une personne (sort sur un PJ, coup qui impose une sauvegarde) l'émet dès la demande.
 
-**Conséquences.** Le vocabulaire passe à 24 événements. Une application d'effets qui ne blessait personne mais impose une sauvegarde lit les effets du combat une fois de plus. Une sauvegarde demandée à une personne de la table hors sort (fenêtre de réponse) n'émet pas encore `forced_save`.
+**Conséquences.** Le vocabulaire passe à 24 événements. Une application d'effets qui ne blessait personne mais impose une sauvegarde lit les effets du combat une fois de plus.

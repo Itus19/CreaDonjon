@@ -2812,6 +2812,12 @@ export async function resolveTargetedRoll(
           })
         : [];
     if (allies.length > 0) pendingSave = { ...pendingSave, effect: { ...pendingSave.effect, allies } };
+    // V4-197 (ADR 0180) : la sauvegarde demandée à la personne qui joue la cible est imposée par le lanceur, dès la demande ;
+    // le sort aussi est lancé (ce chemin rend la main avant les gestes de fin).
+    if (ctx) {
+      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: ["spell_cast", "forced_save"], combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+      for (const t of tombes) fait(`${t.label} : l'effet prend fin.`);
+    }
     const request = await insertSaveRequest(supabase, {
       campaignId: params.campaignId,
       combatId: combat.id,
@@ -2888,7 +2894,12 @@ export async function resolveTargetedRoll(
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {
-    const gestes: TriggerEvent[] = input.kind === "spell_save" ? ["spell_cast", "forced_save"] : input.kind === "spell_effect" ? ["spell_cast"] : [verdict === "hit" ? "attack_hit" : "attack_miss", ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])];
+    // V4-197 (ADR 0180) : une sauvegarde demandée à une personne de la table (coup qui impose une sauvegarde) est imposée aussi.
+    const imposee = input.kind === "spell_save" || demandesDeZone.length > 0;
+    const gestes: TriggerEvent[] = [
+      ...(input.kind === "spell_save" || input.kind === "spell_effect" ? (["spell_cast"] as const) : [verdict === "hit" ? ("attack_hit" as const) : ("attack_miss" as const), ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])]),
+      ...(imposee ? (["forced_save"] as const) : []),
+    ];
     const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
