@@ -21,7 +21,8 @@ export default function RepartirLaReserve({
 }: {
   entityId: string;
   campaignId: string;
-  nom: string;
+  /** Absent : le nom que le serveur a mis sur la réserve. */
+  nom?: string;
   reserve: ReserveARepartir;
   onInflige: (changes: string[]) => void;
 }) {
@@ -29,6 +30,7 @@ export default function RepartirLaReserve({
   const [parts, setParts] = useState<Record<string, number>>(() => Object.fromEntries(reserve.cibles.map((c) => [c.participantId, c.part])));
   const [envoi, setEnvoi] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  const titre = nom ?? reserve.label;
   const etat = { total: reserve.total, plafond: reserve.plafond, parts };
   const reste = resteARepartir(etat);
   const somme = reserve.total - reste;
@@ -53,7 +55,7 @@ export default function RepartirLaReserve({
   return (
     <div className="flex flex-col gap-1.5 rounded-md border border-edge/60 bg-panel-raised px-2.5 py-2.5">
       <p className="text-xs font-bold uppercase tracking-widest text-ink-muted">
-        {reserve.plafond === null ? t("titre", { nom, total: reserve.total }) : t("titrePlafond", { nom, total: reserve.total, plafond: reserve.plafond })}
+        {reserve.plafond === null ? t("titre", { nom: titre, total: reserve.total }) : t("titrePlafond", { nom: titre, total: reserve.total, plafond: reserve.plafond })}
       </p>
       {reserve.cibles.map((c) => (
         <div key={c.participantId} className="flex items-center gap-2 text-sm">

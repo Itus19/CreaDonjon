@@ -33,8 +33,9 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
-import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/reserveALaTable";
+import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/jetonDeReserve";
 import type { Repartition } from "@/src/core/rules/effectList";
+import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -231,6 +232,8 @@ export async function activateFeature(
     sparedParticipantIds?: readonly string[];
     /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo) ; à la table, les parts se choisissent après le jet. */
     repartition?: Repartition;
+    /** V4-118 (H4, esquisse solo B) : la phrase du joueur ; sa consigne (« tout sur le chef ») répartit une réserve de dégâts. */
+    phrase?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -586,7 +589,10 @@ export async function activateFeature(
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
-    ...(params.repartition ? { repartition: params.repartition } : {}),
+    ...((r) => (r ? { repartition: r } : {}))(
+      params.repartition ??
+        (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
+    ),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.

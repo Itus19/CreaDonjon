@@ -163,17 +163,22 @@ export function runEffectList(p: {
     // V4-171 (Survivance) : un soin à réserve se lance UNE fois ; chaque cible puise dans ce qui reste, dans l'ordre.
     const reserves = new Map<number, number>();
     // V4-118 (H4) : des dégâts à réserve aussi, mais leur part se décide ici, avant la cible (la Résistance joue ensuite).
-    const parts = new Map<number, Map<string, number>>();
+    const parts = new Map<number, { parts: Map<string, number>; ratios: { on_fail: number[]; on_pass: number[] } }>();
     let reserve: ReserveDeDegats | undefined;
     liste.forEach((e, i) => {
       if (e.action === "heal" && e.pool) reserves.set(i, Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))));
-      if (e.action === "deal_damage" && e.pool) {
-        const plafond = e.max_per_target ? Math.max(0, Math.floor(nombre(e.max_per_target, refs, p.rng))) : null;
-        const total = Math.max(0, Math.floor(nombre(e.amount, refs, p.rng)));
-        const repartie = repartirDesDegats(total, p.targetIds, plafond, p.repartition);
-        parts.set(i, repartie);
-        reserve ??= { total, plafond, parts: Object.fromEntries(repartie), ...(e.damage_type ? { damage_type: e.damage_type } : {}) };
-      }
+      // La réserve : des dégâts de premier rang, ou ceux des branches d'une sauvegarde (la part d'une réussite suit
+      // le rapport des deux branches : la moitié d'un sort « pour moitié », lu sur les dés figés une fois).
+      const enBranches = e.action === "saving_throw" ? [...(e.on_fail ?? []), ...(e.on_pass ?? [])].filter(estUneReserve) : [];
+      const tete = e.action === "deal_damage" && e.pool ? e : e.action === "saving_throw" ? ((e.on_fail ?? []).find(estUneReserve) ?? enBranches[0]) : undefined;
+      if (!tete) return;
+      const plafond = tete.max_per_target ? Math.max(0, Math.floor(nombre(tete.max_per_target, refs, p.rng))) : null;
+      const total = Math.max(0, Math.floor(nombre(tete.amount, refs, p.rng)));
+      const rapport = (n: EffectNode) => (estUneReserve(n) ? (total > 0 ? Math.max(0, nombre(n.amount, refs, p.rng)) / total : 1) : 1);
+      const ratios = e.action === "saving_throw" ? { on_fail: (e.on_fail ?? []).map(rapport), on_pass: (e.on_pass ?? []).map(rapport) } : { on_fail: [], on_pass: [] };
+      const repartie = repartirDesDegats(total, p.targetIds, plafond, p.repartition);
+      parts.set(i, { parts: repartie, ratios });
+      reserve ??= { total, plafond, parts: Object.fromEntries(repartie), ...(tete.damage_type ? { damage_type: tete.damage_type } : {}) };
     });
     for (const cible of p.targetIds) {
       const puisee =
@@ -181,7 +186,15 @@ export function runEffectList(p: {
           ? liste
           : liste.map((e, i): EffectNode => {
               if (reserves.has(i) && e.action === "heal") return { ...e, amount: { op: "num", value: reserves.get(i)! } };
-              if (parts.has(i) && e.action === "deal_damage") return { ...e, amount: { op: "num", value: parts.get(i)!.get(cible) ?? 0 } };
+              const info = parts.get(i);
+              if (!info) return e;
+              const part = info.parts.get(cible) ?? 0;
+              if (e.action === "deal_damage") return { ...e, amount: { op: "num", value: part } };
+              if (e.action === "saving_throw") {
+                const plier = (branche: readonly EffectNode[] | undefined, r: number[]) =>
+                  branche?.map((n, k): EffectNode => (estUneReserve(n) ? { ...n, amount: { op: "num", value: Math.floor(part * (r[k] ?? 1)) } } : n));
+                return { ...e, ...(e.on_fail ? { on_fail: plier(e.on_fail, info.ratios.on_fail)! } : {}), ...(e.on_pass ? { on_pass: plier(e.on_pass, info.ratios.on_pass)! } : {}) };
+              }
               return e;
             });
       const lies = bindActors(sansDegatsEpargnes(puisee, p.profiles?.[cible]), { self: p.actorId, target: cible });
@@ -372,6 +385,11 @@ function figerLesDes(tranche: readonly EffetTranche[], lancer: SharedDiceRoller)
       liste = surLesMontants(liste, (m) => (cleDeMontant(m) === cle ? { ...m, amount: remplacer(m.amount, motif, total) } : m));
     }
   });
+}
+
+/** V4-118 (H4) : des dégâts à réserve. */
+function estUneReserve(e: EffectNode): e is Extract<EffectNode, { action: "deal_damage" }> {
+  return e.action === "deal_damage" && e.pool === true;
 }
 
 /** V4-118 (H4) — une réserve de dégâts lancée : son total, son plafond par cible, la part de chaque cible. */

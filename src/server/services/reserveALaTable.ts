@@ -1,15 +1,15 @@
 import "server-only";
-import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { partsPermises, type ReserveDeDegats } from "@/src/core/rules/effectList";
+import { partsPermises } from "@/src/core/rules/effectList";
+import { damageAfterSave } from "@/src/core/rules/targeting";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { TurnActor } from "@/src/core/rules/turn";
-import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { engineSigningKeyFromEnv, readCombatParticipantsSigned, type EngineSigningKey } from "@/src/server/services/engineSigning";
-import { lire, signer } from "@/src/server/services/jetonsDeDeplacement";
+import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { lireReserve, RESERVE_JETON } from "@/src/server/services/jetonDeReserve";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import type { Locale } from "@/src/i18n/request";
@@ -28,71 +28,6 @@ type TypedClient = SupabaseClient<Database>;
  * de la téléportation (`TELEPORT_JETON`). Les parts sont vérifiées par le
  * noyau (`partsPermises`), et la Résistance de chaque cible joue sur sa part.
  */
-
-/** La ressource de l'état de jeu du lanceur où s'inscrit l'heure (ms) du dernier jeton de réserve servi. */
-export const RESERVE_JETON = "reserve:jeton";
-
-const zJetonReserve = z
-  .object({
-    k: z.literal("reserve"),
-    combat: z.string().uuid(),
-    entity: z.string().uuid(),
-    label: z.string().min(1).max(200),
-    total: z.number().int().min(0).max(10000),
-    plafond: z.number().int().min(0).max(10000).nullable(),
-    cibles: z.array(z.string().uuid()).min(2).max(20),
-    damage_type: z.string().min(1).max(40).optional(),
-    iat: z.string().datetime(),
-  })
-  .strict();
-export type JetonReserve = z.infer<typeof zJetonReserve>;
-
-export function signerReserve(p: Omit<JetonReserve, "k" | "iat"> & { now?: Date }, key: EngineSigningKey): string {
-  const { now, ...corps } = p;
-  return signer(zJetonReserve.parse({ k: "reserve", ...corps, iat: (now ?? new Date()).toISOString() }), key);
-}
-
-export function lireReserve(token: string, key: EngineSigningKey, now: Date = new Date()): JetonReserve | null {
-  return lire(token, zJetonReserve, key, now);
-}
-
-/** Ce que la rangée reçoit pour faire choisir les parts. */
-export interface ReserveARepartir {
-  jeton: string;
-  total: number;
-  plafond: number | null;
-  cibles: { participantId: string; label: string; part: number }[];
-}
-
-/**
- * Au jet : les dégâts de la réserve sont-ils à faire répartir ? À la table
- * seulement (le solo lit la phrase), en combat, sur deux cibles au moins.
- * Rend alors les effets sans ces dégâts, et la réserve à répartir.
- */
-export function retenirLaReserve(p: {
-  reserve: ReserveDeDegats | undefined;
-  effects: readonly ResolvedEffect[];
-  solo: boolean;
-  combatId: string | null;
-  entityId: string;
-  label: string;
-  participants: readonly CombatParticipantRow[];
-}): { effects: ResolvedEffect[]; aRepartir: ReserveARepartir | null } {
-  const lignes = Object.keys(p.reserve?.parts ?? {}).flatMap((cle) => {
-    const ligne = cle.startsWith("participant:") ? p.participants.find((x) => `participant:${x.id}` === cle) : undefined;
-    return ligne ? [ligne] : [];
-  });
-  if (!p.reserve || p.solo || !p.combatId || lignes.length < 2 || lignes.length !== Object.keys(p.reserve.parts).length) return { effects: [...p.effects], aRepartir: null };
-  const reserve = p.reserve;
-  const jeton = signerReserve(
-    { combat: p.combatId, entity: p.entityId, label: p.label.slice(0, 200), total: reserve.total, plafond: reserve.plafond, cibles: lignes.map((l) => l.id), ...(reserve.damage_type ? { damage_type: reserve.damage_type } : {}) },
-    engineSigningKeyFromEnv(),
-  );
-  return {
-    effects: p.effects.filter((e) => !(e.action === "deal_damage" && e.pool)),
-    aRepartir: { jeton, total: reserve.total, plafond: reserve.plafond, cibles: lignes.map((l) => ({ participantId: l.id, label: l.label, part: reserve.parts[`participant:${l.id}`] ?? 0 })) },
-  };
-}
 
 export type InfligerRefus = "token_invalid" | "token_used" | "parts_invalid" | "no_combat";
 
@@ -128,12 +63,15 @@ export async function infligerLaReserve(
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const morceaux: string[] = [];
   for (const id of jeton.cibles) {
-    const part = p.parts[id] ?? 0;
+    const choisie = p.parts[id] ?? 0;
+    // Un sort à sauvegarde : la part d'une cible qui a réussi suit la fiche (la moitié, ou rien).
+    const reussie = jeton.sauvegardes?.[id];
+    const part = reussie === undefined ? choisie : damageAfterSave(choisie, reussie, jeton.on_success);
     const ligne = participants.find((x) => x.id === id);
     if (!ligne || part <= 0) continue;
     const cle = `participant:${id}`;
     effects.push({ action: "deal_damage", who: cle, amount: part, ...(jeton.damage_type ? { damage_type: jeton.damage_type } : {}) });
-    morceaux.push(`${ligne.label} ${part}`);
+    morceaux.push(part === choisie ? `${ligne.label} ${part}` : `${ligne.label} ${part} (${choisie}, sauvegarde réussie)`);
     if (jeton.damage_type && campagne) {
       defenses[cle] = await targetDamageDefenses(supabase, { target: ligne, isPc: ligne.entity_id !== null && pcEntityIds.has(ligne.entity_id), campaignId: p.campaignId, worldId: campagne.worldId, locale: p.locale, typesSubis: [jeton.damage_type] });
     }

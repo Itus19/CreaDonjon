@@ -19,6 +19,9 @@ let naturels: number[] = [];
 const bonus: Record<string, number> = { worg: 2, ogre: -1 };
 let demandeLeSort: { metamagie?: { ids: string[] } } = {};
 let tenir = false;
+/** V4-118 (H4) : une Boule de feu maison dont les 28 dégâts sont une réserve à partager. */
+let enReserve = false;
+let lanceurId = "e-kaelis";
 
 vi.mock("@/src/server/services/participantSave", () => ({
   targetSaveBonus: async (_s: unknown, p: { target: CombatParticipantRow }) => ({ bonus: bonus[p.target.id] ?? 0, hint: null, dice: [], situation: { avantage: "normal", bonus: 0 } }),
@@ -32,9 +35,11 @@ vi.mock("@/src/server/services/characterActions", () => ({
     const { avecLeLanceur } = await vi.importActual<typeof import("@/src/server/services/characterActions")>("@/src/server/services/characterActions");
     const cibles = typeof p.jeu.cibles === "function" ? p.jeu.cibles(demandeLeSort.metamagie?.ids ?? []) : p.jeu.cibles;
     // `tenir` : la même sauvegarde impose À terre, tenu par la concentration (effet qui dure de l'exécuteur).
-    const charge = tenir
+    const base = tenir
       ? effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", save: { ability: "dex", effect_on_success: "half" }, target: { immune_conditions_block: ["prone"] }, repeat_save: "turn_end" }] }, new Map([["spell_casting", { duration: { unit: "minute", amount: 1 }, concentration: true }]]))
       : effectsV1ToV2({ effects: [{ id: "e1", formula: { op: "dice", count: 8, faces: 6 }, damage_type: "fire", save: { ability: "dex", effect_on_success: "half" } }] });
+    const enPool = (l: readonly import("@/src/core/rules/triggers").EffectNode[] | undefined) => l?.map((n) => (n.action === "deal_damage" ? { ...n, pool: true as const } : n));
+    const charge = enReserve ? { ...base, effects: base.effects.map((e) => (e.action === "saving_throw" ? { ...e, on_fail: enPool(e.on_fail), on_pass: enPool(e.on_pass) } : e)) } : base;
     const joue = runEffectList({
       effects: charge.effects,
       durableEffects: charge.durable_effects,
@@ -52,7 +57,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
       remainingSlots: 1,
       damage: { expression: "8d6", total: 28, trace: [] },
       ...(demandeLeSort.metamagie ? { metamagie: { ids: demandeLeSort.metamagie.ids, points: 1, gratuite: null } } : {}),
-      ...(joue.ok ? { jeu: { effects: joue.effects, applied: joue.applied } } : {}),
+      ...(joue.ok ? { jeu: { effects: joue.effects, applied: joue.applied, ...(joue.reserve ? { reserve: joue.reserve } : {}) } } : {}),
     };
   },
 }));
@@ -71,7 +76,7 @@ const jouer = (cibles: CombatParticipantRow[], proteges?: { ids: string[]; facon
     campaignId: "c",
     worldId: "w",
     locale: "fr",
-    casterEntityId: "e-kaelis",
+    casterEntityId: lanceurId,
     dc: 15,
     ability: "dex",
     imposes: [],
@@ -90,7 +95,36 @@ beforeEach(() => {
   variante = null;
   naturels = [];
   tenir = false;
+  enReserve = false;
+  lanceurId = "e-kaelis";
   demandeLeSort = {};
+});
+
+describe("V4-118 (H4, esquisse A) : une réserve de dégâts dans un sort de zone à la table", () => {
+  const COMBAT = "3b241101-e2bb-4255-8caf-4136c566a962";
+  const w = ligne("7c9e6679-7425-40de-944b-e07fc1f90ae7", "Worg", { combat_id: COMBAT } as Partial<CombatParticipantRow>);
+  const o = ligne("1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed", "Ogre", { combat_id: COMBAT } as Partial<CombatParticipantRow>);
+
+  it("sur des créatures seulement : les sauvegardes se jouent, les dégâts attendent les parts", async () => {
+    enReserve = true;
+    lanceurId = "39335772-0a92-4ce8-befd-4a0e7eb42bb0";
+    naturels = [14, 3]; // Worg réussit, Ogre rate.
+    bonus[w.id] = 2;
+    const r = await jouer([w, o]);
+    if (!r.ok) throw new Error("refus");
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([]);
+    expect(r.reserve).toMatchObject({ label: "Boule de feu", total: 28, plafond: null, cibles: [{ participantId: w.id, part: 14 }, { participantId: o.id, part: 14 }] });
+    expect(r.faits).toEqual(["Worg : sauvegarde réussie, sa part de la réserve à répartir.", "Ogre : sauvegarde ratée, sa part de la réserve à répartir."]);
+  });
+
+  it("avec un PJ dans la zone : la répartition par défaut, et sa demande fige sa part", async () => {
+    enReserve = true;
+    naturels = [3];
+    const r = await jouer([w, brann]);
+    if (!r.ok) throw new Error("refus");
+    expect(r.reserve).toBeUndefined();
+    expect(r.demandes[0]).toMatchObject({ effect: { on_fail: { damage: 14 }, on_success: { damage: 7 } } });
+  });
 });
 
 describe("jouerSortDeZoneALaTable (V4-144)", () => {

@@ -52,6 +52,8 @@ export interface ReponseActivation {
 /** V4-118 (H4, esquisse table A) : la réserve lancée au jet, telle que le serveur la rend (jeton signé, parts par défaut). */
 export interface ReserveARepartir {
   jeton: string;
+  /** Le nom de la capacité ou du sort, pour l'étiquette de la carte. */
+  label: string;
   total: number;
   plafond: number | null;
   cibles: { participantId: string; label: string; part: number }[];

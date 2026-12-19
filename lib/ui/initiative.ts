@@ -1,3 +1,4 @@
+import type { ReserveARepartir } from "@/lib/ui/activationApi";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { OWN_INITIATIVE_MAX, OWN_INITIATIVE_MIN, sortByInitiative } from "@/src/core/rules/combat";
@@ -462,6 +463,8 @@ export interface ReponseJetCible {
   dice: RollDisplay | null;
   /** V4-147 : ce que le jet a fait bouger (Vague tonnante, Poussée) ; la table l'annonce, rien ne bouge d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone, à répartir sous le résultat avant « Infliger ». */
+  reserve?: ReserveARepartir;
 }
 
 /** Après une touche, les dégâts à lancer sur la même cible, critique compris ; `null` sinon. */

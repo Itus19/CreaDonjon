@@ -133,7 +133,7 @@ import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
-import { runEffectList, type Repartition, type SharedDiceInfo } from "@/src/core/rules/effectList";
+import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
@@ -855,7 +855,8 @@ export interface CastSpellOutcome {
   /** V4-147 : le lanceur se téléporte (Foulée brumeuse) : portée, lieu vu ou décrit, compagnons, nom du sort et du lanceur. */
   teleport?: { range_m: number; to: "seen" | "described"; companions: number; nom: string; lanceur: string };
   /** V4-120 : les effets résolus par l'exécuteur pour les cibles de `jeu` (sauvegardes, dégâts figés, effets qui durent). */
-  jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
+  /** V4-118 (H4) : `reserve`, la réserve de dégâts lancée (total, plafond, parts par défaut), pour la faire répartir à la table. */
+  jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[]; reserve?: ReserveDeDegats };
   /** V4-171 : lancé par l'Intervention divine (sans emplacement) ; `souhait` : Souhait, au niveau 20. */
   interventionDivine?: { souhait: boolean };
   /** V4-171 : les listes du sort (Incantation puissante améliorée : un sort mineur de clerc). */
@@ -1207,7 +1208,7 @@ export async function castSpell(
         ...(estAttaque ? { attackVerdict: { hit: params.rollDamage === false ? null : true, critical: params.critical } } : {}),
       });
       if (!joue.ok) console.error("Sort injouable par l'exécuteur", params.spellKey, joue.reason, joue.detail);
-      else if (params.jeu) jeu = { effects: joue.effects, applied: joue.applied };
+      else if (params.jeu) jeu = { effects: joue.effects, applied: joue.applied, ...(joue.reserve ? { reserve: joue.reserve } : {}) };
       for (const { roll, bonus } of aEnregistrer) {
         await recordRoll(supabase, params.campaignId, {
           expression: roll.expression,

@@ -123,6 +123,7 @@ import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefu
 import { serverRng } from "@/src/server/services/rng";
 import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
+import type { ReserveARepartir } from "@/src/server/services/jetonDeReserve";
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { ciblesDuMot, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
@@ -925,6 +926,8 @@ export type TargetedRollResult =
       dice: RollDisplay | null;
       /** V4-147 (esquisse A) : qui bouge et de combien ; rien n'a bougé d'office, la fenêtre de la table l'annonce. */
       annonces?: AnnonceDeDeplacement[];
+      /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone, lancée ; ses dégâts attendent « Infliger ». */
+      reserve?: ReserveARepartir;
     }
   | { ok: false; reason: TargetedRollErrorReason; detail?: { refusal: TargetRefusal; value: string } };
 
@@ -1400,6 +1403,8 @@ export async function resolveTargetedRoll(
   let ciblesDeZone: CombatParticipantRow[] | null = null;
   /** V4-144 : les PJ cochés, à qui la sauvegarde est demandée une fois le jet journalisé. */
   let demandesDeZone: DemandeDeZone[] = [];
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone, à répartir avant « Infliger ». */
+  let reserveDeZone: ReserveARepartir | null = null;
   /** V4-144 : les effets qui durent des cibles qui ont raté (état tenu par la concentration, sauvegarde répétée), posés après les dégâts. */
   const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
@@ -2661,6 +2666,7 @@ export async function resolveTargetedRoll(
       for (const f of joue.faits) fait(f);
       effects.push(...joue.effects);
       demandesDeZone = joue.demandes;
+      reserveDeZone = joue.reserve ?? null;
       tenues.push(...joue.tenues);
       annonces.push(...joue.annonces);
       amount = joue.cast.damage?.total ?? null;
@@ -3174,6 +3180,7 @@ export async function resolveTargetedRoll(
     saveRequestId: saveRequestIdDeZone,
     dice: rollsForDisplay(shown),
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(reserveDeZone ? { reserve: reserveDeZone } : {}),
   };
 }
 

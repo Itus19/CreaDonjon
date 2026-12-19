@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { lireReserve, retenirLaReserve, signerReserve } = await import("./reserveALaTable");
+const { lireReserve, retenirLaReserve, signerReserve } = await import("./jetonDeReserve");
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 
 const CLE = { id: "k1", secret: Buffer.alloc(32, 7) };

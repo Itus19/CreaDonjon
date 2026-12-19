@@ -512,6 +512,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             ...sortieDepuisJetCible(reponse, demande.kind, { acteur: p.nomActeur, cible: nomCible, libelle: textes.libelle }),
             // V4-147 : ce que le jet a fait bouger s'annonce à la table (l'outil de dés ouvre la fenêtre).
             ...(reponse.annonces && reponse.annonces.length > 0 ? { annonces: reponse.annonces, combatId: p.combatId } : {}),
+            // V4-118 (H4, esquisse A) : la réserve d'un sort de zone se répartit sous le résultat.
+            ...(reponse.reserve && p.acteur.kind === "character" ? { reserve: { reserve: reponse.reserve, lanceurEntityId: p.acteur.entityId } } : {}),
             // V4-173 (esquisse 2A) : Briseur de hordes, sous le résultat d'une attaque à l'arme.
             ...(ouverturesDuBriseur(demande, cibleId) ?? {}),
           };

@@ -231,6 +231,21 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(partsPermises(reserve, ["a", "b"], { a: -1 })).toBe(false);
   });
 
+  it("H4 : une réserve dans une sauvegarde « pour moitié » : la part d'une cible qui réussit est divisée par deux", () => {
+    const dix = { op: "num" as const, value: 10 };
+    const r = runEffectList({
+      effects: [{ action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 15 },
+        on_fail: [{ action: "deal_damage", who: "target", amount: dix, damage_type: "force", pool: true }],
+        on_pass: [{ action: "deal_damage", who: "target", amount: { op: "floor", args: [{ op: "div", args: [dix, { op: "num", value: 2 }] }] }, damage_type: "force", pool: true }] }],
+      durableEffects: [], actorId: "lanceur", targetIds: ["a", "b"],
+      ctx: { actors: { ...ctxDegats.actors, a: { conditions: [], features: [], numbers: {}, saveOutcomes: { dex: "fail" } }, b: { conditions: [], features: [], numbers: { "save.dex": 30 } } } },
+      originId: "gerbe", currentTurn: null, round: null, rng: { nextInt: () => 9 },
+    });
+    if (!r.ok) throw new Error(r.reason);
+    expect(r.reserve).toMatchObject({ total: 10, parts: { a: 5, b: 5 } });
+    expect(r.effects.filter((e) => e.action === "deal_damage").map((e) => (e.action === "deal_damage" ? [e.who, e.amount] : null))).toEqual([["a", 5], ["b", 2]]);
+  });
+
   it("H4 : le schéma refuse un plafond sans réserve", () => {
     expect(zEffect.safeParse({ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, max_per_target: { op: "num", value: 2 } }).success).toBe(false);
     expect(zEffect.safeParse({ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, pool: true, max_per_target: { op: "num", value: 2 } }).success).toBe(true);

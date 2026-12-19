@@ -1,3 +1,4 @@
+import type { ReserveARepartir } from "@/lib/ui/activationApi";
 import type { DeSaisiUi, SaisieDeLaTable } from "@/lib/ui/deDeLaTable";
 import { DIE_TYPES, type DieType } from "@/src/core/dice/roll";
 import { extractDiceGroups, parseRollDetail, type DiceGroup, type RollChip } from "@/src/core/dice/parseRollDetail";
@@ -165,6 +166,8 @@ export interface SortieJet {
   combatId?: string;
   /** V4-147 : l'entité qui se téléporte (sort lancé depuis la fiche), pour « Choisir sur le plan ». */
   entiteId?: string;
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone et le lanceur ; l'outil montre les pas « − / + » et « Infliger ». */
+  reserve?: { reserve: ReserveARepartir; lanceurEntityId: string };
   /** V4-147 : lit les jetons du plan au toucher de « Choisir sur le plan » (une lecture, seulement sur ce geste). */
   chargerJetons?: () => Promise<JetonPlan[] | null>;
   /** V4-173 (esquisse 1A) : le nom de la créature Cachée que ce test de Perception a trouvée ; elle n'est plus Cachée. */
