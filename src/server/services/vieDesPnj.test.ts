@@ -17,8 +17,8 @@ const supabase = {} as SupabaseClient<Database>;
 describe("V4-198 — la vie d'un PNJ, pour son repos long", () => {
   it("lit l'archétype choisi sur sa page ; sans archétype, aucune vie (il dort la nuit) ; une lecture par type de bloc", async () => {
     const vies = await vieDesPnj(supabase, emptyScene("lieu"), ["veilleur", "inconnu", "veilleur"]);
-    expect(vies.get("veilleur")?.archetype.key).toBe("garde");
-    expect(vies.get("inconnu")).toBeNull();
+    expect(vies.get("veilleur")?.archetype?.key).toBe("garde");
+    expect(vies.get("inconnu")?.archetype).toBeNull();
     expect(lus).toEqual([["veilleur", "inconnu"], ["veilleur", "inconnu"]]);
   });
 });

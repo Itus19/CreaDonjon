@@ -12,17 +12,18 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 type TypedClient = SupabaseClient<Database>;
 
 /**
- * V4-198 — la vie de chaque PNJ (sa graine et son archétype), pour son repos long (`retourDesUsages`).
- * D'abord la scène, sans requête (les gens attachés au lieu) ; sinon sa page : l'archétype choisi à la
- * main (bloc `personality`) ou déduit de son métier (`infobox`), deux petites requêtes pour tous, et sa graine
- * tirée de son identifiant. `null` : aucun archétype, il dort la nuit.
+ * V4-198 — la vie de chaque PNJ (sa graine, son archétype, son agenda et ses états), pour son repos long
+ * (`retourDesUsages`). D'abord la scène, sans requête (l'agenda du lieu, les gens qui y sont attachés) ;
+ * l'archétype d'un PNJ qui n'y est pas attaché se lit sur sa page : choisi à la main (bloc `personality`)
+ * ou déduit de son métier (`infobox`), deux petites requêtes pour tous, et sa graine tirée de son
+ * identifiant. Sans archétype, `archetype: null` : il dort la nuit.
  */
-export async function vieDesPnj(supabase: TypedClient, scene: SceneState, ids: readonly string[]): Promise<Map<string, VieDuPnj | null>> {
-  const vies = new Map<string, VieDuPnj | null>();
+export async function vieDesPnj(supabase: TypedClient, scene: SceneState, ids: readonly string[]): Promise<Map<string, VieDuPnj>> {
+  const vies = new Map<string, VieDuPnj>();
   const aLire: string[] = [];
   for (const id of new Set(ids)) {
     const vie = vieDansLaScene(scene, id);
-    if (vie) vies.set(id, vie);
+    if (vie.archetype && vie.seed !== undefined) vies.set(id, { seed: vie.seed, archetype: vie.archetype, agenda: vie.agenda, conditions: vie.conditions });
     else aLire.push(id);
   }
   if (aLire.length === 0) return vies;
@@ -39,8 +40,8 @@ export async function vieDesPnj(supabase: TypedClient, scene: SceneState, ids: r
   }
   for (const id of aLire) {
     const cle = archetypeDeVie({ routine: routines.get(id) ?? null, metier: metierDesEntrees(infoboxes.get(id) ?? []) }).key;
-    const archetype = cle ? archetypeParCle(cle) : null;
-    vies.set(id, archetype ? { seed: seedFromId(id), archetype } : null);
+    const { agenda, conditions } = vieDansLaScene(scene, id);
+    vies.set(id, { seed: seedFromId(id), archetype: cle ? archetypeParCle(cle) : null, agenda, conditions });
   }
   return vies;
 }

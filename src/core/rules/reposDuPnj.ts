@@ -1,50 +1,72 @@
 import type { SceneState } from "./scene";
 import { archetypeParCle, type LifeArchetype } from "../worldgen/archetypes";
+import { agendaDe } from "../worldgen/agenda";
 import { attachedPeople } from "../worldgen/occupants";
-import { position } from "../worldgen/position";
+import { position, type AgendaEntry, type LifeCondition } from "../worldgen/position";
 
 /**
  * V4-198 — le repos long d'un PNJ, qui lui rend ses sorts bornés (« 1/Day »), comme au personnage.
  *
- * Avec un archétype de vie (`archetypes.ts`), il se repose quand sa routine le laisse chez lui huit heures
- * d'affilée : la nuit pour un artisan, le matin pour un garde qui sort de sa nuit de garde ou pour un
- * joueur qui rentre de la taverne. Sans archétype (« Reste sur place »), il dort la nuit et se lève à
- * l'aube. Tout est déterministe (sa graine), aucun dé.
+ * Il se repose quand sa vie le laisse huit heures d'affilée au repos (`position()`, `archetypes.ts`) : chez
+ * lui, la nuit pour une artisane, au sortir de sa nuit de garde pour un garde ; un rendez-vous de son agenda
+ * l'interrompt ; en prison ou blessé, il se repose quand même ; parti ailleurs (en fuite, hors de son séjour),
+ * il dort la nuit. Sans archétype (« Reste sur place »), il veille de 6 h à 22 h et dort la nuit. Tout est
+ * déterministe (sa graine), aucun dé.
  */
 
 /** L'heure où se lève un PNJ sans routine : l'aube, 6 h (en minutes depuis minuit). */
 export const AUBE_DU_PNJ = 6 * 60;
 /** Son repos long dure 8 heures, comme celui du personnage (`LONG_REST_MIN_MINUTES`). */
 export const REPOS_LONG_DU_PNJ = 8 * 60;
-/** Au-delà de trois jours sans huit heures chez lui, on lui rend ses sorts à l'aube (une routine sans répit). */
+/** Au-delà de trois jours sans huit heures de repos, on lui rend ses sorts à l'aube (une vie sans répit). */
 const HEURES_SCRUTEES = 72;
+/** Ailleurs, il dort de 22 h à 6 h. */
+const NUIT = { de: 22, a: 6 };
 
 const JOUR = 24 * 60;
 
-/** Sa vie, telle que la lit `position()` : sa graine et son archétype. */
+/** Sans archétype : il veille de 6 h à 22 h (hors de chez lui pour `position()`), il dort le reste. */
+const VEILLE_DE_JOUR: LifeArchetype = {
+  key: "veille_de_jour",
+  label: "Reste sur place",
+  routine: [{ where: "street", from: AUBE_DU_PNJ / 60, to: NUIT.de, days: "all", chance: 1 }],
+  jitter_minutes: 0,
+  absence_days_per_10: 0,
+};
+
+/** Sa vie, telle que la lit `position()` : sa graine, son archétype (`null` : aucun), son agenda et ses états. */
 export interface VieDuPnj {
   seed: number;
-  archetype: LifeArchetype;
+  archetype: LifeArchetype | null;
+  agenda?: readonly AgendaEntry[];
+  conditions?: readonly LifeCondition[];
 }
 
-/** Sans routine : la première aube qui suit d'au moins 8 heures son dernier sort borné. */
 function aubeApresLeRepos(dernier: number): number {
   const auPlusTot = dernier + REPOS_LONG_DU_PNJ;
   const aube = Math.floor(auPlusTot / JOUR) * JOUR + AUBE_DU_PNJ;
   return aube < auPlusTot ? aube + JOUR : aube;
 }
 
+/** Cette heure-là compte-t-elle dans son repos ? */
+function auRepos(vie: VieDuPnj, jour: number, heure: number): boolean {
+  const ou = position({ seed: vie.seed, archetype: vie.archetype ?? VEILLE_DE_JOUR, places: {}, ...(vie.agenda ? { agenda: vie.agenda } : {}), ...(vie.conditions ? { conditions: vie.conditions } : {}) }, { day: jour, hour: heure });
+  if (ou.kind === "dead") return true;
+  if (ou.kind === "away") return heure >= NUIT.de || heure < NUIT.a;
+  if (ou.reason === "agenda") return false;
+  return ou.reason === "condition" || ou.where === "home";
+}
+
 /**
  * La minute absolue où ses sorts bornés lui reviennent, après son dernier sort borné (`dernier`) : la fin
- * des premières huit heures pleines qu'il passe chez lui ensuite, d'après sa routine ; sans routine, l'aube.
+ * des premières huit heures pleines de repos qui suivent ; `null` : il dort la nuit, se lève à l'aube.
  */
 export function retourDesUsages(dernier: number, vie: VieDuPnj | null): number {
-  if (!vie) return aubeApresLeRepos(dernier);
+  const qui: VieDuPnj = vie ?? { seed: 0, archetype: null };
   const premiere = Math.ceil(dernier / 60);
   let suite = 0;
   for (let h = premiere; h < premiere + HEURES_SCRUTEES; h++) {
-    const ou = position({ seed: vie.seed, archetype: vie.archetype, places: {} }, { day: Math.floor(h / 24), hour: ((h % 24) + 24) % 24 });
-    suite = ou.kind === "place" && ou.where === "home" ? suite + 1 : 0;
+    suite = auRepos(qui, Math.floor(h / 24), ((h % 24) + 24) % 24) ? suite + 1 : 0;
     if (suite * 60 >= REPOS_LONG_DU_PNJ) return (h + 1) * 60;
   }
   return aubeApresLeRepos(dernier);
@@ -59,13 +81,15 @@ export function usagesAvantLeRepos(entree: { retour: number; cles: Readonly<Reco
 }
 
 /**
- * Sa vie lue sans requête dans la scène, s'il est attaché au lieu (`scene.life` : graine et archétype de
- * la présence par pièce) ; sinon `null`, et le service la cherche sur sa page (`archetypeDeVie`).
+ * Sa vie lue sans requête dans la scène : son agenda et ses états (l'agenda du lieu, `scene.life.agenda`)
+ * et, s'il est attaché au lieu, sa graine et son archétype (la présence par pièce). `archetype` absent :
+ * le service le cherche sur sa page (`vieDesPnj.ts`).
  */
-export function vieDansLaScene(scene: SceneState, entityId: string): VieDuPnj | null {
+export function vieDansLaScene(scene: SceneState, entityId: string): { seed?: number; archetype?: LifeArchetype; agenda: AgendaEntry[]; conditions: LifeCondition[] } {
   const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return null;
+  if (!life || life.locationId !== scene.locationId) return { agenda: [], conditions: [] };
   const o = attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((p) => p.entityId === entityId);
   const archetype = o ? archetypeParCle(o.archetype) : null;
-  return o && archetype ? { seed: o.seed, archetype } : null;
+  const { agenda, conditions } = agendaDe(life.agenda ?? [], { entityId, ...(o ? { seed: o.seed } : {}) });
+  return { agenda, conditions, ...(o && archetype ? { seed: o.seed, archetype } : {}) };
 }
