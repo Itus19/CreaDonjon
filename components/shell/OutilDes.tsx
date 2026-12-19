@@ -672,12 +672,14 @@ export default function OutilDes({
             <li key={c.id}>
               <button
                 type="button"
+                // V4-189 (esquisse A) : une cible au-delà de la longue portée de l'arme ne se choisit pas.
+                disabled={c.portee?.hors === true}
                 onClick={() => {
                   setCibleId(c.id);
                   setListeCibles(false);
                 }}
                 aria-pressed={c.id === cibleId}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-panel-raised ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-panel-raised disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent ${
                   c.id === cibleId ? "border border-accent text-accent" : "border border-transparent text-ink"
                 }`}
               >
@@ -696,6 +698,8 @@ export default function OutilDes({
                     )}
                   </span>
                   {c.savoir && <small className="truncate font-normal text-ink-soft">{c.savoir}</small>}
+                  {/* V4-189 (esquisse A) : la distance du tir, et son verdict (un aperçu, le serveur tranche). */}
+                  {c.portee && <small className="truncate font-normal text-ink-soft">{c.portee.texte}</small>}
                 </span>
                 {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
               </button>

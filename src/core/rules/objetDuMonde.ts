@@ -54,6 +54,8 @@ export const zObjetDuMonde = z.object({
     .optional(),
   /** Une dégradation (déchirure, bris) que Réparation peut effacer. */
   degrade: z.literal(true).optional(),
+  /** V4-189 : les dégâts que l'objet a subis des coups qu'on lui porte (comme les marques `pan:` d'un mur, V4-179). */
+  degats: z.number().int().nonnegative().max(10000).optional(),
 });
 export type ObjetDuMonde = z.infer<typeof zObjetDuMonde>;
 

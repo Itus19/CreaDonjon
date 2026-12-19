@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { dropRoomsOutsideLocation,
+  garderLesAssommes,
+  laisserLesAssommes,
+  SANS_CONNAISSANCE,
   DAY_MINUTES,
   SKETCH_SPOKEN_ANCHOR_THRESHOLD,
   addSketch,
@@ -316,5 +319,29 @@ describe("V3.2-19 — dropRoomsOutsideLocation", () => {
   });
   it("une scène écrite avant ce ticket passe Zod sans pièce", () => {
     expect(zSceneState.safeParse(emptyScene("fanal")).success).toBe(true);
+  });
+});
+
+describe("V4-189 — un PNJ assommé laissé après le combat", () => {
+  const base = { ...emptyScene("taverne", { day: 3, hour: 20, minute: 10 }), present: [{ entityId: "brute", zone: "engaged" as const }, { entityId: "aubergiste", zone: "near" as const }] };
+
+  it("reste sans connaissance une heure de jeu, puis reprend connaissance", () => {
+    const laisse = laisserLesAssommes(base, ["brute"]);
+    expect(laisse.present.find((p) => p.entityId === "brute")?.disposition).toBe(SANS_CONNAISSANCE);
+    expect(laisse.assommes).toEqual([{ entityId: "brute", locationId: "taverne", reveil: { day: 3, hour: 21, minute: 10 }, zone: "engaged" }]);
+    const apres30 = advanceSceneTime(laisse, 30);
+    expect(apres30.present.find((p) => p.entityId === "brute")?.disposition).toBe(SANS_CONNAISSANCE);
+    const apres60 = advanceSceneTime(apres30, 30);
+    expect(apres60.present.find((p) => p.entityId === "brute")).toEqual({ entityId: "brute", zone: "engaged" });
+    expect(apres60.assommes).toBeUndefined();
+  });
+
+  it("revient aux Présents si la vie du lieu l'en a retiré, mais pas dans un autre lieu", () => {
+    const laisse = laisserLesAssommes(base, ["brute"]);
+    const vide = garderLesAssommes({ ...laisse, present: [] });
+    expect(vide.present).toEqual([{ entityId: "brute", zone: "engaged", disposition: SANS_CONNAISSANCE }]);
+    const ailleurs = garderLesAssommes({ ...laisse, locationId: "rue", present: [] });
+    expect(ailleurs.present).toEqual([]);
+    expect(ailleurs.assommes).toHaveLength(1);
   });
 });

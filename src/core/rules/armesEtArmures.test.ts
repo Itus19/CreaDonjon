@@ -18,7 +18,20 @@ import {
   attaquesSelonChargement,
   rendreLesMunitions,
   retirerUneMunition,
+  allongeDesArmesTenues,
+  armeImprovisee,
+  armeImproviseeNommee,
+  armureSansGeneDuMithral,
+  coupAuContactDemande,
+  lancerUnExemplaire,
+  maitriseDeLArme,
+  MARQUE_ASSOMME,
+  reveilDeLAssomme,
+  avecUneMunitionTiree,
+  munitionsTireesDesUsages,
+  sansMunitionsTirees,
 } from "./armesEtArmures";
+import { applyHealing } from "./deathSaves";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
 import { applyEffects, type TurnState } from "./turn";
 import { characterSheet, rollBonus, type CharacterBuild, type EquippedItem, type ResolvedRuleset } from "./sheet";
@@ -235,7 +248,7 @@ describe("V4-93 — assommer, appliqué par le cœur commun du tour", () => {
 
   it("« je l'assomme » sur le coup qui mettrait à 0 PV : 1 PV, Inconscient", () => {
     const r = applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 8, knock_out: true }]);
-    expect(r.state.actors.g).toMatchObject({ hp: { current: 1 }, conditions: ["unconscious"] });
+    expect(r.state.actors.g).toMatchObject({ hp: { current: 1 }, conditions: ["unconscious", MARQUE_ASSOMME] });
     expect(r.changes).toContainEqual(expect.objectContaining({ kind: "condition", who: "g", key: "unconscious", added: true }));
   });
 
@@ -258,5 +271,104 @@ describe("V4-184 — la rouille d'une arme (Antennes de l'oxydeur)", () => {
     const m = modificateurDeRouille(2, "item:e", "Épée longue");
     expect(m).toEqual({ target: "attack.weapon", op: "add", value: -2, layer: 6, source: "item:e", label: "Épée longue (rouillée)", when: { this_item: true } });
     expect(armeMagique({ rollModifiers: [m] } as unknown as Parameters<typeof armeMagique>[0], "e")).toBe(false);
+  });
+});
+
+describe("V4-189 — l'allonge du personnage", () => {
+  it("1,5 m les mains vides ou avec un arc, 3 m avec une arme Allonge", () => {
+    expect(allongeDesArmesTenues([])).toBeCloseTo(1.5);
+    expect(allongeDesArmesTenues([{ properties: ["ammunition", "two-handed"], isRanged: true }])).toBeCloseTo(1.5);
+    expect(allongeDesArmesTenues([{ properties: ["finesse"], isRanged: false }, { properties: ["heavy", "reach", "two-handed"], isRanged: false }])).toBeCloseTo(3);
+  });
+});
+
+describe("V4-189 — l'arme improvisée", () => {
+  it("1d4 contondant, lancée à 6 m, sans maîtrise ; une arme ordinaire garde la sienne", () => {
+    const a = armeImprovisee();
+    expect(a).toMatchObject({ damageDice: "1d4", damageType: "bludgeoning", isRanged: false, range: { normalFt: 20, longFt: 60 } });
+    expect(maitriseDeLArme(a)).toBe(false);
+    expect(maitriseDeLArme({ properties: ["finesse"] })).toBe(true);
+  });
+
+  it("« je lui fracasse une chaise » nomme la chaise ; une épée n'est pas improvisée", () => {
+    expect(armeImproviseeNommee("Je lui fracasse une chaise sur le crâne")).toBe("chaise");
+    expect(armeImproviseeNommee("je le frappe avec le pied de table")).toBe("pied de table");
+    expect(armeImproviseeNommee("je frappe le garde avec mon épée")).toBeNull();
+  });
+
+  it("frapper avec son arc est un coup au contact ; tirer ne l'est pas", () => {
+    expect(coupAuContactDemande("je le cogne avec mon arc")).toBe(true);
+    expect(coupAuContactDemande("je tire sur le gobelin avec mon arc")).toBe(false);
+    expect(coupAuContactDemande("je frappe et je tire")).toBe(false);
+  });
+});
+
+describe("V4-189 — l'armure de mithral", () => {
+  const harnois = { strengthMinimum: 15, stealthDisadvantage: true, base: 18 };
+  it("lève la Force minimale et le désavantage en Discrétion de sa base, rien d'autre", () => {
+    expect(armureSansGeneDuMithral(harnois, ["mithral-armor", "plate-armor"])).toEqual({ base: 18 });
+    expect(armureSansGeneDuMithral(harnois, [null, "plate-armor"])).toBe(harnois);
+  });
+
+  it("un harnois de mithral ne réduit pas la vitesse d'un personnage à 13 en Force", () => {
+    const FIGHTER = { key: "fighter", label: "Guerrier", hitDie: 10, savingThrowProficiencies: ["str", "con"] as const };
+    const build: CharacterBuild = { species: "human", classes: [{ key: "fighter", level: 1 }], abilities: { assigned: { str: 13, dex: 10, con: 12, int: 10, wis: 10, cha: 10 } }, featureKeys: [] };
+    const ruleset: ResolvedRuleset = { classes: { fighter: FIGHTER }, features: {}, proficiencyKeys: ["all-armor", "shields"] };
+    const porte = (armure: { strengthMinimum?: number; stealthDisadvantage?: boolean }): EquippedItem => ({ key: "h", label: "Harnois", equipped: true, modifiers: [{ target: "ac", op: "set", value: 18, layer: 6, source: "item:h", label: "Harnois" }], armorCategory: "Heavy", ...armure });
+    const ordinaire = characterSheet(build, ruleset, [porte({ strengthMinimum: 15, stealthDisadvantage: true })], []);
+    const mithral = characterSheet(build, ruleset, [porte(armureSansGeneDuMithral({ strengthMinimum: 15, stealthDisadvantage: true }, ["mithral-armor"]))], []);
+    expect(ordinaire.speed.value).toBe(20);
+    expect(mithral.speed.value).toBe(30);
+    expect(mithral.skills.stealth.rollState).toBe("normal");
+    expect(mithral.ac.value).toBe(18);
+  });
+});
+
+describe("V4-189 — l'assommé se réveille", () => {
+  const scene = { __v: 4, locationId: "x", present: [], time: { day: 1, hour: 8, minute: 0 }, lighting: "bright", zones: {}, budgets: {} } as unknown as TurnState["scene"];
+  const budget = { action: 1, bonus: 1, reaction: 1, movement: 9, free: 1 };
+
+  it("dès qu'il regagne des PV (un PNJ)", () => {
+    const etat: TurnState = { scene, actors: { g: { hp: { current: 5, max: 7, temp: 0 }, conditions: ["prone"], resources: {}, budget } } };
+    const assomme = applyEffects(etat, [{ action: "deal_damage", who: "g", amount: 8, knock_out: true }]).state;
+    const soigne = applyEffects(assomme, [{ action: "heal", who: "g", amount: 2 }]).state.actors.g!;
+    expect(soigne).toMatchObject({ hp: { current: 3 }, conditions: ["prone"] });
+  });
+
+  it("dès qu'il regagne des PV (un personnage, avec ses jets contre la mort)", () => {
+    const r = applyHealing({ hp: { current: 1, max: 10, temp: 0 }, conditions: ["unconscious", MARQUE_ASSOMME], deathSaves: { success: 0, fail: 0 } }, 3);
+    expect(r.conditions).toEqual([]);
+    expect(r.hp.current).toBe(4);
+  });
+
+  it("le réveil d'un repos court ; un Inconscient qui n'est pas assommé (Sommeil) n'en change pas", () => {
+    expect(reveilDeLAssomme(["unconscious", MARQUE_ASSOMME, "poisoned"])).toEqual(["poisoned"]);
+    expect(reveilDeLAssomme(["unconscious"])).toBeNull();
+  });
+});
+
+describe("V4-189 — l'arme lancée quitte la main", () => {
+  const sac = (qty: number): InventoryBlockData => ({ __v: 1, items: [{ id: "d", qty, ref: { kind: "rule", key: "dagger" }, equipped: true }], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } });
+
+  it("une dague seule n'est plus en main ; d'une pile, un exemplaire passe sur sa ligne, le reste en main", () => {
+    expect(lancerUnExemplaire(sac(1), "d", () => "n")).toEqual({ inventaire: { ...sac(1), items: [{ id: "d", qty: 1, ref: { kind: "rule", key: "dagger" }, equipped: false }] }, auSol: "d" });
+    const pile = lancerUnExemplaire(sac(3), "d", () => "n")!;
+    expect(pile.auSol).toBe("n");
+    expect(pile.inventaire.items).toEqual([
+      { id: "d", qty: 2, ref: { kind: "rule", key: "dagger" }, equipped: true },
+      { id: "n", qty: 1, ref: { kind: "rule", key: "dagger" }, equipped: false },
+    ]);
+    expect(lancerUnExemplaire(sac(1), "x", () => "n")).toBeNull();
+  });
+});
+
+describe("V4-189 — les munitions tirées à la table, sur la ligne du tireur", () => {
+  it("chaque tir s'ajoute aux usages ; la fin du combat les relit par ligne du sac", () => {
+    const un = avecUneMunitionTiree({ "Souffle de feu": 1 }, "f", "arrows");
+    const deux = avecUneMunitionTiree(un, "f", "arrows");
+    expect(deux).toEqual({ "Souffle de feu": 1, "munitions:f:arrows": 2 });
+    expect(munitionsTireesDesUsages(deux)).toEqual({ f: { cle: "arrows", nombre: 2 } });
+    expect(munitionsTireesDesUsages(null)).toEqual({});
+    expect(sansMunitionsTirees(deux)).toEqual({ "Souffle de feu": 1 });
   });
 });
