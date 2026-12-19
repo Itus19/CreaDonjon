@@ -13,6 +13,7 @@ import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } fr
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
+import { horsDAtteinteEthere, MARQUE_ETHERE } from "@/src/core/rules/clignotement";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
@@ -1472,6 +1473,17 @@ export async function resolveTargetedRoll(
     }
   }
   if (params.tirAttire) hintsBefore.push(params.tirAttire);
+
+  // V4-195 (Clignotement) : une cible passée sur le Plan Éthéré (marque de sa ligne) est hors d'atteinte jusqu'au début de
+  // son prochain tour : rien ne part, rien ne s'écrit. Aucune lecture de plus (la ligne est déjà là).
+  if (!params.preset) {
+    const etatsDeLaCible = Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [];
+    const quiAgit = !etatsDeLaCible.includes(MARQUE_ETHERE) ? null : (actorParticipant?.id ?? (ctx ? ((participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId)?.id ?? null) : null));
+    if (horsDAtteinteEthere({ id: target.id, conditions: etatsDeLaCible }, quiAgit)) {
+      fait(`${target.label} est sur le Plan Éthéré : ${actorName} ne peut l'atteindre avant le début de son prochain tour.`);
+      return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+    }
+  }
 
   // V4-195 (Sanctuaire) : le monstre qui vise le porteur de la garde fait d'abord son JS (DD figé à la pose), à chaque
   // attaque ; raté, l'attaque ne part pas : le MJ choisit une autre cible ou la perd. Rien n'est encore écrit.

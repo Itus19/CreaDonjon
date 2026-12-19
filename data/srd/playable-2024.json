@@ -19341,7 +19341,7 @@
       "gaps": [
         {
           "text": "Chaque fois qu’une créature vous touche avec une attaque",
-          "missing": "Joué en solo et à la table pour les coups d'arme, de monstre et les sorts d'attaque d'un personnage ; un sort d'attaque lancé par un monstre du MJ à la table garde son d6 à la main (V4-195).",
+          "missing": "Joué en solo et à la table, pour toute attaque qui touche (arme, monstre, sort d'attaque) ; un assaillant qui voit sans la vue (vision aveugle, perception des vibrations) reste trompé, le moteur ne connaît que l'Aveuglé, la vision aveugle et la vision véritable (V4-195).",
           "brick": "other"
         }
       ]
@@ -19353,7 +19353,7 @@
       "gaps": [
         {
           "text": "Lancez 1d6 à la fin de chacun de vos tours",
-          "missing": "Le d6 de fin de tour est joué en solo et à la table (Journal) ; à la table, rien n'empêche encore de viser la créature éthérée, et le retour à 3 m au plus de l'espace quitté se place à la main (V4-195).",
+          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; le retour à 3 m au plus de l'espace quitté se place à la main, comme l'action contre une créature éthérée (V4-195).",
           "brick": "other"
         }
       ]

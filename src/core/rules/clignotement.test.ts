@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { clignoteALaFinDuTour, phraseDuClignotement } from "./clignotement";
+import { clignoteALaFinDuTour, horsDAtteinteEthere, MARQUE_ETHERE, phraseDuClignotement } from "./clignotement";
+import { conditionLabel } from "./weaponMastery";
 import { effectFromRow, effectToRow, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 
@@ -25,5 +26,13 @@ describe("Clignotement : le d6 de fin de tour (V4-195)", () => {
   it("la phrase dit le dé et le passage", () => {
     expect(phraseDuClignotement({ effet: pose, de: 5, ethere: true }, "Ysolde")).toContain("Plan Éthéré");
     expect(phraseDuClignotement({ effet: pose, de: 2, ethere: false }, "Ysolde")).toContain("reste sur ce plan");
+  });
+
+  it("à la table, la marque met la ligne hors d'atteinte des autres, pas d'elle-même", () => {
+    const cible = { id: "l1", conditions: [MARQUE_ETHERE] };
+    expect(horsDAtteinteEthere(cible, "l2")).toBe(true);
+    expect(horsDAtteinteEthere(cible, "l1")).toBe(false);
+    expect(horsDAtteinteEthere({ id: "l1", conditions: [] }, "l2")).toBe(false);
+    expect(conditionLabel(MARQUE_ETHERE)).toBe("Sur le Plan Éthéré");
   });
 });

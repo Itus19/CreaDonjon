@@ -49,3 +49,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Image miroir à la table** : une touche sur le porteur de doubles (coup d'arme, attaque de monstre, sort d'attaque d'un personnage) lance un d6 par double ; un 3 ou plus, un double prend le coup, ni dégâts ni effet pour le porteur (`coupSurLesDoublesALaTable`). Le compte restant s'écrit sur la ligne de l'effet (le MJ directement, une joueuse par l'écriture signée : l'effet retiré puis reposé) ; le dernier parti, l'effet tombe. Un sort d'attaque lancé par un monstre du MJ garde son d6 à la main.
 - **Clignotement à la table** : à la bascule, le sortant qui porte le sort lance le d6 du serveur, écrit au Journal ; rien n'empêche encore de viser la créature éthérée, ni ne place son retour.
 - **Motif hypnotique** : fin d'effet `shaken` (une action d'une créature à son contact) ; le geste « je secoue X » du solo (V4-184) et le PNJ qui secoue son allié tirent la créature de son hébétude. À la table, le MJ retire l'effet à la main.
+
+## Fait, cinquième lot (« Compléter d'abord », 19 décembre)
+
+- **Image miroir contre un sort de monstre à la table** : le sort d'attaque qu'un monstre du MJ lance (`lancerPourUnMonstre`) passe par le même d6 par double ; un double qui le prend retire la cible des dégâts et de l'état. La fiche du lanceur lit ses sens (vision aveugle, vision véritable).
+- **Clignotement hors d'atteinte à la table** : le d6 réussi pose sur la ligne la marque `ethere` (« Sur le Plan Éthéré »), levée au début de son tour suivant avec la phrase du retour. Tant qu'elle tient, un jet ciblé (attaque, sort) d'une autre ligne ne part pas, et un sort de monstre la retire de ses cibles. Le retour à 3 m au plus de l'espace quitté se place à la main.
+- **Secouer à la table** (Motif hypnotique) : non fait, il faut un geste nouveau à l'écran de la table, donc des esquisses.

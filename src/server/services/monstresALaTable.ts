@@ -20,6 +20,9 @@ import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/target
 import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
+import { horsDAtteinteEthere } from "@/src/core/rules/clignotement";
+import { sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -97,6 +100,8 @@ interface FicheDeLanceur {
   typeDeCreature: string | null;
   /** V4-95 : le type et ses sous-types (`fiend`, `demon`). */
   etiquettes: string[];
+  /** V4-195 (Image miroir) : ses sens (vision aveugle, vision véritable), qui voient au travers des doubles. */
+  sens: Perceiver["senses"];
 }
 
 async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignId: string, locale: Locale, lectureSignee = false): Promise<FicheDeLanceur | null> {
@@ -115,6 +120,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       sauvegarde: (a) => f.saving_throws?.[a] ?? abilityModifier(f.abilities[a]),
       typeDeCreature: typeDeCreatureSrd(f.creature_type),
       etiquettes: etiquettesDeCreature(f.creature_type),
+      sens: sensesFromStatBlock(f.senses).senses,
     };
   }
   if (p.source_kind === "statblock" && p.rule_key) {
@@ -137,6 +143,7 @@ async function ficheDe(supabase: TypedClient, p: CombatParticipantRow, campaignI
       sauvegarde: (a) => monsterSaveBonus(car.statBlock, a),
       typeDeCreature: typeDeCreatureSrd(car.statBlock.creature_type),
       etiquettes: etiquettesDeCreature(car.statBlock.creature_type),
+      sens: sensesFromStatBlock(car.statBlock.senses).senses,
     };
   }
   return null;
@@ -581,6 +588,19 @@ async function jouer(
     return { ok: true, faits, enAttente: false };
   }
 
+  // V4-195 (Clignotement) : une cible passée sur le Plan Éthéré (marque de sa ligne) sort du sort ; sans autre cible, il
+  // est perdu. Aucune lecture de plus.
+  const etherees = cibles.filter((c) => horsDAtteinteEthere({ id: c.id, conditions: etatsDe(c) }, acteur.id));
+  if (etherees.length > 0) {
+    faits.push(`${etherees.map((c) => c.label).join(", ")} : sur le Plan Éthéré, hors d'atteinte de ${nomDuSort}.`);
+    cibles = cibles.filter((c) => !etherees.includes(c));
+    if (cibles.length === 0) {
+      faits.push(`${nomDuSort} est perdu, faute d'autre cible.`);
+      await ecrireLanceur({ ...(usageApres ? { resourcesUsed: usageApres } : {}) });
+      return { ok: true, faits, enAttente: false };
+    }
+  }
+
   // V4-195 (Sanctuaire) : pour viser de son sort nuisible le porteur d'une garde, le lanceur fait d'abord son JS (DD figé
   // à la pose) ; raté, cette cible sort du sort. Sans autre cible, le sort est perdu (l'usage part). Une zone d'effet n'est
   // pas concernée (« ne protège pas des zones d'effet »). Coût (QUOTAS) : une lecture des effets du combat par tel sort.
@@ -649,6 +669,32 @@ async function jouer(
   });
   faits.push(...lance.faits);
   faits.push(...desAjoutes);
+  // V4-195 (Image miroir) : un sort d'attaque qui touche le porteur de doubles peut frapper l'un d'eux à sa place (ni
+  // dégâts ni état pour lui). Coût (QUOTAS) : une lecture des effets du combat, seulement pour un sort d'attaque qui touche.
+  if (mecanique.genre === "attack" && lance.ratees.length > 0) {
+    const pcsIds = new Set([...pcs].filter((x): x is string => typeof x === "string"));
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: p.combat.id, participants: p.lignes, pcEntityIds: pcsIds, callerIsGm: p.callerIsGm });
+    for (const id of [...lance.ratees]) {
+      const c = cibles.find((x) => x.id === id);
+      if (!c) continue;
+      const porteur = porteurDeLaLigne(c, pcsIds);
+      const doubles = await coupSurLesDoublesALaTable(supabase, {
+        campaignId: p.campaignId,
+        effets: effetsLus,
+        porteur,
+        ligne: porteur.startsWith("participant:") ? { bearer: "participant", id: c.id } : { bearer: "entity", id: porteur },
+        porteurLabel: c.label,
+        assaillant: { conditions: etatsDe(acteur), senses: fiche.sens },
+        callerIsGm: p.callerIsGm,
+        rng: serverRng,
+      });
+      if (!doubles) continue;
+      faits.push(doubles.phrase);
+      if (!doubles.detourne) continue;
+      lance.degats.delete(id);
+      lance.ratees.splice(lance.ratees.indexOf(id), 1);
+    }
+  }
   // V4-151 : un mot de pouvoir garde ses dégâts tels que résolus (la mort sur le coup sans type, 12d12 psychiques).
   const typeDesDegats = lance.motDePouvoir ? lance.motDePouvoir.degats.find((d) => d.damage_type)?.damage_type : mecanique.typeDegats;
   const effets: ResolvedEffect[] = lance.motDePouvoir

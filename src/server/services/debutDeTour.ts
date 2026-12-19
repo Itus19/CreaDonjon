@@ -11,7 +11,7 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
-import { advanceCombatTurn, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
+import { advanceCombatTurn, journalCombatEvent, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -19,7 +19,7 @@ import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/serv
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
-import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement } from "@/src/core/rules/clignotement";
 import { serverRng } from "@/src/server/services/rng";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
@@ -194,6 +194,17 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);
     }
   }
+  // V4-195 (Clignotement) : au début de son tour, l'entrant revient du Plan Éthéré (la table place son jeton, à 3 m au plus).
+  const entrantEthere = orderParticipants(participants)[combat.turn_index];
+  if (entrantEthere && Array.isArray(entrantEthere.conditions) && entrantEthere.conditions.includes(MARQUE_ETHERE)) {
+    try {
+      const reste = entrantEthere.conditions.filter((c): c is string => typeof c === "string" && c !== MARQUE_ETHERE);
+      await patchCombatParticipant(supabase, { participantId: entrantEthere.id, patch: { conditions: reste }, actorUserId: params.actorUserId, note: `${entrantEthere.label} revient du Plan Éthéré, dans un espace libre à 3 m au plus de celui qu'il a quitté.` });
+      participants = await listCombatParticipants(supabase, combat.id);
+    } catch (err) {
+      console.error("Retour du Plan Éthéré impossible", entrantEthere.id, err);
+    }
+  }
   const entrant = orderParticipants(participants)[combat.turn_index];
   const pj = entrant?.entity_id ? personnages.find((c) => c.is_pc && c.entity_id === entrant.entity_id) : undefined;
   // V4-115 (F3, D11 + F5) : au début du tour d'une créature, sa Régénération, ses marques de dégâts, son budget
@@ -239,7 +250,14 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
         return e ? [e] : [];
       });
       const clignote = clignoteALaFinDuTour(effets, porteur, serverRng);
-      if (clignote) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phraseDuClignotement(clignote, sortantAvant.label), actorUserId: params.actorUserId, actor: "gm" });
+      const phrase = clignote ? phraseDuClignotement(clignote, sortantAvant.label) : null;
+      // Passé sur le Plan Éthéré : la marque de ligne le met hors d'atteinte jusqu'au début de son prochain tour.
+      const ligneDuSortant = participants.find((l) => l.id === sortantAvant.id);
+      if (clignote?.ethere && phrase && ligneDuSortant) {
+        const etatsDuSortant = Array.isArray(ligneDuSortant.conditions) ? ligneDuSortant.conditions.filter((c): c is string => typeof c === "string") : [];
+        await patchCombatParticipant(supabase, { participantId: ligneDuSortant.id, patch: { conditions: [...etatsDuSortant.filter((c) => c !== MARQUE_ETHERE), MARQUE_ETHERE] }, actorUserId: params.actorUserId, note: phrase });
+        participants = await listCombatParticipants(supabase, combat.id);
+      } else if (phrase) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrase, actorUserId: params.actorUserId, actor: "gm" });
     } catch (err) {
       console.error("Clignotement à la fin du tour impossible", sortantAvant.id, err);
     }
