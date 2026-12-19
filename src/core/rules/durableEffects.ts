@@ -187,10 +187,13 @@ export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | nu
 
 /**
  * V4-184 — un sommeil qu'une créature secoue par une action (Souffle de sommeil : « wakes … if … uses an action to
- * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber.
+ * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber ; V4-195 : tout effet qui porte
+ * la fin `shaken` (Motif hypnotique).
  */
 export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" | "endsOn">): boolean {
-  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && f.subject === "bearer");
+  // V4-195 : ou une fin `shaken` écrite dans la donnée (Motif hypnotique, qui n'endort pas).
+  if (e.endsOn.some((f) => f.event === "shaken")) return true;
+  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && "subject" in f && f.subject === "bearer");
 }
 
 /** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
@@ -490,7 +493,7 @@ export function rollRepeatSave(
  * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
  */
 export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[]): boolean {
-  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.subject === "bearer" && gestes.includes(f.event)));
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.subject === "bearer" && gestes.includes(f.event)));
 }
 
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {

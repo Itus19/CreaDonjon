@@ -164,7 +164,12 @@ function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
       effects.flatMap((e) =>
-        [...(e.action === "saving_throw" ? [e.ability.toLowerCase()] : []), ...effectBranches(e).flatMap(savedAbilities)]
+        [
+          ...(e.action === "saving_throw" ? [e.ability.toLowerCase()] : []),
+          // V4-195 : la sauvegarde d'une cible non consentante (Agrandissement/rapetissement).
+          ...(e.action === "apply_effect" && e.unwilling_save ? [e.unwilling_save.ability.toLowerCase()] : []),
+          ...effectBranches(e).flatMap(savedAbilities),
+        ]
       )
     ),
   ];
@@ -503,6 +508,8 @@ export async function activateFeature(
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
   const selonLaTaille = JSON.stringify(effectNodes).includes('"advantage_if_size_at_least"');
   const attaque = faitUneAttaque(effectNodes);
+  // V4-195 (Agrandissement/rapetissement) : en combat, une cible de l'autre camp que celui qui active ne consent pas.
+  const ligneDeLActeur = participants.find((x) => x.entity_id === params.entityId) ?? null;
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -526,6 +533,7 @@ export async function activateFeature(
       features: [],
       numbers,
       saveDice,
+      ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
     };
   }
   const sceneCtx: TriggerContext = { actors };

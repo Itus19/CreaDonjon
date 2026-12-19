@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 198 | 41 | 100 | 339 | 58 % |
+| Sorts | 200 | 39 | 100 | 339 | 59 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 735 | 285 | 470 | 1490 | 49 % |
+| **Ensemble** | 737 | 283 | 470 | 1490 | 49 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 63 |
+| `other` (Autre) | 60 |
 
 ## Règles concernées, par brique
 
@@ -416,9 +416,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 63
+### `other` (Autre) — 60
 
-- Modification d’apparence (`alter-self`) : ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Lueur d’espoir (`beacon-of-hope`) : récupère le maximum possible de points de vie chaque fois qu’on la soigne
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
@@ -439,7 +438,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Murmures dissonants (`dissonant-whispers`) : doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous
 - Souffle du dragon (`dragon-s-breath`) : Vous touchez physiquement une créature consentante
 - Agrandissement/rapetissement (`enlarge-reduce`) : Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.
-- Discours captivant (`enthrall`) : Toute créature que vous ou vos compagnons êtes en train d’affronter réussit automatiquement ce JS.
 - Terreur (`fear`) : sous peine de lâcher ce qu’elle tient
 - Terreur (`fear`) : Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
@@ -447,7 +445,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Hâte (`haste`) : bénéficie d’une action supplémentaire à chacun de ses tours
 - Fou rire (`hideous-laughter`) : chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS
 - Fou rire (`hideous-laughter`) : ne peut se relever d’elle-même
-- Motif hypnotique (`hypnotic-pattern`) : si quelqu’un d’autre consacre une action à la sortir de son hébétude
 - Motif hypnotique (`hypnotic-pattern`) : Chaque créature prise dans la zone, si elle voit le motif
 - Couteau de glace (`ice-knife`) : toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
@@ -487,9 +484,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 40
+### Sorts non jouables, niveaux 0 à 3 — 38
 
-- niveau 2 : Modification d’apparence (`alter-self`), partielle
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Lueur d’espoir (`beacon-of-hope`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -504,7 +500,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), partielle
 - niveau 2 : Souffle du dragon (`dragon-s-breath`), partielle
 - niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), partielle
-- niveau 2 : Discours captivant (`enthrall`), partielle
 - niveau 3 : Terreur (`fear`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), non évaluée
@@ -560,7 +555,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 70 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -581,7 +576,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 70 jouable(s) sur 116
 |---:|---:|---:|---:|
 | 0 | 8 | 10 | 80 % |
 | 1 | 17 | 20 | 85 % |
-| 2 | 16 | 20 | 80 % |
+| 2 | 17 | 20 | 85 % |
 | 3 | 11 | 15 | 73 % |
 | 4 | 3 | 9 | 33 % |
 | 5 | 6 | 16 | 38 % |
@@ -786,7 +781,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 86 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 87 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -808,7 +803,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 14 | 16 | 88 % |
 | 1 | 19 | 20 | 95 % |
-| 2 | 13 | 24 | 54 % |
+| 2 | 14 | 24 | 58 % |
 | 3 | 12 | 20 | 60 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
@@ -819,7 +814,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 41 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 42 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -839,7 +834,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 41 jouable(s) sur 67
 |---:|---:|---:|---:|
 | 0 | 6 | 7 | 86 % |
 | 1 | 8 | 8 | 100 % |
-| 2 | 7 | 11 | 64 % |
+| 2 | 8 | 11 | 73 % |
 | 3 | 8 | 11 | 73 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
@@ -850,7 +845,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 41 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 116 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 117 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -870,7 +865,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 116 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 13 | 15 | 87 % |
 | 1 | 27 | 30 | 90 % |
-| 2 | 22 | 34 | 65 % |
+| 2 | 23 | 34 | 68 % |
 | 3 | 18 | 28 | 64 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |

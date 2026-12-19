@@ -642,7 +642,8 @@
         "long_rest": "Long rest",
         "enters_area": "Enters an area",
         "dies": "Dies",
-        "dismissed": "At the source's choice"
+        "dismissed": "At the source's choice",
+        "shaken": "An action by a creature next to it"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",
@@ -3183,6 +3184,8 @@
     "seLiberer": "Break free of {zone} (DC {dd})",
     "libererAllie": "Free {allie} from {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
+    "secouer": "Shake {allie}",
+    "erreurSecouer": "The gesture could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",

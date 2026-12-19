@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { tenuEnMain } from "@/src/core/rules/composantes";
 import { attackVerdict } from "@/src/core/rules/targeting";
 import { unarmedStrike, UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
-import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, deDArtsMartiaux } from "@/src/server/services/characterActions";
+import { resolveCharacterActionContext, rollWeaponAttack, rollWeaponDamage, mainsNuesEnArme } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
 import { rngDeLaTable, type DeSaisi } from "@/src/core/dice/deLaTable";
 
@@ -53,7 +53,7 @@ export async function jetAuPassageDuPj(
   let nom: string;
   let degats = 0;
   // V4-172 : sans arme au contact, un moine frappe à mains nues au dé d'Arts martiaux (une arme pour le moteur).
-  const itemId = arme?.id ?? (!aDistance && deDArtsMartiaux(ctx) !== null ? UNARMED_ACTION_ID : null);
+  const itemId = arme?.id ?? (!aDistance && mainsNuesEnArme(ctx) ? UNARMED_ACTION_ID : null);
   if (itemId) {
     const jet = await rollWeaponAttack(supabase, { entityId: p.entityId, campaignId: p.campaignId, itemId, advantage: "normal", locale: p.locale, rng: rngAttaque });
     if ("error" in jet || !jet.attack) throw new Error(`Attaque d'opportunité impossible : ${"error" in jet ? jet.error : "pas d'arme"}`);

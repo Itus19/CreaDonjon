@@ -12,6 +12,8 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
+import { horsDAtteinteEthere, MARQUE_ETHERE } from "@/src/core/rules/clignotement";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
@@ -33,7 +35,7 @@ import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
-import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
+import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -43,7 +45,7 @@ import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type Atta
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
-import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
+import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
@@ -1477,6 +1479,17 @@ export async function resolveTargetedRoll(
   }
   if (params.tirAttire) hintsBefore.push(params.tirAttire);
 
+  // V4-195 (Clignotement) : une cible passée sur le Plan Éthéré (marque de sa ligne) est hors d'atteinte jusqu'au début de
+  // son prochain tour : rien ne part, rien ne s'écrit. Aucune lecture de plus (la ligne est déjà là).
+  if (!params.preset) {
+    const etatsDeLaCible = Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [];
+    const quiAgit = !etatsDeLaCible.includes(MARQUE_ETHERE) ? null : (actorParticipant?.id ?? (ctx ? ((participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId)?.id ?? null) : null));
+    if (horsDAtteinteEthere({ id: target.id, conditions: etatsDeLaCible }, quiAgit)) {
+      fait(`${target.label} est sur le Plan Éthéré : ${actorName} ne peut l'atteindre avant le début de son prochain tour.`);
+      return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+    }
+  }
+
   // V4-195 (Sanctuaire) : le monstre qui vise le porteur de la garde fait d'abord son JS (DD figé à la pose), à chaque
   // attaque ; raté, l'attaque ne part pas : le MJ choisit une autre cible ou la perd. Rien n'est encore écrit.
   // Coût (QUOTAS) : une lecture des effets du combat par attaque de monstre ; sa sauvegarde lit son bloc de stats.
@@ -1517,6 +1530,30 @@ export async function resolveTargetedRoll(
       fait(`Dégâts en plus sur ${target.label} : ${x.total} (${x.damageType}).`);
       effects.push({ action: "deal_damage", who: targetKey, amount: x.total, damage_type: x.damageType, critical });
     }
+  };
+
+  // V4-195 (Image miroir) : une touche sur le porteur de doubles peut frapper l'un d'eux à sa place : ni dégâts ni effet
+  // pour lui. Les effets du combat ne sont lus que pour une touche ; le compte restant s'écrit sur la ligne de l'effet.
+  let toucheSurUnDouble = false;
+  const sensDuPersonnage = (): Perceiver["senses"] => (ctx ? Object.fromEntries(Object.entries(ctx.sheet.senses).flatMap(([k, v]) => (v ? [[k, v.value]] : []))) : {});
+  const surUnDouble = async (assaillant: CombatParticipantRow | undefined, senses: Perceiver["senses"]): Promise<boolean> => {
+    if (panVise) return false;
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const porteur = porteurDeLaLigne(target, pcEntityIds);
+    const doubles = await coupSurLesDoublesALaTable(supabase, {
+      campaignId: params.campaignId,
+      effets: effetsLus,
+      porteur,
+      ligne: porteur.startsWith("participant:") ? { bearer: "participant", id: target.id } : { bearer: "entity", id: porteur },
+      porteurLabel: target.label,
+      assaillant: { conditions: Array.isArray(assaillant?.conditions) ? assaillant.conditions.filter((c): c is string => typeof c === "string") : [], senses },
+      callerIsGm: !joueur,
+      rng: serverRng,
+    });
+    if (doubles) fait(doubles.phrase);
+    toucheSurUnDouble = doubles?.detourne ?? false;
+    return toucheSurUnDouble;
   };
 
   if (input.kind === "attack") {
@@ -1609,7 +1646,9 @@ export async function resolveTargetedRoll(
       assaillant: profilDEtats({
         conditions: conditionsWithSource(etats(attaquant), effetsAttaquant),
         sansPerception: vue !== null,
-        immunites: (attaquant && immunites[attaquant.id]) || [],
+        // V4-195 (Apaisement des émotions) : l'immunité qu'un effet donne à un monstre réprime aussi l'état déjà posé ; ses
+        // effets sont déjà lus (`effetsSansFiche`) quand il attaque.
+        immunites: [...((attaquant && immunites[attaquant.id]) || []), ...(attaquantSansFiche && attaquant ? immunitesDEtat(effetsSansFiche.filter((e) => e.bearer === porteurDeLaLigne(attaquant, pcEntityIds)).flatMap((e) => e.modifiers)) : [])],
         definitions,
         // V4-193 : Charmé ou Effrayé par une source dont il est protégé (Protection contre le mal et le bien) : sans effet.
         ...((await protectionsSelonLaSource(supabase, { porteur: attaquant, cles: etats(attaquant), effets: effetsAttaquant, lignes: tousParticipants, worldId: campaign.worldId, locale: params.locale })) ?? {}),
@@ -1938,6 +1977,8 @@ export async function resolveTargetedRoll(
         ".",
       attackFactForPlayer({ actor: actorName, target: target.label, label, total: attack.total, verdict: target.ac === null ? null : verdict, critical: attack.isCritical, criticalFail: attack.isCriticalFail })
     );
+    // V4-195 (Image miroir) : une touche sur le porteur de doubles peut frapper l'un d'eux à sa place.
+    if (verdict === "hit" && !params.preset?.damage && (await surUnDouble(attaquant, action.kind === "monster_action" ? sensesFromStatBlock(monster?.statBlock?.senses).senses : sensDuPersonnage()))) verdict = "miss";
     if (actorTriggerKey && caEffective !== null) events = eventsForAttack({ attacker: actorTriggerKey, target: targetKey, result: attack, ac: caEffective, ...(armeDuJet ? { weapon: armeDuJet } : {}) });
     // V3.1-148 : la botte de l'arme, si elle est maîtrisée.
     // Seuls comptent les choix de maîtrise encore ouverts à la fiche (comme l'onglet Actions) : une classe retirée ne laisse pas sa maîtrise.
@@ -2451,6 +2492,10 @@ export async function resolveTargetedRoll(
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
       verdict = attackVerdict(rolled.attack, caDuSort);
+      if (verdict === "hit") {
+        const lanceur = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId);
+        if (await surUnDouble(lanceur, sensDuPersonnage())) verdict = "miss";
+      }
       // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
       if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
       else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
@@ -2541,7 +2586,7 @@ export async function resolveTargetedRoll(
           await annoncerPoussee({ cause: spellNameAtt, metres: mechanics.push.metres, direction: mechanics.push.direction, sourceLabel: actorName });
         }
       }
-      const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
+      const moitie = verdict === "miss" && !toucheSurUnDouble && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
       if (moitie !== null) {
         amount = moitie;
         fait(`Sort mineur appuyé : ${target.label} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
@@ -2682,6 +2727,14 @@ export async function resolveTargetedRoll(
         fait(`${actorName} lance ${spellName} : ${target.label} est épargné·e par ${prudent && !epargnee ? "le Sort prudent" : "le Façonneur de sorts"} (sauvegarde réussie d'office, aucun dégât).`);
         pendingSave = null;
         amount = 0;
+      }
+      // V4-195 (Discours captivant) : une créature que le camp du personnage combat réussit d'office ; rien à lui demander.
+      if (pendingSave && mechanics.save.successIfFighting === true && !targetIsPc && !target.is_ally) {
+        const reussite = pendingSave.effect.on_success;
+        effects.push(...effectsForSaveOutcome(pendingSave.effect, true, targetKey));
+        fait(`${actorName} lance ${spellName} sur ${target.label} : cible combattue, sauvegarde réussie d'office.` + (reussite.damage > 0 ? ` Dégâts : ${reussite.damage}.` : ""));
+        pendingSave = null;
+        amount = reussite.damage;
       }
       if (pendingSave) {
         // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).

@@ -1386,9 +1386,17 @@ async function jouerTourDesPnjSansSelles(
   ]);
   /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
   const sommeils = new Map<string, string[]>();
-  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
-  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction).map((e) => e.instanceId);
-  if (sommeilsDuPj.length > 0) sommeils.set(pj.id, sommeilsDuPj);
+  /** V4-195 : les états que ces effets tiennent (Motif hypnotique : Charmé, Neutralisé ; pas d'Inconscient). */
+  const etatsSecoues = new Map<string, string[]>();
+  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) {
+    sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
+    etatsSecoues.set(x.ligneId, [...(etatsSecoues.get(x.ligneId) ?? []), ...x.e.conditions]);
+  }
+  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction);
+  if (sommeilsDuPj.length > 0) {
+    sommeils.set(pj.id, sommeilsDuPj.map((e) => e.instanceId));
+    etatsSecoues.set(pj.id, sommeilsDuPj.flatMap((e) => e.conditions));
+  }
   /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
   const conduitesSuivies: string[] = [];
   /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
@@ -2517,6 +2525,13 @@ async function jouerTourDesPnjSansSelles(
         ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
       ];
       if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);
+      // V4-195 (Tempête de neige) : le coup raté rompt aussi sa Concentration, et ce qu'elle tenait.
+      const tenue = pnj.concentration as { label?: unknown } | null;
+      if (issue.rompConcentration && tenue) {
+        await patchCombatParticipant(supabase, { participantId: pnj.id, patch: { concentration: null }, actorUserId: params.callerId, note: `Concentration rompue (${du.zone.label})` });
+        pnj.concentration = null;
+        dits.push(`${pnj.label} perd sa concentration${typeof tenue.label === "string" ? ` sur ${tenue.label}` : ""}.`);
+      }
     }
     return dits;
   };
@@ -2802,9 +2817,12 @@ async function jouerTourDesPnjSansSelles(
   const reveiller = async (qui: CombatParticipantRow, dormeur: CombatParticipantRow) => {
     const ids = sommeils.get(dormeur.id) ?? [];
     sommeils.delete(dormeur.id);
+    const etatsTenus = [...new Set(etatsSecoues.get(dormeur.id) ?? ["unconscious"])];
+    etatsSecoues.delete(dormeur.id);
     await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
-    retirerMarque(dormeur, "unconscious");
-    faits.push(`${qui.label} secoue ${dormeur.label}, qui se réveille.`);
+    for (const etat of etatsTenus) retirerMarque(dormeur, etat);
+    // V4-195 : un Motif hypnotique n'endort pas : la créature sort de son hébétude.
+    faits.push(etatsTenus.includes("unconscious") ? `${qui.label} secoue ${dormeur.label}, qui se réveille.` : `${qui.label} secoue ${dormeur.label}, qui sort de son hébétude.`);
   };
   /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
   const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
@@ -3894,8 +3912,11 @@ async function jouerTourDesPnjSansSelles(
   if (reactionOubliee && sortOublie) {
     const lanceur = lignes.find((l) => l.id === reactionOubliee.pnjParticipantId);
     faits.push(...sortOublie.faits);
+    // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+    const doublesDuSort = sortOublie.attaqueSurLePj && lanceur ? await doublesDuPj(lanceur) : null;
+    if (doublesDuSort) faits.push(doublesDuSort.phrase);
     for (const [id, montant] of Object.entries(sortOublie.degats)) {
-      if ((pv.get(id) ?? 0) <= 0) continue;
+      if ((pv.get(id) ?? 0) <= 0 || (id === pj.id && doublesDuSort?.detourne)) continue;
       const coup = await coupPorte(id, montant, clesDesTypesDeDegats(reactionOubliee.types));
       effets.push(coup);
       if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
@@ -4246,7 +4267,13 @@ async function jouerTourDesPnjSansSelles(
           // Dissipé : aucun effet, et l'usage n'est pas dépensé (comme l'emplacement d'un sort, règles 2024).
           if (reponse?.annule && !reponse.seulSurSoi) continue;
           // V4-197 (Voleur de sorts) : annulé pour le personnage seul ; le sort part (son usage aussi) pour les autres.
-          const epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          let epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+          if (!epargne && sortEnAttente.attaqueSurLePj) {
+            const doubles = await doublesDuPj(pnj);
+            if (doubles) faits.push(doubles.phrase);
+            if (doubles?.detourne) epargne = pj.id;
+          }
           const autresCibles = Object.keys(sortEnAttente.degats).some((id) => id !== epargne) || (sortEnAttente.etats?.ratees ?? []).some((id) => id !== epargne);
           if (!epargne || autresCibles) faits.push(...sortEnAttente.faits.filter((f) => !epargne || !f.startsWith(`${pj.label} : `)));
           for (const [id, montant] of Object.entries(sortEnAttente.degats)) {
@@ -5518,6 +5545,7 @@ async function jouerTourDesPnjSansSelles(
                   niveau: sort.niveauLance ?? mecanique.niveau,
                   carac: incantation.caracteristique,
                   ...(nomVu !== mecanique.nom ? { nomReel: mecanique.nom } : {}),
+                  ...(mecanique.genre === "attack" && lance.ratees.includes(pj.id) ? { attaqueSurLePj: true as const } : {}),
                 },
               },
             };

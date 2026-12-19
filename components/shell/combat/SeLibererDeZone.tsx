@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { eteindre, lireSecours, ramasser, retendre, seLiberer, type ExtinctionOfferte, type LiberationOfferte, type RamassageOffert, type RetensionOfferte } from "@/lib/ui/planCombatApi";
+import { eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type ExtinctionOfferte, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A, choix de l'auteur) — « Se libérer de la Toile (DD 15) »
@@ -20,6 +20,9 @@ import { eteindre, lireSecours, ramasser, retendre, seLiberer, type ExtinctionOf
  *
  * V4-193 (esquisse A, choix de l'auteur) : « Libérer Brann de la Frappe piégeuse (DD 14) », un bouton par allié
  * pris à 1,50 m ; le test est celui de la créature qui agit, les états tombent de l'allié.
+ *
+ * V4-195 (même forme, la rangée d'action) : « Secouer Brann », un bouton par allié à 1,50 m endormi (Souffle de
+ * sommeil) ou hébété (Motif hypnotique), lu dans la même réponse ; l'action se paie, l'effet tombe.
  */
 export default function SeLibererDeZone({
   campaignId,
@@ -48,6 +51,7 @@ export default function SeLibererDeZone({
   const [feux, setFeux] = useState<ExtinctionOfferte[]>([]);
   const [pieges, setPieges] = useState<RetensionOfferte[]>([]);
   const [objets, setObjets] = useState<RamassageOffert[]>([]);
+  const [reveils, setReveils] = useState<ReveilOffert[]>([]);
   const [busy, setBusy] = useState(false);
   const [statut, setStatut] = useState<string | null>(null);
   const porteUnEtat = etats.length > 0;
@@ -62,6 +66,7 @@ export default function SeLibererDeZone({
       setFeux(l.extinctions.filter((x) => x.participantId === participantId));
       setPieges(l.retensions.filter((x) => x.participantId === participantId));
       setObjets(l.ramassages.filter((x) => x.participantId === participantId));
+      setReveils(l.reveils.filter((x) => x.participantId === participantId));
     });
     return () => {
       vivant = false;
@@ -93,6 +98,21 @@ export default function SeLibererDeZone({
       onFait?.();
     } catch (e) {
       setStatut(e instanceof Error ? e.message : t("erreurSeLiberer"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function reveiller(r: ReveilOffert) {
+    setBusy(true);
+    setStatut(null);
+    try {
+      const fait = await secouer(campaignId, combatId, { participantId, allieId: r.allieId }, t("erreurSecouer"));
+      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
+      if (fait.reveille) setReveils((p) => p.filter((x) => x.allieId !== r.allieId));
+      onFait?.();
+    } catch (e) {
+      setStatut(e instanceof Error ? e.message : t("erreurSecouer"));
     } finally {
       setBusy(false);
     }
@@ -131,7 +151,7 @@ export default function SeLibererDeZone({
     }
   }
 
-  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && statut === null)) return null;
+  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && reveils.length === 0 && statut === null)) return null;
   return (
     <>
       {pieges.map((r) => (
@@ -152,6 +172,11 @@ export default function SeLibererDeZone({
       {offertes.map((l) => (
         <button key={l.zoneId} type="button" disabled={busy} onClick={() => void tenter(l)} className={classeBouton}>
           {l.allie ? t("libererAllie", { allie: l.allie, zone: l.zone ?? l.label, dd: l.dc }) : t("seLiberer", { zone: l.label, dd: l.dc })}
+        </button>
+      ))}
+      {reveils.map((r) => (
+        <button key={`secouer-${r.allieId}`} type="button" disabled={busy} onClick={() => void reveiller(r)} className={classeBouton}>
+          {t("secouer", { allie: r.allie })}
         </button>
       ))}
       {statut && (

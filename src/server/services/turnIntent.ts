@@ -66,7 +66,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
   armeDuPersonnage,
-  deDArtsMartiaux,
+  mainsNuesEnArme,
   changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
@@ -1491,7 +1491,7 @@ function buildPendingBasis(
   choice: RollChoice
 ): PendingBasis | { error: IntentErrorReason } {
   // V4-172 : un moine sous Arts martiaux frappe à mains nues comme avec une arme (son dé, sa Dextérité) : le chemin des armes.
-  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && deDArtsMartiaux(ctx) === null) {
+  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && !mainsNuesEnArme(ctx)) {
     const frappe = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
     const what = "Attaque — Frappe à mains nues";
     return {
@@ -2290,7 +2290,7 @@ async function finishResolution(
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
-    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || deDArtsMartiaux(ctx) === null);
+    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || !mainsNuesEnArme(ctx));
     if (hit === true && mainsNuesSansDe && ctx) {
       const degats = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus }).damage;
       facts.push(`Dégâts sur ${pending.target_label ?? "la cible"} : ${degats} (contondants).`);

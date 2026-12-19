@@ -336,7 +336,10 @@ export function resoudreSortDePnj(p: {
   const ordre = m.effets ? spellSummary(m.effets).orders.find((o) => o.variant === (p.variante ?? null)) : undefined;
   const ordreDit = ordre ? ` — « ${ORDRE_FR[ordre.order]} »` : "";
   const visees = m.genre === "save" ? p.cibles : [premiere];
-  const avantageSiCombattue = m.effets ? spellSummary(m.effets).save?.advantageIfFighting === true : false;
+  const resumeDeSauvegarde = m.effets ? spellSummary(m.effets).save : null;
+  const avantageSiCombattue = resumeDeSauvegarde?.advantageIfFighting === true || resumeDeSauvegarde?.successIfFighting === true;
+  // V4-195 (Discours captivant) : la cible qu'il combat réussit d'office.
+  const siCombattue = resumeDeSauvegarde?.successIfFighting === true ? ("success" as const) : ("advantage" as const);
   const lanceurId = "pnj:lanceur";
   const numbers: Record<string, number> = { "slot.level": niveau, [SPELL_MOD_REF]: p.modIncantation, spell_ability_mod: p.modIncantation };
   if (p.incantation.dd !== null) numbers.spell_save_dc = p.incantation.dd;
@@ -345,7 +348,7 @@ export function resoudreSortDePnj(p: {
   for (const c of visees) {
     const issueLue = sauvegarde ? (c.demandee ? "fail" : (c.selonEtats?.(sauvegarde.caracteristique) ?? null)) : null;
     // V4-180 (Domination) : le PNJ lance en combat ; la cible qu'il combat fait son jet avec l'Avantage.
-    const issue = sauvegarde && !c.demandee && avantageSiCombattue ? issueSiCombattue(issueLue) : issueLue;
+    const issue = sauvegarde && !c.demandee && avantageSiCombattue ? issueSiCombattue(issueLue, siCombattue) : issueLue;
     actors[c.id] = {
       conditions: c.derobade?.conditions ?? [],
       features: [],

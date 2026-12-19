@@ -7,6 +7,7 @@ import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
+import { frappeAvecArmeNaturelle } from "@/src/core/rules/armesNaturelles";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { armeDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
@@ -644,6 +645,9 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
   }
   const de = deDArtsMartiaux(ctx);
+  // V4-195 (Modification d'apparence) : une arme naturelle frappe de son dé et de son type, sauf si les Arts martiaux font mieux.
+  const naturelle = ctx.sheet.armeNaturelle;
+  if (id === UNARMED_ACTION_ID && naturelle && (de === null || de < naturelle.faces)) return { label: `Frappe à mains nues (${naturelle.label})`, weapon: frappeAvecArmeNaturelle(naturelle, ctx.sheet.spellcasting?.ability) };
   if (id === UNARMED_ACTION_ID) return { label: "Frappe à mains nues", weapon: de !== null ? frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) : frappeSansArtsMartiaux() };
   // V4-189 : une arme improvisée (« je lui fracasse une chaise »), ou une arme à distance qui frappe au contact.
   if (id === IMPROVISED_ACTION_ID) return { label: "Arme improvisée", weapon: armeImprovisee() };
@@ -669,6 +673,11 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   // V4-195 (Crosse des druides) : un gourdin ou un bâton prend le dé du sort et la caractéristique d'incantation.
   const liee = sousLaCrosse(avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id)), ref!.kind === "rule" ? ref!.key : "", ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability);
   return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(liee, de) : liee };
+}
+
+/** V4-195 — la frappe à mains nues se joue comme une arme (un dé) : sous Arts martiaux, ou avec une arme naturelle (Modification d'apparence). */
+export function mainsNuesEnArme(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "sheet">): boolean {
+  return deDArtsMartiaux(ctx) !== null || ctx.sheet.armeNaturelle !== undefined;
 }
 
 /** V4-172 — le dé d'Arts martiaux qui vaut maintenant : posé sur la fiche, et seulement des armes de Moine équipées. */
@@ -1386,14 +1395,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}) } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
