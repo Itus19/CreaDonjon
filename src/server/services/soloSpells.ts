@@ -19,7 +19,7 @@ import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTIO
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
 import { activateFeature } from "@/src/server/services/featureActivation";
-import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, sortAppuye, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, ciblesAuNiveau, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
@@ -657,7 +657,7 @@ export async function castSoloSpell(
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
-  const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
+  const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, spell.level);
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {

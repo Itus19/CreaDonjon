@@ -146,6 +146,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "evasion", category: "defense_trait" },
   // V4-118 (H1) : l'Esquive totale sur une autre caractéristique (une règle maison) ; `evasion` seule vaut la Dextérité.
   ...ABILITIES.map((a): ModifierTargetOption => ({ target: `evasion.${a}`, category: "defense_trait", ability: a })),
+  // V4-118 (H3, H5) : échanger l'Initiative (Vigilant) ; la moitié des dégâts d'un sort raté (Sort mineur appuyé : `.cantrip`).
+  // `damage.spell.key.<clé>` (H2) vise un sort précis : comme `immune.spell.<clé>`, il se saisit en données.
+  { target: "initiative.swap", category: "defense_trait" },
+  { target: "spell_miss.half_damage", category: "defense_trait" },
+  { target: "spell_miss.half_damage.cantrip", category: "defense_trait" },
   { target: "attacks_against.no_advantage", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },

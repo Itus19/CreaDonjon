@@ -58,7 +58,7 @@ import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
-import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, sortAppuye, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
   armeDuPersonnage,
@@ -2265,7 +2265,7 @@ export async function resolveTargetedRoll(
       const noms = mm.ids.map((id) => metamagie(id).nom).join(", ");
       fait(`Métamagie : ${noms} (${mm.points} point${mm.points > 1 ? "s" : ""} de sorcellerie${mm.gratuite ? `, ${metamagie(mm.gratuite).nom} offert par l'Apothéose arcanique` : ""}).`);
     };
-    const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
+    const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, mechanics?.level);
     // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.

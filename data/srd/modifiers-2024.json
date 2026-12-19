@@ -1776,7 +1776,7 @@
     ]
   },
   "alert": {
-    "_regle": "V4-191 — Vigilant (don d'origine), Maîtrise de l'Initiative : le bonus de maîtrise s'ajoute au jet d'Initiative. L'échange d'Initiative est joué en code (V4-191).",
+    "_regle": "V4-191 — Vigilant (don d'origine), Maîtrise de l'Initiative : le bonus de maîtrise s'ajoute au jet d'Initiative. V4-118 (H3) : l'échange d'Initiative est la cible `initiative.swap`, lue par le moteur (`vigilant.ts`).",
     "modifiers": [
       {
         "target": "initiative",
@@ -1785,6 +1785,34 @@
           "op": "ref",
           "name": "proficiency"
         }
+      },
+      {
+        "target": "initiative.swap",
+        "op": "set",
+        "value": 1
+      }
+    ]
+  },
+  "eldritch-invocation-agonizing-blast": {
+    "_regle": "Décharge déchirante (V4-136, V4-118 H2) : le modificateur de Charisme aux dégâts de chaque sort mineur désigné par la manifestation (un par prise : le joker `{choice:*.<manifestation>.cantrip}`).",
+    "modifiers": [
+      {
+        "target": "damage.spell.key.{choice:*.eldritch-invocation-agonizing-blast.cantrip}",
+        "op": "add",
+        "value": {
+          "op": "ref",
+          "name": "ability.cha"
+        }
+      }
+    ]
+  },
+  "evoker-potent-cantrip": {
+    "_regle": "Sort mineur appuyé (Évocateur 3, V4-129, V4-118 H5) : un sort mineur raté, ou dont la cible réussit sa sauvegarde, inflige quand même la moitié de ses dégâts, sans autre effet (`degatsSortMineurAppuye`).",
+    "modifiers": [
+      {
+        "target": "spell_miss.half_damage.cantrip",
+        "op": "set",
+        "value": 1
       }
     ]
   }

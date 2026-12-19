@@ -496,6 +496,10 @@ export interface DerivedSheet {
   evasion: boolean;
   /** V4-118 (H1) : les caractéristiques que protège l'Esquive totale (`evasion` : la Dextérité ; `evasion.<car>` : une autre). Vide : aucune. */
   evasionAbilities: Ability[];
+  /** V4-118 (H3, cible `initiative.swap`) : aussitôt l'Initiative jouée, l'échanger avec un allié volontaire (Vigilant). */
+  initiativeSwap: boolean;
+  /** V4-118 (H5, cibles `spell_miss.half_damage[.cantrip]`) : un sort raté, ou réussi par la cible, inflige quand même la moitié de ses dégâts (Sort mineur appuyé : les sorts mineurs). */
+  halfDamageOnSpellMiss: "none" | "cantrip" | "all";
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
@@ -759,6 +763,26 @@ export function resolveChoiceTarget(target: string, choices: CharacterBuild["cho
   return target.replace(m[0], v.toLowerCase());
 }
 
+/**
+ * V4-118 (brique étroite H2) — la forme plurielle : `{choice:*.<suffixe>}` prend
+ * les réponses de TOUS les choix dont la clé finit par `.<suffixe>` (une
+ * manifestation prise deux fois désigne deux sorts) ; une cible par réponse.
+ * Sans joker, la lecture de `resolveChoiceTarget` (zéro ou une cible).
+ */
+export function resolveChoiceTargets(target: string, choices: CharacterBuild["choices"]): string[] {
+  const m = /\{choice:\*\.([^}|]+)\}/.exec(target);
+  if (!m) {
+    const une = resolveChoiceTarget(target, choices);
+    return une === null ? [] : [une];
+  }
+  const suffixe = `.${m[1]!}`;
+  const reponses = Object.entries(choices ?? {})
+    .filter(([k]) => k.endsWith(suffixe))
+    .flatMap(([, v]) => (Array.isArray(v) ? v : [v]))
+    .filter((v): v is string => typeof v === "string" && v !== "");
+  return [...new Set(reponses)].map((v) => target.replace(m[0], v.toLowerCase()));
+}
+
 function evalSide(side: number | FormulaNode, refs: Refs): number {
   return typeof side === "number" ? side : Math.floor(evaluate(side, refs, SANS_DE, "average").value);
 }
@@ -826,7 +850,7 @@ export type RollQuery = (
       /** V3.1-168 : les propriétés de l'arme du jet (`finesse`…), pour les modificateurs `when.wielding`. */ properties?: readonly string[];
       /** V4-130 : la caractéristique de l'attaque (`attack.weapon.str`, Témérité : l'avantage aux attaques basées sur la Force). */ ability?: Ability;
     }
-  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string; /** V4-167 : un sort mineur (`damage.spell.cantrip`, Incantation surpuissante). */ cantrip?: boolean; /** V4-171 : les listes du sort (`damage.spell.cantrip.cleric`). */ lists?: readonly string[] }
+  | { roll: "damage"; kind: "weapon" | "spell"; ability?: Ability; damageType?: string; properties?: readonly string[]; /** V4-129 : l'école du sort (Évocation améliorée). */ school?: string; /** V4-167 : un sort mineur (`damage.spell.cantrip`, Incantation surpuissante). */ cantrip?: boolean; /** V4-171 : les listes du sort (`damage.spell.cantrip.cleric`). */ lists?: readonly string[]; /** V4-118 (H2) : la clé du sort (`damage.spell.key.<clé>`, Décharge déchirante). */ spellKey?: string }
 ) & {
   /** V4-106 (E7) : les faits du jet (allié au contact de la cible, états de la cible…) ; absents, aucun modificateur en situation ne joue. */
   faits?: FaitsDuJet;
@@ -865,7 +889,7 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
   const targets =
     q.roll === "attack"
       ? ["attack", `attack.${q.kind}`, ...(q.ability ? [`attack.${q.kind}.${q.ability}`] : [])]
-      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : []), ...(q.cantrip ? [`damage.${q.kind}.cantrip`, ...(q.lists ?? []).map((l) => `damage.${q.kind}.cantrip.${l}`)] : [])];
+      : ["damage", `damage.${q.kind}`, ...(q.ability ? [`damage.${q.kind}.${q.ability}`] : []), ...(q.damageType ? [`damage.${q.kind}.${q.damageType.toLowerCase()}`] : []), ...(q.school ? [`damage.${q.kind}.school.${q.school.toLowerCase()}`] : []), ...(q.cantrip ? [`damage.${q.kind}.cantrip`, ...(q.lists ?? []).map((l) => `damage.${q.kind}.cantrip.${l}`)] : []), ...(q.spellKey ? [`damage.${q.kind}.key.${q.spellKey}`] : [])];
   // V4-106 (E7) : un modificateur en situation entre au jet quand les faits du jet la remplissent.
   const enSituation = q.faits ? (sheet.situationalModifiers ?? []).filter((m) => m.if && conditionVaut(m.if, q.faits!)) : [];
   const matched = [...sheet.rollModifiers, ...enSituation]
@@ -974,8 +998,8 @@ export function characterSheet(
       return e.modifiers.map((m): Brut => (origin ? { m, origin } : { m }));
     }),
   ].filter((b) => equipementPermet(b.m.when)).flatMap((b) => {
-    const target = resolveChoiceTarget(b.m.target, build.choices);
-    return target === null ? [] : [target === b.m.target ? b : { ...b, m: { ...b.m, target } }];
+    // V4-118 (H2) : un joker de choix donne une cible par réponse.
+    return resolveChoiceTargets(b.m.target, build.choices).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
   });
   // V4-173 : une condition `has_feature` se fige ici, avec les règles du personnage (Tueur implacable).
   const aptitudesDuPerso = clesDesAptitudes(features);
@@ -1247,6 +1271,9 @@ export function characterSheet(
   // V4-118 (H1) : `evasion` vaut la Dextérité, `evasion.<car>` une autre caractéristique.
   const evasionAbilities = ABILITIES.filter((a) => drapeau(`evasion.${a}`) || (a === "dex" && drapeau("evasion")));
   const evasion = evasionAbilities.includes("dex");
+  // V4-118 (H3, H5) : l'échange d'Initiative, la moitié des dégâts d'un sort raté.
+  const initiativeSwap = drapeau("initiative.swap");
+  const halfDamageOnSpellMiss: DerivedSheet["halfDamageOnSpellMiss"] = drapeau("spell_miss.half_damage") ? "all" : drapeau("spell_miss.half_damage.cantrip") ? "cantrip" : "none";
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
   const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
@@ -1350,7 +1377,7 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, bonusActionOptions, damageDefenses, light, untargetable, immuneSpells,
-    evasion, evasionAbilities, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
