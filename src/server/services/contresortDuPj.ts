@@ -4,7 +4,12 @@ import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Ability } from "@/src/core/rules/abilities";
-import { annulationParSauvegarde } from "@/src/core/rules/reactionsAuxEvenements";
+import { annulationParSauvegarde, caracDeLaSauvegardeDAnnulation } from "@/src/core/rules/reactionsAuxEvenements";
+import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { incantationDuPnj } from "@/src/core/rules/npcSpells";
+import type { Activation } from "@/src/core/schemas/rule-blocks/playable";
+import type { Json } from "@/src/types/database";
+import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { slotLevelsAvailable } from "@/src/core/rules/spellCast";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -21,8 +26,27 @@ type TypedClient = SupabaseClient<Database>;
 /**
  * V4-109, partagé par V4-127 — le Contresort d'un personnage contre le sort d'un PNJ, en solo comme à
  * la table : la réaction est dépensée par l'appelant ; ici l'emplacement, puis la sauvegarde du PNJ.
+ * V4-197 — toute réaction qui annule un sort (`cancel`), d'un sort ou d'une aptitude : Voleur de sorts
+ * paie sa ressource, fait sauvegarder le lanceur avec sa caractéristique d'incantation, n'annule le sort
+ * que pour celui qui réagit (`seulSurSoi`) et, sur l'échec, vole le sort (effet de 8 heures des deux côtés).
  */
-/** Contresort du personnage : l'emplacement le plus bas libre, puis la sauvegarde du PNJ contre son DD de sorts. */
+export interface IssueDAnnulation {
+  annule: boolean;
+  /** V4-197 : le sort n'est annulé que pour celui qui réagit ; il part pour les autres. */
+  seulSurSoi: boolean;
+  faits: string[];
+}
+
+const NOMS_DE_CARAC: Record<Ability, string> = { str: "Force", dex: "Dextérité", con: "Constitution", int: "Intelligence", wis: "Sagesse", cha: "Charisme" };
+const ROUNDS_PAR_HEURE = 600;
+
+/** Le plus haut niveau de sort que la fiche peut lancer (ses emplacements, ou ceux de pacte). */
+function niveauMaxLancable(ctx: CharacterActionContext): number {
+  const slots = Object.entries(ctx.sheet.spellcasting?.slots ?? {}).filter(([, n]) => Number(n) > 0).map(([niv]) => Number(niv));
+  const pacte = ctx.sheet.spellcasting?.pactSlots;
+  return Math.max(0, ...slots, ...(pacte && pacte.count > 0 ? [pacte.slotLevel] : []));
+}
+
 export async function contrerLeSortDUnPnj(
   supabase: TypedClient,
   p: {
@@ -35,57 +59,133 @@ export async function contrerLeSortDUnPnj(
     sortNom: string;
     /** V4-127 : le bonus de sauvegarde du PNJ déjà connu (une fiche de monstre du catalogue, à la table) ; absent : lu dans sa fiche du wiki. */
     bonusDuPnj?: (ability: Ability) => number;
+    /** V4-197 : le sort lancé (clé, niveau), pour le voler ; et la caractéristique d'incantation du lanceur si elle est déjà connue. */
+    sort?: { cle: string; niveau: number };
+    caracIncantation?: Ability;
+    /** V4-197 : faux, une joueuse répond à la table : l'effet sur la ligne du PNJ revient au MJ. */
+    peutEcrireLePnj?: boolean;
   },
-): Promise<{ annule: boolean; faits: string[] }> {
+): Promise<IssueDAnnulation> {
   const etat = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
   const sorts = await loadSpellActivations(supabase, p.ctx);
-  const activation = sorts[p.regle]?.activations.find((a) => a.trigger?.on === "event");
+  const annulante = (a: Activation) => a.trigger?.on === "event" && (a.event_operations ?? []).some((o) => o.op === "cancel");
+  const parUnSort = sorts[p.regle]?.activations.find(annulante);
+  const activation = parUnSort ?? p.ctx.sheet.features.find((f) => f.key === p.regle)?.activation?.activations.find(annulante);
   const op = activation?.event_operations?.find((o) => o.op === "cancel");
-  const niveau = activation?.cost.slot?.level ?? 3;
-  const [emplacement] = slotLevelsAvailable({
-    spellLevel: niveau,
-    slots: p.ctx.sheet.spellcasting?.slots ?? {},
-    used: etat.spell_slots_used,
-    pact: p.ctx.sheet.spellcasting?.pactSlots ?? null,
-    pactUsed: etat.pact_slots_used,
-  });
-  if (!activation || !op || op.op !== "cancel" || !emplacement)
-    return {
-      annule: false,
-      faits: [`${p.ctx.entityName} ne peut plus lancer ${p.label} (plus d'emplacement).`],
-    };
-  // V4-133 — Mémoire magique : 1d4 du serveur ; égal au niveau de l'emplacement, il n'est pas dépensé.
-  const souvenir = memoireMagique(p.ctx.characterData.choices, emplacement.level, serverRng);
-  if (!souvenir?.gratuit) await applyRuntimeStateChange(supabase, {
-    entityId: p.ctx.entityId,
-    campaignId: p.campaignId,
-    patch:
-      emplacement.pool === "pact"
-        ? { pact_slots_used: etat.pact_slots_used + 1 }
-        : {
-            spell_slots_used: {
-              ...etat.spell_slots_used,
-              [String(emplacement.level)]: (etat.spell_slots_used[String(emplacement.level)] ?? 0) + 1,
+  const nul = (fait: string): IssueDAnnulation => ({ annule: false, seulSurSoi: false, faits: [fait] });
+  if (!activation || !op || op.op !== "cancel") return nul(`${p.ctx.entityName} ne peut plus jouer ${p.label}.`);
+  const faits: string[] = [];
+  let paye = "";
+  if (parUnSort) {
+    const niveau = activation.cost.slot?.level ?? 3;
+    const [emplacement] = slotLevelsAvailable({
+      spellLevel: niveau,
+      slots: p.ctx.sheet.spellcasting?.slots ?? {},
+      used: etat.spell_slots_used,
+      pact: p.ctx.sheet.spellcasting?.pactSlots ?? null,
+      pactUsed: etat.pact_slots_used,
+    });
+    if (!emplacement) return nul(`${p.ctx.entityName} ne peut plus lancer ${p.label} (plus d'emplacement).`);
+    // V4-133 — Mémoire magique : 1d4 du serveur ; égal au niveau de l'emplacement, il n'est pas dépensé.
+    const souvenir = memoireMagique(p.ctx.characterData.choices, emplacement.level, serverRng);
+    if (souvenir) faits.push(souvenir.fait);
+    if (!souvenir?.gratuit) await applyRuntimeStateChange(supabase, {
+      entityId: p.ctx.entityId,
+      campaignId: p.campaignId,
+      patch:
+        emplacement.pool === "pact"
+          ? { pact_slots_used: etat.pact_slots_used + 1 }
+          : {
+              spell_slots_used: {
+                ...etat.spell_slots_used,
+                [String(emplacement.level)]: (etat.spell_slots_used[String(emplacement.level)] ?? 0) + 1,
+              },
             },
-          },
-    note: `${p.label} : emplacement de niveau ${emplacement.level}`,
-    sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
-    actor: "player",
-    actorUserId: p.callerId,
-  });
-  const dd = p.ctx.sheet.spellcasting?.saveDc ?? 10;
-  const caracteristique = (op.save?.ability ?? "con") as Ability;
-  let bonus = p.bonusDuPnj ? p.bonusDuPnj(caracteristique) : 0;
-  if (!p.bonusDuPnj && p.pnj.entity_id) {
-    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.pnj.entity_id], "statblock");
-    const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
-    if (fiche?.success) bonus = bonusDeFicheAllegee(fiche.data)(caracteristique) + malusDEpuisement(epuisementDesEtats(p.pnj.conditions as readonly unknown[] | null));
+      note: `${p.label} : emplacement de niveau ${emplacement.level}`,
+      sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+      actor: "player",
+      actorUserId: p.callerId,
+    });
+    paye = ` (emplacement de niveau ${emplacement.level})`;
+  } else {
+    // V4-197 : une aptitude paie ses ressources (Voleur de sorts : une fois par repos long).
+    const couts = activation.cost.resources.map((c) => ({ key: c.key, n: c.amount.op === "num" ? c.amount.value : 1 }));
+    const max = (key: string) => p.ctx.sheet.resources.find((r) => r.key === key)?.max ?? 0;
+    if (couts.some((c) => (etat.resources[c.key] ?? 0) + c.n > max(c.key))) return nul(`${p.ctx.entityName} ne peut plus jouer ${p.label} (déjà employé).`);
+    if (couts.length > 0)
+      await applyRuntimeStateChange(supabase, {
+        entityId: p.ctx.entityId,
+        campaignId: p.campaignId,
+        patch: { resources: { ...etat.resources, ...Object.fromEntries(couts.map((c) => [c.key, (etat.resources[c.key] ?? 0) + c.n])) } },
+        note: p.label,
+        sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+        actor: "player",
+        actorUserId: p.callerId,
+      });
   }
+  const dd = p.ctx.sheet.spellcasting?.saveDc ?? 10;
+  let fiche: ReturnType<typeof zStatblockBlockData.safeParse> | null = null;
+  if (p.pnj.entity_id && (!p.bonusDuPnj || (op.save?.ability === "spellcasting" && !p.caracIncantation))) {
+    const [bloc] = await listBlocksByTypeForEntities(supabase, [p.pnj.entity_id], "statblock");
+    fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+  }
+  const incantation = p.caracIncantation ?? (fiche?.success ? (incantationDuPnj(fiche.data.actions)?.caracteristique ?? null) : null);
+  const caracteristique = caracDeLaSauvegardeDAnnulation(op, incantation);
+  let bonus = p.bonusDuPnj ? p.bonusDuPnj(caracteristique) : 0;
+  if (!p.bonusDuPnj && fiche?.success) bonus = bonusDeFicheAllegee(fiche.data)(caracteristique) + malusDEpuisement(epuisementDesEtats(p.pnj.conditions as readonly unknown[] | null));
   const d20 = serverRng.nextInt(20) + 1;
   const issue = annulationParSauvegarde(op, { dc: dd, d20, bonus });
-  const jet = issue.jet ? ` : sauvegarde de Constitution de ${p.pnj.label} ${issue.jet.total} (dé : ${d20}) contre DD ${dd}, ${issue.annule ? "échec" : "réussite"}` : "";
-  return {
-    annule: issue.annule,
-    faits: [...(souvenir ? [souvenir.fait] : []), `${p.ctx.entityName} lance ${p.label} (emplacement de niveau ${emplacement.level})${jet}. ${issue.annule ? `${p.sortNom} se dissipe sans effet.` : `${p.sortNom} passe.`}`],
+  const jet = issue.jet ? ` : sauvegarde ${NOMS_DE_CARAC[caracteristique].match(/^[AEIOU]/) ? "d'" : "de "}${NOMS_DE_CARAC[caracteristique]} de ${p.pnj.label} ${issue.jet.total} (dé : ${d20}) contre DD ${dd}, ${issue.annule ? "échec" : "réussite"}` : "";
+  const seulSurSoi = op.scope === "self";
+  const suite = !issue.annule ? `${p.sortNom} passe.` : seulSurSoi ? `${p.sortNom} n'a aucun effet sur ${p.ctx.entityName}.` : `${p.sortNom} se dissipe sans effet.`;
+  faits.push(`${p.ctx.entityName} ${parUnSort ? "lance" : "joue"} ${p.label}${paye}${jet}. ${suite}`);
+  // V4-197 — le vol : un sort de niveau 1 ou plus, d'un niveau que le personnage peut lancer.
+  if (issue.annule && op.steal_spell && p.sort) {
+    const vole = p.sort.niveau >= 1 && p.sort.niveau <= niveauMaxLancable(p.ctx);
+    if (!vole) faits.push(`${p.ctx.entityName} ne peut pas voler ce sort (${p.sort.niveau < 1 ? "un sort mineur" : "d'un niveau qu'il lui est impossible de lancer"}).`);
+    else {
+      const heures = op.steal_spell.hours;
+      await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { entityId: p.ctx.entityId }, source: p.ctx.entityId, cle: p.sort.cle, vers: "voleur", label: `Sort volé : ${p.sortNom}`, regle: p.regle, heures });
+      if (p.peutEcrireLePnj !== false) await poserLeVol(supabase, { campaignId: p.campaignId, bearer: { participantId: p.pnj.id }, source: p.ctx.entityId, cle: p.sort.cle, vers: "vole", label: `Sort perdu : ${p.sortNom}`, regle: p.regle, heures });
+      faits.push(`${p.ctx.entityName} vole ${p.sortNom} : préparé pendant ${heures} heures ; ${p.pnj.label} ne peut plus le lancer d'ici là${p.peutEcrireLePnj === false ? " (au MJ de le retenir)" : ""}.`);
+    }
+  }
+  return { annule: issue.annule, seulSurSoi, faits };
+}
+
+/** V4-197 — un côté du vol, posé comme un effet qui dure `heures` heures. */
+async function poserLeVol(
+  supabase: TypedClient,
+  p: { campaignId: string; bearer: { entityId: string } | { participantId: string }; source: string; cle: string; vers: "voleur" | "vole"; label: string; regle: string; heures: number },
+): Promise<void> {
+  const bearer = "entityId" in p.bearer ? p.bearer.entityId : `participant:${p.bearer.participantId}`;
+  const effet: ActiveDurableEffect = {
+    instanceId: `vol:${p.cle}:${bearer}`,
+    effectId: p.regle,
+    activationId: `vol:${p.cle}`,
+    label: p.label,
+    bearer,
+    source: p.source,
+    conditions: [],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: p.heures * ROUNDS_PAR_HEURE,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: null,
+    sortVole: { cle: p.cle, vers: p.vers },
   };
+  const row = effectToRow(effet, p.regle);
+  await insertFeatureEffect(supabase, {
+    campaignId: p.campaignId,
+    bearer: p.bearer,
+    label: row.label,
+    sourceKey: row.source_key,
+    modifiers: row.modifiers as unknown as Json,
+    duration: row.duration as unknown as Json,
+    payload: row.payload as unknown as Json,
+  });
 }

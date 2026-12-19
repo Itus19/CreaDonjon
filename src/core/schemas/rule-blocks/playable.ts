@@ -218,6 +218,7 @@ export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
  * `subject` : qui fait l'événement, vu de celui qui réagit (`self` pour les trois derniers).
  * `range` : la distance entre celui qui réagit et la créature qui fait l'événement.
  * `automatic` : sans fenêtre, d'office (une ressource qui revient, rester à 1 PV).
+ * `targets_self` (V4-197, Voleur de sorts) : seulement un sort qui vise celui qui réagit ou l'inclut dans sa zone.
  */
 export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative"] as const;
 export type ReactionEvent = (typeof REACTION_EVENTS)[number];
@@ -233,8 +234,10 @@ export const zEventTrigger = z
     subject: z.enum(EVENT_SUBJECTS),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     automatic: z.boolean().optional(),
+    targets_self: z.literal(true).optional(),
   })
   .superRefine((t, ctx) => {
+    if (t.targets_self && t.event !== "spell_cast") ctx.addIssue({ code: "custom", message: "« targets_self » ne vaut que pour un sort lancé." });
     if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
     if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
     if ((t.event === "drops_to_zero" || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
@@ -248,11 +251,24 @@ export type EventTrigger = z.infer<typeof zEventTrigger>;
  * - `stay_at_1` : celui qui tombe à 0 PV reste à 1 PV, après une sauvegarde s'il y en a une (Robustesse de
  *   mort-vivant : Constitution, DD 5 + `event.damage`), sauf certains types de dégâts ou un coup critique ;
  * - `weapon_attack` : une attaque avec l'arme en main contre la créature qui déclenche (Représailles).
+ *
+ * V4-197 (Voleur de sorts) — `cancel` peut aussi : se sauvegarder avec la caractéristique d'incantation du lanceur
+ * (`ability: "spellcasting"`) ; n'annuler le sort que pour celui qui réagit (`scope: "self"`) ; et, sur l'échec,
+ * voler le sort (`steal_spell`) : préparé `hours` heures par celui qui réagit (niveau 1 ou plus, d'un niveau qu'il
+ * peut lancer), que le lanceur ne peut plus lancer pendant ce temps.
  */
 export const zEventSave = z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode });
 export type EventSave = z.infer<typeof zEventSave>;
+const zCancelSave = z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha", "spellcasting"]), dc: zFormulaNode });
 export const zEventOperation = z.discriminatedUnion("op", [
-  z.object({ op: z.literal("cancel"), save: zEventSave.optional() }),
+  z
+    .object({
+      op: z.literal("cancel"),
+      save: zCancelSave.optional(),
+      scope: z.literal("self").optional(),
+      steal_spell: z.object({ hours: z.number().int().min(1).max(24) }).optional(),
+    })
+    .refine((o) => !o.steal_spell || (o.scope === "self" && o.save !== undefined), { message: "Voler le sort demande une annulation pour soi (« scope: self ») après une sauvegarde." }),
   z.object({
     op: z.literal("stay_at_1"),
     save: zEventSave.optional(),

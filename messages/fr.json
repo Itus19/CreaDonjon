@@ -2672,6 +2672,7 @@
     "mainsNues": "Mains nues",
     "mainsNuesDetail": "Arts martiaux",
     "mainsNuesCommun": "1 + Force",
+    "armeDAptitudeBonus": "Action Bonus · après une attaque avec {arme} ce tour",
     "delugeRestant": "Déluge {n} / {total}",
     "frappeBonus": "Action Bonus",
     "frappeBonusDetail": "Arts martiaux : une frappe à mains nues en action Bonus",
@@ -2970,8 +2971,8 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Réaction possible : {source} lance un sort",
-    "detailJoueuseContresort": "Contresort · ta réaction et un emplacement ; le sort attend ta réponse",
-    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort). Le sort attend ta réponse.",
+    "detailJoueuseContresort": "Contresort ou Voleur de sorts · ta réaction (et un emplacement pour Contresort) ; le sort attend ta réponse",
+    "questionContresort": "{source} lance un sort : {reacteur} peut le contrer (Contresort ou Voleur de sorts). Le sort attend ta réponse.",
     "contrer": "Contrer",
     "aria": "Réaction contre {source}",
     "questionMj": "{source} vient de toucher {reacteur} au contact : Représailles possible.",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -202,6 +202,14 @@ describe("V3.1-195 — le JS répété à la fin de chaque tour du porteur", () 
     expect(r.expired).toEqual([{ effect: a, reason: "ended" }]);
     const relu = effectFromRow({ id: "r", ...effectToRow(a, "bestow-curse") }, "g1");
     expect([relu?.spellLevel, relu?.tags]).toEqual([3, ["curse"]]);
+  });
+
+  it("V4-197 : le sort volé se garde en base, et se lit selon le côté (préparé ou interdit)", () => {
+    const voleur = { ...charme("pj"), sortVole: { cle: "fireball", vers: "voleur" as const } };
+    const relu = effectFromRow({ id: "r", ...effectToRow(voleur, "arnaqueur-voleur-de-sorts") }, "pj");
+    expect(relu?.sortVole).toEqual({ cle: "fireball", vers: "voleur" });
+    expect(sortsVoles([relu!, charme("pj")], "voleur")).toEqual(["fireball"]);
+    expect(sortsVoles([relu!], "vole")).toEqual([]);
   });
 
   it("la forme stockée le garde ; une ancienne ligne sans lui se relit", () => {

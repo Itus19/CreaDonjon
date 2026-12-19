@@ -134,7 +134,7 @@ import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
-import { activeEffectsForSheet, effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { activeEffectsForSheet, effectFromRow, sortsVoles, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
@@ -445,6 +445,12 @@ export async function resolveCharacterActionContext(
       return e ? [e] : [];
     }),
   );
+  // V4-197 (Voleur de sorts) : un sort volé est préparé tant que son effet dure (8 heures), comme un sort accordé.
+  for (const cle of sortsVoles(activeEffects, "voleur")) {
+    const key = `vol:${cle}`;
+    choiceFeatures[key] = { key, label: "Sort volé", source: "choice", modifiers: [], spells: [{ key: cle, atLevel: 0, alwaysPrepared: true }] };
+    build.featureKeys.push(key);
+  }
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const epuisement = etatDeJeu ? (zRuntimeState.safeParse(etatDeJeu.state).data?.exhaustion ?? 0) : 0;

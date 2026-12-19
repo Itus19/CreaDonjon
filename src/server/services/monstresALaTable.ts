@@ -38,8 +38,8 @@ import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes, prendreOffre } from "@/src/server/services/opportunitesTable";
 import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { effectToRow } from "@/src/core/rules/durableEffects";
-import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { effectFromRow, effectToRow, sortsVoles } from "@/src/core/rules/durableEffects";
+import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
@@ -79,7 +79,7 @@ const zEnAttente = z.object({
   cibleIds: z.array(z.string().min(1).max(60)).min(1).max(30),
 });
 
-export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible" | /** V4-179 : un sort à composante verbale, lancé depuis un Silence. */ "sous_silence";
+export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible" | /** V4-179 : un sort à composante verbale, lancé depuis un Silence. */ "sous_silence" | /** V4-197 : un sort qu'on lui a volé (Voleur de sorts), pendant 8 heures. */ "sort_vole";
 
 /** La fiche d'un lanceur : ses actions écrites (actions et actions légendaires), ses caractéristiques. */
 interface FicheDeLanceur {
@@ -457,6 +457,12 @@ async function jouer(
   if (!incantation || !sort) return { ok: false, reason: "action_inconnue" };
   const deja = utilises[cleDUsage(sort)] ?? 0;
   if (sort.usages !== null && deja >= sort.usages) return { ok: false, reason: "plus_d_usage" };
+  // V4-197 (Voleur de sorts) : un sort volé ne se lance plus tant que l'effet dure (une lecture des effets de sa ligne).
+  const perdus = sortsVoles(
+    (await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [acteur.id] })).flatMap((r) => (r.combat_participant_id === acteur.id ? (effectFromRow(r, `participant:${acteur.id}`) ?? []) : [])),
+    "vole",
+  );
+  if (perdus.includes(cle)) return { ok: false, reason: "sort_vole" };
   const mecanique = (
     await chargerSortsDesPnj(supabase, {
       campaignId: p.campaignId,
@@ -492,6 +498,8 @@ async function jouer(
           event: "spell_cast",
           relation: "enemy",
           distanceM: ici && la ? distance(ici, la) : null,
+          // V4-197 : une réaction au sort qui le vise (Voleur de sorts) ne s'offre qu'à une cible cochée.
+          viseCeluiQuiReagit: cibles.some((c) => c.id === l.id),
         },
       });
       const contre = offres.find((o) => (o.activation.event_operations ?? []).some((op) => op.op === "cancel"));
@@ -765,6 +773,11 @@ export async function repondreContresortDuPj(
   if (p.contrer && contreVraiment && ctx && contre) {
     const fiche = await ficheDe(supabase, p.lanceur, p.campaignId, p.locale, !p.callerIsGm);
     const nomDuSort = lu.quoi.kind === "sort" ? lu.quoi.cle : lu.quoi.nom;
+    // V4-197 (Voleur de sorts) : le sort à voler (son niveau) et la caractéristique d'incantation du lanceur.
+    const incantation = fiche ? incantationDuPnj(fiche.actions) : null;
+    const cleLancee = lu.quoi.kind === "sort" ? lu.quoi.cle : null;
+    const sortLance = cleLancee ? incantation?.sorts.find((x) => x.key === cleLancee) : undefined;
+    const niveauLance = sortLance && incantation ? (sortLance.niveauLance ?? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key)?.niveau) : undefined;
     const issue = await contrerLeSortDUnPnj(supabase, {
       ctx,
       campaignId: p.campaignId,
@@ -774,9 +787,17 @@ export async function repondreContresortDuPj(
       pnj: p.lanceur,
       sortNom: `Le sort de ${p.lanceur.label} (${nomDuSort})`,
       ...(fiche ? { bonusDuPnj: fiche.sauvegarde } : {}),
+      ...(sortLance && niveauLance !== undefined ? { sort: { cle: sortLance.key, niveau: niveauLance } } : {}),
+      ...(incantation ? { caracIncantation: incantation.caracteristique } : {}),
+      peutEcrireLePnj: p.callerIsGm,
     });
     faits.push(...issue.faits);
-    if (issue.annule) {
+    // V4-197 : annulé pour celui qui réagit seulement ; le sort part sur les autres cibles cochées.
+    if (issue.annule && issue.seulSurSoi) {
+      const restantes = lu.cibleIds.filter((id) => id !== p.reacteur.id);
+      if (restantes.length === 0) return { ok: true, faits };
+      lu = { ...lu, cibleIds: restantes };
+    } else if (issue.annule) {
       await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: p.reacteur.id, before: p.reacteur, after: p.reacteur, note: faits.join(" "), actorUserId: p.userId, actor: p.callerIsGm ? "gm" : "player" });
       return { ok: true, faits };
     }

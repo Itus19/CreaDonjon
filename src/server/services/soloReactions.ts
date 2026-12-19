@@ -49,6 +49,7 @@ export async function repondreReaction(
 
   let faits: string[] = [];
   let annule = false;
+  let seulSurSoi = false;
   if (!params.reagir) {
     faits = [offre.kind === "contresort" ? `${pj.label} laisse ${pnj.label} lancer son sort.` : `${pj.label} ne rend pas le coup.`];
   } else {
@@ -56,9 +57,22 @@ export async function repondreReaction(
     if (!ctx) return { ok: false, reason: "plus_en_attente" };
     await depenserReaction(supabase, pj, combat, params.callerId);
     if (offre.kind === "contresort") {
-      const r = await contrerLeSortDUnPnj(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, regle: offre.regle, label: offre.label, pnj, sortNom: offre.sort?.nom ?? "son sort" });
+      const sort = offre.sort;
+      const r = await contrerLeSortDUnPnj(supabase, {
+        ctx,
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        regle: offre.regle,
+        label: offre.label,
+        pnj,
+        sortNom: sort?.nom ?? "son sort",
+        // V4-197 (Voleur de sorts) : le sort à voler, et la caractéristique de la sauvegarde du lanceur.
+        ...(sort && sort.niveau !== undefined ? { sort: { cle: sort.cle, niveau: sort.niveau } } : {}),
+        ...(sort?.carac ? { caracIncantation: sort.carac } : {}),
+      });
       faits = r.faits;
       annule = r.annule;
+      seulSurSoi = r.seulSurSoi;
     } else {
       const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: pj.entity_id, label: pj.label, cible: { label: pnj.label, ac: pnj.ac } });
       faits = [`${offre.label} : ${coup.phrase}`];
@@ -84,7 +98,7 @@ export async function repondreReaction(
     callerId: params.callerId,
     pcEntityId: pj.entity_id,
     locale: params.locale,
-    reprise: { pnjParticipantId: pnj.id, touche: false, bonusCaPj: 0, reaction: { reagi: params.reagir, annule, faits } },
+    reprise: { pnjParticipantId: pnj.id, touche: false, bonusCaPj: 0, reaction: { reagi: params.reagir, annule, seulSurSoi, faits } },
   });
   return { ok: true, faits: suite };
 }

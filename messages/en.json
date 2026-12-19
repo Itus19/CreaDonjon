@@ -2671,6 +2671,7 @@
     "mainsNues": "Unarmed",
     "mainsNuesDetail": "Martial Arts",
     "mainsNuesCommun": "1 + Strength",
+    "armeDAptitudeBonus": "Bonus Action · after an attack with {arme} this turn",
     "delugeRestant": "Flurry {n} / {total}",
     "frappeBonus": "Bonus Action",
     "frappeBonusDetail": "Martial Arts: one Unarmed Strike as a Bonus Action",
@@ -2965,8 +2966,8 @@
   },
   "reactionTable": {
     "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
-    "detailJoueuseContresort": "Counterspell · your reaction and a spell slot; the spell waits for your answer",
-    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell). The spell waits for your answer.",
+    "detailJoueuseContresort": "Counterspell or Spell Thief · your reaction (and a spell slot for Counterspell); the spell waits for your answer",
+    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell or Spell Thief). The spell waits for your answer.",
     "contrer": "Counter",
     "aria": "Reaction against {source}",
     "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
