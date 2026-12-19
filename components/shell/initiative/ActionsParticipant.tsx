@@ -37,6 +37,7 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
+import { aptitudesAtteintes, armesDesAptitudes, sousClassesDuPersonnage } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
@@ -356,6 +357,13 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const ensorceleur = usePastillesDeLEnsorceleur(personnage.success ? personnage.data.choices : undefined);
   // V4-129 (esquisse A) : les sorts lancés sans emplacement (Maîtrise des sorts, Sorts de prédilection), toujours préparés.
   const gratuits = useMemo(() => sortsSansEmplacement(personnage.success ? personnage.data.choices : undefined), [personnage]);
+  // V4-197 (esquisse A) : les armes de ses aptitudes de sous-classe (Lames psychiques), une rangée chacune comme les mains nues.
+  // Deux lectures groupées des fiches de règle (sous-classes, puis leurs aptitudes atteintes), seulement s'il a une sous-classe.
+  const sousClasses = useMemo(() => sousClassesDuPersonnage(classes), [classes]);
+  const blocsSousClasses = useRuleEntryBlocks(contexte.worldSlug, sousClasses.map((s) => s.cle));
+  const aptitudes = useMemo(() => aptitudesAtteintes(sousClasses, blocsSousClasses), [sousClasses, blocsSousClasses]);
+  const blocsAptitudes = useRuleEntryBlocks(contexte.worldSlug, aptitudes);
+  const armesDesRegles = useMemo(() => armesDesAptitudes(aptitudes, blocsAptitudes), [aptitudes, blocsAptitudes]);
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
   const lancables = useMemo(() => {
     const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.blockType === "statblock")?.data);
@@ -450,7 +458,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   // V4-156 (esquisse A) : un PNJ du wiki (avec sa fiche de créature) empoigné a sa rangée « Se dégager ▸ ».
   const pnjEmpoigne =
     blocs.some((b) => b.blockType === "statblock") && Array.isArray(contexte.acteur.conditions) && contexte.acteur.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
-  if (!forme && !mainsNues && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && jetes.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
+  if (!forme && !mainsNues && armesDesRegles.length === 0 && armes.length === 0 && sortsPrepares.length === 0 && lanceurs.length === 0 && jetes.length === 0 && lancables.length === 0 && !pnjEmpoigne && !legendaires?.actions.length) return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
   // Esquisse B : des titres de groupe dès qu'un objet lance un sort, pour ranger les objets à part.
   const groupes = lanceurs.length > 0 || jetes.length > 0;
 
@@ -510,6 +518,22 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
           </Rangee>
         );
       })()}
+      {!forme &&
+        armesDesRegles.map((a) => {
+          const action = { kind: "weapon" as const, itemId: a.id };
+          const de = a.bonus ? armesDesRegles.find((x) => x.id === a.bonus!.de) : undefined;
+          const detail = de ? t("armeDAptitudeBonus", { arme: de.label }) : `${a.weapon.damageDice}`;
+          return (
+            <Rangee key={a.id} nom={a.label} detail={detail}>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("touche")}`, kind: "attack", action, formule: null, touche: true, pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal, rodeur })} className={BOUTON_JET}>
+                {t("touche")} ▸
+              </button>
+              <button type="button" disabled={!contexte.enCours} title={indice} onClick={() => ouvrir({ nom: a.label, titre: `${a.label} · ${t("degats")}`, kind: "damage", action, formule: null, touche: false })} className={BOUTON_JET}>
+                {t("degats")} ▸
+              </button>
+            </Rangee>
+          );
+        })}
       {moine.vibratoire && entityId && <RangeesPaumeVibratoire entityId={entityId} contexte={contexte} />}
       {armes.map((o) => {
         const nom = nomDe(o.ref);
