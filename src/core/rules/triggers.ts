@@ -233,7 +233,21 @@ export type EffectNode =
    * V4-191 : `except_creature_types` — ces dégâts épargnent les créatures de ces types (Traversée des
    * enfers : « si elle n'est pas un Fiélon ») ; retirés par l'exécuteur quand le type de la cible est connu.
    */
-  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[]; ignore_resistance?: true }
+  | {
+      action: "deal_damage";
+      who: string;
+      amount: FormulaNode;
+      damage_type?: string;
+      except_creature_types?: string[];
+      ignore_resistance?: true;
+      /**
+       * V4-118 (H4) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles (`runEffectList`) :
+       * selon les parts que le lanceur a choisies, sinon dans l'ordre jusqu'à `max_per_target`, sinon à parts égales.
+       */
+      pool?: true;
+      /** V4-118 (H4) : ce qu'une cible prend au plus de la réserve (formule lue avec les nombres du lanceur). */
+      max_per_target?: FormulaNode;
+    }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
       action: "heal";
@@ -600,8 +614,12 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
         /** V4-197 (Armes envenimées) : la Résistance de la cible à CE type de dégâts ne joue pas. */
         ignore_resistance: z.literal(true).optional(),
+        /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles. */
+        pool: z.literal(true).optional(),
+        max_per_target: zFormulaNode.optional(),
       })
-      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." }),
+      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
+      .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
     z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),

@@ -13,7 +13,7 @@ import { abriApresLesRegles } from "./abri";
 import { lignesQuiSeSeparent, refusDeSeSeparer, tenirUnObjetMaudit } from "./maledictions";
 import { tirerSansRemise } from "./tableTiree";
 import { aRetirerSousLePlafond, effectFromRow, effectToRow, ligneFabriquee, sansLesLignesFabriquees, type ActiveDurableEffect } from "./durableEffects";
-import { tiragesDesTables } from "./triggers";
+import { tiragesDesTables, zEffect } from "./triggers";
 import { zInventoryItem } from "../schemas/blocks/inventory";
 import { zTrapInstance } from "../schemas/blocks/traps";
 
@@ -162,6 +162,52 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     if (!r.ok) return;
     // « a » monte à 6 (la moitié de 12) : 4 PV ; « b » reçoit le reste, 6 PV (1 → 7, sous 10).
     expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 4], ["b", 6]]);
+  });
+
+  const ctxDegats = {
+    actors: {
+      lanceur: { conditions: [], features: [], numbers: { "spell.mod": 3 } },
+      a: { conditions: [], features: [], numbers: {} },
+      b: { conditions: [], features: [], numbers: {} },
+      c: { conditions: [], features: [], numbers: {} },
+    },
+  };
+  const degatsRepartis = (who: string, amount: unknown) => [who, amount];
+  const tirerDegats = (extra: { max_per_target?: { op: "num"; value: number } }, parts?: Record<string, number>, targetIds = ["a", "b", "c"]) => {
+    const r = runEffectList({
+      effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 10 }, damage_type: "fire", pool: true, ...extra }],
+      durableEffects: [],
+      actorId: "lanceur",
+      targetIds,
+      ctx: ctxDegats,
+      originId: "gerbe",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+      ...(parts ? { parts } : {}),
+    });
+    if (!r.ok) throw new Error(r.reason);
+    return r.effects.filter((e) => e.action === "deal_damage").map((e) => (e.action === "deal_damage" ? degatsRepartis(e.who, e.amount) : null));
+  };
+
+  it("H4 : des dégâts à réserve se lancent une fois et se partagent à parts égales, le reste aux premières cibles", () => {
+    expect(tirerDegats({})).toEqual([["a", 4], ["b", 3], ["c", 3]]);
+  });
+
+  it("H4 : avec un plafond par cible, chacune prend au plus le plafond, dans l'ordre ; le reste est perdu", () => {
+    expect(tirerDegats({ max_per_target: { op: "num", value: 4 } })).toEqual([["a", 4], ["b", 4], ["c", 2]]);
+    expect(tirerDegats({ max_per_target: { op: "num", value: 3 } })).toEqual([["a", 3], ["b", 3], ["c", 3]]);
+  });
+
+  it("H4 : les parts choisies par le lanceur passent avant, bornées par la réserve et le plafond", () => {
+    expect(tirerDegats({}, { a: 7, b: 1, c: 2 })).toEqual([["a", 7], ["b", 1], ["c", 2]]);
+    expect(tirerDegats({}, { a: 8, b: 8 }, ["a", "b"])).toEqual([["a", 8], ["b", 2]]);
+    expect(tirerDegats({ max_per_target: { op: "num", value: 5 } }, { a: 9, c: 3 })).toEqual([["a", 5], ["b", 0], ["c", 3]]);
+  });
+
+  it("H4 : le schéma refuse un plafond sans réserve", () => {
+    expect(zEffect.safeParse({ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, max_per_target: { op: "num", value: 2 } }).success).toBe(false);
+    expect(zEffect.safeParse({ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, pool: true, max_per_target: { op: "num", value: 2 } }).success).toBe(true);
   });
 
   it("H9 : une variante de l'Épuisement (−1 par niveau, −10 pieds, mort au 4e, deux niveaux par repos long) se lit sur sa fiche et se joue", () => {

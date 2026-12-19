@@ -143,6 +143,8 @@ export function runEffectList(p: {
   resoudreCible?: (target: string) => string | null;
   /** V4-191 : ce que l'appelant sait de chaque cible (son type), pour les dégâts qui épargnent un type. Absent : rien n'est retiré. */
   profiles?: Readonly<Record<string, TargetProfile>>;
+  /** V4-118 (H4) : les parts de la réserve de dégâts que le lanceur a choisies, par cible. Absentes : la répartition par défaut. */
+  parts?: Readonly<Record<string, number>>;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -154,11 +156,24 @@ export function runEffectList(p: {
       : tranche.map((t) => (t.critical ? critEffects([t.effect])[0]! : t.effect));
     // V4-171 (Survivance) : un soin à réserve se lance UNE fois ; chaque cible puise dans ce qui reste, dans l'ordre.
     const reserves = new Map<number, number>();
+    // V4-118 (H4) : des dégâts à réserve aussi, mais leur part se décide ici, avant la cible (la Résistance joue ensuite).
+    const parts = new Map<number, Map<string, number>>();
     liste.forEach((e, i) => {
       if (e.action === "heal" && e.pool) reserves.set(i, Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))));
+      if (e.action === "deal_damage" && e.pool) {
+        const plafond = e.max_per_target ? Math.max(0, Math.floor(nombre(e.max_per_target, refs, p.rng))) : null;
+        parts.set(i, repartirDesDegats(Math.max(0, Math.floor(nombre(e.amount, refs, p.rng))), p.targetIds, plafond, p.parts));
+      }
     });
     for (const cible of p.targetIds) {
-      const puisee = reserves.size === 0 ? liste : liste.map((e, i): EffectNode => (reserves.has(i) && e.action === "heal" ? { ...e, amount: { op: "num", value: reserves.get(i)! } } : e));
+      const puisee =
+        reserves.size === 0 && parts.size === 0
+          ? liste
+          : liste.map((e, i): EffectNode => {
+              if (reserves.has(i) && e.action === "heal") return { ...e, amount: { op: "num", value: reserves.get(i)! } };
+              if (parts.has(i) && e.action === "deal_damage") return { ...e, amount: { op: "num", value: parts.get(i)!.get(cible) ?? 0 } };
+              return e;
+            });
       const lies = bindActors(sansDegatsEpargnes(puisee, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {
@@ -347,4 +362,35 @@ function figerLesDes(tranche: readonly EffetTranche[], lancer: SharedDiceRoller)
       liste = surLesMontants(liste, (m) => (cleDeMontant(m) === cle ? { ...m, amount: remplacer(m.amount, motif, total) } : m));
     }
   });
+}
+
+/**
+ * V4-118 (H4) — répartir une réserve de dégâts entre des cibles. Les parts
+ * choisies par le lanceur passent d'abord, dans l'ordre des cibles, chacune
+ * bornée par ce qui reste et par le plafond ; une cible sans part ne prend
+ * rien. Sans parts : avec un plafond, chaque cible prend au plus le plafond,
+ * dans l'ordre ; sans plafond, des parts égales, le reste aux premières
+ * cibles. Ce qui n'est pas distribué est perdu.
+ */
+export function repartirDesDegats(
+  reserve: number,
+  cibles: readonly string[],
+  plafond: number | null,
+  choisies?: Readonly<Record<string, number>>,
+): Map<string, number> {
+  let reste = Math.max(0, Math.floor(reserve));
+  const borne = (n: number) => Math.min(reste, plafond ?? Infinity, Math.max(0, Math.floor(n)));
+  const out = new Map<string, number>();
+  const voulu = (cible: string, i: number): number => {
+    if (choisies) return choisies[cible] ?? 0;
+    if (plafond !== null) return plafond;
+    const n = cibles.length;
+    return Math.floor(reserve / n) + (i < reserve % n ? 1 : 0);
+  };
+  cibles.forEach((cible, i) => {
+    const part = borne(voulu(cible, i));
+    reste -= part;
+    out.set(cible, part);
+  });
+  return out;
 }
