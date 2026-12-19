@@ -18,7 +18,8 @@ import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avanta
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { distance } from "@/src/core/rules/geometry";
-import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -203,7 +204,7 @@ async function jouer(
 ): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusLancer }> {
   const acteur = p.lignes.find((l) => l.id === p.acteurId);
   if (!acteur) return { ok: false, reason: "not_found" };
-  const cibles = [...new Set(p.cibleIds)].flatMap((id) => p.lignes.filter((l) => l.id === id));
+  let cibles = [...new Set(p.cibleIds)].flatMap((id) => p.lignes.filter((l) => l.id === id));
   if (cibles.length === 0) return { ok: false, reason: "sans_cible" };
   const fiche = await ficheDe(supabase, acteur, p.campaignId, p.locale, !p.callerIsGm);
   if (!fiche) return { ok: false, reason: "action_inconnue" };
@@ -570,6 +571,34 @@ async function jouer(
     faits.push(...(await appliquer([{ action: "heal", who: `participant:${c.id}`, amount: lance.soin }, ...releves.effets], nomDuSort, {})));
     await ecrireLanceur(usageApres ? { resourcesUsed: usageApres } : {});
     return { ok: true, faits, enAttente: false };
+  }
+
+  // V4-195 (Sanctuaire) : pour viser de son sort nuisible le porteur d'une garde, le lanceur fait d'abord son JS (DD figé
+  // à la pose) ; raté, cette cible sort du sort. Sans autre cible, le sort est perdu (l'usage part). Une zone d'effet n'est
+  // pas concernée (« ne protège pas des zones d'effet »). Coût (QUOTAS) : une lecture des effets du combat par tel sort.
+  if (!mecanique.zone && (mecanique.genre === "attack" || mecanique.typeDegats !== undefined)) {
+    const pcsIds = new Set([...pcs].filter((x): x is string => typeof x === "string"));
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: p.combat.id, participants: p.lignes, pcEntityIds: pcsIds, callerIsGm: p.callerIsGm });
+    const gardees: CombatParticipantRow[] = [];
+    for (const c of cibles) {
+      const porteur = porteurDeLaLigne(c, pcsIds);
+      const protection = effetsLus.find((e) => e.bearer === porteur && e.garde);
+      if (!protection?.garde) continue;
+      const g = protection.garde;
+      const jet = resoudreJetPnj(fiche.sauvegarde(g.ability), g.dc, serverRng, null, etatsDe(acteur));
+      const carac = ABILITY_LABELS[g.ability];
+      if (jet.reussi) faits.push(`${acteur.label} passe outre ${protection.label} de ${c.label} (sauvegarde de ${carac} réussie, ${jet.total} contre DD ${g.dc}).`);
+      else {
+        gardees.push(c);
+        faits.push(`${acteur.label} ne peut se résoudre à viser ${c.label} (${protection.label} : sauvegarde de ${carac} ratée, ${jet.total} contre DD ${g.dc}).`);
+      }
+    }
+    if (gardees.length > 0) cibles = cibles.filter((c) => !gardees.includes(c));
+    if (cibles.length === 0) {
+      faits.push(`${nomDuSort} est perdu, faute d'autre cible.`);
+      await ecrireLanceur({ ...(usageApres ? { resourcesUsed: usageApres } : {}) });
+      return { ok: true, faits, enAttente: false };
+    }
   }
 
   // V4-195 (Couteau de glace) : un sort d'attaque qui explose ; les cibles que le MJ ajoute après la première sont ses voisines.

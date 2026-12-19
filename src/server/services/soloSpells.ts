@@ -82,7 +82,12 @@ import { expirerApresGeste } from "@/src/server/services/effectExpiry";
 import { repousseParDecharge } from "@/src/core/rules/occultiste";
 import { pousser } from "@/src/server/services/soloBottes";
 import { SORT_D_IDENTIFICATION } from "@/src/core/rules/identification";
-import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { depenserReactionPour, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { empecheDAgir } from "@/src/core/rules/npcRolls";
+import { speedInMetres } from "@/src/core/rules/npcPlanMoves";
+
+/** V4-195 : Murmures dissonants, dont la cible qui rate fuit aussitôt par sa Réaction. */
+const MURMURES_DISSONANTS = "dissonant-whispers";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -935,6 +940,21 @@ export async function castSoloSpell(
         const force = await pousserUnPresent(supabase, { scene, sourceEntityId: ctx.entityId, cibleId: cible.id, cibleNom: cible.label, sourceNom: who, metres: mechanics.push.metres, sens: sensDe(mechanics.push.direction) });
         if (force.fait) facts.push(force.fait);
         if (force.zone) zonesForcees[force.zone.entityId] = force.zone.zone;
+      }
+      // V4-195 (Murmures dissonants) : ratée, la cible encore debout joue aussitôt sa Réaction, si elle l'a, pour
+      // s'éloigner du lanceur de toute sa Vitesse (le moteur la tire en ligne droite, comme une poussée).
+      if (!jet.passed && spell.key === MURMURES_DISSONANTS && params.campaignId && running && cible.id.startsWith("participant:")) {
+        const ligne = (await listCombatParticipants(supabase, running.id)).find((l) => `participant:${l.id}` === cible.id);
+        const debout = ligne && (ligne.hp_current ?? 0) - amount > 0 && empecheDAgir(Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : []) === null;
+        if (ligne && debout && (await depenserReactionPour(supabase, { campaignId: params.campaignId, participantId: ligne.id, callerIsGm: true }))) {
+          const [bloc] = ligne.entity_id ? await listBlocksByTypeForEntities(supabase, [ligne.entity_id], "statblock") : [];
+          const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
+          const metres = speedInMetres(fiche?.success ? fiche.data.speed : "");
+          const scene = await getSceneState(supabase, params.campaignId);
+          const fuite = await pousserUnPresent(supabase, { scene, sourceEntityId: ctx.entityId, cibleId: cible.id, cibleNom: cible.label, sourceNom: who, metres, sens: "eloigner", fuite: `de ${who}, par sa Réaction (${spell.label})` });
+          if (fuite.fait) facts.push(fuite.fait);
+          if (fuite.zone) zonesForcees[fuite.zone.entityId] = fuite.zone.zone;
+        } else if (ligne && debout) facts.push(`${cible.label} n'a plus de Réaction : pas de fuite.`);
       }
     }
     // V4-114 (C18) : l'ordre imposé (Injonction, Suggestion, Confusion) est un effet posé sur la ligne de combat du porteur,

@@ -104,10 +104,15 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Apaisement des émotions sur un PNJ** : en solo, l'immunité qu'un effet lui donne réprime aussi un Charmé ou un Effrayé déjà posé (`immunites` du profil des états).
 - **Terreur hors de vue** : non fait. Le moteur ne sait pas encore si une créature voit son lanceur (le lien « en vue » vaut toujours vrai) ; la sauvegarde refaite hors de vue attend ce modèle de la vue.
 
+## Compléter d'abord, 14e passe (19 décembre)
+
+- **Murmures dissonants** en solo : la cible qui rate sa sauvegarde et tient encore debout s'éloigne aussitôt du lanceur, de sa Vitesse, en dépensant sa Réaction (`depenserReactionPour`, `pousserUnPresent` avec sa raison) ; sans Réaction, pas de fuite, et le journal le dit.
+- **Sanctuaire à la table** : l'attaque d'un monstre que lance le MJ (`resolveTargetedRoll`) et son sort nuisible qui vise une cible (`monstresALaTable`, hors zone d'effet) font d'abord le JS de la garde ; raté, l'attaque ne part pas (le MJ choisit une autre cible) ou la cible sort du sort, perdu faute d'autre cible.
+
 ## Limites
 
 Reprises par **V4-195** :
 - Sort non écrit faute de brique : Glyphe de garde. Identification est traitée par V4-95.
-- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, maximum de soins, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
+- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, maximum de soins, jet de sauvegarde de l'assaillant (Sanctuaire, reste : un compagnon en solo, un PJ à la table), réaction forcée (Murmures dissonants, reste : à la table), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.

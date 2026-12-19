@@ -16,7 +16,7 @@ import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
-import { npcAttackFromAction } from "@/src/core/rules/npcRolls";
+import { npcAttackFromAction, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -92,7 +92,7 @@ import { secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastered, masteryOnAttack, studiedAttackMark, type TacticalMastery } from "@/src/core/rules/weaponMastery";
-import { rollDice } from "@/src/core/dice/roll";
+import { lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
 import { patchCombatParticipant } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -1451,6 +1451,30 @@ export async function resolveTargetedRoll(
     }
   }
   if (params.tirAttire) hintsBefore.push(params.tirAttire);
+
+  // V4-195 (Sanctuaire) : le monstre qui vise le porteur de la garde fait d'abord son JS (DD figé à la pose), à chaque
+  // attaque ; raté, l'attaque ne part pas : le MJ choisit une autre cible ou la perd. Rien n'est encore écrit.
+  // Coût (QUOTAS) : une lecture des effets du combat par attaque de monstre ; sa sauvegarde lit son bloc de stats.
+  if (input.kind === "attack" && action.kind === "monster_action" && actorParticipant && !params.preset) {
+    const lignes = await lignesDuCombat();
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const porteur = porteurDeLaLigne(target, pcEntityIds);
+    const protection = effetsLus.find((e) => e.bearer === porteur && e.garde);
+    if (protection?.garde) {
+      const g = protection.garde;
+      const lu = await targetSaveBonus(supabase, { target: actorParticipant, isPc: false, ability: g.ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, source: { sort: true } });
+      const etatsDuMonstre = Array.isArray(actorParticipant.conditions) ? actorParticipant.conditions : null;
+      const ajout = lu.dice.reduce((s, d) => s + lancerUnDeDeBonus(d, serverRng).total, 0);
+      const mode = lu.situation.avantage === "normal" ? null : lu.situation.avantage;
+      const jet = resoudreJetPnj(lu.bonus + lu.situation.bonus + ajout, g.dc, serverRng, mode, etatsDuMonstre);
+      const carac = ABILITY_LABELS[g.ability];
+      if (!jet.reussi) {
+        fait(`${actorName} ne peut se résoudre à viser ${target.label} (${protection.label} : sauvegarde de ${carac} ratée, ${jet.total} contre DD ${g.dc}) : l'attaque ne part pas ; choisis une autre cible, ou elle est perdue.`, `${actorName} ne peut se résoudre à viser ${target.label} (${protection.label}).`);
+        return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+      }
+      fait(`${actorName} passe outre ${protection.label} (sauvegarde de ${carac} réussie, ${jet.total} contre DD ${g.dc}).`, `${actorName} passe outre ${protection.label}.`);
+    }
+  }
 
   // V4-107 (B5) : les marques que le personnage a posées sur la cible (Marque du chasseur), pour les dégâts d'un coup qui touche.
   // Les effets du combat ne sont lus que si une règle de sa fiche en demande une.

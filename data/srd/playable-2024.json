@@ -17385,7 +17385,7 @@
       "gaps": [
         {
           "text": "doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous",
-          "missing": "La fuite par la Réaction se joue à la main (V4-195).",
+          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, et pour le personnage visé par un PNJ, la fuite se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18176,7 +18176,7 @@
       "gaps": [
         {
           "text": "toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse",
-          "missing": "En solo, le PNJ qui vise le personnage protégé fait ce JS (raté : une autre cible, ou il renonce) ; à la table, et pour un compagnon protégé, il se joue à la main (V4-195).",
+          "missing": "En solo, le PNJ qui vise le personnage protégé fait ce JS (raté : une autre cible, ou il renonce) ; à la table, l'attaque d'un monstre lancée par le MJ et son sort nuisible qui vise (hors zone) le font aussi (raté : l'attaque ne part pas, la cible sort du sort). Un compagnon protégé en solo, et un PJ qui vise le porteur, se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
