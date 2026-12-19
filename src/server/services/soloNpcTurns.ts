@@ -207,6 +207,7 @@ import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
 import { perceptionConditions, sensesFromStatBlock } from "@/src/core/rules/perception";
 import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
 import { coupSurLesDoubles, effetADoubles, phraseDesDoubles, voitAuTraversDesDoubles } from "@/src/core/rules/imageMiroir";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -1378,6 +1379,20 @@ async function jouerTourDesPnjSansSelles(
     for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (fini(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
     pjSousConduite = effetsDuPj.some((e) => e.conduct);
   }
+  // V4-195 (Lien de protection) : porteur et source trop loin l'un de l'autre sur le plan (après le pas du personnage) :
+  // l'effet tombe. Sans positions, il tient. Effets déjà lus.
+  const ligneDeLaCle = (cle: string) => lignes.find((l) => `participant:${l.id}` === cle || (l.entity_id !== null && l.entity_id === cle));
+  const separes = effetsRompusParLaDistance([...effetsDuPj, ...effetsDesPnj.map((x) => x.e)], (cle) => {
+    const l = ligneDeLaCle(cle);
+    return l ? (at[l.id] ?? posOf(l)) : null;
+  });
+  if (separes.length > 0) {
+    await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: separes.map((e) => e.instanceId) }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+    for (const e of separes) faits.push(phraseDeLaSeparation(e, ligneDeLaCle(e.bearer)?.label ?? e.label));
+    const parti = (e: ActiveDurableEffect) => separes.some((x) => x.instanceId === e.instanceId);
+    for (let i = effetsDuPj.length - 1; i >= 0; i--) if (parti(effetsDuPj[i]!)) effetsDuPj.splice(i, 1);
+    for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (parti(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
+  }
   const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
   /** V4-184 : qui est Charmé par quel PNJ (« ligne:pnj ») : la proie de Dévorer les souvenirs de l'aboleth. */
   const charmesPar = new Set([
@@ -2077,7 +2092,7 @@ async function jouerTourDesPnjSansSelles(
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
       const profilCible = profilDe(cible);
-      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null });
+      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null, sensDeLAssaillant: sensesFromStatBlock(pnj.entity_id ? statblocks.get(pnj.entity_id)?.senses : undefined).senses });
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
       // V4-106 (E6) : chaque sauvegarde de la touche, contre les états qu'elle évite (Résistance naine contre un venin qui empoisonne).

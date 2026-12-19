@@ -448,6 +448,8 @@ export function situationDAttaque(p: {
   sourceEnVue?: (sourceId: string) => boolean;
   /** V4-192 : le type de l'assaillant, clé du SRD, pour les jets subis réservés à certains types. Inconnu : ils ne jouent pas. */
   typeDeLAssaillant?: string | null;
+  /** V4-195 (Flou) : les sens de l'assaillant, en mètres ; absent : aucun sens connu. */
+  sensDeLAssaillant?: Partial<Record<string, number>>;
 }): SituationDAttaque {
   let avantages = 0;
   let desavantages = 0;
@@ -457,6 +459,7 @@ export function situationDAttaque(p: {
   for (const a of p.cible.attaquesContre) {
     const joue = a.range === "any" || (a.range === "contact") === p.auContact;
     if (!joue) continue;
+    if (a.unless_attacker_senses?.some((s) => (p.sensDeLAssaillant?.[s] ?? 0) > 0)) continue;
     if (a.from_creature_types) {
       if (!p.typeDeLAssaillant || !a.from_creature_types.includes(p.typeDeLAssaillant)) continue;
       parLeType = true;

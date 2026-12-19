@@ -384,6 +384,19 @@ describe("V4-192 — jets subis réservés à certains types de créature", () =
   });
 });
 
+describe("V4-195 — Flou : les sens qui ne se fient pas à la vue n'y sont pas gênés", () => {
+  const rien = profilDEtats({ conditions: [] });
+  const floue = profilDEtats({ conditions: [], effets: [{ sourceId: "mage", rolls: { attacks_against: [{ roll: "disadvantage", range: "any", unless_attacker_senses: ["blindsight", "truesight"] }] } }] });
+  const contre = (sensDeLAssaillant?: Record<string, number>) => situationDAttaque({ assaillant: rien, cible: floue, cibleIds: ["cible"], auContact: true, jetsPropres: true, ...(sensDeLAssaillant ? { sensDeLAssaillant } : {}) });
+
+  it("un assaillant ordinaire a le Désavantage ; doté de vision aveugle ou véritable, non", () => {
+    expect(contre().avantage).toBe("disadvantage");
+    expect(contre({ darkvision: 18 }).avantage).toBe("disadvantage");
+    expect(contre({ blindsight: 3 }).avantage).toBe("normal");
+    expect(contre({ truesight: 36 }).avantage).toBe("normal");
+  });
+});
+
 describe("V4-193 — immunité d'état contre une source de certains types", () => {
   const protege = { sourceId: "paladin", immuniteContre: { conditions: ["charmed", "frightened"], creature_types: ["fiend", "undead"] } };
   const typeDe = (id: string) => (id === "diablotin" ? "fiend" : id === "mage" ? "humanoid" : null);

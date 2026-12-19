@@ -64,3 +64,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Lenteur à la table** : le sort à composante somatique d'un monstre ralenti échoue sur le d100 du serveur (25 %, lu sur les effets de sa ligne déjà chargés pour Voleur de sorts) ; l'usage part, rien ne s'applique. Le sort d'un PJ à la table et la multiattaque d'un monstre ralenti restent à la main.
 - **Image miroir après un Contresort** (solo) : le sort d'attaque suspendu garde `attaqueSurLePj` ; s'il part (Contresort raté, ou réaction laissée sans réponse), les répliques jouent leur d6.
 - **Apaisement des émotions à la table** : l'immunité qu'un effet donne à un monstre qui attaque réprime aussi son Charmé ou son Effrayé déjà posé (ses effets sont déjà lus) ; ses tests et sauvegardes gardent l'état.
+
+## Fait, huitième lot (nouvelle PR, 19 décembre)
+
+- **Flou** : le jet subi porte `unless_attacker_senses` ; un assaillant doté de vision aveugle ou de vision véritable (fiche du monstre, sens de la fiche du PJ) n'a pas le Désavantage, en solo comme à la table (`situationDAttaque`, `sensDeLAssaillant`). Le sort est jouable.
+- **Lien de protection** : effet qui dure `ends_beyond_m` (18) ; à la bascule de la table et au tour des PNJ en solo, porteur et source à plus de 18 m sur le plan font tomber l'effet (`effetsRompusParLaDistance`), sans positions il tient. Le dégât qu'une personne qui joue écrit à la table se reporte aussi sur le lanceur (lecture signée des effets du combat, report par le même changement signé). Le sort est jouable.
