@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { etatDObjet, jouerSurLaMagieDuLieu, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu, type SortDIllusion, type SortSurObjet } from "@/src/core/rules/magieDuLieu";
+import { etatDObjet, jouerSurLaMagieDuLieu, PAS_DE_TEMPS, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, tempsDuLieu, type GesteDeMagieDuLieu, type SortDIllusion, type SortSurObjet } from "@/src/core/rules/magieDuLieu";
 import { cleDObjet, FERMETURES } from "@/src/core/rules/objetDuMonde";
 import { FAMILIARITES, familiariteDuLieu, objetLie, phraseDeTeleportation, resoudreTeleportation, villeACercle, type Familiarite } from "@/src/core/rules/voyageLointain";
 import { consequenceVide } from "@/src/core/rules/afflictions";
@@ -13,7 +13,7 @@ import { getActiveCombatForCampaign } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
+import { changeConditions, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { jouerLaConsequence } from "@/src/server/services/afflictionsEnBase";
@@ -62,6 +62,12 @@ export const zGesteDeMagieDuLieu = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("illusion_touchee"), illusionId: z.string().min(1).max(80), parId: zUuid }).strict(),
   z.object({ kind: z.literal("illusion_percee"), illusionId: z.string().min(1).max(80), parId: zUuid, percee: z.boolean() }).strict(),
   z.object({ kind: z.literal("illusion_retirer"), illusionId: z.string().min(1).max(80) }).strict(),
+  /** V4-196 : une lame du Tarot fantasmagorique tirée par ce personnage (le d100 du serveur). */
+  z.object({ kind: z.literal("illusion_tarot"), lanceurId: zUuid, piece: z.string().trim().min(1).max(80).nullable() }).strict(),
+  /** V4-196 : une mimique sous sa forme d'objet. */
+  z.object({ kind: z.literal("mimique_poser"), apparence: z.string().trim().min(1).max(200), piece: z.string().trim().min(1).max(80).nullable() }).strict(),
+  /** V4-196 : le temps passe dans ce lieu (1 minute à 7 jours). */
+  z.object({ kind: z.literal("temps"), minutes: z.number().int().min(1).max(7 * 24 * 60) }).strict(),
   z
     .object({
       kind: z.literal("teleport"),
@@ -110,7 +116,9 @@ export async function vueDeLaMagieDuLieu(supabase: TypedClient, p: { campaignId:
   const data = bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA;
   return {
     objets: data.objets.map((o) => ({ cle: cleDObjet(o), nom: o.nom, piece: o.piece, etat: etatDObjet(o), lanceurVerrou: o.verrouMagique?.lanceurId ?? null })),
-    illusions: data.illusions,
+    illusions: data.illusions.map((i) => ({ ...i, reste: resteEnMots(i.jusquA, tempsDuLieu(data)) })),
+    minutes: tempsDuLieu(data),
+    pasDeTemps: PAS_DE_TEMPS,
     personnages,
     sortsSurObjet: Object.entries(SORTS_SUR_OBJET).map(([cle, s]) => ({ cle, nom: s.nom })),
     sortsDIllusion: Object.entries(SORTS_D_ILLUSION).map(([cle, s]) => ({ cle, nom: s.nom, auChoix: s.sens === "image_or_sound" })),
@@ -161,6 +169,15 @@ export async function jouerUnGesteDeMagieDuLieu(
       geste = { ...g, parNom: nom };
       break;
     }
+    case "illusion_tarot": {
+      const nom = nomDe(g.lanceurId);
+      if (!nom) return { erreur: "Ce personnage n'est pas de la campagne." };
+      geste = { ...g, lanceurNom: nom, d100: serverRng.nextInt(100) + 1, id: crypto.randomUUID().slice(0, 12) };
+      break;
+    }
+    case "mimique_poser":
+      geste = { ...g, id: crypto.randomUUID().slice(0, 12) };
+      break;
     default:
       geste = g;
   }
@@ -168,6 +185,8 @@ export async function jouerUnGesteDeMagieDuLieu(
   const bloc = await lireLeBloc(supabase, p.locationId);
   const r = jouerSurLaMagieDuLieu(bloc?.data ?? DEFAULT_WORLD_MAGIC_BLOCK_DATA, p.locationId, geste);
   if ("erreur" in r) return r;
+  // V4-196 : la mimique touchée adhère au personnage : l'état Agrippé se pose sur sa fiche.
+  if (r.agrippe) await changeConditions(supabase, { entityId: r.agrippe.id, campaignId: p.campaignId, add: "Agrippé", actorUserId: p.userId });
   if (!bloc) {
     const cree = await createBlockWithData(supabase, { entityId: p.locationId, blockType: "world_magic", label: "Magie du lieu", visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.userId, data: r.data });
     if (!cree.ok) return "forbidden";

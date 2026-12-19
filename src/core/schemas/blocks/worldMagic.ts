@@ -12,9 +12,10 @@ import { zIllusion } from "../../rules/illusion";
  * `illusions`).
  *
  * Les objets et illusions gardent la forme du noyau (`objetDuMonde.ts`,
- * `illusion.ts`). La table n'a pas d'horloge à la minute : une illusion y
- * tient jusqu'à ce que le MJ la dissipe, un Verrou magique réprimé jusqu'à ce
- * qu'il le rétablisse.
+ * `illusion.ts`). La table n'a pas d'horloge à la minute : le bloc garde son
+ * propre temps écoulé (`minutes`, avancé par le geste « Le temps passe » du
+ * MJ), contre lequel finissent les illusions et le Verrou magique réprimé
+ * (V4-196, compléments). Absent : 0.
  */
 export const MAX_OBJETS_DU_LIEU = 40;
 export const MAX_ILLUSIONS_DU_LIEU = 24;
@@ -24,6 +25,7 @@ export const zWorldMagicBlockData = z
     __v: z.literal(1),
     objets: z.array(zObjetDuMonde).max(MAX_OBJETS_DU_LIEU),
     illusions: z.array(zIllusion).max(MAX_ILLUSIONS_DU_LIEU),
+    minutes: z.number().int().nonnegative().max(10_000_000).optional(),
   })
   .strict();
 export type WorldMagicBlockData = z.infer<typeof zWorldMagicBlockData>;

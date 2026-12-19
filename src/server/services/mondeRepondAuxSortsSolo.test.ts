@@ -13,7 +13,8 @@ vi.mock("server-only", () => ({}));
 
 let scene: SceneState;
 let concentration: string | null = "silent-image";
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+let ecrite: SceneState | null = null;
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => { ecrite = p.state; } }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: concentration ? { spell_key: concentration } : null }) }));
 // V4-196 : les « Particularités du lieu » des pages (autre plan, cercle).
 let particularites: Record<string, { other_plane: boolean; teleport_circle: boolean }> = {};
@@ -48,7 +49,7 @@ vi.mock("@/src/server/services/voyage", () => ({ pageDeLaVille: async (_s: unkno
 let faces: number[] = [];
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max - 1, (faces.shift() ?? 1) - 1) } }));
 
-const { apparenceDeLaPhrase, leMondeRepondEnSolo, mondeDuTour } = await import("./mondeRepondAuxSortsSolo");
+const { apparenceDeLaPhrase, illusionsDeLObjetEnSolo, leMondeRepondEnSolo, mondeDuTour } = await import("./mondeRepondAuxSortsSolo");
 const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "c", worldId: "w", callerId: "u", casterId: "pj", casterName: "Ysolde" };
 
@@ -192,5 +193,21 @@ describe("V4-196 — familiarité suivie, plans, cercles, plantes", () => {
     const glace = await leMondeRepondEnSolo(supabase, { ...base, text: "Voie végétale vers Givreval", spell, resolus: [plante] });
     expect(glace.monde.lieu).toBeUndefined();
     expect(glace.facts[0]).toContain("rien d'assez grand");
+  });
+});
+
+describe("V4-196 — les illusions d'un objet, en solo", () => {
+  it("Tarot fantasmagorique : chaque lame entre dans la scène, jusqu'à dissipation, et se perce comme une autre", async () => {
+    ecrite = null;
+    const lame = (appearance: string): ResolvedEffect => ({ action: "create_illusion", who: "pj", sense: "image", size_m: 3, dc: 15, appearance, until_dispelled: true });
+    const p = { campaignId: "c", casterId: "pj", casterName: "Brann", label: "Tarot fantasmagorique", ruleKey: "deck-of-illusions", callerId: "u" };
+    expect(await illusionsDeLObjetEnSolo(supabase, { ...p, resolus: [lame("un troll")] })).toEqual(["Tarot fantasmagorique : apparaît un troll (DD 15 pour la percer, jusqu'à dissipation)."]);
+    scene = ecrite!;
+    const deux = await illusionsDeLObjetEnSolo(supabase, { ...p, resolus: [lame("le double de la personne qui a tiré la lame")] });
+    expect(deux[0]).toContain("le double de Brann");
+    expect(ecrite!.illusions?.map((i) => i.apparence)).toEqual(["un troll", "le double de Brann"]);
+    expect(await illusionsDeLObjetEnSolo(supabase, { ...p, resolus: [{ action: "narrate_hint", text: "x" }] })).toEqual([]);
+    const touche = await mondeDuTour(supabase, { scene: ecrite!, record: { detail: {} }, campaignId: "c", pcId: "garde", text: "je touche le troll", jetDInvestigation: () => 1 });
+    expect(touche.scene.illusions?.[0]?.percee).toEqual(["garde"]);
   });
 });

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { etatDObjet, jouerSurLaMagieDuLieu, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
+import { etatDObjet, jouerSurLaMagieDuLieu, resteEnMots, SORTS_D_ILLUSION, SORTS_SUR_OBJET, type GesteDeMagieDuLieu } from "./magieDuLieu";
+import { LAMES_DU_TAROT, lameDuTarot } from "./objetsDIllusion";
 import { cleDObjet } from "./objetDuMonde";
 import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
 
@@ -71,5 +72,45 @@ describe("V4-196 — le bloc « Magie du lieu » à la table", () => {
     expect(d.illusions[0]!.sens).toBe("sound");
     d = jouer(d, { kind: "illusion_poser", sort: "minor-illusion", lanceurId: "ysolde", apparence: "un coffre", piece: null, son: false, dd: 13, id: "b" }).data;
     expect(d.illusions.map((i) => [i.id, i.sens])).toEqual([["b", "image"]]);
+  });
+
+  it("le temps passe : l'Image silencieuse finit au bout de 10 minutes, le Verrou magique réprimé tient de nouveau", () => {
+    let d = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "objet_poser", nom: "porte", piece: null, fermetures: [] }).data;
+    const cle = cleDObjet(d.objets[0]!);
+    d = jouer(d, { kind: "objet_sort", cle, sort: "arcane-lock", lanceurId: "m", lanceurNom: "Mabelle" }).data;
+    d = jouer(d, { kind: "temps", minutes: 5 }).data;
+    d = jouer(d, { kind: "objet_sort", cle, sort: "knock", lanceurId: "b", lanceurNom: "Brann" }).data;
+    expect(d.objets[0]!.verrouMagique?.leveJusquA).toBe(15);
+    d = jouer(d, { kind: "illusion_poser", sort: "silent-image", lanceurId: "y", apparence: "un éboulis", piece: null, son: false, dd: 14, id: "i" }).data;
+    expect(resteEnMots(d.illusions[0]!.jusquA, d.minutes ?? 0)).toBe("encore 10 min");
+    const r = jouer(d, { kind: "temps", minutes: 10 });
+    expect(r.fait).toBe("+10 min : Image silencieuse se dissipe : un éboulis disparaît ; le Verrou magique de « porte » tient de nouveau.");
+    expect(r.data.illusions).toEqual([]);
+    expect(etatDObjet(r.data.objets[0]!).texte).toBe("Verrou magique");
+    expect(r.data.minutes).toBe(15);
+    expect(jouer(r.data, { kind: "temps", minutes: 60 }).fait).toBe("+1 h : rien ne prend fin.");
+    expect(jouerSurLaMagieDuLieu(r.data, LIEU, { kind: "temps", minutes: 0 })).toHaveProperty("erreur");
+  });
+
+  it("Tarot fantasmagorique : la lame du d100, DD 15, jusqu'à dissipation ; elle reprend la table saisie dans objets-2024.json", () => {
+    expect(LAMES_DU_TAROT).toHaveLength(33);
+    expect([lameDuTarot(1), lameDuTarot(3), lameDuTarot(89), lameDuTarot(96), lameDuTarot(100)]).toEqual(["un archimage", "un archimage", "un troll", "une vouivre", "le double de la personne qui a tiré la lame"]);
+    const r = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "illusion_tarot", lanceurId: "brann", lanceurNom: "Brann", d100: 98, piece: null, id: "t" });
+    expect(r.fait).toBe("Brann pioche une lame du Tarot fantasmagorique (d100 = 98) : apparaît le double de Brann (DD 15 pour la percer, jusqu'à dissipation).");
+    expect(resteEnMots(r.data.illusions[0]!.jusquA, 0)).toBeNull();
+    expect(jouer(r.data, { kind: "temps", minutes: 480 }).data.illusions).toHaveLength(1);
+    const objets = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/objets-2024.json"), "utf-8")) as Record<string, { activation: { activations: { effects: { entries: { from: number; to: number; effects: { appearance: string; dc: { value: number } }[] }[] }[] }[] } }>;
+    const entrees = objets["deck-of-illusions"]!.activation.activations[0]!.effects[0]!.entries;
+    expect(entrees.map((e) => [e.from, e.to, e.effects[0]!.appearance, e.effects[0]!.dc.value])).toEqual(LAMES_DU_TAROT.map((l) => [l.de, l.a, l.apparence, 15]));
+  });
+
+  it("Mimique : DD 15 pour la reconnaître ; la toucher la révèle et englue (Agrippé, évasion DD 13)", () => {
+    const d = jouer(DEFAULT_WORLD_MAGIC_BLOCK_DATA, { kind: "mimique_poser", apparence: "un coffre cerclé de fer", piece: "Crypte", id: "m" }).data;
+    expect(d.illusions[0]).toMatchObject({ dd: 15, engluage: 13, sortNom: "Mimique (Changement d'aspect)" });
+    const r = jouer(d, { kind: "illusion_touchee", illusionId: "m", parId: "lise", parNom: "Lise" });
+    expect(r.agrippe).toEqual({ id: "lise", evasionDd: 13 });
+    expect(r.data.illusions).toEqual([]);
+    expect(r.fait).toContain("Agrippé·e (évasion DD 13");
+    expect(zWorldMagicBlockData.safeParse(d).success).toBe(true);
   });
 });

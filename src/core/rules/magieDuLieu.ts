@@ -1,6 +1,7 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { appliquerSurObjet, cleDObjet, FERMETURES, phraseSurObjet, type EffetSurObjet, type Fermeture, type ObjetDuMonde } from "./objetDuMonde";
 import { examinerIllusion, toucherIllusion, type Illusion } from "./illusion";
+import { lameDuTarot, MIMIQUE, phraseDEngluage, TAROT } from "./objetsDIllusion";
 import { MAX_ILLUSIONS_DU_LIEU, MAX_OBJETS_DU_LIEU, type WorldMagicBlockData } from "../schemas/blocks/worldMagic";
 
 /**
@@ -20,18 +21,22 @@ export const SORTS_SUR_OBJET = {
 } as const satisfies Record<string, { nom: string; effet: EffetSurObjet }>;
 export type SortSurObjet = keyof typeof SORTS_SUR_OBJET;
 
-/** Les sorts d'illusion qu'on pose à la table, avec ce que dit leur charge (`create_illusion`). */
+/** Les sorts d'illusion qu'on pose à la table, avec ce que dit leur charge (`create_illusion`) et leur durée (SRD 5.2.1). */
 export const SORTS_D_ILLUSION = {
-  "minor-illusion": { nom: "Illusion mineure", sens: "image_or_sound", tailleM: 1.5, transparente: false, concentration: false },
-  "silent-image": { nom: "Image silencieuse", sens: "image", tailleM: 4.5, transparente: true, concentration: true },
-  "major-image": { nom: "Image majeure", sens: "image_sound", tailleM: 6, transparente: true, concentration: true },
-  "hallucinatory-terrain": { nom: "Terrain hallucinatoire", sens: "image_sound", tailleM: 45, transparente: false, concentration: false },
+  "minor-illusion": { nom: "Illusion mineure", sens: "image_or_sound", tailleM: 1.5, transparente: false, concentration: false, minutes: 1 },
+  "silent-image": { nom: "Image silencieuse", sens: "image", tailleM: 4.5, transparente: true, concentration: true, minutes: 10 },
+  "major-image": { nom: "Image majeure", sens: "image_sound", tailleM: 6, transparente: true, concentration: true, minutes: 10 },
+  "hallucinatory-terrain": { nom: "Terrain hallucinatoire", sens: "image_sound", tailleM: 45, transparente: false, concentration: false, minutes: 24 * 60 },
 } as const;
 export type SortDIllusion = keyof typeof SORTS_D_ILLUSION;
 
-/** Une table sans horloge à la minute : tout se joue au moment 0, et « tient » jusqu'au geste du MJ. */
-const MAINTENANT = 0;
+/**
+ * Une table sans horloge à la minute : le bloc garde son temps écoulé
+ * (`minutes`), que le MJ avance (« Le temps passe ») ; une illusion d'objet
+ * (Tarot, mimique) tient jusqu'à ce qu'on la dissipe.
+ */
 const TOUJOURS = Number.MAX_SAFE_INTEGER;
+export const PAS_DE_TEMPS = [1, 10, 60, 480] as const;
 
 export type GesteDeMagieDuLieu =
   | { kind: "objet_poser"; nom: string; piece: string | null; fermetures: Fermeture[] }
@@ -41,9 +46,28 @@ export type GesteDeMagieDuLieu =
   | { kind: "illusion_etude"; illusionId: string; parId: string; parNom: string; total: number }
   | { kind: "illusion_touchee"; illusionId: string; parId: string; parNom: string }
   | { kind: "illusion_percee"; illusionId: string; parId: string; percee: boolean }
-  | { kind: "illusion_retirer"; illusionId: string };
+  | { kind: "illusion_retirer"; illusionId: string }
+  /** V4-196 : une lame du Tarot fantasmagorique tirée par `lanceurId`, le d100 lancé par le serveur. */
+  | { kind: "illusion_tarot"; lanceurId: string; lanceurNom: string; d100: number; piece: string | null; id: string }
+  /** V4-196 : une mimique sous sa forme d'objet (Changement d'aspect). */
+  | { kind: "mimique_poser"; apparence: string; piece: string | null; id: string }
+  /** V4-196 : le temps passe dans ce lieu ; ce qui a fini tombe. */
+  | { kind: "temps"; minutes: number };
 
-export type IssueDeMagieDuLieu = { data: WorldMagicBlockData; fait: string } | { erreur: string };
+/** `agrippe` : la créature qu'une mimique touchée vient d'engluer (le service lui pose l'état). */
+export type IssueDeMagieDuLieu = { data: WorldMagicBlockData; fait: string; agrippe?: { id: string; evasionDd: number } } | { erreur: string };
+
+/** Le temps écoulé du bloc, en minutes. */
+export function tempsDuLieu(data: WorldMagicBlockData): number {
+  return data.minutes ?? 0;
+}
+
+/** Ce qu'il reste d'une durée, en mots (« encore 8 min ») ; `null` : elle tient jusqu'à dissipation. */
+export function resteEnMots(jusquA: number, maintenant: number): string | null {
+  if (jusquA >= TOUJOURS) return null;
+  const m = Math.max(0, jusquA - maintenant);
+  return m >= 120 ? `encore ${Math.round(m / 60)} h` : `encore ${m} min`;
+}
 
 /** Le nom d'un objet tel que le noyau le compare (sans accents ni casse). */
 export function nomDObjet(nom: string): string {
@@ -66,10 +90,9 @@ export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: str
       const objet = data.objets.find((o) => cleDObjet(o) === g.cle);
       if (!objet) return { erreur: "Objet introuvable." };
       const sort = SORTS_SUR_OBJET[g.sort];
-      const r = appliquerSurObjet(objet, sort.effet, { lanceurId: g.lanceurId, maintenant: MAINTENANT });
-      // À la table, un Verrou magique réprimé le reste jusqu'au geste « Rétablir » du MJ.
-      const apres = r.issue === "verrou_magique_reprime" && r.objet.verrouMagique ? { ...r.objet, verrouMagique: { ...r.objet.verrouMagique, leveJusquA: TOUJOURS } } : r.objet;
-      return { data: remplacerObjet(data, g.cle, apres), fait: phraseSurObjet(r.issue, { qui: g.lanceurNom, sort: `${g.lanceurNom}, ${sort.nom}`, nom: article(objet.nom), ...("noise_m" in sort.effet ? { bruitM: sort.effet.noise_m } : {}) }) };
+      // Déblocage réprime le Verrou magique 10 minutes du temps du lieu ; « Rétablir » le fait tenir plus tôt.
+      const r = appliquerSurObjet(objet, sort.effet, { lanceurId: g.lanceurId, maintenant: tempsDuLieu(data) });
+      return { data: remplacerObjet(data, g.cle, r.objet), fait: phraseSurObjet(r.issue, { qui: g.lanceurNom, sort: `${g.lanceurNom}, ${sort.nom}`, nom: article(objet.nom), ...("noise_m" in sort.effet ? { bruitM: sort.effet.noise_m } : {}) }) };
     }
     case "objet_etat": {
       const objet = data.objets.find((o) => cleDObjet(o) === g.cle);
@@ -112,7 +135,7 @@ export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: str
         dd: g.dd,
         locationId,
         piece: g.piece,
-        jusquA: TOUJOURS,
+        jusquA: tempsDuLieu(data) + s.minutes,
         concentration: s.concentration,
         transparenteUneFoisPercee: s.transparente,
         percee: [],
@@ -129,6 +152,10 @@ export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: str
     case "illusion_touchee": {
       const i = data.illusions.find((x) => x.id === g.illusionId);
       if (!i) return { erreur: "Illusion introuvable." };
+      if (i.engluage !== undefined) {
+        // La mimique touchée se révèle (elle n'est plus un objet pour personne) et adhère à qui l'a touchée.
+        return { data: { ...data, illusions: data.illusions.filter((x) => x.id !== i.id) }, fait: phraseDEngluage(g.parNom, i.apparence, i.engluage), agrippe: { id: g.parId, evasionDd: i.engluage } };
+      }
       const r = toucherIllusion(i, g.parId);
       return { data: remplacerIllusion(data, r.illusion), fait: r.percee ? `${g.parNom} touche ${i.apparence} : la main passe au travers, l'illusion est percée.` : `${g.parNom} ne peut rien toucher : un son ne se touche pas.` };
     }
@@ -138,12 +165,46 @@ export function jouerSurLaMagieDuLieu(data: WorldMagicBlockData, locationId: str
       const percee = g.percee ? [...new Set([...i.percee, g.parId])] : i.percee.filter((x) => x !== g.parId);
       return { data: remplacerIllusion(data, { ...i, percee }), fait: g.percee ? "Marquée percée." : "Marquée trompée." };
     }
+    case "illusion_tarot": {
+      if (data.illusions.length >= MAX_ILLUSIONS_DU_LIEU) return { erreur: `Ce lieu garde au plus ${MAX_ILLUSIONS_DU_LIEU} illusions.` };
+      const apparence = lameDuTarot(g.d100).replace("la personne qui a tiré la lame", g.lanceurNom);
+      const illusion: Illusion = { ...illusionDObjet(g.id, g.piece, locationId, apparence), lanceurId: g.lanceurId, sortCle: TAROT.cle, sortNom: TAROT.nom, dd: TAROT.dd };
+      return { data: { ...data, illusions: [...data.illusions, illusion] }, fait: `${g.lanceurNom} pioche une lame du ${TAROT.nom} (d100 = ${g.d100}) : apparaît ${apparence} (DD ${TAROT.dd} pour la percer, jusqu'à dissipation).` };
+    }
+    case "mimique_poser": {
+      const apparence = g.apparence.trim().slice(0, 200);
+      if (!apparence) return { erreur: "Dis l'objet que la mimique imite." };
+      if (data.illusions.length >= MAX_ILLUSIONS_DU_LIEU) return { erreur: `Ce lieu garde au plus ${MAX_ILLUSIONS_DU_LIEU} illusions.` };
+      const illusion: Illusion = { ...illusionDObjet(g.id, g.piece, locationId, apparence), lanceurId: `${MIMIQUE.cle}:${g.id}`, sortCle: MIMIQUE.cle, sortNom: `${MIMIQUE.nom} (Changement d'aspect)`, dd: MIMIQUE.dd, engluage: MIMIQUE.evasionDd };
+      return { data: { ...data, illusions: [...data.illusions, illusion] }, fait: `Une mimique imite ${apparence} (DD ${MIMIQUE.dd} pour la reconnaître).` };
+    }
+    case "temps": {
+      const minutes = Math.trunc(g.minutes);
+      if (!(minutes >= 1 && minutes <= 7 * 24 * 60)) return { erreur: "Entre 1 minute et 7 jours." };
+      const maintenant = tempsDuLieu(data) + minutes;
+      const finies = data.illusions.filter((i) => i.jusquA <= maintenant);
+      const reverrouilles = data.objets.filter((o) => o.verrouMagique?.leveJusquA !== undefined && o.verrouMagique.leveJusquA <= maintenant);
+      const objets = data.objets.map((o) => {
+        if (!reverrouilles.includes(o) || !o.verrouMagique) return o;
+        const v = { ...o.verrouMagique };
+        delete v.leveJusquA;
+        return { ...o, verrouMagique: v };
+      });
+      const faits = [...finies.map((i) => `${i.sortNom} se dissipe : ${i.apparence} disparaît`), ...reverrouilles.map((o) => `le Verrou magique de ${article(o.nom)} tient de nouveau`)];
+      const duree = minutes >= 60 && minutes % 60 === 0 ? `${minutes / 60} h` : `${minutes} min`;
+      return { data: { ...data, minutes: maintenant, objets, illusions: data.illusions.filter((i) => !finies.includes(i)) }, fait: faits.length > 0 ? `+${duree} : ${faits.join(" ; ")}.` : `+${duree} : rien ne prend fin.` };
+    }
     case "illusion_retirer": {
       const i = data.illusions.find((x) => x.id === g.illusionId);
       if (!i) return { erreur: "Illusion introuvable." };
       return { data: { ...data, illusions: data.illusions.filter((x) => x.id !== g.illusionId) }, fait: `${i.sortNom} se dissipe : ${i.apparence} disparaît.` };
     }
   }
+}
+
+/** Le gabarit d'une illusion posée par un objet ou une créature : une image, qui tient jusqu'à dissipation. */
+function illusionDObjet(id: string, piece: string | null, locationId: string, apparence: string): Omit<Illusion, "lanceurId" | "sortCle" | "sortNom" | "dd"> {
+  return { id, apparence, sens: "image", tailleM: 3, locationId, piece, jusquA: TOUJOURS, concentration: false, transparenteUneFoisPercee: false, percee: [], examinee: [] };
 }
 
 function remplacerObjet(data: WorldMagicBlockData, cle: string, objet: ObjetDuMonde): WorldMagicBlockData {

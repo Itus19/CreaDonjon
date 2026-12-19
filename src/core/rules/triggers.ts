@@ -368,7 +368,12 @@ export type EffectNode =
    * Image silencieuse) avec le DD `dc` : une Étude (Investigation) contre ce DD
    * la perce, toucher une image aussi. `illusion.ts`.
    */
-  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true }
+  /**
+   * V4-196 : `appearance`, ce qu'elle montre quand la règle le dit (une lame du
+   * Tarot fantasmagorique) plutôt que la phrase ; `until_dispelled`, elle tient
+   * jusqu'à dissipation (un objet, sans durée de sort).
+   */
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true; appearance?: string; until_dispelled?: true }
   /**
    * V4-116 (brique G3) — le voyage lointain du groupe (`travelers` voyageurs au
    * plus, lanceur compris) : vers un lieu connu (`familiarity` : la table de
@@ -479,7 +484,7 @@ export type ResolvedEffect =
   | ObjectEffectNode
   | TravelFarNode
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
-  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true }
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -683,6 +688,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       size_m: z.number().positive().max(60),
       dc: zFormulaNode,
       see_through: z.literal(true).optional(),
+      appearance: z.string().min(1).max(200).optional(),
+      until_dispelled: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("travel_far"),
@@ -701,7 +708,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         entries: z
           .array(z.object({ from: z.number().int().min(1), to: z.number().int().min(1), label: z.string().min(1).max(80), effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger) }))
           .min(2)
-          .max(20),
+          .max(40), // V4-196 : le Tarot fantasmagorique a 33 entrées.
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);

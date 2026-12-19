@@ -37,7 +37,7 @@ import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/ser
 import { zPlaceTraitsBlockData, type PlaceTraitsBlockData } from "@/src/core/schemas/blocks/placeTraits";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
-import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { serverRng } from "@/src/server/services/rng";
@@ -138,13 +138,13 @@ export async function leMondeRepondEnSolo(
         lanceurId: p.casterId,
         sortCle: p.spell.key,
         sortNom: p.spell.label,
-        apparence: apparenceDeLaPhrase(p.text, p.spell.label),
+        apparence: e.appearance ?? apparenceDeLaPhrase(p.text, p.spell.label),
         sens,
         tailleM: e.size_m,
         dd: e.dc,
         locationId: scene.locationId,
         piece,
-        jusquA: maintenant + minutes,
+        jusquA: e.until_dispelled ? Number.MAX_SAFE_INTEGER : maintenant + minutes,
         concentration: p.spell.concentration,
         transparenteUneFoisPercee: e.see_through === true,
         percee: [],
@@ -165,6 +165,54 @@ export async function leMondeRepondEnSolo(
     }
   }
   return { facts, effects, monde, minutesDeMarche };
+}
+
+/**
+ * V4-196 (G2) — une illusion posée par un objet plutôt qu'un sort (Tarot
+ * fantasmagorique, joué de la fiche comme le Sac à malices) : en solo, elle
+ * entre dans la scène, dans la pièce du personnage, et tient jusqu'à
+ * dissipation ; elle se perce comme une autre (Étude, toucher). Rien hors du
+ * solo : à la table, le MJ la pose dans le bloc « Magie du lieu ».
+ *
+ * Coût : la scène (une lecture, une écriture) quand l'activation pose une illusion ; rien sinon.
+ */
+export async function illusionsDeLObjetEnSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; casterId: string; casterName: string; label: string; ruleKey: string; resolus: readonly ResolvedEffect[]; callerId: string },
+): Promise<string[]> {
+  const poses = p.resolus.filter((e): e is Extract<ResolvedEffect, { action: "create_illusion" }> => e.action === "create_illusion" && e.appearance !== undefined);
+  if (poses.length === 0) return [];
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!scene) return [];
+  const maintenant = minutesAbsolues(scene.time);
+  let illusions = illusionsQuiTiennent(scene.illusions, maintenant);
+  const faits: string[] = [];
+  poses.forEach((e) => {
+    // Chaque lame est une illusion à part : la clé porte l'instant et le rang, pour que la suivante ne la remplace pas.
+    const k = illusions.filter((i) => i.sortCle.startsWith(`${p.ruleKey}:`)).length;
+    const apparence = e.appearance!.replace("la personne qui a tiré la lame", p.casterName);
+    const illusion: Illusion = {
+      id: `${p.ruleKey}:${p.casterId}:${maintenant}:${k}`,
+      lanceurId: p.casterId,
+      sortCle: `${p.ruleKey}:${maintenant}:${k}`.slice(0, 80),
+      sortNom: p.label.slice(0, 80),
+      apparence,
+      sens: e.sense === "image_or_sound" ? "image" : e.sense,
+      tailleM: e.size_m,
+      dd: e.dc,
+      locationId: scene.locationId,
+      piece: pieceCourante(scene),
+      jusquA: e.until_dispelled ? Number.MAX_SAFE_INTEGER : maintenant + 1,
+      concentration: false,
+      transparenteUneFoisPercee: e.see_through === true,
+      percee: [],
+      examinee: [],
+    };
+    illusions = poserIllusion(illusions, illusion);
+    faits.push(`${p.label} : apparaît ${apparence} (DD ${e.dc} pour la percer${e.until_dispelled ? ", jusqu'à dissipation" : ""}).`);
+  });
+  await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, illusions }, updatedBy: p.callerId });
+  return faits;
 }
 
 /** Une heure de marche ordinaire (SRD : 4,8 km/h, l'allure normale). */

@@ -8,6 +8,8 @@ import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture
 import { sacPourLeNavigateur } from "@/src/server/services/maledictionsEtIdentification";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import type { Locale } from "@/src/i18n/request";
+import { getActiveCombatForCampaign } from "@/src/server/repos/combats";
+import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -65,12 +67,17 @@ export async function rangerDansLeSacSolo(
  * n'écrit rien sans `confirmer` : il rend d'abord ce qui arriverait.
  * `contenantId` `null` : sortir l'objet de son contenant.
  *
+ * En combat, « Sortir » demande l'action Utilisation (SRD 5.2.1, Sac sans fond) :
+ * elle se dépense sur le budget du tour ; un budget déjà vide n'empêche rien,
+ * le fait le dit et le MJ tranche (comme pour toute activation).
+ *
  * Coût : la fiche (`resolveCharacterActionContext`), une lecture et au plus
- * une écriture du bloc `inventory`. Aucun appel d'IA.
+ * une écriture du bloc `inventory` ; en combat, le combat en cours et le budget
+ * du tour (une lecture, une écriture). Aucun appel d'IA.
  */
 export async function rangerDepuisLaFiche(
   supabase: TypedClient,
-  p: { entityId: string; campaignId: string | null; itemId: string; contenantId: string | null; confirmer: boolean; userId: string; locale: Locale },
+  p: { entityId: string; campaignId: string | null; itemId: string; contenantId: string | null; confirmer: boolean; userId: string; callerIsGm: boolean; locale: Locale },
 ): Promise<{ fait: string; block: { id: string; version: number; data: InventoryBlockData } } | { aConfirmer: string } | { error: "not_found" | "item_not_found" | "pas_un_contenant" | "refuse" | "forbidden" | "conflict"; fait?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) return { error: "not_found" };
@@ -92,6 +99,11 @@ export async function rangerDepuisLaFiche(
   if ((issue.issue === "surcharge" || issue.issue === "portail") && !p.confirmer) return { aConfirmer: fait };
   const ecrit = await writeInventory(supabase, sac, issue.inventaire, p.userId);
   if ("error" in ecrit) return { error: ecrit.error === "forbidden" ? "forbidden" : "conflict" };
+  let budget = "";
+  if (p.contenantId === null && p.campaignId && (await getActiveCombatForCampaign(supabase, p.campaignId))) {
+    const r = await spendTurnBudgetFor(supabase, { campaignId: p.campaignId, actor: { entityId: p.entityId }, kind: "action", attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: p.callerIsGm, callerId: p.userId });
+    budget = r?.interdit ? ` Interdit par son état (${r.interdit}) : le MJ tranche.` : r?.over ? " Plus d'action ce tour : le MJ tranche." : r ? " (action Utilisation)" : "";
+  }
   const data = await sacPourLeNavigateur(supabase, { worldId: ctx.worldId, entityId: p.entityId, userId: p.userId, data: ecrit.block.data });
-  return { fait, block: { ...ecrit.block, data } };
+  return { fait: `${fait}${budget}`, block: { ...ecrit.block, data } };
 }

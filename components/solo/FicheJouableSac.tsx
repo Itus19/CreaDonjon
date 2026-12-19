@@ -333,7 +333,7 @@ export default function FicheJouableSac({
                             {dedansItem.qty !== 1 && <span className="text-ink-muted"> × {dedansItem.qty}</span>}
                           </span>
                           {rangement && (
-                            <button type="button" disabled={rangement.occupe} onClick={() => void ranger(id, null)} title="En combat, sortir un objet du sac demande l'action Utiliser" className="shrink-0 rounded-full border border-edge px-2 py-0.5 text-ink-soft disabled:opacity-40">
+                            <button type="button" disabled={rangement.occupe} onClick={() => void ranger(id, null)} title="En combat, sortir un objet du sac demande l'action Utilisation" className="shrink-0 rounded-full border border-edge px-2 py-0.5 text-ink-soft disabled:opacity-40">
                               Sortir
                             </button>
                           )}
