@@ -5,6 +5,7 @@ import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
+import { VISEE_MOBILE_MARKER } from "./sousClassesRoublard";
 import { MARQUE_IMMOBILISE, MARQUE_PIEDS_BLESSES, MARQUE_PRIS_AU_PIEGE, PIEDS_BLESSES_METRES } from "./objetsJetes";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
@@ -76,8 +77,8 @@ export function pousseePossible(taille: string | null): boolean {
  * une marque, « sans cumul » au-delà de 3 m même si plusieurs attaquants l'ont posée.
  */
 export function vitesseRalentie(vitesseMetres: number, conditions: readonly string[]): number {
-  // V4-125 : Visée appliquée met la Vitesse à 0 jusqu'à la fin du tour.
-  if (conditions.includes(STEADY_AIM_MARKER)) return 0;
+  // V4-125 : Visée appliquée met la Vitesse à 0 jusqu'à la fin du tour ; V4-197 : pas avec la Visée mobile.
+  if (conditions.includes(STEADY_AIM_MARKER) && !conditions.includes(VISEE_MOBILE_MARKER)) return 0;
   // V4-132 : chausse-trappes et piège à mâchoires.
   if (conditions.includes(MARQUE_IMMOBILISE) || conditions.includes(MARQUE_PRIS_AU_PIEGE)) return 0;
   const ralenti = conditions.some((c) => parseMasteryMarker(c)?.kind === "slow");
@@ -206,7 +207,7 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
     // V4-132 : « Vitesse 0 jusqu'au début de son prochain tour » (chausse-trappes, piège à mâchoires).
     if (c === DODGE_MARKER || c === SHIELD_MARKER || c === MARQUE_CHATIMENT_DE_PROTECTION || c === MARQUE_IMMOBILISE) return p.bearer !== undefined && p.bearer === p.startingSource;
     // V4-125 : Visée appliquée tombe à la fin du tour de son porteur.
-    if (c === STEADY_AIM_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
+    if (c === STEADY_AIM_MARKER || c === VISEE_MOBILE_MARKER) return p.bearer !== undefined && p.bearer === p.endingSource;
     const aide = parseAideMarker(c);
     if (aide) return aide.aidant === p.startingSource;
     const m = parseMasteryMarker(c);
@@ -222,6 +223,7 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_CHATIMENT_DE_PROTECTION) return "Châtiment de protection";
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";
+  if (condition === VISEE_MOBILE_MARKER) return "Visée mobile";
   if (condition === MARQUE_IMMOBILISE) return "Vitesse 0";
   if (condition === MARQUE_PRIS_AU_PIEGE) return "Pris au piège";
   if (condition === MARQUE_PIEDS_BLESSES) return "Pieds blessés (−3 m)";

@@ -17,6 +17,8 @@ export interface EvenementVu {
   relation: "self" | "ally" | "enemy";
   /** La distance entre les deux, en mètres ; `null` : inconnue (sans plan), la portée ne filtre pas. */
   distanceM: number | null;
+  /** V4-197 : le sort vise-t-il celui qui réagit (ou l'inclut-il dans sa zone) ? Absent : inconnu, on fait confiance. */
+  viseCeluiQuiReagit?: boolean;
 }
 
 /** Ce déclencheur répond-il à cet événement ? Le sujet, puis la portée. */
@@ -24,6 +26,7 @@ export function declencheurRepond(t: EventTrigger, e: EvenementVu): boolean {
   if (t.event !== e.event) return false;
   if (t.subject === "self" ? e.relation !== "self" : t.subject === "any" ? e.relation === "self" : t.subject !== e.relation) return false;
   if (t.range && e.distanceM !== null && e.distanceM > t.range.value) return false;
+  if (t.targets_self && e.viseCeluiQuiReagit === false) return false;
   return true;
 }
 
@@ -48,6 +51,15 @@ export function annulationParSauvegarde(op: Extract<EventOperation, { op: "cance
   if (!op.save) return { annule: true, jet: null };
   const total = p.d20 + p.bonus;
   return { annule: total < p.dc, jet: { d20: p.d20, total, dd: p.dc } };
+}
+
+/**
+ * V4-197 — la caractéristique de la sauvegarde d'une annulation : celle que la règle nomme (Contresort :
+ * Constitution), ou la caractéristique d'incantation du lanceur (Voleur de sorts) ; inconnue, l'Intelligence.
+ */
+export function caracDeLaSauvegardeDAnnulation(op: Extract<EventOperation, { op: "cancel" }>, incantation: "str" | "dex" | "con" | "int" | "wis" | "cha" | null): "str" | "dex" | "con" | "int" | "wis" | "cha" {
+  const a = op.save?.ability ?? "con";
+  return a === "spellcasting" ? (incantation ?? "int") : a;
 }
 
 export type OpResterA1 = Extract<EventOperation, { op: "stay_at_1" }>;

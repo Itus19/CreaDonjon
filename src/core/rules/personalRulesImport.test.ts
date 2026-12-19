@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { disambiguateKeys, duplicateKeys, findConflicts, normalizeEnglishName, referencedRuleKeys, transformPersonalFile } from "./personalRulesImport";
+import { appliquerMecanique, disambiguateKeys, duplicateKeys, findConflicts, normalizeEnglishName, referencedRuleKeys, transformPersonalFile } from "./personalRulesImport";
 
 // Données inventées : aucun contenu de règle hors SRD dans le dépôt
 // (specs/ruleset-personnel.md §3.4).
@@ -338,5 +338,78 @@ describe("findConflicts", () => {
     const list = [subs[0].entry];
     expect(disambiguateKeys(list, [{ key: "assassin", entryType: "monster", name: "Assassin" }])).toEqual([{ from: "assassin", to: "assassin-subclass" }]);
     expect(list[0].entry_key).toBe("assassin-subclass");
+  });
+
+  it("V4-197 : une sous-classe suffixée emmène ses aptitudes et les renvois de sa progression", () => {
+    const { entries } = transformPersonalFile({ Subclasses: [{ index: "assassin", name: "Assassin", class: { index: "rogue" }, features: [{ name: "Coup", level: 3, description: "x" }] }] });
+    const list = entries.map((e) => e.entry);
+    expect(disambiguateKeys(list, [{ key: "assassin", entryType: "monster", name: "Assassin" }])).toEqual([
+      { from: "assassin", to: "assassin-subclass" },
+      { from: "assassin-coup", to: "assassin-subclass-coup" },
+    ]);
+    expect(list.map((e) => e.entry_key)).toEqual(["assassin-subclass", "assassin-subclass-coup"]);
+    expect(list[0].blocks.find((b) => b.block_type === "subclass_features")?.data).toEqual({ features: [{ feature: "assassin-subclass-coup", level: 3 }] });
+    expect(list[1].source_raw.subclass).toEqual({ index: "assassin-subclass", name: "Assassin" });
+  });
+});
+
+describe("V4-197 — appliquerMecanique", () => {
+  const sousClasse = () =>
+    transformPersonalFile({
+      Subclasses: [{ index: "voie-inventee", name: "Voie inventée", class: { index: "rogue" }, features: [{ name: "Coup inventé", level: 3, description: "Une phrase." }] }],
+    }).entries.map((e) => e.entry);
+
+  it("pose les briques saisies à part sur l'aptitude, dans l'ordre et sous les libellés de l'import du SRD", () => {
+    const entries = sousClasse();
+    const { inconnues } = appliquerMecanique(entries, {
+      _lisezmoi: "ignoré",
+      "voie-inventee-coup-invente": {
+        _regle: "commentaire",
+        modifiers: [{ target: "initiative", op: "advantage" }],
+        resources: { resources: [{ key: "des-inventes", label: { fr: "Dés inventés" }, max: { op: "num", value: 2 }, recharge: "long_rest" }] },
+        coverage: { gaps: [] },
+      },
+    });
+    expect(inconnues).toEqual([]);
+    const aptitude = entries.find((e) => e.entry_key === "voie-inventee-coup-invente")!;
+    expect(aptitude.blocks.map((b) => [b.block_type, b.display.label, b.display_order])).toEqual([
+      ["description", "Description", 100],
+      ["modifiers", "Modificateurs", 190],
+      ["resources", "Ressources", 210],
+      ["coverage", "Couverture", 230],
+      ["custom_table", "Données brutes", 900],
+    ]);
+  });
+
+  it("refuse une brique mal écrite et nomme une clé sans fiche", () => {
+    const entries = sousClasse();
+    expect(() => appliquerMecanique(entries, { "voie-inventee-coup-invente": { modifiers: [{ target: 3 }] } })).toThrow(/voie-inventee-coup-invente/);
+    expect(appliquerMecanique(entries, { "fiche-absente": { modifiers: [] } }).inconnues).toEqual(["fiche-absente"]);
+  });
+
+  it("remplace une brique de même type plutôt que de la doubler", () => {
+    const entries = sousClasse();
+    appliquerMecanique(entries, { "voie-inventee-coup-invente": { modifiers: [{ target: "initiative", op: "advantage" }] } });
+    appliquerMecanique(entries, { "voie-inventee-coup-invente": { modifiers: [{ target: "speed", op: "add", value: 3 }] } });
+    const blocs = entries.find((e) => e.entry_key === "voie-inventee-coup-invente")!.blocks.filter((b) => b.block_type === "modifiers");
+    expect(blocs).toHaveLength(1);
+  });
+
+  it("fusionne les colonnes propres d'une sous-classe dans son bloc d'aptitudes, renvois gardés ; une colonne inconnue est refusée", () => {
+    const entries = sousClasse();
+    appliquerMecanique(entries, {
+      "voie-inventee": {
+        subclass_columns: {
+          columns: [{ key: "des_inventes", label: { fr: "Dés" }, kind: "value" }],
+          rows: [{ level: 3, values: { des_inventes: 4 } }],
+        },
+      },
+    });
+    expect(entries.find((e) => e.entry_key === "voie-inventee")!.blocks.find((b) => b.block_type === "subclass_features")?.data).toEqual({
+      features: [{ feature: "voie-inventee-coup-invente", level: 3 }],
+      columns: [{ key: "des_inventes", label: { fr: "Dés" }, kind: "value" }],
+      rows: [{ level: 3, values: { des_inventes: 4 } }],
+    });
+    expect(() => appliquerMecanique(sousClasse(), { "voie-inventee": { subclass_columns: { columns: [], rows: [{ level: 3, values: { autre: 1 } }] } } })).toThrow(/voie-inventee/);
   });
 });

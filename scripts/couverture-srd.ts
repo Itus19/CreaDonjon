@@ -11,10 +11,17 @@
 // l'app, jamais dans les tests, jamais en boucle.
 //
 // Lancement : npx tsx --env-file=.env.local scripts/couverture-srd.ts
+//
+// V4-197 — `--ruleset=<id>` relève une variante (ruleset personnel) au lieu du SRD : ses fiches,
+// avec ses surcharges appliquées (les aptitudes saisies à la main vivent en `add_entry` + `add_block`),
+// et chaque aptitude rattachée à la sous-classe qui la cite. Le rapport nomme des règles hors SRD :
+// il s'écrit hors de Git, dans `data/personnel/` (specs/ruleset-personnel.md §3.4). Coût : celui
+// du SRD pour les fiches de la variante, plus une lecture de ses surcharges.
 
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import { assembleCoverage, formatCoverageReport, type ReportEntry } from "../src/core/rules/coverageReport";
+import { applyOverrides, type OverrideAction, type OverrideInput, type ResolvableBlock, type ResolvableEntry } from "../src/core/rules/resolve";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -27,6 +34,16 @@ const PAGE = 1000;
 const LOT = 300;
 const COMMANDE = "npx tsx --env-file=.env.local scripts/couverture-srd.ts";
 const SORTIE = new URL("../docs/couverture-srd.md", import.meta.url);
+const VARIANTE = process.argv.find((a) => a.startsWith("--ruleset="))?.slice("--ruleset=".length);
+
+const estObjet = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const identifiant = (nom: string): string =>
+  nom
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
 
 interface FicheLue {
   id: string;
@@ -58,13 +75,12 @@ function parLots<T>(items: readonly T[], taille: number): T[][] {
 }
 
 async function main(): Promise<void> {
-  const { data: rulesets, error: errRulesets } = await supabase
-    .from("rulesets")
-    .select("id, name")
-    .eq("base_system", "dnd_srd_52")
-    .eq("is_official_base", true);
+  const requete = supabase.from("rulesets").select("id, name");
+  const { data: rulesets, error: errRulesets } = VARIANTE
+    ? await requete.eq("id", VARIANTE)
+    : await requete.eq("base_system", "dnd_srd_52").eq("is_official_base", true);
   if (errRulesets) throw new Error(`Lecture des rulesets : ${errRulesets.message}`);
-  if (rulesets.length !== 1) throw new Error(`Un seul ruleset officiel SRD 5.2 attendu, ${rulesets.length} trouvés.`);
+  if (rulesets.length !== 1) throw new Error(VARIANTE ? `Ruleset ${VARIANTE} introuvable.` : `Un seul ruleset officiel SRD 5.2 attendu, ${rulesets.length} trouvés.`);
   const ruleset = rulesets[0];
   console.log(`Ruleset : ${ruleset.name}`);
 
@@ -103,7 +119,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const entrees: ReportEntry[] = fiches.map((f) => ({
+  let entrees: ReportEntry[] = fiches.map((f) => ({
     id: f.id,
     key: f.entry_key,
     type: f.entry_type,
@@ -111,10 +127,86 @@ async function main(): Promise<void> {
     sourceRaw: f.source_raw,
     blocks: blocs.get(f.id) ?? [],
   }));
+  if (VARIANTE) entrees = await avecSurcharges(ruleset.id, entrees);
 
   const date = new Date().toISOString().slice(0, 10);
+  if (VARIANTE) {
+    const dossier = new URL("../data/personnel/", import.meta.url);
+    mkdirSync(dossier, { recursive: true });
+    const sortie = new URL(`couverture-${identifiant(ruleset.name)}.md`, dossier);
+    const commande = `${COMMANDE} --ruleset=${ruleset.id}`;
+    writeFileSync(sortie, formatCoverageReport(assembleCoverage(entrees), date, commande, `Couverture de « ${ruleset.name} »`));
+    console.log(`${sortie.pathname} écrit (hors de Git).`);
+    return;
+  }
   writeFileSync(SORTIE, formatCoverageReport(assembleCoverage(entrees), date, COMMANDE));
   console.log("docs/couverture-srd.md écrit.");
+}
+
+/**
+ * V4-197 — les surcharges de la variante, appliquées par `applyOverrides` (le noyau qui sert déjà
+ * la résolution). Une aptitude ajoutée par surcharge n'a pas de `source_raw` : on lui en écrit un
+ * minimal (`subclass.index`, `level`) d'après la sous-classe qui la cite, pour que le relevé la range.
+ */
+async function avecSurcharges(rulesetId: string, entrees: ReportEntry[]): Promise<ReportEntry[]> {
+  const { data, error } = await supabase
+    .from("ruleset_overrides")
+    .select("entry_key, block_type, action, payload, patch, created_at")
+    .eq("ruleset_id", rulesetId)
+    .order("created_at");
+  if (error) throw new Error(`Lecture des surcharges : ${error.message}`);
+  const parCle = new Map<string, OverrideInput[]>();
+  const nomDe = new Map<string, string>();
+  for (const o of data) {
+    const p = estObjet(o.payload) ? o.payload : {};
+    if ((o.action === "add_entry" || o.action === "replace_entry") && typeof p.name === "string") nomDe.set(o.entry_key, p.name);
+    const payload: unknown =
+      o.action === "add_entry" || o.action === "replace_entry"
+        ? ({ entry_key: o.entry_key, entry_type: typeof p.entry_type === "string" ? p.entry_type : "", blocks: Array.isArray(p.blocks) ? p.blocks : [] } satisfies ResolvableEntry)
+        : o.action === "add_block" || o.action === "replace_block"
+          ? ({ block_type: o.block_type ?? "", data: p.data, display: p.display, display_order: typeof p.display_order === "number" ? p.display_order : 0 } satisfies ResolvableBlock)
+          : o.payload;
+    const liste = parCle.get(o.entry_key) ?? [];
+    liste.push({ block_type: o.block_type, action: o.action as OverrideAction, payload, patch: o.patch });
+    parCle.set(o.entry_key, liste);
+  }
+
+  const resultat: ReportEntry[] = [];
+  const vues = new Set<string>();
+  for (const e of entrees) {
+    vues.add(e.key);
+    const surcharges = parCle.get(e.key);
+    if (!surcharges) {
+      resultat.push(e);
+      continue;
+    }
+    const base: ResolvableEntry = { entry_key: e.key, entry_type: e.type, blocks: e.blocks.map((b, i) => ({ ...b, display: null, display_order: i })) };
+    const r = applyOverrides(base, surcharges);
+    if (!r || r.disabled) continue;
+    resultat.push({ ...e, name: nomDe.get(e.key) ?? e.name, blocks: r.blocks.map((b) => ({ block_type: b.block_type, data: b.data })) });
+  }
+  const ajoutees: ReportEntry[] = [];
+  for (const [cle, surcharges] of parCle) {
+    if (vues.has(cle)) continue;
+    const r = applyOverrides(null, surcharges);
+    if (!r || r.disabled || !r.entry_type) continue;
+    ajoutees.push({ id: cle, key: cle, type: r.entry_type, name: nomDe.get(cle) ?? cle, sourceRaw: null, blocks: r.blocks.map((b) => ({ block_type: b.block_type, data: b.data })) });
+  }
+
+  // Une aptitude ajoutée par surcharge se range sous la sous-classe qui la cite.
+  const citees = new Map<string, { subclass: string; level: number; classe: unknown }>();
+  for (const e of [...resultat, ...ajoutees]) {
+    if (e.type !== "subclass") continue;
+    const bloc = e.blocks.find((b) => b.block_type === "subclass_features")?.data;
+    const refs = estObjet(bloc) && Array.isArray(bloc.features) ? bloc.features : [];
+    const classe = estObjet(e.sourceRaw) ? e.sourceRaw.class : undefined;
+    for (const f of refs) if (estObjet(f) && typeof f.feature === "string" && typeof f.level === "number") citees.set(f.feature, { subclass: e.key, level: f.level, classe });
+  }
+  for (const e of ajoutees) {
+    const c = citees.get(e.key);
+    resultat.push(c ? { ...e, sourceRaw: { subclass: { index: c.subclass }, level: c.level, class: c.classe } } : e);
+  }
+  return resultat;
 }
 
 main().catch((e: unknown) => {

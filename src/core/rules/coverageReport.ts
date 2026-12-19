@@ -296,10 +296,10 @@ const cellule = (s: string): string => s.replace(/\s+/g, " ").replace(/\|/g, "\\
 const compare = (a: ReportRow, b: ReportRow): number => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0);
 
 /** Le Markdown du rapport. Ordre stable : la date tient sur une seule ligne, le reste ne dépend que des données. */
-export function formatCoverageReport(rows: readonly ReportRow[], date: string, command: string): string {
+export function formatCoverageReport(rows: readonly ReportRow[], date: string, command: string, title = "Couverture du SRD 5.2"): string {
   const triees = [...rows].sort(compare);
   const out: string[] = [];
-  out.push("# Couverture du SRD 5.2");
+  out.push(`# ${title}`);
   out.push("");
   out.push(`Généré le ${date}.`);
   out.push("");
