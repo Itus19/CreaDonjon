@@ -48,9 +48,14 @@ export interface OptionLancement {
 }
 
 /** Les options de lancement que les aptitudes du personnage offrent (Sort accéléré de la Métamagie). */
-export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[]): OptionLancement[] {
+export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[], actionDuSort?: string): OptionLancement[] {
   return features.flatMap((f) =>
-    (f.activation?.activations ?? []).flatMap((a) => (a.cast_options ?? []).map((o) => ({ ruleKey: f.key, optionId: o.id, label: o.label })))
+    (f.activation?.activations ?? []).flatMap((a) =>
+      (a.cast_options ?? [])
+        // V4-197 : une option pour les sorts d'une action seulement (Sorts rapides) ne s'offre pas aux autres.
+        .filter((o) => !o.only_action_spells || actionDuSort === undefined || actionDuSort === "action" || actionDuSort === "magic")
+        .map((o) => ({ ruleKey: f.key, optionId: o.id, label: o.label })),
+    ),
   );
 }
 
