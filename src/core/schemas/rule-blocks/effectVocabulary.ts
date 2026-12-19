@@ -244,6 +244,8 @@ export const zZoneHit = z
     save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
     damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
     conditions: z.array(z.string().min(1)).optional(),
+    /** V4-195 (Tempête de neige) : raté (ou sans sauvegarde), la créature frappée perd sa Concentration. */
+    breaks_concentration: z.boolean().optional(),
     /** Les états ne durent que tant que la créature est dans la zone (Toile d'araignée : « tant qu'elle est dans la toile ») : en sortir les retire. */
     while_inside: z.boolean().optional(),
     /**
@@ -466,6 +468,11 @@ export const zZoneBrick = z
     aura: z.literal(true).optional(),
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
+    /**
+     * V4-195 (Lumière du jour, Ténèbres) : posée, la zone dissipe celles qu'elle chevauche et qui font des Ténèbres
+     * magiques (`magical_darkness`) ou de la lumière (`magical_light`), lancées au niveau `max_level` ou moins.
+     */
+    dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
     /**
      * V4-167 (Sanctuaire de dame Nature) : ce que la zone donne à chaque
      * créature qu'elle touche, tant qu'elle s'y trouve (Abri partiel,

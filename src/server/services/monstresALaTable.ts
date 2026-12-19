@@ -703,6 +703,11 @@ async function jouer(
     for (const [id, figes] of Object.entries(lance.figes ?? {})) {
       const c = cibles.find((x) => x.id === id);
       if (!c) continue;
+      // V4-195 (Discours captivant) : le PJ que le monstre combat réussit d'office ; sans dégâts sur une réussite, rien à demander.
+      if (resume.save?.successIfFighting && damageAfterSave(figes, true, mecanique.sauvegarde?.surReussite) === 0) {
+        faits.push(`${c.label} réussit d'office sa sauvegarde contre ${nomDuSort} (en plein combat contre ${acteur.label}).`);
+        continue;
+      }
       // V4-180 (Domination) : le PJ que le PNJ combat sauvegarde avec l'Avantage ; un désavantage l'annule.
       const modeLu = modeDemande(c, caracDuSort);
       const modeCombine = resume.save?.advantageIfFighting ? combinerTous(modeLu ?? "normal", "advantage") : (modeLu ?? "normal");

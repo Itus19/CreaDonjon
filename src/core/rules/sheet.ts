@@ -549,6 +549,11 @@ export interface DerivedSheet {
    * frappe avec ce dé, par la caractéristique d'incantation. Absent : pas de sort sur l'arme.
    */
   armeDeSort?: { count: number; faces: number; label: string };
+  /**
+   * V4-195 (Modification d'apparence, cibles `natural_weapon.<type>`) : la frappe à mains nues inflige ce dé, de ce
+   * type, par la caractéristique d'incantation (`frappeAvecArmeNaturelle`). Absent : la frappe ordinaire.
+   */
+  armeNaturelle?: { faces: number; damageType: string; label: string };
   /** V4-172 (Frappes renforcées, cible `empowered_strikes`) : la frappe à mains nues peut infliger des dégâts de force. */
   empoweredStrikes?: boolean;
 }
@@ -922,6 +927,16 @@ export function rollBonus(sheet: Pick<DerivedSheet, "rollModifiers"> & Partial<P
     critRange: Math.min(20, ...crits),
     dieMin: damageDieMin(sheet.rollModifiers, q),
   };
+}
+
+/**
+ * V4-195 (Malédiction) — les dés de dégâts qu'un sort ajoute à UNE cible, d'après les faits de cette cible
+ * (`damage.spell_target`, sous condition) : un sort à sauvegarde lance ses dés une fois pour toutes ses cibles,
+ * ce dé-ci se lance à part pour chacune. Le modificateur `damage` (les attaques) n'en fait pas partie.
+ */
+export function desSurLaCibleDuSort(sheet: Partial<Pick<DerivedSheet, "situationalModifiers">>, faits: FaitsDuJet): BonusDie[] {
+  const pris = (sheet.situationalModifiers ?? []).filter((m) => m.target === "damage.spell_target" && m.if && conditionVaut(m.if, faits));
+  return collectDice(["damage.spell_target"], pris);
 }
 
 /** Combat à deux armes : le modificateur de caractéristique s'ajoute-t-il aux dégâts de l'attaque en plus d'une arme Légère ? */
@@ -1319,6 +1334,9 @@ export function characterSheet(
   const armeDeSort = facesDeSort.length > 0
     ? { faces: Math.max(...facesDeSort.map((m) => m.value!)), count: Math.max(1, ...allModifiers.filter((m) => m.target === "spell_weapon.count" && (m.value ?? 0) > 0).map((m) => m.value!)), label: facesDeSort[0]!.label }
     : undefined;
+  // V4-195 (Modification d'apparence) : l'arme naturelle posée, le plus grand dé l'emporte.
+  const naturelles = allModifiers.filter((m) => m.target.startsWith("natural_weapon.") && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max")).sort((a, b) => b.value! - a.value!);
+  const armeNaturelle = naturelles[0] ? { faces: naturelles[0].value!, damageType: naturelles[0].target.slice("natural_weapon.".length), label: naturelles[0].label } : undefined;
   const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
@@ -1400,6 +1418,7 @@ export function characterSheet(
     evasion, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
+    ...(armeNaturelle ? { armeNaturelle } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
   };

@@ -24,3 +24,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-194.
+
+## Fait, premier lot (19 décembre)
+
+- **La variante nommée par la phrase**, en solo (`varianteDansLaPhrase`, noyau) : un sort de sauvegarde ou qui pose un effet prend la variante que la phrase nomme, par son nom, son identifiant ou le nom de l'effet qu'elle pose (« je l'assourdis », « une surdité ») ; les mots que toutes partagent ne comptent pas (« Malédiction »). Cécité/Surdité, Assistance, Amélioration de caractéristique, Agrandissement/rapetissement, Malédiction, Modification d'apparence. Aucune nommée : l'effet de base, comme avant.
+- **Discours captivant** : le nœud `saving_throw` porte `success_if_fighting` ; l'issue `success` de l'exécuteur réussit d'office, sans dé. En solo (le personnage et un PNJ qui lance), à la table (le personnage qui lance : rien à demander ; un monstre qui lance : le PJ qu'il combat n'est pas sollicité quand une réussite ne coûte rien).
+- **Agrandissement/rapetissement sur une cible non consentante** : `apply_effect` porte `unwilling_save` ; l'appelant dit qui ne consent pas (`unwilling`), l'exécuteur lance le JS avant de poser l'effet, réussi : rien. En combat, une cible de l'autre camp ne consent pas (solo et table). Hors combat, personne ne sauvegarde : le récit dit qui accepte.
+- **Modification d'apparence, Armes naturelles** : quatre variantes (griffes tranchantes, crocs et cornes perforants, sabots contondants ; « armes naturelles » sans plus : les griffes), modificateur `natural_weapon.<type>` (le dé), `armeNaturelle` de la fiche ; la frappe à mains nues devient une arme (`frappeAvecArmeNaturelle`, `mainsNuesEnArme`) : 1d6 du type, par la caractéristique d'incantation quand elle vaut mieux que la Force, en solo, à la table et en attaque d'opportunité.
+- **Fou rire à la table** : non fait. La table n'a pas de geste « se relever » (le MJ retire l'état À terre à la main) ; le refus reste celui du solo.
+
+## Fait, deuxième lot (« Compléter d'abord », 19 décembre)
+
+- **Tempête de neige** : le coup de zone porte `breaks_concentration` (`rompConcentration` de l'issue) ; raté, la créature perd sa Concentration. À la table et pour le personnage en solo (`zonesALaTable` : un PJ par `breakConcentration`, une créature par sa ligne, le MJ directement, une joueuse par l'écriture signée des usages) ; un PNJ en solo qui débute son tour dans la tempête aussi. Les flammes nues éteintes restent à la main.
+- **Lueur d'espoir** : en solo, un sort de soin du personnage donne le maximum à toute cible sous l'effet (un compagnon, un PNJ), lu sur ses effets qui durent (`soigneeAuMax`). Le soin d'un PNJ, d'une potion, et la table restent à la main.
+
+## Fait, troisième lot (« Compléter d'abord », 19 décembre)
+
+- **Malédiction, variante nécrotique, sur un sort** : modificateur `damage.spell_target` (lu par `desSurLaCibleDuSort`, cible par cible, jamais par le jet commun du sort) ; en solo, un sort à sauvegarde ou sans jet (Projectile magique) qui blesse la victime du lanceur lui ajoute 1d8 nécrotiques, lancés à part. Maléfice et la Marque du chasseur, qui ne valent que par un jet d'attaque, ne s'y ajoutent pas. À la table, ce dé reste à la main.
+- **Lumière du jour et Ténèbres** : la zone porte `dispels` (`magical_darkness` jusqu'au niveau 3, `magical_light` jusqu'au niveau 2) et fige son niveau d'emplacement (`level`) ; posée sur le plan (solo et table, `apparitionDesZonesDeLObjet`), elle dissipe les zones qu'elle chevauche (`zonesDissipees`). La zone rangée garde aussi `breaks_concentration` (Tempête de neige), qui se perdait au rangement.
+- **Motif hypnotique** : non fait. Secouer une créature hébétée demande un geste « réveiller » ; celui de l'assommé arrive avec V4-189 (PR 411), à reprendre une fois fusionné.

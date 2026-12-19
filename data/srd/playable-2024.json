@@ -8860,6 +8860,10 @@
             "scene": {
               "darkness": "magical",
               "obscured": "heavy"
+            },
+            "dispels": {
+              "what": "magical_light",
+              "max_level": 2
             }
           }
         }
@@ -8874,7 +8878,7 @@
         },
         {
           "text": "Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur",
-          "missing": "La dissipation des lumières magiques se joue à la main.",
+          "missing": "Posées sur le plan, elles dissipent la lumière d'une zone de sort de niveau 2 ou moins qu'elles chevauchent (`dispels`) ; une lumière portée (Lumière) et sans plan, à la main.",
           "brick": "other"
         }
       ]
@@ -16562,6 +16566,10 @@
                 "dim": 18
               },
               "sunlight": true
+            },
+            "dispels": {
+              "what": "magical_darkness",
+              "max_level": 3
             }
           }
         }
@@ -16576,7 +16584,7 @@
         },
         {
           "text": "Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur",
-          "missing": "La dissipation des Ténèbres d'un sort de niveau 3 ou moins se joue à la main.",
+          "missing": "Posée sur le plan, elle dissipe les Ténèbres d'un sort de niveau 3 ou moins qu'elle chevauche (`dispels`) ; sans plan, à la main.",
           "brick": "other"
         }
       ]
@@ -18241,19 +18249,7 @@
       "gaps": [
         {
           "text": "Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.",
-          "missing": "La sauvegarde d'une cible non consentante se joue à la main avant de poser l'effet (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "enthrall": {
-    "_regle": "V4-194 — Discours captivant : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Toute créature que vous ou vos compagnons êtes en train d’affronter réussit automatiquement ce JS.",
-          "missing": "La réussite d'office des créatures qu'on affronte se donne à la main (V4-195).",
+          "missing": "En combat, une cible de l'autre camp sauvegarde d'abord (solo et table) ; hors combat, le récit dit qui consent (V4-195).",
           "brick": "other"
         }
       ]
@@ -18318,7 +18314,7 @@
       "gaps": [
         {
           "text": "récupère le maximum possible de points de vie chaque fois qu’on la soigne",
-          "missing": "Le personnage sous Lueur d'espoir reçoit le maximum de ses propres sorts de soin en solo ; le soin d'un autre lanceur, d'une potion, à la table ou sur un compagnon se compte à la main (V4-195).",
+          "missing": "En solo, un sort de soin du personnage donne le maximum à qui est sous Lueur d'espoir (lui-même, un compagnon, un PNJ) ; le soin d'un PNJ, d'une potion, ou à la table se compte à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18340,7 +18336,7 @@
         },
         {
           "text": "par un jet d’attaque ou un sort",
-          "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque ; ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
+          "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque, et en solo aux sorts à sauvegarde ou sans jet (cible par cible) ; à la table, ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18473,7 +18469,8 @@
                 },
                 "conditions": [
                   "prone"
-                ]
+                ],
+                "breaks_concentration": true
               }
             ]
           }
@@ -18484,7 +18481,7 @@
       "gaps": [
         {
           "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
-          "missing": "La Concentration perdue sur un échec, et les flammes nues éteintes, se jouent à la main (V4-195).",
+          "missing": "La Concentration se perd sur un échec (solo et table) ; les flammes nues éteintes se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18639,18 +18636,6 @@
         {
           "text": "La créature reste sous votre contrôle pendant 24 heures",
           "missing": "Le contrôle de 24 heures, et sa reprise sur quatre créatures en relançant le sort, se suivent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "alter-self": {
-    "_regle": "V4-195 — Modification d'apparence : les armes naturelles attendent l'attaque à mains nues par la caractéristique d'incantation.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation",
-          "missing": "Les armes naturelles (1d6 du type choisi, caractéristique d'incantation à l'attaque et aux dégâts) se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
