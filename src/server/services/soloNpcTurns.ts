@@ -3912,8 +3912,11 @@ async function jouerTourDesPnjSansSelles(
   if (reactionOubliee && sortOublie) {
     const lanceur = lignes.find((l) => l.id === reactionOubliee.pnjParticipantId);
     faits.push(...sortOublie.faits);
+    // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+    const doublesDuSort = sortOublie.attaqueSurLePj && lanceur ? await doublesDuPj(lanceur) : null;
+    if (doublesDuSort) faits.push(doublesDuSort.phrase);
     for (const [id, montant] of Object.entries(sortOublie.degats)) {
-      if ((pv.get(id) ?? 0) <= 0) continue;
+      if ((pv.get(id) ?? 0) <= 0 || (id === pj.id && doublesDuSort?.detourne)) continue;
       const coup = await coupPorte(id, montant, clesDesTypesDeDegats(reactionOubliee.types));
       effets.push(coup);
       if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
@@ -4261,7 +4264,13 @@ async function jouerTourDesPnjSansSelles(
           // Dissipé : aucun effet, et l'usage n'est pas dépensé (comme l'emplacement d'un sort, règles 2024).
           if (reponse?.annule && !reponse.seulSurSoi) continue;
           // V4-197 (Voleur de sorts) : annulé pour le personnage seul ; le sort part (son usage aussi) pour les autres.
-          const epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          let epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+          if (!epargne && sortEnAttente.attaqueSurLePj) {
+            const doubles = await doublesDuPj(pnj);
+            if (doubles) faits.push(doubles.phrase);
+            if (doubles?.detourne) epargne = pj.id;
+          }
           const autresCibles = Object.keys(sortEnAttente.degats).some((id) => id !== epargne) || (sortEnAttente.etats?.ratees ?? []).some((id) => id !== epargne);
           if (!epargne || autresCibles) faits.push(...sortEnAttente.faits.filter((f) => !epargne || !f.startsWith(`${pj.label} : `)));
           for (const [id, montant] of Object.entries(sortEnAttente.degats)) {
@@ -5530,6 +5539,7 @@ async function jouerTourDesPnjSansSelles(
                   niveau: sort.niveauLance ?? mecanique.niveau,
                   carac: incantation.caracteristique,
                   ...(nomVu !== mecanique.nom ? { nomReel: mecanique.nom } : {}),
+                  ...(mecanique.genre === "attack" && lance.ratees.includes(pj.id) ? { attaqueSurLePj: true as const } : {}),
                 },
               },
             };

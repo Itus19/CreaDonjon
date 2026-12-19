@@ -18208,7 +18208,7 @@
       "gaps": [
         {
           "text": "Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.",
-          "missing": "Chez un PJ, et chez un PNJ en solo, l'immunité réprime aussi l'état déjà posé ; chez un monstre à la table, l'état déjà posé se retire à la main (V4-195).",
+          "missing": "Chez un PJ, chez un PNJ en solo, et chez un monstre qui attaque à la table, l'immunité réprime aussi l'état déjà posé ; à la table, ses tests et sauvegardes gardent l'état (V4-195).",
           "brick": "other"
         },
         {
@@ -18493,7 +18493,7 @@
         },
         {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "En solo, les 25 % d'échec se lancent pour le personnage (l'action perdue, pas l'emplacement) et pour un PNJ ; à la table, ils se lancent à la main (V4-195).",
+          "missing": "Les 25 % d'échec se lancent en solo pour le personnage (l'action perdue, pas l'emplacement) et pour un PNJ, et à la table pour un sort de monstre ; le sort d'un PJ à la table se lance encore à la main (V4-195).",
           "brick": "other"
         }
       ]

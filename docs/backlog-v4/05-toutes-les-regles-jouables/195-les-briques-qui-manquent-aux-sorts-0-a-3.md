@@ -58,3 +58,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 ## Fait, sixième lot (« Compléter d'abord », 19 décembre)
 
 - **Secouer à la table** — Forme : rangée d'action (`specs/grammaire-des-mecaniques.md` §2.2), à côté de « Libérer un allié » dans `SeLibererDeZone`, sans esquisse. « Secouer Brann », un bouton par allié du même camp à 1,50 m (sans positions : toujours), endormi par un sommeil qu'une action secoue ou hébété par Motif hypnotique (`reveilsDesLignes`, lu dans la même réponse que les autres secours). Route `shake-awake` (Zod, MJ ou son seul PJ, revérifié par `secouerUnAllie`) : l'action se paie, les effets tombent avec leurs états (écriture signée pour une joueuse), la phrase va au Journal.
+
+## Fait, septième lot (« Compléter d'abord », 19 décembre)
+
+- **Lenteur à la table** : le sort à composante somatique d'un monstre ralenti échoue sur le d100 du serveur (25 %, lu sur les effets de sa ligne déjà chargés pour Voleur de sorts) ; l'usage part, rien ne s'applique. Le sort d'un PJ à la table et la multiattaque d'un monstre ralenti restent à la main.
+- **Image miroir après un Contresort** (solo) : le sort d'attaque suspendu garde `attaqueSurLePj` ; s'il part (Contresort raté, ou réaction laissée sans réponse), les répliques jouent leur d6.
+- **Apaisement des émotions à la table** : l'immunité qu'un effet donne à un monstre qui attaque réprime aussi son Charmé ou son Effrayé déjà posé (ses effets sont déjà lus) ; ses tests et sauvegardes gardent l'état.

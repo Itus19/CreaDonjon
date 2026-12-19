@@ -21,6 +21,7 @@ import { distance } from "@/src/core/rules/geometry";
 import { DAMAGE_TYPE_LABELS_FR, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
+import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { horsDAtteinteEthere } from "@/src/core/rules/clignotement";
 import { sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -469,10 +470,8 @@ async function jouer(
   const deja = utilises[cleDUsage(sort)] ?? 0;
   if (sort.usages !== null && deja >= sort.usages) return { ok: false, reason: "plus_d_usage" };
   // V4-197 (Voleur de sorts) : un sort volé ne se lance plus tant que l'effet dure (une lecture des effets de sa ligne).
-  const perdus = sortsVoles(
-    (await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [acteur.id] })).flatMap((r) => (r.combat_participant_id === acteur.id ? (effectFromRow(r, `participant:${acteur.id}`) ?? []) : [])),
-    "vole",
-  );
+  const effetsDuLanceur = (await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [acteur.id] })).flatMap((r) => (r.combat_participant_id === acteur.id ? (effectFromRow(r, `participant:${acteur.id}`) ?? []) : []));
+  const perdus = sortsVoles(effetsDuLanceur, "vole");
   if (perdus.includes(cle)) return { ok: false, reason: "sort_vole" };
   const mecanique = (
     await chargerSortsDesPnj(supabase, {
@@ -548,6 +547,15 @@ async function jouer(
       });
       return { ok: true, faits, enAttente: true };
     }
+  }
+
+  // V4-195 (Lenteur) : un sort à composante somatique peut échouer, ses gestes trop lents ; l'usage part quand même.
+  // Lu sur les effets de sa ligne, déjà chargés (Voleur de sorts) : aucune lecture de plus.
+  const echecGestuel = composantes.includes("S") ? ceQueDonnentSesEffets(effetsDuLanceur, `participant:${acteur.id}`).echecDesSortsGestuels : 0;
+  if (echecGestuel > 0 && serverRng.nextInt(100) < echecGestuel) {
+    faits.push(`${acteur.label} lance ${nomDuSort}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances).`);
+    await ecrireLanceur(usageApres ? { resourcesUsed: usageApres } : {});
+    return { ok: true, faits, enAttente: false };
   }
 
   const jouable =

@@ -45,7 +45,7 @@ import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type Atta
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
-import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
+import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
@@ -1641,7 +1641,9 @@ export async function resolveTargetedRoll(
       assaillant: profilDEtats({
         conditions: conditionsWithSource(etats(attaquant), effetsAttaquant),
         sansPerception: vue !== null,
-        immunites: (attaquant && immunites[attaquant.id]) || [],
+        // V4-195 (Apaisement des émotions) : l'immunité qu'un effet donne à un monstre réprime aussi l'état déjà posé ; ses
+        // effets sont déjà lus (`effetsSansFiche`) quand il attaque.
+        immunites: [...((attaquant && immunites[attaquant.id]) || []), ...(attaquantSansFiche && attaquant ? immunitesDEtat(effetsSansFiche.filter((e) => e.bearer === porteurDeLaLigne(attaquant, pcEntityIds)).flatMap((e) => e.modifiers)) : [])],
         definitions,
         // V4-193 : Charmé ou Effrayé par une source dont il est protégé (Protection contre le mal et le bien) : sans effet.
         ...((await protectionsSelonLaSource(supabase, { porteur: attaquant, cles: etats(attaquant), effets: effetsAttaquant, lignes: tousParticipants, worldId: campaign.worldId, locale: params.locale })) ?? {}),
