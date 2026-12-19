@@ -12,6 +12,7 @@ import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/co
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
 import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
@@ -33,7 +34,7 @@ import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
 import { desEnSituationDuPorteur } from "@/src/core/rules/durableEffects";
-import { enPleinSoleil, perceptionConditions } from "@/src/core/rules/perception";
+import { enPleinSoleil, perceptionConditions, sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { avantageContreInsaisissable, conditionSournoise, optionsDeFrappe, porteUneTrousseDEmpoisonneur, SNEAK_ATTACK } from "@/src/core/rules/roublard";
 import { tailleDe } from "@/src/core/rules/lutte";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -1506,6 +1507,30 @@ export async function resolveTargetedRoll(
     }
   };
 
+  // V4-195 (Image miroir) : une touche sur le porteur de doubles peut frapper l'un d'eux à sa place : ni dégâts ni effet
+  // pour lui. Les effets du combat ne sont lus que pour une touche ; le compte restant s'écrit sur la ligne de l'effet.
+  let toucheSurUnDouble = false;
+  const sensDuPersonnage = (): Perceiver["senses"] => (ctx ? Object.fromEntries(Object.entries(ctx.sheet.senses).flatMap(([k, v]) => (v ? [[k, v.value]] : []))) : {});
+  const surUnDouble = async (assaillant: CombatParticipantRow | undefined, senses: Perceiver["senses"]): Promise<boolean> => {
+    if (panVise) return false;
+    const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm: !joueur });
+    const porteur = porteurDeLaLigne(target, pcEntityIds);
+    const doubles = await coupSurLesDoublesALaTable(supabase, {
+      campaignId: params.campaignId,
+      effets: effetsLus,
+      porteur,
+      ligne: porteur.startsWith("participant:") ? { bearer: "participant", id: target.id } : { bearer: "entity", id: porteur },
+      porteurLabel: target.label,
+      assaillant: { conditions: Array.isArray(assaillant?.conditions) ? assaillant.conditions.filter((c): c is string => typeof c === "string") : [], senses },
+      callerIsGm: !joueur,
+      rng: serverRng,
+    });
+    if (doubles) fait(doubles.phrase);
+    toucheSurUnDouble = doubles?.detourne ?? false;
+    return toucheSurUnDouble;
+  };
+
   if (input.kind === "attack") {
     let attack: AttackRollResult;
     let label: string;
@@ -1901,6 +1926,8 @@ export async function resolveTargetedRoll(
         ".",
       attackFactForPlayer({ actor: actorName, target: target.label, label, total: attack.total, verdict: target.ac === null ? null : verdict, critical: attack.isCritical, criticalFail: attack.isCriticalFail })
     );
+    // V4-195 (Image miroir) : une touche sur le porteur de doubles peut frapper l'un d'eux à sa place.
+    if (verdict === "hit" && !params.preset?.damage && (await surUnDouble(attaquant, action.kind === "monster_action" ? sensesFromStatBlock(monster?.statBlock?.senses).senses : sensDuPersonnage()))) verdict = "miss";
     if (actorTriggerKey && caEffective !== null) events = eventsForAttack({ attacker: actorTriggerKey, target: targetKey, result: attack, ac: caEffective, ...(armeDuJet ? { weapon: armeDuJet } : {}) });
     // V3.1-148 : la botte de l'arme, si elle est maîtrisée.
     // Seuls comptent les choix de maîtrise encore ouverts à la fiche (comme l'onglet Actions) : une classe retirée ne laisse pas sa maîtrise.
@@ -2408,6 +2435,10 @@ export async function resolveTargetedRoll(
       const spellNameAtt = (await getRuleEntryForWorld(supabase, campaign.worldId, action.spellKey, params.locale))?.name ?? action.spellKey;
       shown.push(rolled.attack);
       verdict = attackVerdict(rolled.attack, caDuSort);
+      if (verdict === "hit") {
+        const lanceur = (participantsSignes ?? (await listCombatParticipants(supabase, combat.id))).find((l) => l.entity_id === ctx.entityId);
+        if (await surUnDouble(lanceur, sensDuPersonnage())) verdict = "miss";
+      }
       // V4-134 : un raté ouvre la relance de Sort ciblé (si l'ensorceleur l'a choisi) ; la relance la referme.
       if (action.seekingReroll) await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: { entityId: ctx.entityId }, cles: [cleCibleePrise], callerIsGm: !joueur });
       else if (verdict === "miss" && metamagiesConnues(ctx.characterData.choices).includes("seeking")) {
@@ -2498,7 +2529,7 @@ export async function resolveTargetedRoll(
           await annoncerPoussee({ cause: spellNameAtt, metres: mechanics.push.metres, direction: mechanics.push.direction, sourceLabel: actorName });
         }
       }
-      const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
+      const moitie = verdict === "miss" && !toucheSurUnDouble && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: 0, degats: cast.damage.total }) : null;
       if (moitie !== null) {
         amount = moitie;
         fait(`Sort mineur appuyé : ${target.label} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);

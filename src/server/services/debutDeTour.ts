@@ -17,6 +17,10 @@ import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { serverRng } from "@/src/server/services/rng";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
 
@@ -220,6 +224,24 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       if (campagne) await verglasALaBascule(supabase, { combat, entrant, isPc: pj !== undefined, worldId: campagne.worldId, actorUserId: params.actorUserId });
     } catch (err) {
       console.error("Verglas au début du tour impossible", entrant.id, err);
+    }
+  }
+  // V4-195 (Clignotement) : la fin du tour du sortant qui porte le sort : le d6 du serveur, écrit au Journal ; sur 4 à 6,
+  // il est sur le Plan Éthéré jusqu'au début de son prochain tour, et la table ne le vise pas. Rien d'autre ne s'écrit.
+  // Coût (QUOTAS) : une lecture des effets du sortant par bascule.
+  if (avant && avant.status === "running" && sortantAvant && (sortantAvant.hp_current === null || sortantAvant.hp_current > 0)) {
+    try {
+      const estPj = sortantAvant.entity_id !== null && personnages.some((c) => c.is_pc && c.entity_id === sortantAvant.entity_id);
+      const porteur = estPj && sortantAvant.entity_id ? sortantAvant.entity_id : `participant:${sortantAvant.id}`;
+      const rows = await listFeatureEffectsForBearers(supabase, { campaignId: avant.campaign_id, entityIds: estPj && sortantAvant.entity_id ? [sortantAvant.entity_id] : [], participantIds: estPj ? [] : [sortantAvant.id] });
+      const effets = rows.flatMap((r) => {
+        const e = effectFromRow(r, porteur);
+        return e ? [e] : [];
+      });
+      const clignote = clignoteALaFinDuTour(effets, porteur, serverRng);
+      if (clignote) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phraseDuClignotement(clignote, sortantAvant.label), actorUserId: params.actorUserId, actor: "gm" });
+    } catch (err) {
+      console.error("Clignotement à la fin du tour impossible", sortantAvant.id, err);
     }
   }
   // V4-92 : le sortant encore en l'air par vent fort tombe (À terre ouvre la fenêtre de chute).
