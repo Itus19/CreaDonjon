@@ -42,6 +42,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`07-un-monde-neuf-a-chaque-partie/`](backlog-v4/07-un-monde-neuf-a-chaque-partie/00-contexte.md) | Le but à long terme : mœurs, réponses variées aux crises, langues de nommage, carte générée, société, intime et violence (V4-35 à 52), hors du chemin critique |
 | [`08-la-faune-et-la-flore/`](backlog-v4/08-la-faune-et-la-flore/00-contexte.md) | Des plantes et des bêtes pour les treize biomes, des réserves qui suivent la saison et s'épuisent, l'espèce qui naît à la découverte, des variantes altérées par la magie (V4-71 à 81, V4-98 à 92), hors du chemin critique sauf les listes |
 | [`09-l-economie-des-denrees/`](backlog-v4/09-l-economie-des-denrees/00-contexte.md) | Une denrée rare ici et commune là, des prix qui suivent, des États qui les règlent, un marché de connaisseurs pour les objets magiques (V4-82 à 88, V4-102 et 94), hors du chemin critique sauf la liste |
+| [`10-une-grammaire-pour-les-mecaniques/`](backlog-v4/10-une-grammaire-pour-les-mecaniques/00-contexte.md) | Les mêmes boutons aux mêmes endroits : sept formes d'interface pour toutes les mécaniques, et la convergence de l'existant (V4-200 à V4-211), après les règles jouables |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -239,6 +240,18 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-101](backlog-v4/08-la-faune-et-la-flore/101-les-terres-perdues-et-les-fossiles.md) | ☐ | Opus | sans | Les terres perdues et les fossiles | — |
 | [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
 | [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
+| [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |
+| [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☐ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
+| [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☐ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
+| [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
+| [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
+| [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☐ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
+| [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
+| [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☐ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
+| [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☐ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
+| [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
+| [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
+| [V4-211](backlog-v4/10-une-grammaire-pour-les-mecaniques/211-les-ressources-de-classe-en-pastilles-communes.md) | ☐ | Sonnet | sans | Les ressources de classe en pastilles, sans fichier par classe | — |
 
 ---
 
