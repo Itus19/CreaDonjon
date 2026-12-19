@@ -42,6 +42,12 @@ describe("V4-193 — ce que les effets qui durent donnent à un PNJ à fiche all
     expect(ceQueDonnentSesEffets([benediction], "participant:p1").echecDesSortsGestuels).toBe(0);
   });
 
+  it("V4-195 — Hâte : l'action en plus limitée ; sans elle, aucune", () => {
+    const hate = effet("haste", [{ target: "speed_doubled", op: "set", value: 1 }, { target: "extra_action.limited", op: "set", value: 1 }]);
+    expect(ceQueDonnentSesEffets([hate], "participant:p1").actionEnPlusLimitee).toBe(true);
+    expect(ceQueDonnentSesEffets([benediction], "participant:p1").actionEnPlusLimitee).toBe(false);
+  });
+
   it("Bouclier de la foi : +2 à la CA ; Peau d'écorce : au moins 17", () => {
     const r = ceQueDonnentSesEffets([effet("shield-of-faith", [{ target: "ac", op: "add", value: 2 }])], "participant:p1");
     expect(r.ca(13)).toBe(15);

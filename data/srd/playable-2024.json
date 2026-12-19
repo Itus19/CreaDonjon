@@ -18200,7 +18200,7 @@
       "gaps": [
         {
           "text": "Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.",
-          "missing": "Chez un PJ, l'immunité réprime aussi l'état déjà posé ; chez un PNJ ou un monstre, l'état déjà posé se retire à la main (V4-195).",
+          "missing": "Chez un PJ, et chez un PNJ en solo, l'immunité réprime aussi l'état déjà posé ; chez un monstre à la table, l'état déjà posé se retire à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -18369,7 +18369,7 @@
       "gaps": [
         {
           "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
-          "missing": "En solo, le personnage a son action en plus (une attaque, Foncer, Se désengager, Se cacher) ; Utiliser un objet, l'action en plus d'un PNJ et celle de la table se donnent à la main (V4-195).",
+          "missing": "En solo, le personnage a son action en plus (une attaque, Foncer, Se désengager, Se cacher) et un PNJ hâté porte une attaque de plus à son tour ; Utiliser un objet, et l'action en plus à la table, se donnent à la main (V4-195).",
           "brick": "other"
         }
       ]

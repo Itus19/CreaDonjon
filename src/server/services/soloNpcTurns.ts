@@ -230,7 +230,7 @@ import type { AggravationDEtat } from "@/src/core/rules/durableEffects";
 import type { Modifier } from "@/src/core/schemas/rule-blocks/primitives";
 import type { ActionRestriction } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { cleDEtat, combinerTous, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, immunitesDEtat, interditParEtats, peutNuireA, peutSApprocher, nomDEtat, profilDEtats, sauvegardeSelonEtats, situationDAttaque, testSelonEtats, type Avantage } from "@/src/core/rules/etats";
 import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecSituation, jetEnSituation, lisLesMarques, litLeSoleil, marquesDe, modificateursDesTraits, sauvegardeEnSituation, testAuSoleil, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
@@ -1446,9 +1446,15 @@ async function jouerTourDesPnjSansSelles(
       // V4-193 (Cercle magique) : les jets subis et l'immunité selon la source que donne la zone où il se tient.
       ...briquesDesZones(zonesDuCombat, { id: porteurDeLaLigne(row, pcIdsDuProfil), team: campDeLaLigne(row, pcIdsDuProfil), pos: at[row.id] ?? posOf(row) }, zonesLues.campDe),
     ];
+    // V4-195 (Apaisement des émotions) : l'immunité qu'un effet donne à un PNJ réprime aussi l'état déjà posé (Charmé, Effrayé).
+    const immunitesDuPnj =
+      row.id === pj.id
+        ? []
+        : immunitesDEtat(effetsLies.filter((e) => e.combat_participant_id === row.id).flatMap((e) => effectFromRow(e, `participant:${row.id}`)?.modifiers ?? []));
     return profilDEtats({
       conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
       ...(effets.length > 0 ? { effets } : {}),
+      ...(immunitesDuPnj.length > 0 ? { immunites: immunitesDuPnj } : {}),
       typeDeLaSource: typeDeLaSourceDEtat,
       definitions,
     });
@@ -5914,6 +5920,11 @@ async function jouerTourDesPnjSansSelles(
     if (souffleDansLaMulti && (pv.get(pnj.id) ?? 0) > 0) {
       const encore = ciblesDeCapacite(pnj, repulsif.cap, cible);
       if (encore.length > 0 && (await jouerCapacite(pnj, repulsif.cap, encore)) !== "suite") break;
+    }
+    // V4-195 (Hâte) : l'action en plus du PNJ hâté, une seule attaque, sur la même cible si elle tient encore.
+    if ((pv.get(pnj.id) ?? 0) > 0 && (pv.get(cible.id) ?? 0) > 0 && sequenceEntiere.length > 0 && (await effetsDeLaLigne(pnj))?.actionEnPlusLimitee === true) {
+      faits.push(`${pnj.label}, hâté, porte une attaque de plus (l'action en plus de Hâte).`);
+      if (await frapper(pnj, cible, sequenceEntiere.slice(0, 1), "", bonusAbri)) break;
     }
     if (ramenerParLaMulti && !rameneAvant) await ramener(pnj);
     // V4-184 : ce que sa multiattaque utilise en plus de ses attaques (Regard effroyable de la momie).

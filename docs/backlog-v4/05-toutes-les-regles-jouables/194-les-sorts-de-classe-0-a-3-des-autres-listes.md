@@ -98,6 +98,12 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Hâte** : modificateur `extra_action.limited` (`actionEnPlusLimitee` de la fiche) ; en solo, l'action épuisée, une attaque (une seule), Foncer, Se désengager ou Se cacher se paient par l'action en plus, une fois par tour, datée dans `turn_usage.once` (`action:limitee`, pas une clé du budget : le SQL des écritures signées n'a pas à changer). Le tour reste ouvert tant qu'elle n'est pas prise.
 - **Malédiction** : variante « Désavantage contre le lanceur », brique `source_link.source_attack_disadvantage` (lue par `situationDAttaque`, partout où un lien à la source l'est).
 
+## Compléter d'abord, 13e passe (19 décembre)
+
+- **Hâte sur un PNJ** : en solo, un PNJ hâté (`actionEnPlusLimitee` de `effetsDuPnj`) porte une attaque de plus après sa multiattaque, sur la même cible si elle tient.
+- **Apaisement des émotions sur un PNJ** : en solo, l'immunité qu'un effet lui donne réprime aussi un Charmé ou un Effrayé déjà posé (`immunites` du profil des états).
+- **Terreur hors de vue** : non fait. Le moteur ne sait pas encore si une créature voit son lanceur (le lien « en vue » vaut toujours vrai) ; la sauvegarde refaite hors de vue attend ce modèle de la vue.
+
 ## Limites
 
 Reprises par **V4-195** :
