@@ -196,6 +196,26 @@ describe("V4-195 — Couteau de glace lancé par un PNJ : la cible et ses voisin
     expect(lance.eclats?.degats.has("mira")).toBe(false);
     expect(lance.faits[1]).toMatch(/^Couteau de glace explose : sauvegarde de Dextérité — Ysolde rate, \d+ dégâts de froid ; Brann rate, \d+ dégâts de froid ; Mira réussit, aucun dégât\.$/);
   });
+
+  it("à la table, le PJ joué par une personne fait sa sauvegarde lui-même : ses dégâts en cas d'échec sont figés", () => {
+    des = [2, 3, 3, 4];
+    const lance = resoudreSortDePnj({
+      lanceur: "Le dragon",
+      cibles: [
+        { id: "gob", label: "Gobelin", ac: 13, bonusSauvegarde: () => 0 },
+        { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 0, demandee: true },
+      ],
+      incantation: dragon,
+      mecanique: couteau,
+      niveauLance: null,
+      nomVu: "Couteau de glace",
+      modIncantation: 4,
+    });
+    expect(lance.eclats?.degats).toEqual(new Map([["gob", 6]]));
+    expect(lance.eclats?.figes).toEqual({ pj: 6 });
+    expect(lance.eclats?.caracteristique).toBe("dex");
+    expect(lance.faits[1]).toContain("Ysolde fait sa sauvegarde");
+  });
 });
 
 describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {

@@ -34,6 +34,7 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
+import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes, prendreOffre } from "@/src/server/services/opportunitesTable";
@@ -571,9 +572,12 @@ async function jouer(
     return { ok: true, faits, enAttente: false };
   }
 
+  // V4-195 (Couteau de glace) : un sort d'attaque qui explose ; les cibles que le MJ ajoute après la première sont ses voisines.
+  const eclatsDuSortLu = mecanique.genre === "attack" && mecanique.effets ? eclatsDuSort(mecanique.effets) : null;
+  const caracDesEclats = eclatsDuSortLu ? (eclatsDuSortLu.effet.ability as Ability) : null;
   const ciblesDuSort: CibleDeSort[] = [];
   for (const c of cibles) {
-    const caracteristique = mecanique.sauvegarde?.caracteristique;
+    const caracteristique = mecanique.sauvegarde?.caracteristique ?? caracDesEclats ?? undefined;
     // V4-106 (E6) : un sort, et les états qu'il impose.
     const bonus = caracteristique ? await bonusDe(c, caracteristique, { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource }) : 0;
     const profil = profilDEtats({
@@ -591,7 +595,7 @@ async function jouer(
       bonusSauvegarde: () => bonus,
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
-      ...(mecanique.genre === "save" && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
+      ...((mecanique.genre === "save" || caracDesEclats !== null) && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
       // V4-151 : ses PV, que lit un mot de pouvoir.
       ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });
@@ -627,6 +631,33 @@ async function jouer(
     faits.push(`${noms.join(", ")} : ${etatsDuSort.map(etatFr).join(", ")} (${nomDuSort}).`);
   }
   faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), typeDesDegats))));
+  // V4-195 (Couteau de glace) : l'explosion, de son propre type ; un PJ joué par une personne reçoit sa demande, dégâts figés.
+  const eclats = lance.eclats;
+  if (eclats) {
+    const typeEclats = eclats.type?.toLowerCase();
+    const coups: ResolvedEffect[] = [...eclats.degats].map(([id, montant]) => ({ action: "deal_damage" as const, who: `participant:${id}`, amount: montant, ...(typeEclats ? { damage_type: typeEclats } : {}) }));
+    if (coups.length > 0) faits.push(...(await appliquer(coups, nomDuSort, await defensesDe(eclats.degats.keys(), typeEclats))));
+    if (incantation.dd !== null) {
+      const avant = demandees.length;
+      for (const [id, figes] of Object.entries(eclats.figes)) {
+        const c = cibles.find((x) => x.id === id);
+        if (!c) continue;
+        const mode = modeDemande(c, eclats.caracteristique);
+        await demanderAuPj(c, {
+          label: `${nomDuSort} (explosion) · JS ${ABILITY_LABELS[eclats.caracteristique]} DD ${incantation.dd}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
+          ability: eclats.caracteristique,
+          dc: incantation.dd,
+          effect: zSaveRequestEffect.parse({
+            on_fail: { damage: figes, ...(typeEclats ? { damage_type: typeEclats } : {}), conditions: [] },
+            on_success: { damage: 0, ...(typeEclats ? { damage_type: typeEclats } : {}), conditions: [] },
+            source: { spell: true, ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) },
+            ...(mode ? { roll_mode: mode } : {}),
+          }),
+        });
+      }
+      if (demandees.length > avant) faits.push(`Sauvegarde de ${ABILITY_LABELS[eclats.caracteristique]} DD ${incantation.dd} demandée à ${demandees.slice(avant).join(", ")}.`);
+    }
+  }
   // V4-154 : la demande de chaque PJ joué par une personne, dégâts figés ; l'effet qui dure de l'état l'accompagne.
   const caracDuSort = mecanique.sauvegarde?.caracteristique;
   if (caracDuSort && incantation.dd !== null) {

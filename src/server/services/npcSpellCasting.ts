@@ -272,7 +272,7 @@ export interface SortLance {
    * V4-195 (Couteau de glace) — touché ou raté, le sort explose : la sauvegarde de la cible et des autres `cibles`
    * (ses voisines, que l'appelant lit sur le plan), et leurs dégâts, d'un autre type que ceux de l'attaque.
    */
-  eclats?: { degats: Map<string, number>; type: string | null };
+  eclats?: { degats: Map<string, number>; type: string | null; /** À la table : les dégâts qu'une cible `demandee` subirait en ratant, figés pour sa demande. */ figes: Record<string, number>; caracteristique: Ability };
 }
 
 export interface CibleDeSort {
@@ -410,7 +410,7 @@ export function resoudreSortDePnj(p: {
       degats,
       niveau,
       ratees: jet?.hit ? [premiere.id] : [],
-      ...(explosion ? { eclats: { degats: explosion.degats, type: explosion.type } } : {}),
+      ...(explosion && eclats ? { eclats: { degats: explosion.degats, type: explosion.type, figes: explosion.figes, caracteristique: eclats.effet.ability as Ability } } : {}),
     };
   }
   // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
@@ -448,7 +448,7 @@ export function resoudreSortDePnj(p: {
 /**
  * V4-195 (Couteau de glace) — l'explosion d'un sort d'attaque de PNJ : la sauvegarde `splash_m` jouée par l'exécuteur
  * sur chaque cible donnée (la visée d'abord, puis ses voisines), un seul jet de dégâts pour toutes. Une cible
- * `demandee` (la table) fait son jet à la main : le fait le dit, rien n'est tranché pour elle.
+ * `demandee` (un PJ joué à la table) fait son jet elle-même : ses dégâts en cas d'échec sont figés (`figes`).
  */
 function eclatsDuSortDePnj(p: {
   eclats: NonNullable<ReturnType<typeof eclatsDuSort>>["effet"];
@@ -457,19 +457,19 @@ function eclatsDuSortDePnj(p: {
   lanceurId: string;
   quoi: string;
   cle: string;
-}): { faits: string[]; degats: Map<string, number>; type: string | null } {
+}): { faits: string[]; degats: Map<string, number>; type: string | null; figes: Record<string, number> } {
   const carac = p.eclats.ability as Ability;
-  const jouees = p.cibles.filter((c) => !c.demandee);
   const actors: Record<string, TriggerActorState> = { [p.lanceurId]: { conditions: [], features: [], numbers: p.numbers } };
-  for (const c of jouees) {
-    const issue = c.selonEtats?.(carac) ?? null;
+  // Une cible `demandee` est jouée comme ratée : ses dégâts en cas d'échec, figés pour sa demande (même jet que les autres).
+  for (const c of p.cibles) {
+    const issue = c.demandee ? "fail" : (c.selonEtats?.(carac) ?? null);
     actors[c.id] = { conditions: [], features: [], numbers: { [`save.${carac}`]: c.bonusSauvegarde(carac) }, ...(issue ? { saveOutcomes: { [carac]: issue } } : {}) };
   }
   const joue = runEffectList({
     effects: [{ ...p.eclats, who: "target" }],
     durableEffects: [],
     actorId: p.lanceurId,
-    targetIds: jouees.map((c) => c.id),
+    targetIds: p.cibles.map((c) => c.id),
     ctx: { actors },
     originId: `npc-spell:${p.cle}:eclats`,
     currentTurn: null,
@@ -480,10 +480,15 @@ function eclatsDuSortDePnj(p: {
   const degats = new Map<string, number>();
   if (!joue.ok) {
     console.error("Éclats d'un sort de PNJ injouables par l'exécuteur", p.cle, joue.reason, joue.detail);
-    return { faits: [], degats, type: null };
+    return { faits: [], degats, type: null, figes: {} };
   }
   let type: string | null = null;
-  const dits = jouees.map((c) => {
+  const figes: Record<string, number> = {};
+  for (const c of p.cibles.filter((x) => x.demandee)) {
+    figes[c.id] = joue.effects.reduce((n, e) => (e.action === "deal_damage" && e.who === c.id ? n + Math.max(0, e.amount) : n), 0);
+    type ??= joue.effects.find((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id)?.damage_type ?? null;
+  }
+  const dits = p.cibles.filter((c) => !c.demandee).map((c) => {
     const jet = joue.effects.find((e): e is Extract<ResolvedEffect, { action: "saving_throw" }> => e.action === "saving_throw" && e.who === c.id);
     const coups = joue.effects.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === c.id);
     const total = coups.reduce((n, e) => n + Math.max(0, e.amount), 0);
@@ -491,9 +496,9 @@ function eclatsDuSortDePnj(p: {
     type ??= coups[0]?.damage_type ?? null;
     return `${c.label} ${jet?.automatic ? "rate d'office (ses états)" : jet?.passed ? "réussit" : "rate"}${total > 0 ? `, ${total} dégâts${coups[0]?.damage_type ? ` ${DAMAGE_TYPE_LABELS_FR[coups[0].damage_type] ?? coups[0].damage_type}` : ""}` : ", aucun dégât"}`;
   });
-  const aLaMain = p.cibles.filter((c) => c.demandee).map((c) => `${c.label} fait sa sauvegarde à la main`);
+  const aLaMain = p.cibles.filter((c) => c.demandee).map((c) => `${c.label} fait sa sauvegarde`);
   const tous = [...dits, ...aLaMain];
-  return { faits: tous.length > 0 ? [`${p.quoi.charAt(0).toUpperCase()}${p.quoi.slice(1)} explose : sauvegarde de ${ABILITY_LABELS[carac]} — ${tous.join(" ; ")}.`] : [], degats, type };
+  return { faits: tous.length > 0 ? [`${p.quoi.charAt(0).toUpperCase()}${p.quoi.slice(1)} explose : sauvegarde de ${ABILITY_LABELS[carac]} — ${tous.join(" ; ")}.`] : [], degats, type, figes };
 }
 
 /**

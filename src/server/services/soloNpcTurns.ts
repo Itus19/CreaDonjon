@@ -3891,7 +3891,8 @@ async function jouerTourDesPnjSansSelles(
     for (const id of ids) {
       const p = lignes.find((x) => x.id === id);
       if (!p) continue;
-      const carac = mecanique.sauvegarde?.caracteristique;
+      // V4-195 (Couteau de glace) : un sort d'attaque qui explose demande la sauvegarde de ses éclats.
+      const carac = mecanique.sauvegarde?.caracteristique ?? (mecanique.genre === "attack" && mecanique.effets ? (eclatsDuSort(mecanique.effets)?.effet.ability as Ability | undefined) : undefined);
       const bonus = carac ? await sauvegardeDe(p, carac) : 0;
       const profil = profilDe(p);
       cibles.push({ id: p.id, label: p.label, ac: p.ac, bonusSauvegarde: () => bonus, selonEtats: (c) => issueAvecSituation(sauvegardeSelonEtats(profil, c), situationDeSauvegarde(p, c, source)) });

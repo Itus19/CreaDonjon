@@ -619,6 +619,11 @@ export const zDurableEffect = z.object({
    */
   /** V4-195 (Lien de protection) : chaque fois que le porteur subit des dégâts, la source (le lanceur) en subit autant. */
   damage_link: z.object({ to: z.literal("source") }).optional(),
+  /**
+   * V4-195 (Malédiction) — à partir de cet emplacement, l'effet ne demande plus de Concentration (« au niveau 4,
+   * plus besoin de Concentration ») ; le lanceur ne se concentre pas, l'effet ne tombe pas avec une concentration rompue.
+   */
+  no_concentration_from_slot: z.number().int().min(1).max(9).optional(),
   after_end: z
     .object({ label: zLocalized, conditions: z.array(z.string().min(1)).max(4), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional() })
     .optional(),

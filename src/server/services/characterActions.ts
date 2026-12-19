@@ -1064,7 +1064,10 @@ export async function castSpell(
   let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
     const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
-    if (casting?.success && casting.data.concentration && !libre) {
+    // V4-195 (Malédiction) : lancé à un emplacement assez haut, chaque effet de concentration du sort s'en passe.
+    const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
+    const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));
+    if (casting?.success && casting.data.concentration && !libre && !sansConcentrationAuNiveau) {
       concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
     }
     const scalingData = resolved.blocksByType.get("scaling");

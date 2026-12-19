@@ -478,3 +478,23 @@ describe("V4-195 — Lien de protection : la brique `damage_link`", () => {
     expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "participant:p1")?.lieALaSource).toBe(true);
   });
 });
+
+describe("V4-195 — Malédiction : la Concentration et la durée selon l'emplacement", () => {
+  const malediction = {
+    id: "curse",
+    label: { fr: "Malédiction" },
+    conditions: [],
+    modifiers: [],
+    duration: { unit: "minute" as const, amount: 1, amount_by_slot: [{ from_level: 4, amount: 10 }, { from_level: 5, amount: 480 }] },
+    concentration: true,
+    no_concentration_from_slot: 5,
+    ends_on: [],
+    token: null,
+  };
+  const poser = (slotLevel: number) => instantiateDurableEffect(malediction, { bearer: "participant:p1", source: "clerc", activationId: "bestow-curse", round: 1, currentTurn: null, slotLevel });
+
+  it("au niveau 4 : Concentration, 10 minutes ; au niveau 5 : sans Concentration, 8 heures", () => {
+    expect(poser(4)).toMatchObject({ concentration: true, remainingRounds: 100 });
+    expect(poser(5)).toMatchObject({ concentration: false, remainingRounds: 4800 });
+  });
+});

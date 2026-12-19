@@ -781,6 +781,23 @@ export async function applyResolvedEffects(
 
   // V4-109 (A10) : ceux qui finissent à 0 PV après en avoir eu, pour « faire tomber à 0 PV » (Bénédiction du ténébreux).
   const tombes = Object.keys(actors).filter((k) => actors[k].hp.current > 0 && applied.state.actors[k]?.hp.current === 0);
+  // V4-195 (Lien de protection) : les effets qui finissent quand leur porteur, ou leur source, tombe à 0 PV
+  // (`ends_on` `drops_to_zero`). Une lecture des effets de la partie, seulement quand quelqu'un tombe.
+  if (tombes.length > 0) {
+    try {
+      await expireFeatureEffects(supabase, {
+        campaignId: params.campaignId,
+        events: tombes.map((subject) => ({ kind: "game_event" as const, event: "drops_to_zero" as const, subject })),
+        callerId: params.callerId,
+        callerIsGm: !params.signedWrites,
+        combatId: params.combatId,
+        participants,
+        ...(params.actor ? { ownEntityId: params.actor.entityId } : {}),
+      });
+    } catch (err) {
+      console.error("Expiration des effets à 0 PV impossible", err);
+    }
+  }
   return { applied, persisted, changes, hints, ignored, applicationEventId, tombes };
 }
 

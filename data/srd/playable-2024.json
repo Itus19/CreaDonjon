@@ -18164,7 +18164,7 @@
       "gaps": [
         {
           "text": "toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité",
-          "missing": "En solo, la cible et ses voisines lues sur le plan sauvegardent, que le sort vienne du personnage ou d’un PNJ ; à la table, seule la cible du PNJ sauvegarde, les voisines à la main (V4-195).",
+          "missing": "Joué en solo (la cible et ses voisines lues sur le plan) et pour un monstre à la table (les cibles que le MJ ajoute après la première sont ses voisines) ; quand une personne lance le sort à la table, seule la cible sauvegarde, les voisines à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18301,7 +18301,7 @@
       "gaps": [
         {
           "text": "Tant que la cible se trouve dans un rayon de 18 m de vous",
-          "missing": "La distance de 18 m, et la fin du sort à 0 PV du lanceur, se jouent à la main (V4-195).",
+          "missing": "La distance de 18 m se joue à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -18335,7 +18335,7 @@
         },
         {
           "text": "Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.",
-          "missing": "La durée et la concentration selon l'emplacement se règlent à la main (V4-195).",
+          "missing": "La durée et la Concentration suivent l’emplacement jusqu’au niveau 8 ; au niveau 9, « jusqu’à dissipation » se règle à la main (le moteur garde 24 heures) (V4-195).",
           "brick": "other"
         },
         {

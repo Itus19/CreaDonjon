@@ -271,7 +271,8 @@ export function instantiateDurableEffect(
     source: at.source,
     conditions: [...def.conditions],
     modifiers: at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : [...def.modifiers],
-    concentration: def.concentration,
+    // V4-195 (Malédiction) : lancé assez haut, l'effet ne demande plus de Concentration.
+    concentration: def.concentration && !(def.no_concentration_from_slot !== undefined && at.slotLevel !== undefined && at.slotLevel >= def.no_concentration_from_slot),
     endsOn: [...def.ends_on],
     remainingRounds,
     untilTurnEnd,

@@ -87,6 +87,12 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Repli expéditif** : au lancer, la Pointe (`grant_budget` de mouvement, nombre `speed` du lanceur) ; en solo elle s'ajoute au compte du tour, à la table par l'activation.
 - **Couteau de glace lancé par un PNJ** : en solo, la cible et ses voisines à 1,50 m lues sur le plan (le lanceur compris) sauvegardent, un seul jet de froid, à leur tour et en action légendaire.
 
+## Compléter d'abord, 11e passe (19 décembre)
+
+- **Couteau de glace lancé par un monstre à la table** : les cibles que le MJ ajoute après la première sont ses voisines ; elles sauvegardent, un seul jet de froid, et un PJ joué par une personne reçoit sa demande de sauvegarde (dégâts figés). En solo, l'action légendaire lit aussi le bon bonus de sauvegarde.
+- **Fin à 0 PV** : un effet qui finit quand son porteur ou sa source tombe à 0 PV (`ends_on` `drops_to_zero`) tombe désormais, partout où des dégâts s'appliquent ; Lien de protection finit quand l'un ou l'autre tombe à 0 PV.
+- **Malédiction** : la durée suit l'emplacement (10 minutes au niveau 4, 8 heures au 5, 24 heures au 7) et, à partir du niveau 5, le sort ne demande plus de Concentration (brique `no_concentration_from_slot`).
+
 ## Limites
 
 Reprises par **V4-195** :
