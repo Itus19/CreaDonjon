@@ -41,7 +41,7 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { conditionsWithSource, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -2279,7 +2279,8 @@ export async function resolveTargetedRoll(
             participantIds: [...cibles.map((c) => c.id), ...(lanceuse ? [lanceuse.id] : [])],
           });
       const surLanceuse = effets.filter((e) => e.entity_id === ctx.entityId || (lanceuse !== undefined && e.combat_participant_id === lanceuse.id));
-      const casterConditions = conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key);
+      // V4-197 : Cachée compte comme Invisible ; lus avant que le sort ne fasse tomber l'Invisibilité (« pendant ce tour »).
+      const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key));
       for (const c of cibles) {
         const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === c.entity_id) || e.combat_participant_id === c.id);
         const issue = saveRuleOutcome(echecsImposes, { spellKey: action.spellKey, casterId: ctx.entityId, targetConditions: conditionsWithSource(etats(c), surCible), casterConditions });
