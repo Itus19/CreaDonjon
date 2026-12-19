@@ -17311,5 +17311,113 @@
         }
       ]
     }
+  },
+  "large-form": {
+    "_regle": "Forme de géant (Goliath, niveau de personnage 5, V4-118 H7) : action Bonus, taille G pendant 10 minutes (cible `size` à 3, l'indice de « large » dans TAILLES), Avantage aux tests de Force, Vitesse +10 pieds ; une fois par repos long. « Assez d'espace » reste au jugement de la table.",
+    "resources": {
+      "resources": [
+        {
+          "key": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois ce trait utilisé, vous ne pouvez plus le réutiliser avant d'avoir terminé un Repos long."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "level"
+              },
+              {
+                "op": "num",
+                "value": 5
+              }
+            ]
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "large-form",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "large-form"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "vous pouvez passer à la taille G par une action Bonus"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "size",
+              "op": "set",
+              "value": 3
+            },
+            {
+              "target": "check.str",
+              "op": "advantage"
+            },
+            {
+              "target": "speed",
+              "op": "add",
+              "value": 10
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Pendant toute la durée, vous avez l'Avantage aux tests de Force, et votre Vitesse augmente de 3 m."
+        }
+      ]
+    }
   }
 }

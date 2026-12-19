@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { characterSheet, resolveChoiceTargets, rollBonus, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { effectsForSaveOutcome } from "./saveRequest";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { planActivation } from "./activation";
+import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 
 /**
  * V4-118 — les briques étroites du groupe H (`docs/briques-de-regles.md` §7) :
@@ -87,5 +91,39 @@ describe("H5 — la moitié des dégâts d'un sort raté ou réussi par la cible
     expect(ficheAvec([mod("spell_miss.half_damage")]).halfDamageOnSpellMiss).toBe("all");
     expect(ficheAvec([mod("spell_miss.half_damage.cantrip"), mod("spell_miss.half_damage")]).halfDamageOnSpellMiss).toBe("all");
     expect(ficheAvec([]).halfDamageOnSpellMiss).toBe("none");
+  });
+});
+
+const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, { activation?: unknown }>;
+
+describe("H7 — changer de taille pour une durée (Forme de géant)", () => {
+  const bloc = zActivationBlockData.parse(PLAYABLE["large-form"]!.activation);
+  const activer = (level: number) =>
+    planActivation({
+      actorId: "pj", resources: [{ key: "large-form", max: 1 }], used: {}, budget: null, currentTurn: "pj", round: 1, locale: "fr",
+      block: bloc, activationId: "large-form", targetIds: ["pj"],
+      ctx: { actors: { pj: { conditions: [], features: [], numbers: { level, proficiency: 3 } } } },
+      rng: { nextInt: () => 0 },
+    });
+
+  it("refusée avant le niveau 5 ; au niveau 5, l'effet de 10 minutes est posé", () => {
+    expect(activer(4)).toMatchObject({ ok: false, reason: "requires_not_met" });
+    const r = activer(5);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.applied[0]).toMatchObject({ effectId: "large-form", bearer: "pj", concentration: false });
+  });
+
+  it("tant qu'il dure, la fiche passe à la taille G, gagne 10 pieds et l'Avantage aux tests de Force", () => {
+    const def = bloc.durable_effects!.find((d) => d.id === "large-form")!;
+    const sansEffet = ficheAvec([]);
+    const build: CharacterBuild = { species: "goliath", classes: [{ key: "fighter", level: 5 }], abilities: { assigned: { str: 16, dex: 12, con: 14, int: 10, wis: 13, cha: 8 } }, featureKeys: [] };
+    const fiche = characterSheet(build, { classes: { fighter: GUERRIER }, features: {} }, [], [
+      { key: "large-form", label: "Forme de géant", modifiers: def.modifiers.map((m) => ({ ...m, value: typeof m.value === "number" ? m.value : undefined, layer: 7 as const, source: "effect:large-form", label: "Forme de géant" })) },
+    ]);
+    expect(sansEffet.size.value).toBe("medium");
+    expect(fiche.size.value).toBe("large");
+    expect(fiche.speed.value).toBe(sansEffet.speed.value + 10);
+    expect(fiche.abilityChecks.str.rollState).toBe("advantage");
   });
 });
