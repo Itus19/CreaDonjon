@@ -107,6 +107,23 @@ export function porteeDuTir(p: { distanceM: number | null; portee: PorteeM; enne
   return { refus: null, rateDOffice: false, desavantages };
 }
 
+/**
+ * V4-189 (esquisse A de l'auteur) — le tir à la table, sur le plan : une arme à distance tire ; une arme de Lancer
+ * visant plus loin que son allonge est lancée. Rend la portée et son verdict (`porteeDuTir`), ou `null` : un coup
+ * au contact, rien ne change. Partagé par l'outil de dés (ce qu'il montre avant le dé) et le serveur (qui tranche).
+ */
+export type TirALaTable = { lancee: boolean; portee: PorteeM | null; verdict: ReturnType<typeof porteeDuTir> };
+
+export function tirALaTable(p: { arme: Pick<WeaponData, "isRanged" | "properties" | "range">; distanceM: number | null; ennemiAuContact: boolean; ventFort?: boolean }): TirALaTable | null {
+  const lancee = !p.arme.isRanged && p.arme.properties.includes("thrown") && p.distanceM !== null && p.distanceM > allongeEnMetres(p.arme.properties) + 1e-6;
+  if (!p.arme.isRanged && !lancee) return null;
+  const portee = p.arme.range ? porteeEnMetres(p.arme.range) : null;
+  const verdict = portee
+    ? porteeDuTir({ distanceM: p.distanceM, portee, ennemiAuContact: p.ennemiAuContact, ...(p.ventFort ? { ventFort: true } : {}) })
+    : { refus: null, rateDOffice: false, desavantages: [...(p.ennemiAuContact ? ["un ennemi au contact"] : []), ...(p.ventFort ? ["vent fort"] : [])] };
+  return { lancee, portee, verdict };
+}
+
 /** « Je lance ma dague », « je jette mon javelot » : une arme de corps à corps qu'on lance (propriété Lancer). Lexique fermé. */
 export function tirLanceDemande(texte: string): boolean {
   return /\b(lance|lancer|jette|jeter|projette|balance)\b/i.test(texte);

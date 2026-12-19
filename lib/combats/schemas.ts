@@ -248,6 +248,8 @@ const BARBARE_AU_JET = {
   brutalEffects: z.array(z.enum(COUPS_BRUTAUX)).max(2).optional(),
   /** V4-146 (esquisse A) : l'Arme sacrée prise avec cette attaque, sur l'arme du jet. */
   sacred: z.boolean().optional(),
+  /** V4-189 (esquisse A), aux dégâts d'un coup au corps à corps : la pastille « Assommer » ; à 0 PV, la cible reste à 1 PV, Inconsciente. */
+  knockOut: z.boolean().optional(),
   /** V4-173 (Proie supérieure) : la seconde créature qui subit la Marque ; absente, le service prend la plus proche. */
   proieSuperieure: z.string().uuid().optional(),
   /** V4-173 (esquisse 2A) : cette attaque est celle du Briseur de hordes (gratuite, une fois par tour, à 1,5 m de la cible initiale). */

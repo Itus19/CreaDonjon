@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { AdvantageState } from "@/src/core/rules/action";
-import { cleDeMunition, desavantageSousLEau, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
+import { cleDeMunition, desavantageSousLEau, porteeDuTir, porteeEnMetres, rendreLesMunitions, retirerUneMunition, tirALaTable, tirLanceDemande } from "@/src/core/rules/armesEtArmures";
 import { cleDEtat } from "@/src/core/rules/etats";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
@@ -209,4 +209,49 @@ export async function rendreLesMunitionsTirees(supabase: TypedClient, p: { campa
   void _oubliees;
   await putSceneState(supabase, { campaignId: p.campaignId, state: reste, updatedBy: p.callerId });
   return faits;
+}
+
+/**
+ * V4-189 (esquisse A de l'auteur) — le tir d'un personnage à la table : sur le plan, la distance des deux jetons et
+ * un ennemi debout au contact du tireur ; au-delà de la longue portée, refusé ; sans munition, refusé. Rien n'est lu :
+ * la fiche et les lignes du combat sont déjà là. `null` : un coup au contact, rien ne change.
+ */
+export function tirDuPjALaTable(p: {
+  ctx: CharacterActionContext;
+  itemId: string;
+  attaquant: CombatParticipantRow | undefined;
+  cible: CombatParticipantRow;
+  lignes: readonly CombatParticipantRow[];
+}): TirALaPose | null {
+  const tenue = armeDuPersonnage(p.ctx, p.itemId);
+  if ("error" in tenue) return null;
+  const a = p.attaquant ? pos(p.attaquant) : null;
+  const b = pos(p.cible);
+  const distanceM = a && b ? distance(a, b) : null;
+  const attaquant = p.attaquant;
+  const ennemiAuContact =
+    attaquant !== undefined &&
+    a !== null &&
+    p.lignes.some((l) => {
+      const pe = pos(l);
+      return l.id !== attaquant.id && l.is_ally !== attaquant.is_ally && (l.hp_current ?? 1) > 0 && !neutralise(l) && pe !== null && distance(a, pe) <= CONTACT_METRES + 1e-6;
+    });
+  const tir = tirALaTable({ arme: tenue.weapon, distanceM, ennemiAuContact });
+  if (!tir) return null;
+  const cleArme = cleDeLObjet(p.ctx, p.itemId);
+  const cleMun = tenue.weapon.isRanged && cleArme ? cleDeMunition(cleArme, tenue.weapon.properties, undefined) : null;
+  let munition: { ligne: string; cle: string; label: string } | null = null;
+  if (cleMun) {
+    const ligne = ligneDeMunition(p.ctx, cleMun);
+    const nom = p.ctx.ruleNameByKey[cleMun] ?? cleMun;
+    if (!ligne) return { refus: "no_ammunition", fait: `${p.ctx.entityName} n'a plus de munitions (${nom}) pour ${tenue.label}.` };
+    const item = p.ctx.inventoryData!.items.find((i) => i.id === ligne.id)!;
+    munition = { ligne: ligne.id, cle: cleMun, label: itemLabel(item, p.ctx.ruleNameByKey) || nom };
+  }
+  if (tir.verdict.refus && tir.portee) {
+    return { refus: "beyond_range", fait: `${p.cible.label} est à ${Math.round(distanceM ?? 0)} m, au-delà de la portée de ${tenue.label} (${tir.portee.longue ?? tir.portee.normale} m).` };
+  }
+  const notes = tir.verdict.desavantages.length > 0 ? [`désavantage : ${tir.verdict.desavantages.join(", ")}`] : [];
+  if (tir.lancee) notes.unshift("lancée");
+  return { avantage: notes.some((n) => n.startsWith("désavantage")) ? "disadvantage" : "normal", notes, rateDOffice: tir.verdict.rateDOffice, munition, estUnTir: true, ...(tir.lancee ? { lancee: true as const } : {}) };
 }
