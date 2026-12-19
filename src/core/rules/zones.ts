@@ -57,6 +57,10 @@ export interface TenueFigee {
   rounds?: number;
   until_turn_end?: boolean;
   restrictions?: ActionRestriction[];
+  /** V4-197 : l'état tombe aussi aux dégâts subis. */
+  ends_on_damage?: boolean;
+  /** V4-197 : les attaques contre la créature, changées tant qu'il tient. */
+  attacks_against?: { roll: "advantage" | "disadvantage"; range: "any" | "contact" | "beyond_contact" }[];
   repeat_save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; on?: "turn_end" | "source_turn_start"; needed?: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
@@ -271,6 +275,8 @@ export function figerZone(
                     ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
                     ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
                     ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
+                    ...(h.hold.ends_on_damage ? { ends_on_damage: true } : {}),
+                    ...(h.hold.attacks_against ? { attacks_against: h.hold.attacks_against.map((a) => ({ ...a })) } : {}),
                     ...(h.hold.repeat_save
                       ? {
                           repeat_save: {
