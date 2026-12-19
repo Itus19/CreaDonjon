@@ -4,7 +4,7 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { EMPTY_TURN_USAGE, limitAllows, recordUse, turnStamp, zTurnUsage, type TurnUsage } from "@/src/core/rules/rollWindow";
-import { actionPrise, budgetForTurn, interagirAvecUnObjet, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
+import { actionPrise, budgetForTurn, interagirAvecUnObjet, ONCE_ACTION_LIMITEE, ONCE_MAGIE, grantTurnBudget, ownTurnStamp, spendLightExtraAttack, spendMovement, spendTurnBudget, type TurnBudget, type TurnSpend } from "@/src/core/rules/turnBudget";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { depenserGeste, suiteDuTour, type CoutDuGeste } from "@/src/core/rules/tourSolo";
 import { enActionBonus, jouerActionCommune, payerSeCacher, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -434,15 +434,19 @@ export async function depenserGesteSolo(
         return { ...params.cout, horde: { ...h, distanceM: de && a ? distance(de, a) : null } };
       })()
     : params.cout;
-  const paye = depenserGeste(lu.budget, cout, params.attacksPerAction);
+  // V4-195 (Hâte) : l'action en plus limitée, une fois par tour (datée dans `once`).
+  const coutLimite: CoutDuGeste = cout.actionLimitee && lu.usage.once[ONCE_ACTION_LIMITEE] === lu.stamp ? { ...cout, actionLimitee: false } : cout;
+  const paye = depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
   const spent = { ...paye, budget: (params.accorde ?? []).reduce((b, g) => grantTurnBudget(b, g), paye.budget) };
-  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
+  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : []), ...(paye.actionLimitee ? [ONCE_ACTION_LIMITEE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
   if (params.callerId && actionPrise(lu.budget, spent.budget)) {
     await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, ligne: lu.ligne, participants: lu.lignes });
   }
-  return { ...spent, neuf, lu: { ...lu, budget: spent.budget } };
+  // La ligne relue porte le compte écrit (V4-195 : la fin du tour y lit l'action de Hâte datée).
+  const ligne = { ...lu.ligne, turn_usage: { ...lu.usage, budget: spent.budget, once } as unknown as Json };
+  return { ...spent, neuf, lu: { ...lu, budget: spent.budget, usage: { ...lu.usage, budget: spent.budget, once }, ligne, lignes: lu.lignes.map((l) => (l.id === ligne.id ? ligne : l)) } };
 }
 
 /**

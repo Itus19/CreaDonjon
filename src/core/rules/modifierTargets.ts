@@ -134,6 +134,7 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attacks_per_action.one", category: "attacks" },
   // V4-195 (Lenteur) : la chance, en pourcentage, qu'un sort à composante somatique échoue.
   { target: "spell_failure.somatic", category: "spell_dc" },
+  { target: "extra_action.limited", category: "attacks" },
   ...BONUS_ACTION_OPTIONS.map((a): ModifierTargetOption => ({ target: `action_as_bonus.${a}`, category: "bonus_action" })),
   ...(["resist", "vulnerable", "immune"] as const).flatMap((d) =>
     SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `${d}.${t}`, category: "defense", damageType: t }))

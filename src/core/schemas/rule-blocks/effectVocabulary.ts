@@ -215,9 +215,11 @@ export const zSourceLinkBrick = z
     no_harm: z.boolean().optional(),
     disadvantage_in_sight: z.array(z.enum(["attack", "check"])).optional(),
     others_attack_disadvantage: z.boolean().optional(),
+    /** V4-195 (Malédiction) : désavantage aux attaques contre la source seule. */
+    source_attack_disadvantage: z.boolean().optional(),
     source_social_advantage: z.boolean().optional(),
   })
-  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_social_advantage, {
+  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage, {
     message: "Un lien à la source sans aucun effet.",
   });
 export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;

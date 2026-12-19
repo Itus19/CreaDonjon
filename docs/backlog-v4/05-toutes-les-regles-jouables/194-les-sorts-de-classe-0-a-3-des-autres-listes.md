@@ -93,6 +93,11 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Fin à 0 PV** : un effet qui finit quand son porteur ou sa source tombe à 0 PV (`ends_on` `drops_to_zero`) tombe désormais, partout où des dégâts s'appliquent ; Lien de protection finit quand l'un ou l'autre tombe à 0 PV.
 - **Malédiction** : la durée suit l'emplacement (10 minutes au niveau 4, 8 heures au 5, 24 heures au 7) et, à partir du niveau 5, le sort ne demande plus de Concentration (brique `no_concentration_from_slot`).
 
+## Compléter d'abord, 12e passe (19 décembre)
+
+- **Hâte** : modificateur `extra_action.limited` (`actionEnPlusLimitee` de la fiche) ; en solo, l'action épuisée, une attaque (une seule), Foncer, Se désengager ou Se cacher se paient par l'action en plus, une fois par tour, datée dans `turn_usage.once` (`action:limitee`, pas une clé du budget : le SQL des écritures signées n'a pas à changer). Le tour reste ouvert tant qu'elle n'est pas prise.
+- **Malédiction** : variante « Désavantage contre le lanceur », brique `source_link.source_attack_disadvantage` (lue par `situationDAttaque`, partout où un lien à la source l'est).
+
 ## Limites
 
 Reprises par **V4-195** :

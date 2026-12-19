@@ -18330,7 +18330,7 @@
       "gaps": [
         {
           "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
-          "missing": "Le Désavantage contre le seul lanceur, et l'Esquive imposée au début de chaque tour, se jouent à la main (V4-195).",
+          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour, qui fait perdre l'action sur un échec, se joue à la main (V4-195).",
           "brick": "other"
         },
         {
@@ -18369,7 +18369,7 @@
       "gaps": [
         {
           "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
-          "missing": "L'action en plus (une attaque, Désengagement, Furtivité, Pointe ou Utilisation) se donne à la main (V4-195).",
+          "missing": "En solo, le personnage a son action en plus (une attaque, Foncer, Se désengager, Se cacher) ; Utiliser un objet, l'action en plus d'un PNJ et celle de la table se donnent à la main (V4-195).",
           "brick": "other"
         }
       ]

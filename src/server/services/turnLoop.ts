@@ -96,7 +96,7 @@ import { donnerOrdreSolo } from "@/src/server/services/soloConvocations";
 import { actionEpuisee, estFinDeTour, tourDuPjFini, type CoutDuGeste, type OptionsBonus } from "@/src/core/rules/tourSolo";
 import { BRISEUR_DE_HORDES } from "@/src/core/rules/rodeur";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
-import type { TurnBudget } from "@/src/core/rules/turnBudget";
+import { ONCE_ACTION_LIMITEE, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { loadSpellActivations } from "@/src/server/services/spellActivations";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
@@ -205,7 +205,9 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       // V4-173 : la cible de l'attaque, pour Briseur de hordes (la distance est lue sur le plan au moment de payer).
       const cible = (intent as { target_id?: unknown } | undefined)?.target_id;
       const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};
-      return legere ? { kind: "attack", light: "weapon", ...horde } : { kind: "attack", ...horde };
+      // V4-195 (Hâte) : une attaque entre dans l'action en plus limitée (une seule attaque).
+      const hate = ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate } : { kind: "attack", ...horde, ...hate };
     }
     case "cast_spell": {
       const c = spellCost(detail);
@@ -215,7 +217,9 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
       const competence = (detail.intent as { action_id?: unknown } | undefined)?.action_id;
       const option = competence === "stealth" ? "hide" : competence === "sleight_of_hand" ? "sleight_of_hand" : null;
-      return option && ctx.sheet.bonusActionOptions.includes(option) ? { kind: "action", enBonusSi: true } : { kind: "action" };
+      // V4-195 (Hâte) : Se cacher entre dans l'action en plus limitée.
+      const hate = competence === "stealth" && ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {};
+      return option && ctx.sheet.bonusActionOptions.includes(option) ? { kind: "action", enBonusSi: true, ...hate } : { kind: "action", ...hate };
     }
     case "ability_check":
       return { kind: "action" };
@@ -282,11 +286,16 @@ async function finDuTourDuPj(
   const pj = tour.lignes.find((l) => l.id === tour.ligneId);
   const adversairesDebout = tour.lignes.filter((l) => pj && l.is_ally !== pj.is_ally && (l.hp_current ?? 0) > 0).length;
   const sansBonus: OptionsBonus = { attaqueEnPlus: false, autres: 0 };
-  const aLire = !p.finDemandee && adversairesDebout > 0 && actionEpuisee(tour.budget) && tour.budget.bonus > 0;
-  // La fiche n'est relue (si l'appelant ne l'a pas) que lorsqu'il faut compter les options en action bonus.
-  const ctx = aLire ? (typeof p.ctx === "function" ? await p.ctx() : p.ctx) : null;
-  const bonus = ctx ? await optionsBonusDuPj(supabase, ctx) : sansBonus;
-  return tourDuPjFini(tour.budget, { finDemandee: p.finDemandee, bonus, adversairesDebout, pjATerre: p.pjATerre === true });
+  const epuisee = !p.finDemandee && adversairesDebout > 0 && actionEpuisee(tour.budget);
+  const aLire = epuisee && tour.budget.bonus > 0;
+  // V4-195 (Hâte) : l'action en plus limitée, pas encore datée ce tour, peut garder le tour ouvert.
+  const once = (pj?.turn_usage as { once?: Record<string, unknown> } | null | undefined)?.once;
+  const hateLibre = epuisee && once?.[ONCE_ACTION_LIMITEE] !== tour.budget.at;
+  // La fiche n'est relue (si l'appelant ne l'a pas) que lorsqu'il faut compter les options en action bonus, ou lire Hâte.
+  const ctx = aLire || (hateLibre && typeof p.ctx !== "function") ? (typeof p.ctx === "function" ? await p.ctx() : p.ctx) : null;
+  const bonus = ctx && aLire ? await optionsBonusDuPj(supabase, ctx) : sansBonus;
+  const actionLimitee = hateLibre && ctx?.sheet.actionEnPlusLimitee === true;
+  return tourDuPjFini(tour.budget, { finDemandee: p.finDemandee, bonus, adversairesDebout, pjATerre: p.pjATerre === true, actionLimitee });
 }
 
 /**
@@ -790,6 +799,7 @@ async function applyResolvedTurn(
           vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value),
           enBonusPermis: ctx.sheet.bonusActionOptions,
           attacksPerAction: ctx.sheet.attacksPerAction,
+          ...(ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {}),
         })
       : null);
   // V4-90 : l'interaction gratuite avec un objet (« je dégaine ») ; la seconde du tour prend l'action.

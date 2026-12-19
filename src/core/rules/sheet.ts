@@ -486,6 +486,8 @@ export interface DerivedSheet {
   pactAttacksPerAction: number;
   /** V4-195 (Lenteur ; cible `spell_failure.somatic`) : la chance, en pourcentage, qu'un sort à composante somatique échoue ; absent : aucune. */
   spellFailureSomatic?: number;
+  /** V4-195 (Hâte ; cible `extra_action.limited`) : une action en plus à chaque tour, limitée (une attaque, Foncer, Se désengager, Se cacher, Utiliser). */
+  actionEnPlusLimitee?: true;
   /** V3.1-164 : les actions que la fiche peut prendre en action bonus (cibles `action_as_bonus.<action>`, Ruse). */
   bonusActionOptions: BonusActionOption[];
   /** V3.1-168 (ADR 0077) : types de dégâts résistés, doublés, ignorés — appliqués d'office par le moteur à tout dégât typé. */
@@ -1276,6 +1278,7 @@ export function characterSheet(
   // V4-137 : avec l'arme de pacte seulement (Lame assoiffée : 2, Lame dévorante : 3).
   const pactAttacksPerAction = uneSeuleAttaque ? 0 : Math.max(0, ...allModifiers.filter((m) => m.target === "attacks_per_action.pact" && m.value !== undefined && (m.op === "set" || m.op === "max")).map((m) => m.value!));
   // V4-195 (Lenteur) : la plus haute chance d'échec posée l'emporte, bornée à 100 %.
+  const actionEnPlusLimitee = allModifiers.some((m) => m.target === "extra_action.limited" && (m.value ?? 0) > 0);
   const echecGestuel = Math.min(100, Math.max(0, ...allModifiers.filter((m) => m.target === "spell_failure.somatic" && m.value !== undefined).map((m) => m.value!)));
   const bonusActionOptions = BONUS_ACTION_OPTIONS.filter((a) => allModifiers.some((m) => m.target === `action_as_bonus.${a}` && (m.value ?? 0) > 0));
   // V4-125 : les drapeaux du roublard, posés par une règle (`set` à 1).
@@ -1388,7 +1391,7 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
