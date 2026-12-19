@@ -115,6 +115,10 @@ const zPendingRequestBase = z.object({
   knock_out: z.boolean().optional(),
   /** V4-184 : un tir (arme à distance, ou arme lancée), lu à la pose ; ses dégâts chaînés le gardent (Dévier le projectile). */
   ranged_shot: z.boolean().optional(),
+  /** V4-189 : une arme lancée, qui restera au sol près de sa cible une fois le dé tombé. */
+  thrown: z.boolean().optional(),
+  /** V4-189 : l'attaque vise la chose que nomme la phrase (« je frappe la porte ») ; ses dégâts vont à la chose. */
+  object_hit: z.boolean().optional(),
   /** V4-183 : un test d'Influence (la créature, la demande lue) ; raté, la même demande de la même manière attendra 24 heures. */
   influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
 });

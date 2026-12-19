@@ -88,8 +88,15 @@ vi.mock("@/src/server/services/targetedRoll", () => ({
   applyResolvedEffects: async () => ({ changes: [] }),
 }));
 /** V4-104 : la fiche du personnage, pour ses sauvegardes (toutes à +0). */
+/** V4-189 : `armeDuPj` — la hallebarde (Allonge) que le personnage tient, ou rien. */
+let armeDuPj: string[] | null = null;
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { features: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) } }),
+  resolveCharacterActionContext: async () => ({
+    sheet: { features: [], savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])) },
+    ...(armeDuPj
+      ? { inventoryData: { items: [{ id: "h", qty: 1, equipped: true, ref: { kind: "rule", key: "halberd" } }] }, weaponByKey: { halberd: { isRanged: false, properties: armeDuPj } } }
+      : {}),
+  }),
 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => undefined, nextEventSeq: async () => 1 }));
@@ -165,6 +172,19 @@ describe("V4-114 — l'errance de Confusion sur le plan", () => {
     const pause = scenesEcrites.at(-1)?.npcEnPause as { opportunite?: boolean; vers?: { x: number; y: number } } | undefined;
     expect(pause?.opportunite).toBe(true);
     expect(pause?.vers?.x).toBeGreaterThan(10);
+  });
+
+  it("V4-189 : à 3 m d'un personnage qui tient une hallebarde (Allonge), l'errance quitte son allonge ; sans elle, non", async () => {
+    armeDuPj = ["heavy", "reach", "two-handed"];
+    lignes = [pj(1, 8), garde(4, 8)];
+    des = [0, 1];
+    const avec = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(avec).toContain("le garde quitte l'allonge de Ysolde, qui peut le frapper au passage.");
+    armeDuPj = null;
+    lignes = [pj(1, 8), garde(4, 8)];
+    des = [0, 1];
+    const sans = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(sans).not.toContain("quitte l'allonge");
   });
 
   it("contre le mur ouest : le mur l'arrête", async () => {

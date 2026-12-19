@@ -39,7 +39,7 @@ const neutralise = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l
 export type TirALaPose =
   | { refus: "beyond_range"; fait: string }
   | { refus: "no_ammunition"; fait: string }
-  | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null; /** Faux : une attaque au corps à corps (sous l'eau). */ estUnTir: boolean };
+  | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null; /** Faux : une attaque au corps à corps (sous l'eau). */ estUnTir: boolean; /** V4-189 : une arme lancée, qui restera au sol. */ lancee?: true };
 
 /** La ligne du sac qui fournit la munition de cette arme, la plus remplie ; `null` : aucune. */
 function ligneDeMunition(ctx: Pick<CharacterActionContext, "inventoryData">, cle: string): { id: string; qty: number } | null {
@@ -93,7 +93,7 @@ export async function tirALaPose(
   const ventFort = ventFortSurLaScene(scene, p.entityId);
   if (!arme.range) {
     const gene = [...(ennemiAuContact ? ["un ennemi au contact"] : []), ...(ventFort ? [RAISON_DU_VENT_FORT] : [])];
-    return { avantage: gene.length > 0 ? "disadvantage" : "normal", notes: gene.length > 0 ? [`désavantage : ${gene.join(", ")}`] : [], rateDOffice: false, munition, estUnTir: true };
+    return { avantage: gene.length > 0 ? "disadvantage" : "normal", notes: gene.length > 0 ? [`désavantage : ${gene.join(", ")}`] : [], rateDOffice: false, munition, estUnTir: true, ...(lance ? { lancee: true as const } : {}) };
   }
   const portee = porteeEnMetres(arme.range);
   const verdict = porteeDuTir({ distanceM, portee, ennemiAuContact, sousLEau: scene?.sousLEau?.[p.entityId] !== undefined, ventFort });
@@ -102,7 +102,7 @@ export async function tirALaPose(
   }
   const notes = verdict.desavantages.length > 0 ? [`désavantage : ${verdict.desavantages.join(", ")}`] : [];
   if (lance) notes.unshift("lancée");
-  return { avantage: verdict.desavantages.length > 0 ? "disadvantage" : "normal", notes, rateDOffice: verdict.rateDOffice, munition, estUnTir: true };
+  return { avantage: verdict.desavantages.length > 0 ? "disadvantage" : "normal", notes, rateDOffice: verdict.rateDOffice, munition, estUnTir: true, ...(lance ? { lancee: true as const } : {}) };
 }
 
 /** La distance du personnage à sa cible, et s'il a un ennemi debout à son contact. */

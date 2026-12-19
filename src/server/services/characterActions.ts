@@ -57,7 +57,7 @@ import {
   type DamageRollResult,
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
-import { modificateurDeRouille } from "@/src/core/rules/armesEtArmures";
+import { armeImprovisee, armureSansGeneDuMithral, IMPROVISED_ACTION_ID, maitriseDeLArme, modificateurDeRouille, PREFIXE_IMPROVISEE, PROPRIETE_IMPROVISEE, reveilDeLAssomme } from "@/src/core/rules/armesEtArmures";
 import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
@@ -348,9 +348,11 @@ export async function resolveCharacterActionContext(
     const ref = itemRef(item);
     const artefact = ref?.kind === "entity" ? artefacts[ref.id] : undefined;
     if (artefact) return effetsDeLObjet({ id: item.id, label: artefact.name, equipped: item.equipped ?? false, attuned: item.attuned ?? false }, artefact.data);
-    const armor = ref?.kind === "rule" ? armorByKey[ref.key] : null;
     // V4-59 (ADR 0157) : la fiche qui dit ce que fait l'objet — la fiche magique posée sur sa base, sinon la sienne.
     const cleMagique = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" ? ref.key : null;
+    // V4-189 : en mithral, l'armure perd sa Force minimale et son désavantage en Discrétion.
+    const armorBrute = ref?.kind === "rule" ? armorByKey[ref.key] : null;
+    const armor = armorBrute ? armureSansGeneDuMithral(armorBrute, [cleMagique, ref?.kind === "rule" ? ref.key : null]) : null;
     // V4-111 (brique A5) : les charges d'un objet du ruleset (baguette), un compteur par objet du sac.
     const charges = cleMagique ? resourcesByKey[cleMagique] : null;
     const magie = cleMagique ? magicByKey[cleMagique] : null;
@@ -625,6 +627,16 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   }
   const de = deDArtsMartiaux(ctx);
   if (id === UNARMED_ACTION_ID) return { label: "Frappe à mains nues", weapon: de !== null ? frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) : frappeSansArtsMartiaux() };
+  // V4-189 : une arme improvisée (« je lui fracasse une chaise »), ou une arme à distance qui frappe au contact.
+  if (id === IMPROVISED_ACTION_ID) return { label: "Arme improvisée", weapon: armeImprovisee() };
+  if (id.startsWith(PREFIXE_IMPROVISEE)) {
+    const tenue = ctx.inventoryData?.items.find((i) => i.id === id.slice(PREFIXE_IMPROVISEE.length));
+    if (!tenue) return { error: "item_not_found" };
+    // Au contact, elle ne se lance pas : ni Lancer ni portée.
+    const { range: _portee, ...auContact } = armeImprovisee();
+    void _portee;
+    return { label: `${itemLabel(tenue, ctx.ruleNameByKey)} (arme improvisée)`, weapon: { ...auContact, properties: [PROPRIETE_IMPROVISEE] } };
+  }
   const item = ctx.inventoryData?.items.find((i) => i.id === id);
   if (!item) return { error: "item_not_found" };
   const ref = itemRef(item);
@@ -686,11 +698,13 @@ export async function rollWeaponAttack(
   // Decision de perimetre (V1-B5) : aucune maitrise d'arme n'est modelisee
   // par classe aujourd'hui (seulement competences/JS, cf. sheet.ts) — le
   // bonus de maitrise est toujours applique aux attaques d'arme.
+  // V4-189 : une arme improvisée se manie sans maîtrise.
+  const maitrise = maitriseDeLArme(weapon);
   const lance = resolveAttackRoll(
     {
       abilityMod,
       proficiencyBonus: ctx.sheet.proficiencyBonus,
-      proficient: true,
+      proficient: maitrise,
       advantage: sansAvantageSi(combineAdvantage(params.advantage, extra.rollState), params.renonceALAvantage === true),
       bonus: extra.value,
       bonusDice: extra.dice,
@@ -703,7 +717,7 @@ export async function rollWeaponAttack(
   await recordRoll(supabase, params.campaignId, {
     expression: attack.expression,
     ast: attack.ast,
-    context: { mod: abilityMod + ctx.sheet.proficiencyBonus + extra.value },
+    context: { mod: abilityMod + (maitrise ? ctx.sheet.proficiencyBonus : 0) + extra.value },
     result: attack.total,
     attribution: { entityId: ctx.entityId, kind: "attack", naturalD20: naturalD20FromTrace(attack.trace) },
     detail: {
@@ -1522,9 +1536,13 @@ export async function takeShortRest(
   // V4-94 : la Peste des égouts ne laisse aux dés de vie que la moitié des PV ; la Teinture pâle garde ses dégâts.
   if (entraveDuRepos(ctx.activeEffects, ctx.entityId, state.exhaustion).desDeVieMoitie) hpHealed = Math.floor(hpHealed / 2);
   const plafond = Math.max(state.hp.current, maxHp - pvNonSoignables(ctx.activeEffects, ctx.entityId));
+  const soigne = healedByRest(state, maxHp, Math.min(plafond, state.hp.current + hpHealed));
+  // V4-189 : un repos court réveille l'assommé, même sans dé de vie dépensé.
+  const reveille = reveilDeLAssomme(soigne.conditions ?? state.conditions);
   const basePatch: RuntimeStatePatch = {
     hit_dice: nextHitDice,
-    ...healedByRest(state, maxHp, Math.min(plafond, state.hp.current + hpHealed)),
+    ...soigne,
+    ...(reveille ? { conditions: reveille } : {}),
     // V3.1-113 : une utilisation des `short_rest_one`, et la réserve de pacte entière.
     resources: rechargeTrackers(trackersForRest(ctx.resourcesData?.trackers ?? [], [...ctx.sheet.resources, ...freeCastTrackers(ctx.sheet.grantedSpells)]), state.resources, "short", serverRng),
     pact_slots_used: 0,

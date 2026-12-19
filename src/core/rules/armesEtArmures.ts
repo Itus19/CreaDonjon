@@ -3,6 +3,8 @@ import { SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
 import type { ArmorTraining } from "../schemas/rule-blocks/featBlocks";
 import type { Modifier } from "./sheet";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
+import type { WeaponData } from "./srdMapping";
+import { normalizeForMatching } from "../linker/normalize";
 
 /**
  * V4-93 — l'emploi des armes et des armures (SRD 5.2.1), en fonctions PURES.
@@ -156,6 +158,88 @@ export const ARME_IMPROVISEE = {
   portee: porteeEnMetres({ normalFt: donnees.improvisee.portee.normale, longFt: donnees.improvisee.portee.longue }),
 } as const;
 
+/**
+ * V4-189 — l'allonge du personnage pour l'attaque d'opportunité qu'il porte : la plus grande de ses armes de corps à
+ * corps tenues (Allonge : 3 m), 1,5 m les mains vides ou avec seulement une arme à distance.
+ */
+export function allongeDesArmesTenues(armes: readonly Pick<WeaponData, "properties" | "isRanged">[]): number {
+  return Math.max(allongeEnMetres([]), ...armes.filter((a) => !a.isRanged).map((a) => allongeEnMetres(a.properties)));
+}
+
+/** V4-189 — les armes du sac que le personnage tient en main (équipées, dont la fiche résout). */
+export function armesEnMain(p: { inventoryData?: InventoryBlockData | null; weaponByKey?: Readonly<Record<string, WeaponData | null>> }): WeaponData[] {
+  return (p.inventoryData?.items ?? []).flatMap((i) => {
+    if (!i.equipped || !("ref" in i) || i.ref.kind !== "rule") return [];
+    const w = p.weaponByKey?.[i.ref.key];
+    return w ? [w] : [];
+  });
+}
+
+/** V4-189 — la propriété que porte une arme improvisée : sans maîtrise (le bonus de maîtrise ne s'ajoute pas). */
+export const PROPRIETE_IMPROVISEE = "improvised";
+
+/** V4-189 — l'action « Arme improvisée » du tour solo (« je lui fracasse une chaise ») ; aucun objet du sac ne la porte. */
+export const IMPROVISED_ACTION_ID = "improvised";
+
+/** V4-189 — une arme à distance qui frappe au contact : `improvised:<objet du sac>`. */
+export const PREFIXE_IMPROVISEE = "improvised:";
+
+/** Les mots d'une chose qu'on empoigne pour frapper, tels que la phrase les écrit (sans accents). */
+export const TERMES_IMPROVISES_FR: readonly string[] = donnees.improvisee.termes;
+
+/**
+ * V4-189 — l'arme improvisée : 1d4 contondant, sans maîtrise, et elle se lance (6 m, 18 m en longue portée).
+ * SRD 5.2.1 : une arme à distance qui frappe au contact, ou lancée sans la propriété Lancer, fait de même.
+ */
+export function armeImprovisee(): WeaponData {
+  return {
+    damageDice: donnees.improvisee.des,
+    damageType: "bludgeoning",
+    versatileDamageDice: null,
+    properties: [PROPRIETE_IMPROVISEE, "thrown"],
+    isRanged: false,
+    masteryKey: null,
+    range: { normalFt: donnees.improvisee.portee.normale, longFt: donnees.improvisee.portee.longue },
+  };
+}
+
+/** Le bonus de maîtrise compte-t-il à l'attaque de cette arme ? Non pour une arme improvisée. */
+export function maitriseDeLArme(w: Pick<WeaponData, "properties">): boolean {
+  return !w.properties.includes(PROPRIETE_IMPROVISEE) || donnees.improvisee.maitrise;
+}
+
+const motsDe = (texte: string): string[] => normalizeForMatching(texte).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+/**
+ * V4-189 — une arme à distance sans Lancer, avec laquelle la phrase frappe (« je le cogne avec mon arc ») : un verbe
+ * de coup, aucun verbe de tir. Elle devient une arme improvisée.
+ */
+export function coupAuContactDemande(texte: string): boolean {
+  const mots = new Set(motsDe(texte));
+  const tir = ["tire", "tirer", "decoche", "decocher", "vise", "viser", "lance", "lancer"].some((m) => mots.has(m));
+  return !tir && donnees.improvisee.verbesAuContact.some((m) => mots.has(m));
+}
+
+/** La chose qu'on empoigne, nommée par la phrase (« chaise »), ou `null`. */
+export function armeImproviseeNommee(texte: string): string | null {
+  const net = ` ${motsDe(texte).join(" ")} `;
+  return TERMES_IMPROVISES_FR.find((t) => net.includes(` ${t} `)) ?? null;
+}
+
+// --- L'armure de mithral ------------------------------------------------------
+
+/**
+ * V4-189 (SRD 5.2.1, « Armure de mithral ») — la version en mithral d'une armure n'a ni Force minimale ni désavantage
+ * en Discrétion. `cles` : la fiche magique posée sur la base, et celle de l'armure.
+ */
+export function armureSansGeneDuMithral<A extends { strengthMinimum?: number; stealthDisadvantage?: boolean }>(armure: A, cles: readonly (string | null | undefined)[]): A {
+  if (!cles.some((c) => c && normalizeForMatching(c).includes(donnees.mithral.motDeCle))) return armure;
+  const sans = { ...armure };
+  delete sans.strengthMinimum;
+  delete sans.stealthDisadvantage;
+  return sans;
+}
+
 // --- Assommer ----------------------------------------------------------------
 
 /** « Je l'assomme », « sans le tuer » : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
@@ -165,6 +249,18 @@ export function assommeDemande(texte: string): boolean {
 
 /** Les PV et l'état laissés à la cible assommée. */
 export const ASSOMMER = { pv: donnees.assommer.pv, etat: donnees.assommer.etat } as const;
+
+/** V4-189 — la marque posée avec l'état : cet Inconscient-là est assommé (à 1 PV), pas tombé à 0. */
+export const MARQUE_ASSOMME = donnees.assommer.marque;
+
+/**
+ * V4-189 — l'assommé se réveille dès qu'il regagne des PV, ou après un repos court : ses états sans l'Inconscient ni
+ * la marque. `null` : il n'était pas assommé, rien ne change.
+ */
+export function reveilDeLAssomme(conditions: readonly string[]): string[] | null {
+  if (!conditions.includes(MARQUE_ASSOMME)) return null;
+  return conditions.filter((c) => c !== MARQUE_ASSOMME && c !== ASSOMMER.etat);
+}
 
 // --- Sous l'eau ------------------------------------------------------------
 
@@ -285,4 +381,20 @@ export function objetDeMetal(cle: string): { genre: "armure"; base: number } | {
 /** V4-184 — la rouille d'une arme : −n à ses jets d'attaque, « avec cette arme » seulement (ne la rend pas magique). */
 export function modificateurDeRouille(corrosion: number, source: string, label: string): Modifier {
   return { target: "attack.weapon", op: "add", value: -corrosion, layer: 6, source, label: `${label} (rouillée)`, when: { this_item: true } };
+}
+
+// --- L'arme lancée ------------------------------------------------------------
+
+/**
+ * V4-189 — une arme lancée quitte la main : la ligne du sac n'est plus équipée (un seul exemplaire), ou, d'une pile
+ * (cinq dagues), un exemplaire passe sur une ligne neuve non équipée, le reste en main. Rend le sac et la ligne qui
+ * est maintenant au sol ; `null` : la ligne n'est plus là.
+ */
+export function lancerUnExemplaire(inv: InventoryBlockData, ligne: string, nouvelId: () => string): { inventaire: InventoryBlockData; auSol: string } | null {
+  const l = inv.items.find((i) => i.id === ligne);
+  if (!l || l.qty < 1) return null;
+  if (l.qty === 1) return { inventaire: { ...inv, items: inv.items.map((i) => (i.id === ligne ? { ...i, equipped: false } : i)) }, auSol: ligne };
+  const id = nouvelId();
+  const lancee = { ...l, id, qty: 1, equipped: false };
+  return { inventaire: { ...inv, items: [...inv.items.map((i) => (i.id === ligne ? { ...i, qty: i.qty - 1 } : i)), lancee] }, auSol: id };
 }

@@ -212,6 +212,7 @@ import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { allongeDesArmesTenues, allongeEnMetres, armesEnMain } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
@@ -1561,6 +1562,14 @@ async function jouerTourDesPnjSansSelles(
     (pv.get(pj.id) ?? 0) > 0 &&
     empecheDAgir(Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : [], [], definitions) === null &&
     reactionLibreCeRound(usagePj.success ? usagePj.data : EMPTY_TURN_USAGE, combat.round);
+  // V4-189 : l'allonge du personnage pour l'attaque d'opportunité qu'il porte (une arme Allonge en main : 3 m). Sa
+  // fiche n'est lue que sur le plan, quand un ennemi se tient à une telle portée de lui.
+  let allongeDuPj = CONTACT_METRES;
+  const posDuPj = at[pj.id];
+  if (pjPeutFrapper && plan && pj.entity_id && posDuPj && lignes.some((l) => l.is_ally !== pj.is_ally && at[l.id] && distance(at[l.id]!, posDuPj) <= allongeEnMetres(["reach"]) + 0.01)) {
+    ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    if (ficheDuPj) allongeDuPj = allongeDesArmesTenues(armesEnMain(ficheDuPj));
+  }
   const reponseOpportunite = enAttente?.opportunite ? (params.reprise?.opportunite ?? { frappe: false, faits: [] }) : null;
   if (reponseOpportunite) faits.push(...reponseOpportunite.faits);
   // V4-65 : une attaque d'opportunité restée sans réponse (le personnage a joué une autre phrase) : il l'a laissé partir.
@@ -1727,7 +1736,7 @@ async function jouerTourDesPnjSansSelles(
     pnj.is_ally !== pj.is_ally &&
     at[pnj.id] !== undefined &&
     at[pj.id] !== undefined &&
-    sortDeLAllongeSurLeTrajet({ trajet: plan ? walkPath(plan, at[pnj.id]!, vers) : [at[pnj.id]!, vers], ennemi: at[pj.id]!, allonge: CONTACT_METRES });
+    sortDeLAllongeSurLeTrajet({ trajet: plan ? walkPath(plan, at[pnj.id]!, vers) : [at[pnj.id]!, vers], ennemi: at[pj.id]!, allonge: allongeDuPj });
   /** Le bonus d'abri de sa cible sur le plan (`null` : entièrement à l'abri). Les créatures debout sur la ligne donnent un demi-abri ; une créature à terre ne fait pas écran. */
   /** V4-188 : l'abri que la pièce donne sans plan, lu une fois par tour des PNJ, au premier coup qui le demande. */
   let abriDuLieu: Awaited<ReturnType<typeof abriDuLieuSansPlan>> | undefined;
@@ -4624,7 +4633,7 @@ async function jouerTourDesPnjSansSelles(
           continue;
         }
         const posPj = at[pj.id];
-        const quitteLAllonge = posPj !== undefined && campDuPnj !== campDe(pj) && distance(depart!, posPj) <= CONTACT_METRES + 0.01 && distance(pas.point, posPj) > CONTACT_METRES + 0.01;
+        const quitteLAllonge = posPj !== undefined && campDuPnj !== campDe(pj) && distance(depart!, posPj) <= allongeDuPj + 0.01 && distance(pas.point, posPj) > allongeDuPj + 0.01;
         faits.push(`${fait.replace(/\.$/, "")} (${String(pas.metres).replace(".", ",")} m).`);
         // V4-65 : il quitte l'allonge du personnage sans se désengager : le personnage peut le frapper au passage.
         if (quitteLAllonge && pjPeutFrapper && pj.entity_id) {
@@ -4778,7 +4787,8 @@ async function jouerTourDesPnjSansSelles(
         faits.pop();
       }
       // V4-65 : il quitte l'allonge du personnage sans se désengager ; le personnage peut le frapper au passage (esquisse B, choix de l'auteur).
-      const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= CONTACT_METRES + 0.01 : zone === "engaged";
+      // V4-189 : sur le plan, à portée de son allonge (3 m avec une arme Allonge).
+      const auContactDuPj = surLePlanPnj(pnj) ? distance(at[pnj.id]!, at[pj.id]!) <= allongeDuPj + 0.01 : zone === "engaged";
       // V4-139 : une action bonus qui le désengage (Ruse, Fuite agile) : il part sans attaque d'opportunité.
       const desengage = auContactDuPj ? desengagementBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj), milieuDe(pnj)) : null;
       if (desengage) {

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ASSOMMER } from "./armesEtArmures";
+import { ASSOMMER, MARQUE_ASSOMME, reveilDeLAssomme } from "./armesEtArmures";
 import { grantToBudget, zActionBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import { moveToZone, sceneZoneOf, type SceneState } from "./scene";
 import { sensDe, zoneDeLaPoussee } from "./deplacementForce";
@@ -249,7 +249,9 @@ function healActor(actor: TurnActor, amount: number): TurnActor {
     const out = applyHealing({ hp: soigne.hp, conditions: soigne.conditions, deathSaves: soigne.deathSaves }, amount);
     return { ...soigne, hp: out.hp, conditions: out.conditions, deathSaves: out.deathSaves };
   }
-  return { ...soigne, hp: { ...soigne.hp, current: Math.min(soigne.hp.max, soigne.hp.current + amount) } };
+  // V4-189 : l'assommé se réveille dès qu'il regagne des PV.
+  const reveil = amount > 0 ? reveilDeLAssomme(soigne.conditions) : null;
+  return { ...soigne, hp: { ...soigne.hp, current: Math.min(soigne.hp.max, soigne.hp.current + amount) }, ...(reveil ? { conditions: reveil } : {}) };
 
   /** V4-132 (SRD 5.1) : regagner au moins un PV soigne les pieds blessés par des chausse-trappes. */
   function sansPiedsBlesses(a: TurnActor): TurnActor {
@@ -290,7 +292,7 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         const tueSurLeCoup = (updated.deathSaves !== undefined && updated.deathSaves.fail >= 3) || (effect.action === "deal_damage" && effect.lethal === true);
         if (effect.action === "deal_damage" && effect.knock_out && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           // V4-93 (Assommer, SRD 5.2.1) : 1 PV et Inconsciente au lieu de tomber à 0 ; elle se réveille après un repos court ou des soins.
-          updated = { ...actor, hp: { ...updated.hp, current: Math.min(ASSOMMER.pv, updated.hp.max) }, conditions: actor.conditions.includes(ASSOMMER.etat) ? actor.conditions : [...actor.conditions, ASSOMMER.etat] };
+          updated = { ...actor, hp: { ...updated.hp, current: Math.min(ASSOMMER.pv, updated.hp.max) }, conditions: [...actor.conditions.filter((c) => c !== ASSOMMER.etat && c !== MARQUE_ASSOMME), ASSOMMER.etat, MARQUE_ASSOMME] };
         } else if (effect.action === "deal_damage" && effect.at_zero && from.current > 0 && updated.hp.current === 0 && !tueSurLeCoup) {
           const tranche = effect.at_zero;
           if (tranche.stays) updated = { ...actor, hp: { ...updated.hp, current: Math.min(tranche.pv ?? 1, updated.hp.max) } };
