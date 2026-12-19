@@ -87,18 +87,8 @@ export async function faireSurgirLaRencontre(
   // Une fiche de règle par espèce ; une espèce absente du ruleset ne surgit pas.
   const fiches = new Map<string, StatblockBlockData>();
   for (const key of new Set(tirage.map((c) => c.key))) {
-    const entry = await getRuleEntryForWorld(supabase, p.worldId, key, "fr");
-    const statBlock = entry?.blocks.find((b) => b.blockType === "stat_block")?.data as StatBlockBlockData | undefined;
-    if (!entry || !statBlock) continue;
-    fiches.set(
-      key,
-      statblockFromMonsterBlocks({
-        statBlock,
-        traits: entry.blocks.find((b) => b.blockType === "traits")?.data as TraitsBlockData | undefined,
-        actions: entry.blocks.find((b) => b.blockType === "actions")?.data as ActionsBlockData | undefined,
-        legendaryActions: entry.blocks.find((b) => b.blockType === "legendary_actions")?.data as LegendaryActionsBlockData | undefined,
-      })
-    );
+    const fiche = await ficheDuSrd(supabase, p.worldId, key);
+    if (fiche) fiches.set(key, fiche);
   }
   const presentes: CreatureTiree[] = tirage.filter((c) => fiches.has(c.key));
   if (presentes.length === 0) {
@@ -146,6 +136,19 @@ export async function faireSurgirLaRencontre(
   return { faits: [...faits, ...ouvert.faits], creatures: pages.map((x) => x.id), noms, combat: ouvert.combat };
 }
 
+/** La fiche (bloc `statblock`) d'une créature du ruleset du monde, tirée de sa fiche de règle ; `null` si elle n'y est pas. */
+export async function ficheDuSrd(supabase: TypedClient, worldId: string, key: string): Promise<StatblockBlockData | null> {
+  const entry = await getRuleEntryForWorld(supabase, worldId, key, "fr");
+  const statBlock = entry?.blocks.find((b) => b.blockType === "stat_block")?.data as StatBlockBlockData | undefined;
+  if (!entry || !statBlock) return null;
+  return statblockFromMonsterBlocks({
+    statBlock,
+    traits: entry.blocks.find((b) => b.blockType === "traits")?.data as TraitsBlockData | undefined,
+    actions: entry.blocks.find((b) => b.blockType === "actions")?.data as ActionsBlockData | undefined,
+    legendaryActions: entry.blocks.find((b) => b.blockType === "legendary_actions")?.data as LegendaryActionsBlockData | undefined,
+  });
+}
+
 /**
  * V3.2-234 — Le combat contre des créatures déjà dans la scène : initiatives
  * lancées par le serveur (désavantage au personnage surpris), but de combat
@@ -154,19 +157,21 @@ export async function faireSurgirLaRencontre(
 export async function ouvrirLeCombat(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; pcEntityId: string; locale: Locale; creatures: string[]; noms: string[]; but: EspritDeCombat["but"]; surpris: boolean }
-): Promise<{ faits: string[]; combat: boolean }> {
+): Promise<{ faits: string[]; combat: boolean; combatId?: string; round?: number | null; lignes?: Record<string, string> }> {
   if (p.creatures.length === 0) return { faits: [], combat: false };
   const combats = await listCombatsForCampaign(supabase, p.campaignId);
   if (combats.some((c) => c.status === "running")) return { faits: [], combat: false };
   const sessionId = await getOrOpenSessionForCampaign(supabase, p.campaignId);
   const combat = await insertCombat(supabase, { campaignId: p.campaignId, sessionId, name: null });
   const auJet: string[] = [];
+  const lignes: Record<string, string> = {};
   // V4-190 : la Sensibilité au soleil pèse sur l'initiative (un test de Dextérité) ; la météo n'est lue qu'une fois, et seulement pour une créature sensible.
   let soleilLu: Promise<boolean> | null = null;
   const auSoleil = () => (soleilLu ??= sceneEnPleinSoleil(supabase, { campaignId: p.campaignId }));
   for (const [id, allie] of [[p.pcEntityId, true] as const, ...p.creatures.map((x) => [x, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: p.campaignId, locale: p.locale, isAlly: allie });
     if (!ligne) continue;
+    lignes[id] = ligne.id;
     const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale, auSoleil);
     const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
@@ -183,5 +188,5 @@ export async function ouvrirLeCombat(
       updatedBy: p.callerId,
     });
   }
-  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`, ...auJet], combat: true };
+  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`, ...auJet], combat: true, combatId: combat.id, round: combat.round, lignes };
 }

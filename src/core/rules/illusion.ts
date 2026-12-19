@@ -45,6 +45,8 @@ export const zIllusion = z.object({
   percee: z.array(z.string().min(1)).max(60),
   /** Qui l'a déjà examinée (une Étude par créature, pour un PNJ que le moteur fait examiner). */
   examinee: z.array(z.string().min(1)).max(60),
+  /** V4-196 : une mimique sous sa forme d'objet (Engluage) : qui la touche lui adhère, Agrippé avec ce DD d'évasion. */
+  engluage: z.number().int().min(1).max(30).optional(),
 });
 export type Illusion = z.infer<typeof zIllusion>;
 

@@ -62,7 +62,7 @@ import {
 } from "@/src/core/rules/action";
 import { armorAcModifier, mapChosenSkillModifiers, weaponRollProperties, SPELL_MOD_REF, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { modificateurDeRouille } from "@/src/core/rules/armesEtArmures";
-import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
+import { contenancesDuSac, poidsPorteAvecContenants } from "@/src/core/rules/encumbrance";
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
@@ -335,13 +335,7 @@ export async function resolveCharacterActionContext(
   const ruleNameByKey: Record<string, string> = Object.fromEntries(ruleNames);
   // V4-116 (G1, contenir) : un objet dont la fiche porte une contenance (`contain.lb`, Sac sans fond) garde son poids propre ;
   // ce que contient son contenant (même identifiant que l'objet) ne pèse pas, tant qu'il n'est pas surchargé.
-  const contenances: Record<string, number> = {};
-  for (const item of inventoryData?.items ?? []) {
-    const r = itemRef(item);
-    const cle = item.magic?.kind === "rule" ? item.magic.key : r?.kind === "rule" ? r.key : null;
-    const contenance = cle ? contenanceDesModificateurs(magicByKey[cle]?.modifiers ?? []) : null;
-    if (contenance !== null) contenances[item.id] = contenance;
-  }
+  const contenances = contenancesDuSac(inventoryData?.items ?? [], magicByKey);
   const carriedWeight = poidsPorteAvecContenants(inventoryData?.items ?? [], weightByKey, inventoryData?.containers ?? [], contenances).total;
   // V4-97 : en solo, les porteurs à gages prennent leur part de la charge (leur Force). Une lecture de la scène, en solo seulement.
   const porteurs = campaign?.mode === "solo" && campaignId ? forceDesPorteurs((await getSceneState(supabase, campaignId))?.gages?.[entityId] ?? []) : 0;

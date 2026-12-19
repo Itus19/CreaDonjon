@@ -67,6 +67,7 @@ import {
   protectionsDuGardien,
   abriTotalDEngloutissement,
   ddDEvasion,
+  evasionAuDesavantage,
   diviser,
   divisionDe,
   divisionDeclenchee,
@@ -147,6 +148,10 @@ describe("V4-142 — l'empoignade à la touche, sous condition de taille", () =>
   it("le DD d'évasion d'une fiche : le plus haut de ses actions", () => {
     expect(ddDEvasion([{ name: "Bite", text: MORSURE_VER }, { name: "Tail", text: "Hit: 3 (1d6) Bludgeoning damage." }])).toBe(19);
     expect(ddDEvasion([{ name: "Morsure", text: MORSURE_VER_FR }])).toBe(19);
+    // V4-196 : l'Engluage de la mimique se défait au désavantage.
+    expect(evasionAuDesavantage([{ text: "A Huge or smaller creature adhered to the mimic has the Grappled condition (escape DC 13). Ability checks made to escape this grapple have Disadvantage." }])).toBe(true);
+    expect(evasionAuDesavantage([{ text: "Une créature à laquelle la mimique adhère subit l’état Agrippé (évasion DD 13). Les tests de caractéristique visant à s’extraire de cette prise subissent le Désavantage." }])).toBe(true);
+    expect(evasionAuDesavantage([{ name: "Morsure", text: MORSURE_VER }])).toBe(false);
     expect(ddDEvasion([{ name: "Tail", text: "Hit: 3 (1d6) Bludgeoning damage." }])).toBeNull();
   });
 });

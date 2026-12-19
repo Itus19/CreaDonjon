@@ -171,12 +171,12 @@ export async function listCombatParticipants(supabase: TypedClient, combatId: st
 export async function listLatestCombatLinesForEntities(
   supabase: TypedClient,
   params: { campaignId: string; entityIds: string[] }
-): Promise<Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>> {
-  const out = new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[] }>();
+): Promise<Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[]; /** V4-198 : le sort qu'il tient par concentration (`{ label }`), ou `null`. */ concentration: string | null }>> {
+  const out = new Map<string, { hpCurrent: number | null; hpMax: number | null; conditions: string[]; concentration: string | null }>();
   if (params.entityIds.length === 0) return out;
   const { data, error } = await supabase
     .from("combat_participants")
-    .select("entity_id, hp_current, hp_max, conditions, created_at, combats!inner(campaign_id)")
+    .select("entity_id, hp_current, hp_max, conditions, concentration, created_at, combats!inner(campaign_id)")
     .eq("combats.campaign_id", params.campaignId)
     .in("entity_id", params.entityIds)
     .order("created_at", { ascending: false });
@@ -184,7 +184,9 @@ export async function listLatestCombatLinesForEntities(
   for (const r of data) {
     if (!r.entity_id || out.has(r.entity_id)) continue;
     const conditions = Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : [];
-    out.set(r.entity_id, { hpCurrent: r.hp_current, hpMax: r.hp_max, conditions });
+    const c = r.concentration;
+    const label = typeof c === "object" && c !== null && !Array.isArray(c) ? (c as { label?: unknown }).label : null;
+    out.set(r.entity_id, { hpCurrent: r.hp_current, hpMax: r.hp_max, conditions, concentration: typeof label === "string" && label.length > 0 ? label : null });
   }
   return out;
 }

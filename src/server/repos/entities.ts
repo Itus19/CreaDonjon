@@ -426,3 +426,4 @@ export async function updateEntityDisplayOrders(
   const echec = results.find((r) => r.error);
   if (echec?.error) throw new Error(echec.error.message);
 }
+

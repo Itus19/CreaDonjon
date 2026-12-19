@@ -12,6 +12,7 @@ import { planActivation, type ActivationRefusal } from "@/src/core/rules/activat
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { illusionsDeLObjetEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
@@ -134,6 +135,8 @@ export interface ActivateFeatureSuccess {
   applied: { bearer: string; label: string }[];
   /** Usages consommés après l'activation. */
   used: Record<string, number>;
+  /** V4-196 : hors solo, les illusions qu'un objet a fait paraître (une lame du Tarot), pour le bloc « Magie du lieu » du MJ. */
+  illusions?: { apparence: string; dd: number }[];
   /** V3.1-165 (ADR 0076) : le budget du tour est dépassé (en combat) ; signalé, jamais bloquant (ADR 0029). */
   overBudget: boolean;
   /**
@@ -1093,15 +1096,24 @@ export async function activateFeature(
     );
   }
 
+  // V4-196 (G2) : une illusion posée par un objet (Tarot fantasmagorique) entre dans la scène du solo.
+  const illusionsPosees =
+    campaign.mode === "solo"
+      ? await illusionsDeLObjetEnSolo(supabase, { campaignId: params.campaignId, casterId: params.entityId, casterName: ctx.entityName, label: ctx.ruleNameByKey?.[params.ruleKey] ?? activation.label[params.locale] ?? activation.label.fr ?? activation.id, ruleKey: params.ruleKey, resolus: plan.plan.effects, callerId: params.callerId })
+      : [];
+  const illusionsALaTable =
+    campaign.mode === "solo" ? [] : plan.plan.effects.flatMap((e) => (e.action === "create_illusion" && e.appearance ? [{ apparence: e.appearance, dd: e.dc }] : []));
+
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
     overBudget: budget?.over ?? false,
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(illusionsALaTable.length > 0 ? { illusions: illusionsALaTable } : {}),
   };
 }
 

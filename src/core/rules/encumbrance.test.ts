@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeEncumbrance, encumbranceModifiers, ftToM, kgToLb, lbToKg, mToFt, totalCarriedWeight } from "./encumbrance";
+import { computeEncumbrance, contenancesDuSac, encumbranceModifiers, ftToM, kgToLb, lbToKg, mToFt, totalCarriedWeight } from "./encumbrance";
 import type { InventoryItem } from "../schemas/blocks/inventory";
 
 // Seuils verifies dans le texte de regle du SRD 2014 (data/srd/srd-2014.json,
@@ -138,5 +138,17 @@ describe("totalCarriedWeight", () => {
   it("compte 0 pour un objet de reference dont le poids n'est pas resolu, ou un objet en ligne sans poids renseigne", () => {
     const items = [refItem("i1", "objet-maison", 1), inlineItem("i2", 4)];
     expect(totalCarriedWeight(items, { "objet-maison": null })).toBe(0);
+  });
+});
+
+describe("V4-196 — les contenances du sac", () => {
+  it("lit `contain.lb` sur la fiche magique posée ou sur la référence de la ligne", () => {
+    const items = [
+      { id: "sac", qty: 1, ref: { kind: "rule" as const, key: "bag-of-holding" } },
+      { id: "besace", qty: 1, ref: { kind: "rule" as const, key: "backpack" }, magic: { kind: "rule" as const, key: "bag-of-holding" } },
+      { id: "corde", qty: 1, ref: { kind: "rule" as const, key: "rope" } },
+    ];
+    const mods = { "bag-of-holding": { modifiers: [{ target: "contain.lb", op: "set", value: 500 }] } };
+    expect(contenancesDuSac(items, mods)).toEqual({ sac: 500, besace: 500 });
   });
 });

@@ -27,13 +27,15 @@ let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 const epee = { name: "Épée longue", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 6 (1d8 + 2) slashing damage." };
+/** V4-198 : ses actions (un sort d'illusion en plus, pour couvrir sa fuite). */
+let actionsDuGarde: { name: string; text: string }[] = [epee];
 let effetsEnBase: Record<string, unknown>[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 /** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
 let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
-let sceneEcrite: { auSol?: unknown[] } | null = null;
+let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[] } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -44,7 +46,7 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
     ...(auSol ? { auSol } : {}),
   }),
-  putSceneState: async (_s: unknown, p: { state: { auSol?: unknown[] } }) => {
+  putSceneState: async (_s: unknown, p: { state: NonNullable<typeof sceneEcrite> }) => {
     sceneEcrite = p.state;
   },
 }));
@@ -66,7 +68,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
       entity_id: id,
       data: {
         __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
-        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits, actions: [epee], reactions: [], legendary_actions: [],
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits, actions: actionsDuGarde, reactions: [], legendary_actions: [],
       },
     })),
   updateBlockWithVersionCheck: async () => true,
@@ -89,6 +91,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     sheet: {
       proficiencyBonus: 2,
       features: [],
+      passives: { perception: { value: 10 } },
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
@@ -149,6 +152,7 @@ beforeEach(() => {
   effetsAppliques = [];
   auSol = undefined;
   sceneEcrite = null;
+  actionsDuGarde = [epee];
 });
 
 describe("V4-114 — Injonction au tour du garde", () => {
@@ -161,6 +165,28 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(faits).not.toContain("Épée longue");
     expect(faits).not.toContain("moral");
     expect(effetsRetires).toContain("eff-command");
+  });
+
+  it("V4-198 : il sait Illusion mineure : il couvre sa fuite d'un bruit de pas, que le personnage croit", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [epee, { name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): At Will: Minor Illusion" }];
+    effetsEnBase = [poseSurLeGarde("command", "command-flee", "Injonction")];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde lance Illusion mineure pour couvrir sa fuite : des pas qui s'éloignent dans la direction opposée.");
+    expect(faits).toContain("s'enfuit");
+    expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "minor-illusion", dd: 12, locationId: "cour" })]);
+  });
+
+  it("V4-198 : il sait Image silencieuse et ne peut frapper personne : il s'entoure d'une pile de caisses et s'y cache", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): At Will: Silent Image" }];
+    des = [20];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde lance un sort : une pile de caisses apparaît, et il disparaît derrière");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-garde", key: "hidden" }));
+    expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "silent-image", dd: 12 })]);
   });
 
   it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {

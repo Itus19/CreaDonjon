@@ -17,6 +17,11 @@ vi.mock("@/src/server/services/sacEcriture", () => ({
   },
 }));
 
+let combat: { id: string } | null = null;
+const depenses: unknown[] = [];
+vi.mock("@/src/server/repos/combats", () => ({ getActiveCombatForCampaign: async () => combat }));
+vi.mock("@/src/server/services/turnBudgetWrite", () => ({ spendTurnBudgetFor: async (_s: unknown, p: unknown) => { depenses.push(p); return { over: false, interdit: null }; } }));
+
 const { rangerDansLeSacSolo } = await import("./sacSansFondSolo");
 const supabase = {} as SupabaseClient<Database>;
 const ctx = {
@@ -25,6 +30,7 @@ const ctx = {
   ruleNameByKey: { "bag-of-holding": "Sac sans fond", rope: "Corde de chanvre" },
   poidsParCle: { "bag-of-holding": 15, rope: 5 },
   contenances: { sac: 500 },
+  sheet: { attacksPerAction: 1 },
 } as unknown as CharacterActionContext;
 const sac = (containers: InventoryBlockData["containers"] = []): InventoryBlockData => ({
   __v: 1,
@@ -49,6 +55,18 @@ describe("rangerDansLeSacSolo", () => {
     const r = await rangerDansLeSacSolo(supabase, { ctx, text: "je sors la corde du sac", callerId: "u" });
     expect(r?.fait).toContain("sort Corde de chanvre");
     expect(etat.ecrit?.containers[0]?.contains).toEqual([]);
+  });
+
+  it("en combat, sortir la corde dépense l'action Utilisation ; la ranger, non", async () => {
+    combat = { id: "k" };
+    data = sac([{ id: "sac", label: "Sac sans fond", contains: ["corde"] }]);
+    const r = await rangerDansLeSacSolo(supabase, { ctx, text: "je sors la corde du sac", callerId: "u", campaignId: "c" });
+    expect(r?.fait).toContain("(action Utilisation)");
+    expect(depenses).toEqual([expect.objectContaining({ kind: "action", actor: { entityId: "pj" } })]);
+    data = sac();
+    await rangerDansLeSacSolo(supabase, { ctx, text: "Je range la corde dans le sac sans fond", callerId: "u", campaignId: "c" });
+    expect(depenses).toHaveLength(1);
+    combat = null;
   });
 
   it("ne fait rien sans contenant magique ni phrase de rangement", async () => {

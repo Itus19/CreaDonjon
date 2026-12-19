@@ -143,6 +143,23 @@ export function contenanceDesModificateurs(mods: readonly { target: string; op?:
 }
 
 /**
+ * V4-196 — les contenances du sac, par identifiant d'objet : la fiche magique
+ * posée sur la ligne (`magic`) ou sa référence de règle porte-t-elle un
+ * `contain.lb` (Sac sans fond) ? Lu par le serveur (`characterActions`) et
+ * par la fiche (charge et onglet Sac), au même endroit.
+ */
+export function contenancesDuSac(items: readonly InventoryItem[], modificateursParCle: Readonly<Record<string, { modifiers: readonly { target: string; op?: string; value?: unknown }[] } | null | undefined>>): Record<string, number> {
+  const contenances: Record<string, number> = {};
+  for (const item of items) {
+    const ref = (item as { ref?: { kind: string; key?: string } }).ref;
+    const cle = item.magic?.kind === "rule" ? item.magic.key : ref?.kind === "rule" && ref.key ? ref.key : null;
+    const contenance = cle ? contenanceDesModificateurs(modificateursParCle[cle]?.modifiers ?? []) : null;
+    if (contenance !== null) contenances[item.id] = contenance;
+  }
+  return contenances;
+}
+
+/**
  * Le poids porté quand certains objets contiennent sans que leur contenu pèse
  * (V4-116) : un contenant (`containers`) dont l'`id` est celui d'un objet du
  * sac doté d'une contenance (`contenanceParObjet`, lb) garde son poids propre
