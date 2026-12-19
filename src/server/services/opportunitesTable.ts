@@ -1,6 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
-import { ONCE_SANS_OPPORTUNITE, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
+import { demiDeplacementRestant, poserDemiDeplacement, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { DeSaisi } from "@/src/core/dice/deLaTable";
 import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -119,7 +119,8 @@ export async function proposerOpportunitesALaTable(
   // Désengagé (V4-66) pendant son propre tour : personne ne frappe.
   if (budgetForTurn(usageDe(partant).budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rang)).disengaged === true) return [];
   // V4-197 (Vengeur implacable) : le déplacement qui suit son attaque d'Opportunité, pendant ce tour-ci.
-  if (usageDe(partant).once[ONCE_SANS_OPPORTUNITE] === turnStamp(combat.round, combat.turn_index)) return [];
+  // V4-197 (Vengeur implacable) : le pas pris sur le demi-déplacement d'après le coup ne provoque rien (sa longueur se compte au pas).
+  if (demiDeplacementRestant(usageDe(partant).once, turnStamp(combat.round, combat.turn_index)) !== null) return [];
 
   const pjs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const allie = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pjs.has(p.entity_id));
@@ -239,7 +240,7 @@ export async function repondreOpportuniteALaTable(
       }
       // Le demi-déplacement qui suit ne provoque pas d'attaque d'Opportunité, le temps de ce tour (celui de la cible).
       if (coup.surLaTouche?.moveHalf) {
-        const libre = { ...apres, once: { ...apres.once, [ONCE_SANS_OPPORTUNITE]: stamp } };
+        const libre = { ...apres, once: poserDemiDeplacement(apres.once, stamp, coup.surLaTouche.vitesseMetres / 2) };
         if (callerIsGm) await updateCombatParticipant(supabase, attaquant.id, { turnUsage: libre as unknown as Json });
         else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: attaquant.id, turn_usage: libre }] });
       }

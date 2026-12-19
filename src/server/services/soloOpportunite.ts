@@ -65,8 +65,11 @@ async function frapperAuPassage(
   await depenserReaction(supabase, p.pj, p.combat, p.callerId);
   const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
-  // V4-197 (Vengeur implacable) : le PNJ touché s'arrête là (marque Vitesse 0, lue par son déplacement), le PJ peut bouger.
-  const suite = suiteDeLOpportunite({ surLaTouche: coup.surLaTouche, assaillant: p.pj.label, cible: p.pnj.label });
+  // V4-197 (Vengeur implacable) : le PNJ touché s'arrête là (marque Vitesse 0, lue par son déplacement), au contact du PJ.
+  // Le demi-déplacement n'est pas dit : le tour des PNJ reprend aussitôt, sans moment où la phrase du PJ le jouerait,
+  // et la cible arrêtée reste à sa portée.
+  const surLaTouche = coup.surLaTouche ? { ...coup.surLaTouche, moveHalf: false } : undefined;
+  const suite = suiteDeLOpportunite({ surLaTouche, assaillant: p.pj.label, cible: p.pnj.label });
   if (suite.phrase) faits.push(suite.phrase);
   if (suite.marque) {
     const etats = [...new Set([...(Array.isArray(p.pnj.conditions) ? p.pnj.conditions.filter((c): c is string => typeof c === "string") : []), suite.marque])];

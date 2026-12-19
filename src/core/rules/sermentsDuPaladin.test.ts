@@ -7,7 +7,7 @@ import { optionEnBonusDuSolo } from "./sortsRapides";
 import { aurasDeLaLanceuseSur, saveRuleOutcome } from "./forcedSaveFailure";
 import { figerZone } from "./zones";
 import { runEffectList } from "./effectList";
-import { suiteDeLOpportunite } from "./vengeurImplacable";
+import { demiDeplacementRestant, pasSurLeDemiDeplacement, poserDemiDeplacement, suiteDeLOpportunite } from "./vengeurImplacable";
 import type { ResolvedFeature } from "./sheet";
 import { applyRollOperations, attaquesEnRetour, EMPTY_TURN_USAGE, eligibleReactions, outcomeOf, type PendingRoll } from "./rollWindow";
 import type { Activation } from "../schemas/rule-blocks/playable";
@@ -244,5 +244,17 @@ describe("V4-197 — Châtiment d'exaltation, le partage choisi (esquisse A)", (
     expect(partagerLesPv(14, ["a", "b", "c"], { a: 2, b: 8, c: 4 })).toEqual([2, 8, 4]);
     expect(partagerLesPv(14, ["a", "b", "c"], { a: 10, b: 10 })).toEqual([10, 4, 0]);
     expect(partagerLesPv(14, ["a", "b", "c"])).toEqual([5, 5, 4]);
+  });
+});
+
+describe("V4-197 — Vengeur implacable : le demi-déplacement se compte", () => {
+  it("pose les mètres au tour en cours, les retire pas à pas, et signale le dépassement", () => {
+    const once = poserDemiDeplacement({}, "r2t1", 4.5);
+    expect(demiDeplacementRestant(once, "r2t1")).toBe(4.5);
+    expect(demiDeplacementRestant(once, "r2t2")).toBeNull();
+    const pas = pasSurLeDemiDeplacement(once, "r2t1", 3);
+    expect(pas).toEqual({ reste: 1.5, over: false, moved: 3 });
+    expect(pasSurLeDemiDeplacement(poserDemiDeplacement(once, "r2t1", pas!.reste), "r2t1", 3)?.over).toBe(true);
+    expect(pasSurLeDemiDeplacement({}, "r2t1", 3)).toBeNull();
   });
 });

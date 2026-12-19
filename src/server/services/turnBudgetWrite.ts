@@ -16,6 +16,7 @@ import { briseurDeHordesPermis, depenserBriseurDeHordes } from "@/src/core/rules
 import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
+import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
@@ -338,12 +339,20 @@ export async function spendMovementFor(
 ): Promise<({ over: boolean; moved: number; budget: TurnBudget; speedMetres: number } & Interdit) | null> {
   let moved = 0;
   let vitesse = params.speedMetres;
+  let demi: { stamp: string; reste: number } | null = null;
   const a = params.aura;
   const r = await updateTurnBudgetFor(
     supabase,
     params,
     (budget, ctx) => {
-      if (!ctx.ownTurn) return null;
+      if (!ctx.ownTurn) {
+        // V4-197 (Vengeur implacable) : hors de son tour, seul le demi-déplacement d'après le coup se compte.
+        const pas = pasSurLeDemiDeplacement(ctx.once, ctx.stamp, params.metres);
+        if (!pas) return null;
+        moved = pas.moved;
+        demi = { stamp: ctx.stamp, reste: pas.reste };
+        return { budget, over: pas.over };
+      }
       if (a) vitesse = a.vitessePour(Math.max(a.depart, vitesseDAuraGardee(ctx.once, ctx.ownStamp)));
       // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
       const interdit = interditParEtats(ctx.profil, "movement", budget);
@@ -357,7 +366,10 @@ export async function spendMovementFor(
       return spent;
     },
     undefined,
-    a && Math.max(a.depart, a.arrivee) > 0 ? (once, stamp) => garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : undefined,
+    (once, stamp) => {
+      if (demi) return poserDemiDeplacement(once, demi.stamp, demi.reste);
+      return a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : once;
+    },
   );
   return r ? { ...r, moved, speedMetres: vitesse } : null;
 }
@@ -408,7 +420,15 @@ export async function updateTurnBudgetFor(
   },
   transform: (
     budget: TurnBudget,
-    ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats>; /** V4-107 */ row: CombatParticipantRow; once: TurnUsage["once"]; ownStamp: string },
+    ctx: {
+      ownTurn: boolean;
+      profil: ReturnType<typeof profilDEtats>;
+      /** V4-107 */ row: CombatParticipantRow;
+      once: TurnUsage["once"];
+      ownStamp: string;
+      /** V4-197 : la date du tour EN COURS (celui d'un autre, hors de son tour). */
+      stamp: string;
+    },
   ) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
   /** V4-67 : réécrire les usages « une fois » avec ce geste (Se tenir prêt y pose sa préparation). */
@@ -431,9 +451,9 @@ export async function updateTurnBudgetFor(
   // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture (la table comme le solo).
   const budget = mouvementEnSelle(budgetForTurn(usage.budget, ownStamp), etatsDe(row), usage.budget?.at !== ownStamp);
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp });
-  if (!spent) return null;
   const stamp = turnStamp(combat.round, combat.turn_index);
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp, stamp });
+  if (!spent) return null;
   const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
   const next = { ...usage, budget: spent.budget, once: onceTransform && !spent.interdit ? onceTransform(avecLimite, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)) : avecLimite };
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
