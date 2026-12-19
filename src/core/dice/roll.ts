@@ -55,3 +55,17 @@ export function averageDiceValue(count: number, faces: number, keep?: DiceKeep):
   if (!keep) return count * dieAverage;
   return keep.count * dieAverage;
 }
+
+/**
+ * V4-195 — un dé de bonus de la fiche, lancé avec son signe : un dé `soustrait`
+ * (Imprécation, Rayon affaiblissant) retire son résultat du jet au lieu de l'ajouter.
+ */
+export function lancerUnDeDeBonus(d: { count: number; faces: number; soustrait?: true }, rng: Rng): DiceRollResult {
+  const r = rollDice(d.count, d.faces, rng);
+  return d.soustrait ? { ...r, total: -r.total } : r;
+}
+
+/** V4-195 — le dé de bonus dit avec son signe, pour une trace ou une phrase (« +1d4 », « −1d4 »). */
+export function deDeBonusSigne(d: { count: number; faces: number; soustrait?: true }): string {
+  return `${d.soustrait ? "−" : "+"}${d.count}d${d.faces}`;
+}

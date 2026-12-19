@@ -66,7 +66,7 @@ describe("les soins du Domaine de la Vie", () => {
   });
 
   it("les cibles « heal.* » sont au catalogue fermé des modificateurs", () => {
-    expect(MODIFIER_TARGET_OPTIONS.filter((o) => o.category === "heal").map((o) => o.target)).toEqual(["heal.slot_bonus", "heal.self_on_others", "heal.max_dice"]);
+    expect(MODIFIER_TARGET_OPTIONS.filter((o) => o.category === "heal").map((o) => o.target)).toEqual(["heal.slot_bonus", "heal.self_on_others", "heal.max_dice", "heal.received_max"]);
   });
 });
 

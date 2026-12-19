@@ -310,7 +310,10 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "floor_natural"; valeur: string }
   | { op: "ac_bonus"; valeur: string }
   | { op: "damage_multiplier"; facteur: string }
-  | { op: "add_damage"; formule: string; typeDegats: string }
+  /** V4-197 : `conserve` garde ce que l'éditeur ne montre pas encore (contre un type de créature, au premier round). */
+  | { op: "add_damage"; formule: string; typeDegats: string; conserve?: Pick<Extract<RollOperation, { op: "add_damage" }>, "extra_vs" | "first_round"> }
+  /** V4-197 (Coup meurtrier) : la cible sauvegarde contre `dd`, sinon les dégâts sont multipliés ; lue et réécrite telle quelle, pas encore proposée. */
+  | { op: "target_save"; brute: Extract<RollOperation, { op: "target_save" }> }
   /** V3.1-207 : l'assaillant sauvegarde contre `dd` (formule), sinon l'attaque rate. */
   | { op: "attacker_save"; carac: "str" | "dex" | "con" | "int" | "wis" | "cha"; dd: string }
   /** V3.1-182 (ADR 0078) : l'attaque vise désormais celui qui réagit. */
@@ -680,6 +683,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, formule: "1d6", typeDegats: "" };
     case "attacker_save":
       return { ...base, op, carac: "cha", dd: "{spell_save_dc}" };
+    case "target_save":
+      return { ...base, op, brute: { op, ability: "con", dc: { op: "num", value: 10 }, factor: 2 } };
     case "redirect":
     case "reroll_weapon_dice":
     case "force_hit":
@@ -962,7 +967,15 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
     case "damage_multiplier":
       return { ...base, op: "damage_multiplier", facteur: String(o.factor) };
     case "add_damage":
-      return { ...base, op: "add_damage", formule: formatFormulaNode(o.formula), typeDegats: o.damage_type ?? "" };
+      return {
+        ...base,
+        op: "add_damage",
+        formule: formatFormulaNode(o.formula),
+        typeDegats: o.damage_type ?? "",
+        ...(o.extra_vs || o.first_round ? { conserve: { ...(o.extra_vs ? { extra_vs: o.extra_vs } : {}), ...(o.first_round ? { first_round: o.first_round } : {}) } } : {}),
+      };
+    case "target_save":
+      return { ...base, op: "target_save", brute: o };
     case "attacker_save":
       return { ...base, op: "attacker_save", carac: o.ability, dd: formatFormulaNode(o.dc) };
     case "redirect":
@@ -1027,6 +1040,7 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
       return { ...base, who: e.who, type: "grant_budget", kind: e.kind, montant: formatFormulaNode(e.amount) };
     case "hp_threshold":
     case "kill":
+    case "stabilize":
       // V4-151 : le seuil de points de vie et la mort ne se saisissent pas encore dans le formulaire (V4-63) ; conservés tels quels.
       return { ...base, who: e.who, type: "opaque", effet: e };
     case "move":
@@ -1424,7 +1438,9 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
     case "damage_multiplier":
       return { op: "damage_multiplier", factor: nombrePositif(o.facteur, `${contexte}, facteur`, ctx) };
     case "add_damage":
-      return { op: "add_damage", formula: formule(o.formule, `${contexte}, dégâts`, ctx), ...(o.typeDegats.trim() !== "" ? { damage_type: o.typeDegats.trim() } : {}) };
+      return { op: "add_damage", formula: formule(o.formule, `${contexte}, dégâts`, ctx), ...(o.typeDegats.trim() !== "" ? { damage_type: o.typeDegats.trim() } : {}), ...(o.conserve ?? {}) };
+    case "target_save":
+      return o.brute;
     case "attacker_save":
       return { op: "attacker_save", ability: o.carac, dc: formule(o.dd, `${contexte}, DD`, ctx) };
     case "redirect":

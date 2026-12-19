@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zEffectsBlockData } from "../schemas/rule-blocks/blocks";
-import { chargeDuSort, sauvegardesALaTouche } from "./chargeDuSort";
+import { chargeDuSort, eclatsDuSort, sansEclats, sauvegardesALaTouche } from "./chargeDuSort";
 
 /** V4-120 — la charge d'un sort au lancer : variante, énergie transmutée, montée en puissance. Exemples du SRD 5.2.1. */
 
@@ -30,6 +30,20 @@ describe("chargeDuSort", () => {
     const neuf = { op: "dice", count: 9, faces: 6 };
     expect(save.on_fail?.[0]).toMatchObject({ amount: neuf });
     expect(save.on_pass?.[0]).toMatchObject({ amount: { op: "floor", args: [{ op: "div", args: [neuf, { op: "num", value: 2 }] }] } });
+  });
+
+  it("Éruption ensorcelée : les dés montés au niveau du personnage gardent leur explosion", () => {
+    const explose = { on: 8, max: { op: "ref", name: "spell_ability_mod" } };
+    const eruption = zEffectsBlockData.parse({
+      targets: { kind: "creature" },
+      effects: [{ action: "attack", who: "target", reach: "ranged", source: "spell", bonus: { op: "ref", name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 8, explode: explose }, damage_type: "fire" }] }],
+      durable_effects: [],
+      variants: null,
+    });
+    const c = chargeDuSort({ effects: eruption, scaling: { axis: "character_level", base: 1, rule: null, table: { "1": "1d8", "5": "2d8" } }, level: 5 });
+    const attaque = c.effects[0]!;
+    if (attaque.action !== "attack") throw new Error("attaque attendue");
+    expect(attaque.on_hit?.[0]).toMatchObject({ amount: { op: "dice", count: 2, faces: 8, explode: explose } });
   });
 
   it("Sort transmuté : le type de dégâts du sort change partout", () => {
@@ -75,5 +89,31 @@ describe("sauvegardesALaTouche (V4-144)", () => {
     };
     expect(sauvegardesALaTouche(effets)).toEqual(["con"]);
     expect(sauvegardesALaTouche({ ...effets, effects: [] })).toEqual([]);
+  });
+});
+
+describe("eclatsDuSort (V4-195, Couteau de glace)", () => {
+  const couteau = zEffectsBlockData.parse({
+    targets: { kind: "creature" },
+    effects: [
+      { action: "attack", who: "target", reach: "ranged", source: "spell", bonus: { op: "ref", name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 10 }, damage_type: "piercing" }] },
+      { action: "saving_throw", who: "target", ability: "dex", dc: { op: "ref", name: "spell_save_dc" }, splash_m: 1.5, on_fail: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 2, faces: 6 }, damage_type: "cold" }] },
+    ],
+    durable_effects: [],
+    variants: null,
+  });
+
+  it("sort la sauvegarde qui s'étend, sans son rayon, et la retire de l'attaque", () => {
+    const e = eclatsDuSort(couteau);
+    expect(e?.rayonM).toBe(1.5);
+    expect(e?.effet).not.toHaveProperty("splash_m");
+    expect(e?.effet.ability).toBe("dex");
+    expect(sansEclats(couteau).effects.map((x) => x.action)).toEqual(["attack"]);
+  });
+
+  it("sans éclats : null, charge intacte", () => {
+    const sans = sansEclats(couteau);
+    expect(eclatsDuSort(sans)).toBeNull();
+    expect(sansEclats(sans)).toEqual(sans);
   });
 });

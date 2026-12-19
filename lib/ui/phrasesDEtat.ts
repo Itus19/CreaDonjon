@@ -18,6 +18,7 @@ const RESTRICTIONS: Readonly<Record<ActionRestriction, string>> = {
   no_concentration: "pas de concentration",
   one_thing_per_turn: "une action ou une action Bonus par tour, pas les deux",
   no_attack: "pas d'attaque",
+  no_stand_up: "ne peut se relever par ses propres moyens",
 };
 
 const ROLL = { advantage: "avantage", disadvantage: "désavantage" } as const;
@@ -93,6 +94,7 @@ export function phrasesDEtat(effect: DurableEffect): string[] {
     if (lien.no_harm) phrases.push("Ne peut pas attaquer la source ni la viser d'un effet nuisible.");
     if (lien.disadvantage_in_sight?.length) phrases.push(`Désavantage ${lien.disadvantage_in_sight.map((x) => (x === "attack" ? "aux attaques" : "aux tests")).join(" et ")} tant que la source est en vue.`);
     if (lien.others_attack_disadvantage) phrases.push("Désavantage aux attaques contre toute autre cible que la source.");
+    if (lien.source_attack_disadvantage) phrases.push("Désavantage aux attaques contre la source.");
     if (lien.source_social_advantage) phrases.push("La source a l'avantage à ses tests sociaux contre lui.");
   }
   return phrases;

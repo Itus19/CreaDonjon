@@ -1,11 +1,14 @@
 import "server-only";
 import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
+import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
+import { armeDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
 import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, soinDuGuerisseurBeni, usureDeLIntervention, type RefusIntervention } from "@/src/core/rules/clerc";
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
@@ -51,6 +54,7 @@ import {
   separerDesTypes,
   combineAdvantage,
   lightExtraDamageMod,
+  modsDeLaFiche,
   weaponAttackAbility,
   type AdvantageState,
   type AttackRollResult,
@@ -124,7 +128,7 @@ import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
-import { chargeDuSort } from "@/src/core/rules/chargeDuSort";
+import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
@@ -133,7 +137,7 @@ import type { Concentration } from "@/src/core/schemas/runtimeState";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
-import { activeEffectsForSheet, effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { activeEffectsForSheet, effectFromRow, sortsVoles, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
@@ -438,6 +442,12 @@ export async function resolveCharacterActionContext(
       return e ? [e] : [];
     }),
   );
+  // V4-197 (Voleur de sorts) : un sort volé est préparé tant que son effet dure (8 heures), comme un sort accordé.
+  for (const cle of sortsVoles(activeEffects, "voleur")) {
+    const key = `vol:${cle}`;
+    choiceFeatures[key] = { key, label: "Sort volé", source: "choice", modifiers: [], spells: [{ key: cle, atLevel: 0, alwaysPrepared: true }] };
+    build.featureKeys.push(key);
+  }
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
   const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
   const epuisement = etatDeJeu ? (zRuntimeState.safeParse(etatDeJeu.state).data?.exhaustion ?? 0) : 0;
@@ -619,13 +629,19 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   }
   const de = deDArtsMartiaux(ctx);
   if (id === UNARMED_ACTION_ID) return { label: "Frappe à mains nues", weapon: de !== null ? frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) : frappeSansArtsMartiaux() };
+  // V4-197 : une arme que donne une règle (Lames psychiques), sans objet du sac.
+  if (estArmeDAptitude(id)) {
+    const donnee = armeDAptitude(ctx.sheet.features, id);
+    return donnee ? { label: donnee.label, weapon: donnee.weapon } : { error: "not_a_weapon" };
+  }
   const item = ctx.inventoryData?.items.find((i) => i.id === id);
   if (!item) return { error: "item_not_found" };
   const ref = itemRef(item);
   const weapon = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
   if (!weapon) return { error: "not_a_weapon" };
   // V4-137 : l'arme de pacte porte `pact` (le Charisme, Frappe occulte) et le type de dégâts choisi.
-  const liee = avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id));
+  // V4-195 (Crosse des druides) : un gourdin ou un bâton prend le dé du sort et la caractéristique d'incantation.
+  const liee = sousLaCrosse(avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id)), ref!.kind === "rule" ? ref!.key : "", ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability);
   return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(liee, de) : liee };
 }
 
@@ -663,6 +679,8 @@ export async function rollWeaponAttack(
     faits?: FaitsDuJet;
     /** V4-159 : le d20 de la table (`rngDeLaTable`) ; absent, le hasard du serveur. */
     rng?: Rng;
+    /** V4-195 (Coup au but) : la caractéristique imposée par le sort (celle d'incantation), au lieu de la Force ou de la Dextérité. */
+    caracImposee?: Ability;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -672,7 +690,7 @@ export async function rollWeaponAttack(
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
 
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
+  const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
   const abilityMod = ctx.sheet.abilities[ability].mod;
   // V3.1-156 (ADR 0074) : bonus, dés de bonus, avantage et plage de critique donnés par les règles du personnage.
   // V4-130 : avec la caractéristique de l'attaque (Témérité : l'avantage aux attaques de Force).
@@ -729,6 +747,8 @@ export async function rollWeaponDamage(
     faits?: FaitsDuJet;
     /** V4-159 : les dés de l'arme saisis à la table (`rngDeLaTable`) ; les dés à part (Marque du chasseur) restent au serveur. */
     rng?: Rng;
+    /** V4-195 (Coup au but) : la caractéristique imposée par le sort (celle d'incantation), au lieu de la Force ou de la Dextérité. */
+    caracImposee?: Ability;
   }
 ): Promise<WeaponRollOutcome | { error: ActionErrorReason }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -739,9 +759,10 @@ export async function rollWeaponDamage(
   const weapon = tenue.weapon;
 
   const formula = (params.versatile && weapon.versatileDamageDice) || weapon.damageDice;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
+  const ability = params.caracImposee ?? weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
   const modCarac = ctx.sheet.abilities[ability].mod;
-  const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac;
+  // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
+  const abilityMod = params.lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(params.itemId)) : modCarac;
   // V3.1-156 (ADR 0074) : la Rage (`damage.weapon.str`), un bonus de dégâts d'arme, des dés de bonus.
   // ADR 0119 : une arme Polyvalente lancée à deux mains est « tenue à deux mains » (Armes à deux mains).
   const properties = weaponRollProperties(weapon, { twoHanded: params.versatile && weapon.versatileDamageDice !== null });
@@ -921,6 +942,10 @@ export async function castSpell(
     freeCastMode?: "auto" | "never" | "only";
     /** V4-129 : Surcharge demandée ; refusée en silence si le sort n'y a pas droit (`overchannel` absent du résultat). */
     overchannel?: boolean;
+    /** V4-195 (Lueur d'espoir) : la cible du soin reçoit le maximum ; ses dés de soin valent leur maximum. */
+    cibleSoigneeAuMax?: boolean;
+    /** V4-195 (Couteau de glace) : la sauvegarde qui s'étend autour de la cible se joue à part (`eclatsDuSort`), pas ici. */
+    sansEclats?: boolean;
     /** V4-134 : les options de Métamagie demandées, et l'énergie visée par Sort transmuté ; refusées avant tout dé. */
     metamagie?: { ids: readonly MetamagieId[]; transmuteEn?: string; souple?: boolean };
     /** V4-134 (Compagnon draconique) : Convocation de dragon sans Concentration (1 minute) ; ignoré sans l'aptitude. */
@@ -1046,7 +1071,10 @@ export async function castSpell(
   let jeu: CastSpellOutcome["jeu"];
   if (resolved) {
     const libre = params.sansConcentration === true && sansConcentrationPermise({ spellKey: params.spellKey, aptitudes: ctx.sheet.features.map((f) => f.key) });
-    if (casting?.success && casting.data.concentration && !libre) {
+    // V4-195 (Malédiction) : lancé à un emplacement assez haut, chaque effet de concentration du sort s'en passe.
+    const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
+    const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));
+    if (casting?.success && casting.data.concentration && !libre && !sansConcentrationAuNiveau) {
       concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
     }
     const scalingData = resolved.blocksByType.get("scaling");
@@ -1056,7 +1084,7 @@ export async function castSpell(
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
     const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
-    const charge = effectsData ? chargeDuSort({ effects: effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
+    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
     if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
@@ -1083,7 +1111,7 @@ export async function castSpell(
         // V4-171 (Domaine de la Vie) : un soin lancé par un emplacement rend 2 + son niveau de plus ; Guérison suprême met ses dés au maximum.
         const soin = info.action === "heal";
         const disciple = soin ? bonusDeDisciple(ctx.sheet.healing, { niveauEmplacement: params.slotLevel, emplacementDepense: !isCantrip }) : 0;
-        const soinAuMax = soin && ctx.sheet.healing.maxDice;
+        const soinAuMax = soin && (ctx.sheet.healing.maxDice || params.cibleSoigneeAuMax === true);
         if (soin) soigne = true;
         if (info.index > 0) {
           const autre = resolveDamageRoll({ formula: texte, critical: info.critical, bonus: disciple, refs: { [SPELL_MOD_REF]: spellMod }, ...(soinAuMax ? { maximize: true } : {}) }, serverRng);
@@ -1123,6 +1151,8 @@ export async function castSpell(
       const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (dd !== undefined) numbers.spell_save_dc = dd;
       if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
+      // V4-195 (Repli expéditif) : la Vitesse en mètres du plan, même nom qu'à la table (`actorNumbersFor`), pour la Pointe au lancer.
+      numbers.speed = feetToPlanMetres(ctx.sheet.speed.value);
       const joue = runEffectList({
         effects: charge.effects,
         durableEffects: charge.durable_effects,

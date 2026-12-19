@@ -26,6 +26,8 @@ export const zChoixReaction = z.object({
       max: z.number().int(),
       des: z.number().int(),
       options: z.array(z.object({ id: z.enum(CUNNING_STRIKES), nom: z.string(), cout: z.number().int(), refus: z.string().nullable() })),
+      /** V4-197 (Omniprésence, esquisse A) : les créatures qu'un Croc-en-jambe peut aussi viser. */
+      secondeCible: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
     })
     .optional(),
   participant_id: z.string().nullable().optional(),

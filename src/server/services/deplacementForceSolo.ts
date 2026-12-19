@@ -73,7 +73,7 @@ export const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
  */
 export async function pousserUnPresent(
   supabase: TypedClient,
-  p: { scene: SceneState | null; sourceEntityId: string; /** La cible comme le tour la nomme : `entity:<id>` ou `participant:<id>`. */ cibleId: string; cibleNom: string; sourceNom: string; metres: number; sens: SensDuDeplacement; maxSize?: Taille }
+  p: { scene: SceneState | null; sourceEntityId: string; /** La cible comme le tour la nomme : `entity:<id>` ou `participant:<id>`. */ cibleId: string; cibleNom: string; sourceNom: string; metres: number; sens: SensDuDeplacement; maxSize?: Taille; /** V4-195 (Murmures dissonants) : la cible fuit d'elle-même ; ce qui suit « s'éloigne de N m » au récit. */ fuite?: string }
 ): Promise<{ fait: string | null; zone?: { entityId: string; zone: ZoneDeCombat } }> {
   const lignes = p.scene?.activeCombatId ? await listCombatParticipants(supabase, p.scene.activeCombatId) : [];
   const cible = p.cibleId.startsWith("participant:") ? lignes.find((l) => `participant:${l.id}` === p.cibleId) : lignes.find((l) => `entity:${l.entity_id}` === p.cibleId);
@@ -83,7 +83,7 @@ export async function pousserUnPresent(
     const fiche = bloc ? zStatblockBlockData.safeParse(bloc.data) : null;
     if (tropGrandPourEtreDeplace(tailleDe(fiche?.success ? fiche.data.size : null), p.maxSize)) return { fait: `${p.cibleNom} : trop grande taille pour bouger.` };
   }
-  const recit = (m: number) => (p.sens === "eloigner" ? `${p.cibleNom} recule de ${metresFr(m)} sous le choc, sans attaque d'opportunité.` : `${p.sourceNom} attire ${p.cibleNom} de ${metresFr(m)}, sans attaque d'opportunité.`);
+  const recit = (m: number) => (p.fuite ? `${p.cibleNom} s'éloigne de ${metresFr(m)} ${p.fuite}.` : p.sens === "eloigner" ? `${p.cibleNom} recule de ${metresFr(m)} sous le choc, sans attaque d'opportunité.` : `${p.sourceNom} attire ${p.cibleNom} de ${metresFr(m)}, sans attaque d'opportunité.`);
   const source = lignes.find((l) => l.entity_id === p.sourceEntityId);
   // Déjà à 0 PV : rien à repousser, rien à dire.
   if (cible && (cible.hp_current ?? 1) <= 0) return { fait: null };

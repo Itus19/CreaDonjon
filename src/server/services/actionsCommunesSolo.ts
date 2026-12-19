@@ -6,12 +6,12 @@ import { DODGE_MARKER, enActionBonus, jouerActionCommune, lireActionCommune, nom
 import { CONTACT_METRES, distance } from "@/src/core/rules/geometry";
 import type { SceneState } from "@/src/core/rules/scene";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
-import type { TurnBudget } from "@/src/core/rules/turnBudget";
+import { ONCE_ACTION_LIMITEE, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { ACTIONS_COMMUNES_FR } from "@/src/i18n/fr";
 import { updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { patchCombatParticipant } from "@/src/server/services/combats";
-import { etatsDeLaLigne, lireTourDuPj, nomDeLInterdit, type Interdit } from "@/src/server/services/turnBudgetWrite";
+import { daterDuTour, etatsDeLaLigne, lireTourDuPj, nomDeLInterdit, type Interdit } from "@/src/server/services/turnBudgetWrite";
 import { interditParEtats } from "@/src/core/rules/etats";
 
 type TypedClient = SupabaseClient<Database>;
@@ -66,7 +66,7 @@ export interface ActionCommuneJouee {
  */
 export async function jouerActionCommuneSolo(
   supabase: TypedClient,
-  params: { campaignId: string; entityId: string; callerId: string; text: string; scene: SceneState | null; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number }
+  params: { campaignId: string; entityId: string; callerId: string; text: string; scene: SceneState | null; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; /** V4-195 (Hâte) : le personnage a l'action en plus limitée. */ actionLimitee?: boolean }
 ): Promise<ActionCommuneJouee | null> {
   const lue = lireActionCommune(params.text, ACTIONS_COMMUNES_FR);
   if (!lue) return null;
@@ -91,10 +91,11 @@ export async function jouerActionCommuneSolo(
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   const interdit = interditParEtats(etatsDeLaLigne(pj, undefined, definitions), enBonusVise ? "bonus" : "action", lu.budget);
   if (interdit) return { geste: { budget: lu.budget, over: true, neuf, lu, interdit: nomDeLInterdit(interdit, definitions) }, fait: `${qui} ne peut pas prendre l'action ${NOM_FR[lue.action]}.`, aide: null };
-  const r = jouerActionCommune(lu.budget, lue.action, params);
+  const r = jouerActionCommune(lu.budget, lue.action, { ...params, actionLimitee: params.actionLimitee === true && lu.usage.once[ONCE_ACTION_LIMITEE] !== lu.stamp });
   const etats = Array.isArray(pj.conditions) ? pj.conditions.filter((c): c is string => typeof c === "string") : [];
   const esquive = lue.action === "dodge" && !etats.includes(DODGE_MARKER);
-  await updateCombatParticipant(supabase, pj.id, { turnUsage: { ...lu.usage, budget: r.budget } as unknown as Json });
+  const usage = r.actionLimitee ? { ...lu.usage, once: daterDuTour(lu.usage.once, [ONCE_ACTION_LIMITEE], lu.stamp) } : lu.usage;
+  await updateCombatParticipant(supabase, pj.id, { turnUsage: { ...usage, budget: r.budget } as unknown as Json });
   // L'esquive passe par la ligne ET l'état de jeu (`patchCombatParticipant`) : l'état de jeu d'un personnage se recopie
   // sur sa ligne à chaque écriture (déclencheur `sync_combat_participants_from_runtime_state`), la marque doit y être.
   if (esquive) await patchCombatParticipant(supabase, { participantId: pj.id, patch: { conditions: [...etats, DODGE_MARKER] }, actorUserId: params.callerId, note: "Esquiver" });
@@ -106,8 +107,9 @@ export async function jouerActionCommuneSolo(
     help: `${lu.lignes.find((l) => l.entity_id === aide)?.label ?? "son allié"} aura l'avantage à sa prochaine attaque`,
   };
   const enBonus = r.enBonus ? " en action bonus" : "";
-  const hors = r.over ? " (son action est déjà dépensée ce tour-ci)" : "";
+  const hors = r.over ? " (son action est déjà dépensée ce tour-ci)" : r.actionLimitee ? " (l'action en plus de Hâte)" : "";
   const fait = `${qui} prend l'action ${NOM_FR[lue.action]}${enBonus}${hors} : ${effet[lue.action]}.`;
-  const ligne = esquive ? { ...pj, conditions: [...etats, DODGE_MARKER] as unknown as Json } : pj;
+  const ecrite = { ...pj, turn_usage: { ...usage, budget: r.budget } as unknown as Json };
+  const ligne = esquive ? { ...ecrite, conditions: [...etats, DODGE_MARKER] as unknown as Json } : ecrite;
   return { geste: { budget: r.budget, over: r.over, neuf, lu: { ...lu, ligne, lignes: lu.lignes.map((l) => (l.id === pj.id ? ligne : l)), budget: r.budget } }, fait, aide };
 }

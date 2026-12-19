@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-18.
+Généré le 2026-12-19.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 153 | 12 | 174 | 339 | 45 % |
+| Sorts | 198 | 41 | 100 | 339 | 58 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 690 | 256 | 544 | 1490 | 46 % |
+| **Ensemble** | 735 | 285 | 470 | 1490 | 49 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 26 |
+| `other` (Autre) | 63 |
 
 ## Règles concernées, par brique
 
@@ -416,25 +416,60 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 26
+### `other` (Autre) — 63
 
+- Modification d’apparence (`alter-self`) : ils infligent 1d6 dégâts quand ils touchent, du type indiqué entre parenthèses, et vous ajoutez votre modificateur de caractéristique d’incantation
+- Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
+- Lueur d’espoir (`beacon-of-hope`) : récupère le maximum possible de points de vie chaque fois qu’on la soigne
+- Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
+- Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
+- Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
+- Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
+- Flou (`blur`) : Un assaillant qui vous perçoit par la Vision aveugle ou la Vision lucide est immunisé contre cet effet.
+- Apaisement des émotions (`calm-emotions`) : Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.
+- Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Invocation d’animaux (`conjure-animals`) : Vous avez l’Avantage aux jets de sauvegarde de Force tant que vous êtes dans un rayon de 1,50 m de la meute
+- Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur
 - Lumière du jour (`daylight`) : vous pouvez lancer le sort sur un objet porté par personne
 - Lumière du jour (`daylight`) : Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur
+- Détection des pensées (`detect-thoughts`) : la cible effectue un jet de sauvegarde de Sagesse
+- Murmures dissonants (`dissonant-whispers`) : doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous
+- Souffle du dragon (`dragon-s-breath`) : Vous touchez physiquement une créature consentante
+- Agrandissement/rapetissement (`enlarge-reduce`) : Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.
+- Discours captivant (`enthrall`) : Toute créature que vous ou vos compagnons êtes en train d’affronter réussit automatiquement ce JS.
+- Terreur (`fear`) : sous peine de lâcher ce qu’elle tient
+- Terreur (`fear`) : Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
+- Hâte (`haste`) : bénéficie d’une action supplémentaire à chacun de ses tours
+- Fou rire (`hideous-laughter`) : chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS
+- Fou rire (`hideous-laughter`) : ne peut se relever d’elle-même
+- Motif hypnotique (`hypnotic-pattern`) : si quelqu’un d’autre consacre une action à la sortir de son hébétude
+- Motif hypnotique (`hypnotic-pattern`) : Chaque créature prise dans la zone, si elle voit le motif
+- Couteau de glace (`ice-knife`) : toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
-- Cercle magique (`magic-circle`) : La durée augmente de 1 heure par niveau d’emplacement au-delà
+- Lévitation (`levitate`) : monte verticalement d’un maximum de 6 m et y reste, en suspension
+- Lumière (`light`) : Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre
+- Épine mentale (`mind-spike`) : vous connaissez également la position de la cible tant que le sort persiste
+- Image miroir (`mirror-image`) : Chaque fois qu’une créature vous touche avec une attaque
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Passage sans trace (`pass-without-trace`) : ne laisse pas de traces
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
+- Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
+- Résistance (`resistance`) : elle réduit les dégâts subis de 1d4
+- Sanctuaire (`sanctuary`) : toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse
+- Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
+- Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
+- Lenteur (`slow`) : elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque
+- Lenteur (`slow`) : il y a 25 % de chances que le sort échoue
 - Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
+- Coup au but (`true-strike`) : Les jets d’attaque et de dégâts correspondants se basent sur
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
 - Mur de force (`wall-of-force`) : composée de dix pans de 3 m sur 3
@@ -442,6 +477,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mur de pierre (`wall-of-stone`) : Le mur peut prendre toute forme de votre choix
 - Mur de pierre (`wall-of-stone`) : Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent
 - Mur de pierre (`wall-of-stone`) : ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ
+- Lien de protection (`warding-bond`) : Tant que la cible se trouve dans un rayon de 18 m de vous
+- Lien de protection (`warding-bond`) : chaque fois qu’elle subit des dégâts, vous en subissez autant
 - Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
 - Toile d’araignée (`web`) : La toile est inflammable
 
@@ -450,92 +487,47 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 85
+### Sorts non jouables, niveaux 0 à 3 — 40
 
-- niveau 2 : Métamorphose (`alter-self`), non évaluée
-- niveau 3 : Animation des morts (`animate-dead`), non évaluée
-- niveau 2 : Aura magique de l’arcaniste (`arcanists-magic-aura`), non évaluée
-- niveau 2 : Augure (`augury`), non évaluée
-- niveau 1 : Imprécation (`bane`), non évaluée
-- niveau 3 : Lueur d’espoir (`beacon-of-hope`), non évaluée
-- niveau 3 : Malédiction (`bestow-curse`), non évaluée
-- niveau 2 : Cécité/surdité (`blindness-deafness`), non évaluée
-- niveau 3 : Clignotement (`blink`), non évaluée
-- niveau 2 : Flou (`blur`), non évaluée
-- niveau 2 : Apaisement des émotions (`calm-emotions`), non évaluée
-- niveau 3 : Clairvoyance (`clairvoyance`), non évaluée
-- niveau 1 : Couleurs dansantes (`color-spray`), non évaluée
-- niveau 1 : Compréhension des langues (`comprehend-languages`), non évaluée
+- niveau 2 : Modification d’apparence (`alter-self`), partielle
+- niveau 3 : Animation des morts (`animate-dead`), partielle
+- niveau 3 : Lueur d’espoir (`beacon-of-hope`), partielle
+- niveau 3 : Malédiction (`bestow-curse`), partielle
+- niveau 3 : Clignotement (`blink`), partielle
+- niveau 2 : Flou (`blur`), partielle
+- niveau 2 : Apaisement des émotions (`calm-emotions`), partielle
 - niveau 3 : Invocation d’animaux (`conjure-animals`), partielle
-- niveau 2 : Flamme éternelle (`continual-flame`), non évaluée
-- niveau 1 : Création ou destruction d’eau (`create-or-destroy-water`), non évaluée
-- niveau 0 : Lumières dansantes (`dancing-lights`), non évaluée
+- niveau 2 : Flamme éternelle (`continual-flame`), partielle
 - niveau 2 : Ténèbres (`darkness`), partielle
 - niveau 3 : Lumière du jour (`daylight`), partielle
-- niveau 2 : Détection des pensées (`detect-thoughts`), non évaluée
-- niveau 1 : Déguisement (`disguise-self`), non évaluée
-- niveau 1 : Murmures dissonants (`dissonant-whispers`), non évaluée
-- niveau 2 : Souffle du dragon (`dragon-s-breath`), non évaluée
-- niveau 0 : Druidisme (`druidcraft`), non évaluée
-- niveau 2 : Amélioration de caractéristique (`enhance-ability`), non évaluée
-- niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), non évaluée
-- niveau 1 : Enchevêtrement (`entangle`), non évaluée
-- niveau 2 : Discours captivant (`enthrall`), non évaluée
-- niveau 1 : Repli expéditif (`expeditious-retreat`), non évaluée
-- niveau 1 : Lueurs féeriques (`faerie-fire`), non évaluée
-- niveau 3 : Terreur (`fear`), non évaluée
-- niveau 1 : Disque flottant (`floating-disk`), non évaluée
-- niveau 3 : Vol (`fly`), non évaluée
+- niveau 2 : Détection des pensées (`detect-thoughts`), partielle
+- niveau 1 : Murmures dissonants (`dissonant-whispers`), partielle
+- niveau 2 : Souffle du dragon (`dragon-s-breath`), partielle
+- niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), partielle
+- niveau 2 : Discours captivant (`enthrall`), partielle
+- niveau 3 : Terreur (`fear`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
-- niveau 2 : Doux repos (`gentle-repose`), non évaluée
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), non évaluée
-- niveau 1 : Graisse (`grease`), non évaluée
-- niveau 0 : Assistance (`guidance`), non évaluée
-- niveau 3 : Hâte (`haste`), non évaluée
-- niveau 1 : Maléfice (`hex`), non évaluée
-- niveau 1 : Fou rire (`hideous-laughter`), non évaluée
-- niveau 3 : Motif hypnotique (`hypnotic-pattern`), non évaluée
-- niveau 1 : Couteau de glace (`ice-knife`), non évaluée
+- niveau 3 : Hâte (`haste`), partielle
+- niveau 1 : Fou rire (`hideous-laughter`), partielle
+- niveau 3 : Motif hypnotique (`hypnotic-pattern`), partielle
+- niveau 1 : Couteau de glace (`ice-knife`), partielle
 - niveau 1 : Identification (`identify`), non évaluée
-- niveau 1 : Texte illusoire (`illusory-script`), non évaluée
-- niveau 2 : Invisibilité (`invisibility`), non évaluée
-- niveau 2 : Lévitation (`levitate`), non évaluée
-- niveau 0 : Lumière (`light`), non évaluée
-- niveau 1 : Armure du mage (`mage-armor`), non évaluée
-- niveau 0 : Main du mage (`mage-hand`), non évaluée
-- niveau 3 : Cercle magique (`magic-circle`), partielle
-- niveau 2 : Bouche magique (`magic-mouth`), non évaluée
-- niveau 3 : Fusion dans la pierre (`meld-into-stone`), non évaluée
-- niveau 0 : Message (`message`), non évaluée
-- niveau 2 : Épine mentale (`mind-spike`), non évaluée
-- niveau 2 : Image miroir (`mirror-image`), non évaluée
+- niveau 2 : Lévitation (`levitate`), partielle
+- niveau 0 : Lumière (`light`), partielle
+- niveau 2 : Épine mentale (`mind-spike`), partielle
+- niveau 2 : Image miroir (`mirror-image`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
-- niveau 2 : Force fantasmagorique (`phantasmal-force`), non évaluée
-- niveau 3 : Monture fantôme (`phantom-steed`), non évaluée
-- niveau 0 : Prestidigitation (`prestidigitation`), non évaluée
-- niveau 2 : Rayon affaiblissant (`ray-of-enfeeblement`), non évaluée
-- niveau 1 : Rayon empoisonné (`ray-of-sickness`), non évaluée
-- niveau 0 : Résistance (`resistance`), non évaluée
-- niveau 2 : Corde enchantée (`rope-trick`), non évaluée
-- niveau 1 : Sanctuaire (`sanctuary`), non évaluée
-- niveau 2 : Détection de l’invisibilité (`see-invisibility`), non évaluée
-- niveau 3 : Communication à distance (`sending`), non évaluée
-- niveau 0 : Crosse des druides (`shillelagh`), non évaluée
-- niveau 3 : Tempête de neige (`sleet-storm`), non évaluée
-- niveau 3 : Lenteur (`slow`), non évaluée
-- niveau 0 : Éruption ensorcelée (`sorcerous-burst`), non évaluée
-- niveau 0 : Stabilisation (`spare-the-dying`), non évaluée
-- niveau 3 : Communication avec les morts (`speak-with-dead`), non évaluée
-- niveau 2 : Pattes d’araignée (`spider-climb`), non évaluée
+- niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
+- niveau 0 : Résistance (`resistance`), partielle
+- niveau 1 : Sanctuaire (`sanctuary`), partielle
+- niveau 0 : Crosse des druides (`shillelagh`), partielle
+- niveau 3 : Tempête de neige (`sleet-storm`), partielle
+- niveau 3 : Lenteur (`slow`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
-- niveau 0 : Poussière d’étoile (`starry-wisp`), non évaluée
-- niveau 0 : Thaumaturgie (`thaumaturgy`), non évaluée
-- niveau 3 : Petite hutte (`tiny-hut`), non évaluée
-- niveau 3 : Don des langues (`tongues`), non évaluée
-- niveau 0 : Coup au but (`true-strike`), non évaluée
-- niveau 1 : Serviteur invisible (`unseen-servant`), non évaluée
-- niveau 2 : Lien de protection (`warding-bond`), non évaluée
+- niveau 0 : Coup au but (`true-strike`), partielle
+- niveau 2 : Lien de protection (`warding-bond`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
 ## Par classe et par niveau
@@ -568,7 +560,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 50 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 70 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -587,10 +579,10 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 50 jouable(s) sur 116
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 3 | 10 | 30 % |
-| 1 | 12 | 20 | 60 % |
-| 2 | 11 | 20 | 55 % |
-| 3 | 6 | 15 | 40 % |
+| 0 | 8 | 10 | 80 % |
+| 1 | 17 | 20 | 85 % |
+| 2 | 16 | 20 | 80 % |
+| 3 | 11 | 15 | 73 % |
 | 4 | 3 | 9 | 33 % |
 | 5 | 6 | 16 | 38 % |
 | 6 | 0 | 7 | 0 % |
@@ -600,7 +592,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 50 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 49 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 64 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -619,10 +611,10 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 49 jouable(s) sur 107
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 2 | 7 | 29 % |
-| 1 | 12 | 15 | 80 % |
-| 2 | 10 | 17 | 59 % |
-| 3 | 7 | 19 | 37 % |
+| 0 | 5 | 7 | 71 % |
+| 1 | 14 | 15 | 93 % |
+| 2 | 14 | 17 | 82 % |
+| 3 | 13 | 19 | 68 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
 | 6 | 4 | 10 | 40 % |
@@ -632,7 +624,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 49 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 60 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 67 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -652,9 +644,9 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 60 jouable(s) sur 111
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 4 | 9 | 44 % |
-| 1 | 13 | 17 | 76 % |
-| 2 | 14 | 17 | 82 % |
+| 0 | 7 | 9 | 78 % |
+| 1 | 16 | 17 | 94 % |
+| 2 | 15 | 17 | 88 % |
 | 3 | 9 | 12 | 75 % |
 | 4 | 7 | 17 | 41 % |
 | 5 | 3 | 14 | 21 % |
@@ -710,7 +702,7 @@ aptitudes : 26 jouable(s) sur 26
 
 ### Paladin
 
-aptitudes : 22 jouable(s) sur 22 ; sorts : 26 jouable(s) sur 34
+aptitudes : 22 jouable(s) sur 22 ; sorts : 27 jouable(s) sur 34
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -734,7 +726,7 @@ aptitudes : 22 jouable(s) sur 22 ; sorts : 26 jouable(s) sur 34
 |---:|---:|---:|---:|
 | 1 | 13 | 13 | 100 % |
 | 2 | 8 | 8 | 100 % |
-| 3 | 4 | 6 | 67 % |
+| 3 | 5 | 6 | 83 % |
 | 4 | 0 | 4 | 0 % |
 | 5 | 1 | 3 | 33 % |
 
@@ -794,7 +786,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 67 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 86 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -814,10 +806,10 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 9 | 16 | 56 % |
-| 1 | 13 | 20 | 65 % |
-| 2 | 8 | 24 | 33 % |
-| 3 | 9 | 20 | 45 % |
+| 0 | 14 | 16 | 88 % |
+| 1 | 19 | 20 | 95 % |
+| 2 | 13 | 24 | 54 % |
+| 3 | 12 | 20 | 60 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
 | 6 | 4 | 9 | 44 % |
@@ -827,7 +819,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 28 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 41 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -845,10 +837,10 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 28 jouable(s) sur 67
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 4 | 7 | 57 % |
-| 1 | 3 | 8 | 38 % |
-| 2 | 4 | 11 | 36 % |
-| 3 | 5 | 11 | 45 % |
+| 0 | 6 | 7 | 86 % |
+| 1 | 8 | 8 | 100 % |
+| 2 | 7 | 11 | 64 % |
+| 3 | 8 | 11 | 73 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
@@ -858,7 +850,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 28 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 86 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 116 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -876,10 +868,10 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 86 jouable(s) sur 214
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 9 | 15 | 60 % |
-| 1 | 17 | 30 | 57 % |
-| 2 | 13 | 34 | 38 % |
-| 3 | 11 | 28 | 39 % |
+| 0 | 13 | 15 | 87 % |
+| 1 | 27 | 30 | 90 % |
+| 2 | 22 | 34 | 65 % |
+| 3 | 18 | 28 | 64 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |
 | 6 | 5 | 19 | 26 % |

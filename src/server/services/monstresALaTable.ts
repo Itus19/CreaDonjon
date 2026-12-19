@@ -18,7 +18,8 @@ import { cleDEtat, combinerTous, profilDEtats, sauvegardeSelonEtats, type Avanta
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { distance } from "@/src/core/rules/geometry";
-import { DAMAGE_TYPE_LABELS_FR } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -34,12 +35,13 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
+import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { ecrireComptes, prendreOffre } from "@/src/server/services/opportunitesTable";
 import { applySignedEngineChange, readCombatParticipantsSigned, readCombatStatblocksForEngine, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
-import { effectToRow } from "@/src/core/rules/durableEffects";
-import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
+import { effectFromRow, effectToRow, sortsVoles } from "@/src/core/rules/durableEffects";
+import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { defensesFromStatBlock } from "@/src/core/rules/turn";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
@@ -53,6 +55,7 @@ import { damageAfterSave } from "@/src/core/rules/targeting";
 import { insertSaveRequest } from "@/src/server/repos/saveRequests";
 import { reactionsDesAllies } from "@/src/server/services/rollWindows";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -79,7 +82,7 @@ const zEnAttente = z.object({
   cibleIds: z.array(z.string().min(1).max(60)).min(1).max(30),
 });
 
-export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible" | /** V4-179 : un sort à composante verbale, lancé depuis un Silence. */ "sous_silence";
+export type RefusLancer = "not_found" | "not_running" | "forbidden" | "action_inconnue" | "plus_d_usage" | "sans_cible" | "legendaire_impossible" | /** V4-179 : un sort à composante verbale, lancé depuis un Silence. */ "sous_silence" | /** V4-197 : un sort qu'on lui a volé (Voleur de sorts), pendant 8 heures. */ "sort_vole";
 
 /** La fiche d'un lanceur : ses actions écrites (actions et actions légendaires), ses caractéristiques. */
 interface FicheDeLanceur {
@@ -201,7 +204,7 @@ async function jouer(
 ): Promise<{ ok: true; faits: string[]; enAttente: boolean } | { ok: false; reason: RefusLancer }> {
   const acteur = p.lignes.find((l) => l.id === p.acteurId);
   if (!acteur) return { ok: false, reason: "not_found" };
-  const cibles = [...new Set(p.cibleIds)].flatMap((id) => p.lignes.filter((l) => l.id === id));
+  let cibles = [...new Set(p.cibleIds)].flatMap((id) => p.lignes.filter((l) => l.id === id));
   if (cibles.length === 0) return { ok: false, reason: "sans_cible" };
   const fiche = await ficheDe(supabase, acteur, p.campaignId, p.locale, !p.callerIsGm);
   if (!fiche) return { ok: false, reason: "action_inconnue" };
@@ -305,10 +308,9 @@ async function jouer(
     if (source) situations.set(`${c.id}|${a}`, lu.situation.avantage);
     let ajout = 0;
     for (const d of lu.dice) {
-      let somme = 0;
-      for (let i = 0; i < d.count; i++) somme += serverRng.nextInt(d.faces) + 1;
+      const somme = lancerUnDeDeBonus(d, serverRng).total;
       ajout += somme;
-      desAjoutes.push(`${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
+      desAjoutes.push(somme < 0 ? `${c.label} retire ${-somme} de sa sauvegarde (${d.label}).` : `${c.label} ajoute ${somme} à sa sauvegarde (${d.label}).`);
     }
     return lu.bonus + lu.situation.bonus + ajout;
   };
@@ -332,6 +334,8 @@ async function jouer(
           // V4-167 : la Résistance d'une zone où se tient le PJ (Sanctuaire de dame Nature) ; les lignes sont déjà lues.
           lireLignes: async () => p.lignes,
           zones: { pcEntityIds: pcs, callerIsGm: true },
+          // V4-195 (Résistance) : la réduction employée se note pour le tour (le deuxième coup du monstre n'en a plus).
+          typesSubis: [type],
         });
     }
     return out;
@@ -457,6 +461,12 @@ async function jouer(
   if (!incantation || !sort) return { ok: false, reason: "action_inconnue" };
   const deja = utilises[cleDUsage(sort)] ?? 0;
   if (sort.usages !== null && deja >= sort.usages) return { ok: false, reason: "plus_d_usage" };
+  // V4-197 (Voleur de sorts) : un sort volé ne se lance plus tant que l'effet dure (une lecture des effets de sa ligne).
+  const perdus = sortsVoles(
+    (await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [acteur.id] })).flatMap((r) => (r.combat_participant_id === acteur.id ? (effectFromRow(r, `participant:${acteur.id}`) ?? []) : [])),
+    "vole",
+  );
+  if (perdus.includes(cle)) return { ok: false, reason: "sort_vole" };
   const mecanique = (
     await chargerSortsDesPnj(supabase, {
       campaignId: p.campaignId,
@@ -492,6 +502,8 @@ async function jouer(
           event: "spell_cast",
           relation: "enemy",
           distanceM: ici && la ? distance(ici, la) : null,
+          // V4-197 : une réaction au sort qui le vise (Voleur de sorts) ne s'offre qu'à une cible cochée.
+          viseCeluiQuiReagit: cibles.some((c) => c.id === l.id),
         },
       });
       const contre = offres.find((o) => (o.activation.event_operations ?? []).some((op) => op.op === "cancel"));
@@ -569,9 +581,40 @@ async function jouer(
     return { ok: true, faits, enAttente: false };
   }
 
+  // V4-195 (Sanctuaire) : pour viser de son sort nuisible le porteur d'une garde, le lanceur fait d'abord son JS (DD figé
+  // à la pose) ; raté, cette cible sort du sort. Sans autre cible, le sort est perdu (l'usage part). Une zone d'effet n'est
+  // pas concernée (« ne protège pas des zones d'effet »). Coût (QUOTAS) : une lecture des effets du combat par tel sort.
+  if (!mecanique.zone && (mecanique.genre === "attack" || mecanique.typeDegats !== undefined)) {
+    const pcsIds = new Set([...pcs].filter((x): x is string => typeof x === "string"));
+    const effetsLus = await effetsDuCombat(supabase, { campaignId: p.campaignId, combatId: p.combat.id, participants: p.lignes, pcEntityIds: pcsIds, callerIsGm: p.callerIsGm });
+    const gardees: CombatParticipantRow[] = [];
+    for (const c of cibles) {
+      const porteur = porteurDeLaLigne(c, pcsIds);
+      const protection = effetsLus.find((e) => e.bearer === porteur && e.garde);
+      if (!protection?.garde) continue;
+      const g = protection.garde;
+      const jet = resoudreJetPnj(fiche.sauvegarde(g.ability), g.dc, serverRng, null, etatsDe(acteur));
+      const carac = ABILITY_LABELS[g.ability];
+      if (jet.reussi) faits.push(`${acteur.label} passe outre ${protection.label} de ${c.label} (sauvegarde de ${carac} réussie, ${jet.total} contre DD ${g.dc}).`);
+      else {
+        gardees.push(c);
+        faits.push(`${acteur.label} ne peut se résoudre à viser ${c.label} (${protection.label} : sauvegarde de ${carac} ratée, ${jet.total} contre DD ${g.dc}).`);
+      }
+    }
+    if (gardees.length > 0) cibles = cibles.filter((c) => !gardees.includes(c));
+    if (cibles.length === 0) {
+      faits.push(`${nomDuSort} est perdu, faute d'autre cible.`);
+      await ecrireLanceur({ ...(usageApres ? { resourcesUsed: usageApres } : {}) });
+      return { ok: true, faits, enAttente: false };
+    }
+  }
+
+  // V4-195 (Couteau de glace) : un sort d'attaque qui explose ; les cibles que le MJ ajoute après la première sont ses voisines.
+  const eclatsDuSortLu = mecanique.genre === "attack" && mecanique.effets ? eclatsDuSort(mecanique.effets) : null;
+  const caracDesEclats = eclatsDuSortLu ? (eclatsDuSortLu.effet.ability as Ability) : null;
   const ciblesDuSort: CibleDeSort[] = [];
   for (const c of cibles) {
-    const caracteristique = mecanique.sauvegarde?.caracteristique;
+    const caracteristique = mecanique.sauvegarde?.caracteristique ?? caracDesEclats ?? undefined;
     // V4-106 (E6) : un sort, et les états qu'il impose.
     const bonus = caracteristique ? await bonusDe(c, caracteristique, { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource }) : 0;
     const profil = profilDEtats({
@@ -589,7 +632,7 @@ async function jouer(
       bonusSauvegarde: () => bonus,
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
-      ...(mecanique.genre === "save" && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
+      ...((mecanique.genre === "save" || caracDesEclats !== null) && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
       // V4-151 : ses PV, que lit un mot de pouvoir.
       ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });
@@ -609,7 +652,7 @@ async function jouer(
   // V4-151 : un mot de pouvoir garde ses dégâts tels que résolus (la mort sur le coup sans type, 12d12 psychiques).
   const typeDesDegats = lance.motDePouvoir ? lance.motDePouvoir.degats.find((d) => d.damage_type)?.damage_type : mecanique.typeDegats;
   const effets: ResolvedEffect[] = lance.motDePouvoir
-    ? lance.motDePouvoir.degats.map((d) => ({ ...d, who: `participant:${d.who}` }))
+    ? [...lance.motDePouvoir.degats, ...(lance.motDePouvoir.stables ?? [])].map((d) => ({ ...d, who: `participant:${d.who}` }))
     : [...lance.degats].map(([id, montant]) => ({
         action: "deal_damage" as const,
         who: `participant:${id}`,
@@ -625,6 +668,33 @@ async function jouer(
     faits.push(`${noms.join(", ")} : ${etatsDuSort.map(etatFr).join(", ")} (${nomDuSort}).`);
   }
   faits.push(...(await appliquer(effets, nomDuSort, await defensesDe(lance.degats.keys(), typeDesDegats))));
+  // V4-195 (Couteau de glace) : l'explosion, de son propre type ; un PJ joué par une personne reçoit sa demande, dégâts figés.
+  const eclats = lance.eclats;
+  if (eclats) {
+    const typeEclats = eclats.type?.toLowerCase();
+    const coups: ResolvedEffect[] = [...eclats.degats].map(([id, montant]) => ({ action: "deal_damage" as const, who: `participant:${id}`, amount: montant, ...(typeEclats ? { damage_type: typeEclats } : {}) }));
+    if (coups.length > 0) faits.push(...(await appliquer(coups, nomDuSort, await defensesDe(eclats.degats.keys(), typeEclats))));
+    if (incantation.dd !== null) {
+      const avant = demandees.length;
+      for (const [id, figes] of Object.entries(eclats.figes)) {
+        const c = cibles.find((x) => x.id === id);
+        if (!c) continue;
+        const mode = modeDemande(c, eclats.caracteristique);
+        await demanderAuPj(c, {
+          label: `${nomDuSort} (explosion) · JS ${ABILITY_LABELS[eclats.caracteristique]} DD ${incantation.dd}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
+          ability: eclats.caracteristique,
+          dc: incantation.dd,
+          effect: zSaveRequestEffect.parse({
+            on_fail: { damage: figes, ...(typeEclats ? { damage_type: typeEclats } : {}), conditions: [] },
+            on_success: { damage: 0, ...(typeEclats ? { damage_type: typeEclats } : {}), conditions: [] },
+            source: { spell: true, ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) },
+            ...(mode ? { roll_mode: mode } : {}),
+          }),
+        });
+      }
+      if (demandees.length > avant) faits.push(`Sauvegarde de ${ABILITY_LABELS[eclats.caracteristique]} DD ${incantation.dd} demandée à ${demandees.slice(avant).join(", ")}.`);
+    }
+  }
   // V4-154 : la demande de chaque PJ joué par une personne, dégâts figés ; l'effet qui dure de l'état l'accompagne.
   const caracDuSort = mecanique.sauvegarde?.caracteristique;
   if (caracDuSort && incantation.dd !== null) {
@@ -765,6 +835,14 @@ export async function repondreContresortDuPj(
   if (p.contrer && contreVraiment && ctx && contre) {
     const fiche = await ficheDe(supabase, p.lanceur, p.campaignId, p.locale, !p.callerIsGm);
     const nomDuSort = lu.quoi.kind === "sort" ? lu.quoi.cle : lu.quoi.nom;
+    // V4-197 (Voleur de sorts) : le sort à voler (son niveau) et la caractéristique d'incantation du lanceur.
+    const incantation = fiche ? incantationDuPnj(fiche.actions) : null;
+    const cleLancee = lu.quoi.kind === "sort" ? lu.quoi.cle : null;
+    const sortLance = cleLancee ? incantation?.sorts.find((x) => x.key === cleLancee) : undefined;
+    // Sa fiche de sort (son niveau, son nom) n'est lue que si la réaction peut le voler.
+    const vole = (contre.activation.event_operations ?? []).some((o) => o.op === "cancel" && o.steal_spell !== undefined);
+    const ficheDuSort = vole && sortLance && incantation ? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key) : undefined;
+    const niveauLance = sortLance?.niveauLance ?? ficheDuSort?.niveau;
     const issue = await contrerLeSortDUnPnj(supabase, {
       ctx,
       campaignId: p.campaignId,
@@ -774,9 +852,17 @@ export async function repondreContresortDuPj(
       pnj: p.lanceur,
       sortNom: `Le sort de ${p.lanceur.label} (${nomDuSort})`,
       ...(fiche ? { bonusDuPnj: fiche.sauvegarde } : {}),
+      ...(sortLance && niveauLance !== undefined ? { sort: { cle: sortLance.key, niveau: niveauLance, ...(ficheDuSort ? { nom: ficheDuSort.nom } : {}) } } : {}),
+      ...(incantation ? { caracIncantation: incantation.caracteristique } : {}),
+      peutEcrireLePnj: p.callerIsGm,
     });
     faits.push(...issue.faits);
-    if (issue.annule) {
+    // V4-197 : annulé pour celui qui réagit seulement ; le sort part sur les autres cibles cochées.
+    if (issue.annule && issue.seulSurSoi) {
+      const restantes = lu.cibleIds.filter((id) => id !== p.reacteur.id);
+      if (restantes.length === 0) return { ok: true, faits };
+      lu = { ...lu, cibleIds: restantes };
+    } else if (issue.annule) {
       await journalCombatEvent(supabase, p.combat, { target: "participant", targetId: p.reacteur.id, before: p.reacteur, after: p.reacteur, note: faits.join(" "), actorUserId: p.userId, actor: p.callerIsGm ? "gm" : "player" });
       return { ok: true, faits };
     }

@@ -29,6 +29,10 @@ export const zFormulaNode: z.ZodType<import("../../formula/ast").FormulaNode> = 
       keep: z
         .object({ mode: z.enum(["kh", "kl"]), count: z.number().int().positive() })
         .optional(),
+      // V4-195 : les dés qui explosent (Éruption ensorcelée).
+      explode: z
+        .object({ on: z.number().int().positive(), max: z.union([z.number().int().nonnegative(), zFormulaNode]) })
+        .optional(),
     }),
     z.object({ op: z.literal("ref"), name: z.string() }),
     z.object({ op: z.literal("add"), args: z.tuple([zFormulaNode, zFormulaNode]) }),
@@ -148,6 +152,7 @@ export function wieldingAllows(wielding: EquipmentCondition["wielding"], propert
  * - `save_vs_spell`, `save_vs_magic` : la sauvegarde est contre un sort, contre un effet magique (un sort l'est).
  * - `save_vs_seen_source` : le porteur voit la source de l'effet.
  * - `target_wounded` (V4-107, B3) : la cible a perdu des points de vie (sous son maximum) : Tueur de colosses.
+ * - `target_not_acted` (V4-197) : au premier round d'un combat, la cible n'a pas encore joué son tour (Assassinat).
  */
 export const SITUATIONS = [
   "ally_adjacent_to_target",
@@ -159,6 +164,7 @@ export const SITUATIONS = [
   "save_vs_magic",
   "save_vs_seen_source",
   "target_wounded",
+  "target_not_acted",
 ] as const;
 export type Situation = (typeof SITUATIONS)[number];
 
@@ -249,7 +255,8 @@ export const zModifier = z
     if (m.if !== undefined && !isSituationalTarget(m.target)) {
       ctx.addIssue({ code: "custom", message: `Une situation ne s'applique qu'à un jet (attaque, dégâts, sauvegarde, test) ou à une défense aux dégâts : pas à « ${m.target} ».` });
     }
-    if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target)) {
+    // V4-195 : la réduction d'un dé (Résistance, `damage_reduction.<type>`) porte aussi un dé, lancé au coup.
+    if (m.value !== undefined && typeof m.value !== "number" && containsDice(m.value) && !isRollTarget(m.target) && !m.target.startsWith("damage_reduction.")) {
       ctx.addIssue({ code: "custom", message: `Un dé ne s'ajoute qu'à un jet (attaque, dégâts, sauvegarde, test) : pas à « ${m.target} ».` });
     }
   });
@@ -277,7 +284,7 @@ export type Aura = z.infer<typeof zAura>;
 /** V3.1-168 (ADR 0077) — une retouche d'une règle par une autre ; `field` est pris dans une liste fermée (V4-70 : `activation.<id>.effects`, des effets ajoutés). */
 export const zPatch = z.object({
   rule: z.string().min(1),
-  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers|zone_size)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions))$/),
+  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers|zone_size)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions|roll_operations))$/),
   value: z.union([z.number(), z.string(), z.record(z.string(), z.unknown())]),
 });
 export type Patch = z.infer<typeof zPatch>;

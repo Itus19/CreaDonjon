@@ -4,7 +4,8 @@ import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { attaqueIrresistible } from "@/src/core/rules/faveursEpiques";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
-import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, testEnSituation, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, testEnSituation, type FaitsDuJet, type ModificateurEnSituation } from "@/src/core/rules/situation";
+import { cibleNAPasJoue as cibleNAPasJoueDansLOrdre } from "@/src/server/services/combatOrder";
 import { effetsDuCombat, marquesSurLaCible } from "@/src/server/services/marquesEtTransferts";
 import { MARQUE_DU_CHASSEUR, PROIE_SUPERIEURE } from "@/src/core/rules/rodeur";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
@@ -50,10 +51,12 @@ import { autoSuccess, dcForTier, type CheckTier } from "@/src/core/rules/checkDi
 import { dcDetailFr, type DcDetail } from "@/src/core/rules/fineDc";
 import { ddFinDuTest } from "@/src/server/services/fineDc";
 import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
-import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
-import { rollDice } from "@/src/core/dice/roll";
+import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, modsDeLaFiche, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
+import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
+import { armeDeLIncantation, choisitLeRadiant, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
+import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { termesDAttaqueDeBete } from "@/src/core/rules/druide";
 import { eventsForCheck, eventsForSave } from "@/src/core/rules/gameEvents";
 import { parseFormula } from "@/src/core/formula/parser";
@@ -319,6 +322,7 @@ async function etatsPourLAttaque(
     situations: [
       ...(allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
       ...(marquesLues?.situations ?? []),
+      ...((await cibleNAPasJoue(supabase, { mods: params.ctx.sheet.situationalModifiers, lignes, attaquant: lignePj, cible: ligneCible })) ? (["target_not_acted"] as const) : []),
     ],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
@@ -330,6 +334,16 @@ async function etatsPourLAttaque(
   });
   if (enSituation.avantage === "normal") return parSesEtats;
   return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
+}
+
+/** V4-197 (Assassinat) : la cible n'a pas encore joué au premier round ; le combat n'est lu que si la fiche le demande. */
+async function cibleNAPasJoue(
+  supabase: TypedClient,
+  p: { mods: readonly ModificateurEnSituation[]; lignes: readonly CombatParticipantRow[]; attaquant: CombatParticipantRow | undefined; cible: CombatParticipantRow }
+): Promise<boolean> {
+  if (!litLaSituation(p.mods, "target_not_acted")) return false;
+  const combat = await getCombatById(supabase, p.cible.combat_id);
+  return combat ? cibleNAPasJoueDansLOrdre(combat, p.lignes, p.attaquant, p.cible) : false;
 }
 
 /**
@@ -537,6 +551,12 @@ export async function buildIntentBarData(
       actions.push({ id: item.id, kind: "weapon_attack", label: `${nameByItemId.get(item.id) || "Arme"} — attaque en plus (action Bonus)`, terms: [], lightExtra: true });
     }
   }
+  // V4-197 : les armes que donnent les règles (Lames psychiques) ; leur attaque en plus se paie en action Bonus, comme une arme Légère.
+  if (!ctx.formeSauvage) {
+    for (const a of armesDAptitude(ctx.sheet.features)) {
+      actions.push({ id: a.id, kind: "weapon_attack", label: a.bonus ? `${a.label} (action Bonus)` : a.label, terms: [a.label], ...(a.bonus ? { lightExtra: true as const } : {}) });
+    }
+  }
   // V3.2-70 : la Frappe à mains nues, toujours possible, après les armes (une
   // attaque sans arme nommée prend la première du catalogue : l'arme en main
   // d'abord, le poing faute d'arme). Seulement en partie : c'est le chemin à
@@ -650,6 +670,16 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
  * V4-116 : `magic_lock`, la chose visée est sous Verrou magique : aucune ouverture sans magie, donc aucun jet.
  */
 export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition" | "magic_lock";
+
+/** V4-195 (Coup au but) : l'arme de l'incantation, parmi les armes équipées (celle que la phrase nomme d'abord). */
+function armeDuCoupAuBut(ctx: CharacterActionContext, phrase: string): string | null {
+  const armes = (ctx.inventoryData?.items ?? []).flatMap((i) => {
+    if (!i.equipped) return [];
+    const tenue = armeDuPersonnage(ctx, i.id);
+    return "error" in tenue ? [] : [{ id: i.id, label: tenue.label, distance: tenue.weapon.isRanged }];
+  });
+  return armeDeLIncantation(armes, phrase);
+}
 
 /** V4-93 : l'arme de l'attaque frappe-t-elle au corps à corps (mains nues comprises) ? */
 function auCorpsACorps(ctx: CharacterActionContext, itemId: string): boolean {
@@ -1075,10 +1105,19 @@ export async function executeIntent(
   // survit pas a une lecture par propriete dans une closure.
   // V3.2-220 : l'action Aider du familier donne l'avantage à la prochaine attaque (arme ou sort).
   const aide = data.aideRecue === true && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell");
-  const choice: IntentChoice =
+  const choixAide: IntentChoice =
     aide && (params.choice.kind === "weapon_attack" || params.choice.kind === "cast_spell")
       ? { ...params.choice, advantage: combineAdvantage(params.choice.advantage, "advantage") }
       : params.choice;
+  // V4-195 (Coup au but) : le sort EST une attaque avec l'arme tenue, par la caractéristique d'incantation. Il se joue par
+  // le chemin de l'attaque d'arme ci-dessous ; il se paie comme le sort (le tour le compte en `cast_spell`).
+  const sortDArme = choixAide.kind === "cast_spell" ? (data.spells ?? []).find((s) => s.key === choixAide.actionId && s.genre === "weapon_attack") : undefined;
+  const coupDuSort = sortDArme && choixAide.kind === "cast_spell" ? armeDuCoupAuBut(ctx, params.text) : undefined;
+  if (sortDArme && !coupDuSort) return { error: "weapon_not_held" };
+  if (sortDArme && !ctx.sheet.spellcasting) return { error: "not_a_spellcaster" };
+  const choice: IntentChoice =
+    coupDuSort && choixAide.kind === "cast_spell" ? { kind: "weapon_attack", actionId: coupDuSort, targetId: choixAide.targetId, advantage: choixAide.advantage } : choixAide;
+  const caracDuSort = sortDArme ? ctx.sheet.spellcasting?.ability : undefined;
   const target =
     choice.kind === "free" || choice.targetId === null
       ? null
@@ -1167,6 +1206,7 @@ export async function executeIntent(
       entityId: params.entityId,
       campaignId: params.campaignId,
       itemId: choice.actionId,
+      ...(caracDuSort ? { caracImposee: caracDuSort } : {}),
       advantage: combineAdvantage(etats ? combineAdvantage(choice.advantage, etats.avantage) : choice.advantage, avantageDuTir),
       locale: params.locale,
     });
@@ -1188,6 +1228,7 @@ export async function executeIntent(
     const hit = tir?.rateDOffice ? false : verdictAttack === null ? null : verdictAttack === "hit";
 
     const facts: string[] = [];
+    if (sortDArme) facts.push(`${data.actor.name} lance ${sortDArme.label} : son attaque se fonde sur sa caractéristique d'incantation.`);
     if (etats && etats.avantage !== "normal") facts.push(`États : ${etats.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     if (etats && attack.isCritical && !rolledAttack.isCritical) facts.push(`${target?.label ?? "La cible"} est sans défense au contact : le coup est un critique.`);
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
@@ -1206,6 +1247,7 @@ export async function executeIntent(
     const assomme = !(tir && ("refus" in tir || tir.estUnTir)) && assommeDemande(params.text) && auCorpsACorps(ctx, choice.actionId);
 
     let damage = null;
+    const effetsDuSort: ResolvedEffect[] = [];
     const effetsDeDeviation: ResolvedEffect[] = [];
     if (hit === true) {
       const damageRoll = await rollWeaponDamage(supabase, {
@@ -1216,9 +1258,17 @@ export async function executeIntent(
         versatile: false,
         lightExtra: choice.extra === "light",
         locale: params.locale,
+        ...(caracDuSort ? { caracImposee: caracDuSort } : {}),
       });
       if ("error" in damageRoll) return { error: damageRoll.error };
       damage = damageRoll.damage ?? null;
+      // V4-195 (Coup au but) : les dés radiants en plus, selon le niveau (doublés sur un critique), à part de ceux de l'arme.
+      const desRadiants = sortDArme ? desRadiantsDuCoupAuBut(ctx.characterData.classes.reduce((s, c) => s + c.level, 0)) * (attack.isCritical ? 2 : 1) : 0;
+      if (desRadiants > 0 && target) {
+        const radiants = rollDice(desRadiants, 6, serverRng);
+        effetsDuSort.push({ action: "deal_damage", who: target.id, amount: radiants.total, damage_type: "radiant" });
+        facts.push(`${sortDArme!.label} : ${radiants.total} dégâts radiants en plus (${desRadiants}d6 : ${radiants.rolls.join(", ")}).`);
+      }
       // V4-184 : un géant de pierre touché par un tir dévie le projectile (réaction) : les dégâts baissent avant d'être appliqués.
       const tenue = damage && target && params.campaignId && tir && !("refus" in tir) && tir.estUnTir ? armeDuPersonnage(ctx, choice.actionId) : null;
       const deviation =
@@ -1253,8 +1303,10 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}) } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : {}) } : null,
       weapon: attackRoll.weaponLabel,
+      // V4-195 (Coup au but) : le sort lancé, pour le journal (le coût se lit au tour, comme un sort : l'action Magie).
+      ...(sortDArme ? { spell: { key: sortDArme.key, label: sortDArme.label, cost: sortDArme.cost } } : {}),
     };
     const eventId = await journalTurn(supabase, {
     campaignId: params.campaignId,
@@ -1264,7 +1316,7 @@ export async function executeIntent(
     payload,
     ...(tire ? { inventoryBefore: tire.inventaireAvant ?? null, sceneBefore: tire.sceneAvant } : {}),
   });
-    return { kind: "roll", facts, eventId, detail: payload, effects: effetsDeDeviation };
+    return { kind: "roll", facts, eventId, detail: payload, effects: [...effetsDuSort, ...effetsDeDeviation] };
   }
 
   const rollParams = {
@@ -1386,11 +1438,12 @@ interface PendingBasis {
   advantage?: AdvantageState;
 }
 
-const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label }));
+// V4-195 : un dé `soustrait` (Imprécation) garde son signe jusqu'au jet.
+const desDeBonus = (dice: readonly BonusDie[]) => dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
 /** V4-173 : les dés d'un autre type que l'arme gardent leur type ; la résolution les lance et les applique à part. */
 const desDeBonusTypes = (dice: readonly BonusDie[], typeDuJet: string | undefined) => {
   const { avecLeJet, aPart } = separerDesTypes(dice, typeDuJet);
-  return [...desDeBonus(avecLeJet), ...aPart.map((d) => ({ count: d.count, faces: d.faces, label: d.label, damage_type: d.damageType! }))];
+  return [...desDeBonus(avecLeJet), ...aPart.map((d) => ({ count: d.count, faces: d.faces, label: d.label, damage_type: d.damageType!, ...(d.soustrait ? { soustrait: true as const } : {}) }))];
 };
 
 /**
@@ -1433,7 +1486,7 @@ function buildPendingBasis(
     const tenue = armeDuPersonnage(ctx, choice.actionId);
     if ("error" in tenue) return tenue;
     const weapon = tenue.weapon;
-    const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
+    const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
     // V3.1-156 (ADR 0074) : les bonus des règles du personnage, comme `rollWeaponAttack`.
     const extra = rollBonus(ctx.sheet, { roll: "attack", kind: "weapon", properties: weaponRollProperties(weapon), ability, item: `item:${choice.actionId}` });
     const modifier = ctx.sheet.abilities[ability].mod + ctx.sheet.proficiencyBonus + extra.value;
@@ -1510,13 +1563,14 @@ function buildDamageBasis(ctx: CharacterActionContext, itemId: string, critical:
   const tenue = armeDuPersonnage(ctx, itemId);
   if ("error" in tenue) return tenue;
   const weapon = tenue.weapon;
-  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod);
+  const ability = weaponAttackAbility(weapon.properties, weapon.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
   // V3.1-156 (ADR 0074) : la Rage et les bonus de dégâts d'arme, comme `rollWeaponDamage`.
   // V4-173 : avec les marques posées sur la cible (le d6 ou le d10 de la Marque du chasseur, en force).
   const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "weapon", ability, properties: weaponRollProperties(weapon), item: `item:${itemId}`, ...(weapon.damageType ? { damageType: weapon.damageType } : {}), ...(faits ? { faits } : {}) });
   // Combat à deux armes : l'attaque en plus d'une arme Légère n'ajoute le modificateur que s'il est négatif, ou avec le don.
   const modCarac = ctx.sheet.abilities[ability].mod;
-  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet)) : modCarac) + extra.value;
+  // V4-197 : la seconde lame (arme d'aptitude) ajoute son modificateur, à la différence d'une arme Légère.
+  const modifier = (lightExtra ? lightExtraDamageMod(modCarac, lightExtraAddsAbility(ctx.sheet) || estArmeDAptitude(itemId)) : modCarac) + extra.value;
   // ADR 0119 : avec de vrais dés, la personne qui joue applique le plancher elle-même ; le libellé le lui dit.
   const plancher = extra.dieMin !== null && extra.dieMin > 1 ? extra.dieMin : null;
   const libelle = `Dégâts — ${tenue.label}${lightExtra ? " (attaque en plus)" : ""}`;
@@ -1957,7 +2011,7 @@ async function fromRoll(
 
   // V4-119 (esquisse B) : un d20 de test, d'attaque ou de sauvegarde, et l'Inspiration à dépenser : le tour s'arrête sur le dé.
   if (offrirInspiration && offrirRelance({ kind: pending.kind, naturel: natural, inspiration: state.inspiration })) {
-    const bonus = (pending.bonus_dice ?? []).reduce((s, d) => s + rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min)).total, 0);
+    const bonus = (pending.bonus_dice ?? []).reduce((s, d) => s + lancerUnDeDeBonus(d, flooredRng(serverRng, pending.die_min)).total, 0);
     const offre = { natural, total: natural + pending.modifier + bonus };
     const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
     await applyRuntimeStateChange(supabase, {
@@ -2052,17 +2106,17 @@ async function finishResolution(
   if (!preset && !tranche) {
     for (const d of pending.bonus_dice ?? []) {
       // ADR 0119 : le plancher des dés de dégâts vaut aussi pour les dés de bonus de l'attaque.
-      const r = rollDice(d.count, d.faces, flooredRng(serverRng, pending.die_min));
+      const r = lancerUnDeDeBonus(d, flooredRng(serverRng, pending.die_min));
       // V4-173 : un dé d'un autre type (la force de la Marque) s'applique à part, selon son type.
       if (d.damage_type) {
         const deja = desAPart.find((x) => x.damageType === d.damage_type);
         if (deja) deja.total += r.total;
         else desAPart.push({ damageType: d.damage_type, total: r.total });
-        trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")}), à part`, value: r.total });
+        trace.push({ text: `${deDeBonusSigne(d)} ${d.label} (${r.rolls.join(", ")}), à part`, value: r.total });
         continue;
       }
       bonusDice += r.total;
-      trace.push({ text: `${d.count}d${d.faces} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
+      trace.push({ text: `${deDeBonusSigne(d)} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
     }
   }
   let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
@@ -2094,7 +2148,7 @@ async function finishResolution(
   }
 
   const ast = parseFormula(String(Math.max(0, total)));
-  const expression = `${natural} (${originLabel}) + ${pending.modifier}${(pending.bonus_dice ?? []).map((d) => ` + ${d.count}d${d.faces}`).join("")}`;
+  const expression = `${natural} (${originLabel}) + ${pending.modifier}${(pending.bonus_dice ?? []).map((d) => ` ${d.soustrait ? "-" : "+"} ${d.count}d${d.faces}`).join("")}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // V3.1-89 : nature du jet et d20 gardé. Un naturel annoncé à la main (vrai dé

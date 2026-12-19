@@ -113,7 +113,7 @@ export function attaqueDeLArme(sheet: FicheLue, arme: ArmeTenue, faits?: FaitsDu
     melee: !w.isRanged,
     ranged: w.isRanged || lancer,
     attackBonus: mod + sheet.proficiencyBonus + jet.value,
-    ...(jet.dice.length > 0 ? { attackDice: jet.dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label })) } : {}),
+    ...(jet.dice.length > 0 ? { attackDice: jet.dice.map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) })) } : {}),
     damage: [
       { ...des, bonus: Math.max(des.count === 0 ? 1 : 0, mod + degats.value), type },
       ...degats.dice.map((d) => ({ count: d.count, faces: d.faces, bonus: 0, type: (d.damageType ?? type).toLowerCase() })),

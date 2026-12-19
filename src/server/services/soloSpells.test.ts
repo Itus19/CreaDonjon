@@ -67,6 +67,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 }));
 const comptesEcrits: { id: string; turnUsage?: unknown }[] = [];
 vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => [],
   insertFeatureEffect: async (_s: unknown, e: { bearer: unknown; duration: unknown; payload: { concentration: boolean; source: string; conditions: string[] } }) => {
     effetsPoses.push(e);
     return {};
@@ -112,6 +113,17 @@ let poussePush: { metres: number; direction: "away" | "toward" } | undefined;
 /** V4-180 : la sauvegarde du sort a l'Avantage si le camp du lanceur combat la cible (Domination). */
 let avantageSiCombattue = false;
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null }));
+/** V4-195 (Murmures dissonants) : la Réaction de la cible est-elle encore libre ? */
+let reactionLibre = true;
+const reactionsDepensees: string[] = [];
+vi.mock("@/src/server/services/turnBudgetWrite", async (orig) => ({
+  ...(await orig<typeof import("@/src/server/services/turnBudgetWrite")>()),
+  depenserReactionPour: async (_s: unknown, p: { participantId: string }) => {
+    if (!reactionLibre) return false;
+    reactionsDepensees.push(p.participantId);
+    return true;
+  },
+}));
 vi.mock("@/src/server/services/deplacementForceSolo", () => ({
   pousserUnPresent: async (_s: unknown, p: { cibleId: string; cibleNom: string; metres: number; sens: string }) => {
     poussees.push({ cibleId: p.cibleId, metres: p.metres, sens: p.sens });
@@ -209,7 +221,7 @@ const ctx = {
   entityName: "Ysolde",
   rulesetId: "rs",
   spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
-  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } } },
+  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } }, healing: { maxDice: false } },
   activeEffects: [],
   weaponByKey: {},
   ruleNameByKey: {},
@@ -762,6 +774,83 @@ describe("l'attaque de sort qui touche (V4-120)", () => {
   });
 });
 
+describe("V4-195 — Couteau de glace : l'éclat explose autour de la cible", () => {
+  const couteau: SpellOption = { key: "ice-knife", label: "Couteau de glace", level: 1, genre: "attack", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null };
+  const lanceur = { ...ctx, spellcastingData: { ...(ctx.spellcastingData as object), known: [{ ref: { kind: "rule", key: "ice-knife" }, origin: "spellbook" }] } } as unknown as CharacterActionContext;
+  const lancerCouteau = () => castSoloSpell(supabase, { ctx: lanceur, spells: [couteau], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "ice-knife", slotLevel: 1, advantage: "normal" }, target: gobelin, presents: [gobelin, gobelin2] });
+
+  it("touché : la cible et sa voisine lue sur le plan sauvegardent ; un seul jet de froid pour les deux", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    zoneSurLePlan = ["participant:g1", "participant:g2"];
+    const r = await lancerCouteau();
+    if ("error" in r) throw new Error(r.error);
+    // Sauvegardes : 5 + 0 contre DD 13, ratées ; froid : 2d6 à 5 chacun.
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([
+      { action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" },
+      { action: "deal_damage", who: "participant:g2", amount: 10, damage_type: "cold" },
+    ]);
+    expect(r.facts).toContain("Couteau de glace explose : Gobelin et Gobelin 2 — sauvegarde de Dextérité DD 13.");
+    expect(r.facts).toContain("Gobelin 2 : sauvegarde ratée, 10 dégâts (froid).");
+    expect(r.detail.damage).toMatchObject({ total: 7 });
+  });
+
+  it("raté : l'éclat explose quand même ; sans plan, sur la cible seule", async () => {
+    attaque = { total: 6, isCritical: false, isCriticalFail: false };
+    const r = await lancerCouteau();
+    if ("error" in r) throw new Error(r.error);
+    expect(r.detail.verdict).toBe("miss");
+    expect(r.effects.filter((e) => e.action === "deal_damage")).toEqual([{ action: "deal_damage", who: "participant:g1", amount: 10, damage_type: "cold" }]);
+  });
+});
+
+describe("V4-195 — Lenteur : un sort à composante somatique peut échouer", () => {
+  it("25 % d'échec, le dé du serveur tombe dedans : ni dé ni emplacement, l'action perdue ; un sort sans geste part", async () => {
+    const lent = { ...ctx, sheet: { ...ctx.sheet, spellFailureSomatic: 25 } } as unknown as CharacterActionContext;
+    const avecGestes = SORTS.map((s) => (s.key === "fire-bolt" ? { ...s, components: ["V", "S"] as ("V" | "S" | "M")[] } : s));
+    naturels = [10];
+    const r = await castSoloSpell(supabase, { ctx: lent, spells: avecGestes, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "fire-bolt", slotLevel: 0, advantage: "normal" }, target: gobelin });
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts).toContain("Ysolde lance Trait de feu, mais ses gestes trop lents le font échouer (25 % de chances) : l'action est perdue, pas l'emplacement.");
+    expect(appels).toEqual([]);
+    const sansGeste = await castSoloSpell(supabase, { ctx: lent, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "fire-bolt", slotLevel: 0, advantage: "normal" }, target: gobelin });
+    if ("error" in sansGeste) throw new Error(sansGeste.error);
+    expect(appels).toContain("rollSpellAttack");
+  });
+});
+
+describe("V4-195 — Murmures dissonants : la cible qui rate fuit par sa Réaction", () => {
+  const murmures: SpellOption = { key: "dissonant-whispers", label: "Murmures dissonants", level: 1, genre: "save", concentration: false, slots: unEmplacement, cost: "action", area: null, durationRounds: null };
+  const barde = { ...ctx, spellcastingData: { ...ctx.spellcastingData!, known: [...ctx.spellcastingData!.known, { ref: { kind: "rule", key: "dissonant-whispers" }, origin: "spellbook" }] } } as unknown as CharacterActionContext;
+  const jouer = () => castSoloSpell(supabase, { ctx: barde, spells: [...SORTS, murmures], campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "dissonant-whispers", slotLevel: 1, advantage: "normal" }, target: gobelin });
+
+  it("ratée, encore debout : sa Réaction part, elle s'éloigne du lanceur de toute sa Vitesse", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    reactionLibre = true;
+    reactionsDepensees.length = 0;
+    degats = { total: 3 };
+    naturelPnj = 2;
+    const r = await jouer();
+    if ("error" in r) throw new Error(r.error);
+    expect(reactionsDepensees).toEqual(["g1"]);
+    expect(poussees).toEqual([{ cibleId: "participant:g1", metres: expect.any(Number), sens: "eloigner" }]);
+  });
+
+  it("sans Réaction libre, elle reste ; réussie, rien", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 1 };
+    reactionLibre = false;
+    degats = { total: 3 };
+    naturelPnj = 2;
+    const r = await jouer();
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts).toContain("Gobelin n'a plus de Réaction : pas de fuite.");
+    expect(poussees).toEqual([]);
+    reactionLibre = true;
+    naturelPnj = 19;
+    await jouer();
+    expect(poussees).toEqual([]);
+  });
+});
+
 describe("V4-113 — un sort qui pousse ou qui téléporte", () => {
   it("Vague tonnante (sauvegarde ratée) : la cible recule de 3 m depuis le lanceur, la zone revient à la boucle", async () => {
     poussePush = { metres: 3, direction: "away" };
@@ -894,5 +983,31 @@ describe("V4-151 — les mots de pouvoir en solo", () => {
     expect(r.effects.some((e) => e.action === "remove_condition" && e.key === "prone")).toBe(false);
     expect(r.facts.join(" ")).toContain("reste à terre");
     expect(comptesEcrits).toHaveLength(0);
+  });
+});
+
+describe("V4-197 — Embuscade magique en solo : désavantage si le lanceur est Invisible ou Caché au lancer", () => {
+  const embuscade = {
+    ...ctx,
+    sheet: { ...ctx.sheet, features: [{ key: "arnaqueur-embuscade", forcedSaveFailures: [{ imposed_by_caster: false, caster_condition: "invisible", outcome: "disadvantage" }] }] },
+  } as unknown as CharacterActionContext;
+  const lancerCache = (etats: string[]) => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    lignesDuCombat = [...LIGNES_DE_BASE.map((l) => ({ ...l })), { id: "p1", entity_id: "pj", ac: 15, hp_current: 20, hp_max: 20, temp_hp: 0, pos_x: null, pos_y: null, conditions: etats } as (typeof lignesDuCombat)[number]];
+    naturels.push(18, 3);
+    return castSoloSpell(supabase, { ctx: embuscade, spells: SORTS, campaignId: "camp", callerId: "u", worldId: "w", locale: "fr", choice: { actionId: "hold-person", slotLevel: 1, advantage: "normal" }, target: gobelin });
+  };
+
+  it("Caché au lancer : deux d20, le plus bas gardé, et la phrase le dit", async () => {
+    const r = await lancerCache(["hidden"]);
+    if ("error" in r) throw new Error(r.error);
+    expect(effetsPoses).toHaveLength(1);
+    expect(r.facts.some((f) => f.includes("désavantage") && f.includes("Ysolde"))).toBe(true);
+  });
+
+  it("vu au lancer : le premier d20 seul", async () => {
+    const r = await lancerCache([]);
+    if ("error" in r) throw new Error(r.error);
+    expect(effetsPoses).toEqual([]);
   });
 });

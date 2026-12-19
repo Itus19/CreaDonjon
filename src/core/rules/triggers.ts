@@ -12,6 +12,7 @@ import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
 import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { lancerUnDeDeBonus } from "../dice/roll";
 import { FERMETURES, OPERATIONS_SUR_OBJET, type Fermeture, type OperationSurObjet } from "./objetDuMonde";
 import { SENS_D_ILLUSION, type SensDIllusion } from "./illusion";
 import { DESTINATIONS_LOINTAINES, type DestinationLointaine } from "./voyageLointain";
@@ -62,6 +63,8 @@ export const TRIGGER_EVENTS = [
   // V4-133 (ADR 0161) : le sujet vient de payer une action, une action Bonus ou une Réaction
   // (« aussitôt après que vous avez entrepris une action » : Fusion avec l'ombre).
   "action_taken",
+  // V4-197 (Voile psychique, ADR 0180) : le sujet vient d'imposer une sauvegarde à une autre créature.
+  "forced_save",
 ] as const;
 export type TriggerEvent = (typeof TRIGGER_EVENTS)[number];
 
@@ -207,6 +210,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
+      /**
+       * V4-195 (Couteau de glace) : le jet s'étend aux créatures à `splash_m` mètres de la cible.
+       * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
+       */
+      splash_m?: number;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -223,7 +231,7 @@ export type EffectNode =
    * V4-191 : `except_creature_types` — ces dégâts épargnent les créatures de ces types (Traversée des
    * enfers : « si elle n'est pas un Fiélon ») ; retirés par l'exécuteur quand le type de la cible est connu.
    */
-  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[] }
+  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[]; ignore_resistance?: true }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
       action: "heal";
@@ -244,6 +252,8 @@ export type EffectNode =
   | { action: "hp_threshold"; who: string; max: FormulaNode; on_under?: EffectNode[]; on_over?: EffectNode[] }
   /** V4-151 — `who` meurt, sans jet ni dégâts typés (Mot de pouvoir mortel) : se résout en dégâts mortels (PJ : mort sur le coup). */
   | { action: "kill"; who: string }
+  /** V4-195 — `who`, à 0 PV et pas mort, devient Stable (Stabilisation) : trois réussites aux jets contre la mort. */
+  | { action: "stabilize"; who: string }
   /** ADR 0095 (V3.1-204) — des PV temporaires : on garde le plus grand des deux, jamais la somme. */
   | { action: "temp_hp"; who: string; amount: FormulaNode }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
@@ -266,7 +276,7 @@ export type EffectNode =
    * `companions` : autant de créatures consentantes à 1,5 m qui suivent.
    * L'arrivée vient du serveur (point choisi à la table, place choisie en solo).
    */
-  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number }
+  | { action: "teleport"; who: string; range_m: number; range_formula?: FormulaNode; to?: TeleportTarget; swap_with?: string; companions?: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -446,6 +456,7 @@ export type ResolvedEffect =
   /** V4-151 : le seuil lu ; `hp` et `under` valent `null` quand les PV de la cible sont inconnus (aucune branche suivie). */
   | { action: "hp_threshold"; who: string; max: number; hp: number | null; under: boolean | null }
   | { action: "heal"; who: string; amount: number }
+  | { action: "stabilize"; who: string }
   | { action: "temp_hp"; who: string; amount: number }
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
@@ -561,6 +572,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
+      splash_m: z.number().positive().max(30).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -574,13 +586,17 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z.object({ action: z.literal("apply_modifier"), who: z.string().min(1), modifier: zModifier }),
     z.object({ action: z.literal("apply_condition"), who: z.string().min(1), key: z.string().min(1) }),
     z.object({ action: z.literal("remove_condition"), who: z.string().min(1), key: z.string().min(1), reaction: z.literal(true).optional() }),
-    z.object({
-      action: z.literal("deal_damage"),
-      who: z.string().min(1),
-      amount: zFormulaNode,
-      damage_type: z.string().min(1).optional(),
-      except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
-    }),
+    z
+      .object({
+        action: z.literal("deal_damage"),
+        who: z.string().min(1),
+        amount: zFormulaNode,
+        damage_type: z.string().min(1).optional(),
+        except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
+        /** V4-197 (Armes envenimées) : la Résistance de la cible à CE type de dégâts ne joue pas. */
+        ignore_resistance: z.literal(true).optional(),
+      })
+      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." }),
     z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
@@ -590,6 +606,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_over: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
     }),
     z.object({ action: z.literal("kill"), who: z.string().min(1) }),
+    z.object({ action: z.literal("stabilize"), who: z.string().min(1) }),
     z.object({ action: z.literal("temp_hp"), who: z.string().min(1), amount: zFormulaNode }),
     z.object({
       action: z.literal("spend_resource"),
@@ -603,6 +620,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       action: z.literal("teleport"),
       who: z.string().min(1),
       range_m: z.number().positive().max(1000),
+      /** V4-197 (Téléportation psychique : 3 m × un dé) : la portée lancée par le moteur, qui remplace `range_m` (le plafond écrit). */
+      range_formula: zFormulaNode.optional(),
       to: z.enum(TELEPORT_TARGETS).optional(),
       swap_with: z.string().min(1).optional(),
       companions: z.number().int().min(1).max(10).optional(),
@@ -989,7 +1008,7 @@ function resolveEffect(
       const bonus = porteur.numbers[`save.${effect.ability}`] ?? 0;
       // V3.1-156 : les dés de bonus de la cible, lancés ici aussi par le moteur.
       let desBonus = 0;
-      for (const d of porteur.saveDice?.[effect.ability] ?? []) for (let i = 0; i < d.count; i++) desBonus += rng.nextInt(d.faces) + 1;
+      for (const d of porteur.saveDice?.[effect.ability] ?? []) desBonus += lancerUnDeDeBonus(d, rng).total;
       const total = roll + bonus + desBonus;
       const rate = total < dc;
       const legendaire = rate && resiste();
@@ -1042,6 +1061,12 @@ function resolveEffect(
         branch: hit === null ? [] : hit ? (critical ? critEffects(effect.on_hit ?? []) : (effect.on_hit ?? [])) : (effect.on_miss ?? []),
       };
     }
+    case "teleport": {
+      // V4-197 : une portée lancée (3 m × le dé psionique), jamais au-delà du plafond écrit.
+      if (!effect.range_formula) return { resolved: effect as ResolvedEffect, branch: [] };
+      const { range_formula, ...reste } = effect;
+      return { resolved: { ...reste, range_m: Math.max(0, Math.min(effect.range_m, evalNumber(range_formula, ctx, fired, rng))) }, branch: [] };
+    }
     case "deal_damage":
       return {
         resolved: {
@@ -1049,6 +1074,7 @@ function resolveEffect(
           who: effect.who,
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
+          ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
         },
         branch: [],
       };
@@ -1077,6 +1103,8 @@ function resolveEffect(
       }
       return { resolved: { action: "deal_damage", who: effect.who, amount: n["hp.current"] + (n["hp.temp"] ?? 0) + n["hp.max"], lethal: true }, branch: [] };
     }
+    case "stabilize":
+      return { resolved: { action: "stabilize", who: effect.who }, branch: [] };
     case "temp_hp":
       return { resolved: { action: "temp_hp", who: effect.who, amount: Math.max(0, evalNumber(effect.amount, ctx, fired, rng)) }, branch: [] };
     case "spend_resource":

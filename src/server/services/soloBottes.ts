@@ -1,11 +1,13 @@
 import "server-only";
+import { armeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Advantage } from "@/src/core/rules/weaponMastery";
 import { advantageFromMarkers, effectiveMastery, pousseePossible, isWeaponMastered, masteryOnAttack, studiedAttackMark, tacticalMasteryFromText, type TacticalMastery } from "@/src/core/rules/weaponMastery";
-import { weaponAttackAbilityMod } from "@/src/core/rules/action";
+import { modsDeLaFiche, weaponAttackAbilityMod } from "@/src/core/rules/action";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
+import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { PendingRequest } from "@/src/core/schemas/runtimeState";
@@ -113,21 +115,24 @@ export async function bottesALaResolution(
 
   // La botte de l'arme, si elle est maîtrisée (les choix de maîtrise encore ouverts à la fiche, comme à la table).
   const objet = p.ctx.inventoryData?.items.find((i) => i.id === p.pending.action_id);
-  const regle = objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
-  const brute = regle ? p.ctx.weaponByKey[regle] : null;
+  // V4-197 : une arme d'aptitude (Lames psychiques) joue sa botte sans maîtrise choisie.
+  const donnee = p.pending.action_id ? armeDAptitude(p.ctx.sheet.features, p.pending.action_id) : null;
+  const regle = donnee ? donnee.id : objet && "ref" in objet && objet.ref.kind === "rule" ? objet.ref.key : null;
+  const brute = donnee ? donnee.weapon : regle ? p.ctx.weaponByKey[regle] : null;
   // V4-137 : l'arme de pacte frappe au Charisme.
-  const arme = brute && objet ? avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)) : brute;
+  // V4-195 : sous Crosse des druides, le gourdin ou le bâton frappe par la caractéristique d'incantation.
+  const arme = brute && objet && regle ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(p.ctx.activeEffects, objet.id)), regle, p.ctx.sheet.armeDeSort, p.ctx.sheet.spellcasting?.ability) : brute;
   if (!regle || !arme) return { effects, facts };
   const maitrises = Object.fromEntries(p.ctx.remainingChoices.filter((r) => r.kind === "weapon_mastery").map((r) => [r.id, p.ctx.characterData.choices[r.id]]));
   const botte = effectiveMastery({
     weaponMastery: arme.masteryKey ?? null,
-    mastered: isWeaponMastered(maitrises, regle),
+    mastered: donnee ? donnee.botteLibre : isWeaponMastered(maitrises, regle),
     override: p.pending.tactical_mastery ?? null,
     tacticalMaster: possede(p.ctx, BOTTE_TACTIQUE),
   });
   if (!botte) return { effects, facts };
   if (p.pending.tactical_mastery && botte === p.pending.tactical_mastery && botte !== arme.masteryKey) facts.push("Botte tactique : la botte de l'arme est remplacée.");
-  const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod);
+  const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod, modsDeLaFiche(p.ctx.sheet.abilities));
   const issue = masteryOnAttack({
     mastery: botte,
     verdict: p.verdict,

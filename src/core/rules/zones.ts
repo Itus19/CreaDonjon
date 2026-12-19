@@ -1708,7 +1708,8 @@ export function defensesAvecLesZones<T extends { resist: readonly string[]; vuln
   const ajout = { resist: de("resist."), vulnerable: de("vulnerable."), immune: de("immune.") };
   if (ajout.resist.length + ajout.vulnerable.length + ajout.immune.length === 0) return base;
   const union = (a: readonly string[] | undefined, b: string[]) => [...new Set([...(a ?? []), ...b])];
-  return { resist: union(base?.resist, ajout.resist), vulnerable: union(base?.vulnerable, ajout.vulnerable), immune: union(base?.immune, ajout.immune) };
+  // V4-195 : le reste des défenses (la réduction d'un dé de Résistance) passe tel quel.
+  return { ...base, resist: union(base?.resist, ajout.resist), vulnerable: union(base?.vulnerable, ajout.vulnerable), immune: union(base?.immune, ajout.immune) };
 }
 
 /**

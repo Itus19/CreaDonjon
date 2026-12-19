@@ -107,6 +107,8 @@ function Fenetre({
   const [envoyees, setEnvoyees] = useState<ReadonlySet<number>>(new Set());
   // V4-125 (esquisse A) : les Frappes malicieuses cochées, par ligne.
   const [frappes, setFrappes] = useState<Readonly<Record<number, FrappeId[]>>>({});
+  // V4-197 (Omniprésence, esquisse A) : la seconde cible du Croc-en-jambe, par ligne.
+  const [secondes, setSecondes] = useState<Readonly<Record<number, string>>>({});
   const idTitre = `reaction-${fenetre.id}`;
 
   const miennes = fenetre.choices
@@ -157,11 +159,40 @@ function Fenetre({
                   disabled={occupe}
                 />
               )}
+              {choix.cunning?.secondeCible && (frappes[index] ?? []).includes("trip") && (
+                <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                  {t("frappeSecondeCible")}
+                  <select
+                    value={secondes[index] ?? ""}
+                    disabled={occupe}
+                    onChange={(e) => setSecondes((s) => ({ ...s, [index]: e.target.value }))}
+                    className="min-h-9 rounded-md border border-edge bg-panel px-2 text-xs text-ink"
+                  >
+                    <option value="">{t("frappeSecondeAucune")}</option>
+                    {choix.cunning.secondeCible.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nom}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   disabled={occupe}
-                  onClick={() => void agir({ action: "answer", index, use: true, ...((frappes[index] ?? []).length > 0 ? { strikes: frappes[index] } : {}) }, index)}
+                  onClick={() =>
+                    void agir(
+                      {
+                        action: "answer",
+                        index,
+                        use: true,
+                        ...((frappes[index] ?? []).length > 0 ? { strikes: frappes[index] } : {}),
+                        ...((frappes[index] ?? []).includes("trip") && secondes[index] ? { second_target: secondes[index] } : {}),
+                      },
+                      index
+                    )
+                  }
                   className="min-h-11 rounded-lg border border-accent bg-accent px-3 py-2 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-60"
                 >
                   {t("utiliser")}

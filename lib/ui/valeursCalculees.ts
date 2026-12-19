@@ -14,24 +14,24 @@ export function signe(n: number): string {
   return n >= 0 ? `+${n}` : String(n);
 }
 
-/** Les dés de bonus : « 1d4 », « 1d4 + 1d6 ». Vide s'il n'y en a pas. */
+/** Les dés de bonus : « 1d4 », « 1d4 + 1d6 », « 1d4 - 1d4 » (V4-195 : un dé retiré, Imprécation). Vide s'il n'y en a pas. */
 export function desEnTexte(dice: readonly BonusDie[]): string {
-  return dice.map((d) => `${d.count}d${d.faces}`).join(" + ");
+  return dice.map((d, i) => `${i === 0 ? (d.soustrait ? "-" : "") : d.soustrait ? " - " : " + "}${d.count}d${d.faces}`).join("");
 }
 
-/** « +3 + 1d4 » quand des dés s'ajoutent, « +3 » sinon. */
+/** « +3 + 1d4 » quand des dés s'ajoutent, « +3 - 1d4 » quand un dé se retire, « +3 » sinon. */
 export function bonusAvecDes(mod: number, dice: readonly BonusDie[]): string {
-  return dice.length === 0 ? signe(mod) : `${signe(mod)} + ${desEnTexte(dice)}`;
+  return `${signe(mod)}${complementDes(dice).replace(/([+-])/g, " $1 ")}`;
 }
 
-/** Le complément d'une formule de jet (« +1d4 »), vide sans dés : il se colle derrière « 1d20+5 ». */
+/** Le complément d'une formule de jet (« +1d4 », « -1d4 »), vide sans dés : il se colle derrière « 1d20+5 ». */
 export function complementDes(dice: readonly BonusDie[]): string {
-  return dice.length === 0 ? "" : `+${dice.map((d) => `${d.count}d${d.faces}`).join("+")}`;
+  return dice.map((d) => `${d.soustrait ? "-" : "+"}${d.count}d${d.faces}`).join("");
 }
 
-/** Les sources des dés, une par ligne (« Bénédiction : 1d4 »), pour le survol. Vide sans dés. */
+/** Les sources des dés, une par ligne (« Bénédiction : 1d4 », « Imprécation : -1d4 »), pour le survol. Vide sans dés. */
 export function sourcesDesTexte(dice: readonly BonusDie[]): string {
-  return dice.map((d) => `${d.label} : ${d.count}d${d.faces}`).join("\n");
+  return dice.map((d) => `${d.label} : ${d.soustrait ? "-" : ""}${d.count}d${d.faces}`).join("\n");
 }
 
 /** Les sources d'un nombre, une par ligne (« Rage +2 »). */

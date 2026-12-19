@@ -43,6 +43,7 @@ import { DD_ATTERRISSAGE_DIFFICILE, DD_OBSTACLE_BAS, METRES_D_ELAN, espaceDiffic
 import { facteurDesZonesPour } from "@/src/server/services/deplacementSolo";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { cleDEtat } from "@/src/core/rules/etats";
+import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -397,7 +398,7 @@ export async function moveParticipant(
     const dc = murQuiArrete.zone.barrier.teleport_dc;
     const save = await targetSaveBonus(supabase, { target: ligneBougee, isPc: false, ability: "cha", campaignId: params.campaignId, worldId: zones.worldId, locale: "fr" });
     let des = 0;
-    for (const d of save.dice) for (let i = 0; i < d.count; i++) des += serverRng.nextInt(d.faces) + 1;
+    for (const d of save.dice) des += lancerUnDeDeBonus(d, serverRng).total;
     const total = serverRng.nextInt(20) + 1 + save.bonus + des;
     const reussie = total >= dc;
     if (!reussie) written = { before: written.before, after: await updateCombatParticipant(supabase, params.participantId, { position: before }) };

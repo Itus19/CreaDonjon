@@ -43,6 +43,13 @@ if (!SUPABASE_URL || !SERVICE_ROLE_KEY) {
 }
 const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY, { auth: { persistSession: false } });
 
+// V4-195 : `--only=<entry_key>` ne traite qu'un sort, et `--nom=<nom français>` corrige au passage son nom
+// (Modification d'apparence portait à tort le nom et le texte de Métamorphose).
+const ONLY = process.argv.find((a) => a.startsWith("--only="))?.slice("--only=".length) ?? null;
+const NOM = process.argv.find((a) => a.startsWith("--nom="))?.slice("--nom=".length) ?? null;
+if (NOM && !ONLY) throw new Error("--nom demande --only : un nom ne se corrige que sur un seul sort.");
+// Avec `--only`, seul le ruleset SRD 5.1 est touché (sans lui, le script écrit sur tous les rulesets, comme avant).
+const RULESET_5_1 = "41ebff94-aabc-4f5c-b437-28f2f7a195ee";
 const SOURCE_FILE = "data/srd/fr-source/srd-5.1-fr.txt";
 // "Description des sorts" -> juste avant "Pieges" (fin reelle de la
 // derniere entree, Zone de verite — au-dela commence un autre chapitre).
@@ -188,7 +195,9 @@ async function main() {
 
   const allEntries: { id: string; entry_type: string }[] = [];
   for (let from = 0; ; from += 1000) {
-    const { data, error } = await supabase.from("ruleset_entries").select("id, entry_type").eq("entry_type", "spell").range(from, from + 999);
+    let requete = supabase.from("ruleset_entries").select("id, entry_type").eq("entry_type", "spell");
+    if (ONLY) requete = requete.eq("entry_key", ONLY).eq("ruleset_id", RULESET_5_1);
+    const { data, error } = await requete.range(from, from + 999);
     if (error) throw new Error(error.message);
     allEntries.push(...data);
     if (data.length < 1000) break;
@@ -202,6 +211,8 @@ async function main() {
     translations.push(...data);
   }
 
+  // V4-195 : `--nom` remplace le nom en base, pour l'appariement comme pour l'écriture.
+  if (NOM) for (const t of translations) t.name = NOM;
   const rows = translations
     .filter((t) => byFrenchName.has(t.name))
     .map((t) => {

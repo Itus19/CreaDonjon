@@ -400,3 +400,15 @@ describe("V4-193 — immunité d'état contre une source de certains types", () 
     expect(profilDEtats({ conditions: [{ key: "frightened", sourceId: null }], effets: [protege], typeDeLaSource: typeDe }).etats).toEqual(["frightened"]);
   });
 });
+
+describe("V4-195 — Malédiction : le Désavantage aux attaques contre le seul lanceur", () => {
+  const rien = profilDEtats({ conditions: [] });
+  const maudit = profilDEtats({ conditions: [], effets: [{ sourceId: "clerc", source_link: { source_attack_disadvantage: true } }] });
+
+  it("contre le lanceur, le désavantage ; contre une autre cible, rien", () => {
+    const contreLeLanceur = situationDAttaque({ assaillant: maudit, cible: rien, cibleIds: ["clerc"], auContact: true, jetsPropres: false });
+    expect(contreLeLanceur.avantage).toBe("disadvantage");
+    expect(contreLeLanceur.raisons).toContain("une malédiction de sa cible le gêne");
+    expect(situationDAttaque({ assaillant: maudit, cible: rien, cibleIds: ["guerriere"], auContact: true, jetsPropres: false }).avantage).toBe("normal");
+  });
+});
