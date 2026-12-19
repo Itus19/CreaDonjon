@@ -143,6 +143,11 @@ export function runEffectList(p: {
   resoudreCible?: (target: string) => string | null;
   /** V4-191 : ce que l'appelant sait de chaque cible (son type), pour les dégâts qui épargnent un type. Absent : rien n'est retiré. */
   profiles?: Readonly<Record<string, TargetProfile>>;
+  /**
+   * V4-197 (Châtiment d'exaltation, esquisse A) : des PV temporaires partagés (`temp_hp.split`) dont le total est déjà
+   * tiré (`total`, le jet d'abord) et les parts choisies par cible (`parts`, en clés de porteur). Sans parts : parts égales.
+   */
+  partage?: { total?: number; parts?: Readonly<Record<string, number>> };
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -161,9 +166,8 @@ export function runEffectList(p: {
     const partages = new Map<number, number[]>();
     liste.forEach((e, i) => {
       if (e.action !== "temp_hp" || !e.split || p.targetIds.length === 0) return;
-      const total = Math.max(0, Math.floor(nombre(e.amount, refs, p.rng)));
-      const n = p.targetIds.length;
-      partages.set(i, p.targetIds.map((_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0)));
+      const total = Math.max(0, Math.floor(p.partage?.total ?? nombre(e.amount, refs, p.rng)));
+      partages.set(i, partagerLesPv(total, p.targetIds, p.partage?.parts));
     });
     for (const [k, cible] of p.targetIds.entries()) {
       const parts = partages.size === 0 ? liste : liste.map((e, i): EffectNode => (partages.has(i) && e.action === "temp_hp" ? { ...e, amount: { op: "num", value: partages.get(i)![k]! } } : e));
@@ -355,5 +359,22 @@ function figerLesDes(tranche: readonly EffetTranche[], lancer: SharedDiceRoller)
       const total = lancer(motif, { action: prochain.action, damageType: prochain.action === "deal_damage" ? prochain.damage_type : undefined, critical, index: index++ });
       liste = surLesMontants(liste, (m) => (cleDeMontant(m) === cle ? { ...m, amount: remplacer(m.amount, motif, total) } : m));
     }
+  });
+}
+
+/**
+ * V4-197 (Châtiment d'exaltation) — partager un total de PV temporaires entre des cibles : les parts choisies, dans
+ * l'ordre des cibles, chacune bornée par ce qui reste (une cible sans part ne reçoit rien) ; sans parts, des parts
+ * égales, le reste aux premières cibles.
+ */
+export function partagerLesPv(total: number, cibles: readonly string[], parts?: Readonly<Record<string, number>>): number[] {
+  const n = cibles.length;
+  if (n === 0) return [];
+  if (!parts) return cibles.map((_, k) => Math.floor(total / n) + (k < total % n ? 1 : 0));
+  let reste = Math.max(0, Math.floor(total));
+  return cibles.map((c) => {
+    const part = Math.min(reste, Math.max(0, Math.floor(parts[c] ?? 0)));
+    reste -= part;
+    return part;
   });
 }

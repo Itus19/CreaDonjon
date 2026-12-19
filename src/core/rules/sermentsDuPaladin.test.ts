@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "./patches";
+import { partagerLesPv } from "./effectList";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "./auras";
 import { onceAJouer, onceApresLaRegle } from "./activation";
 import { optionEnBonusDuSolo } from "./sortsRapides";
@@ -148,6 +149,22 @@ describe("V4-197 — des PV temporaires partagés entre les cibles", () => {
     if (!r.ok) throw new Error(r.detail);
     expect(r.effects.filter((e) => e.action === "temp_hp").map((e) => (e.action === "temp_hp" ? [e.who, e.amount] : null))).toEqual([["aldric", 4], ["brann", 4], ["lyra", 3]]);
   });
+  it("le total déjà tiré et les parts choisies (esquisse A) : aucun dé relancé", () => {
+    const r = runEffectList({
+      effects: [{ action: "temp_hp", who: "target", amount: { op: "dice", count: { op: "num", value: 2 }, faces: 8 }, split: true, chosen: true }],
+      durableEffects: [],
+      actorId: "aldric",
+      targetIds: ["aldric", "brann", "lyra"],
+      ctx: acteurs,
+      originId: "exaltation",
+      currentTurn: null,
+      round: 1,
+      rng: { nextInt: () => { throw new Error("aucun dé"); } },
+      partage: { total: 14, parts: { aldric: 2, brann: 8, lyra: 4 } },
+    });
+    if (!r.ok) throw new Error(r.detail);
+    expect(r.effects.filter((e) => e.action === "temp_hp").map((e) => (e.action === "temp_hp" ? e.amount : null))).toEqual([2, 8, 4]);
+  });
 });
 
 describe("V4-197 — Adversité diminuée (sauvegardes contre la lanceuse dans son aura)", () => {
@@ -219,5 +236,13 @@ describe("V4-197 — Aura d'entrain jusqu'à la fin du tour suivant", () => {
   it("un bonus tombé est retiré quand on en garde un nouveau", () => {
     const once = garderLaVitesseDAura({ "aura-de-vitesse:10": "1:0", autre: "1:0" }, 10, "4:0");
     expect(once).toEqual({ autre: "1:0", "aura-de-vitesse:10": "4:0" });
+  });
+});
+
+describe("V4-197 — Châtiment d'exaltation, le partage choisi (esquisse A)", () => {
+  it("les parts choisies passent dans l'ordre, bornées par ce qui reste ; sans parts, parts égales", () => {
+    expect(partagerLesPv(14, ["a", "b", "c"], { a: 2, b: 8, c: 4 })).toEqual([2, 8, 4]);
+    expect(partagerLesPv(14, ["a", "b", "c"], { a: 10, b: 10 })).toEqual([10, 4, 0]);
+    expect(partagerLesPv(14, ["a", "b", "c"])).toEqual([5, 5, 4]);
   });
 });

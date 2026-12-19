@@ -59,6 +59,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `jet-monstre` | Bouton de jet de monstre | components/rules/MonsterRollButton.tsx | 2 |
 | `identite` | Identité : prénom, nom, naissance | CharacterSheetHeader.tsx (NameFields · BirthFields) | 6 |
 | `actions-jouables` | Onglet Actions — règles jouables (V3.1-131) | components/blocks/ActivationsPanel.tsx · lib/ui/activationFiche.ts | 14 |
+| `repartir-les-pv` | Sous la rangée d'action : un total tiré à répartir, un compteur − / + par cible, « Répartir les N » (V4-197, Châtiment d'exaltation, esquisse A) | components/blocks/RepartirLesPv.tsx · lib/ui/repartirLesPv.ts | 1 |
 | `actions-modifiees` | Actions modifiées : budget du tour, action bonus, sorts (V3.1-166) | components/shell/combat/CombatJoueur.tsx · components/blocks/ActivationsPanel.tsx | 5 |
 | `valeurs-calculees` | Valeurs calculées : dés de bonus, sens, vitesses, maîtrises accordées (V3.1-157) | TuileCaracteristique.tsx · RangeeChiffree.tsx · ActionsTab.tsx · MasteriesTab.tsx · PlayableCharacterSheet.tsx · lib/ui/valeursCalculees.ts · lib/ui/modificateursFiche.ts | 6 |
 

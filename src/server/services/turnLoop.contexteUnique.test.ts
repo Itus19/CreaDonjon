@@ -111,6 +111,7 @@ vi.mock("@/src/server/services/embuscade", () => ({ faireSurgirLaRencontre: vi.f
 vi.mock("@/src/server/services/racket", () => ({ repondreAuRacket: vi.fn() }));
 vi.mock("@/src/server/services/soloScene", () => ({ setScene: vi.fn() }));
 vi.mock("@/src/server/services/hautsFaits", () => ({ releverLesCoups: vi.fn(async () => undefined) }));
+vi.mock("@/src/server/services/aptitudeParLaPhraseSolo", () => ({ aptitudeParLaPhraseSolo: vi.fn(async () => null) }));
 
 const { playTurn, playEncashedTurn } = await import("@/src/server/services/turnLoop");
 

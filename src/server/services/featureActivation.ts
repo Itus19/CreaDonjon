@@ -56,7 +56,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -147,6 +147,11 @@ export interface ActivateFeatureSuccess {
   targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /**
+   * V4-197 (Châtiment d'exaltation, esquisse A) : le total tiré, à répartir ; rien n'est encore dépensé ni appliqué.
+   * `parts` : la répartition proposée par défaut (parts égales), par participant visé.
+   */
+  partage?: { total: number; parts: Record<string, number> };
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
@@ -197,6 +202,12 @@ export async function activateFeature(
     armeLiee?: string;
     /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
     enchainee?: true;
+    /**
+     * V4-197 (Châtiment d'exaltation, esquisse A) : un partage de PV temporaires choisi après le jet. Sans `parts`, en
+     * combat, le serveur tire le total, le garde pour ce tour et le rend sans rien dépenser ; avec `parts` (par participant
+     * visé), il joue l'activation avec ce total-là. Hors combat : parts égales, en un geste.
+     */
+    partage?: { parts?: Readonly<Record<string, number>> };
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /** V4-179 : le sort est déjà lancé (solo, `castSpell`), sa concentration posée : elle n'est pas reposée ici. */
@@ -577,8 +588,23 @@ export async function activateFeature(
     }
   }
 
+  // V4-197 (Châtiment d'exaltation, esquisse A) : le jet d'abord, le partage ensuite ; en combat seulement.
+  const partageChoisi = combatId !== null && effectNodes.some((e) => e.action === "temp_hp" && e.split === true && e.chosen === true);
+  const clePartage = `partage:${params.ruleKey}:${params.activationId}`;
+  const totalGarde = partageChoisi ? await totalGardeCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, callerIsGm: params.callerIsGm }) : null;
+  let partage: { total?: number; parts?: Record<string, number> } | undefined = totalGarde !== null ? { total: totalGarde } : undefined;
+  const tirageSeul = partageChoisi && !params.partage?.parts;
+  if (partageChoisi && params.partage?.parts) {
+    if (totalGarde === null) return { ok: false, reason: "requires_not_met", detail: "partage_sans_tirage" };
+    const etrangere = Object.keys(params.partage.parts).find((id) => !cibles.includes(id));
+    if (etrangere) return { ok: false, reason: "unknown_target", detail: etrangere };
+    const somme = Object.values(params.partage.parts).reduce((t, n) => t + Math.max(0, Math.floor(n)), 0);
+    if (somme > totalGarde) return { ok: false, reason: "amount_out_of_range", detail: `${somme}/${totalGarde}` };
+    partage = { total: totalGarde, parts: Object.fromEntries(Object.entries(params.partage.parts).map(([id, n]) => [`participant:${id}`, n])) };
+  }
   const plan = planActivation({
     block,
+    ...(partage ? { partage } : {}),
     activationId: params.activationId,
     variantId,
     actorId: params.entityId,
@@ -609,6 +635,21 @@ export async function activateFeature(
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+  // V4-197 (esquisse A) : le jet seul — le total (gardé pour ce tour : le relire ne relance pas), rien de dépensé.
+  if (tirageSeul) {
+    const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + (e.action === "temp_hp" && e.who === `participant:${id}` ? e.amount : 0), 0);
+    const total = totalGarde ?? cibles.reduce((t, id) => t + parCible(id), 0);
+    if (totalGarde === null) await garderUnTotalCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, total, callerIsGm: params.callerIsGm });
+    return {
+      ok: true,
+      changes: [`${activation.label.fr ?? params.activationId} : ${total} points de vie temporaires à répartir.`],
+      applied: [],
+      used: { ...state.resources },
+      overBudget: false,
+      targets: [],
+      partage: { total, parts: Object.fromEntries(cibles.map((id) => [id, parCible(id)])) },
+    };
+  }
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
   if (params.armeLiee !== undefined) {
     const objet = ctx.inventoryData?.items.find((i) => i.id === params.armeLiee) as { equipped?: boolean; ref?: { kind: string; key?: string } } | undefined;

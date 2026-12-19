@@ -173,6 +173,8 @@ export function planActivation(p: {
   retraits?: readonly string[];
   /** V4-108 : les créatures que la zone posée épargne (Esprits gardiens), désignées au lancement. */
   spared?: readonly string[];
+  /** V4-197 (Châtiment d'exaltation) : le total déjà tiré et les parts choisies d'un partage de PV temporaires. */
+  partage?: { total?: number; parts?: Readonly<Record<string, number>> };
   /** V4-171 (Guérison suprême) : les dés des soins de l'activation valent leur maximum. */
   maxHealDice?: boolean;
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
@@ -296,6 +298,7 @@ export function planActivation(p: {
       ...(p.spared ? { spared: p.spared } : {}),
       ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
       ...(p.profiles ? { profiles: p.profiles } : {}),
+      ...(p.partage ? { partage: p.partage } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;

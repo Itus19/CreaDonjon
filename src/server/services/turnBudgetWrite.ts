@@ -276,6 +276,31 @@ export async function faitCeTour(supabase: TypedClient, params: { campaignId: st
   return params.cles.some((cle) => once[cle] === stamp);
 }
 
+/**
+ * V4-197 (Châtiment d'exaltation) — un total tiré gardé sur le compte de tour du personnage (`cle` → `<son tour>|<total>`),
+ * pour le répartir au geste suivant sans relancer : lu (`null` s'il n'est pas de son dernier tour), ou posé.
+ * Coût : le combat et ses lignes ; une écriture pour poser.
+ */
+export async function totalGardeCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cle: string; callerIsGm: boolean }): Promise<number | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const valeur = (lu.success ? lu.data : EMPTY_TURN_USAGE).once[params.cle];
+  const [quand, total] = (valeur ?? "").split("|");
+  return quand === stamp && total !== undefined && /^\d+$/.test(total) ? Number(total) : null;
+}
+
+export async function garderUnTotalCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cle: string; total: number; callerIsGm: boolean }): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: initial, over: false }), undefined, (once, stamp) => ({ ...once, [params.cle]: `${stamp}|${Math.max(0, Math.floor(params.total))}` }));
+  return r !== null;
+}
+
 async function readTurnUsage(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },

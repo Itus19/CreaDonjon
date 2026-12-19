@@ -18,6 +18,7 @@ import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
+import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -729,7 +730,9 @@ async function applyResolvedTurn(
   const paladin =
     ordre || lutte || rage || source || druide || moineLibre || params.choiceKind !== "free"
       ? null
-      : await paladinSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
+      : ((await paladinSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore })) ??
+        // V4-197 : sinon une aptitude de sous-classe nommée en entier (Vœu de gloire, Châtiment d'exaltation et son partage).
+        (await aptitudeParLaPhraseSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: Boolean(sceneBefore?.activeCombatId) })));
   const paladinEnCombat = paladin?.geste ? { geste: paladin.geste, fait: paladin.fait, aide: null } : null;
   // V4-171 : le Conduit divin du clerc par la phrase (Renvoi, Étincelle divine, Survivance), en combat.
   const clerc =

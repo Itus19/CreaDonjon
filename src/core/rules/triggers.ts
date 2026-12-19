@@ -256,7 +256,7 @@ export type EffectNode =
   | { action: "stabilize"; who: string }
   /** ADR 0095 (V3.1-204) — des PV temporaires : on garde le plus grand des deux, jamais la somme. */
   /** V4-197 (Châtiment d'exaltation) : `split`, une réserve lancée une fois et partagée à parts égales entre les cibles (`runEffectList`). */
-  | { action: "temp_hp"; who: string; amount: FormulaNode; split?: true }
+  | { action: "temp_hp"; who: string; amount: FormulaNode; split?: true; /** V4-197 (esquisse A) : le partage se choisit après le jet (à la table : un compteur par cible). */ chosen?: true }
   | { action: "spend_resource"; who: string; key: string; amount: FormulaNode }
   | { action: "move"; who: string; zone: TriggerZone }
   /**
@@ -603,7 +603,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     }),
     z.object({ action: z.literal("kill"), who: z.string().min(1) }),
     z.object({ action: z.literal("stabilize"), who: z.string().min(1) }),
-    z.object({ action: z.literal("temp_hp"), who: z.string().min(1), amount: zFormulaNode, split: z.literal(true).optional() }),
+    z.object({ action: z.literal("temp_hp"), who: z.string().min(1), amount: zFormulaNode, split: z.literal(true).optional(), chosen: z.literal(true).optional() }),
     z.object({
       action: z.literal("spend_resource"),
       who: z.string().min(1),
