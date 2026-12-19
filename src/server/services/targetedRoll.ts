@@ -48,7 +48,7 @@ import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
-import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
+import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
@@ -62,7 +62,7 @@ import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
-import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, sortAppuye, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
   armeDuPersonnage,
@@ -266,6 +266,7 @@ export async function fireActorTriggers(
         runtime,
         event,
         scene: params.scene ?? undefined,
+        garde: { entityId: params.actorEntityId, campaignId: params.campaignId },
       });
       effects.push(...out.effects);
     } catch (err) {
@@ -1301,7 +1302,11 @@ export async function resolveTargetedRoll(
       fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
       return "total";
     }
-    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
+    const abriLu = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
+    // V4-118 (H10) : la fiche de l'attaquant fait ignorer l'abri partiel ou important (attaque de sort, arme à distance).
+    const genre = sort ? "spell_attack" : action.kind === "weapon" && armeDuJet && ctx?.weaponByKey[armeDuJet.key]?.isRanged ? "ranged_weapon" : "melee_weapon";
+    const bonus = ctx ? (abriApresLesRegles(abriLu, ctx.sheet.ignoredCover, genre) ?? 0) : abriLu;
+    if (abriLu > 0 && bonus === 0) fait(`${nomDeLAbri(abriLu)} de ${target.label} ignoré par ${ctx?.entityName ?? "l'attaquant"}.`);
     if (bonus > 0) {
       const source = mur && mur.bonus === bonus ? mur.label : aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
       fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
@@ -2419,7 +2424,7 @@ export async function resolveTargetedRoll(
       const noms = mm.ids.map((id) => metamagie(id).nom).join(", ");
       fait(`Métamagie : ${noms} (${mm.points} point${mm.points > 1 ? "s" : ""} de sorcellerie${mm.gratuite ? `, ${metamagie(mm.gratuite).nom} offert par l'Apothéose arcanique` : ""}).`);
     };
-    const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
+    const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, mechanics?.level);
     // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.

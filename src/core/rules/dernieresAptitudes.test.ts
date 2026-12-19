@@ -107,7 +107,7 @@ describe("Perception divine", () => {
 
 describe("Vigilant, Utilisation d'objets magiques, Métamagie", () => {
   it("Vigilant : le bonus de maîtrise à l'Initiative", () => {
-    expect(MODIFIERS["alert"]!.modifiers).toEqual([{ target: "initiative", op: "add", value: { op: "ref", name: "proficiency" } }]);
+    expect(MODIFIERS["alert"]!.modifiers).toEqual([{ target: "initiative", op: "add", value: { op: "ref", name: "proficiency" } }, { target: "initiative.swap", op: "set", value: 1 }]);
   });
   it("Utilisation d'objets magiques n'a plus de lacune", () => {
     expect(PLAYABLE["thief-use-magic-device"]).toBeUndefined();

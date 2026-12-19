@@ -19,7 +19,7 @@ import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTIO
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
 import { activateFeature } from "@/src/server/services/featureActivation";
-import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, sortAppuye, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, ciblesAuNiveau, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { attackVerdict } from "@/src/core/rules/targeting";
@@ -64,6 +64,7 @@ import { ouvrirCombatSolo } from "@/src/server/services/soloCombatOpening";
 import { convoquerEnSolo } from "@/src/server/services/soloConvocations";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { abriDeLaCible, ciblesDeZoneDuPj, murQuiArreteLeSortSolo } from "@/src/server/services/scenePlan";
+import { abriApresLesRegles } from "@/src/core/rules/abri";
 import { sortSurUnMurEnSolo } from "@/src/server/services/pansDeMur";
 import { origineDuSortSolo } from "@/src/server/services/familierALaTable";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -615,7 +616,9 @@ export async function castSoloSpell(
       try {
         const abri = await abriDeLaCible(supabase, { campaignId: params.campaignId, actorEntityId: depuis?.origine ?? ctx.entityId, targetId: c.id });
         if (abri?.bonus === null && spell.genre === "attack") return { error: "total_cover" };
-        if (abri?.bonus) abris.set(c.id, abri.bonus);
+        // V4-118 (H10) : une attaque de sort qui ignore l'abri partiel ou important ; une sauvegarde le garde.
+        const bonusLu = abri?.bonus && spell.genre === "attack" ? abriApresLesRegles(abri.bonus, ctx.sheet.ignoredCover, "spell_attack") : (abri?.bonus ?? 0);
+        if (bonusLu) abris.set(c.id, bonusLu);
       } catch (e) {
         // Le sort passe d'abord : sans plan lisible, il se joue comme sans plan.
         console.error("Abri de la cible du sort non mesuré", e);
@@ -713,7 +716,7 @@ export async function castSoloSpell(
     lireLumiere: (fiche) => lumiereDuLanceurEnPlace(supabase, { campaignId: params.campaignId, ctx: fiche, locale: params.locale }),
     ...(nommeesMM.some((id) => id !== "seeking") ? { metamagie: { ids: nommeesMM.filter((id): id is MetamagieId => id !== "seeking"), transmuteEn: typeTransmuteDansLaPhrase(params.text ?? "") ?? undefined, souple: true } } : {}),
   };
-  const appuye = ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP) && spell.level === 0;
+  const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, spell.level);
   const minutes = castingMinutes(spell.castingTime ?? { unit: "action", amount: 1 }, rituel);
   if (rituel) facts.push(`${who} lance ${spell.label} en rituel : aucun emplacement, ${minutes} minutes d'incantation.`);
   const detail: Record<string, unknown> = {

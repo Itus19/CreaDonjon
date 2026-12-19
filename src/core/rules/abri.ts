@@ -23,6 +23,32 @@ export function abriLePlusFort(...bonus: (number | null)[]): number | null {
   return Math.max(0, ...(bonus as number[]));
 }
 
+/**
+ * V4-118 (H10) — ignorer l'abri d'une cible. Une règle (un don du contenu personnel, une règle maison) pose un
+ * drapeau : `cover.ignore` (toute attaque), `cover.ignore.ranged_weapon` (une attaque d'arme à distance) ou
+ * `cover.ignore.spell_attack` (une attaque de sort). L'abri partiel et l'abri important ne comptent plus ;
+ * l'abri total, lui, interdit toujours de viser la cible.
+ */
+export const GENRES_D_ABRI_IGNORE = ["all", "ranged_weapon", "spell_attack"] as const;
+export type AbriIgnore = (typeof GENRES_D_ABRI_IGNORE)[number];
+export type GenreDAttaque = "melee_weapon" | "ranged_weapon" | "spell_attack";
+
+/** La cible de modificateur d'un genre : `cover.ignore` pour `all`, `cover.ignore.<genre>` sinon. */
+export function cibleDAbriIgnore(genre: AbriIgnore): string {
+  return genre === "all" ? "cover.ignore" : `cover.ignore.${genre}`;
+}
+
+/** Vrai si l'attaque de ce genre ne voit pas l'abri partiel ou important de sa cible. */
+export function abriIgnorePour(ignores: readonly AbriIgnore[] | undefined, attaque: GenreDAttaque): boolean {
+  return (ignores ?? []).some((g) => g === "all" || g === attaque);
+}
+
+/** Le bonus d'abri qui reste après la règle : 0 si l'attaque l'ignore, l'abri total (`null`) jamais. */
+export function abriApresLesRegles(bonus: number | null, ignores: readonly AbriIgnore[] | undefined, attaque: GenreDAttaque): number | null {
+  if (bonus === null) return null;
+  return abriIgnorePour(ignores, attaque) ? 0 : bonus;
+}
+
 export function nomDeLAbri(bonus: number): string | null {
   return bonus >= ABRI_IMPORTANT ? "Abri important" : bonus >= ABRI_PARTIEL ? "Abri partiel" : null;
 }

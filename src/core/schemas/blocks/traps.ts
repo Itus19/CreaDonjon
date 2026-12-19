@@ -40,6 +40,8 @@ export const zTrapInstance = z.object({
   plan: zPiegeSurLePlan.optional(),
   /** Un piège qui continue après s'être déclenché (la pierre qui roule) : `true` quand il s'est arrêté (contre un mur, ou freiné). Facultatif. */
   arrete: z.boolean().optional(),
+  /** V4-118 (H13) : ce que ses tables sans remise ont déjà tiré (clé `table:<nom>`, un bit par entrée). Facultatif. */
+  tirages: z.record(z.string().regex(/^table:/), z.number().int().nonnegative()).optional(),
 });
 export type TrapInstance = z.infer<typeof zTrapInstance>;
 

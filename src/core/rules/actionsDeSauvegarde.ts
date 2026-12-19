@@ -4,7 +4,7 @@ import type { Ability } from "./abilities";
 import { runEffectList } from "./effectList";
 import { degatsDeFormule, formuleDeDegats, typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import type { ZoneDeSort } from "./npcSpells";
-import { degatsAvecDerobade } from "./roublard";
+import { degatsAvecDerobade, type Esquive } from "./roublard";
 import { feetToMeters } from "./spellForm";
 import type { AggravationDEtat } from "./durableEffects";
 import type { EffectNode } from "./triggers";
@@ -329,7 +329,7 @@ export function resoudreSauvegardePnj(
     sauvegardes: Partial<Record<Ability, number>>;
     /** V4-66 : sauvegardes avec l'avantage (Esquiver). */ avantage?: readonly Ability[];
     /** V4-184 : sauvegardes avec le désavantage (Souffle affaiblissant) ; avec l'avantage aussi, le jet est normal. */ desavantage?: readonly Ability[];
-    /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). */ evasion?: boolean;
+    /** V4-125 : Esquive totale, et les états qui l'empêchent (Neutralisé). V4-118 (H1) : ou ses caractéristiques. */ evasion?: Esquive;
     conditions?: readonly string[];
   }[],
   rng: Rng,
@@ -343,7 +343,7 @@ export function resoudreSauvegardePnj(
         features: [],
         numbers: Object.fromEntries(Object.entries(c.sauvegardes).map(([k, v]) => [`save.${k}`, v])),
         ...(c.avantage?.length || c.desavantage?.length ? { saveOutcomes: issuesDesSauvegardes(c.avantage ?? [], c.desavantage ?? []) } : {}),
-        ...(c.evasion ? { evasion: true } : {}),
+        ...(c.evasion ? { evasion: c.evasion } : {}),
       },
     ]),
   );
@@ -384,10 +384,10 @@ export function issueDeSauvegardeRefaite(
   a: NpcSaveAction,
   degatsLances: number,
   passed: boolean,
-  derobade?: { conditions: readonly string[] },
+  derobade?: { conditions: readonly string[]; /** V4-118 (H1) : les caractéristiques protégées ; absent : la Dextérité. */ evasion?: Esquive },
 ): { degats: number; etats: string[] } {
   const degats = a.failDamage
-    ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, dex: a.ability === "dex", evasion: derobade !== undefined, conditions: derobade?.conditions ?? [] })
+    ? degatsAvecDerobade({ degats: degatsLances, reussie: passed, moitieSurReussite: a.halfOnSuccess, ability: a.ability, evasion: derobade === undefined ? false : (derobade.evasion ?? true), conditions: derobade?.conditions ?? [] })
     : 0;
   return { degats, etats: !passed && a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])] : [] };
 }

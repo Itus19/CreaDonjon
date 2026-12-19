@@ -167,6 +167,11 @@ export const ACTION_RESTRICTIONS = [
   "one_thing_per_turn",
   /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
   "no_attack",
+  /**
+   * V4-118 (H12) : l'objet que l'effet nomme (la ligne du sac d'une malédiction, ou l'objet source `item:<id>`) ne
+   * quitte pas le porteur : ni lâché, ni donné, ni vendu, ni ôté. Délivrance des malédictions (C20) lève l'effet.
+   */
+  "keep_item",
   /** V4-195 : ne peut se relever d'elle-même (Fou rire) ; lu par le geste « se relever ». */
   "no_stand_up",
 ] as const;
@@ -594,10 +599,42 @@ export const zDurableEffect = z.object({
    */
   beam: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
   /**
+   * V4-118 (brique étroite H6) — des exemplaires qui coexistent (les appareils mécaniques du gnome des roches) :
+   * le porteur garde au plus `max_active` effets de cette règle qui portent ce plafond, toutes variantes comprises ;
+   * un de plus fait tomber le plus ancien. Sans plafond, relancer un effet le rafraîchit au lieu de l'empiler.
+   */
+  max_active: z.number().int().min(1).max(10).optional(),
+  /**
+   * V4-118 (H6) : l'effet fabrique un petit objet, une vraie ligne du sac du porteur (l'appareil mécanique : CA 5,
+   * 1 PV). La ligne naît avec l'effet et disparaît quand il prend fin (8 heures, démonté, le plus ancien sous le plafond).
+   */
+  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100) }).optional(),
+  /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
    */
   conduct: zConductBrick.optional(),
+  /**
+   * V4-118 (brique étroite H9) — un état à niveaux (l'Épuisement) : un niveau
+   * courant qui s'empile, un malus par niveau à chaque test d20 et à la
+   * Vitesse, le niveau qui tue, et ce qu'un repos long retire. Le niveau vit
+   * dans l'état de jeu (`exhaustion`, borné à 6), pas dans l'effet : d'où
+   * `max` au plus 6. Une variante maison change les valeurs, pas la forme.
+   */
+  levels: z
+    .object({
+      max: z.number().int().min(1).max(6),
+      /** Retranché à chaque test d20 (attaque, sauvegarde, test, Initiative, jet contre la mort), par niveau. */
+      d20_penalty: z.number().int().min(0).max(10),
+      /** Pieds retirés à chaque Vitesse, par niveau. */
+      speed_ft: z.number().int().min(0).max(30),
+      /** À ce niveau, la créature meurt. Absent : aucun niveau ne tue. */
+      fatal: z.number().int().min(1).max(6).optional(),
+      /** Niveaux retirés par un repos long terminé (au moins 0). */
+      long_rest_loss: z.number().int().min(0).max(6),
+    })
+    .refine((l) => l.fatal === undefined || l.fatal <= l.max, { message: "Le niveau qui tue ne dépasse pas le niveau maximal." })
+    .optional(),
   /**
    * V4-195 (Image miroir) : des doubles illusoires. Chaque attaque qui touche le porteur lance un d6 par double
    * restant ; un 3 ou plus, et c'est un double qui est touché, et détruit. Le dernier détruit, l'effet tombe.
@@ -631,6 +668,8 @@ export const zDurableEffect = z.object({
     .optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
+/** V4-118 (H9) : l'échelle d'un état à niveaux. */
+export type EchelleDEtat = NonNullable<DurableEffect["levels"]>;
 
 // --- la charge d'effets ------------------------------------------------------
 

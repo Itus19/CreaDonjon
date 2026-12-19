@@ -51,7 +51,7 @@ import { rechargeAbilitiesFrom, rollRechargesAtTurnStart } from "@/src/core/rule
 import { MARQUE_REGENERE_A_ZERO } from "@/src/core/rules/legendaires";
 import { serverRng } from "@/src/server/services/rng";
 import { advanceTurnSkipping, estObjetDeSort, isOutOfFight, retreatTurnSkipping } from "@/src/core/rules/targeting";
-import { offreVigilant, VIGILANT } from "@/src/core/rules/vigilant";
+import { offreVigilant } from "@/src/core/rules/vigilant";
 import { CLE_DECALAGE_SECOND_TOUR, ouvrirLeSecondTour, prochainTourAvecReflexes, type SecondTourDansLOrdre } from "@/src/core/rules/roublard";
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -385,7 +385,8 @@ export async function addEntityParticipant(
   // V4-126 : un Voleur ajouté en cours de combat a sa seconde ligne du round 1 aussitôt : son décalage se note
   // avec la fiche déjà lue (une écriture, seulement s'il a la règle). Sans elle, rien : le « Tour suivant » note 0.
   // V4-191 : Vigilant reçoit l'offre d'échanger son Initiative, dans la même écriture.
-  const vigilant = ctx.sheet.features.some((f) => f.key === VIGILANT);
+  // V4-118 (H3) : l'échange d'Initiative est un drapeau de la fiche (`initiative.swap`), posé par Vigilant ou une règle maison.
+  const vigilant = ctx.sheet.initiativeSwap;
   if (ctx.sheet.secondTurnOffset > 0 || vigilant) {
     const usage = turnUsageOf(ligne.turn_usage);
     let once = usage.once;

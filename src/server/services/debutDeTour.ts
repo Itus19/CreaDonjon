@@ -75,6 +75,7 @@ export async function debutDuTourDuPersonnage(
       sheet: ctx.sheet,
       runtime,
       event: { event: moment, subject: params.entityId },
+      garde: { entityId: params.entityId, campaignId: params.campaignId, actorUserId: params.callerId },
     });
     if (out.effects.length === 0) return faitsDuPoison;
 

@@ -14,7 +14,7 @@ import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
-import { bonusDeDechargeDechirante, vigueurFielonne } from "@/src/core/rules/occultiste";
+import { vigueurFielonne } from "@/src/core/rules/occultiste";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -66,7 +66,9 @@ import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
-import { appliquerLEpuisement } from "@/src/core/rules/epuisement";
+import { appliquerLEpuisement, niveauApresReposLong } from "@/src/core/rules/epuisement";
+import type { EchelleDEtat } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -238,6 +240,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-118 (H9) : l'échelle de l'Épuisement de son ruleset, lue quand il est épuisé ; absente : le glossaire 2024. */
+  echelleDEpuisement?: EchelleDEtat;
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -474,7 +478,10 @@ export async function resolveCharacterActionContext(
     carriedWeight,
     porteurs
   );
-  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement);
+  // V4-118 (H9) : l'échelle de l'Épuisement vient de sa fiche dans le ruleset (une variante peut la changer) ;
+  // lue seulement quand le personnage est épuisé (définitions gardées 5 minutes en mémoire, `definitionsDEtats.ts`).
+  const echelleDEpuisement = epuisement > 0 ? (await definitionsDEtatsDuRuleset(supabase, rulesetId)).exhaustion?.levels : undefined;
+  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement, echelleDEpuisement);
 
   const hitDiceTotals: Record<string, number> = {};
   for (const cl of build.classes) {
@@ -489,6 +496,7 @@ export async function resolveCharacterActionContext(
     entityName: entity.name,
     worldId: entity.world_id,
     campaignId,
+    ...(echelleDEpuisement ? { echelleDEpuisement } : {}),
     characterData,
     characterBlockRow: characterRow,
     inventoryBlockRow: inventoryRow ?? null,
@@ -1140,14 +1148,13 @@ export async function castSpell(
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
         const damageType = info.damageType ?? transmute ?? summary.damageType;
-        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", spellKey: params.spellKey, ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
-        // V4-136 : Décharge déchirante (le Charisme aux dégâts du sort mineur désigné) ; Vigueur fiélonne (le dé au maximum).
-        const dechirante = niveauDuSort === 0 ? bonusDeDechargeDechirante(ctx.characterData.choices, params.spellKey, ctx.sheet.abilities.cha.mod) : 0;
+        // V4-136 : Vigueur fiélonne (le dé au maximum). V4-118 (H2) : Décharge déchirante est une donnée (`damage.spell.key.{choice:…}`), dans `extra`.
         const maximum = surcharge !== null || vigueurFielonne(ctx.characterData.choices, params.spellKey, gratuit.gratuit) || soinAuMax;
-        const entreeDegats = { formula: texte, bonus: extra.value + dechirante + disciple, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
+        const entreeDegats = { formula: texte, bonus: extra.value + disciple, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
         let principal: DamageRollResult;
         // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
         if (metamagie?.ids.includes("empowered") && !maximum) {
@@ -1692,7 +1699,7 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),

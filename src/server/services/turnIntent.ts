@@ -132,6 +132,7 @@ import { avecCoupAuContact, choseVisee, frapperLaChoseVisee, lancerLArmeAuSol } 
 import { assommeDemande, IMPROVISED_ACTION_ID, maitriseDeLArme, TERMES_IMPROVISES_FR } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
+import { abriApresLesRegles } from "@/src/core/rules/abri";
 import { estUnProjectile } from "@/src/core/rules/zones";
 import { armeMagique } from "@/src/core/rules/sheet";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1793,6 +1794,12 @@ export async function proposeIntentRequest(
     if (tenue && !("error" in tenue) && tenue.weapon.isRanged) {
       const tir = { projectile: estUnProjectile({ proprietes: tenue.weapon.properties }), magique: armeMagique(ctx.sheet, choice.actionId) };
       if (await murQuiArreteLeTirSolo(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, targetId: target.id, tir })) return { error: "total_cover" };
+    }
+    // V4-118 (H10) : une règle fait ignorer l'abri partiel ou important (une attaque d'arme à distance, ou toute attaque).
+    const genre = tenue && !("error" in tenue) && tenue.weapon.isRanged ? "ranged_weapon" : "melee_weapon";
+    if (abri && abri.bonus && abriApresLesRegles(abri.bonus, ctx.sheet.ignoredCover, genre) === 0) {
+      basis.what = `${basis.what}, l'abri de ${target.label} ne compte pas (${COVER_LABEL_FR[abri.level]})`;
+      abri = { ...abri, bonus: 0 };
     }
     if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}${abri.source ? `, ${abri.source}` : ""}, +${abri.bonus} à la CA)`;
   }

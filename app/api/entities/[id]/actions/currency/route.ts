@@ -11,6 +11,7 @@ const ERROR_RESPONSES = {
   insufficient_funds: { message: "Fonds insuffisants, même en cassant des pièces plus grosses.", status: 400 },
   item_not_found: { message: "Cet objet n'est pas dans l'inventaire.", status: 404 },
   unknown_coin: { message: "Cette pièce n'existe pas dans le système monétaire de ce monde.", status: 400 },
+  kept_item: { message: "Un effet retient cet objet : impossible de s'en séparer avant Délivrance des malédictions.", status: 409 },
 } as const;
 
 // Interrupteur « currency » de la table (V3.1-108) : le MJ peut se réserver la monnaie.

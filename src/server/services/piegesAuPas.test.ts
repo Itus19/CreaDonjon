@@ -61,3 +61,27 @@ describe("V4-96 — un piège du plan joue au pas, écran du MJ fermé (lecture 
     erreur.mockRestore();
   });
 });
+
+describe("V4-118 (H13) — au pas, les tirages sans remise du piège sont gardés", () => {
+  it("la seconde écriture signée porte l'état d'après et les tirages, à la version suivante", async () => {
+    vi.mocked(frapperAvecLePiege).mockImplementationOnce(async (_s, p) => {
+      expect(await p.garderLesTirages!({ "table:Rouages": 1 })).toBe(true);
+      return ["frappe pj"];
+    });
+    expect(await pas(ligne("brann", "Brann"))).toEqual(["frappe pj"]);
+    const seconde = vi.mocked(springTrapForEngine).mock.calls[1]![1];
+    expect(seconde).toMatchObject({ blockId: BLOC, expectedVersion: 5, trap: { id: "fosse-1", etat: "inerte", declenchements: 1, tirages: { "table:Rouages": 1 } } });
+  });
+
+  it("une écriture refusée rend `false` et le dit au journal, sans arrêter le pas", async () => {
+    const erreur = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.mocked(springTrapForEngine).mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error("40001"));
+    vi.mocked(frapperAvecLePiege).mockImplementationOnce(async (_s, p) => {
+      expect(await p.garderLesTirages!({ "table:Rouages": 1 })).toBe(false);
+      return ["frappe pj"];
+    });
+    expect(await pas(ligne("brann", "Brann"))).toEqual(["frappe pj"]);
+    expect(erreur).toHaveBeenCalled();
+    erreur.mockRestore();
+  });
+});

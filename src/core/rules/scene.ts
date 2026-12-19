@@ -314,7 +314,8 @@ export interface SceneState {
       typeDegats: string | null;
       etat: string | null;
       moitie: boolean;
-      derobade?: { conditions: string[] };
+      /** V4-118 (H1) : `evasion`, les caractéristiques protégées ; absent : la Dextérité. */
+      derobade?: { conditions: string[]; evasion?: string[] };
       /** V4-176 : l'état ratée se secoue par une sauvegarde refaite à la fin de chacun de ses tours (tenu par un effet qui dure). */
       repetee?: true;
       /** V4-184 : l'état tombe à la fin du prochain tour du PNJ ; `immunite` : réussie, elle immunise pour 24 heures. */
@@ -660,7 +661,7 @@ export const zSceneState = z.object({
           typeDegats: z.string().max(40).nullable(),
           etat: z.string().max(40).nullable(),
           moitie: z.boolean(),
-          derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
+          derobade: z.object({ conditions: z.array(z.string().max(60)).max(30), evasion: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).max(6).optional() }).optional(),
           repetee: z.literal(true).optional(),
           prochainTour: z.literal(true).optional(),
           immunite: z.literal(true).optional(),

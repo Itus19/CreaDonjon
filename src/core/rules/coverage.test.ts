@@ -93,7 +93,8 @@ describe("coverageOf : un état par le moteur", () => {
     expect(coverageOf({ category: "condition", key: "invisible" }).state).toBe("playable");
     // V4-105 : écrit en briques, joué en partie (il ne vieillit plus).
     expect(coverageOf({ category: "condition", key: "petrified" }).state).toBe("partial");
-    expect(coverageOf({ category: "condition", key: "exhaustion" }).state).toBe("unevaluated");
+    // V4-118 (H9) : un état à niveaux, joué ; la mort au niveau qui tue reste un écart.
+    expect(coverageOf({ category: "condition", key: "exhaustion" }).state).toBe("partial");
     // V4-110 : Assourdi pose `hearing.none` (réveil au bruit, test d'ouïe raté d'office).
     expect(coverageOf({ category: "condition", key: "deafened" }).state).toBe("playable");
   });
