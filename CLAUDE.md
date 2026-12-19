@@ -137,7 +137,7 @@ Créer ou compléter des fiches de règles (sous-classes, dons, historiques, esp
 
 **Pour le noyau pur (`src/core`) : écris les tests d'abord.** C'est là qu'est toute la logique difficile, et ces tests s'exécutent en millisecondes.
 
-**Interface : le catalogue suit le code.** Avant de créer un élément, cherche-le au catalogue (`docs/CHARTE-UI.md` §9) et réutilise-le. Un élément nouveau ou modifié met sa planche à jour (`docs/catalogue/README.md`). Jamais d'émoji : icônes au trait ou glyphes de texte (§10).
+**Interface : le catalogue suit le code.** Avant de créer un élément, cherche-le au catalogue (`docs/CHARTE-UI.md` §9) et réutilise-le. Un élément nouveau ou modifié met sa planche à jour (`docs/catalogue/README.md`). Jamais d'émoji : icônes au trait ou glyphes de texte (§10). Une mécanique de jeu prend l'une des sept formes de `specs/grammaire-des-mecaniques.md` (ADR 0179) : pas d'esquisse si une forme convient.
 
 **Les plans gratuits sont une contrainte de conception** (`docs/QUOTAS.md`). Un débordement ne facture rien : il coupe l'app pour toute la table. Tout nouveau chargement, sondage, abonnement temps réel ou script contre la vraie base dit ce qu'il consomme. On teste sobrement : jamais de compte neuf, et pas de suite complète en boucle.
 
