@@ -127,6 +127,11 @@ export async function frapperAvecLePiege(
     victime: VictimeDuPiege;
     /** V4-118 (H13) : le bloc des pièges, pour y garder ce que ses tables sans remise tirent ; absent, le tirage ne vaut que pour ce coup. */
     bloc?: BlocDesPieges;
+    /**
+     * V4-118 (H13) : sans le bloc (le pas d'une joueuse en combat, écriture signée), qui garde les tirages : rend
+     * `false` si l'écriture a échoué. Appelé seulement quand une table sans remise a tiré.
+     */
+    garderLesTirages?: (tirages: Record<string, number>) => Promise<boolean>;
   },
 ): Promise<string[]> {
   const palier = palierDuPiege(p.piege, p.instance.palier) ?? p.piege.paliers[0]!;
@@ -183,9 +188,11 @@ export async function frapperAvecLePiege(
   }
 
   const tirages = tiragesDesTables(joue.effects);
-  if (p.bloc && Object.keys(tirages).length > 0) {
-    const courante = p.bloc.data.traps.find((t) => t.id === p.instance.id) ?? p.instance;
-    const ecrit = await ecrireLePiege(supabase, { bloc: p.bloc, instance: { ...courante, tirages: { ...(courante.tirages ?? {}), ...tirages } }, callerId: p.callerId });
+  if (Object.keys(tirages).length > 0 && (p.bloc || p.garderLesTirages)) {
+    const courante = p.bloc?.data.traps.find((t) => t.id === p.instance.id) ?? p.instance;
+    const ecrit = p.bloc
+      ? await ecrireLePiege(supabase, { bloc: p.bloc, instance: { ...courante, tirages: { ...(courante.tirages ?? {}), ...tirages } }, callerId: p.callerId })
+      : await p.garderLesTirages!(tirages);
     if (!ecrit) console.error("Piège : ses tirages sans remise ne sont pas gardés (le bloc a changé)", p.instance.id);
   }
 
