@@ -6312,7 +6312,7 @@ async function jouerTourDesPnjSansSelles(
     if (plusHauts) usagesNeufs.set(l.entity_id, plusHauts);
   }
   // Ses sorts lui reviennent à son repos long, d'après sa routine (une requête, seulement s'il en a dépensé).
-  const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, [...usagesNeufs.keys()]) : new Map();
+  const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, params.campaignId, [...usagesNeufs.keys()]) : new Map();
   for (const [id, cles] of usagesNeufs) usagesPnj[id] = { retour: retourDesUsages(maintenant, vies.get(id) ?? null), cles };
   const usagesPnjChangent = usagesNeufs.size > 0;
   if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {

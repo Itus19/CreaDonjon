@@ -8,21 +8,27 @@ import { archetypeDeVie, metierDesEntrees } from "@/src/core/worldgen/lifeArchet
 import { zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
 import { zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listActiveAgenda } from "@/src/server/repos/lifeAgenda";
+import { enHeures } from "@/src/core/worldgen/agenda";
 
 type TypedClient = SupabaseClient<Database>;
 
 /**
  * V4-198 — la vie de chaque PNJ (sa graine, son archétype, son agenda et ses états), pour son repos long
- * (`retourDesUsages`). D'abord la scène, sans requête (l'agenda du lieu, les gens qui y sont attachés) ;
- * l'archétype d'un PNJ qui n'y est pas attaché se lit sur sa page : choisi à la main (bloc `personality`)
- * ou déduit de son métier (`infobox`), deux petites requêtes pour tous, et sa graine tirée de son
- * identifiant. Sans archétype, `archetype: null` : il dort la nuit.
+ * (`retourDesUsages`). Son agenda complet (`life_agenda`, ses rendez-vous dans tous les lieux), une
+ * requête ; l'archétype d'abord dans la scène (les gens attachés au lieu), sinon sur sa page : choisi à
+ * la main (bloc `personality`) ou déduit de son métier (`infobox`), deux petites requêtes pour tous, et
+ * sa graine tirée de son identifiant. Sans archétype, `archetype: null` : il dort la nuit. Appelé
+ * seulement quand un PNJ vient de dépenser un sort borné.
  */
-export async function vieDesPnj(supabase: TypedClient, scene: SceneState, ids: readonly string[]): Promise<Map<string, VieDuPnj>> {
+export async function vieDesPnj(supabase: TypedClient, scene: SceneState, campaignId: string, ids: readonly string[]): Promise<Map<string, VieDuPnj>> {
   const vies = new Map<string, VieDuPnj>();
+  const uniques = [...new Set(ids)];
+  if (uniques.length === 0) return vies;
+  const lignes = await listActiveAgenda(supabase, { campaignId, now: enHeures(scene.time) });
   const aLire: string[] = [];
-  for (const id of new Set(ids)) {
-    const vie = vieDansLaScene(scene, id);
+  for (const id of uniques) {
+    const vie = vieDansLaScene(scene, id, lignes);
     if (vie.archetype && vie.seed !== undefined) vies.set(id, { seed: vie.seed, archetype: vie.archetype, agenda: vie.agenda, conditions: vie.conditions });
     else aLire.push(id);
   }
@@ -40,7 +46,7 @@ export async function vieDesPnj(supabase: TypedClient, scene: SceneState, ids: r
   }
   for (const id of aLire) {
     const cle = archetypeDeVie({ routine: routines.get(id) ?? null, metier: metierDesEntrees(infoboxes.get(id) ?? []) }).key;
-    const { agenda, conditions } = vieDansLaScene(scene, id);
+    const { agenda, conditions } = vieDansLaScene(scene, id, lignes);
     vies.set(id, { seed: seedFromId(id), archetype: cle ? archetypeParCle(cle) : null, agenda, conditions });
   }
   return vies;

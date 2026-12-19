@@ -198,3 +198,6 @@ describe("V4-68 — la lutte au tour des PNJ", () => {
     expect(faits.join(" ")).toContain("attaque Ysolde");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

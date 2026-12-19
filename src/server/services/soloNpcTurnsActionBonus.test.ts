@@ -171,3 +171,6 @@ describe("V4-140 — l'action bonus des créatures au tour solo", () => {
     expect((await jouer()).join(" ")).not.toContain("forme hybride");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

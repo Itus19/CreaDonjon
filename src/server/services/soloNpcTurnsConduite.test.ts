@@ -288,3 +288,6 @@ describe("V4-114 — Domination au tour du garde", () => {
     expect(effetsRetires).not.toContain("eff-dominate-person");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

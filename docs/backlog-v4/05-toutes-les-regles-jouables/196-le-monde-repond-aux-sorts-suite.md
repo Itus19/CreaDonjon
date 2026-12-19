@@ -59,4 +59,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Douzième tour** (Gab, « Compléter d'abord », 19 décembre) : son agenda et ses états comptent dans ce repos (un rendez-vous de nuit l'interrompt, en prison ou blessé il se repose) (fiche de V4-198).
 
+**Treizième tour** (Gab, « Compléter d'abord », 19 décembre) : l'agenda complet du PNJ est lu, ses rendez-vous dans d'autres lieux compris (fiche de V4-198).
+
 **Limites.** Un PNJ ne pose hors combat que le mur qui ferme la sortie ; un jour de jeu qui change rend ses usages (l'aube approchée par le jour) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.

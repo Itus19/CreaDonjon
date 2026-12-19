@@ -122,3 +122,6 @@ describe("V4-188 — le PNJ qui monte de lui-même", () => {
     expect(faits.some((f) => f.includes("saute en selle"))).toBe(false);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

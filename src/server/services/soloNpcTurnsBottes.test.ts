@@ -181,3 +181,6 @@ describe("V4-119 — les bottes d'armes au tour des PNJ", () => {
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "botte:sap:p-garde:1" });
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

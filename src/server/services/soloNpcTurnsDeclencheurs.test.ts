@@ -1256,3 +1256,6 @@ describe("V4-184 — la Métamorphose des fiélons et la Hantise de la guenaude 
     expect(scenesEcrites.at(-1)?.hantises).toEqual({ pj: [{ entityId: "guenaude", nom: "la guenaude", dc: 14 }] });
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

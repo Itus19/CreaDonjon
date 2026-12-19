@@ -411,3 +411,6 @@ describe("V4-184 — la Destruction de métal de l'oxydeur", () => {
     expect(retouches).toHaveLength(0);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

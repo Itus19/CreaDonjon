@@ -306,3 +306,6 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     statblocks = {};
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

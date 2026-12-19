@@ -392,3 +392,6 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
     expect(faits).not.toContain("Frère Aldric");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

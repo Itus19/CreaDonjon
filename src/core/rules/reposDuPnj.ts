@@ -1,6 +1,6 @@
 import type { SceneState } from "./scene";
 import { archetypeParCle, type LifeArchetype } from "../worldgen/archetypes";
-import { agendaDe } from "../worldgen/agenda";
+import { agendaDe, type LigneAgenda } from "../worldgen/agenda";
 import { attachedPeople } from "../worldgen/occupants";
 import { position, type AgendaEntry, type LifeCondition } from "../worldgen/position";
 
@@ -81,15 +81,15 @@ export function usagesAvantLeRepos(entree: { retour: number; cles: Readonly<Reco
 }
 
 /**
- * Sa vie lue sans requête dans la scène : son agenda et ses états (l'agenda du lieu, `scene.life.agenda`)
- * et, s'il est attaché au lieu, sa graine et son archétype (la présence par pièce). `archetype` absent :
- * le service le cherche sur sa page (`vieDesPnj.ts`).
+ * Sa vie lue dans la scène : s'il est attaché au lieu, sa graine et son archétype (la présence par pièce),
+ * et son agenda et ses états, tirés de `lignes` (l'agenda complet de la partie, `life_agenda`) ou, sans
+ * elles, de l'agenda du lieu que garde la scène (`scene.life.agenda`). `archetype` absent : le service le
+ * cherche sur sa page (`vieDesPnj.ts`).
  */
-export function vieDansLaScene(scene: SceneState, entityId: string): { seed?: number; archetype?: LifeArchetype; agenda: AgendaEntry[]; conditions: LifeCondition[] } {
-  const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return { agenda: [], conditions: [] };
-  const o = attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((p) => p.entityId === entityId);
+export function vieDansLaScene(scene: SceneState, entityId: string, lignes?: readonly LigneAgenda[]): { seed?: number; archetype?: LifeArchetype; agenda: AgendaEntry[]; conditions: LifeCondition[] } {
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  const o = life ? attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((p) => p.entityId === entityId) : undefined;
   const archetype = o ? archetypeParCle(o.archetype) : null;
-  const { agenda, conditions } = agendaDe(life.agenda ?? [], { entityId, ...(o ? { seed: o.seed } : {}) });
+  const { agenda, conditions } = agendaDe(lignes ?? life?.agenda ?? [], { entityId, ...(o ? { seed: o.seed } : {}) });
   return { agenda, conditions, ...(o && archetype ? { seed: o.seed, archetype } : {}) };
 }

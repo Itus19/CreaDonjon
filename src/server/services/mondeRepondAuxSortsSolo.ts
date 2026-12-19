@@ -486,7 +486,7 @@ export async function mondeDuTour(
   // V4-196 (compléments) : dans une ruine, une crypte, une cave… le moteur tire une fois s'il y cache une mimique.
   if (scene.locationId && !scene.activeCombatId) scene = await cacherUneMimique(supabase, scene);
   // V4-198 : hors combat, un PNJ hostile de la pièce où arrive le personnage mure la sortie d'une image.
-  if (scene.locationId && !scene.activeCombatId) scene = await pieger(supabase, scene, p.pcId);
+  if (scene.locationId && !scene.activeCombatId) scene = await pieger(supabase, scene, p.pcId, p.campaignId);
 
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };
@@ -597,7 +597,7 @@ async function cacherUneMimique(supabase: TypedClient, scene: SceneState): Promi
  * moteur). Les fiches ne sont lues que pour des PNJ hostiles pas encore
  * tirés. Un sort borné (« 1/Day ») se décompte jusqu'à son repos long (`usagesPnj`).
  */
-async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): Promise<SceneState> {
+async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, campaignId: string): Promise<SceneState> {
   const lieu = scene.locationId!;
   const piece = pieceCourante(scene);
   const deja = new Set(scene.mimiquesTirees ?? []);
@@ -618,7 +618,7 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string): P
     // V4-198 : un sort borné (« 1/Day ») se décompte jusqu'à son repos long, comme en combat.
     if (piege.sort.usages !== null) {
       const cle = cleDUsage(piege.sort);
-      suite = { ...suite, usagesPnj: { ...(suite.usagesPnj ?? {}), [h.entityId]: { retour: retourDesUsages(minutesAbsolues(scene.time), (await vieDesPnj(supabase, scene, [h.entityId])).get(h.entityId) ?? null), cles: { ...utilises, [cle]: (utilises[cle] ?? 0) + 1 } } } };
+      suite = { ...suite, usagesPnj: { ...(suite.usagesPnj ?? {}), [h.entityId]: { retour: retourDesUsages(minutesAbsolues(scene.time), (await vieDesPnj(supabase, scene, campaignId, [h.entityId])).get(h.entityId) ?? null), cles: { ...utilises, [cle]: (utilises[cle] ?? 0) + 1 } } } };
     }
     break;
   }

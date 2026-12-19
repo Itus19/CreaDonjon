@@ -178,3 +178,6 @@ describe("V4-138 — le familier touché en solo", () => {
     });
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

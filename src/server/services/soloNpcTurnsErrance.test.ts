@@ -174,3 +174,6 @@ describe("V4-114 — l'errance de Confusion sur le plan", () => {
     expect(faits).toMatch(/vers l'ouest( \(0,\d m\)\.|, mais aucun passage ne s'ouvre de ce côté\.)/);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

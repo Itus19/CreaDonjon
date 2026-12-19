@@ -340,3 +340,6 @@ describe("V4-154 — réagir à la sauvegarde qu'impose un sort de PNJ", () => {
     expect(effetsPoses).toEqual([]);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
