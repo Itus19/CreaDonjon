@@ -18164,7 +18164,7 @@
       "gaps": [
         {
           "text": "toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité",
-          "missing": "En solo, le personnage qui lance le sort fait sauvegarder la cible et ses voisines lues sur le plan ; à la table et pour un PNJ lanceur, seule la cible sauvegarde, les voisines à la main (V4-195).",
+          "missing": "En solo, la cible et ses voisines lues sur le plan sauvegardent, que le sort vienne du personnage ou d’un PNJ ; à la table, seule la cible du PNJ sauvegarde, les voisines à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18300,13 +18300,13 @@
     "coverage": {
       "gaps": [
         {
-          "text": "chaque fois qu’elle subit des dégâts, vous en subissez autant",
-          "missing": "Les dégâts reportés sur le lanceur se jouent à la main (V4-195).",
+          "text": "Tant que la cible se trouve dans un rayon de 18 m de vous",
+          "missing": "La distance de 18 m, et la fin du sort à 0 PV du lanceur, se jouent à la main (V4-195).",
           "brick": "other"
         },
         {
-          "text": "Tant que la cible se trouve dans un rayon de 18 m de vous",
-          "missing": "La distance de 18 m, et la fin du sort à 0 PV du lanceur, se jouent à la main (V4-195).",
+          "text": "chaque fois qu’elle subit des dégâts, vous en subissez autant",
+          "missing": "À la table, un dégât écrit par une personne qui joue (écriture signée) n’est pas reporté sur le lanceur : le MJ le reporte à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18639,18 +18639,6 @@
         {
           "text": "La créature reste sous votre contrôle pendant 24 heures",
           "missing": "Le contrôle de 24 heures, et sa reprise sur quatre créatures en relançant le sort, se suivent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "expeditious-retreat": {
-    "_regle": "V4-194 — Repli expéditif : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Vous entreprenez l’action Pointe et",
-          "missing": "La Pointe prise au lancer du sort (le déplacement en plus de ce tour) se compte à la main (V4-195).",
           "brick": "other"
         }
       ]

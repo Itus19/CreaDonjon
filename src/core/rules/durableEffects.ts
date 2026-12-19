@@ -109,6 +109,8 @@ export interface ActiveDurableEffect {
   garde?: { ability: Ability; dc: number };
   /** V4-195 (Hâte) : ce que subit le porteur à la fin de l'effet, jusqu'à la fin de son prochain tour (`effetApresLaFin`). */
   ensuite?: { label: string; conditions: string[]; restrictions?: ActionRestriction[] };
+  /** V4-195 (Lien de protection) : les dégâts du porteur, reportés sur la source (`lienDeDegats` du tour). */
+  lieALaSource?: true;
   /** V4-114 : le tirage de la table pour le tour en cours du porteur, rangé à la bascule (le d10 de Confusion). */
   tirage?: TirageDeConduite;
   /** V4-94 : l'état propre d'un poison, d'une contagion, d'une peur ou d'un grand stress (`afflictions.ts`). */
@@ -291,6 +293,7 @@ export function instantiateDurableEffect(
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
+    ...(def.damage_link ? { lieALaSource: true as const } : {}),
     ...(def.after_end ? { ensuite: { label: localized(def.after_end.label, at.locale), conditions: [...def.after_end.conditions], ...(def.after_end.restrictions?.length ? { restrictions: [...def.after_end.restrictions] } : {}) } } : {}),
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
@@ -666,6 +669,7 @@ export const zStoredEffectPayload = z.object({
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
+  lieALaSource: z.literal(true).optional(),
 });
 
 export interface StoredEffectRow {
@@ -720,6 +724,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),
+      ...(e.lieALaSource ? { lieALaSource: true as const } : {}),
     },
   };
 }

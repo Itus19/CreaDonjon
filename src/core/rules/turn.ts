@@ -76,6 +76,11 @@ export interface TurnActor {
    * le début de son dernier tour : une marque `subi:<type>` dans ses états (`legendaires.ts`), qu'une Régénération lit.
    */
   memoireDesDegats?: boolean;
+  /**
+   * V4-195 (Lien de protection) : chaque fois qu'il subit des dégâts, l'acteur `vers` (le lanceur) en subit autant,
+   * après les défenses du porteur ; ces dégâts-là ne sont ni typés ni réduits.
+   */
+  lienDeDegats?: { vers: string; label: string };
   chuteAZero?: {
     label: string;
     /** Son nom, pour le fait. */ nom: string;
@@ -366,6 +371,15 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         }
         for (const key of actor.conditions.filter((c) => !updated.conditions.includes(c))) {
           changes.push({ kind: "condition", who: effect.who, key, added: false });
+        }
+        // V4-195 (Lien de protection) : autant de dégâts pour le lanceur lié, s'il est du tour.
+        const lien = effect.action === "deal_damage" && ajuste.amount > 0 ? actor.lienDeDegats : undefined;
+        const lie = lien && lien.vers !== effect.who ? next.actors[lien.vers] : undefined;
+        if (lien && lie) {
+          const apresLien = damageActor(lie, ajuste.amount, false);
+          next = withActor(next, lien.vers, apresLien);
+          changes.push({ kind: "hp", who: lien.vers, from: lie.hp, to: apresLien.hp, note: `Dégâts : ${ajuste.amount} (${lien.label})` });
+          for (const key of apresLien.conditions.filter((c) => !lie.conditions.includes(c))) changes.push({ kind: "condition", who: lien.vers, key, added: true });
         }
         break;
       }

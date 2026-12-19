@@ -43,8 +43,9 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { type ZoneDeSort, areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -427,6 +428,14 @@ async function jouerTourDesPnjSansSelles(
    */
   let pjEthere = false;
   const horsDeLEthere = (ids: string[]): string[] => (pjEthere ? ids.filter((id) => id !== pj.id) : ids);
+  // V4-195 (Couteau de glace) : un sort d'attaque qui explose autour de sa cible prend aussi ses voisines (le lanceur
+  // compris, s'il s'y tient) ; la cible visée reste la première, celle de l'attaque.
+  const zoneDuSort = (m: MecaniqueSort): ZoneDeSort | null => {
+    if (m.zone || m.genre !== "attack" || !m.effets) return m.zone;
+    const e = eclatsDuSort(m.effets);
+    return e ? { shape: "sphere", size: e.rayonM, origin: "point" } : null;
+  };
+  const viseeDAbord = (ids: string[], viseeId: string): string[] => (ids.includes(viseeId) ? [viseeId, ...ids.filter((id) => id !== viseeId)] : ids);
   let ficheDesReflexes: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined;
   let reflexes: { rang: number; etape: "entre" | "reste" } | null = null;
   if (!avantLePjSeulement && combat.round === 1 && pj.entity_id) {
@@ -3875,7 +3884,8 @@ async function jouerTourDesPnjSansSelles(
     nom: string,
   ): Promise<void> => {
     const { incantation, sort, mecanique } = lu;
-    const ids = horsDeLEthere(mecanique.zone ? areaTargetsInScene({ zone: mecanique.zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres }) : [cible.id]);
+    const zone = zoneDuSort(mecanique);
+    const ids = viseeDAbord(horsDeLEthere(zone ? areaTargetsInScene({ zone, lanceur: { id: l.id, pos: plan ? (at[l.id] ?? null) : null }, cible: { id: cible.id, pos: plan ? (at[cible.id] ?? null) : null }, autres, ...(zone !== mecanique.zone ? { lanceurDedans: true } : {}) }) : [cible.id]), cible.id);
     const source: SourceDeSauvegarde = { sort: true, etats: spellSummary(mecanique.effets).conditions, ...typesDeLaSource(l) };
     const cibles: CibleDeSort[] = [];
     for (const id of ids) {
@@ -3908,8 +3918,13 @@ async function jouerTourDesPnjSansSelles(
       if (!p) continue;
       const montant = lance.degats.get(id) ?? 0;
       await toucher(p, id === pj.id ? 0 : montant, lance.ratees.includes(id) ? etatsDuSort : [], mecanique.typeDegats ? [mecanique.typeDegats] : []);
+      // V4-195 (Couteau de glace) : l'explosion, de son propre type.
+      const eclat = id === pj.id ? 0 : (lance.eclats?.degats.get(id) ?? 0);
+      if (eclat > 0) await toucher(p, eclat, [], lance.eclats?.type ? [lance.eclats.type] : []);
     }
-    if (ids.includes(pj.id)) await degatsSansAttaqueSurLePj(l, lance.degats.get(pj.id) ?? 0, mecanique.typeDegats ?? null, `${mecanique.nom} de ${l.label} atteint ${pj.label}`, mecanique.genre !== "attack");
+    const sansPause = ids.includes(pj.id) && !(await degatsSansAttaqueSurLePj(l, lance.degats.get(pj.id) ?? 0, mecanique.typeDegats ?? null, `${mecanique.nom} de ${l.label} atteint ${pj.label}`, mecanique.genre !== "attack"));
+    const eclatSurPj = lance.eclats?.degats.get(pj.id) ?? 0;
+    if (sansPause && eclatSurPj > 0) await degatsSansAttaqueSurLePj(l, eclatSurPj, lance.eclats?.type ?? null, `L'explosion de ${mecanique.nom} atteint ${pj.label}`);
   };
   const actionsLegendairesApres = async (finissantId: string, prochain: string | null): Promise<void> => {
     contexteLegendaire = { prochain, finissant: finissantId };
@@ -5270,7 +5285,8 @@ async function jouerTourDesPnjSansSelles(
         const sesAllies = new Set(autres.filter((o) => !o.ennemi).map((o) => o.id));
         const sculpte = sculpteLesSorts(statblocks.get(entityId)?.traits);
         const ciblesPour = (m: MecaniqueSort, niveau: number) => {
-          const prises = horsDeLEthere(areaTargetsInScene({ zone: m.zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres }));
+          const zone = zoneDuSort(m);
+          const prises = viseeDAbord(horsDeLEthere(areaTargetsInScene({ zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres, ...(zone !== m.zone ? { lanceurDedans: true } : {}) })), visee.id);
           const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
           return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
         };
@@ -5601,6 +5617,14 @@ async function jouerTourDesPnjSansSelles(
             const touchee = lignes.find((x) => x.id === id);
             if (touchee && montant > 0 && mecanique.typeDegats) marquerSubis(touchee, [mecanique.typeDegats]);
           }
+          // V4-195 (Couteau de glace) : l'explosion autour de la cible, de son propre type ; le personnage en dernier.
+          for (const [id, montant] of lance.eclats?.degats ?? []) {
+            if (id === pj.id) continue;
+            const typeEclat = lance.eclats?.type ? [lance.eclats.type.toLowerCase()] : [];
+            effets.push(await coupPorte(id, montant, typeEclat));
+            const touchee = lignes.find((x) => x.id === id);
+            if (touchee && montant > 0 && typeEclat.length > 0) marquerSubis(touchee, typeEclat);
+          }
           // V4-147 (brique C11) : le sort repousse ou attire ceux qu'il emporte (Vague tonnante : 3 m sur un échec), encore debout.
           const pousse = spellSummary(mecanique.effets).push;
           if (pousse) {
@@ -5611,6 +5635,8 @@ async function jouerTourDesPnjSansSelles(
           }
           if (pauseSurLeSort) return "pause";
           if (degatsDuPj !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPj, mecanique.typeDegats ?? null, `${connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : "Le sort"} de ${pnj.label} atteint ${pj.label}`, mecanique.genre !== "attack"))) return "pause";
+          const eclatDuPj = lance.eclats?.degats.get(pj.id) ?? 0;
+          if (eclatDuPj > 0 && (await degatsSansAttaqueSurLePj(pnj, eclatDuPj, lance.eclats?.type ?? null, `L'explosion ${connu.has(facetteSortReconnu(sort.key)) ? `de ${mecanique.nom}` : "du sort"} de ${pnj.label} atteint ${pj.label}`))) return "pause";
           // V4-67 : il vient de lancer un sort ; le personnage peut lâcher ce qu'il tenait prêt.
           if (await surveiller("sort", pnj)) return "pause";
           return "joue";

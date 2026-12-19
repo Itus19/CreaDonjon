@@ -412,7 +412,7 @@ export async function lireTourDuPj(
  */
 export async function depenserGesteSolo(
   supabase: TypedClient,
-  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number; once?: readonly string[]; effets?: readonly BriquesDEffet[]; /** V4-133 (ADR 0161) : l'appelant, pour `action_taken`. */ callerId?: string },
+  params: { campaignId: string; entityId: string; cout: CoutDuGeste; attacksPerAction: number; once?: readonly string[]; effets?: readonly BriquesDEffet[]; /** V4-133 (ADR 0161) : l'appelant, pour `action_taken`. */ callerId?: string; /** V4-195 : ce que le geste accorde aussitôt payé (la Pointe du Repli expéditif). */ accorde?: readonly { kind: "movement"; amount: number }[] },
 ): Promise<({ budget: TurnBudget; over: boolean; neuf: boolean; lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>> } & Interdit) | null> {
   const lu = await lireTourDuPj(supabase, params);
   if (!lu) return null;
@@ -434,7 +434,8 @@ export async function depenserGesteSolo(
         return { ...params.cout, horde: { ...h, distanceM: de && a ? distance(de, a) : null } };
       })()
     : params.cout;
-  const spent = depenserGeste(lu.budget, cout, params.attacksPerAction);
+  const paye = depenserGeste(lu.budget, cout, params.attacksPerAction);
+  const spent = { ...paye, budget: (params.accorde ?? []).reduce((b, g) => grantTurnBudget(b, g), paye.budget) };
   const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : [])];
   const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });

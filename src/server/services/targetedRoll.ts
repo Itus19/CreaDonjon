@@ -415,6 +415,33 @@ export async function applyResolvedEffects(
     for (const [who, liste] of Object.entries(immunites)) actors[who] = { ...actors[who], conditionImmunities: liste };
   }
 
+  // V4-195 (Lien de protection) : une créature liée reporte ses dégâts sur son lanceur. Lu seulement quand des dégâts
+  // tombent, au MJ ou en solo (un joueur à la table ne lit pas les effets des autres) : une lecture des effets des blessés.
+  const blessesIci = [...new Set(params.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 && actors[e.who] ? [e.who] : [])))];
+  if (blessesIci.length > 0 && !params.signedWrites) {
+    const ligneDe = (cle: string) => participants.find((p) => `participant:${p.id}` === cle || (p.entity_id !== null && p.entity_id === cle));
+    const porteurs = new Map<string, string>();
+    for (const who of blessesIci) {
+      const l = ligneDe(who);
+      porteurs.set(l?.entity_id && pcEntityIds.has(l.entity_id) ? l.entity_id : l ? `participant:${l.id}` : who, who);
+    }
+    const rows = await listFeatureEffectsForBearers(supabase, {
+      campaignId: params.campaignId,
+      entityIds: [...porteurs.keys()].filter((k) => !k.startsWith("participant:")),
+      participantIds: [...porteurs.keys()].filter((k) => k.startsWith("participant:")).map((k) => k.slice("participant:".length)),
+    });
+    for (const row of rows) {
+      const porteur = row.combat_participant_id ? `participant:${row.combat_participant_id}` : (row.entity_id ?? "");
+      const e = effectFromRow(row, porteur);
+      const who = porteurs.get(porteur);
+      if (!e?.lieALaSource || !who) continue;
+      // La source : sa clé d'acteur du tour (le personnage qui agit, ou sa ligne de combat).
+      const ligneSource = actors[e.source] ? null : ligneDe(e.source);
+      const vers = actors[e.source] ? e.source : ligneSource ? `participant:${ligneSource.id}` : null;
+      if (vers && actors[vers]) actors[who] = { ...actors[who]!, lienDeDegats: { vers, label: e.label } };
+    }
+  }
+
   if (params.actor && params.spend !== null) {
     const spend = spendFromBudget(actors[params.actor.entityId].budget, params.spend);
     actors[params.actor.entityId] = { ...actors[params.actor.entityId], budget: spend.budget };

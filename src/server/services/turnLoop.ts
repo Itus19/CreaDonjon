@@ -804,6 +804,10 @@ async function applyResolvedTurn(
   // V4-172 : la frappe à mains nues du moine en action Bonus, ou du Déluge de coups (ouvert ici par la fiche, puis compté).
   const frappeDuMoine = sceneBefore?.activeCombatId && params.choiceKind === "weapon_attack" ? (record.detail.intent as { monk_strike?: FrappeDuMoine } | undefined)?.monk_strike : undefined;
   const payeDuMoine = frappeDuMoine && !commune && !prete ? await payerLaFrappeDuMoine(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, frappe: frappeDuMoine }) : null;
+  // V4-195 (Repli expéditif) : le mouvement qu'un sort accorde à son lanceur (la Pointe au lancer) s'ajoute au compte du tour.
+  const pointeDuSort = params.choiceKind === "cast_spell"
+    ? record.effects.flatMap((e) => (e.action === "grant_budget" && e.kind === "movement" && e.who === params.entityId && e.amount > 0 ? [{ kind: "movement" as const, amount: e.amount }] : []))
+    : [];
   const geste = commune
     ? commune.geste
     : interaction
@@ -813,7 +817,7 @@ async function applyResolvedTurn(
       : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
-      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId })
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId, ...(pointeDuSort.length > 0 ? { accorde: pointeDuSort } : {}) })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;
@@ -874,7 +878,8 @@ async function applyResolvedTurn(
     effects.push({ action: "deal_damage", who: cleCible, amount: damage.total, ...(typeof damage.damage_type === "string" ? { damage_type: damage.damage_type } : {}), ...(damage.knock_out === true ? { knock_out: true } : {}) });
   }
   // V3.2-96 : les effets du tour (soins, états, dégâts d'une zone) suivent la même clé que les dégâts.
-  effects.push(...record.effects.map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
+  // La Pointe d'un sort est déjà sur le compte du tour (ci-dessus) : elle ne repasse pas par le budget de la scène.
+  effects.push(...record.effects.filter((e) => !(geste && pointeDuSort.length > 0 && e.action === "grant_budget" && e.kind === "movement" && e.who === params.entityId)).map((e) => ("who" in e ? { ...e, who: enLigne(e.who) } : e)));
   // V4-179 (esquisse A) : un pan de mur visé (la barre l'a nommé « Mur de pierre, pan 3 ») : les dégâts vont au pan
   // (immunités et vulnérabilités du mur), jamais aux PV de l'objet du sort. Lu seulement pour une telle cible.
   let phraseDuPan: string | null = null;

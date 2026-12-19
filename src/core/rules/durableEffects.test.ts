@@ -466,3 +466,15 @@ describe("V4-195 — Hâte : la léthargie à la fin de l'effet", () => {
     expect(effetApresLaFin({ ...hate, ensuite: undefined }, null)).toBeNull();
   });
 });
+
+describe("V4-195 — Lien de protection : la brique `damage_link`", () => {
+  it("se garde à la pose et se relit d'une ligne stockée", () => {
+    const lien = instantiateDurableEffect(
+      { id: "warding-bond", label: { fr: "Lien de protection" }, conditions: [], modifiers: [], duration: { unit: "hour", amount: 1 }, concentration: false, ends_on: [], token: null, damage_link: { to: "source" } },
+      { bearer: "participant:p1", source: "clerc", activationId: "warding-bond", round: 1, currentTurn: null },
+    );
+    expect(lien.lieALaSource).toBe(true);
+    const row = effectToRow(lien, "warding-bond");
+    expect(effectFromRow({ id: "x", label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload }, "participant:p1")?.lieALaSource).toBe(true);
+  });
+});

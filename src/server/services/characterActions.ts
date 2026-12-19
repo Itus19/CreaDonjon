@@ -1,5 +1,6 @@
 import "server-only";
 import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
+import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
@@ -1140,6 +1141,8 @@ export async function castSpell(
       const dd = params.jeu?.saveDc ?? ctx.sheet.spellcasting?.saveDc;
       if (dd !== undefined) numbers.spell_save_dc = dd;
       if (ctx.sheet.spellcasting) numbers.spell_attack_bonus = ctx.sheet.spellcasting.attackBonus;
+      // V4-195 (Repli expéditif) : la Vitesse en mètres du plan, même nom qu'à la table (`actorNumbersFor`), pour la Pointe au lancer.
+      numbers.speed = feetToPlanMetres(ctx.sheet.speed.value);
       const joue = runEffectList({
         effects: charge.effects,
         durableEffects: charge.durable_effects,

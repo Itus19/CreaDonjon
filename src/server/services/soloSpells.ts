@@ -1161,6 +1161,11 @@ export async function castSoloSpell(
         effects.push(e);
         facts.push(`${spell.label} : ${nommees.find((c) => c.id === e.who)?.label ?? who} ${e.action === "heal" ? `regagne ${e.amount} PV` : `reçoit ${e.amount} PV temporaires`}.`);
       }
+      // V4-195 (Repli expéditif) : la Pointe au lancer, du mouvement en plus ce tour-ci ; la boucle du tour l'ajoute au compte du tour.
+      if (e.action === "grant_budget" && e.kind === "movement" && e.who === ctx.entityId && e.amount > 0) {
+        effects.push(e);
+        facts.push(`${who} prend l'action Foncer avec le sort : +${String(e.amount).replace(".", ",")} m de déplacement ce tour-ci.`);
+      }
       // V4-192 (Protection contre le poison) : l'état que le sort fait cesser, par le même chemin que les Restaurations.
       if (e.action === "end_effect" && params.campaignId) {
         const visee = nommees.find((c) => c.id === e.who) ?? null;

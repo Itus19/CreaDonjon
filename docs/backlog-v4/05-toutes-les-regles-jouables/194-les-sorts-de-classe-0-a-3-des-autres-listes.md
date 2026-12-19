@@ -81,10 +81,16 @@ Sur la carte de fusion, l'auteur a demandé de compléter avant de fusionner. Fa
 - **Lenteur** : modificateur `spell_failure.somatic` (25 %) ; en solo, un sort à composante somatique du personnage échoue sur le dé du serveur (l'action perdue, pas l'emplacement), et celui d'un PNJ ralenti aussi (son usage part).
 - **Hâte** : brique `after_end` (ce que subit le porteur à la fin de l'effet, quelle qu'en soit la raison, jusqu'à la fin de son prochain tour) ; la léthargie pose Neutralisé et Vitesse 0, par `expireFeatureEffects`, en solo comme à la table.
 
+## Compléter d'abord, 10e passe (19 décembre)
+
+- **Lien de protection** : brique `damage_link` (`{ to: "source" }`) ; chaque dégât subi par la cible liée frappe aussi le lanceur, du même montant (après les défenses de la cible), par le cœur commun `applyEffects` : en solo et pour les dégâts écrits par le MJ à la table. Un dégât qu'une personne qui joue écrit elle-même à la table se reporte encore à la main.
+- **Repli expéditif** : au lancer, la Pointe (`grant_budget` de mouvement, nombre `speed` du lanceur) ; en solo elle s'ajoute au compte du tour, à la table par l'activation.
+- **Couteau de glace lancé par un PNJ** : en solo, la cible et ses voisines à 1,50 m lues sur le plan (le lanceur compris) sauvegardent, un seul jet de froid, à leur tour et en action légendaire.
+
 ## Limites
 
 Reprises par **V4-195** :
 - Sort non écrit faute de brique : Glyphe de garde. Identification est traitée par V4-95.
-- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, partage de dégâts, maximum de soins, Foncer en lançant le sort, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
+- Les manques du moteur nommés dans `coverage.gaps` des sorts partiels : une fois par tour de Résistance à la table, lumière portée par une créature (Lumière, Flamme éternelle), dés qui explosent, maximum de soins, jet de sauvegarde de l'assaillant (Sanctuaire), réaction forcée (Murmures dissonants), et les autres détails cités sur chaque fiche.
 - Les restes partiels du paladin et du rôdeur (Invocation d'animaux, Lumière du jour, Passage sans trace, Croissance d'épines) et les partiels plus anciens (Ténèbres, Toile d'araignée, Forme gazeuse, Esprits gardiens).
 - En solo, un sort à variantes de sauvegarde (Cécité/Surdité) ou de compétence (Assistance) prend sa première variante ; Motif hypnotique vise des créatures choisies, pas un cube.
