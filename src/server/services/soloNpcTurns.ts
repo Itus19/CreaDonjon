@@ -2560,7 +2560,7 @@ async function jouerTourDesPnjSansSelles(
         // V4-184 : affaibli par un souffle, le désavantage à ses sauvegardes de Force.
         ...(cap.ability === "str" && affaibliDe(p) ? { desavantage: ["str" as const] } : {}),
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
-        ...(p.id === pj.id && ficheDuPj?.sheet.evasionAbilities.length ? { evasion: ficheDuPj.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
+        ...(p.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { evasion: ficheDuPj!.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -2574,7 +2574,7 @@ async function jouerTourDesPnjSansSelles(
       const p = prises.find((x) => x.id === issue.id)!;
       // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
       if (p.id === pj.id && !issue.passed && !issue.automatic && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
-        const derobade = ficheDuPj.sheet.evasionAbilities.length > 0 ? { conditions: [...etatsActuels(p)], evasion: [...ficheDuPj.sheet.evasionAbilities] } : undefined;
+        const derobade = (ficheDuPj.sheet.evasionAbilities ?? []).length > 0 ? { conditions: [...etatsActuels(p)], evasion: [...ficheDuPj.sheet.evasionAbilities] } : undefined;
         const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -5290,7 +5290,7 @@ async function jouerTourDesPnjSansSelles(
                 return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
               },
               // V4-125 : Esquive totale du personnage.
-              ...(ligne.id === pj.id && ficheDuPj?.sheet.evasionAbilities.length ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj.sheet.evasionAbilities } } : {}),
+              ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
@@ -5419,8 +5419,8 @@ async function jouerTourDesPnjSansSelles(
                 conditions: etatsDuSort,
               });
               const degatsSiRate = lance.degats.get(pj.id) ?? 0;
-              const derobe = ficheDuPj.sheet.evasionAbilities.includes(mecanique.sauvegarde!.caracteristique as Ability);
-              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities, conditions: etatsActuels(pj) });
+              const derobe = (ficheDuPj.sheet.evasionAbilities ?? []).includes(mecanique.sauvegarde!.caracteristique as Ability);
+              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj) });
               if (fenetre.kind === "window") {
                 lance.degats.delete(pj.id);
                 pause = {

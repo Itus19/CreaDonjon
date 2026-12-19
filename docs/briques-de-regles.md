@@ -322,22 +322,22 @@ Un ticket par brique manquante ou partielle, ou par petit groupe de briques vois
 
 Règles de l'échantillon dont un morceau n'entre dans aucune brique commune. Selon l'ADR 0059, chacun devient quand même une **brique de données**, étroite mais réglable : la règle est jouée par le moteur, et l'auteur peut écrire une règle maison qui reprend la même mécanique avec d'autres valeurs (une autre réserve, une autre durée, un autre état). Le jour où un troisième cas concret apparaît, la brique étroite se fond dans une brique commune, sans changer les fiches qui l'emploient (lecture tolérante par `schema_version`, `specs/editeur-de-fiche.md` §2.2). Ticket : **V4-118**.
 
-| Code | Brique étroite | Règle du SRD | Ce qui se règle |
-|---|---|---|---|
-| H1 | Issue de sauvegarde retouchée (réussite → rien, échec → moitié) | Esquive totale (roublard, moine) | la caractéristique, les deux issues |
-| H2 | Modificateur des dégâts d'un sort nommé (`damage.spell.<clé>`) | Décharge déchirante | le sort visé, la formule |
-| H3 | Échanger l'initiative avec une créature consentante | Vigilant | qui peut être choisi, quand |
-| H4 | Répartir une quantité choisie entre plusieurs cibles | Survivance | la réserve, le nombre de cibles, le plafond par cible |
-| H5 | Retouche de la branche `on_pass` d'une sauvegarde (`zPatch`) | Sort mineur appuyé | les sorts visés, l'effet sur une réussite |
-| H6 | Petit objet fabriqué, à variantes | Lignage gnome | la liste des variantes, la durée, le nombre |
-| H7 | Changer de taille pour une durée (la cible `size` existe depuis V4-58, E18) | Forme de géant | la taille, la durée |
-| H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets |
-| H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos |
-| H14 | Rebond sur dés identiques (`leap` du bloc `effects` v2, V4-55) | Orbe chromatique | la portée du rebond, en mètres |
+| Code | Brique étroite | Règle du SRD | Ce qui se règle | État (V4-118) |
+|---|---|---|---|---|
+| H1 | Issue de sauvegarde retouchée (réussite → rien, échec → moitié) | Esquive totale (roublard, moine) | la caractéristique, les deux issues | existe : cibles `evasion` (Dextérité) et `evasion.<car>`, `DerivedSheet.evasionAbilities` |
+| H2 | Modificateur des dégâts d'un sort nommé (`damage.spell.<clé>`) | Décharge déchirante | le sort visé, la formule | existe : cible `damage.spell.key.<clé>`, ou le sort d'un choix (`{choice:*.<suffixe>}`, une cible par prise) |
+| H3 | Échanger l'initiative avec une créature consentante | Vigilant | qui peut être choisi, quand | existe : drapeau `initiative.swap` (V4-191 pour le jeu), sans type d'effet de plus |
+| H4 | Répartir une quantité choisie entre plusieurs cibles | Survivance | la réserve, le nombre de cibles, le plafond par cible | existe (V4-171) : `heal.pool`, `up_to_half`, `targets.count` ; les dégâts répartis restent à faire |
+| H5 | Retouche de la branche `on_pass` d'une sauvegarde (`zPatch`) | Sort mineur appuyé | les sorts visés, l'effet sur une réussite | existe : drapeaux `spell_miss.half_damage[.cantrip]` (raté ou réussi : la moitié), plutôt qu'un `on_pass` dans `zPatch` |
+| H6 | Petit objet fabriqué, à variantes | Lignage gnome | la liste des variantes, la durée, le nombre | manque |
+| H7 | Changer de taille pour une durée (la cible `size` existe depuis V4-58, E18) | Forme de géant | la taille, la durée | existe : un effet qui dure avec `size`, sans brique de plus (`large-form`, playable-2024.json) |
+| H8 | Sauvegarde répétée qui aggrave sur un échec | Basilic | l'état de départ, l'état suivant, le nombre de jets | existe (V4-184) : `repeat_save.escalate` |
+| H9 | État à niveaux | Épuisement | le malus par niveau, le niveau fatal, la perte au repos | existe : `levels` de l'effet qui dure (fiche d'état), lu par `epuisement.ts` ; au plus 6 niveaux, la mort au niveau fatal reste à la table |
+| H14 | Rebond sur dés identiques (`leap` du bloc `effects` v2, V4-55) | Orbe chromatique | la portée du rebond, en mètres | existe (V4-55) |
 
-S'y ajoutent, dans le contenu personnel, quatre briques étroites du même genre, nommées ici sans leur règle : **H10** ignorer l'abri d'une cible, **H11** apprendre pour un temps un sort pris à une créature, **H12** une malédiction qui empêche de lâcher un objet, **H13** un jeu de cartes dont chaque carte porte ses propres effets (table tirée G4 et un effet par entrée). Le découpage nominatif est dans `regles-personnelles/decoupage-briques.md`, hors de Git.
+S'y ajoutent, dans le contenu personnel, quatre briques étroites du même genre, nommées ici sans leur règle : **H10** ignorer l'abri d'une cible, **H11** apprendre pour un temps un sort pris à une créature, **H12** une malédiction qui empêche de lâcher un objet, **H13** un jeu de cartes dont chaque carte porte ses propres effets (table tirée G4 et un effet par entrée). État après le premier lot de V4-118 : H10 et H12 manquent ; H11 vient avec le Voleur de sorts (V4-197, lot du roublard) ; H13 existe pour le tirage (`roll_table`, un effet par entrée, V4-114) mais pas encore sans remise. Le découpage nominatif est dans `regles-personnelles/decoupage-briques.md`, hors de Git.
 
-Les briques étroites ne comptent pas dans les 70 briques communes des §1 et §2 : elles servent une ou deux règles chacune. Elles n'ajoutent que deux types d'effet (H3 échanger l'initiative, H11 apprendre un sort pour un temps) : le total passe à 27, sous le plafond de trente. Les autres sont des champs ou des cibles de modificateur.
+Les briques étroites ne comptent pas dans les 70 briques communes des §1 et §2 : elles servent une ou deux règles chacune. Elles devaient ajouter deux types d'effet (H3, H11). V4-118 n'en ajoute aucun : H3 est un drapeau de la fiche, et le vocabulaire compte déjà 29 types (`zEffect`), sous le plafond de trente. Les autres sont des champs ou des cibles de modificateur.
 
 ## 8. Compléter le catalogue
 

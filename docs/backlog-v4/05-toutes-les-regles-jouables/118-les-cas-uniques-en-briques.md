@@ -29,12 +29,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Critères d'acceptation**
 - [ ] Les 13 briques H existent comme données Zod, chacune avec ses tests dans `src/core`, et les 9 règles du SRD du §7 sont jouées par le moteur.
-- [ ] Une fiche maison de test reprend au moins H4 et H9 avec d'autres valeurs (une autre réserve, un autre malus) et le moteur la joue.
-- [ ] Aucun type d'effet de plus que H3 et H11 : total au plus 27 (`specs/editeur-de-fiche.md` §2.4).
-- [ ] Aucun nom ni texte de règle personnelle dans un fichier suivi par Git.
+- [x] Une fiche maison de test reprend au moins H4 et H9 avec d'autres valeurs (une autre réserve, un autre malus) et le moteur la joue.
+- [x] Aucun type d'effet de plus que H3 et H11 : total au plus 27 (`specs/editeur-de-fiche.md` §2.4). (V4-118 n'en ajoute aucun.)
+- [x] Aucun nom ni texte de règle personnelle dans un fichier suivi par Git.
 - [ ] `docs/briques-de-regles.md` §7 : chaque brique livrée est marquée « existe » ; `docs/couverture-srd.md` régénéré ne baisse pas.
 - [ ] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-61 (types communs). H9 après V4-105 (états) ; H12 après V4-112 (mettre fin à un effet) ; H13 après V4-114 (table tirée). Les autres peuvent se faire dès V4-61, une à une, en parallèle des tickets V4-104 à V4-117.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait, premier lot (19 décembre 2026).** Le principe : une règle jouée par sa clé dans le code devient une donnée de sa fiche, qu'une règle maison reprend avec d'autres valeurs. Tests : `src/core/rules/briquesEtroites.test.ts` (fiches maison de test, aucune règle personnelle nommée).
+- **Déjà là avant ce ticket** : H4 (`heal.pool`, `up_to_half`, V4-171), H8 (`repeat_save.escalate`, V4-184), H13 pour le tirage (`roll_table`, un effet par entrée, V4-114), H14 (V4-55).
+- **H1** : cibles `evasion` (la Dextérité, comme avant) et `evasion.<car>` ; la fiche dérivée porte `evasionAbilities`, que lisent la sauvegarde demandée à la table, les sauvegardes d'actions et de sorts de PNJ en solo et la fenêtre de réaction (`Esquive`, `caracteristiquesDEsquive`, roublard.ts).
+- **H2** : cible `damage.spell.key.<clé>` (le jet de dégâts de sort connaît sa clé), et le joker de choix `{choice:*.<suffixe>}` (`resolveChoiceTargets`, une cible par réponse). Décharge déchirante est désormais une donnée (modifiers-2024.json) ; `bonusDeDechargeDechirante` est retiré.
+- **H3** : drapeau `initiative.swap` (Vigilant), lu à l'ouverture du combat au lieu de la clé du don. Aucun type d'effet de plus.
+- **H5** : drapeaux `spell_miss.half_damage.cantrip` (Sort mineur appuyé, en données) et `spell_miss.half_damage` (tous les sorts, pour une règle maison) ; `sortAppuye` remplace la clé de l'aptitude.
+- **H7** : la Forme de géant du goliath, une activation de données (action Bonus, une fois par repos long, à partir du niveau 5) qui pose 10 minutes de taille G, +10 pieds et l'Avantage aux tests de Force.
+- **H9** : `levels` sur l'effet qui dure d'une fiche d'état (maximum, malus aux d20, pieds de Vitesse, niveau fatal, perte au repos long). L'Épuisement du SRD s'écrit ainsi et quitte `ETATS_EN_ATTENTE` ; la fiche du personnage et le repos long lisent l'échelle de son ruleset (une variante la change).
+- **Après la fusion** : réimporter le SRD 2024 (`modifiers` et `playable` : Vigilant, Décharge déchirante, Sort mineur appuyé, Forme de géant), puis régénérer `docs/couverture-srd.md`. Tant que l'import n'est pas refait, l'échange de Vigilant, Décharge déchirante et Sort mineur appuyé ne jouent plus en ligne (leur clé n'est plus lue), et la Forme de géant n'y est pas encore.
+
+**Reste (lot suivant).** H6 (objet fabriqué à variantes), H10 (ignorer l'abri), H12 (ne pas pouvoir lâcher un objet), H13 sans remise ; H11 arrive avec la PR du Voleur de sorts (V4-197). Limites : la mort au niveau fatal de l'Épuisement n'est pas appliquée par le jeu (écart de couverture) ; une échelle ne dépasse pas 6 niveaux (le stockage `exhaustion` est borné à 6) ; H4 ne répartit pas encore des dégâts.

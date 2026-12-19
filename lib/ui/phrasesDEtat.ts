@@ -95,5 +95,12 @@ export function phrasesDEtat(effect: DurableEffect): string[] {
     if (lien.others_attack_disadvantage) phrases.push("Désavantage aux attaques contre toute autre cible que la source.");
     if (lien.source_social_advantage) phrases.push("La source a l'avantage à ses tests sociaux contre lui.");
   }
+  // V4-118 (H9) : un état à niveaux (l'Épuisement).
+  const l = effect.levels;
+  if (l) {
+    const m = l.speed_ft > 0 ? `, ${(l.speed_ft * 0.3).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} m de Vitesse` : "";
+    phrases.push(`Par niveau : −${l.d20_penalty} à chaque test d20${m} ; ${l.max} niveaux au plus${l.fatal !== undefined ? `, la mort au ${l.fatal}e` : ""}.`);
+    if (l.long_rest_loss > 0) phrases.push(`Un repos long retire ${l.long_rest_loss === 1 ? "un niveau" : `${l.long_rest_loss} niveaux`}.`);
+  }
   return phrases;
 }
