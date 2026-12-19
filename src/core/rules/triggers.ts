@@ -6,7 +6,7 @@ import { doubleDiceCounts } from "../formula/doubleDice";
 import { SITUATIONS, zFormulaNode, type Situation } from "../schemas/rule-blocks/primitives";
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
-import { brancheAvecDerobade } from "./roublard";
+import { brancheAvecDerobade, type Esquive } from "./roublard";
 import { REVEAL_KINDS, type RevealKind } from "./reveler";
 import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
@@ -738,8 +738,8 @@ export interface TriggerActorState {
   attacksAgainst?: { advantage: "normal" | "advantage" | "disadvantage"; critOnHit: boolean; noCrit: boolean };
   /** V4-105 (D9) : ses sauvegardes changées par ses états (`sauvegardeSelonEtats`), par caractéristique. */
   saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage">>>;
-  /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
-  evasion?: boolean;
+  /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). V4-118 (H1) : ou la liste des caractéristiques qu'elle protège. */
+  evasion?: Esquive;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
   marks?: readonly { effect: string; source: string }[];
   /**

@@ -144,6 +144,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "death_save", category: "death_save" },
   { target: "death_save.crit_range", category: "death_save" },
   { target: "evasion", category: "defense_trait" },
+  // V4-118 (H1) : l'Esquive totale sur une autre caractéristique (une règle maison) ; `evasion` seule vaut la Dextérité.
+  ...ABILITIES.map((a): ModifierTargetOption => ({ target: `evasion.${a}`, category: "defense_trait", ability: a })),
   { target: "attacks_against.no_advantage", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },

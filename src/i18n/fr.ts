@@ -701,6 +701,8 @@ export function modifierTargetLabel(target: string): string {
   // V3.1-155 : dégâts d'une attaque faite avec une caractéristique (la Rage), ou d'un sort d'un type.
   if (option.category === "damage" && option.ability) return `Dégâts — arme de ${ABILITY_LABELS[option.ability]}`;
   if (option.category === "attack" && option.ability) return `Jets d'attaque — arme de ${ABILITY_LABELS[option.ability]}`;
+  // V4-118 (H1) : l'Esquive totale sur une caractéristique nommée.
+  if (option.category === "defense_trait" && option.ability && target.startsWith("evasion.")) return `Esquive totale — ${ABILITY_LABELS[option.ability]} : aucun dégât sur une sauvegarde réussie, la moitié sur un échec`;
   if (option.category === "condition_immunity") {
     const etat = target.slice("immune_condition.".length);
     return `${MODIFIER_TARGET_CATEGORY_LABELS_FR.condition_immunity} — ${(CONDITION_LABELS_FR[etat.charAt(0).toUpperCase() + etat.slice(1)] ?? etat).toLowerCase()}`;

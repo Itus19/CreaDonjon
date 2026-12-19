@@ -281,7 +281,7 @@ export async function answerSaveRequest(
   const pjVise = request.target_entity_id !== null && request.target_user_id !== null ? { entityId: request.target_entity_id, userId: request.target_user_id } : null;
   const degatsSurLePj =
     params.preset?.degatsMultiplies === undefined && pjVise
-      ? effectsForSaveOutcome(effect.data, total >= request.dc, pjVise.entityId, { ability: request.ability, evasion: ctx?.sheet.evasion ?? false, conditions: [] }).find(
+      ? effectsForSaveOutcome(effect.data, total >= request.dc, pjVise.entityId, { ability: request.ability, evasion: ctx?.sheet.evasionAbilities ?? false, conditions: [] }).find(
           (e): e is Extract<ReturnType<typeof effectsForSaveOutcome>[number], { action: "deal_damage" }> => e.action === "deal_damage" && e.amount > 0,
         )
       : undefined;
@@ -441,7 +441,7 @@ export async function answerSaveRequest(
     // Le joueur, sur SON PJ : l'état de jeu par le cœur commun…
     // V4-173 : les dégâts réduits par une réaction aux dégâts subis (Défense du chasseur supérieure).
     const effetsPj = multiplierLesDegats(
-      effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasion, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
+      effectsForSaveOutcome(effect.data, passed, request.target_entity_id, { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: Array.isArray(avant?.conditions) ? avant.conditions.filter((c): c is string => typeof c === "string") : [] }),
       params.preset?.degatsMultiplies ?? 1,
     );
     const outcome = await applyResolvedEffects(supabase, {
@@ -519,7 +519,7 @@ export async function answerSaveRequest(
   const etatsCible = Array.isArray(cibleParticipant?.conditions) ? cibleParticipant.conditions.filter((c): c is string => typeof c === "string") : [];
   // V4-173 : les dégâts réduits par une réaction aux dégâts subis du PJ dont le MJ a saisi la réponse.
   const effetsMj = multiplierLesDegats(
-    effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasion, conditions: etatsCible } : undefined),
+    effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: etatsCible } : undefined),
     params.preset?.degatsMultiplies ?? 1,
   );
   const defensesCible =

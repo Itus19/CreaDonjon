@@ -9,6 +9,7 @@ import {
   brancheAvecDerobade,
   coutDesFrappes,
   degatsAvecDerobade,
+  caracteristiquesDEsquive,
   desDeSournoise,
   frappesDeLaPhrase,
   frappesMax,
@@ -71,6 +72,31 @@ describe("Esquive totale (Roublard 7)", () => {
     expect(degatsAvecDerobade({ ...base, reussie: false })).toBe(11);
     expect(degatsAvecDerobade({ ...base, reussie: true, evasion: false })).toBe(11);
     expect(degatsAvecDerobade({ ...base, reussie: false, conditions: ["unconscious"] })).toBe(22);
+  });
+});
+
+describe("V4-118 (H1) — Esquive totale sur une autre caractéristique, en données", () => {
+  const sage = { evasion: ["wis"] as const, conditions: [] as string[] };
+  const cri = { ...souffle, ability: "wis" as const };
+
+  it("une règle maison qui vise la Sagesse : rien sur une réussite, la moitié sur un échec", () => {
+    expect(brancheAvecDerobade(cri, true, sage)).toEqual([]);
+    const echec = brancheAvecDerobade(cri, false, sage);
+    expect(echec[0]!.action === "deal_damage" && evaluate(echec[0]!.amount, {}, { nextInt: () => 0 }, "roll").value).toBe(11);
+  });
+
+  it("elle ne joue pas sur la Dextérité ; `true` reste la Dextérité seule", () => {
+    expect(brancheAvecDerobade(souffle, true, sage)).toEqual(souffle.on_pass);
+    expect(brancheAvecDerobade(cri, true, { evasion: true, conditions: [] })).toEqual(cri.on_pass);
+    expect(caracteristiquesDEsquive(true)).toEqual(["dex"]);
+    expect(caracteristiquesDEsquive(false)).toEqual([]);
+    expect(caracteristiquesDEsquive(undefined)).toEqual([]);
+  });
+
+  it("sur des dégâts déjà lancés : la caractéristique du jet décide", () => {
+    const base = { degats: 22, moitieSurReussite: true, evasion: ["wis"] as const, conditions: [] };
+    expect(degatsAvecDerobade({ ...base, ability: "wis", reussie: true })).toBe(0);
+    expect(degatsAvecDerobade({ ...base, ability: "dex", reussie: true })).toBe(11);
   });
 });
 
