@@ -3313,6 +3313,23 @@ async function jouerTourDesPnjSansSelles(
    * porte la marque `spectre_leve` (un esprit ne se lève qu'une fois). Coût : la fiche du spectre lue une fois, une
    * insertion et une écriture de ligne. Vrai si elle l'a fait.
    */
+  /**
+   * La fiche d'une créature du ruleset de la partie (Spectre levé, lycanthrope devenu) : son bloc de statistiques et
+   * les attaques que le moteur sait jouer (six au plus). Coût : une lecture de l'entrée. Null si l'entrée manque.
+   */
+  const ficheDuRuleset = async (cle: string) => {
+    partieDesFins ??= await getCampaignById(supabase, params.campaignId);
+    const blocs = partieDesFins ? await resolveEntryBlocksInRuleset(supabase, partieDesFins.ruleset_id, cle) : null;
+    const stat = zStatBlockBlockData.safeParse(blocs?.blocksByType.get("stat_block"));
+    if (!stat.success) return null;
+    const actionsLues = zActionsBlockData.safeParse(blocs?.blocksByType.get("actions"));
+    const actions = actionsLues.success ? actionsLues.data.actions.map((a) => ({ name: a.name, text: a.description ?? "" })) : [];
+    const attaques = npcAttacks(actions).slice(0, 6).map((a) => {
+      const d = drainDuMaximum(actions.find((x) => x.name === a.name)?.text ?? "");
+      return { name: a.name, melee: a.melee, ranged: a.ranged, attackBonus: a.attackBonus, damage: a.damage.slice(0, 6), ...(d ? { drain: d } : {}) };
+    });
+    return { stat: stat.data, attaques, nom: blocs?.name ?? cle };
+  };
   const leverUnSpectre = async (pnj: CombatParticipantRow): Promise<boolean> => {
     const p = pnj.entity_id ? leveesDesFiches.get(pnj.entity_id) : undefined;
     if (!p || !pnj.entity_id) return false;
@@ -3334,21 +3351,14 @@ async function jouerTourDesPnjSansSelles(
     const corpsId = corpsALever(p, candidats, { round: combat.round, deja });
     const corps = corpsId ? lignes.find((l) => l.id === corpsId) : undefined;
     if (!corps) return false;
-    partieDesFins ??= await getCampaignById(supabase, params.campaignId);
-    const blocs = partieDesFins ? await resolveEntryBlocksInRuleset(supabase, partieDesFins.ruleset_id, p.creature) : null;
-    const stat = zStatBlockBlockData.safeParse(blocs?.blocksByType.get("stat_block"));
-    const actionsLues = zActionsBlockData.safeParse(blocs?.blocksByType.get("actions"));
-    if (!stat.success) {
+    const fiche = await ficheDuRuleset(p.creature);
+    if (!fiche) {
       console.error(`[V4-184] Création de spectre : fiche « ${p.creature} » introuvable dans le ruleset`);
       return false;
     }
-    const actions = actionsLues.success ? actionsLues.data.actions.map((a) => ({ name: a.name, text: a.description ?? "" })) : [];
-    const attaques = npcAttacks(actions).slice(0, 6).map((a) => {
-      const d = drainDuMaximum(actions.find((x) => x.name === a.name)?.text ?? "");
-      return { name: a.name, melee: a.melee, ranged: a.ranged, attackBonus: a.attackBonus, damage: a.damage.slice(0, 6), ...(d ? { drain: d } : {}) };
-    });
+    const { stat, attaques } = fiche;
     // Le nom de l'entrée n'est jamais traduit : celui du SRD, en français.
-    const nom = p.creature === "specter" ? "spectre" : (blocs?.name ?? p.creature).toLowerCase();
+    const nom = p.creature === "specter" ? "spectre" : fiche.nom.toLowerCase();
     const label = `${nom} levé de ${corps.label}`.slice(0, 80);
     const nee = await insertCombatParticipant(supabase, {
       combatId: pnj.combat_id,
@@ -3356,9 +3366,9 @@ async function jouerTourDesPnjSansSelles(
       entityId: null,
       ruleKey: p.creature,
       label,
-      ac: stat.data.armor_class,
-      hpMax: stat.data.hit_points,
-      hpCurrent: stat.data.hit_points,
+      ac: stat.armor_class,
+      hpMax: stat.hit_points,
+      hpCurrent: stat.hit_points,
       isAlly: pnj.is_ally,
       displayOrder: Number(pnj.display_order) + 0.5,
     });
@@ -6845,9 +6855,11 @@ async function jouerTourDesPnjSansSelles(
       faits.push(`${pj.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${pj.label} se relève lycanthrope comme lui, à ${maudit.pv} PV, perdu pour les siens. Sa partie s'arrête là ; la relève peut prendre la suite.`);
     }
   }
-  // V4-224 : un compagnon maudit par un lycanthrope (ce passage ou avant) qui tombe à 0 PV ne tombe pas : il se relève
-  // lycanthrope à 10 PV et passe dans l'autre camp, sous la coupe du MJ (écrit après les PV, plus bas).
-  const devenusLycanthropes: { ligne: CombatParticipantRow; pv: number; isAlly: boolean }[] = [];
+  // V4-224 : un compagnon maudit par un lycanthrope (ce passage ou avant) qui tombe à 0 PV
+  // se relève lycanthrope, comme à la table : sa ligne reste à 0 PV, stabilisée, hors du plan, et une ligne du lycanthrope
+  // du ruleset prend sa place (même initiative, même case), à 10 PV, dans l'autre camp, et joue contre le personnage
+  // (créature sans maître, l'ennemi le plus proche quand il tombe). Coût : la fiche lue, une insertion, une écriture.
+  const devenusLycanthropes: CombatParticipantRow[] = [];
   if (pause === null) {
     const tombes = lignes.filter((l) => l.id !== pj.id && l.is_ally === pj.is_ally && l.entity_id !== null && (l.hp_current ?? 0) > 0 && (pv.get(l.id) ?? 0) <= 0);
     const anciennes = tombes.length > 0 && tombes.some((l) => !maledictionDesCompagnons.has(l.id)) ? await maledictionsDesCompagnons() : [];
@@ -6855,11 +6867,33 @@ async function jouerTourDesPnjSansSelles(
       const ancienne = anciennes.find((e) => e.bearer === l.entity_id);
       const maudit = maledictionDesCompagnons.get(l.id) ?? (ancienne ? { devient: ancienne.effectId.slice("lycanthropie:".length), pv: 10, par: /\((.+)\)$/.exec(ancienne.label)?.[1] ?? ancienne.label } : null);
       if (!maudit) continue;
-      devenusLycanthropes.push({ ligne: l, pv: maudit.pv, isAlly: !l.is_ally });
+      const fiche = await ficheDuRuleset(maudit.devient.toLowerCase());
+      if (!fiche) {
+        console.error(`[V4-224] Compagnon devenu lycanthrope : fiche « ${maudit.devient} » introuvable dans le ruleset`);
+        continue;
+      }
+      devenusLycanthropes.push(l);
+      const label = `${l.label} (lycanthrope)`.slice(0, 80);
+      const nee = await insertCombatParticipant(supabase, {
+        combatId: l.combat_id,
+        sourceKind: "statblock",
+        entityId: null,
+        ruleKey: maudit.devient.toLowerCase(),
+        label,
+        ac: fiche.stat.armor_class,
+        hpMax: fiche.stat.hit_points,
+        hpCurrent: maudit.pv,
+        isAlly: !l.is_ally,
+        displayOrder: Number(l.display_order) + 0.5,
+      });
+      const place = at[l.id] ?? null;
+      const placee = await updateCombatParticipant(supabase, nee.id, { initiative: l.initiative, ...(place ? { position: place } : {}) });
       // Ce qui suit (la fin du combat, le moral) le voit debout, de l'autre camp.
-      pv.set(l.id, maudit.pv);
-      l.is_ally = !l.is_ally;
-      faits.push(`${l.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${l.label} se relève lycanthrope, à ${maudit.pv} PV, et se retourne contre ${pj.label}.`);
+      lignes = [...lignes, placee];
+      pv.set(placee.id, maudit.pv);
+      if (place) at[placee.id] = place;
+      convoques = [...convoques, { combatId: combat.id, participantId: placee.id, maitreId: l.entity_id!, noms: [label], attaques: fiche.attaques, parTour: 1, ordre: { cibleId: pj.id } }];
+      faits.push(`${l.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${l.label} se relève lycanthrope (sa ligne « ${label} »), à ${maudit.pv} PV, et se retourne contre ${pj.label}.`);
     }
   }
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
@@ -6930,11 +6964,12 @@ async function jouerTourDesPnjSansSelles(
       })
     : { changes: [] as string[] };
 
-  // V4-224 : le compagnon devenu lycanthrope : 10 PV, l'autre camp, debout (sa fiche à lui garde ses PV aussi).
-  for (const d of devenusLycanthropes) {
-    await updateCombatParticipant(supabase, d.ligne.id, { hpCurrent: d.pv, isAlly: d.isAlly, conditions: clesDEtats(d.ligne).filter((c) => c !== "unconscious" && c !== "dead") as unknown as Json });
-    if (d.ligne.entity_id && compagnons.has(d.ligne.entity_id)) {
-      await applyRuntimeStateChange(supabase, { entityId: d.ligne.entity_id, campaignId: params.campaignId, patch: { hp: { current: d.pv }, death_saves: { success: 0, fail: 0 } }, note: "Devenu lycanthrope", sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId), actor: "system", actorUserId: null });
+  // V4-224 : la ligne du compagnon devenu lycanthrope quitte le plan (sa ligne lycanthrope y est) ; sa fiche, s'il en a
+  // une, est stabilisée (trois réussites), comme celle d'un personnage à la table.
+  for (const l of devenusLycanthropes) {
+    await updateCombatParticipant(supabase, l.id, { position: null });
+    if (l.entity_id && compagnons.has(l.entity_id)) {
+      await applyRuntimeStateChange(supabase, { entityId: l.entity_id, campaignId: params.campaignId, patch: { death_saves: { success: 3, fail: 0 } }, note: "Devenu lycanthrope", sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId), actor: "system", actorUserId: null });
     }
   }
 

@@ -1483,7 +1483,15 @@ vi.mock("@/src/server/services/rules", async (orig) => ({
             ["actions", { actions: [{ name: "Life Drain", description: "Melee Attack Roll: +4, reach 5 ft. Hit: 7 (2d6) Necrotic damage. If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken." }] }],
           ]),
         }
-      : null,
+      : cle === "werebear"
+        ? {
+            name: "Werebear",
+            blocksByType: new Map<string, unknown>([
+              ["stat_block", { size: "Medium", creature_type: "Monstrosity", armor_class: 15, hit_points: 135, hit_dice: "18d8", speed: { walk: { value: 9, unit: "m" } }, abilities: { str: 19, dex: 10, con: 17, int: 11, wis: 12, cha: 12 }, challenge_rating: 5, proficiency_bonus: 3 }],
+              ["actions", { actions: [{ name: "Handaxe", description: "Melee Attack Roll: +7, reach 5 ft. Hit: 10 (1d6 + 4) Slashing damage." }] }],
+            ]),
+          }
+        : null,
 }));
 FICHES.ameSpectre = {
   ...(FICHES.ame as Record<string, unknown>),
@@ -1646,7 +1654,7 @@ describe("V4-224 — un compagnon maudit par un lycanthrope", () => {
     expect(effetsPoses).toContainEqual(expect.objectContaining({ bearer: { entityId: "ecuyer" }, payload: expect.objectContaining({ tags: ["curse"] }) }));
   });
 
-  it("déjà maudit, il tombe à 0 PV : il se relève lycanthrope à 10 PV, dans l'autre camp", async () => {
+  it("déjà maudit, il tombe à 0 PV : une ligne du lycanthrope du ruleset prend sa place, à 10 PV, dans l'autre camp", async () => {
     const { effetDeMalediction } = await import("@/src/core/rules/maledictionDuLycanthrope");
     const maudit = effetDeMalediction({ devient: "Werebear", nom: "Malédiction du lycanthrope (l'ours-garou)", porteur: "ecuyer", source: "participant:p-autre", round: 1 });
     effetsEnBase = [{ ...effectToRow(maudit, maudit.effectId), id: "e-maudit", entity_id: "ecuyer", combat_participant_id: null } as never];
@@ -1656,6 +1664,9 @@ describe("V4-224 — un compagnon maudit par un lycanthrope", () => {
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).not.toContain("gagne l'écuyer");
     expect(faits).toContain("l'écuyer ne tombe pas");
-    expect(ecrits).toContainEqual({ id: "p-ecuyer", patch: expect.objectContaining({ hpCurrent: 10, isAlly: false }) });
+    expect(faits).toContain("sa ligne « l'écuyer (lycanthrope) »");
+    expect(inseres).toContainEqual(expect.objectContaining({ label: "l'écuyer (lycanthrope)", hp_current: 10, hp_max: 135, ac: 15, is_ally: false }));
+    expect(ecrits).toContainEqual({ id: "p-ecuyer", patch: { position: null } });
+    expect(ecrits).not.toContainEqual({ id: "p-ecuyer", patch: expect.objectContaining({ hpCurrent: 10 }) });
   });
 });
