@@ -5,6 +5,8 @@ import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
 import { DODGE_MARKER, esquiveActive, parseAideMarker, SHIELD_MARKER } from "./actionsCommunes";
 import type { ResolvedEffect } from "./triggers";
 import { STEADY_AIM_MARKER } from "./roublard";
+import { MARQUE_ASSOMME } from "./armesEtArmures";
+import { MARQUE_ETHERE } from "./clignotement";
 import { VISEE_MOBILE_MARKER } from "./sousClassesRoublard";
 import { MARQUE_IMMOBILISE, MARQUE_PIEDS_BLESSES, MARQUE_PRIS_AU_PIEGE, PIEDS_BLESSES_METRES } from "./objetsJetes";
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
@@ -227,7 +229,11 @@ export function conditionLabel(condition: string): string {
   if (condition === MARQUE_IMMOBILISE) return "Vitesse 0";
   if (condition === MARQUE_PRIS_AU_PIEGE) return "Pris au piège";
   if (condition === MARQUE_PIEDS_BLESSES) return "Pieds blessés (−3 m)";
+  // V4-189 : l'Inconscient assommé (à 1 PV), réveillé par des soins ou un repos court.
+  if (condition === MARQUE_ASSOMME) return "K.-O. : se réveille aux soins ou après un repos court";
   if (condition === MARQUE_ANTRE) return "Dans son antre";
+  // V4-195 : Clignotement, sur le Plan Éthéré jusqu'au début de son tour.
+  if (condition === MARQUE_ETHERE) return "Sur le Plan Éthéré";
   // V4-184 : l'amulette du gardien protecteur et sa Protection (`declencheursDeMonstre.ts`, préfixes lus ici sans cycle).
   if (condition.startsWith("amulette:")) return "Porte l'amulette du gardien";
   // V4-184 : envoûté par le Chant d'une harpie (`declencheursDeMonstre.ts`, MARQUE_D_ATTIRANCE).

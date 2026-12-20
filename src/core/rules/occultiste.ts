@@ -7,7 +7,6 @@ import { donPris } from "./faveursEpiques";
  * reste est en données (sorts sans emplacement, modificateurs, réactions).
  */
 
-export const DECHARGE_DECHIRANTE = "eldritch-invocation-agonizing-blast";
 export const DECHARGE_REPULSIVE = "eldritch-invocation-repelling-blast";
 export const VIGUEUR_FIELONNE = "eldritch-invocation-fiendish-vigor";
 
@@ -19,10 +18,7 @@ export function sortsDesignes(choix: Readonly<Record<string, unknown>>, manifest
     .flatMap(([, v]) => (Array.isArray(v) ? v.filter((s): s is string => typeof s === "string") : []));
 }
 
-/** Décharge déchirante : le modificateur de Charisme s'ajoute aux dégâts du sort mineur désigné. */
-export function bonusDeDechargeDechirante(choix: Readonly<Record<string, unknown>>, sort: string, modCharisme: number): number {
-  return sortsDesignes(choix, DECHARGE_DECHIRANTE).includes(sort) ? modCharisme : 0;
-}
+/* V4-118 (H2) : Décharge déchirante n'est plus ici : c'est une donnée, `damage.spell.key.{choice:*.<manifestation>.cantrip}` (modifiers-2024.json). */
 
 const TAILLES_REPOUSSABLES = new Set(["tiny", "small", "medium", "large"]);
 

@@ -9,7 +9,8 @@ import { readCombatParticipantsSigned } from "@/src/server/services/engineSignin
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { estEnFeu, lireLesZones, ramassagesDeLaLigne, retensionsDeLaLigne } from "@/src/server/services/zonesLecture";
+import { estEnFeu, lireLesZones, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes } from "@/src/server/services/zonesLecture";
+import { reveilleParUneAction } from "@/src/core/rules/durableEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { extinctionDe } from "@/src/core/rules/objetsJetes";
 import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
@@ -219,4 +220,40 @@ export async function ramasserLObjet(
   const phrase = auSac ? `${ligne.label} ramasse ${objet.label} et le remet dans son sac.` : `${ligne.label} ramasse ${objet.label}.`;
   await journalCombatEvent(supabase, combat, { target: "participant", targetId: ligne.id, before: ligne, after: ligne, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   return { ok: true, ramasse: true, phrase, over };
+}
+
+export type ReveilResult =
+  | { ok: true; reveille: boolean; phrase: string; over: boolean }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" | "nothing_to_shake" };
+
+/**
+ * V4-195 (rangée d'action, comme « Libérer un allié ») — « Secouer Brann » à la table : la ligne qui agit prend une
+ * action pour tirer un allié à son contact d'un sommeil qu'une action secoue (Souffle de sommeil) ou de son hébétude
+ * (Motif hypnotique). Les effets tombent, et les états qu'ils tiennent avec eux. Le MJ fait agir tout le monde, une
+ * joueuse son seul PJ ; l'allié se revérifie ici (`reveilsDesLignes`).
+ *
+ * Coût (docs/QUOTAS.md) : le combat, l'accès, les lignes, les effets du combat (une lecture), une écriture du compte
+ * du tour, la fin des effets (directe ou signée), une ligne de journal.
+ */
+export async function secouerUnAllie(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; participantId: string; allieId: string; userId: string },
+): Promise<ReveilResult> {
+  const a = await ligneQuiAgit(supabase, params);
+  if (!a.ok) return a;
+  const { combat, lignes, ligne, callerIsGm, mine, pcEntityIds } = a;
+  const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm });
+  const offert = reveilsDesLignes(effets, lignes, pcEntityIds, [ligne]).find((r) => r.allieId === params.allieId);
+  const allie = lignes.find((l) => l.id === params.allieId);
+  if (!offert || !allie) return { ok: false, reason: "nothing_to_shake" };
+  const cle = porteurDeLaLigne(allie, pcEntityIds);
+  const ids = effets.filter((e) => e.bearer === cle && reveilleParUneAction(e)).map((e) => e.instanceId);
+
+  const { over, refus } = await payerLAction(supabase, a, { campaignId: params.campaignId, userId: params.userId, refus: (pourquoi) => `${ligne.label} ne peut pas secouer ${allie.label} (${pourquoi}).` });
+  if (refus) return { ok: true, reveille: false, phrase: refus, over };
+
+  await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.userId, callerIsGm, combatId: combat.id, participants: lignes, ...(mine ? { ownEntityId: mine } : {}) });
+  const phrase = offert.dort ? `${ligne.label} secoue ${allie.label}, qui se réveille (action).` : `${ligne.label} secoue ${allie.label}, qui sort de son hébétude (action).`;
+  await journalCombatEvent(supabase, combat, { target: "participant", targetId: allie.id, before: allie, after: allie, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  return { ok: true, reveille: true, phrase, over };
 }

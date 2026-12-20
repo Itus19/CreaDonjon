@@ -113,6 +113,7 @@ vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: 
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
   listFeatureEffectsForBearers: async () => effetsEnBase,
+  updateFeatureEffect: async () => undefined,
   insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown }) => {
     effetsPoses.push(p);
   },
@@ -323,6 +324,24 @@ describe("V4-154 — réagir à la sauvegarde qu'impose un sort de PNJ", () => {
     await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reaction: { reagi: true, annule: false, faits: ["Le Contresort échoue."] } } });
     expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-pj", key: "paralyzed" }));
     expect(effetsPoses).toHaveLength(1);
+  });
+  it("V4-195 — un Contresort raté contre un sort d'attaque : une réplique d'Image miroir le prend", async () => {
+    const { effectToRow, instantiateDurableEffect } = await import("@/src/core/rules/durableEffects");
+    const { zDurableEffect } = await import("@/src/core/schemas/rule-blocks/effectVocabulary");
+    const MIROIR = zDurableEffect.parse({ id: "mirror-image", label: { fr: "Image miroir" }, conditions: [], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: false, ends_on: [], token: null, duplicates: 3 });
+    const row = effectToRow(instantiateDurableEffect(MIROIR, { bearer: "pj", source: "pj", activationId: "mirror-image", currentTurn: null, round: 1 }), "mirror-image");
+    effetsEnBase = [{ id: "fx1", entity_id: "pj", combat_participant_id: null, ...row } as never];
+    lignes = [pj(), garde()];
+    pauseEnBase = {
+      combatId: "c1", pnjParticipantId: "p-garde", naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "",
+      reactionPj: {
+        kind: "contresort", regle: "counterspell", label: "Contresort",
+        sort: { nom: "Rayon ardent", cle: "scorching-ray", degats: { "p-pj": 7 }, faits: ["le garde lance Rayon ardent sur Ysolde."], usage: true, attaqueSurLePj: true },
+      },
+    };
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj", reprise: { pnjParticipantId: "p-garde", touche: true, bonusCaPj: 0, reaction: { reagi: true, annule: false, faits: ["Le Contresort échoue."] } } });
+    expect(faits.join(" ")).toContain("une réplique de Ysolde prend le coup");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-pj")).toBe(false);
   });
   it("V4-197 — Voleur de sorts réussi : le sort n'a aucun effet sur le personnage, mais l'usage part", async () => {
     lignes = [pj(), garde()];

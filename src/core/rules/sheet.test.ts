@@ -360,6 +360,9 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
       { target: "spell_weapon.count", op: "set", formula: parseFormula("1 + floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
     ] };
     expect(characterSheet(build, ruleset, [], [crosse]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides" });
+    // Variante « Dégâts de force » : la fiche dit le type.
+    const deForce: ActiveEffect = { ...crosse, modifiers: [...crosse.modifiers, { target: "spell_weapon.force", op: "set", value: 1, layer: 7, source: "effect:shillelagh-force", label: "Crosse des druides" }] };
+    expect(characterSheet(build, ruleset, [], [deForce]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides", damageType: "force" });
     // Lueur d'espoir : les soins reçus valent leur maximum.
     const lueur: ActiveEffect = { key: "beacon", label: "Lueur d'espoir", modifiers: [{ target: "heal.received_max", op: "set", value: 1, layer: 7, source: "effect:beacon-of-hope", label: "Lueur d'espoir" }] };
     expect(characterSheet(build, ruleset, [], []).healing.receivedMax).toBeUndefined();
@@ -368,6 +371,10 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     const lent: ActiveEffect = { key: "slow", label: "Lenteur", modifiers: [{ target: "spell_failure.somatic", op: "set", value: 25, layer: 7, source: "effect:slow", label: "Lenteur" }] };
     expect(characterSheet(build, ruleset, [], [lent]).spellFailureSomatic).toBe(25);
     expect(characterSheet(build, ruleset, [], []).spellFailureSomatic).toBeUndefined();
+    // V4-195 (Modification d'apparence) : des griffes, 1d6 tranchants à mains nues.
+    const griffes: ActiveEffect = { key: "alter-self-claws", label: "Griffes", modifiers: [{ target: "natural_weapon.slashing", op: "set", value: 6, layer: 7, source: "effect:alter-self", label: "Modification d'apparence" }] };
+    expect(characterSheet(build, ruleset, [], [griffes]).armeNaturelle).toEqual({ faces: 6, damageType: "slashing", label: "Modification d'apparence" });
+    expect(characterSheet(build, ruleset, [], []).armeNaturelle).toBeUndefined();
   });
 
   it("prerequis non satisfait : avertissement present, enregistrement autorise", () => {

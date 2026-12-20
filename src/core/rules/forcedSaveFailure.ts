@@ -1,6 +1,7 @@
 import type { ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { zStoredEffectPayload } from "./durableEffects";
 import { perceptionConditions } from "./perception";
+import { distance, type Point } from "./geometry";
 
 /**
  * V3.1-207 — une sauvegarde qui échoue d'office : « une créature Charmée par
@@ -13,11 +14,22 @@ export interface SaveAgainstSpell {
   spellKey: string;
   casterId: string;
   targetConditions: readonly { key: string; sourceId: string | null }[];
+  /** V4-197 : les effets qui durent sur la lanceuse (leurs `id`). */
+  casterEffects?: readonly string[];
+  /** V4-197 : les règles de la lanceuse dont l'aura couvre la cible, une adversaire (établi par le serveur, sur le plan ou à la main). */
+  withinAurasOf?: readonly string[];
+  /** V4-197 : la sauvegarde vient d'une option de Conduit divin, pas d'un sort (`spellKey` est alors l'activation). */
+  channelDivinity?: boolean;
 }
 
 /** Une règle s'applique-t-elle à cette sauvegarde ? Toutes ses conditions doivent tenir. */
 function sApplique(r: ForcedSaveFailuresBlockData["failures"][number], save: SaveAgainstSpell & { casterConditions?: readonly string[] }): boolean {
-  if (r.spells && !r.spells.includes(save.spellKey)) return false;
+  // V4-197 : une option de Conduit divin n'est touchée que par une règle qui le dit ; elle n'a pas de liste de sorts.
+  if (save.channelDivinity) {
+    if (!r.channel_divinity) return false;
+  } else if (r.spells && !r.spells.includes(save.spellKey)) return false;
+  if (r.caster_effect !== undefined && !(save.casterEffects ?? []).includes(r.caster_effect)) return false;
+  if (r.within_own_aura !== undefined && !(save.withinAurasOf ?? []).includes(r.within_own_aura)) return false;
   if (r.target_condition !== undefined && !save.targetConditions.some((c) => c.key === r.target_condition && (!r.imposed_by_caster || c.sourceId === save.casterId))) return false;
   if (r.caster_condition !== undefined && !(save.casterConditions ?? []).includes(r.caster_condition)) return false;
   return true;
@@ -78,4 +90,25 @@ export function isCharmedBy(conditions: readonly string[], effects: readonly { p
  */
 export function etatsDeLaLanceuse(conditions: readonly string[]): string[] {
   return [...new Set(perceptionConditions(conditions).map((c) => (c === "hidden" ? "invisible" : c)))];
+}
+
+/**
+ * V4-197 (Adversité diminuée) — les règles de la lanceuse que nomment ses règles de sauvegarde
+ * (`within_own_aura`) et dont l'aura couvre cette cible : une adversaire, posée à son rayon ou moins
+ * (retouches comprises, l'Expansion d'aura), ou dite dans l'aura par le MJ quand l'une des deux n'est pas posée.
+ */
+export function aurasDeLaLanceuseSur(p: {
+  regles: ForcedSaveFailuresBlockData["failures"];
+  aptitudes: readonly { key: string; auras?: readonly { radius: number }[] }[];
+  lanceuse: { id: string; pos: Point | null; team: string };
+  cible: { pos: Point | null; team: string; declared?: readonly string[] };
+}): string[] {
+  if (p.cible.team === p.lanceuse.team) return [];
+  const voulues = new Set(p.regles.flatMap((r) => (r.within_own_aura ? [r.within_own_aura] : [])));
+  return [...voulues].filter((cle) => {
+    const rayon = p.aptitudes.find((f) => f.key === cle)?.auras?.[0]?.radius;
+    if (rayon === undefined) return false;
+    if (p.lanceuse.pos === null || p.cible.pos === null) return (p.cible.declared ?? []).includes(p.lanceuse.id);
+    return distance(p.lanceuse.pos, p.cible.pos) <= rayon + 1e-9;
+  });
 }

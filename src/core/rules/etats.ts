@@ -44,9 +44,7 @@ export const SRD_CONDITION_KEYS = [
 ] as const;
 
 /** Les états qui ne s'écrivent pas encore en briques, et pourquoi (`docs/briques-de-regles.md` §7, V4-110). */
-export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {
-  exhaustion: "forme propre : un niveau cumulatif qui retranche aux d20 et à la Vitesse (catalogue §7)",
-};
+export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {};
 
 /** Aveuglé et Invisible changent l'avantage selon QUI VOIT QUI : la perception (ADR 0078) les lit quand elle est calculée. */
 const ETATS_DE_PERCEPTION = new Set(["blinded", "invisible"]);
@@ -63,6 +61,8 @@ export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
   blinded: etat("blinded", "Aveuglé", { modifiers: [mod("attack", "disadvantage")], rolls: { attacks_against: [contreAvantage] } }),
   // V4-110 : la capacité de monde `hearing.none` (`estSourd`, perception.ts) : le bruit ne réveille pas, le test d'ouïe du tour rate d'office.
   deafened: etat("deafened", "Assourdi", { modifiers: [mod("hearing.none", "set", 1)] }),
+  // V4-118 (H9) : l'état à niveaux du glossaire 2024 (−2 par niveau aux d20, −5 pieds de Vitesse, mort au niveau 6, −1 par repos long).
+  exhaustion: etat("exhaustion", "Épuisement", { levels: { max: 6, d20_penalty: 2, speed_ft: 5, fatal: 6, long_rest_loss: 1 } }),
   charmed: etat("charmed", "Charmé", { source_link: { no_harm: true, source_social_advantage: true } }),
   frightened: etat("frightened", "Effrayé", { source_link: { no_approach: true, disadvantage_in_sight: ["attack", "check"] } }),
   grappled: etat("grappled", "Empoigné", { restrictions: ["no_movement"], source_link: { others_attack_disadvantage: true } }),
@@ -448,6 +448,8 @@ export function situationDAttaque(p: {
   sourceEnVue?: (sourceId: string) => boolean;
   /** V4-192 : le type de l'assaillant, clé du SRD, pour les jets subis réservés à certains types. Inconnu : ils ne jouent pas. */
   typeDeLAssaillant?: string | null;
+  /** V4-195 (Flou) : les sens de l'assaillant, en mètres ; absent : aucun sens connu. */
+  sensDeLAssaillant?: Partial<Record<string, number>>;
 }): SituationDAttaque {
   let avantages = 0;
   let desavantages = 0;
@@ -457,6 +459,7 @@ export function situationDAttaque(p: {
   for (const a of p.cible.attaquesContre) {
     const joue = a.range === "any" || (a.range === "contact") === p.auContact;
     if (!joue) continue;
+    if (a.unless_attacker_senses?.some((s) => (p.sensDeLAssaillant?.[s] ?? 0) > 0)) continue;
     if (a.from_creature_types) {
       if (!p.typeDeLAssaillant || !a.from_creature_types.includes(p.typeDeLAssaillant)) continue;
       parLeType = true;
@@ -630,6 +633,7 @@ export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   stunned: NEUTRALISE,
   petrified: [...NEUTRALISE, "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
+  // V4-118 (H9) : le niveau, ses malus, le repos long et la mort au niveau qui tue sont joués (`mortParEpuisement`).
 };
 
 /**

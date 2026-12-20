@@ -40,3 +40,30 @@ export function tirerSurTable<T extends Plage>(de: number, entrees: readonly T[]
   const roll = rng.nextInt(de) + 1;
   return { roll, entree: entrees.find((e) => e.from <= roll && roll <= e.to) ?? null };
 }
+
+/** Le plus d'entrées d'une table : trente (un bit par entrée dans un entier sûr, pour le tirage sans remise). */
+export const TABLE_ENTREES_MAX = 30;
+
+/** V4-118 (H13) — la clé des usages où une table sans remise garde ce qui en est tiré. */
+export function tableSansRemiseCle(label: string): string {
+  return `table:${label}`;
+}
+
+/**
+ * V4-118 (H13) — un jeu de cartes : le tirage sans remise. `masque` dit les entrées déjà tirées (un bit par rang).
+ * Le dé ne désigne qu'une face d'une entrée qui reste : chaque face restante a la même chance, comme si l'on
+ * relançait le dé sur une carte partie. Une entrée `returns` revient dans le jeu. Plus rien à tirer : `entree` nulle,
+ * `roll` 0, et le jeu ne bouge pas.
+ */
+export function tirerSansRemise<T extends Plage & { returns?: true }>(de: number, entrees: readonly T[], masque: number, rng: Rng): { roll: number; entree: T | null; masque: number } {
+  const faces: number[] = [];
+  for (let f = 1; f <= de; f++) {
+    const i = entrees.findIndex((e) => e.from <= f && f <= e.to);
+    if (i >= 0 && (masque & (1 << i)) === 0) faces.push(f);
+  }
+  if (faces.length === 0) return { roll: 0, entree: null, masque };
+  const roll = faces[rng.nextInt(faces.length)]!;
+  const i = entrees.findIndex((e) => e.from <= roll && roll <= e.to);
+  const entree = entrees[i]!;
+  return { roll, entree, masque: entree.returns ? masque : masque | (1 << i) };
+}

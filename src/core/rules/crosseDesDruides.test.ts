@@ -5,6 +5,10 @@ import { evaluate } from "../formula/evaluate";
 import { parseFormula } from "../formula";
 import type { WeaponData } from "./srdMapping";
 import type { Rng } from "../dice/rng";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { zEffectsBlockData } from "../schemas/rule-blocks/spellBlocks";
+import { varianteDansLaPhrase } from "./varianteDansLaPhrase";
 
 /** V4-195 — Crosse des druides : le gourdin ou le bâton tenu frappe par la caractéristique d'incantation, au dé du sort. */
 const baton: WeaponData = { damageDice: "1d6", damageType: "bludgeoning", versatileDamageDice: "1d8", properties: ["versatile"], isRanged: false, masteryKey: "topple" };
@@ -33,3 +37,21 @@ describe("V4-195 — Crosse des druides", () => {
     expect([1, 4, 5, 10, 11, 16, 17, 20].map(a)).toEqual(["1d8", "1d8", "1d10", "1d10", "1d12", "1d12", "2d6", "2d6"]);
   });
 });
+
+describe("V4-195 — Crosse des druides : les dégâts de force au choix", () => {
+  const EFFETS = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/spell-effects-2024.json"), "utf-8")) as Record<string, { payload: unknown }>;
+  const bloc = zEffectsBlockData.parse(EFFETS["shillelagh"]!.payload);
+
+  it("posé avec la variante de force, le bâton frappe en force ; sinon il garde son type", () => {
+    expect(sousLaCrosse(baton, "quarterstaff", { count: 1, faces: 8, damageType: "force" }, "wis").damageType).toBe("force");
+    expect(sousLaCrosse(baton, "quarterstaff", { count: 1, faces: 8 }, "wis").damageType).toBe("bludgeoning");
+  });
+
+  it("le sort offre deux variantes ; la force pose la cible `spell_weapon.force`", () => {
+    expect(bloc.variants?.map((v) => v.id)).toEqual(["force", "arme"]);
+    const force = bloc.durable_effects.find((d) => d.id === "shillelagh-force")!;
+    expect(force.modifiers.some((m) => m.target === "spell_weapon.force")).toBe(true);
+    expect(varianteDansLaPhrase(bloc, "je lance Crosse des druides sur mon bâton, dégâts de force")).toBe("force");
+  });
+});
+

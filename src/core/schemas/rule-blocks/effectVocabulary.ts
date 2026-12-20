@@ -145,6 +145,8 @@ export const zEndsOn = z.union([
     by: z.literal("source_side").optional(),
   }),
   z.object({ event: z.literal("dismissed") }),
+  /** V4-195 — une créature à son contact y consacre une action (Motif hypnotique : « tirer de son hébétude ») : le geste « je secoue ». */
+  z.object({ event: z.literal("shaken") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
 
@@ -167,6 +169,11 @@ export const ACTION_RESTRICTIONS = [
   "one_thing_per_turn",
   /** V4-181 : ni attaque, d'aucune sorte (Forme gazeuse) ; les autres gestes de l'action restent permis. */
   "no_attack",
+  /**
+   * V4-118 (H12) : l'objet que l'effet nomme (la ligne du sac d'une malédiction, ou l'objet source `item:<id>`) ne
+   * quitte pas le porteur : ni lâché, ni donné, ni vendu, ni ôté. Délivrance des malédictions (C20) lève l'effet.
+   */
+  "keep_item",
   /** V4-195 : ne peut se relever d'elle-même (Fou rire) ; lu par le geste « se relever ». */
   "no_stand_up",
 ] as const;
@@ -194,6 +201,8 @@ export const zRollsBrick = z
           range: z.enum(ATTACK_RANGES),
           /** V4-192 : seulement les attaques de ces types de créature, clés du SRD (Protection contre le mal et le bien). */
           from_creature_types: z.array(z.string().min(1)).min(1).optional(),
+          /** V4-195 (Flou) : sans effet contre un assaillant doté de l'un de ces sens. */
+          unless_attacker_senses: z.array(z.enum(["blindsight", "truesight", "tremorsense", "darkvision"])).min(1).optional(),
         }),
       )
       .optional(),
@@ -218,8 +227,10 @@ export const zSourceLinkBrick = z
     /** V4-195 (Malédiction) : désavantage aux attaques contre la source seule. */
     source_attack_disadvantage: z.boolean().optional(),
     source_social_advantage: z.boolean().optional(),
+    /** V4-195 (Épine mentale) : le porteur ne peut se cacher de sa source, et son Invisibilité ne lui sert à rien contre elle. */
+    revealed_to_source: z.boolean().optional(),
   })
-  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage, {
+  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage || l.revealed_to_source, {
     message: "Un lien à la source sans aucun effet.",
   });
 export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
@@ -244,6 +255,8 @@ export const zZoneHit = z
     save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
     damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
     conditions: z.array(z.string().min(1)).optional(),
+    /** V4-195 (Tempête de neige) : raté (ou sans sauvegarde), la créature frappée perd sa Concentration. */
+    breaks_concentration: z.boolean().optional(),
     /** Les états ne durent que tant que la créature est dans la zone (Toile d'araignée : « tant qu'elle est dans la toile ») : en sortir les retire. */
     while_inside: z.boolean().optional(),
     /**
@@ -289,6 +302,10 @@ export const zZoneHit = z
         until_turn_end: z.boolean().optional(),
         /** V4-181 : ce que l'état interdit en plus (Nuage nauséabond : ni action ni action Bonus). */
         restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional(),
+        /** V4-197 (Ange vengeur) : l'état tombe aussi quand la créature subit des dégâts (« ou jusqu'à ce qu'elle subisse des dégâts »). */
+        ends_on_damage: z.literal(true).optional(),
+        /** V4-197 (Ange vengeur) : tant qu'il tient, les attaques contre la créature ont l'Avantage (la brique D9 de l'effet). */
+        attacks_against: z.array(z.object({ roll: z.enum(["advantage", "disadvantage"]), range: z.enum(ATTACK_RANGES) })).max(2).optional(),
         repeat_save: z
           .object({
             ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
@@ -449,6 +466,8 @@ export const zZoneBrick = z
   .object({
     area: zEffectArea,
     anchor: z.enum(["bearer", "spell_object"]),
+    /** V4-197 : la taille de la zone suit le rayon de l'aura de cette règle du porteur, retouches comprises (Ange vengeur : l'Aura de protection). */
+    size_of: z.string().min(1).optional(),
     affects: z.enum(["all", "enemies", "allies"]),
     /** Le porteur lui-même (le lanceur au centre des Esprits gardiens) n'est jamais touché, sauf `self`. */
     self: z.boolean().optional(),
@@ -467,12 +486,19 @@ export const zZoneBrick = z
     hits: z.array(zZoneHit).optional(),
     scene: zZoneScene.optional(),
     /**
+     * V4-195 (Lumière du jour, Ténèbres) : posée, la zone dissipe celles qu'elle chevauche et qui font des Ténèbres
+     * magiques (`magical_darkness`) ou de la lumière (`magical_light`), lancées au niveau `max_level` ou moins.
+     */
+    dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
+    /**
      * V4-167 (Sanctuaire de dame Nature) : ce que la zone donne à chaque
      * créature qu'elle touche, tant qu'elle s'y trouve (Abri partiel,
      * Résistance), comme une aura. Une cible `{choice:…}` se résout avec les
      * choix du lanceur au moment de la pose.
      */
     modifiers: z.array(zModifier).optional(),
+    /** V4-195 (Invocation d'animaux) : ce que la zone donne à son lanceur seul, tant qu'il se tient à `within_m` mètres au plus de son centre (l'Avantage aux sauvegardes de Force près de la meute). */
+    source_modifiers: z.object({ within_m: z.number().positive().max(30), modifiers: z.array(zModifier).min(1) }).optional(),
     /** V4-193 (Cercle magique) : les jets subis de qui s'y trouve (le Désavantage des attaques des types retenus). */
     rolls: zRollsBrick.optional(),
     /** V4-193 (Cercle magique) : l'immunité d'état de qui s'y trouve, contre une source des types retenus. */
@@ -561,6 +587,8 @@ export const zDurableEffect = z.object({
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
   aura: zAura.optional(),
+  /** V4-197 (Vœu d'hostilité) : une seule instance par source ; reposé sur une autre créature, il tombe de la précédente. */
+  unique_per_source: z.literal(true).optional(),
   /** V4-105 (D8) : ce que le porteur ne peut plus faire tant qu'il dure. */
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   /** V4-105 (D9) : les jets contre le porteur, ses sauvegardes changées d'office. */
@@ -594,16 +622,53 @@ export const zDurableEffect = z.object({
    */
   beam: z.object({ bright: z.number().min(0).max(300), dim: z.number().min(0).max(300) }).optional(),
   /**
+   * V4-118 (brique étroite H6) — des exemplaires qui coexistent (les appareils mécaniques du gnome des roches) :
+   * le porteur garde au plus `max_active` effets de cette règle qui portent ce plafond, toutes variantes comprises ;
+   * un de plus fait tomber le plus ancien. Sans plafond, relancer un effet le rafraîchit au lieu de l'empiler.
+   */
+  max_active: z.number().int().min(1).max(10).optional(),
+  /**
+   * V4-118 (H6) : l'effet fabrique un petit objet, une vraie ligne du sac du porteur (l'appareil mécanique : CA 5,
+   * 1 PV). La ligne naît avec l'effet et disparaît quand il prend fin (8 heures, démonté, le plus ancien sous le plafond).
+   */
+  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100) }).optional(),
+  /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).
    */
   conduct: zConductBrick.optional(),
+  /**
+   * V4-118 (brique étroite H9) — un état à niveaux (l'Épuisement) : un niveau
+   * courant qui s'empile, un malus par niveau à chaque test d20 et à la
+   * Vitesse, le niveau qui tue, et ce qu'un repos long retire. Le niveau vit
+   * dans l'état de jeu (`exhaustion`, borné à 6), pas dans l'effet : d'où
+   * `max` au plus 6. Une variante maison change les valeurs, pas la forme.
+   */
+  levels: z
+    .object({
+      max: z.number().int().min(1).max(6),
+      /** Retranché à chaque test d20 (attaque, sauvegarde, test, Initiative, jet contre la mort), par niveau. */
+      d20_penalty: z.number().int().min(0).max(10),
+      /** Pieds retirés à chaque Vitesse, par niveau. */
+      speed_ft: z.number().int().min(0).max(30),
+      /** À ce niveau, la créature meurt. Absent : aucun niveau ne tue. */
+      fatal: z.number().int().min(1).max(6).optional(),
+      /** Niveaux retirés par un repos long terminé (au moins 0). */
+      long_rest_loss: z.number().int().min(0).max(6),
+    })
+    .refine((l) => l.fatal === undefined || l.fatal <= l.max, { message: "Le niveau qui tue ne dépasse pas le niveau maximal." })
+    .optional(),
   /**
    * V4-195 (Image miroir) : des doubles illusoires. Chaque attaque qui touche le porteur lance un d6 par double
    * restant ; un 3 ou plus, et c'est un double qui est touché, et détruit. Le dernier détruit, l'effet tombe.
    * Un assaillant Aveuglé, ou doté de vision aveugle ou de vision véritable, n'est pas trompé (`imageMiroir.ts`).
    */
   duplicates: z.number().int().min(1).max(5).optional(),
+  /**
+   * V4-195 (Lien de protection) : l'effet tombe quand son porteur et sa source sont à plus de ces mètres l'un de l'autre
+   * (lus sur le plan ; sans positions, il tient). `separation.ts`.
+   */
+  ends_beyond_m: z.number().positive().max(1000).optional(),
   /**
    * V4-195 (Clignotement) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il passe sur le Plan
    * Éthéré jusqu'au début de son tour suivant : les créatures de l'autre plan ne le perçoivent ni ne l'affectent
@@ -631,6 +696,8 @@ export const zDurableEffect = z.object({
     .optional(),
 });
 export type DurableEffect = z.infer<typeof zDurableEffect>;
+/** V4-118 (H9) : l'échelle d'un état à niveaux. */
+export type EchelleDEtat = NonNullable<DurableEffect["levels"]>;
 
 // --- la charge d'effets ------------------------------------------------------
 

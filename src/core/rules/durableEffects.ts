@@ -99,6 +99,12 @@ export interface ActiveDurableEffect {
    * (degrés, 0 = +x, comme la visée de la Bourrasque). Sans `vers`, pas encore tournée : elle éclaire en rond.
    */
   faisceau?: { bright: number; dim: number; vers?: number };
+  /** V4-118 (H6) : le plafond d'exemplaires de la règle que garde le porteur (`max_active`). */
+  maxActive?: number;
+  /** V4-118 (H6) : l'objet que l'effet fabrique (`crafted_item`), sa CA et ses PV, tant qu'il n'est pas dans le sac. */
+  objetAFabriquer?: { ac: number; hp: number };
+  /** V4-118 (H6) : la ligne du sac du porteur que l'effet a fabriquée ; elle part avec lui. */
+  fabrique?: string;
   /**
    * V4-197 (Voleur de sorts) : un sort volé. Sur celui qui l'a volé (`vers: "voleur"`), il est préparé tant que
    * l'effet dure ; sur celui qui l'a perdu (`vers: "vole"`), il ne peut plus le lancer.
@@ -108,6 +114,8 @@ export interface ActiveDurableEffect {
   conduct?: ConductBrick;
   /** V4-195 (Image miroir) : les doubles qui restent ; à zéro, l'effet est retiré (`imageMiroir.ts`). */
   doubles?: number;
+  /** V4-195 (Lien de protection) : il tombe quand porteur et source sont à plus de ces mètres. */
+  finAuDelaDe?: number;
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
   clignote?: true;
   /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
@@ -181,10 +189,13 @@ export function aggraverLEffet(e: ActiveDurableEffect): ActiveDurableEffect | nu
 
 /**
  * V4-184 — un sommeil qu'une créature secoue par une action (Souffle de sommeil : « wakes … if … uses an action to
- * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber.
+ * shake it awake ») : Inconscient tenu par un effet que des dégâts subis font tomber ; V4-195 : tout effet qui porte
+ * la fin `shaken` (Motif hypnotique).
  */
 export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" | "endsOn">): boolean {
-  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && f.subject === "bearer");
+  // V4-195 : ou une fin `shaken` écrite dans la donnée (Motif hypnotique, qui n'endort pas).
+  if (e.endsOn.some((f) => f.event === "shaken")) return true;
+  return e.conditions.includes("unconscious") && e.endsOn.some((f) => f.event === "damage_taken" && "subject" in f && f.subject === "bearer");
 }
 
 /** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
@@ -297,6 +308,7 @@ export function instantiateDurableEffect(
     ...(def.periodic && at.periodic && at.periodic.length > 0 ? { periodic: at.periodic } : {}),
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
+    ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
     ...(def.damage_link ? { lieALaSource: true as const } : {}),
@@ -304,6 +316,8 @@ export function instantiateDurableEffect(
     ...(at.spellLevel !== undefined ? { spellLevel: at.spellLevel } : {}),
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
+    ...(def.max_active !== undefined ? { maxActive: def.max_active } : {}),
+    ...(def.crafted_item ? { objetAFabriquer: { ac: def.crafted_item.ac, hp: def.crafted_item.hp } } : {}),
     ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
@@ -482,7 +496,7 @@ export function rollRepeatSave(
  * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
  */
 export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[]): boolean {
-  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.subject === "bearer" && gestes.includes(f.event)));
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.subject === "bearer" && gestes.includes(f.event)));
 }
 
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {
@@ -654,6 +668,9 @@ export const zStoredEffectPayload = z.object({
   tags: z.array(z.enum(EFFECT_TAGS)).optional(),
   /** V4-187 : absent des lignes antérieures. */
   faisceau: z.object({ bright: z.number().nonnegative(), dim: z.number().nonnegative(), vers: z.number().optional() }).optional(),
+  /** V4-118 (H6) : absents des lignes antérieures. */
+  maxActive: z.number().int().min(1).max(10).optional(),
+  fabrique: z.string().min(1).optional(),
   /** V4-114 : absent des lignes antérieures. */
   conduct: zConductBrick.optional(),
   tirage: zTirageDeConduite.optional(),
@@ -672,6 +689,7 @@ export const zStoredEffectPayload = z.object({
   revenuA: z.object({ day: z.number().int().nonnegative(), hour: z.number().int().min(0).max(23), minute: z.number().int().min(0).max(59) }).optional(),
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
+  finAuDelaDe: z.number().positive().max(1000).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
@@ -731,6 +749,8 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.spellLevel !== undefined ? { spellLevel: e.spellLevel } : {}),
       ...(e.tags ? { tags: e.tags } : {}),
       ...(e.faisceau ? { faisceau: e.faisceau } : {}),
+      ...(e.maxActive !== undefined ? { maxActive: e.maxActive } : {}),
+      ...(e.fabrique ? { fabrique: e.fabrique } : {}),
       ...(e.conduct ? { conduct: e.conduct } : {}),
       ...(e.tirage ? { tirage: e.tirage } : {}),
       // V4-94 (choix A) : un mal pris à son insu n'entre en base que déguisé ; son vrai état va au secret du MJ.
@@ -739,6 +759,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.revenuA ? { revenuA: e.revenuA } : {}),
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
+      ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),
@@ -820,4 +841,30 @@ export function evenementsDesAuteurs(
     ...blesseurs.map((subject) => ({ kind: "game_event" as const, event: "damage_dealt" as const, subject })),
     ...(auteur !== undefined && sauvegardes.some((x) => !soi(x.who)) ? [{ kind: "game_event" as const, event: "forced_save" as const, subject: auteur }] : []),
   ];
+}
+
+/**
+ * V4-118 (H6) — sous un plafond d'exemplaires (`max_active`) : les lignes déjà posées à retirer pour que `nouveaux`
+ * exemplaires de plus tiennent, les plus anciennes d'abord. `existants` : les lignes du même porteur et de la même
+ * règle qui portent un plafond. Sans plafond, l'appelant rafraîchit (il retire le même effet) au lieu d'empiler.
+ */
+export function aRetirerSousLePlafond(existants: readonly { id: string; createdAt: string }[], nouveaux: number, plafond: number): string[] {
+  const enTrop = existants.length + nouveaux - plafond;
+  if (enTrop <= 0) return [];
+  return [...existants].sort((a, b) => a.createdAt.localeCompare(b.createdAt)).slice(0, enTrop).map((r) => r.id);
+}
+
+/**
+ * V4-118 (H6) — la ligne du sac qu'un effet fabrique (`crafted_item`) : un objet en ligne, nommé comme l'effet, non
+ * porté. `id` : tiré par le serveur. `null` : l'effet ne fabrique rien.
+ */
+export function ligneFabriquee(e: ActiveDurableEffect, p: { id: string; ruleKey: string }) {
+  if (!e.objetAFabriquer) return null;
+  return { id: p.id, label: e.label, qty: 1, crafted: { rule: p.ruleKey, effect: e.effectId, ac: e.objetAFabriquer.ac, hp: e.objetAFabriquer.hp } };
+}
+
+/** V4-118 (H6) — le sac sans les lignes fabriquées par des effets qui ont pris fin (`ids` : leurs lignes). */
+export function sansLesLignesFabriquees<T extends { items: readonly { id: string }[] }>(sac: T, ids: readonly string[]): T {
+  if (ids.length === 0) return sac;
+  return { ...sac, items: sac.items.filter((i) => !ids.includes(i.id)) };
 }

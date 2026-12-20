@@ -101,6 +101,13 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
       "transpercer",
       "poignarde",
       "poignarder",
+      // V4-189 : l'arme improvisée et le coup qui assomme (« je lui fracasse une chaise », « je l'assomme »).
+      "fracasse",
+      "fracasser",
+      "assene",
+      "assener",
+      "assomme",
+      "assommer",
       "decoche",
       "decocher",
       "tire",
@@ -596,6 +603,7 @@ export const MODIFIER_TARGET_CATEGORY_LABELS_FR: Record<ModifierTargetCategory, 
   defense_trait: "Défense",
   cover: "Abri",
   jump: "Saut",
+  jump_bonus: "Saut, distance en plus",
   attunement: "Harmonisation",
   skill_str: "Compétence tentée avec la Force",
   condition_immunity: "Immunité à un état",
@@ -639,6 +647,12 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "action_as_bonus.magic_item": "Action Magie d'un objet magique en action bonus",
   evasion: "Esquive totale : aucun dégât sur une sauvegarde de Dextérité réussie, la moitié sur un échec",
   "attacks_against.no_advantage": "Aucune attaque contre soi n'a l'avantage",
+  "initiative.swap": "Échanger son Initiative avec un allié volontaire, aussitôt jouée",
+  "spell_miss.half_damage": "Un sort raté ou réussi par la cible inflige la moitié de ses dégâts",
+  "cover.ignore": "Ses attaques ignorent l'abri partiel et l'abri important",
+  "cover.ignore.ranged_weapon": "Ses attaques d'arme à distance ignorent l'abri partiel et l'abri important",
+  "cover.ignore.spell_attack": "Ses attaques de sort ignorent l'abri partiel et l'abri important",
+  "spell_miss.half_damage.cantrip": "Un sort mineur raté ou réussi par la cible inflige la moitié de ses dégâts",
   "initiative.second_turn": "Second tour au premier round, à l'Initiative moins la valeur",
   "jump.dex": "Saut calculé avec la Dextérité",
   attunement_slots: "Objets harmonisés à la fois",
@@ -646,6 +660,7 @@ const MODIFIER_TARGET_DETAIL_FR: Record<string, string> = {
   "martial_arts.die": "Dé d'Arts martiaux (faces), sans armure ni bouclier",
   empowered_strikes: "Frappes renforcées : dégâts de force à mains nues",
   "jump.double": "Distance de saut doublée",
+  "jump.bonus": "Pieds de plus aux sauts",
   speed_halved: "Vitesse réduite de moitié",
   speed_doubled: "Vitesse doublée",
   indomitable_might: "Puissance indomptable : un total de Force jamais sous la valeur de Force",
@@ -709,6 +724,8 @@ export function modifierTargetLabel(target: string): string {
   // V3.1-155 : dégâts d'une attaque faite avec une caractéristique (la Rage), ou d'un sort d'un type.
   if (option.category === "damage" && option.ability) return `Dégâts — arme de ${ABILITY_LABELS[option.ability]}`;
   if (option.category === "attack" && option.ability) return `Jets d'attaque — arme de ${ABILITY_LABELS[option.ability]}`;
+  // V4-118 (H1) : l'Esquive totale sur une caractéristique nommée.
+  if (option.category === "defense_trait" && option.ability && target.startsWith("evasion.")) return `Esquive totale — ${ABILITY_LABELS[option.ability]} : aucun dégât sur une sauvegarde réussie, la moitié sur un échec`;
   if (option.category === "condition_immunity") {
     const etat = target.slice("immune_condition.".length);
     return `${MODIFIER_TARGET_CATEGORY_LABELS_FR.condition_immunity} — ${(CONDITION_LABELS_FR[etat.charAt(0).toUpperCase() + etat.slice(1)] ?? etat).toLowerCase()}`;

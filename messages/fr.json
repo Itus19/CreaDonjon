@@ -468,7 +468,8 @@
           "reroll_weapon_dice": "Relancer les dés de l'arme, garder le meilleur",
           "replace_mastery": "Remplacer la botte de l'arme (arme maîtrisée)",
           "force_hit": "L'attaque ratée touche",
-          "reduce_damage": "Réduire les dégâts"
+          "reduce_damage": "Réduire les dégâts",
+          "weapon_attack": "Attaque en retour contre l'auteur du jet"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
@@ -643,7 +644,8 @@
         "long_rest": "Repos long",
         "enters_area": "Entre dans une zone",
         "dies": "Meurt",
-        "dismissed": "Au choix de la source"
+        "dismissed": "Au choix de la source",
+        "shaken": "Une action d'une créature à son contact"
       },
       "titreEditeur": "Briques de la règle · {nom}",
       "annuler": "Annuler",
@@ -1940,7 +1942,8 @@
       "frappe": "Frappé au passage",
       "laisse": "Laissé partir",
       "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Attaque d'opportunité sur {nom}"
+      "aria": "Attaque d'opportunité sur {nom}",
+      "place": "Où te places-tu ?"
     },
     "pretOffre": {
       "question": "{nom} déclenche ton action prête. Qui vises-tu ?",
@@ -2478,6 +2481,10 @@
     "delaiInconnu": "moment inconnu",
     "delaiEnVie": "en vie",
     "delaiEncore": "encore {n} {unite, select, round {{n, plural, one {round} other {rounds}}} minute {{n, plural, one {minute} other {minutes}}} heure {{n, plural, one {heure} other {heures}}} other {{n, plural, one {jour} other {jours}}}}",
+    "tirDistance": "{metres} m{etat, select, longue { · longue portée : désavantage} hors { · hors de portée} other {}}",
+    "tirContact": "un ennemi au contact : désavantage",
+    "tirMunitions": "Munitions : {n}",
+    "tirAssommer": "Assommer",
     "groupeArmes": "Armes",
     "sousForme": "Sous forme de {nom}",
     "redevenir": "Redevenir soi-même",
@@ -3184,6 +3191,8 @@
     "seLiberer": "Se libérer de {zone} (DD {dd})",
     "libererAllie": "Libérer {allie} de {zone} (DD {dd})",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
+    "secouer": "Secouer {allie}",
+    "erreurSecouer": "Le geste n'a pas pu être joué.",
     "eteindre": "Éteindre les flammes (action)",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "retendre": "Retendre {piege} (action)",
@@ -3484,6 +3493,8 @@
       "inconnue": "Pièce inconnue de ce monde : comptée à 0, jamais dépensée."
     },
     "activation": {
+      "partageTotal": "Total tiré : {total} · reste à répartir : {reste}", "partageMoins": "Une part de moins pour {nom}", "partagePlus": "Une part de plus pour {nom}", "partageRepartir": "Répartir les {total}",
+      "reserve": {"titre": "{nom} · réserve {total}", "titrePlafond": "{nom} · réserve {total}, au plus {plafond} par cible", "retirer": "Retirer un point à {cible}", "ajouter": "Ajouter un point à {cible}", "reste": "Reste {n}", "partsEgales": "À parts égales", "infliger": "Infliger {n}", "erreur": "La réserve n'a pas pu être infligée."},
       "pacte": {"titre": "Arme de pacte", "action": "Action Bonus", "invoquer": "Invoquer", "lier": "Lier une arme du sac", "choisirArme": "Choisir une arme", "choisirArmeSac": "Choisir une arme du sac", "aucuneArme": "Aucune arme de corps à corps en main.", "typeDegats": "Type de dégâts", "typeArme": "Type de l'arme", "necrotic": "Nécrotique", "psychic": "Psychique", "radiant": "Radiant", "liee": "Liée : {arme}", "rompre": "Rompre", "note": "Le lien se rompt seul : une autre arme de pacte, l'arme quitte la main, ou Rompre.", "etiquette": "Pacte", "mode": "Façon de prendre l'arme", "armeLiee": "une arme", "armes": {"battleaxe": "Hache d'armes", "club": "Gourdin", "dagger": "Dague", "flail": "Fléau d'armes", "glaive": "Coutille", "greataxe": "Grande hache", "greatclub": "Massue", "greatsword": "Épée à deux mains", "halberd": "Hallebarde", "handaxe": "Hachette", "javelin": "Javeline", "lance": "Lance d'arçon", "light-hammer": "Marteau léger", "longsword": "Épée longue", "mace": "Masse d'armes", "maul": "Maillet d'armes", "morningstar": "Morgenstern", "pike": "Pique", "quarterstaff": "Bâton", "rapier": "Rapière", "scimitar": "Cimeterre", "shortsword": "Épée courte", "sickle": "Faucille", "spear": "Lance", "trident": "Trident", "war-pick": "Pic de guerre", "warhammer": "Marteau de guerre", "whip": "Fouet"}},
       "pageDesNoms": {"titre": "Page des noms · {n} sur {places}", "titreSimple": "Page des noms", "lecture": "Lecture de la page…", "vide": "Aucun nom inscrit.", "effacer": "Effacer", "choisir": "Choisir un nom à inscrire", "inscrire": "Inscrire", "disponible": "Disponible · une fois par repos long", "utilise": "Utilisé jusqu'au repos long", "erreur": "La page des noms n'a pas pu être lue ou changée."},
       "quantite": "Quantité",

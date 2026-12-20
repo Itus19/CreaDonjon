@@ -10,7 +10,7 @@ import { perceptionConditions } from "./perception";
 import { attackVerdict } from "./targeting";
 import { budgetForTurn, zTurnBudget } from "./turnBudget";
 import { doubleDiceCounts } from "../formula/doubleDice";
-import type { TriggerContext, TriggerZone } from "./triggers";
+import { portEffet, type TriggerContext, type TriggerZone } from "./triggers";
 
 /**
  * V3.1-159 (ADR 0075) — intervenir sur un jet, en fonctions PURES.
@@ -370,6 +370,8 @@ export function eligibleReactions(p: {
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
+    // V4-197 (Esprit de la vengeance) : seulement le jet d'une créature qui porte l'effet posé par celui qui réagit.
+    if (t.roller_bears_effect && !portEffet(p.ctx.actors[p.roll.roller] ?? {}, t.roller_bears_effect, c.actorId)) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
     // V4-172 : Déviation d'assaut, seulement contre des dégâts contondants, perforants ou tranchants, quand le jet le sait.
@@ -552,6 +554,9 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
+        // V4-197 : l'attaque en retour ne change pas le jet ; le service la joue après (`attaquesEnRetour`).
+        case "weapon_attack":
+          break;
         case "reduce_damage": {
           // V4-172 : retirer d'abord de la somme du jet, puis des ajouts typés ; jamais sous 0.
           if (!roll.damage) break;
@@ -653,4 +658,15 @@ export function exigencesDuJet(candidates: readonly { activation: { roll_operati
     premierRound: ops.some((o) => (o.op === "add_damage" || o.op === "target_save") && o.first_round === true),
     sauvegardesDeLaCible: [...new Set(ops.flatMap((o) => (o.op === "target_save" ? [o.ability] : [])))],
   };
+}
+
+/**
+ * V4-197 (Défense glorieuse, Esprit de la vengeance) — les attaques en retour que les réactions jouées doivent faire
+ * après le jet : contre son auteur, seulement si l'attaque a raté quand l'opération le dit (`if_missed`).
+ */
+export function attaquesEnRetour(roll: PendingRoll, jouees: readonly { actorId: string; operations: readonly RollOperation[] }[]): { actorId: string; cible: string; melee: boolean }[] {
+  const rate = roll.kind === "attack" && outcomeOf(roll) === "miss";
+  return jouees.flatMap((c) =>
+    c.operations.flatMap((o) => (o.op === "weapon_attack" && (!o.if_missed || rate) && c.actorId !== roll.roller ? [{ actorId: c.actorId, cible: roll.roller, melee: o.reach === "melee" }] : [])),
+  );
 }

@@ -504,3 +504,39 @@ describe("preReglageCible — bouclier maudit, créature pilotée par une joueus
     expect(preReglageCible(pilote({ joueur: placee })).pastilles).toBeUndefined();
   });
 });
+
+describe("preReglageCible — portée et munitions d'un tir (V4-189, esquisse A)", () => {
+  const pos = (id: string, label: string, x: number, allie: boolean, extra: Record<string, unknown> = {}) =>
+    ({ id, label, is_ally: allie, hp_max: 20, hp_current: 20, temp_hp: 0, pos_x: x, pos_y: 0, entity_id: null, ...extra }) as unknown as CombatParticipantRow;
+  const lignes = [pos("kaelis", "Kaëlis", 0, true, { entity_id: "e-kaelis" }), pos("worg", "Worg", 20, false), pos("loin", "Loin", 50, false), pos("horizon", "Horizon", 120, false)];
+  const arc = { damageDice: "1d6", damageType: "piercing", versatileDamageDice: null, properties: ["ammunition"], isRanged: true, masteryKey: null, range: { normalFt: 80, longFt: 320 } };
+  const tir = {
+    distance: (m: number, etat: "normale" | "longue" | "hors") => `${m} m ${etat}`,
+    contact: "ennemi au contact",
+    munitions: (n: number) => `Munitions : ${n}`,
+    assommer: "Assommer",
+  };
+  const tirer = (extra: Partial<ParametresJetCible> = {}) =>
+    parametres({
+      action: { kind: "weapon", itemId: "arc" },
+      acteur: { kind: "character", entityId: "e-kaelis" },
+      nomActeur: "Kaëlis",
+      participants: lignes,
+      textes: { ...textes, tir },
+      arme: { donnees: arc, munitions: 12 },
+      ...extra,
+    });
+
+  it("chaque cible dit sa distance, la longue portée et le hors de portée, qui ne se choisit pas", () => {
+    const cibles = preReglageCible(tirer()).cibles ?? [];
+    const de = (id: string) => cibles.find((c) => c.id === id)?.portee;
+    expect(de("worg")).toEqual({ texte: "20 m normale", hors: false });
+    expect(de("loin")).toEqual({ texte: "50 m longue", hors: false });
+    expect(de("horizon")).toEqual({ texte: "120 m hors", hors: true });
+  });
+
+  it("sans arme décrite, aucune distance", () => {
+    const cibles = preReglageCible(tirer({ arme: undefined })).cibles ?? [];
+    expect(cibles.every((c) => c.portee === undefined)).toBe(true);
+  });
+});

@@ -113,6 +113,8 @@ export const zCastOption = z.object({
   label: zLocalized,
   cost: z.object({ resources: z.array(z.object({ key: z.string().min(1), amount: zFormulaNode })) }),
   changes: z.object({ action: z.enum(["action", "bonus", "reaction", "magic"]).optional() }),
+  /** V4-197 (Champion des anciens : Sorts rapides) : seulement un sort dont le temps d'incantation est une action. */
+  only_action_spells: z.literal(true).optional(),
 });
 export type CastOption = z.infer<typeof zCastOption>;
 
@@ -170,6 +172,11 @@ export const zRollTrigger = z
      * Le jet le dit (`PendingRoll.damageType`) ; ne le disant pas, la réaction reste proposée (le joueur tranche).
      */
     damage_types: z.array(z.string().min(1)).min(1).optional(),
+    /**
+     * V4-197 (Esprit de la vengeance) : l'auteur du jet porte cet effet qui dure (son `id`), posé par celui qui réagit
+     * (le Vœu d'hostilité). Les marques des acteurs le disent (`TriggerActorState.marks`) ; ne le disant pas, non.
+     */
+    roller_bears_effect: z.string().min(1).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -272,6 +279,8 @@ export const zEventOperation = z.discriminatedUnion("op", [
   z.object({
     op: z.literal("stay_at_1"),
     save: zEventSave.optional(),
+    /** V4-197 (Sentinelle impérissable) : en plus du 1 PV, des PV regagnés (formule des nombres du porteur : 3 × niveau de Paladin). */
+    heal: zFormulaNode.optional(),
     unless: z.object({ damage_types: z.array(z.string().min(1)).optional(), critical: z.literal(true).optional() }).optional(),
   }),
   z.object({ op: z.literal("weapon_attack"), reach: z.literal("melee") }),
@@ -340,6 +349,12 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("force_hit") }),
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
+  /**
+   * V4-197 (Défense glorieuse, Esprit de la vengeance) : dans la même réaction, une attaque avec l'arme en main de
+   * celui qui réagit contre l'auteur du jet (`against: "roller"`), jouée après le jet ; `if_missed` : seulement si
+   * l'attaque visée rate finalement ; `reach: "melee"` : une arme de corps à corps.
+   */
+  z.object({ op: z.literal("weapon_attack"), against: z.literal("roller"), if_missed: z.literal(true).optional(), reach: z.literal("melee").optional() }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -359,6 +374,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   replace_mastery: ["attack"],
   force_hit: ["attack"],
   reduce_damage: ["damage"],
+  weapon_attack: ["attack"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */
@@ -409,6 +425,11 @@ export const zActivation = z.object({
    * de cible (« TG ou moins ») peut la refuser : la réaction reste jouée.
    */
   follow_up: z.string().min(1).optional(),
+  /**
+   * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
+   * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
+   */
+  after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
   /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
   event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */

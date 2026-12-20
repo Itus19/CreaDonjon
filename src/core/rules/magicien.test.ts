@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   contrecoupSurcharge,
   degatsSortMineurAppuye,
+  sortAppuye,
   epargnesDansLaPhrase,
   freeCastKey,
   freeCastTrackers,
@@ -24,7 +25,11 @@ describe("Sort mineur appuyé (Évocateur 3)", () => {
     expect(degatsSortMineurAppuye({ actif: true, niveauDuSort: 0, degats: 11 })).toBe(5);
   });
   it("rien pour un sort de niveau 1 ou plus, ni sans l'aptitude", () => {
-    expect(degatsSortMineurAppuye({ actif: true, niveauDuSort: 1, degats: 11 })).toBeNull();
+    // V4-118 (H5) : la fiche dit à quels sorts la règle s'applique.
+    expect(sortAppuye("cantrip", 1)).toBe(false);
+    expect(sortAppuye("cantrip", 0)).toBe(true);
+    expect(sortAppuye("all", 3)).toBe(true);
+    expect(sortAppuye("none", 0)).toBe(false);
     expect(degatsSortMineurAppuye({ actif: false, niveauDuSort: 0, degats: 11 })).toBeNull();
   });
   it("un sort mineur sans dégâts ne fait rien", () => {

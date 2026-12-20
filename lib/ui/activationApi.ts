@@ -33,6 +33,8 @@ export interface DemandeActivation {
   retraits?: string[];
   /** V4-108 : les participants que la zone épargne (Esprits gardiens), cochés avant de lancer. */
   sparedParticipantIds?: string[];
+  /** V4-197 (Châtiment d'exaltation, esquisse A) : `{}` tire le total ; `parts` (par participant) le répartit. */
+  partage?: { parts?: Record<string, number> };
 }
 
 export interface ReponseActivation {
@@ -45,6 +47,25 @@ export interface ReponseActivation {
   overBudget?: boolean;
   /** V4-147 : ce que l'activation a fait bouger ; la table l'annonce, rien ne bouge d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /** V4-197 (esquisse A) : le total tiré, à répartir ; rien n'est encore dépensé. */
+  partage?: { total: number; parts: Record<string, number> };
+  /** V4-118 (H4) : une réserve de dégâts lancée, à répartir avant « Infliger » ; ses dégâts ne sont pas encore appliqués. */
+  reserve?: ReserveARepartir;
+}
+
+/** V4-118 (H4, esquisse table A) : la réserve lancée au jet, telle que le serveur la rend (jeton signé, parts par défaut). */
+export interface ReserveARepartir {
+  jeton: string;
+  /** Le nom de la capacité ou du sort, pour l'étiquette de la carte. */
+  label: string;
+  total: number;
+  plafond: number | null;
+  cibles: { participantId: string; label: string; part: number }[];
+}
+
+/** V4-118 (H4) : « Infliger » la réserve répartie. Un refus lève une `ErreurLancer`. */
+export async function infligerLaReserve(entityId: string, corps: { campaignId: string; jeton: string; parts: Record<string, number> }, parDefaut: string): Promise<{ ok: true; changes: string[] }> {
+  return posterActionFiche(entityId, "reserve", corps, parDefaut);
 }
 
 /** V4-108 : l'événement de la fenêtre qui dit qu'un effet vient d'être posé ; le plan relit alors ses zones (`useZonesDurables`). */

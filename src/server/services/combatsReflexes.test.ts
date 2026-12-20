@@ -14,7 +14,7 @@ let dons: { key: string }[] = [];
 const ecrits: { id: string; turnUsage: unknown }[] = [];
 vi.mock("@/src/server/repos/entities", () => ({ getEntityById: async () => ({ id: "nyx", name: "Nyx" }) }));
 vi.mock("@/src/server/services/characterActions", () => ({
-  resolveCharacterActionContext: async () => ({ sheet: { ac: { value: 15 }, hitPoints: { max: 40 }, secondTurnOffset: decalage, features: dons } }),
+  resolveCharacterActionContext: async () => ({ sheet: { ac: { value: 15 }, hitPoints: { max: 40 }, secondTurnOffset: decalage, features: dons, initiativeSwap: dons.some((d) => d.key === "alert") } }),
   getOrInitializeRuntimeState: async () => ({ state: { hp: { current: 40 } } }),
 }));
 vi.mock("@/src/server/repos/combats", async (importOriginal) => ({

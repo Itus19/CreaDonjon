@@ -116,7 +116,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-115](backlog-v4/05-toutes-les-regles-jouables/115-legendaires-et-regeneration.md) | ☑ | Opus | sans | Créatures légendaires et régénération | — |
 | [V4-116](backlog-v4/05-toutes-les-regles-jouables/116-le-monde-repond-aux-sorts.md) | ☑ | Opus | sans | Le monde répond aux sorts : objets, illusions, voyage lointain | — |
 | [V4-117](backlog-v4/05-toutes-les-regles-jouables/117-les-convocations-en-formules.md) | ☑ | Opus | sans | Les créatures convoquées dont le profil suit le niveau | — |
-| [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☐ | Opus | sans | Les cas uniques en briques étroites | — |
+| [V4-118](backlog-v4/05-toutes-les-regles-jouables/118-les-cas-uniques-en-briques.md) | ☑ | Opus | sans | Les cas uniques en briques étroites | — |
 | [V4-119](backlog-v4/05-toutes-les-regles-jouables/119-repousser-ralentir-et-inspiration-en-solo.md) | ☑ | Opus | sans | Les bottes Poussée et Ralentissement jouées, l'Inspiration héroïque dépensée en solo | — |
 | [V4-120](backlog-v4/05-toutes-les-regles-jouables/120-le-sort-joue-par-l-executeur-unique.md) | ☑ | Opus | sans | Le sort joué par l'exécuteur d'effets unique | — |
 | [V4-121](backlog-v4/05-toutes-les-regles-jouables/121-les-convocations-du-manuel-jouables.md) | ☑ | Opus | sans | Les convocations du Manuel jouables : huit sorts, huit esprits, leurs variantes | — |
@@ -178,7 +178,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-185](backlog-v4/05-toutes-les-regles-jouables/185-les-actions-qui-restent-suite-2.md) | ☑ | Sonnet | sans | Les actions qui restent, suite 2 : le délai de l'Influence à la table, l'armure revêtue en combat, l'ordre des effets d'un PNJ | V4-183 |
 | [V4-186](backlog-v4/05-toutes-les-regles-jouables/186-se-deplacer-autrement-fin.md) | ☑ | Opus | sans | Se déplacer autrement, fin : le Mur d'épines et le Mur de vent (PR 379) | V4-182 |
 | [V4-188](backlog-v4/05-toutes-les-regles-jouables/188-les-combats-particuliers.md) | ☑ | Opus | sans | Les combats particuliers : le combat monté, le feu sous l'eau, l'abri sans plan | V4-93 |
-| [V4-189](backlog-v4/05-toutes-les-regles-jouables/189-l-emploi-des-armes-suite.md) | ☐ | Opus | sans | L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral | V4-93 |
+| [V4-189](backlog-v4/05-toutes-les-regles-jouables/189-l-emploi-des-armes-suite.md) | ☑ | Opus | sans | L'emploi des armes, suite : la table, briser un objet en jeu, l'arme improvisée et l'arme lancée, l'allonge, le mithral | V4-93 |
 | [V4-190](backlog-v4/05-toutes-les-regles-jouables/190-la-sensibilite-au-soleil-sur-les-tests.md) | ☑ | Opus | sans | La Sensibilité au soleil sur tous les tests d'une créature (hors combat, table) | V4-149 |
 | [V4-191](backlog-v4/05-toutes-les-regles-jouables/191-les-dernieres-aptitudes-de-classe.md) | ☑ | Opus | sans | Les dernières aptitudes de classe : Perception divine, Abjuration d'ennemis, Traversée des enfers, Vigilant, Utilisation d'objets magiques, Métamagie | V4-107, V4-111, V4-112 |
 | [V4-192](backlog-v4/05-toutes-les-regles-jouables/192-les-sorts-de-classe-des-niveaux-0-a-3-qui-restent.md) | ☑ | Opus | sans | Les sorts de classe des niveaux 0 à 3 qui restent : paladin, rôdeur, puis les autres listes | V4-120 |

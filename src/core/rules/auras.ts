@@ -101,3 +101,33 @@ export function porteUneAura(data: unknown): boolean {
     return classe?.kind === "rule" && classe.key === "paladin" && typeof level === "number" && level >= NIVEAU_DE_L_AURA_DU_PALADIN;
   });
 }
+
+/**
+ * V4-197 (Aura d'entrain) — « jusqu'à la fin de son tour suivant » : le bonus de Vitesse d'une aura, gagné en y
+ * débutant son tour ou en y entrant, se garde sur le compte de tour de la créature (`aura-de-vitesse:<pieds>`,
+ * daté de son dernier tour à elle) et vaut encore pendant son tour suivant, même hors de l'aura.
+ */
+export const PREFIXE_VITESSE_D_AURA = "aura-de-vitesse:";
+
+/** Le tour d'avant du même participant (`round:index` → `round-1:index`). */
+function tourDAvant(stamp: string): string {
+  const [r, i] = stamp.split(":");
+  return `${Number(r) - 1}:${i}`;
+}
+
+/** Les pieds gardés qui valent encore, à son dernier tour `ownStamp` : le plus grand. */
+export function vitesseDAuraGardee(once: Readonly<Record<string, string>>, ownStamp: string): number {
+  let pieds = 0;
+  for (const [cle, quand] of Object.entries(once)) {
+    if (!cle.startsWith(PREFIXE_VITESSE_D_AURA)) continue;
+    if (quand !== ownStamp && quand !== tourDAvant(ownStamp)) continue;
+    pieds = Math.max(pieds, Number(cle.slice(PREFIXE_VITESSE_D_AURA.length)) || 0);
+  }
+  return pieds;
+}
+
+/** Le compte d'usages avec le bonus gagné, daté de son dernier tour ; les anciens bonus tombés sont retirés. */
+export function garderLaVitesseDAura(once: Readonly<Record<string, string>>, pieds: number, ownStamp: string): Record<string, string> {
+  const garde = Object.fromEntries(Object.entries(once).filter(([cle, quand]) => !cle.startsWith(PREFIXE_VITESSE_D_AURA) || quand === ownStamp || quand === tourDAvant(ownStamp)));
+  return { ...garde, [`${PREFIXE_VITESSE_D_AURA}${pieds}`]: ownStamp };
+}

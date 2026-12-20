@@ -44,6 +44,7 @@ import { useSauvegardes } from "./SauvegardesProvider";
 import SaisieDeLaTable from "./SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import FenetreDeplacement from "./combat/FenetreDeplacement";
+import RepartirLaReserve from "@/components/blocks/RepartirLaReserve";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import type { JetonPlan } from "@/lib/ui/planCombat";
 
@@ -195,6 +196,8 @@ export default function OutilDes({
   const [resultat, setResultat] = useState<ResultatLocal | null>(null);
   /** V4-147 : les déplacements annoncés par le dernier jet, jusqu'à « Compris ». */
   const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null; entiteId: string | null; chargerJetons: (() => Promise<JetonPlan[] | null>) | null } | null>(null);
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts du dernier jet, à répartir avant « Infliger ». */
+  const [aPartager, setAPartager] = useState<NonNullable<SortieJet["reserve"]> | null>(null);
   const [enCours, setEnCours] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   /** V3.1-38 : la cible choisie parmi `actif.cibles`, et la liste des cibles ouverte ou non. */
@@ -298,6 +301,7 @@ export default function OutilDes({
       }
       setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: "normal", secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId, ...(sortie.ouvertures ? { ouvertures: sortie.ouvertures } : {}) });
       setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
+      setAPartager(sortie.reserve ?? null);
     } catch (e) {
       console.error("Jet de dés non lancé", e);
       setErreur(e instanceof ErreurLancer ? e.message : t("erreurJet"));
@@ -347,6 +351,7 @@ export default function OutilDes({
           }
           setResultat({ jet: jetDepuisSortie(sortie), contexte: { dc: sortie.dc, avantage: avantageEff, secret: false, ddPrive: false }, relance: false, suite: sortie.suite, sauvegardeId: sortie.sauvegardeId, ...(sortie.ouvertures ? { ouvertures: sortie.ouvertures } : {}) });
       setAnnonces(sortie.annonces && sortie.annonces.length > 0 ? { liste: sortie.annonces, combatId: sortie.combatId ?? null, entiteId: sortie.entiteId ?? null, chargerJetons: sortie.chargerJetons ?? null } : null);
+      setAPartager(sortie.reserve ?? null);
         } catch (e) {
           console.error("Jet de dés non lancé", e);
           setErreur(e instanceof ErreurLancer ? e.message : t("erreurJet"));
@@ -672,12 +677,14 @@ export default function OutilDes({
             <li key={c.id}>
               <button
                 type="button"
+                // V4-189 (esquisse A) : une cible au-delà de la longue portée de l'arme ne se choisit pas.
+                disabled={c.portee?.hors === true}
                 onClick={() => {
                   setCibleId(c.id);
                   setListeCibles(false);
                 }}
                 aria-pressed={c.id === cibleId}
-                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-panel-raised ${
+                className={`flex w-full items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-left text-xs transition-colors hover:bg-panel-raised disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:bg-transparent ${
                   c.id === cibleId ? "border border-accent text-accent" : "border border-transparent text-ink"
                 }`}
               >
@@ -696,6 +703,8 @@ export default function OutilDes({
                     )}
                   </span>
                   {c.savoir && <small className="truncate font-normal text-ink-soft">{c.savoir}</small>}
+                  {/* V4-189 (esquisse A) : la distance du tir, et son verdict (un aperçu, le serveur tranche). */}
+                  {c.portee && <small className="truncate font-normal text-ink-soft">{c.portee.texte}</small>}
                 </span>
                 {c.info && <span className="shrink-0 text-ink-muted">{c.info}</span>}
               </button>
@@ -831,6 +840,17 @@ export default function OutilDes({
       {/* V4-159 : « Dé de la table » à côté de « Lancer » : le d20 de l'attaque, lu sur le vrai dé (jamais le total). */}
       {lancerFourni && actif?.saisieTable && (
         <SaisieDeLaTable key={actif.saisieTable.faces + ":" + actif.saisieTable.nombre} saisie={actif.saisieTable} avantage={avantageEff} desactive={lancerDesactive} onValider={(des) => void lancer(false, des)} />
+      )}
+
+      {/* V4-118 (H4, esquisse A) : la réserve d'un sort de zone se répartit sous le geste ; « Infliger » applique les parts. */}
+      {aPartager && campaignId && (
+        <RepartirLaReserve
+          key={aPartager.reserve.jeton}
+          entityId={aPartager.lanceurEntityId}
+          campaignId={campaignId}
+          reserve={aPartager.reserve}
+          onInflige={() => setAPartager(null)}
+        />
       )}
 
       {/* Derniers jets (30), avec l'ascenseur fin de globals.css. */}

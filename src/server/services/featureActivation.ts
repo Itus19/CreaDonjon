@@ -1,4 +1,5 @@
 import "server-only";
+import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
@@ -8,13 +9,17 @@ import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { planActivation, type ActivationRefusal } from "@/src/core/rules/activation";
+import { onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { illusionsDeLObjetEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
-import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -31,6 +36,9 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
+import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/jetonDeReserve";
+import type { Repartition } from "@/src/core/rules/effectList";
+import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -55,7 +63,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
-import { actionBonusPriseCeTour, activationLimitAllows, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -148,6 +156,13 @@ export interface ActivateFeatureSuccess {
   targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /**
+   * V4-197 (Châtiment d'exaltation, esquisse A) : le total tiré, à répartir ; rien n'est encore dépensé ni appliqué.
+   * `parts` : la répartition proposée par défaut (parts égales), par participant visé.
+   */
+  partage?: { total: number; parts: Record<string, number> };
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts lancée, à répartir sous la rangée avant « Infliger » ; ses dégâts ne sont pas encore appliqués. */
+  reserve?: ReserveARepartir;
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
@@ -160,7 +175,12 @@ function savedAbilities(effects: readonly EffectNode[]): string[] {
   return [
     ...new Set(
       effects.flatMap((e) =>
-        [...(e.action === "saving_throw" ? [e.ability.toLowerCase()] : []), ...effectBranches(e).flatMap(savedAbilities)]
+        [
+          ...(e.action === "saving_throw" ? [e.ability.toLowerCase()] : []),
+          // V4-195 : la sauvegarde d'une cible non consentante (Agrandissement/rapetissement).
+          ...(e.action === "apply_effect" && e.unwilling_save ? [e.unwilling_save.ability.toLowerCase()] : []),
+          ...effectBranches(e).flatMap(savedAbilities),
+        ]
       )
     ),
   ];
@@ -198,6 +218,12 @@ export async function activateFeature(
     armeLiee?: string;
     /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
     enchainee?: true;
+    /**
+     * V4-197 (Châtiment d'exaltation, esquisse A) : un partage de PV temporaires choisi après le jet. Sans `parts`, en
+     * combat, le serveur tire le total, le garde pour ce tour et le rend sans rien dépenser ; avec `parts` (par participant
+     * visé), il joue l'activation avec ce total-là. Hors combat : parts égales, en un geste.
+     */
+    partage?: { parts?: Readonly<Record<string, number>> };
     /** V4-122 : la forme choisie pour une convocation à formes au choix (Appel de familier). */
     creature?: string;
     /** V4-179 : le sort est déjà lancé (solo, `castSpell`), sa concentration posée : elle n'est pas reposée ici. */
@@ -220,6 +246,10 @@ export async function activateFeature(
      * désignés au lancement. Chacun doit être du combat en cours.
      */
     sparedParticipantIds?: readonly string[];
+    /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo) ; à la table, les parts se choisissent après le jet. */
+    repartition?: Repartition;
+    /** V4-118 (H4, esquisse solo B) : la phrase du joueur ; sa consigne (« tout sur le chef ») répartit une réserve de dégâts. */
+    phrase?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -307,6 +337,12 @@ export async function activateFeature(
       ?.activation?.activations.flatMap((a) => a.cast_options ?? [])
       .find((o) => o.id === ref.optionId);
     if (!option) return { ok: false, reason: "unknown_cast_option" };
+    // V4-197 (Champion des anciens) : l'option ne vaut que pour un sort d'une action, et tant que l'activation qui l'offre
+    // est permise (« tant que l'effet dure » : `requires`, lu avec les effets du lanceur).
+    const hote = ctx.sheet.features.find((f) => f.key === ref.ruleKey)?.activation?.activations.find((a) => (a.cast_options ?? []).some((o) => o.id === ref.optionId));
+    if (option.only_action_spells && found.cost.action !== "action" && found.cost.action !== "magic") return { ok: false, reason: "unknown_cast_option" };
+    const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
+    if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
   }
@@ -456,6 +492,16 @@ export async function activateFeature(
     const fait = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: [ONCE_PREMIERE_ATTAQUE, ONCE_MAGIE], callerIsGm: params.callerIsGm });
     actorNumbers["turn.attack_or_magic"] = fait === false ? 0 : 1;
   }
+  // V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — la règle jouée pendant son tour.
+  if (activation.after_rule) {
+    const apres = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: activation.after_rule.map(onceApresLaRegle), callerIsGm: params.callerIsGm });
+    if (apres === false) return { ok: false, reason: "requires_not_met" };
+  }
+  // V4-197 (Vœu d'hostilité) : « lorsque vous entreprenez l'action Attaque » — prise ou encore possible ce tour ; hors combat, permis.
+  if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_action"')) {
+    const prise = await actionAttaqueCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+    actorNumbers["turn.attack_action"] = prise === false ? 0 : 1;
+  }
   // V4-171 (Incantation puissante améliorée) : « lorsque vous lancez un sort mineur de Clerc et infligez des dégâts » — daté du tour
   // par le lancer (`apresSortMineurDeClerc`) ; hors combat, il n'y a pas de tour : permis.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.cantrip_damage"')) {
@@ -491,12 +537,21 @@ export async function activateFeature(
   const deDeVie = activation.cost.resources.some((r) => r.key === CLE_DE_DE_VIE) ? deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice }) : null;
   if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
-    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers },
+    // V4-197 : ses effets qui durent, déjà lus (`requires bears_effect` : une activation offerte tant qu'un effet dure).
+    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
   };
   const abilities = savedAbilities(effectNodes);
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
   const selonLaTaille = JSON.stringify(effectNodes).includes('"advantage_if_size_at_least"');
   const attaque = faitUneAttaque(effectNodes);
+  // V4-197 (Adversité diminuée) : une option de Conduit divin à sauvegarde, et des règles du lanceur qui la changent.
+  const reglesDuConduit = sheet.features.flatMap((f) => f.forcedSaveFailures ?? []).filter((r) => r.channel_divinity);
+  const duConduit = abilities.length > 0 && reglesDuConduit.length > 0 && activation.cost.resources.some((r) => r.key === "channel-divinity");
+  const dansLAura = duConduit
+    ? await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: reglesDuConduit, ctx, lanceuse: lanceur, cibles: participants.filter((p) => cibles.includes(p.id)), pcEntityIds })
+    : new Map<string, string[]>();
+  // V4-195 (Agrandissement/rapetissement) : en combat, une cible de l'autre camp que celui qui active ne consent pas.
+  const ligneDeLActeur = participants.find((x) => x.entity_id === params.entityId) ?? null;
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -515,11 +570,25 @@ export async function activateFeature(
       // V3.1-156 (ADR 0074) : un PJ béni lance son 1d4 avec sa sauvegarde.
       if (found.dice.length > 0) saveDice[ability] = found.dice;
     }
+    const etatsDeLaCible = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+    const issueDuConduit = duConduit
+      ? saveRuleOutcome(reglesDuConduit, {
+          spellKey: params.activationId,
+          casterId: params.entityId,
+          targetConditions: etatsDeLaCible.map((key) => ({ key, sourceId: null })),
+          casterConditions: [...state.conditions],
+          casterEffects: ctx.activeEffects.map((e) => e.effectId),
+          withinAurasOf: dansLAura.get(id) ?? [],
+          channelDivinity: true,
+        })
+      : null;
     actors[`participant:${id}`] = {
-      conditions: Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [],
+      conditions: etatsDeLaCible,
       features: [],
       numbers,
       saveDice,
+      ...(issueDuConduit ? { saveOutcomes: Object.fromEntries(abilities.flatMap((a) => [[a, issueDuConduit], [a.toUpperCase(), issueDuConduit]])) } : {}),
+      ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
     };
   }
   const sceneCtx: TriggerContext = { actors };
@@ -542,8 +611,23 @@ export async function activateFeature(
     }
   }
 
+  // V4-197 (Châtiment d'exaltation, esquisse A) : le jet d'abord, le partage ensuite ; en combat seulement.
+  const partageChoisi = combatId !== null && effectNodes.some((e) => e.action === "temp_hp" && e.split === true && e.chosen === true);
+  const clePartage = `partage:${params.ruleKey}:${params.activationId}`;
+  const totalGarde = partageChoisi ? await totalGardeCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, callerIsGm: params.callerIsGm }) : null;
+  let partage: { total?: number; parts?: Record<string, number> } | undefined = totalGarde !== null ? { total: totalGarde } : undefined;
+  const tirageSeul = partageChoisi && !params.partage?.parts;
+  if (partageChoisi && params.partage?.parts) {
+    if (totalGarde === null) return { ok: false, reason: "requires_not_met", detail: "partage_sans_tirage" };
+    const etrangere = Object.keys(params.partage.parts).find((id) => !cibles.includes(id));
+    if (etrangere) return { ok: false, reason: "unknown_target", detail: etrangere };
+    const somme = Object.values(params.partage.parts).reduce((t, n) => t + Math.max(0, Math.floor(n)), 0);
+    if (somme > totalGarde) return { ok: false, reason: "amount_out_of_range", detail: `${somme}/${totalGarde}` };
+    partage = { total: totalGarde, parts: Object.fromEntries(Object.entries(params.partage.parts).map(([id, n]) => [`participant:${id}`, n])) };
+  }
   const plan = planActivation({
     block,
+    ...(partage ? { partage } : {}),
     activationId: params.activationId,
     variantId,
     actorId: params.entityId,
@@ -572,8 +656,27 @@ export async function activateFeature(
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    ...((r) => (r ? { repartition: r } : {}))(
+      params.repartition ??
+        (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
+    ),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+  // V4-197 (esquisse A) : le jet seul — le total (gardé pour ce tour : le relire ne relance pas), rien de dépensé.
+  if (tirageSeul) {
+    const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + (e.action === "temp_hp" && e.who === `participant:${id}` ? e.amount : 0), 0);
+    const total = totalGarde ?? cibles.reduce((t, id) => t + parCible(id), 0);
+    if (totalGarde === null) await garderUnTotalCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, total, callerIsGm: params.callerIsGm });
+    return {
+      ok: true,
+      changes: [`${activation.label.fr ?? params.activationId} : ${total} points de vie temporaires à répartir.`],
+      applied: [],
+      used: { ...state.resources },
+      overBudget: false,
+      targets: [],
+      partage: { total, parts: Object.fromEntries(cibles.map((id) => [id, parCible(id)])) },
+    };
+  }
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
   if (params.armeLiee !== undefined) {
     const objet = ctx.inventoryData?.items.find((i) => i.id === params.armeLiee) as { equipped?: boolean; ref?: { kind: string; key?: string } } | undefined;
@@ -765,11 +868,13 @@ export async function activateFeature(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
-  if (plan.plan.spend.length > 0 || regain || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+  const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
+  if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
+      // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
+      patch: { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
@@ -786,6 +891,8 @@ export async function activateFeature(
   const enCombat = marquePossible !== null && (combatId !== null || (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running");
   const marque = enCombat ? marquePossible : null;
   if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
+  // V4-118 (H4, esquisse table A) : à la table, les dégâts d'une réserve sur plusieurs cibles attendent les parts choisies.
+  const retenue = retenirLaReserve({ reserve: params.repartition ? undefined : plan.plan.reserve, effects: plan.plan.effects, solo: campaign.mode === "solo", combatId, entityId: params.entityId, label, participants });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
@@ -795,7 +902,7 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter(
+      ...retenue.effects.filter(
         (e) =>
           e.action !== "apply_effect" &&
           e.action !== "cast_spell" &&
@@ -894,6 +1001,16 @@ export async function activateFeature(
   const porteursDirects = plan.plan.applied
     .map((effet) => ({ effet, porteur: bearerOf(effet, participants, pcEntityIds) }))
     .filter(({ porteur }) => params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId));
+  // V4-118 (H6) : les lignes du sac que des effets fabriquent (à poser) ou qui tombent avec un effet retiré sous le plafond.
+  const lignesFabriqueesFinies: { entityId: string; id: string }[] = [];
+  const lignesFabriquees: { entityId: string; ligne: InventoryItem }[] = [];
+  for (const { effet, porteur } of porteursDirects) {
+    if (!effet.objetAFabriquer || !("entityId" in porteur)) continue;
+    const ligne = ligneFabriquee(effet, { id: `fabrique-${crypto.randomUUID()}`, ruleKey: params.ruleKey });
+    if (!ligne) continue;
+    effet.fabrique = ligne.id;
+    lignesFabriquees.push({ entityId: porteur.entityId, ligne });
+  }
   if (porteursDirects.length > 0) {
     const existants = await listFeatureEffectsForBearers(supabase, {
       campaignId: params.campaignId,
@@ -901,10 +1018,22 @@ export async function activateFeature(
       participantIds: porteursDirects.flatMap(({ porteur }) => ("participantId" in porteur ? [porteur.participantId] : [])),
     });
     for (const { effet, porteur } of porteursDirects) {
+      const memePorteur = (row: (typeof existants)[number]) => ("entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId);
+      // V4-118 (H6) : des exemplaires qui coexistent (`max_active`) ; le plus ancien tombe quand le plafond est atteint.
+      if (effet.maxActive !== undefined) {
+        const plafonnes = existants.filter((row) => memePorteur(row) && row.source_key === params.ruleKey && (row.payload as { maxActive?: unknown } | null)?.maxActive !== undefined);
+        const nouveaux = porteursDirects.filter((x) => x.effet.maxActive !== undefined && x.porteur === porteur).length;
+        for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) {
+          await deleteFeatureEffect(supabase, id);
+          const fabrique = (plafonnes.find((r) => r.id === id)?.payload as { fabrique?: unknown } | null)?.fabrique;
+          // Dans le sac qui le tient : celui de son auteur, ou celui de la créature à qui il l'a donné.
+          if (typeof fabrique === "string") for (const tenant of await listEntitiesHoldingItem(supabase, fabrique)) lignesFabriqueesFinies.push({ entityId: tenant, id: fabrique });
+        }
+        continue;
+      }
       for (const row of existants) {
-        const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
         const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
+        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
       }
     }
   }
@@ -922,6 +1051,22 @@ export async function activateFeature(
         const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
         if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
       }
+    }
+  }
+  // V4-197 (Vœu d'hostilité : « jusqu'à ce que vous réutilisiez cette aptitude ») : un effet unique par source tombe
+  // de tout autre porteur du combat quand il est reposé. Une lecture des effets du combat, seulement pour un tel effet.
+  const uniques = new Set(block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id));
+  const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
+  if (aRetirer.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    const nouveaux = new Set(aRetirer.map((e) => `${e.effectId}|${e.bearer}`));
+    for (const row of duCombat) {
+      const payload = row.payload as { effectId?: unknown; source?: unknown } | null;
+      if (row.source_key !== params.ruleKey || typeof payload?.effectId !== "string" || !uniques.has(payload.effectId) || payload.source !== params.entityId) continue;
+      const porteurDeLaLigneEffet = row.entity_id ?? (row.combat_participant_id ? `participant:${row.combat_participant_id}` : "");
+      if (nouveaux.has(`${payload.effectId}|${porteurDeLaLigneEffet}`)) continue;
+      if (params.callerIsGm || row.entity_id === params.entityId) await deleteFeatureEffect(supabase, row.id);
+      else signes.push({ kind: "effect_remove", id: row.id });
     }
   }
   for (const effet of plan.plan.applied) {
@@ -948,6 +1093,13 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
+  for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
+    const ajout = lignesFabriquees.filter((x) => x.entityId === entityId).map((x) => x.ligne);
+    const retrait = lignesFabriqueesFinies.filter((x) => x.entityId === entityId).map((x) => x.id);
+    const ecrit = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sansLesLignesFabriquees(sac, retrait), items: [...sansLesLignesFabriquees(sac, retrait).items, ...ajout] }) });
+    if (!ecrit || "error" in ecrit) console.error("Objet fabriqué : le sac n'a pas été écrit", { entityId, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+  }
 
   // V4-107 (D7) : les effets déplacés, leur temps restant compris.
   const phrasesTransferts: string[] = [];
@@ -1064,7 +1216,7 @@ export async function activateFeature(
         ...(cleLimite ? { limitKey: cleLimite } : {}),
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
-        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : [])],
+        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,
@@ -1114,6 +1266,7 @@ export async function activateFeature(
     overBudget: budget?.over ?? false,
     ...(annonces.length > 0 ? { annonces } : {}),
     ...(illusionsALaTable.length > 0 ? { illusions: illusionsALaTable } : {}),
+    ...(retenue.aRepartir ? { reserve: retenue.aRepartir } : {}),
   };
 }
 

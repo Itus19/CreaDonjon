@@ -467,7 +467,8 @@
           "reroll_weapon_dice": "Reroll the weapon dice, keep the best",
           "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
           "force_hit": "The missed attack hits",
-          "reduce_damage": "Reduce damage"
+          "reduce_damage": "Reduce damage",
+          "weapon_attack": "Counterattack the roller"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",
@@ -642,7 +643,8 @@
         "long_rest": "Long rest",
         "enters_area": "Enters an area",
         "dies": "Dies",
-        "dismissed": "At the source's choice"
+        "dismissed": "At the source's choice",
+        "shaken": "An action by a creature next to it"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",
@@ -1939,7 +1941,8 @@
       "frappe": "Struck as they went",
       "laisse": "Let go",
       "erreur": "The answer could not be sent.",
-      "aria": "Opportunity attack on {nom}"
+      "aria": "Opportunity attack on {nom}",
+      "place": "Where do you move?"
     },
     "pretOffre": {
       "question": "{nom} triggers your readied action. Who do you target?",
@@ -2477,6 +2480,10 @@
     "delaiInconnu": "time unknown",
     "delaiEnVie": "alive",
     "delaiEncore": "{n} {unite, select, round {{n, plural, one {round} other {rounds}}} minute {{n, plural, one {minute} other {minutes}}} heure {{n, plural, one {hour} other {hours}}} other {{n, plural, one {day} other {days}}}} left",
+    "tirDistance": "{metres} m{etat, select, longue { · long range: disadvantage} hors { · out of range} other {}}",
+    "tirContact": "an enemy within reach: disadvantage",
+    "tirMunitions": "Ammunition: {n}",
+    "tirAssommer": "Knock out",
     "groupeArmes": "Weapons",
     "sousForme": "In {nom} form",
     "redevenir": "Revert to normal form",
@@ -3179,6 +3186,8 @@
     "seLiberer": "Break free of {zone} (DC {dd})",
     "libererAllie": "Free {allie} from {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
+    "secouer": "Shake {allie}",
+    "erreurSecouer": "The gesture could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",
@@ -3479,6 +3488,8 @@
       "inconnue": "Coin unknown to this world: counted as 0, never spent."
     },
     "activation": {
+      "partageTotal": "Rolled total: {total} · left to share: {reste}", "partageMoins": "One less for {nom}", "partagePlus": "One more for {nom}", "partageRepartir": "Share the {total}",
+      "reserve": {"titre": "{nom} · pool {total}", "titrePlafond": "{nom} · pool {total}, at most {plafond} per target", "retirer": "Remove a point from {cible}", "ajouter": "Add a point to {cible}", "reste": "{n} left", "partsEgales": "Equal shares", "infliger": "Deal {n}", "erreur": "The pool could not be dealt."},
       "pacte": {"titre": "Pact weapon", "action": "Bonus Action", "invoquer": "Conjure", "lier": "Bond a weapon from the pack", "choisirArme": "Choose a weapon", "choisirArmeSac": "Choose a weapon from the pack", "aucuneArme": "No melee weapon in hand.", "typeDegats": "Damage type", "typeArme": "Weapon's type", "necrotic": "Necrotic", "psychic": "Psychic", "radiant": "Radiant", "liee": "Bonded: {arme}", "rompre": "Break", "note": "The bond breaks by itself: another pact weapon, the weapon leaves your hand, or Break.", "etiquette": "Pact", "mode": "How to take the weapon", "armeLiee": "a weapon", "armes": {"battleaxe": "Battleaxe", "club": "Club", "dagger": "Dagger", "flail": "Flail", "glaive": "Glaive", "greataxe": "Greataxe", "greatclub": "Greatclub", "greatsword": "Greatsword", "halberd": "Halberd", "handaxe": "Handaxe", "javelin": "Javelin", "lance": "Lance", "light-hammer": "Light Hammer", "longsword": "Longsword", "mace": "Mace", "maul": "Maul", "morningstar": "Morningstar", "pike": "Pike", "quarterstaff": "Quarterstaff", "rapier": "Rapier", "scimitar": "Scimitar", "shortsword": "Shortsword", "sickle": "Sickle", "spear": "Spear", "trident": "Trident", "war-pick": "War Pick", "warhammer": "War Hammer", "whip": "Whip"}},
       "pageDesNoms": {"titre": "Page of names · {n} of {places}", "titreSimple": "Page of names", "lecture": "Reading the page…", "vide": "No name written.", "effacer": "Erase", "choisir": "Choose a name to write", "inscrire": "Write", "disponible": "Available · once per long rest", "utilise": "Used until the next long rest", "erreur": "The page of names could not be read or changed."},
       "quantite": "Amount",

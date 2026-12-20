@@ -56,6 +56,7 @@ export type ModifierTargetCategory =
   | "cover"
   /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
   | "jump"
+  | "jump_bonus"
   /** V4-125 (Utilisation d'objets magiques) : le nombre d'objets harmonisés à la fois. */
   | "attunement"
   /** V4-130 (Savoir primal) : une compétence tentée avec la Force. */
@@ -107,6 +108,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "damage", category: "damage" },
   { target: "damage.weapon", category: "damage", kind: "weapon" },
   { target: "damage.spell", category: "damage", kind: "spell" },
+  // V4-195 (Malédiction) : des dés en plus sur une cible d'un sort qui la blesse, lus cible par cible (`desSurLaCibleDuSort`).
+  { target: "damage.spell_target", category: "damage", kind: "spell" },
   ...ABILITIES.map((a): ModifierTargetOption => ({ target: `damage.weapon.${a}`, category: "damage", kind: "weapon", ability: a })),
   ...SPELL_DAMAGE_TYPES.map((t): ModifierTargetOption => ({ target: `damage.spell.${t}`, category: "damage", kind: "spell", damageType: t })),
   ...SPELL_SCHOOLS.map((sc): ModifierTargetOption => ({ target: `damage.spell.school.${sc.toLowerCase()}`, category: "damage", kind: "spell", school: sc })),
@@ -154,9 +157,25 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "death_save", category: "death_save" },
   { target: "death_save.crit_range", category: "death_save" },
   { target: "evasion", category: "defense_trait" },
+  // V4-118 (H1) : l'Esquive totale sur une autre caractéristique (une règle maison) ; `evasion` seule vaut la Dextérité.
+  ...ABILITIES.map((a): ModifierTargetOption => ({ target: `evasion.${a}`, category: "defense_trait", ability: a })),
+  // V4-118 (H3, H5) : échanger l'Initiative (Vigilant) ; la moitié des dégâts d'un sort raté (Sort mineur appuyé : `.cantrip`).
+  // `damage.spell.key.<clé>` (H2) vise un sort précis : comme `immune.spell.<clé>`, il se saisit en données.
+  { target: "initiative.swap", category: "defense_trait" },
+  { target: "spell_miss.half_damage", category: "defense_trait" },
+  { target: "spell_miss.half_damage.cantrip", category: "defense_trait" },
   { target: "attacks_against.no_advantage", category: "defense_trait" },
+  // V4-118 (H10) : ignorer l'abri partiel et important d'une cible (toute attaque, arme à distance, attaque de sort).
+  { target: "cover.ignore", category: "defense_trait" },
+  { target: "cover.ignore.ranged_weapon", category: "defense_trait" },
+  { target: "cover.ignore.spell_attack", category: "defense_trait" },
   // V4-197 (Omniprésence) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature (lu par le moteur).
   { target: "cunning_strike.trip_second_target", category: "defense_trait" },
+  // V4-197 (Vengeur implacable) : l'attaque d'Opportunité qui touche arrête la cible, puis le porteur bouge.
+  { target: "opportunity_hit.speed_zero", category: "defense_trait" },
+  { target: "opportunity_hit.move_half", category: "defense_trait" },
+  // V4-197 (Ange vengeur) : un vol stationnaire, qui ne fait pas tomber (lu par le moteur).
+  { target: "fly.hover", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.
@@ -182,8 +201,12 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-195 (Crosse des druides) : le dé de dégâts du gourdin ou du bâton (faces, puis nombre de dés).
   { target: "spell_weapon.die", category: "spell_weapon" },
   { target: "spell_weapon.count", category: "spell_weapon" },
+  // V4-195 (Modification d'apparence) : la frappe à mains nues d'une arme naturelle, par type ; la valeur est le dé (faces).
+  ...(["bludgeoning", "piercing", "slashing"] as const).map((t): ModifierTargetOption => ({ target: `natural_weapon.${t}`, category: "spell_weapon" })),
   { target: "empowered_strikes", category: "defense_trait" },
   { target: "jump.double", category: "jump" },
+  // V4-197 (Athlète d'exception) : des pieds de plus aux sauts en longueur et en hauteur.
+  { target: "jump.bonus", category: "jump_bonus" },
   { target: "speed_halved", category: "defense_trait" },
   // V4-195 (Hâte) : la Vitesse doublée.
   { target: "speed_doubled", category: "defense_trait" },
@@ -219,6 +242,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   defense_trait: ["set"],
   cover: ["max"],
   jump: ["set"],
+  jump_bonus: ["add"],
   attunement: ["set", "max"],
   skill_str: ["set"],
   condition_immunity: ["set"],

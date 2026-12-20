@@ -88,7 +88,7 @@ export async function piegesApresTour(
     const [{ porteurs }, campagne] = await Promise.all([porteursDeLaCampagne(supabase, p.campaignId), getCampaign(supabase, p.campaignId)]);
     for (const autre of porteurs) {
       if (autre.estPj || !autre.participant || !campagne) continue;
-      faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: i.instance, piege: i.piege, victime: { kind: "ligne", ligne: autre.participant, worldId: campagne.worldId } })));
+      faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.callerId, instance: i.instance, piege: i.piege, victime: { kind: "ligne", ligne: autre.participant, worldId: campagne.worldId }, bloc })));
     }
     const apres = bloc.data.traps.find((t) => t.id === i.instance.id);
     if (apres) await ecrireLePiege(supabase, { bloc, instance: { ...apres, arrete: true }, callerId: p.callerId });

@@ -11,12 +11,18 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
-import { advanceCombatTurn, journalCombatEvent, orderParticipants } from "@/src/server/services/combats";
-import { getCombatById, listCombatParticipants } from "@/src/server/repos/combats";
+import { advanceCombatTurn, journalCombatEvent, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
+import { getCombatById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
+import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { serverRng } from "@/src/server/services/rng";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
 
@@ -75,6 +81,7 @@ export async function debutDuTourDuPersonnage(
       sheet: ctx.sheet,
       runtime,
       event: { event: moment, subject: params.entityId },
+      garde: { entityId: params.entityId, campaignId: params.campaignId, actorUserId: params.callerId },
     });
     if (out.effects.length === 0) return faitsDuPoison;
 
@@ -190,6 +197,17 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);
     }
   }
+  // V4-195 (Clignotement) : au début de son tour, l'entrant revient du Plan Éthéré (la table place son jeton, à 3 m au plus).
+  const entrantEthere = orderParticipants(participants)[combat.turn_index];
+  if (entrantEthere && Array.isArray(entrantEthere.conditions) && entrantEthere.conditions.includes(MARQUE_ETHERE)) {
+    try {
+      const reste = entrantEthere.conditions.filter((c): c is string => typeof c === "string" && c !== MARQUE_ETHERE);
+      await patchCombatParticipant(supabase, { participantId: entrantEthere.id, patch: { conditions: reste }, actorUserId: params.actorUserId, note: `${entrantEthere.label} revient du Plan Éthéré, dans un espace libre à 3 m au plus de celui qu'il a quitté.` });
+      participants = await listCombatParticipants(supabase, combat.id);
+    } catch (err) {
+      console.error("Retour du Plan Éthéré impossible", entrantEthere.id, err);
+    }
+  }
   const entrant = orderParticipants(participants)[combat.turn_index];
   const pj = entrant?.entity_id ? personnages.find((c) => c.is_pc && c.entity_id === entrant.entity_id) : undefined;
   // V4-115 (F3, D11 + F5) : au début du tour d'une créature, sa Régénération, ses marques de dégâts, son budget
@@ -220,6 +238,45 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       if (campagne) await verglasALaBascule(supabase, { combat, entrant, isPc: pj !== undefined, worldId: campagne.worldId, actorUserId: params.actorUserId });
     } catch (err) {
       console.error("Verglas au début du tour impossible", entrant.id, err);
+    }
+  }
+  // V4-195 (Clignotement) : la fin du tour du sortant qui porte le sort : le d6 du serveur, écrit au Journal ; sur 4 à 6,
+  // il est sur le Plan Éthéré jusqu'au début de son prochain tour, et la table ne le vise pas.
+  // V4-195 (Lien de protection) : un effet dont le porteur et la source sont trop loin l'un de l'autre sur le plan tombe.
+  // Coût (QUOTAS) : une lecture des effets du combat par bascule (lignes déjà lues).
+  if (avant && avant.status === "running") {
+    try {
+      const pcIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+      const rows = await listFeatureEffectsForBearers(supabase, { campaignId: avant.campaign_id, entityIds: participants.flatMap((l) => (l.entity_id && pcIds.has(l.entity_id) ? [l.entity_id] : [])), participantIds: participants.map((l) => l.id) });
+      const effets = rows.flatMap((r) => {
+        const e = effectFromRow(r, r.combat_participant_id ? `participant:${r.combat_participant_id}` : (r.entity_id ?? ""));
+        return e ? [e] : [];
+      });
+      const cleDe = (l: CombatParticipantRow) => (l.entity_id && pcIds.has(l.entity_id) ? l.entity_id : `participant:${l.id}`);
+      const ligneDeLaCle = (cle: string) => participants.find((l) => cleDe(l) === cle || l.entity_id === cle);
+      const rompus = effetsRompusParLaDistance(effets, (cle) => {
+        const l = ligneDeLaCle(cle);
+        return l && l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null;
+      });
+      if (rompus.length > 0) {
+        await expireFeatureEffects(supabase, { campaignId: avant.campaign_id, events: [{ kind: "ended", effectInstanceIds: rompus.map((e) => e.instanceId) }], callerId: params.actorUserId, callerIsGm: true, combatId: combat.id, participants });
+        const note = rompus.map((e) => phraseDeLaSeparation(e, ligneDeLaCle(e.bearer)?.label ?? e.label)).join(" ; ");
+        await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note, actorUserId: params.actorUserId, actor: "gm" });
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
+      const ligneDuSortant = sortantAvant ? participants.find((l) => l.id === sortantAvant.id) : undefined;
+      if (ligneDuSortant && (ligneDuSortant.hp_current === null || ligneDuSortant.hp_current > 0)) {
+        const clignote = clignoteALaFinDuTour(effets, cleDe(ligneDuSortant), serverRng);
+        const phrase = clignote ? phraseDuClignotement(clignote, ligneDuSortant.label) : null;
+        // Passé sur le Plan Éthéré : la marque de ligne le met hors d'atteinte jusqu'au début de son prochain tour.
+        if (clignote?.ethere && phrase) {
+          const etatsDuSortant = Array.isArray(ligneDuSortant.conditions) ? ligneDuSortant.conditions.filter((c): c is string => typeof c === "string") : [];
+          await patchCombatParticipant(supabase, { participantId: ligneDuSortant.id, patch: { conditions: [...etatsDuSortant.filter((c) => c !== MARQUE_ETHERE), MARQUE_ETHERE] }, actorUserId: params.actorUserId, note: phrase });
+          participants = await listCombatParticipants(supabase, combat.id);
+        } else if (phrase) await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrase, actorUserId: params.actorUserId, actor: "gm" });
+      }
+    } catch (err) {
+      console.error("Clignotement et liens à distance à la bascule impossibles", combat.id, err);
     }
   }
   // V4-92 : le sortant encore en l'air par vent fort tombe (À terre ouvre la fenêtre de chute).

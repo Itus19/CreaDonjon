@@ -114,6 +114,8 @@ export async function clercSolo(
     activationId,
     variantId,
     targetParticipantIds: cibles,
+    // V4-118 (H4) : la consigne de la phrase répartit une réserve de dégâts entre les cibles.
+    phrase: p.text,
     callerId: p.callerId,
     callerIsGm,
     locale: p.locale,

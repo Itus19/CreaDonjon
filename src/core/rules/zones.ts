@@ -30,6 +30,8 @@ export interface CoupFige {
   /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
   per_metres?: number;
   conditions?: string[];
+  /** V4-195 (Tempête de neige) : raté, la créature frappée perd sa Concentration. */
+  breaks_concentration?: boolean;
   /** Les états tombent quand la créature sort de la zone. */
   while_inside?: boolean;
   /** Se libérer : une action, un test contre un DD figé. */
@@ -57,6 +59,10 @@ export interface TenueFigee {
   rounds?: number;
   until_turn_end?: boolean;
   restrictions?: ActionRestriction[];
+  /** V4-197 : l'état tombe aussi aux dégâts subis. */
+  ends_on_damage?: boolean;
+  /** V4-197 : les attaques contre la créature, changées tant qu'il tient. */
+  attacks_against?: { roll: "advantage" | "disadvantage"; range: "any" | "contact" | "beyond_contact" }[];
   repeat_save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; on?: "turn_end" | "source_turn_start"; needed?: number; on_fail_limit?: string[]; leaves_plan?: boolean };
 }
 
@@ -80,8 +86,14 @@ export interface ZoneFigee {
   spared?: string[];
   hits?: CoupFige[];
   scene?: NonNullable<ZoneBrick["scene"]>;
+  /** V4-195 : ce que la zone dissipe en se posant (Lumière du jour : les Ténèbres de niveau 3 ou moins). */
+  dispels?: NonNullable<ZoneBrick["dispels"]>;
+  /** V4-195 : le niveau d'emplacement du sort qui l'a posée, figé à la pose ; absent : inconnu. */
+  level?: number;
   /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
   modifiers?: ModificateurDeZone[];
+  /** V4-195 (Invocation d'animaux) : ce que la zone donne à son lanceur seul, à `within_m` mètres au plus de son centre. */
+  source_modifiers?: { within_m: number; modifiers: ModificateurDeZone[] };
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls?: NonNullable<ZoneBrick["rolls"]>;
   condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
@@ -134,6 +146,8 @@ export const zZoneFigee = z.object({
         save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
+        /** V4-195 (Tempête de neige). */
+        breaks_concentration: z.boolean().optional(),
         while_inside: z.boolean().optional(),
         escape: z
           .object({
@@ -172,9 +186,18 @@ export const zZoneFigee = z.object({
     )
     .optional(),
   scene: zZoneScene.optional(),
+  /** V4-195 (Lumière du jour, Ténèbres) : ce qu'elle dissipe en se posant, et le niveau de son sort. */
+  dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
+  level: z.number().int().min(0).max(9).optional(),
   modifiers: z
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
+    .optional(),
+  source_modifiers: z
+    .object({
+      within_m: z.number().positive().max(30),
+      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() })).min(1).max(20),
+    })
     .optional(),
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls: zRollsBrick.optional(),
@@ -225,13 +248,15 @@ export function figerZone(
   /** V4-143 : l'orientation d'un mur sur le plan, en degrés (0 : vers +x) ; absent, 0. Le MJ la règle ensuite sur le plan. */
   angle = 0,
 ): ZoneFigee {
-  const modifiers = (zone.modifiers ?? []).flatMap((m): ModificateurDeZone[] => {
+  const figer = (m: NonNullable<ZoneBrick["modifiers"]>[number]): ModificateurDeZone[] => {
     const target = resoudreCible ? resoudreCible(m.target) : m.target;
     if (target === null || target.includes("{choice:")) return [];
     if (m.op !== "add" && m.op !== "set" && m.op !== "min" && m.op !== "max" && m.op !== "advantage" && m.op !== "disadvantage") return [];
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
     return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
-  });
+  };
+  const modifiers = (zone.modifiers ?? []).flatMap(figer);
+  const duLanceur = (zone.source_modifiers?.modifiers ?? []).flatMap(figer);
   const taille = zone.area_size ? evaluate(zone.area_size, refs, SANS_DE, "roll").value : null;
   return {
     area: taille !== null && taille > 0 ? { ...zone.area, size: taille } : zone.area,
@@ -248,6 +273,7 @@ export function figerZone(
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
+            ...(h.breaks_concentration ? { breaks_concentration: true } : {}),
             ...(h.escape
               ? {
                   escape: {
@@ -271,6 +297,8 @@ export function figerZone(
                     ...(h.hold.rounds !== undefined ? { rounds: h.hold.rounds } : {}),
                     ...(h.hold.until_turn_end ? { until_turn_end: true } : {}),
                     ...(h.hold.restrictions ? { restrictions: [...h.hold.restrictions] } : {}),
+                    ...(h.hold.ends_on_damage ? { ends_on_damage: true } : {}),
+                    ...(h.hold.attacks_against ? { attacks_against: h.hold.attacks_against.map((a) => ({ ...a })) } : {}),
                     ...(h.hold.repeat_save
                       ? {
                           repeat_save: {
@@ -291,7 +319,10 @@ export function figerZone(
         }
       : {}),
     ...(zone.scene ? { scene: { ...zone.scene } } : {}),
+    ...(zone.dispels ? { dispels: { ...zone.dispels } } : {}),
+    ...(refs["slot.level"] !== undefined ? { level: refs["slot.level"] } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
+    ...(zone.source_modifiers && duLanceur.length > 0 ? { source_modifiers: { within_m: zone.source_modifiers.within_m, modifiers: duLanceur } } : {}),
     ...(zone.rolls ? { rolls: zone.rolls } : {}),
     ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
     ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks, ...(zone.barrier.teleport_save_dc ? { teleport_dc: evaluate(zone.barrier.teleport_save_dc, refs, SANS_DE, "roll").value } : {}) } } : {}),
@@ -337,9 +368,16 @@ export function modificateursDesZones(
 ): { key: string; label: string; modifiers: ModificateurDeZone[] }[] {
   if (!creature.pos) return [];
   const pos = creature.pos;
-  return zones
+  const recus = zones
     .filter((z) => (z.zone.modifiers ?? []).length > 0 && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
     .map((z) => ({ key: `zone:${z.instanceId}`, label: z.label, modifiers: z.zone.modifiers ?? [] }));
+  // V4-195 (Invocation d'animaux) : le lanceur seul, à portée du centre de sa zone (la meute), quel que soit son camp.
+  const duLanceur = zones.flatMap((z) => {
+    const s = z.zone.source_modifiers;
+    if (!s || z.source !== creature.id || Math.hypot(pos.x - z.centre.x, pos.y - z.centre.y) > s.within_m + 1e-9) return [];
+    return [{ key: `zone:${z.instanceId}:lanceur`, label: z.label, modifiers: s.modifiers }];
+  });
+  return [...recus, ...duLanceur];
 }
 
 /**
@@ -441,6 +479,33 @@ export function zonesPosees(
 const forme = (z: ZoneFigee): AreaSpec => ({ shape: z.area.shape, size: z.area.size, ...(z.area.width !== undefined ? { width: z.area.width } : {}) });
 
 /** Le point est-il dans la zone ? Une zone qui dure est ronde ou carrée : la direction n'y entre pas. V4-143 : dans un mur, dans son épaisseur. */
+/** V4-195 — le rayon d'une zone ronde ou carrée, pour savoir si deux zones se chevauchent ; `null` : une ligne ou un mur. */
+function rayonDeLaZone(z: ZonePosee): number | null {
+  if (z.zone.wall || z.zone.aimed) return null;
+  const { shape, size } = z.zone.area;
+  if (shape === "sphere" || shape === "cylinder" || shape === "emanation") return size;
+  if (shape === "cube") return (size / 2) * Math.SQRT2;
+  return null;
+}
+
+/**
+ * V4-195 (Lumière du jour, Ténèbres) — les zones que `nouvelle` dissipe en se posant : celles qu'elle chevauche
+ * (deux disques qui se touchent), qui font ce qu'elle dissipe, et dont le sort a été lancé au niveau qu'elle
+ * permet ou moins (un niveau inconnu compte comme 0). Jamais elle-même.
+ */
+export function zonesDissipees(nouvelle: ZonePosee, zones: readonly ZonePosee[]): ZonePosee[] {
+  const d = nouvelle.zone.dispels;
+  const r1 = rayonDeLaZone(nouvelle);
+  if (!d || r1 === null) return [];
+  return zones.filter((z) => {
+    if (z.instanceId === nouvelle.instanceId) return false;
+    const fait = d.what === "magical_darkness" ? z.zone.scene?.darkness === "magical" : z.zone.scene?.light !== undefined;
+    if (!fait || (z.zone.level ?? 0) > d.max_level) return false;
+    const r2 = rayonDeLaZone(z);
+    return r2 !== null && Math.hypot(z.centre.x - nouvelle.centre.x, z.centre.y - nouvelle.centre.y) < r1 + r2;
+  });
+}
+
 export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
   // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.
@@ -1377,6 +1442,8 @@ export interface IssueDuCoup {
   degats: { amount: number; damage_type: string } | null;
   /** Les états posés (sur un échec, ou sans sauvegarde). */
   conditions: string[];
+  /** V4-195 (Tempête de neige) : la créature frappée perd sa Concentration ; absent : rien. */
+  rompConcentration?: true;
 }
 
 /**
@@ -1393,7 +1460,7 @@ export function resoudreCoup(coup: CoupFige, totalDeSauvegarde: number | null, r
     const brut = Math.max(0, evaluate(coup.damage.amount, {}, rng, "roll").value);
     degats = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.damage.damage_type };
   }
-  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])] };
+  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
 }
 
 // --- l'effet de chaque tour ---

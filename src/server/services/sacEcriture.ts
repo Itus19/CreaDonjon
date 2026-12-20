@@ -1,4 +1,7 @@
 import "server-only";
+import { listKeepItemEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { lignesQuiSeSeparent, refusDeSeSeparer } from "@/src/core/rules/maledictions";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -15,7 +18,8 @@ type TypedClient = SupabaseClient<Database>;
  * l'expiration des effets (une torche consumée, V4-187) puisse écrire le sac
  * sans cycle d'imports ; `inventoryActions` la réexporte.
  */
-export type InventoryActionError = "not_found" | "forbidden" | "conflict" | "insufficient_funds" | "item_not_found" | "unknown_coin";
+/** `kept_item` (V4-118, H12) : un effet retient l'objet (restriction `keep_item`), il ne quitte pas le porteur. */
+export type InventoryActionError = "not_found" | "forbidden" | "conflict" | "insufficient_funds" | "item_not_found" | "unknown_coin" | "kept_item";
 
 export interface InventoryActionOutcome {
   /** Le bloc tel qu'il est écrit — de quoi rafraîchir l'écran sans le recharger (`onBlockRefreshed`). */
@@ -59,6 +63,12 @@ export async function writeInventory(
   // V4-137 : une arme de pacte invoquée qui quitte la main disparaît (le lien tombe avec elle, ci-dessous).
   let next = nextData;
   if (next.items.some((i) => i.conjured === "pact" && i.equipped !== true)) next = { ...next, items: next.items.filter((i) => i.conjured !== "pact" || i.equipped === true) };
+  // V4-118 (H12) : un objet retenu par un effet (`keep_item`) ne quitte ni le sac ni la main. Lu seulement quand une ligne s'en va ou s'ôte.
+  const separees = lignesQuiSeSeparent(current.data.items, next.items);
+  if (separees.length > 0) {
+    const retiennent = (await listKeepItemEffectsForEntity(supabase, current.entityId)).flatMap((r) => effectFromRow(r, current.entityId) ?? []);
+    if (separees.some((id) => refusDeSeSeparer(id, retiennent) !== null)) return { error: "kept_item" };
+  }
   const result = await updateBlockContent(supabase, {
     id: current.id,
     expectedVersion: current.version,

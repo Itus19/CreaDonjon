@@ -88,6 +88,8 @@ export async function objetJeteSolo(
     activationId: geste.activationId,
     variantId: null,
     targetParticipantIds: cibles,
+    // V4-118 (H4) : la consigne de la phrase répartit une réserve de dégâts entre les cibles.
+    phrase: p.text,
     callerId: p.callerId,
     callerIsGm,
     locale: p.locale,
