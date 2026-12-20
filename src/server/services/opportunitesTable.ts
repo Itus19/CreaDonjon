@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { epargneDuReplacement } from "@/src/core/rules/ordreALAllie";
 import { demiDeplacementRestant, poserDemiDeplacement, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { DeSaisi } from "@/src/core/dice/deLaTable";
 import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
@@ -106,7 +107,7 @@ const meilleureAuContact = (actions: readonly { name: string; text: string }[]):
  */
 export async function proposerOpportunitesALaTable(
   supabase: TypedClient,
-  params: { campaignId: string; combat: CombatRow; moverId: string; avant: Point; apres: Point; callerIsGm: boolean }
+  params: { campaignId: string; combat: CombatRow; moverId: string; avant: Point; apres: Point; callerIsGm: boolean; /** V4-197 : les ennemis que ce pas n'expose pas (la cible d'un replacement sur ordre). */ epargnes?: readonly string[] }
 ): Promise<string[]> {
   const { combat } = params;
   if (combat.status !== "running") return [];
@@ -122,13 +123,16 @@ export async function proposerOpportunitesALaTable(
   // V4-197 (Vengeur implacable) : le pas pris sur le demi-déplacement d'après le coup ne provoque rien (sa longueur se compte au pas).
   if (demiDeplacementRestant(usageDe(partant).once, turnStamp(combat.round, combat.turn_index)) !== null) return [];
 
+  // V4-197 (Manœuvre tactique) : replacé sur ordre, l'allié n'expose pas la cible de l'attaque ; les autres, si.
+  const epargneSurOrdre = epargneDuReplacement(usageDe(partant).once, turnStamp(combat.round, combat.turn_index));
+  const epargnes = new Set([...(params.epargnes ?? []), ...(epargneSurOrdre ? [epargneSurOrdre] : [])]);
   const pjs = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   const allie = (p: CombatParticipantRow) => p.is_ally || (p.entity_id !== null && pjs.has(p.entity_id));
   const stamp = turnStamp(combat.round, combat.turn_index);
   const offres: { ligne: CombatParticipantRow; usage: TurnUsage }[] = [];
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
   for (const p of lignes) {
-    if (p.id === partant.id || estObjetDeSort(p) || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
+    if (p.id === partant.id || epargnes.has(p.id) || estObjetDeSort(p) || allie(p) === allie(partant) || p.pos_x === null || p.pos_y === null) continue;
     // V4-130 : stupéfiée par un Coup brutal, pas d'attaque d'opportunité.
     if ((p.hp_current ?? 1) <= 0 || empecheDAgir(conditionsDe(p), [], definitions) !== null || opportuniteInterdite(conditionsDe(p))) continue;
     const usage = usageDe(p);

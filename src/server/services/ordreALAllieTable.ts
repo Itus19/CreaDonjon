@@ -2,7 +2,11 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { allieEtEnnemi, regleDeLOrdre } from "@/src/core/rules/ordreALAllie";
+import { allieEtEnnemi, regleDeLOrdre, replacementDuCompagnon } from "@/src/core/rules/ordreALAllie";
+import type { Point } from "@/src/core/rules/geometry";
+import { vitesseDeDeplacement, vitessesDeLaPhrase } from "@/src/core/rules/vitessesCreature";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { DAMAGE_TYPE_LABELS_FR, npcAttacks, resoudreAttaquePnj, type ActionDeFiche, type NpcAttack } from "@/src/core/rules/npcRolls";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { poserOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
@@ -66,7 +70,7 @@ export async function donnerLOrdre(
   // En solo, un compagnon (pas un PJ) répond d'office.
   if (p.solo && !estPj(allie)) {
     await depenserReaction(supabase, allie, p.combat, p.callerId);
-    if (p.offre.kind === "half_move") return [`${allie.label} se replace, de la moitié de sa Vitesse, sans attaque d'Opportunité de ${ennemi.label}.`];
+    if (p.offre.kind === "half_move") return replacerLeCompagnon(supabase, { ...p, compagnon: allie, cible: ennemi, estPj });
     return frappeDuCompagnon(supabase, { ...p, compagnon: allie, cible: ennemi, faces: p.offre.faces, lignes: p.lignes });
   }
 
@@ -132,4 +136,38 @@ export async function frappeDuCompagnon(
     faits.push(...changes);
   }
   return faits;
+}
+
+/**
+ * V4-197 (Manœuvre tactique, solo) : le compagnon se replace d'office sur le plan de la pièce (`replacementDuCompagnon`) :
+ * il s'écarte de la moitié de sa Vitesse, sans exposer un autre ennemi ; son jeton bouge. Sans plan ni jetons posés,
+ * la phrase seule (le combat se joue par zones, et la sienne ne change pas autour du personnage).
+ *
+ * Coût : la scène, le plan de la pièce et la fiche du compagnon (sa Vitesse) ; une écriture de sa position.
+ */
+async function replacerLeCompagnon(
+  supabase: TypedClient,
+  p: { campaignId: string; combat: CombatRow; lignes: readonly CombatParticipantRow[]; compagnon: CombatParticipantRow; cible: CombatParticipantRow; estPj: (l: CombatParticipantRow) => boolean; callerIsGm: boolean }
+): Promise<string[]> {
+  const sansPlan = [`${p.compagnon.label} se replace, de la moitié de sa Vitesse, sans attaque d'Opportunité de ${p.cible.label}.`];
+  const at: Record<string, Point> = {};
+  for (const l of p.lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
+  if (!at[p.compagnon.id] || !at[p.cible.id]) return sansPlan;
+  const scene = await getSceneState(supabase, p.campaignId);
+  const plan = scene ? (await planDeLaPiece(supabase, scene))?.plan ?? null : null;
+  if (!plan) return sansPlan;
+  let vitesse = 9;
+  if (p.compagnon.entity_id) {
+    const [b] = await listBlocksByTypeForEntities(supabase, [p.compagnon.entity_id], "statblock");
+    const lu = b ? zStatblockBlockData.safeParse(b.data) : null;
+    if (lu?.success) vitesse = vitesseDeDeplacement(vitessesDeLaPhrase(lu.data.speed));
+  }
+  const camp = p.compagnon.is_ally || p.estPj(p.compagnon);
+  const ennemis = p.lignes.filter((l) => (l.is_ally || p.estPj(l)) !== camp && (l.hp_current ?? 1) > 0).map((l) => ({ id: l.id, label: l.label }));
+  const r = replacementDuCompagnon({ plan, at, compagnonId: p.compagnon.id, ciblePargneeId: p.cible.id, metres: Math.floor((vitesse / 2) * 10) / 10, ennemis });
+  if ("reste" in r)
+    return [r.reste === "expose" ? `${p.compagnon.label} reste en place : s'écarter l'exposerait à un autre ennemi.` : `${p.compagnon.label} n'a nulle part où se replacer et reste en place.`];
+  if (p.callerIsGm) await updateCombatParticipant(supabase, p.compagnon.id, { position: r.place.point });
+  else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "position", id: p.compagnon.id, position: r.place.point }] });
+  return [`${p.compagnon.label} se replace de ${String(r.place.metres).replace(".", ",")} m, sans attaque d'Opportunité de ${p.cible.label}.`];
 }

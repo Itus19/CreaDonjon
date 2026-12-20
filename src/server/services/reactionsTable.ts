@@ -24,7 +24,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetedRollSchema } from "@/lib/combats/schemas";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { activationDeDanse, danserALaTable, placesDeLaDanse } from "@/src/server/services/deplacementExaltantTable";
-import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
+import { deDeLOrdre, estUnOrdreDeDeplacement, poserReplacementSurOrdre } from "@/src/core/rules/ordreALAllie";
 import { frappeDuCompagnon } from "@/src/server/services/ordreALAllieTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
@@ -75,7 +75,9 @@ export async function repondreReactionALaTable(
   const allieEstPj = estUnOrdre && reacteur.entity_id !== null && (await listCampaignCharacters(supabase, params.campaignId)).some((c) => c.is_pc && c.entity_id === reacteur.entity_id);
   if (estUnOrdre && !allieEstPj) {
     if (!callerIsGm) return { ok: false, reason: "forbidden" };
-    const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+    const retire = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+    // V4-197 (Manœuvre tactique) : le jeton que le MJ pose ensuite n'expose pas la cible de l'attaque (la marque du tour).
+    const apres = params.reagir && estUnOrdreDeDeplacement(params.regle) ? { ...retire, once: poserReplacementSurOrdre(retire.once, stamp, source.id) } : retire;
     if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
     const faces = deDeLOrdre(params.regle);
     const campagne = await getCampaign(supabase, params.campaignId);
@@ -83,7 +85,7 @@ export async function repondreReactionALaTable(
       ? [`${reacteur.label} laisse passer l'ordre.`]
       : faces !== null && campagne
         ? await frappeDuCompagnon(supabase, { campaignId: params.campaignId, combat, lignes, compagnon: reacteur, cible: source, faces, callerId: params.userId, callerIsGm, worldId: campagne.worldId, locale: params.locale })
-        : [`${reacteur.label} se replace, de la moitié de sa Vitesse, sans attaque d'Opportunité de ${source.label} : le MJ pose son jeton.`];
+        : [`${reacteur.label} se replace, de la moitié de sa Vitesse, sans attaque d'Opportunité de ${source.label} (les autres ennemis la gardent) : le MJ pose son jeton.`];
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: "gm", restoreTurnUsage: true });
     return { ok: true, faits };
   }
