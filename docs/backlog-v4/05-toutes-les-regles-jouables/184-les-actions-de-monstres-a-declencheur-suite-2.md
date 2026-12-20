@@ -1,4 +1,4 @@
-# ☐ V4-184 — Les actions de monstres à déclencheur, suite 2 : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-184 — Les actions de monstres à déclencheur, suite 2 : regards, réactions et actions bonus particulières, renforts · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Catalogue : [briques-de-regles.md](../../briques-de-regles.md)
 
@@ -268,3 +268,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Déguisement hors combat** (`deguisements.ts`, choix : le déguisement vu, les passifs le percent) : la mimique de la pièce (V4-196) est percée sans chercher par la Perception passive contre son DD ; un métamorphe en forme humanoïde (doppelganger, guenaude nocturne, oni, succube, incube), tenu hors combat sous sa forme d'emprunt, est percé par l'Intuition passive contre 10 + sa Tromperie (le SRD ne donne pas de DD, choix du moteur), une fois par pièce, sinon par un test d'Intuition sur lui. La facette `nature` garde ce qui est percé.
 - **Détourner l'attaque à la table** (esquisse A, `/mnt/project-files/detourner-l-attaque/esquisses.html`) : touché par l'attaque d'un PJ, le chef gobelin ajoute à la fenêtre de réaction une ligne par allié qui peut prendre sa place (`lignesDeDetour`, sans CA ni PV) ; le MJ en choisit une (sa réaction et les places sont jouées à sa réponse, `echangerPourLeDetournement`), et la reprise vise l'allié, le jet relu contre sa CA.
 - Restent : la malédiction à la table (la sauvegarde y passe par la demande au PJ, sans effet posé) et un lycanthrope qui maudit un PNJ.
+
+**Fait** : PR 427 fusionnée le 20 décembre 2026 sur la carte de Gab ; Monstres réimportés. La suite va dans [V4-224](224-les-reactions-de-pnj-entre-eux.md).
