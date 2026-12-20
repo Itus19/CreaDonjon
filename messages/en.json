@@ -3238,6 +3238,7 @@
     "planErreurDeplacement": "The move could not be saved.",
     "invitationTitre": "You enter combat",
     "invitationAide": "The GM is waiting for your initiative.",
+    "optionInitiative": "Use “{nom}” on this roll",
     "lancer": "Roll initiative · d20",
     "ou": "or",
     "valeurDe": "Die result",

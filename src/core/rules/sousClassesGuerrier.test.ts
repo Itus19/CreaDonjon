@@ -159,3 +159,38 @@ describe("V4-197 — une jumelle sans coût, une fois par tour toutes règles co
     expect(limitKey("manoeuvre-a", "@implacable")).toBe(limitKey("manoeuvre-b", "@implacable"));
   });
 });
+
+describe("V4-197 — une activation d'Initiative sur choix (une case avant le jet)", () => {
+  const activation = (automatic?: true): Activation => ({
+    id: "guet",
+    label: { fr: "Guet-apens" },
+    cost: { action: "none", resources: [{ key: "des", amount: { op: "num", value: 1 } }] },
+    targets: { kind: "self" },
+    effects: [],
+    variants: null,
+    trigger: { on: "event", event: "initiative", subject: "self", ...(automatic ? { automatic } : {}) },
+    initiative_bonus: { formula: { op: "num", value: 4 } },
+  });
+  it("seule une activation sans `automatic`, payable, devient une case", async () => {
+    const { optionsDInitiative } = await import("./bonusDInitiative");
+    const f = (a: Activation) => [{ key: "regle", activation: { activations: [a] } }];
+    expect(optionsDInitiative(f(activation()), {}, [{ key: "des", max: 3 }])).toEqual([{ cle: "regle/guet", libelle: { fr: "Guet-apens" } }]);
+    expect(optionsDInitiative(f(activation()), { des: 3 }, [{ key: "des", max: 3 }])).toEqual([]);
+    expect(optionsDInitiative(f(activation(true)), {}, [{ key: "des", max: 3 }])).toEqual([]);
+  });
+  it("la phrase du solo la choisit par son nom, sans accents", async () => {
+    const { optionsDeLaPhrase } = await import("./bonusDInitiative");
+    const options = [{ cle: "regle/guet", libelle: { fr: "Guet-apens" } }];
+    expect(optionsDeLaPhrase("Je leur tends un guet-apens derrière le mur", options)).toEqual(["regle/guet"]);
+    expect(optionsDeLaPhrase("J'attaque l'orc", options)).toEqual([]);
+  });
+  it("sans rayon, le bonus ne va qu'au porteur", async () => {
+    const { lignesDuBonusDInitiative } = await import("./bonusDInitiative");
+    const lignes = [
+      { id: "moi", allie: true, porteur: true, initiative: 12, pos: null },
+      { id: "amie", allie: true, porteur: false, initiative: 9, pos: null },
+    ];
+    expect(lignesDuBonusDInitiative(lignes, undefined)).toEqual(["moi"]);
+    expect(lignesDuBonusDInitiative(lignes, 9)).toEqual(["moi", "amie"]);
+  });
+});

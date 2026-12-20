@@ -2639,7 +2639,8 @@ async function resoudreInitiative(
   if (enCours) await updateCombatParticipant(supabase, ligne.id, { initiative: j.total });
   // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office. V4-197 : avant l'ordre, qu'un
   // bonus d'Initiative partagé (Pirouettes coordonnées) change ; les lignes sont alors relues.
-  const auJet = enCours ? await jouerALInitiative(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: "fr" }) : [];
+  // V4-197 (Embuscade) : la phrase qui a ouvert le combat choisit les options d'Initiative par leur nom.
+  const auJet = enCours ? await jouerALInitiative(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: "fr", ...(pending.player_action_text ? { phrase: pending.player_action_text } : {}) }) : [];
   const lignesDeLOrdre = enCours && auJet.length > 0 && combatId ? await listCombatParticipants(supabase, combatId) : lignes;
 
   const rangs = enCours

@@ -456,7 +456,8 @@ export const zActivation = z.object({
    * V4-197 (Pirouettes coordonnées) : jouée au jet d'Initiative, elle tire `formula` (le dé d'Inspiration bardique) et
    * l'ajoute à l'Initiative du personnage et de ses alliés à `allies_within_m` mètres au plus (sans plan : tous).
    */
-  initiative_bonus: z.object({ formula: zFormulaNode, allies_within_m: z.number().positive().max(36) }).strict().optional(),
+  // V4-197 (Embuscade) : sans `allies_within_m`, le dé ne va qu'au personnage.
+  initiative_bonus: z.object({ formula: zFormulaNode, allies_within_m: z.number().positive().max(36).optional() }).strict().optional(),
   /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.

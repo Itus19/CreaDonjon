@@ -5,7 +5,8 @@ import { getCombatById, listPlayerCombatViewRows } from "@/src/server/repos/comb
 import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { journalCombatEvent } from "@/src/server/services/combats";
 import { rollInitiativeCheck } from "@/src/server/services/checkRolls";
-import { jouerALInitiative } from "@/src/server/services/aLInitiative";
+import { jouerALInitiative, optionsDInitiativeDuPersonnage } from "@/src/server/services/aLInitiative";
+import type { OptionDInitiative } from "@/src/core/rules/bonusDInitiative";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { isOwnInitiativeInRange, ownInitiativeFromDie } from "@/src/core/rules/combat";
 import type { MyInitiativeInput } from "@/lib/combats/schemas";
@@ -84,6 +85,16 @@ export async function setMyInitiative(
     actor: "player",
   });
   // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office.
-  const faits = await jouerALInitiative(supabase, { entityId, campaignId: params.campaignId, callerId: params.userId, callerIsGm: false, locale: params.locale });
+  const faits = await jouerALInitiative(supabase, { entityId, campaignId: params.campaignId, callerId: params.userId, callerIsGm: false, locale: params.locale, ...(params.input.choisies ? { choisies: params.input.choisies } : {}) });
   return { ok: true, initiative: value, participantId: mine.id, natural, faits };
+}
+
+/**
+ * V4-197 (Embuscade, esquisse A) — les cases de l'invitation : les options d'Initiative du PJ réclamé par l'appelant.
+ * Coût : le PJ réclamé, puis la fiche et l'état de jeu (trois lectures), à l'ouverture de l'invitation.
+ */
+export async function mesOptionsDInitiative(supabase: TypedClient, params: { campaignId: string; userId: string; locale: Locale }): Promise<OptionDInitiative[]> {
+  const entityId = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+  if (!entityId) return [];
+  return optionsDInitiativeDuPersonnage(supabase, { entityId, campaignId: params.campaignId, locale: params.locale });
 }

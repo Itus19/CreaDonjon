@@ -3243,6 +3243,7 @@
     "planErreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
     "invitationTitre": "Vous entrez en combat",
     "invitationAide": "Le MJ attend votre initiative.",
+    "optionInitiative": "Jouer « {nom} » à ce jet",
     "lancer": "Lancer l'initiative · d20",
     "ou": "ou",
     "valeurDe": "Résultat du dé",

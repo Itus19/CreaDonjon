@@ -3,7 +3,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { myInitiativeSchema } from "@/lib/combats/schemas";
-import { setMyInitiative } from "@/src/server/services/ownInitiative";
+import { mesOptionsDInitiative, setMyInitiative } from "@/src/server/services/ownInitiative";
 import type { Locale } from "@/src/i18n/request";
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
@@ -53,4 +53,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error }, { status });
   }
   return NextResponse.json({ initiative: result.initiative, participantId: result.participantId, natural: result.natural }, { status: 200 });
+}
+
+/**
+ * V4-197 (Embuscade, esquisse A) — les cases à montrer avant le jet : les activations d'Initiative « sur choix » du PJ
+ * de l'appelante (aucune donnée cachée : sa propre fiche).
+ */
+export async function GET(_request: NextRequest, { params }: { params: Promise<{ campaignId: string; combatId: string }> }) {
+  const parsedParams = zParams.safeParse(await params);
+  if (!parsedParams.success) return NextResponse.json({ error: "Adresse invalide." }, { status: 400 });
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+  const locale = (await getLocale()) as Locale;
+  const options = await mesOptionsDInitiative(supabase, { campaignId: parsedParams.data.campaignId, userId: user.id, locale });
+  return NextResponse.json({ options: options.map((o) => ({ cle: o.cle, libelle: o.libelle[locale] ?? o.libelle.fr ?? o.cle })) }, { status: 200 });
 }
