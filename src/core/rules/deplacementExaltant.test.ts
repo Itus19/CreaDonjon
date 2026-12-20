@@ -52,6 +52,12 @@ describe("V4-197 — Déplacement exaltant", () => {
     expect(voitLEnnemi([], ["caché"])).toBe(false);
   });
 
+  it("ses sens particuliers comptent : la vision aveugle malgré la cécité, la vision véritable contre l'Invisible", () => {
+    expect(voitLEnnemi(["Aveuglé"], [], { blindsight: 3 })).toBe(true);
+    expect(voitLEnnemi([], ["invisible"], { truesight: 18 })).toBe(true);
+    expect(voitLEnnemi([], ["invisible"], { darkvision: 18 })).toBe(false);
+  });
+
   it("sans position pour le barde, rien", () => {
     expect(choixExaltants({ ...base, at: { orc: at.orc } })).toEqual({ barde: [], allies: [] });
   });

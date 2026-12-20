@@ -22,6 +22,7 @@ import {
   listPendingSaveRequests,
   setOwnParticipantVitals,
   type SaveRequestRow,
+  listSaveRequestTargetsOfOrigin,
 } from "@/src/server/repos/saveRequests";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -524,15 +525,22 @@ export async function answerSaveRequest(
   // d'elle. Lu seulement pour une sauvegarde « pour moitié » en combat (les lignes et les PJ de la campagne, puis les porteurs).
   const esquiveDAura =
     !ctx && cibleParticipant && request.combat_id && effect.data.on_success.damage > 0
-      ? ((
-          await esquivesDesAurasPour(supabase, {
+      ? await (async () => {
+          const lignes = await listCombatParticipants(supabase, request.combat_id!);
+          // « La même sauvegarde » : les autres cibles des demandes nées du même jet.
+          const soeurs = request.origin_roll_id ? await listSaveRequestTargetsOfOrigin(supabase, request.origin_roll_id) : [];
+          const memeEffet = new Set(lignes.filter((l) => soeurs.some((r) => (r.target_kind === "participant" ? r.target_id === l.id : r.target_entity_id !== null && r.target_entity_id === l.entity_id))).map((l) => l.id));
+          if (memeEffet.size === 0) return [];
+          const lu = await esquivesDesAurasPour(supabase, {
             campaignId: request.campaign_id,
-            lignes: await listCombatParticipants(supabase, request.combat_id),
+            lignes,
             pcEntityIds: new Set((await listCampaignCharacters(supabase, request.campaign_id)).filter((c) => c.is_pc).map((c) => c.entity_id)),
             cibles: [cibleParticipant],
             locale: params.locale,
-          })
-        ).get(cibleParticipant.id) ?? [])
+            memeEffet,
+          });
+          return lu.get(cibleParticipant.id) ?? [];
+        })()
       : [];
   const effetsMj = multiplierLesDegats(
     effectsForSaveOutcome(

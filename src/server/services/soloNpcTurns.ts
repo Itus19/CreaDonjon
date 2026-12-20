@@ -759,8 +759,11 @@ async function jouerTourDesPnjSansSelles(
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
-  /** V4-197 (Esquive cavalière) : l'Esquive totale qu'un compagnon reçoit des auras du personnage (sa fiche déjà lue). */
-  const esquiveDuCompagnon = (l: CombatParticipantRow): string[] => (l.is_ally && ficheDuPj ? esquiveDesAurasDuPjPour(ficheDuPj, pj, l) : []);
+  /**
+   * V4-197 (Esquive cavalière) : l'Esquive totale qu'un compagnon reçoit des auras du personnage (sa fiche déjà lue),
+   * quand l'effet soumet aussi le personnage à la même sauvegarde (`vises`).
+   */
+  const esquiveDuCompagnon = (l: CombatParticipantRow, vises: readonly string[]): string[] => (l.is_ally && vises.includes(pj.id) && ficheDuPj ? esquiveDesAurasDuPjPour(ficheDuPj, pj, l) : []);
   /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
   const abriDeLaLigne = (cible: CombatParticipantRow) =>
     abriRecuDesAuras(supabase, {
@@ -2739,6 +2742,8 @@ async function jouerTourDesPnjSansSelles(
     if (reflet) faits.push(`${pnj.label} voit son reflet dans ${reflet} et fait aussi la sauvegarde.`);
     const ids = reflet ? [...idsVises, pnj.id] : idsVises;
     const prises = ids.map((id) => lignes.find((p) => p.id === id)!);
+    // V4-197 (Esquive cavalière) : sa fiche lue avant les compagnons, qui peuvent recevoir l'Esquive de son aura.
+    if (ids.includes(pj.id) && pj.entity_id && prises.some((x) => x.id !== pj.id && x.is_ally)) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
     const avecBonus = await Promise.all(
       prises.map(async (p) => ({
         id: p.id,
@@ -2755,7 +2760,7 @@ async function jouerTourDesPnjSansSelles(
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
         ...(p.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { evasion: ficheDuPj!.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
         // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
-        ...(p.id !== pj.id && esquiveDuCompagnon(p).length > 0 ? { evasion: esquiveDuCompagnon(p), conditions: etatsActuels(p) } : {}),
+        ...(p.id !== pj.id && esquiveDuCompagnon(p, ids).length > 0 ? { evasion: esquiveDuCompagnon(p, ids), conditions: etatsActuels(p) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -5567,6 +5572,8 @@ async function jouerTourDesPnjSansSelles(
           }
           const cibles: CibleDeSort[] = [];
           const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+          // V4-197 (Esquive cavalière) : sa fiche lue avant les compagnons, qui peuvent recevoir l'Esquive de son aura.
+          if (prises.cibles.includes(pj.id) && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
           for (const id of prises.cibles) {
             const ligne = lignes.find((p) => p.id === id)!;
             let bonusSauvegarde: BonusDeSauvegarde = () => 0;
@@ -5598,7 +5605,7 @@ async function jouerTourDesPnjSansSelles(
               // V4-125 : Esquive totale du personnage.
               ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
               // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
-              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne) } } : {}),
+              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne, prises.cibles).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne, prises.cibles) } } : {}),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });

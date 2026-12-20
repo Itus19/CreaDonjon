@@ -36,8 +36,14 @@ describe("Esquive cavalière par l'aura (V4-197)", () => {
   it("à la table, chaque PNJ près du barde reçoit l'Esquive ; les autres non", async () => {
     const proche = ligne("garde", 1.5);
     const loin = ligne("marchand", 6);
-    const r = await esquivesDesAurasPour({} as never, { campaignId: "c", lignes: [barde(), proche, loin], pcEntityIds: new Set(["ent-barde"]), cibles: [proche, loin], locale: "fr" });
+    const r = await esquivesDesAurasPour({} as never, { campaignId: "c", lignes: [barde(), proche, loin], pcEntityIds: new Set(["ent-barde"]), cibles: [proche, loin], locale: "fr", memeEffet: new Set(["barde", "garde", "marchand"]) });
     expect(r.get("garde")).toEqual(["dex"]);
     expect(r.has("marchand")).toBe(false);
+  });
+
+  it("« la même sauvegarde » : un barde que l'effet ne vise pas ne partage rien", async () => {
+    const proche = ligne("garde", 1.5);
+    const r = await esquivesDesAurasPour({} as never, { campaignId: "c", lignes: [barde(), proche], pcEntityIds: new Set(["ent-barde"]), cibles: [proche], locale: "fr", memeEffet: new Set(["garde"]) });
+    expect(r.size).toBe(0);
   });
 });

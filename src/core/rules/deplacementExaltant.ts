@@ -1,5 +1,5 @@
 import { distance, type Point } from "./geometry";
-import { perceptionConditions } from "./perception";
+import { canSee, perceptionConditions, type Perceiver } from "./perception";
 import { placesDuDemiDeplacement, type PlaceDuDemiDeplacement } from "./vengeurImplacable";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { CASE_DU_PLAN_M, type Obstacle } from "./obstaclesDuCombat";
@@ -87,11 +87,15 @@ export function deplacementExaltantDOffice(c: ChoixExaltants): { barde: PlaceDuD
 }
 
 /**
- * « Un ennemi que vous voyez » : ni le barde Aveuglé, ni l'ennemi Invisible ou caché. Les sens particuliers (vision
- * aveugle, vision véritable) ne sont pas lus ici : sans eux, la danse ne s'offre pas.
+ * « Un ennemi que vous voyez » : ni le barde Aveuglé, ni l'ennemi Invisible ou caché, sauf si ses sens particuliers
+ * le percent (vision aveugle malgré la cécité, vision véritable contre l'Invisible).
  */
-export function voitLEnnemi(etatsDuBarde: readonly string[], etatsDeLEnnemi: readonly string[]): boolean {
-  const b = perceptionConditions(etatsDuBarde);
-  const e = perceptionConditions(etatsDeLEnnemi);
-  return !b.includes("blinded") && !e.includes("invisible") && !e.includes("hidden");
+export function voitLEnnemi(etatsDuBarde: readonly string[], etatsDeLEnnemi: readonly string[], sens: Perceiver["senses"] = {}): boolean {
+  // Au contact, sans mesurer la lumière : ses états et ses sens particuliers (vision aveugle, vision véritable) décident.
+  const vue = canSee(
+    { id: "barde", pos: null, conditions: perceptionConditions(etatsDuBarde), senses: sens },
+    { id: "ennemi", pos: null, conditions: perceptionConditions(etatsDeLEnnemi), senses: {} },
+    { ambient: "bright", sources: [], planned: false },
+  );
+  return vue !== "unseen";
 }

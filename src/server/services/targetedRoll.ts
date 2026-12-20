@@ -2677,7 +2677,7 @@ export async function resolveTargetedRoll(
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
         // V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux créatures prises dans la zone.
         ...(/half|moiti/i.test(mechanics.save.effectOnSuccess ?? "")
-          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale }) }
+          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }) }
           : {}),
         spellName,
         ...(action.protectedIds && action.protectedIds.length > 0

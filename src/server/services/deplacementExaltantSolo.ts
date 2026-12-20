@@ -53,7 +53,7 @@ export async function dansePnjFinissant(
   const surLePlan = p.plan !== null && p.at[p.pj.id] !== undefined && p.at[p.finissant.id] !== undefined;
   const distanceM = surLePlan ? distance(p.at[p.pj.id]!, p.at[p.finissant.id]!) : p.present.find((x) => x.entityId === p.finissant.entity_id)?.zone === "engaged" ? 1.5 : null;
   if (distanceM === null) return null;
-  if (!voitLEnnemi(p.etatsDe(p.pj), p.etatsDe(p.finissant))) return null;
+  if (!voitLEnnemi(p.etatsDe(p.pj), p.etatsDe(p.finissant), Object.fromEntries(Object.entries(p.ctx.sheet.senses ?? {}).flatMap(([k, v]) => (v && v.value > 0 ? [[k, v.value]] : []))))) return null;
   const f = p.ctx.sheet.features.find((x) => x.activation?.activations.some((a) => a.trigger?.on === "event" && a.cost.action === "reaction" && (a.event_operations ?? []).some((o) => o.op === "half_move") && declencheurRepond(a.trigger, { event: "turn_ended", relation: "enemy", distanceM })));
   const activation = f?.activation?.activations.find((a) => a.trigger?.on === "event" && (a.event_operations ?? []).some((o) => o.op === "half_move"));
   const op = activation?.event_operations?.find((o) => o.op === "half_move");

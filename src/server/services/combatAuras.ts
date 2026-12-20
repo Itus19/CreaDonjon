@@ -373,17 +373,26 @@ export function vitesseDesAurasDuPjPour(ctx: Pick<CharacterActionContext, "chara
 /**
  * V4-197 (Esquive cavalière) — à la table, l'Esquive totale que les auras des PJ posés près d'elles donnent aux
  * créatures qui ne sont pas des PJ joués (PNJ alliés, adversaires si l'aura les touche) : par ligne, les
- * caractéristiques protégées. Le camp de chaque cible décide (`affects`), comme pour les autres auras.
+ * caractéristiques protégées. Le camp de chaque cible décide (`affects`), comme pour les autres auras ; seul un
+ * porteur soumis lui aussi au même effet (`memeEffet`) partage son Esquive.
  *
  * Coût (QUOTAS) : rien quand aucun PJ n'est posé près d'une cible (ou dit dans son aura) ; sinon les blocs de
  * personnage de ces PJ (une lecture), puis une fiche par porteur d'aura (paladin 6+, barde 14+).
  */
 export async function esquivesDesAurasPour(
   supabase: TypedClient,
-  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cibles: readonly CombatParticipantRow[]; locale: Locale },
+  p: {
+    campaignId: string;
+    lignes: readonly CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    cibles: readonly CombatParticipantRow[];
+    locale: Locale;
+    /** « La même sauvegarde » : les lignes que l'effet soumet aussi à ce jet ; seul un porteur parmi elles partage. */
+    memeEffet: ReadonlySet<string>;
+  },
 ): Promise<Map<string, string[]>> {
   const out = new Map<string, string[]>();
-  const proches = p.lignes.filter((l) => l.entity_id !== null && p.pcEntityIds.has(l.entity_id) && p.cibles.some((c) => c.id !== l.id && aPortee(l, c, posOf(c))));
+  const proches = p.lignes.filter((l) => l.entity_id !== null && p.pcEntityIds.has(l.entity_id) && p.memeEffet.has(l.id) && p.cibles.some((c) => c.id !== l.id && aPortee(l, c, posOf(c))));
   if (proches.length === 0) return out;
   const blocs = await listBlocksByTypeForEntities(supabase, proches.map((l) => l.entity_id!), "character");
   const porteurs = proches.filter((l) => blocs.some((b) => b.entity_id === l.entity_id && porteUneAura(b.data)));

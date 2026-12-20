@@ -224,7 +224,7 @@ async function jouer(
   const estPj = (l: CombatParticipantRow) => l.entity_id !== null && pcs.has(l.entity_id);
   /** V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux cibles dont le serveur lance la sauvegarde. */
   const esquivesDesCibles = (lancees: readonly CombatParticipantRow[]) =>
-    lancees.length > 0 ? esquivesDesAurasPour(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: pcs, cibles: lancees, locale: p.locale }) : Promise.resolve(new Map<string, string[]>());
+    lancees.length > 0 ? esquivesDesAurasPour(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: pcs, cibles: lancees, locale: p.locale, memeEffet: new Set(cibles.map((c) => c.id)) }) : Promise.resolve(new Map<string, string[]>());
   /** V4-154 : la personne qui joue ce PJ ; `null` (le MJ le joue) : le serveur lance sa sauvegarde, comme avant. */
   const joueuseDe = (l: CombatParticipantRow): string | null => (l.entity_id ? (persos.find((c) => c.is_pc && c.entity_id === l.entity_id)?.user_id ?? null) : null);
   /**

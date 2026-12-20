@@ -3,12 +3,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
+import type { Perceiver } from "@/src/core/rules/perception";
 import { choixExaltants, voitLEnnemi, type ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 import { cleDOffre, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { estNeutralise } from "@/src/core/rules/roublard";
-import { vitesseDeDeplacement, vitessesDeLaPhrase } from "@/src/core/rules/vitessesCreature";
+import { vitesseDeDeplacement, vitessesDe, vitessesDeLaPhrase } from "@/src/core/rules/vitessesCreature";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { Activation } from "@/src/core/schemas/rule-blocks/playable";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -18,6 +19,7 @@ import { applySignedEngineChange } from "@/src/server/services/engineSigning";
 import { prendreOffre } from "@/src/server/services/opportunitesTable";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { getParticipantCharacteristics } from "@/src/server/services/combats";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import type { DeSaisi } from "@/src/core/dice/deLaTable";
@@ -56,9 +58,9 @@ export async function offrirLesDansesDeFinDeTour(
   const faits: string[] = [];
   for (const l of p.lignes) {
     const ici = pos(l);
-    if (!estPj(l) || !ici || !debout(l) || distance(ici, la) > 1.5 + 1e-9 || !voitLEnnemi(etatsDe(l), etatsDe(p.sortant))) continue;
+    if (!estPj(l) || !ici || !debout(l) || distance(ici, la) > 1.5 + 1e-9) continue;
     const ctx = await resolveCharacterActionContext(supabase, l.entity_id!, p.campaignId, p.locale);
-    if (!ctx) continue;
+    if (!ctx || !voitLEnnemi(etatsDe(l), etatsDe(p.sortant), sensDeLaFiche(ctx))) continue;
     const offres = (await reactionsDuPj(supabase, { ctx, campaignId: p.campaignId, combat: p.combat, ligne: l, evenement: { event: "turn_ended", relation: "enemy", distanceM: distance(ici, la) } })).filter((o) =>
       (o.activation.event_operations ?? []).some((op) => op.op === "half_move"),
     );
@@ -71,9 +73,19 @@ export async function offrirLesDansesDeFinDeTour(
   return faits;
 }
 
+/** Les sens particuliers d'une fiche (mètres), pour « un ennemi que vous voyez ». */
+export function sensDeLaFiche(ctx: Pick<CharacterActionContext, "sheet">): Perceiver["senses"] {
+  return Object.fromEntries(Object.entries(ctx.sheet.senses).flatMap(([k, v]) => (v && v.value > 0 ? [[k, v.value]] : [])));
+}
+
 /** La moitié de la Vitesse d'un allié de la table : sa fiche (un PJ), ou la fiche de créature de son entité. */
 async function demiVitesseDeLAllie(supabase: TypedClient, l: CombatParticipantRow, campaignId: string, pcEntityIds: ReadonlySet<string>, locale: Locale): Promise<number | null> {
-  if (!l.entity_id) return null;
+  // V4-197 : une créature du catalogue (sans fiche d'entité) suit à la moitié de la Vitesse de sa fiche de règle.
+  if (!l.entity_id) {
+    if (l.source_kind !== "statblock") return null;
+    const car = await getParticipantCharacteristics(supabase, { participant: l, campaignId, locale });
+    return car.kind === "monster" ? Math.floor((vitesseDeDeplacement(vitessesDe(car.statBlock.speed)) / 2) * 10) / 10 : null;
+  }
   if (pcEntityIds.has(l.entity_id)) {
     const ctx = await resolveCharacterActionContext(supabase, l.entity_id, campaignId, locale);
     return ctx ? Math.floor((feetToPlanMetres(ctx.sheet.speed.value) / 2) * 10) / 10 : null;
