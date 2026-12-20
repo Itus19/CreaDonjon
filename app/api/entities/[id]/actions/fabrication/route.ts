@@ -1,0 +1,37 @@
+import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
+import { getLocale } from "next-intl/server";
+import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
+import { jouerUnGesteDeFabrication, zGesteDeFabrication } from "@/src/server/services/fabrication";
+import type { Locale } from "@/src/i18n/request";
+
+const zCorps = z.object({ campaignId: z.string().uuid().nullable(), geste: zGesteDeFabrication }).strict();
+
+const ERREURS = {
+  not_found: { message: "Fiche de personnage introuvable.", status: 404 },
+  gm_only: { message: "Seul le MJ de la campagne corrige un ouvrage.", status: 403 },
+  work_not_found: { message: "Cet ouvrage n'est plus en cours.", status: 404 },
+  invalid: { message: "Dis quel objet fabriquer, ou quel sort recopier.", status: 400 },
+  conflict: { message: "Le sac a été modifié entre-temps. Réessayez.", status: 409 },
+} as const;
+
+/**
+ * V4-89 — la fabrication à la table : voir les ouvrages, en déclarer un, y ajouter des journées, l'abandonner ;
+ * le MJ corrige l'outil, le nombre d'aides ou le travail fait. Corps validé par Zod (règle 4), droit d'écrire la
+ * fiche vérifié par la porte commune (`canEditEntity`, règle 22). Lu à l'ouverture et après chaque geste, jamais en
+ * sondage (docs/QUOTAS.md) : la fiche et le sac, les fiches de l'objet et des outils (trois requêtes par ouvrage),
+ * une ou deux révisions du sac par geste.
+ */
+export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const guard = await guardSheetActionRoute(request, params, zCorps);
+  if (!guard.ok) return guard.response;
+  const { supabase, userId, entityId, body } = guard;
+  const locale = (await getLocale()) as Locale;
+  const r = await jouerUnGesteDeFabrication(supabase, { entityId, campaignId: body.campaignId, userId, locale, geste: body.geste });
+  if ("error" in r) {
+    const { message, status } = ERREURS[r.error];
+    return NextResponse.json({ error: message }, { status });
+  }
+  if ("refus" in r) return NextResponse.json({ error: r.refus }, { status: 422 });
+  return NextResponse.json(r, { status: 200 });
+}

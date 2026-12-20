@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  bonusEcrit,
   conditionsDuJour,
+  lireFabrication,
+  trouverParLeNom,
   coutDuDepart,
   joursAvecAides,
   jourDeTravail,
@@ -273,5 +276,27 @@ describe("l'ouvrage au fil des jours", () => {
   it("aucun coût ni durée n'est stocké dans l'ouvrage", () => {
     const o = nouvelOuvrage({ id: "w", plan: arbalete, jour: 1 });
     expect(Object.keys(o).sort()).toEqual(["id", "key", "kind", "label", "materials_paid_cp", "progress", "started_day"]);
+  });
+});
+
+describe("la phrase du solo", () => {
+  it("lit l'intention de fabriquer", () => {
+    expect(lireFabrication("Je forge une épée longue")).toEqual({ kind: "nouveau", jours: null });
+    expect(lireFabrication("je prépare une potion de guérison")).toEqual({ kind: "nouveau", jours: null });
+    expect(lireFabrication("Je recopie Projectile magique sur un parchemin")).toEqual({ kind: "parchemin", jours: null });
+    expect(lireFabrication("je continue mon armure pendant trois jours")).toEqual({ kind: "continuer", jours: 3 });
+    expect(lireFabrication("je reprends mon ouvrage jusqu'au bout")).toEqual({ kind: "continuer", jours: Infinity });
+    expect(lireFabrication("je forge pendant 5 jours")).toEqual({ kind: "nouveau", jours: 5 });
+  });
+  it("laisse passer ce qui ne parle pas de fabriquer", () => {
+    expect(lireFabrication("je regarde le forgeron travailler")).toBeNull();
+    expect(lireFabrication("je prépare mon sac")).toBeNull();
+  });
+  it("trouve l'objet par son nom, le plus long l'emporte", () => {
+    const c = [{ cle: "crossbow-light", noms: ["Arbalète légère"] }, { cle: "crossbow-heavy", noms: ["Arbalète lourde", "Heavy Crossbow"] }, { cle: "bolts", noms: ["Carreaux"] }];
+    expect(trouverParLeNom("je fabrique une arbalète lourde", c)?.cle).toBe("crossbow-heavy");
+    expect(trouverParLeNom("je fabrique une épée", c)).toBeNull();
+    expect(bonusEcrit("une épée longue +1")).toBe(1);
+    expect(bonusEcrit("une épée longue")).toBeNull();
   });
 });

@@ -20,6 +20,9 @@ describe("une phrase claire ne part pas au modèle", () => {
     expect(lu("je fouille la pièce")).toEqual({ kind: "skill_check", id: "investigation" });
   });
 
+  it("V4-89 — « je forge une épée longue » : une fabrication, aucun jet ni classement", () => {
+    expect(decide("je forge une épée longue")).toEqual({ kind: "fabrication" });
+  });
   it("« je dors huit heures » : un sommeil, aucun classement", () => {
     expect(decide("je dors huit heures")).toEqual({ kind: "sommeil" });
   });

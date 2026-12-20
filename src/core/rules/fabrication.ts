@@ -170,6 +170,13 @@ function planDObjet(f: FicheDObjet, tables: TablesDeFabrication): IssueDuPlan {
 
 /** Ce que demande la fabrication de cet objet ; la raison en mots s'il ne se fabrique pas. */
 export function planDOuvrage(fiche: FicheAFabriquer, tables: TablesDeFabrication = FABRICATION_SRD): IssueDuPlan {
+  // La potion de guérison a sa propre règle (matériel d'herboriste, 25 po, 1 jour), quelle que soit sa fiche.
+  if (fiche.genre !== "parchemin" && fiche.cle === tables.potion.cle) {
+    return {
+      ok: true,
+      plan: { genre: "potion", cle: fiche.cle, nom: fiche.nom, quantite: 1, outils: [...tables.potion.outils], competence: null, auChoix: null, matieresCp: tables.potion.matieresCp, jours: tables.potion.jours, sorts: [], sort: null, composante: null, base: null, matieresATrouver: false },
+    };
+  }
   if (fiche.genre === "objet") return planDObjet(fiche, tables);
 
   if (fiche.genre === "parchemin") {
@@ -196,13 +203,6 @@ export function planDOuvrage(fiche: FicheAFabriquer, tables: TablesDeFabrication
     };
   }
 
-  // La potion de guérison a sa propre règle, plus douce que celle des objets magiques.
-  if (fiche.cle === tables.potion.cle) {
-    return {
-      ok: true,
-      plan: { genre: "potion", cle: fiche.cle, nom: fiche.nom, quantite: 1, outils: [...tables.potion.outils], competence: null, auChoix: null, matieresCp: tables.potion.matieresCp, jours: tables.potion.jours, sorts: [], sort: null, composante: null, base: null, matieresATrouver: false },
-    };
-  }
   if (fiche.cle === tables.parchemin.cle) return { ok: false, raison: "Un parchemin de sort s'écrit à partir d'un sort : dis lequel recopier." };
 
   const rarete = lireRarete(fiche.rarete);
@@ -491,4 +491,63 @@ export function retenirLEssai(inventaire: InventoryBlockData, essai: EssaiDeMati
 export function libelleDOutil(cle: string): string {
   const n = sansArticle(nomDOutil(cle));
   return n.charAt(0).toUpperCase() + n.slice(1);
+}
+
+// --- La phrase du solo ------------------------------------------------------
+
+/** Ce que la phrase demande : un ouvrage nouveau, un parchemin, la suite d'un ouvrage ; et combien de jours. */
+export interface FabricationLue {
+  kind: "nouveau" | "parchemin" | "continuer";
+  /** Les jours demandés ; `null` : un seul ; `Infinity` : jusqu'au bout. */
+  jours: number | null;
+}
+
+const NOMBRES_FR: Record<string, number> = { un: 1, une: 1, deux: 2, trois: 3, quatre: 4, cinq: 5, six: 6, sept: 7, huit: 8, neuf: 9, dix: 10, quinze: 15, vingt: 20, trente: 30 };
+
+/** Les mots, sans accents ni majuscules, pour comparer une phrase à des noms. */
+export function motsDe(texte: string): string {
+  return ` ${sansAccent(texte).replace(/[’']/g, " ").replace(/[^a-z0-9+]+/g, " ").trim()} `;
+}
+
+/**
+ * Le lexique fermé de la fabrication (ADR 0145) : « je forge une épée longue », « je prépare une potion de
+ * guérison », « je recopie Projectile magique sur un parchemin », « je continue mon armure ». `null` : la phrase
+ * ne parle pas de fabriquer, elle suit le chemin commun. Le moteur choisit seul l'outil et vérifie tout.
+ */
+export function lireFabrication(texte: string): FabricationLue | null {
+  const t = motsDe(texte);
+  const jours = joursDemandes(t);
+  if (/ (recopie|recopier|ecris|ecrit|ecrire|inscris|inscrit|inscrire|transcris|transcrit|transcrire|copie|copier) .* parchemin /.test(t) || / (fabrique|fabriquer|prepare|preparer|cree|creer) .*parchemin de sort/.test(t)) return { kind: "parchemin", jours };
+  if (/ (continue|continuer|reprends|reprendre|poursuis|poursuit|poursuivre|termine|terminer|acheve|achever|finis|finir) (a travailler (a|sur) |le travail (de|sur) |de |a )?(mon|ma|mes|l|le|la|les) /.test(t)) return { kind: "continuer", jours };
+  if (/ (forge|forger|fabrique|fabriquer|confectionne|confectionner|faconne|faconner|tisse|tisser|cous|coudre|brasse|brasser|distille|distiller|sculpte|sculpter|enchante|enchanter) /.test(t)) return { kind: "nouveau", jours };
+  if (/ (prepare|preparer|concocte|concocter|cree|creer) (une|des|la|les|un) (potion|potions|philtre|elixir|onguent|baguette|anneau|amulette|cape|objet magique) /.test(t)) return { kind: "nouveau", jours };
+  return null;
+}
+
+function joursDemandes(t: string): number | null {
+  if (/ jusqu (au bout|a la fin|a ce que (ce soit|ca soit|l ouvrage soit) (fini|termine|acheve)) /.test(t)) return Infinity;
+  const m = new RegExp(` (\\d{1,3}|${Object.keys(NOMBRES_FR).join("|")}) (jours|journees|jour|journee) `).exec(t);
+  if (!m) return / (une|la) semaine /.test(t) && / (pendant|durant|toute) /.test(t) ? 7 : null;
+  const n = /^\d+$/.test(m[1]!) ? Number(m[1]) : (NOMBRES_FR[m[1]!] ?? 1);
+  return n > 0 ? n : null;
+}
+
+/** Le candidat dont un nom paraît en mots entiers dans la phrase ; le nom le plus long l'emporte. */
+export function trouverParLeNom<T extends { noms: readonly string[] }>(texte: string, candidats: readonly T[]): T | null {
+  const t = motsDe(texte);
+  let meilleur: { c: T; long: number } | null = null;
+  for (const c of candidats) {
+    for (const nom of c.noms) {
+      const n = motsDe(nom);
+      if (n.trim().length < 3 || !t.includes(n)) continue;
+      if (!meilleur || n.length > meilleur.long) meilleur = { c, long: n.length };
+    }
+  }
+  return meilleur?.c ?? null;
+}
+
+/** Le bonus d'un objet magique générique écrit dans la phrase (« épée longue +1 ») ; `null` sans. */
+export function bonusEcrit(texte: string): 1 | 2 | 3 | null {
+  const m = /\+\s?([123])\b/.exec(texte);
+  return m ? (Number(m[1]) as 1 | 2 | 3) : null;
 }

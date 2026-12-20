@@ -24,6 +24,13 @@ const zItemCommon = z.object({
   /** V4-59 (ADR 0157) : le sort que porte l'objet (Parchemin de sort), reçu quand on l'obtient. */
   spell: zBlockReference.optional(),
   /**
+   * V4-89 : un Parchemin de sort écrit par un personnage garde son DD de sauvegarde, son bonus d'attaque et, pour un
+   * sort mineur, son niveau ; ils remplacent le tableau de la fiche (V4-59). Absent : le tableau s'applique.
+   */
+  scroll: z
+    .object({ dc: z.number().int().min(1).max(40).optional(), attack_bonus: z.number().int().min(-10).max(30).optional(), caster_level: z.number().int().min(1).max(30).optional() })
+    .optional(),
+  /**
    * V4-95 : `false`, un objet magique trouvé dont on ignore encore les propriétés. Le navigateur ne reçoit
    * alors que ce qu'on en voit (`ligneVueParLeJoueur`) ; un Repos court passé à l'étudier, le sort
    * Identification ou une gorgée (potion) le font connaître. Absent : connu (les objets d'avant ce ticket).
