@@ -74,3 +74,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Invocation d'animaux** : brique de zone `source_modifiers {within_m, modifiers}`, ce que la zone donne à son seul lanceur tant qu'il se tient près de son centre. La meute (taille G) donne l'Avantage aux sauvegardes de Force à 3 m au plus de son centre (1,50 m de son bord), lu par le même chemin que les modificateurs de zone (sauvegardes en solo, demandes de sauvegarde et jets ciblés à la table). Le sort est jouable.
 - **Image miroir** : le manque relevé (un assaillant qui perçoit les vibrations) ne tient pas, le SRD 5.2.1 ne nomme que l'Aveuglé, la Vision aveugle et la Vision lucide, ce que le moteur joue déjà. Le sort est jouable.
+
+## Fait, dixième lot (« Compléter d'abord » sur la PR 417, 20 décembre)
+
+- **Crosse des druides** : deux variantes au lancement, « Dégâts de force » et « Dégâts de l'arme » (choisies sur la carte à la table, nommées dans la phrase en solo). La force pose la cible `spell_weapon.force` ; la fiche la porte dans `armeDeSort.damageType` et `sousLaCrosse` donne ce type au gourdin ou au bâton. Reste à la main : changer de type d'un coup à l'autre, et la fin du sort quand l'arme est lâchée.
+- Non fait : Terreur (lâcher ce qu'elle tient : le moteur ne pose rien des objets tenus d'un PNJ ; le JS hors de vue attend un modèle de vue), Souffle du dragon donné à une autre créature (l'exhalaison est une activation du lanceur), Fou rire à la table (pas de geste « se relever » à la table).

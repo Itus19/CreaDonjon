@@ -19295,7 +19295,7 @@
       "gaps": [
         {
           "text": "il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)",
-          "missing": "Les dégâts de force au choix, et la fin du sort quand l'arme est lâchée, se jouent à la main (V4-195).",
+          "missing": "Les dégâts de force se choisissent au lancement (variante « Dégâts de force »), pas à chaque coup ; la fin du sort quand l'arme est lâchée se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
