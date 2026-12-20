@@ -31,3 +31,10 @@ describe("Épine mentale : la cible révélée à sa source", () => {
     expect(def.concentration).toBe(true);
   });
 });
+
+describe("Épine mentale jouable partout", () => {
+  it("la fiche ne cite plus de manque", () => {
+    const PLAYABLE = JSON.parse(readFileSync(resolve(process.cwd(), "data/srd/playable-2024.json"), "utf-8")) as Record<string, unknown>;
+    expect(PLAYABLE["mind-spike"]).toBeUndefined();
+  });
+});

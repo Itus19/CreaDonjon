@@ -1614,12 +1614,22 @@ export async function resolveTargetedRoll(
         fait(`Les effets qui durent de ${target.label} : CA ${target.ac + enPlus}.`);
       }
     }
+    // V4-130 (D9) : les effets que porte un PJ visé (Témérité, Épine mentale), lus une fois.
+    const cibleEntite = targetIsPc ? target.entity_id : null;
+    const effetsDuPjVise = cibleEntite
+      ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [cibleEntite], participantIds: [] }))
+          .filter((r) => r.entity_id === cibleEntite)
+          .flatMap((r) => {
+            const e = effectFromRow(r, cibleEntite);
+            return e ? [e] : [];
+          })
+      : [];
     const etatsBruts = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
     // V4-195 (Épine mentale) : la cible révélée à l'assaillant (sa source) n'est pour lui ni Invisible ni Cachée ; ses effets sont
-    // déjà lus (`effetsSansFiche`) quand elle n'a pas de fiche de PJ.
+    // déjà lus (`effetsSansFiche` sans fiche de PJ, `effetsDuPjVise` pour un PJ).
     const idsDeLAssaillant = attaquant ? [porteurDeLaLigne(attaquant, pcEntityIds), `participant:${attaquant.id}`, ...(attaquant.entity_id ? [attaquant.entity_id] : [])] : [];
     const etats = (row: CombatParticipantRow | undefined) =>
-      row && row.id === target.id && effetsSansFiche.length > 0 ? etatsVusPar(etatsBruts(row), effetsSansFiche, porteurDeLaLigne(target, pcEntityIds), idsDeLAssaillant) : etatsBruts(row);
+      row && row.id === target.id && effetsSansFiche.length + effetsDuPjVise.length > 0 ? etatsVusPar(etatsBruts(row), [...effetsSansFiche, ...effetsDuPjVise], porteurDeLaLigne(target, pcEntityIds), idsDeLAssaillant) : etatsBruts(row);
     const cibleVue = etats(target).length === etatsBruts(target).length ? target : { ...target, conditions: etats(target) };
     const marques = advantageFromMarkers({ attackerSource: attaquant?.id ?? "", attackerConditions: etats(attaquant), targetConditions: etats(target), chosen: input.advantage });
     // V3.1-181 (ADR 0078) : qui voit qui. Une cible qu'on ne voit pas : désavantage ; un attaquant que la cible ne voit pas : avantage.
@@ -1645,15 +1655,7 @@ export async function resolveTargetedRoll(
             ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [attaquant.entity_id], participantIds: [] })).filter((r) => r.entity_id === attaquant.entity_id)
             : []
         : [];
-    const cibleEntite = targetIsPc ? target.entity_id : null;
-    const briquesCible = cibleEntite
-      ? (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [cibleEntite], participantIds: [] }))
-          .filter((r) => r.entity_id === cibleEntite)
-          .flatMap((r) => {
-            const e = effectFromRow(r, cibleEntite);
-            return e ? [briquesDeLEffet(e)] : [];
-          })
-      : [];
+    const briquesCible = effetsDuPjVise.map((e) => briquesDeLEffet(e));
     // V4-193 (Cercle magique) : les jets subis que donne la zone où se tient la cible (Désavantage des types retenus).
     const briquesDeZoneCible = panVise ? [] : await briquesDesZonesPour(supabase, { campaignId: params.campaignId, lignes: tousParticipants, pcEntityIds, cible: target, callerIsGm: !joueur });
     // V4-146 : un état déjà posé dont un PJ ou un allié est immunisé (Aura de dévotion, de courage) ne compte pas.

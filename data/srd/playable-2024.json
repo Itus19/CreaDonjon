@@ -18255,18 +18255,6 @@
       ]
     }
   },
-  "mind-spike": {
-    "_regle": "V4-194, V4-195 — Épine mentale : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "vous connaissez également la position de la cible tant que le sort persiste",
-          "missing": "La cible révélée n'est ni Invisible ni Cachée pour le lanceur : en solo quand le personnage l'attaque, à la table quand la cible n'a pas de fiche de PJ (perception et attaque). Un PNJ lanceur en solo, ou un PJ visé à la table, se joue à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "phantasmal-force": {
     "_regle": "V4-194 — Force fantasmagorique : ce que la charge ne joue pas.",
     "coverage": {
