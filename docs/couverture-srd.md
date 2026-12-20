@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 204 | 35 | 100 | 339 | 60 % |
+| Sorts | 205 | 34 | 100 | 339 | 60 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 743 | 279 | 468 | 1490 | 50 % |
+| **Ensemble** | 744 | 278 | 468 | 1490 | 50 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 55 |
+| `other` (Autre) | 54 |
 
 ## Règles concernées, par brique
 
@@ -416,7 +416,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 55
+### `other` (Autre) — 54
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Lueur d’espoir (`beacon-of-hope`) : récupère le maximum possible de points de vie chaque fois qu’on la soigne
@@ -448,7 +448,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Lévitation (`levitate`) : monte verticalement d’un maximum de 6 m et y reste, en suspension
 - Lumière (`light`) : Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre
-- Épine mentale (`mind-spike`) : vous connaissez également la position de la cible tant que le sort persiste
 - Paralysé (`paralyzed`) : Ne peut pas parler : pas encore signalé
 - Passage sans trace (`pass-without-trace`) : ne laisse pas de traces
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
@@ -479,7 +478,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 34
+### Sorts non jouables, niveaux 0 à 3 — 33
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Lueur d’espoir (`beacon-of-hope`), partielle
@@ -503,7 +502,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 1 : Identification (`identify`), non évaluée
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 0 : Lumière (`light`), partielle
-- niveau 2 : Épine mentale (`mind-spike`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
 - niveau 0 : Résistance (`resistance`), partielle
@@ -772,7 +770,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 89 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 90 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -794,7 +792,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 14 | 16 | 88 % |
 | 1 | 19 | 20 | 95 % |
-| 2 | 16 | 24 | 67 % |
+| 2 | 17 | 24 | 71 % |
 | 3 | 12 | 20 | 60 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
@@ -805,7 +803,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 43 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -825,7 +823,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 43 jouable(s) sur 67
 |---:|---:|---:|---:|
 | 0 | 6 | 7 | 86 % |
 | 1 | 8 | 8 | 100 % |
-| 2 | 9 | 11 | 82 % |
+| 2 | 10 | 11 | 91 % |
 | 3 | 8 | 11 | 73 % |
 | 4 | 3 | 5 | 60 % |
 | 5 | 2 | 4 | 50 % |
@@ -836,7 +834,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 43 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 119 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 120 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -856,7 +854,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 119 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 13 | 15 | 87 % |
 | 1 | 27 | 30 | 90 % |
-| 2 | 25 | 34 | 74 % |
+| 2 | 26 | 34 | 76 % |
 | 3 | 18 | 28 | 64 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |
