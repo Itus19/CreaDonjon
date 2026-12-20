@@ -22,6 +22,8 @@ vi.mock("@/src/server/services/debutDeTour", () => ({ debutDuTourDuPersonnage: a
 
 type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; initiative: number; display_order: number; hp_current: number; hp_max: number; ac: number; conditions: string[]; pos_x: null; pos_y: null; resources_used?: Record<string, number>; turn_usage?: unknown; source_kind?: string; rule_key?: null; combat_id?: string };
 let lignes: Ligne[] = [];
+/** V4-184 : l'identifiant du combat (une date de mort `zero_hp_at` le veut en UUID). */
+let idDuCombat = "c1";
 let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 /** V4-184 : les déclencheurs de moral déjà testés, et l'état de jeu du personnage (ses jets contre la mort). */
@@ -58,7 +60,7 @@ vi.mock("@/src/server/services/soloRollWindow", () => ({
 /** V4-184 : la réponse forcée de la fenêtre de sauvegarde du personnage (une réaction possible, ou jouée d'office). */
 let fenetreDeSauvegarde: { kind: "window" } | { kind: "continue"; reussi: boolean; names: string } | null = null;
 vi.mock("@/src/server/repos/combats", () => ({
-  getCombatById: async () => ({ id: "c1", status: "running", round: 1 }),
+  getCombatById: async () => ({ id: idDuCombat, status: "running", round: idDuCombat === "c1" ? 1 : 3 }),
   listCombatParticipants: async () => lignes,
   updateCombat: async () => undefined,
   updateCombatParticipant: async (_s: unknown, id: string, patch: Record<string, unknown>) => {
@@ -529,6 +531,7 @@ const ver = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-ver", entity_id: "ver",
 const pouding = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-pouding", entity_id: "pouding", label: "le pouding", is_ally: false, initiative: 10, display_order: 1, hp_current: 40, hp_max: 68, ac: 7, conditions: [], pos_x: null, pos_y: null, source_kind: "entity", combat_id: "c1", ...p });
 
 beforeEach(() => {
+  idDuCombat = "c1";
   zone = "engaged";
   but = "vaincre";
   effetsEnBase = [];
@@ -1362,5 +1365,56 @@ describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampi
     expect(faits).toContain("le vampire utilise Bite (dégâts :");
     expect(faits).toContain("perforants et nécrotiques");
     expect(faits).toMatch(/le vampire regagne \d+ PV\./);
+  });
+});
+
+vi.mock("@/src/server/repos/campaigns", async (orig) => ({ ...(await orig<object>()), getCampaignById: async () => ({ id: "camp", ruleset_id: "rs" }) }));
+vi.mock("@/src/server/services/rules", async (orig) => ({
+  ...(await orig<object>()),
+  resolveEntryBlocksInRuleset: async (_s: unknown, _r: string, cle: string) =>
+    cle === "specter"
+      ? {
+          name: "Specter",
+          blocksByType: new Map<string, unknown>([
+            ["stat_block", { size: "Medium", creature_type: "Undead", armor_class: 12, hit_points: 22, hit_dice: "5d8", speed: { walk: { value: 9, unit: "m" } }, abilities: { str: 1, dex: 14, con: 11, int: 10, wis: 10, cha: 11 }, challenge_rating: 1, proficiency_bonus: 2 }],
+            ["actions", { actions: [{ name: "Life Drain", description: "Melee Attack Roll: +4, reach 5 ft. Hit: 7 (2d6) Necrotic damage. If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken." }] }],
+          ]),
+        }
+      : null,
+}));
+FICHES.ameSpectre = {
+  ...(FICHES.ame as Record<string, unknown>),
+  actions: [
+    { name: "Life Drain", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 21 (4d8 + 3) Necrotic damage. If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken." },
+    { name: "Create Specter", text: "The wraith targets a Humanoid corpse within 10 feet of itself that has been dead for no longer than 1 minute. The target's spirit rises as a Specter in the space of its corpse or in the nearest unoccupied space. The specter is under the wraith's control. The wraith can have no more than seven specters under its control at a time." },
+  ],
+};
+FICHES.garde = { ...(FICHES.pretre as Record<string, unknown>), creature_type: "Humanoid" };
+
+describe("V4-184 — la Création de spectre de l'âme-en-peine", () => {
+  const UUID = "00000000-0000-4000-8000-000000000001";
+  it("lève le garde tombé il y a un round : un spectre de son camp, qui frappe aussitôt le personnage", async () => {
+    idDuCombat = UUID;
+    effetsAppliques = [];
+    lignes = [
+      pj(),
+      { id: "p-ame", entity_id: "ameSpectre", label: "l'âme-en-peine", is_ally: false, initiative: 10, display_order: 1, hp_current: 67, hp_max: 67, ac: 13, conditions: [], pos_x: null, pos_y: null },
+      { id: "p-garde", entity_id: "garde", label: "le garde", is_ally: true, initiative: 5, display_order: 2, hp_current: 0, hp_max: 38, ac: 13, conditions: [], pos_x: null, pos_y: null, zero_hp_at: { combat: { id: UUID, round: 2 } } } as Ligne,
+    ];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'âme-en-peine lève l'esprit de le garde (Create Specter) : spectre levé de le garde se dresse sur son cadavre");
+    expect(inseres.at(-1)).toMatchObject({ entity_id: null, is_ally: false, hp_max: 22, ac: 12 });
+    expect(faits).toMatch(/spectre levé de le garde attaque Ysolde avec Life Drain/);
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "spectre_leve" });
+  });
+  it("un corps tombé depuis plus d'une minute ne se lève pas", async () => {
+    idDuCombat = UUID;
+    lignes = [
+      pj(),
+      { id: "p-ame", entity_id: "ameSpectre", label: "l'âme-en-peine", is_ally: false, initiative: 10, display_order: 1, hp_current: 67, hp_max: 67, ac: 13, conditions: [], pos_x: null, pos_y: null },
+      { id: "p-garde", entity_id: "garde", label: "le garde", is_ally: true, initiative: 5, display_order: 2, hp_current: 0, hp_max: 38, ac: 13, conditions: [], pos_x: null, pos_y: null, zero_hp_at: { time: { day: 1, hour: 11, minute: 0 } } } as Ligne,
+    ];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("lève l'esprit");
   });
 });

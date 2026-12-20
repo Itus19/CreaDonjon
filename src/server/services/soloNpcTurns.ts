@@ -32,6 +32,10 @@ import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodique
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus, type MilieuDuPnj } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
+import { MARQUE_SPECTRE_LEVE, corpsALever, leveeDe, type ProfilDeLevee } from "@/src/core/rules/creationDeSpectre";
+import { zDateDeMort } from "@/src/core/rules/relever";
+import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
+import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
@@ -541,6 +545,8 @@ async function jouerTourDesPnjSansSelles(
   const lycanthropies = new Map<string, ProfilDeLycanthropie>();
   /** V4-184 : les Têtes multiples (hydre) et l'attaque que sa multiattaque répète une fois par tête, par fiche. */
   const tetesDesFiches = new Map<string, { profil: ProfilDeTetes; morsure: string }>();
+  /** V4-184 : la Création de spectre (âme-en-peine), par fiche. */
+  const leveesDesFiches = new Map<string, ProfilDeLevee>();
   /** V4-184 : la Hantise cauchemardesque (guenaude nocturne) et son DD. */
   const hantisesDesFiches = new Map<string, { dc: number }>();
   /** V4-184 : le Cri du criard (réaction) et la Marche des arbres de la dryade (action bonus), par fiche. */
@@ -591,6 +597,8 @@ async function jouerTourDesPnjSansSelles(
     }
     const vraie = vraieFormeDe(parsed.data.actions);
     if (vraie) vraiesFormes.set(b.entity_id, vraie);
+    const levee = leveeDe(parsed.data.actions);
+    if (levee) leveesDesFiches.set(b.entity_id, levee);
     const lycan = lycanthropieDe(parsed.data.actions);
     if (lycan) lycanthropies.set(b.entity_id, lycan);
     const hantise = hantiseDe(parsed.data.actions);
@@ -3082,6 +3090,75 @@ async function jouerTourDesPnjSansSelles(
    * arbre, au même rang d'initiative, et joue juste après lui, ce round déjà. Vrai s'il l'a fait. Coût : par arbre, une
    * insertion et une écriture de ligne.
    */
+  /**
+   * V4-184 — la Création de spectre de l'âme-en-peine, son action : un cadavre d'Humanoïde à 3 m, tombé depuis une
+   * minute au plus (`zero_hp_at`, ou à 0 PV pendant ce passage), se lève en Spectre de la fiche du ruleset, de son camp,
+   * sous son contrôle (sept au plus). Il joue juste après elle, ce round déjà, contre le personnage d'abord. Le corps
+   * porte la marque `spectre_leve` (un esprit ne se lève qu'une fois). Coût : la fiche du spectre lue une fois, une
+   * insertion et une écriture de ligne. Vrai si elle l'a fait.
+   */
+  const leverUnSpectre = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const p = pnj.entity_id ? leveesDesFiches.get(pnj.entity_id) : undefined;
+    if (!p || !pnj.entity_id) return false;
+    const deja = convoques.filter((x) => x.maitreId === pnj.entity_id && lignes.some((l) => l.id === x.participantId && (pv.get(l.id) ?? 0) > 0)).length;
+    const candidats = lignes
+      .filter((l) => l.id !== pj.id && l.id !== pnj.id && (pv.get(l.id) ?? 0) <= 0 && !estObjetDeSort(l) && l.entity_id !== null)
+      .map((l) => {
+        const date = zDateDeMort.safeParse(l.zero_hp_at);
+        const tombeCePassage = (l.hp_current ?? 0) > 0;
+        const loin = at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : contactEntre(pnj, l) === false ? Number.POSITIVE_INFINITY : 0;
+        return {
+          id: l.id,
+          type: statblocks.get(l.entity_id!)?.creature_type ?? "",
+          mortAuRound: tombeCePassage ? combat.round : date.success && date.data.combat?.id === combat.id ? date.data.combat.round : null,
+          distance: loin,
+          leve: clesDEtats(l).includes(MARQUE_SPECTRE_LEVE),
+        };
+      });
+    const corpsId = corpsALever(p, candidats, { round: combat.round, deja });
+    const corps = corpsId ? lignes.find((l) => l.id === corpsId) : undefined;
+    if (!corps) return false;
+    partieDesFins ??= await getCampaignById(supabase, params.campaignId);
+    const blocs = partieDesFins ? await resolveEntryBlocksInRuleset(supabase, partieDesFins.ruleset_id, p.creature) : null;
+    const stat = zStatBlockBlockData.safeParse(blocs?.blocksByType.get("stat_block"));
+    const actionsLues = zActionsBlockData.safeParse(blocs?.blocksByType.get("actions"));
+    if (!stat.success) {
+      console.error(`[V4-184] Création de spectre : fiche « ${p.creature} » introuvable dans le ruleset`);
+      return false;
+    }
+    const actions = actionsLues.success ? actionsLues.data.actions.map((a) => ({ name: a.name, text: a.description ?? "" })) : [];
+    const attaques = npcAttacks(actions).slice(0, 6).map((a) => {
+      const d = drainDuMaximum(actions.find((x) => x.name === a.name)?.text ?? "");
+      return { name: a.name, melee: a.melee, ranged: a.ranged, attackBonus: a.attackBonus, damage: a.damage.slice(0, 6), ...(d ? { drain: d } : {}) };
+    });
+    // Le nom de l'entrée n'est jamais traduit : celui du SRD, en français.
+    const nom = p.creature === "specter" ? "spectre" : (blocs?.name ?? p.creature).toLowerCase();
+    const label = `${nom} levé de ${corps.label}`.slice(0, 80);
+    const nee = await insertCombatParticipant(supabase, {
+      combatId: pnj.combat_id,
+      sourceKind: "statblock",
+      entityId: null,
+      ruleKey: p.creature,
+      label,
+      ac: stat.data.armor_class,
+      hpMax: stat.data.hit_points,
+      hpCurrent: stat.data.hit_points,
+      isAlly: pnj.is_ally,
+      displayOrder: Number(pnj.display_order) + 0.5,
+    });
+    const place = at[corps.id] ?? null;
+    const placee = await updateCombatParticipant(supabase, nee.id, { initiative: pnj.initiative, ...(place ? { position: place } : {}) });
+    lignes = [...lignes, placee];
+    pv.set(placee.id, placee.hp_current ?? 0);
+    if (place) at[placee.id] = place;
+    effets.push({ action: "apply_condition", who: `participant:${corps.id}`, key: MARQUE_SPECTRE_LEVE });
+    corps.conditions = [...etatsDe(corps), MARQUE_SPECTRE_LEVE];
+    convoques = [...convoques, { combatId: combat.id, participantId: placee.id, maitreId: pnj.entity_id, noms: [label], attaques, parTour: 1, ordre: { cibleId: pj.id } }];
+    const rang = suite.findIndex((x) => x.id === pnj.id);
+    if (rang >= 0) suite.splice(rang + 1, 0, placee);
+    faits.push(`${pnj.label} lève l'esprit de ${corps.label} (${abilityName(p.nom)}) : ${label} se dresse sur son cadavre et joue juste après ${pnj.label}.`);
+    return true;
+  };
   const animerLesArbres = async (pnj: CombatParticipantRow): Promise<boolean> => {
     const p = pnj.entity_id ? animationsDesArbres.get(pnj.entity_id) : undefined;
     if (!p || !plan || !at[pnj.id] || estUnArbreAnime(clesDEtats(pnj))) return false;
@@ -3577,7 +3654,8 @@ async function jouerTourDesPnjSansSelles(
    */
   const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
     const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
-    const drain = action ? drainDuMaximum(action.text) : null;
+    // V4-184 : un spectre levé (sans fiche du wiki) porte son drain sur son attaque chiffrée.
+    const drain = action ? drainDuMaximum(action.text) : (convoques.find((x) => x.participantId === source.id)?.attaques.find((a) => a.name === nomDeLAction)?.drain ?? null);
     if (!drain || cible.hp_max === null) return;
     const montant = Math.min(cible.hp_max, montantDuDrain(drain, { subis, parts }));
     if (montant <= 0) return;
@@ -4761,8 +4839,15 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
       }
-      const cibleId = convoque.ordre?.cibleId ?? null;
-      const cible = cibleId ? lignes.find((l) => l.id === cibleId && l.is_ally !== pnj.is_ally) : undefined;
+      // V4-184 : un spectre levé par une âme-en-peine (son maître n'est pas le personnage) vise l'ennemi debout le plus proche
+      // quand sa cible est tombée.
+      const cibleDOrdre = convoque.ordre?.cibleId ? lignes.find((l) => l.id === convoque.ordre!.cibleId && l.is_ally !== pnj.is_ally) : undefined;
+      const sansMaitrePj = convoque.maitreId !== pj.entity_id && !(cibleDOrdre && auCombat(cibleDOrdre));
+      const repli = sansMaitrePj
+        ? lignes.filter((l) => l.is_ally !== pnj.is_ally && auCombat(l) && !estObjetDeSort(l)).sort((a, b) => (at[pnj.id] && at[a.id] && at[b.id] ? distance(at[pnj.id]!, at[a.id]!) - distance(at[pnj.id]!, at[b.id]!) : Number(b.id === pj.id) - Number(a.id === pj.id)))[0]
+        : undefined;
+      const cible = repli ?? cibleDOrdre;
+      const cibleId = cible?.id ?? convoque.ordre?.cibleId ?? null;
       // V4-184 : son action bonus (Contact guérisseur, Regard fiélon de la monture d'outre-monde), avant son action.
       await bonusDuConvoque(pnj, convoque, cible);
       if (!cible || !auCombat(cible)) {
@@ -5986,6 +6071,7 @@ async function jouerTourDesPnjSansSelles(
     if (esprit?.but !== "survivre") {
       if (await auraDeTenebres(pnj)) continue;
       if (await animerLesArbres(pnj)) continue;
+      if (await leverUnSpectre(pnj)) continue;
       if (await lireLeCoeur(pnj)) continue;
       if (await rongerLeMetal(pnj)) continue;
       const rugi = await rugir(pnj);

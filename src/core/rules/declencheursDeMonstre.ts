@@ -6,6 +6,7 @@ import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
 import { lycanthropieDe, nomSansForme } from "./formesDeMonstre";
 import { morsuresParTete } from "./tetesMultiples";
+import { leveeDe } from "./creationDeSpectre";
 import { npcSaveActionFromText, petrificationALaTouche, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
 import type { ActiveDurableEffect } from "./durableEffects";
@@ -1337,6 +1338,8 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     lycanthropieDe([a]) !== null ||
     // V4-184 : l'hydre mord autant de fois qu'elle a de têtes (`tetesMultiples.ts`).
     morsuresParTete(a.text) !== null ||
+    // V4-184 : la Création de spectre de l'âme-en-peine (`creationDeSpectre.ts`).
+    leveeDe([a]) !== null ||
     // V4-184 : la multiattaque d'un esprit convoqué, comptée par son profil en formules (`multiattack_count`, V4-117).
     /makes a number of [\w' -]+? attacks equal to half (?:the|this) spell's level/i.test(a.text) ||
     hantiseDe([a]) !== null ||
