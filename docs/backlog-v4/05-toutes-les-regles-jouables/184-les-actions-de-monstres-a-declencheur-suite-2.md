@@ -237,3 +237,21 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - En combat, la forme ne change que la fuite : pas de vitesse de forme dans les autres pas, pas de retour à la vraie forme au contact.
   - La baisse du maximum de points de vie (Hantise, Baiser drainant) n'est pas modélisée : il n'existe pas de réduction durable du maximum dans le moteur.
   - Une victime tuée par la Hantise ne voit pas son âme enfermée dans le sac (pas de blocage de la résurrection). Le sac à âmes n'est pas un objet qu'on peut détruire. Le Cercle magique n'arrête pas encore la Hantise.
+
+**Ce qui a été fait, suite (20 décembre 2026, nouvelle PR après la 381).**
+- **Formes des lycanthropes et du vampire** (`formesDeMonstre.ts`) : les noms « (Hybrid Form Only) », « (Bat or Vampire Form Only) » se lisent (`nomSansForme`, `utilisableDansLaForme`), si bien que leurs multiattaques se jouent. Un lycanthrope (`lycanthropieDe`) prend sa forme hybride à son premier tour (action bonus), avec sa taille (marques `forme:hybrid` et `taille:large`) ; seules les attaques de la forme tenue se jouent. Le vampire fuit en chauve-souris ou en brume (`metamorphoseDe` lit les tailles, « cloud of », « Fly Speed », « [hover] »).
+- **Hydre** (`tetesMultiples.ts`) : la marque `tetes:<vivantes>:<mortes>:<repère>` ; une tête meurt quand elle perd 25 PV ou plus en un tour, deux repoussent à la fin de son tour (sauf dégâts de feu), avec 10 PV chacune ; sa multiattaque fait une Morsure par tête vivante.
+- **Esprit draconique** : la multiattaque « equal to half the spell's level » est lue (le relevé ne la compte plus « décrite »).
+- **Baisse du maximum de PV** (`drainDuMaximum.ts`) : Drain de vie (âme-en-peine, spectre, nécrophage), Morsure du vampire (part nécrotique, il regagne autant), Baiser drainant, Coup du golem d'argile, Hantise cauchemardesque. Sur le personnage, un effet qui dure (`hp.max`, jusqu'au repos long) ; sur un PNJ, sa ligne. Un maximum à 0 tue.
+- **Création de spectre** (`creationDeSpectre.ts`) : l'âme-en-peine lève l'esprit d'un humanoïde mort depuis au plus 1 minute, à 3 m (fiche « specter » du ruleset de la partie), qui joue juste après elle, ses attaques drainant aussi ; 7 au plus.
+- **À la table**, les états qui durent d'une capacité de monstre (`tenueDeSauvegarde.ts`, `monstresALaTable.ts`) : Effroi et Visage troublant (sauvegarde refaite en fin de tour, une minute au plus), Regard effroyable et Gémissement (jusqu'à la fin du prochain tour du monstre), tenus par un effet qui dure, aussi sur la demande faite au PJ joué par une personne (`hold`). Une réussite immunise (`immunise:<capacité>:<ligne>`), et la cible immunisée n'est plus visée. Les deux dégâts typés (Morsure du vampire) se partagent chacun contre sa défense.
+- **Sanctuaire d'un PNJ** : un sort de dégâts du personnage qui vise le protégé (pas une zone) demande d'abord la sauvegarde de Sagesse ; ratée, le sort est perdu, son emplacement avec. La marque porte son round de pose et tombe au bout d'une minute.
+- **Engloutissement** : une créature engloutie (ou sur le plan éthéré) ne se vise pas d'un sort du personnage (`murQuiArreteLeSortSolo`) ; un PNJ englouti (allié du personnage) qui blesse de 30 ou plus pendant son tour fait régurgiter.
+- **Fuite brumeuse du vampire** : tombé à 0 PV, il se fait brume et quitte le combat.
+- Monstres jouables : 128 sur 334 ; les actions « décrites » passent de 11 à 1 (la Métamorphose du mimique).
+- **Après fusion** : `npx tsx scripts/ingest-srd.ts --only=Monsters`.
+- **Limites qui demandent l'auteur** :
+  - Le déguisement hors combat (mimique, fiélons) : ce que le personnage voit d'une créature déguisée, et comment il la perce (modèle de connaissance).
+  - La malédiction du lycanthrope sur une Morsure : ce que devient un personnage maudit.
+  - Détourner l'attaque à la table : une fenêtre à dessiner.
+- **Reste, sans choix de l'auteur** : les sorts de renfort Invisibilité, Restauration partielle et Dissipation de la magie des PNJ ; la Bénédiction d'un PNJ sur le personnage ; le trajet d'un téléport ; les Têtes réactives de l'hydre (une attaque d'opportunité de plus par tête) ; Détourner l'attaque contre un sort à jet d'attaque, contre un allié du personnage, ou quand le coup aurait raté. Le vampire n'est pas empêché de fuir en brume au soleil ou sur l'eau courante.
