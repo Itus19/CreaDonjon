@@ -124,6 +124,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import type { ReserveARepartir } from "@/src/server/services/jetonDeReserve";
+import { ouvrirDemandesDeZone } from "@/src/server/services/demandesDeZone";
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { ciblesDuMot, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
@@ -3115,35 +3116,7 @@ export async function resolveTargetedRoll(
   // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
   let saveRequestIdDeZone: string | null = null;
   if (demandesDeZone.length > 0) {
-    if (joueur) {
-      const lignes = demandesDeZone.map((d) => ({ id: randomUUID(), d }));
-      await applySignedEngineChange(supabase, {
-        campaignId: params.campaignId,
-        changes: lignes.map(({ id, d }) => ({
-          kind: "save_request" as const,
-          id,
-          request: { combat_id: combat.id, target_id: d.cible.id, label: d.label, ability: d.ability, dc: d.dc, effect: d.effect as unknown as Record<string, unknown>, origin_roll_id: rollEvent.id },
-        })),
-      });
-      saveRequestIdDeZone = lignes[0]?.id ?? null;
-    } else {
-      for (const d of demandesDeZone) {
-        const request = await insertSaveRequest(supabase, {
-          campaignId: params.campaignId,
-          combatId: combat.id,
-          originRollId: rollEvent.id,
-          targetKind: "participant",
-          targetId: d.cible.id,
-          targetEntityId: d.cible.entity_id,
-          targetUserId: d.cible.entity_id ? (campaignCharacters.find((c) => c.entity_id === d.cible.entity_id)?.user_id ?? null) : null,
-          label: d.label,
-          ability: d.ability,
-          dc: d.dc,
-          effect: d.effect as unknown as Json,
-        });
-        saveRequestIdDeZone ??= request.id;
-      }
-    }
+    saveRequestIdDeZone = await ouvrirDemandesDeZone(supabase, { campaignId: params.campaignId, combatId: combat.id, joueur, originRollId: rollEvent.id, demandes: demandesDeZone, personnages: campaignCharacters });
   }
   // V4-144 : les autres cibles d'un sort de zone qui tombent.
   for (const c of ciblesDeZone ?? []) {

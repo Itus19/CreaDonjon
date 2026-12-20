@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import type { ReserveDeDegats } from "@/src/core/rules/effectList";
+import { zSaveRequestEffect } from "@/src/core/rules/saveRequest";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { engineSigningKeyFromEnv, type EngineSigningKey } from "@/src/server/services/engineSigning";
@@ -30,6 +31,11 @@ const zJetonReserve = z
     /** Un sort à sauvegarde : l'issue de chaque cible, déjà lancée au jet, et ce que vaut une réussite (« moitié »). */
     sauvegardes: z.record(z.string().uuid(), z.boolean()).optional(),
     on_success: z.string().min(1).max(40).optional(),
+    /** Les PJ pris dans la zone : leur demande de sauvegarde, prête, que « Infliger » ouvre avec leur part pour dégâts. */
+    demandes: z
+      .array(z.object({ participantId: z.string().uuid(), label: z.string().min(1).max(200), ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(0).max(40), effect: zSaveRequestEffect }).strict())
+      .max(20)
+      .optional(),
     iat: z.string().datetime(),
   })
   .strict();
@@ -70,6 +76,8 @@ export function retenirLaReserve(p: {
   /** Un sort à sauvegarde : l'issue de chaque cible (par ligne) et ce que vaut une réussite ; la part s'y plie à « Infliger ». */
   sauvegardes?: Readonly<Record<string, boolean>>;
   onSuccess?: string;
+  /** Les demandes de sauvegarde des PJ, ouvertes à « Infliger » avec leur part. */
+  demandes?: JetonReserve["demandes"];
 }): { effects: ResolvedEffect[]; aRepartir: ReserveARepartir | null } {
   const lignes = Object.keys(p.reserve?.parts ?? {}).flatMap((cle) => {
     const ligne = cle.startsWith("participant:") ? p.participants.find((x) => `participant:${x.id}` === cle) : undefined;
@@ -78,7 +86,7 @@ export function retenirLaReserve(p: {
   if (!p.reserve || p.solo || !p.combatId || lignes.length < 2 || lignes.length !== Object.keys(p.reserve.parts).length) return { effects: [...p.effects], aRepartir: null };
   const reserve = p.reserve;
   const jeton = signerReserve(
-    { combat: p.combatId, entity: p.entityId, label: p.label.slice(0, 200), total: reserve.total, plafond: reserve.plafond, cibles: lignes.map((l) => l.id), ...(reserve.damage_type ? { damage_type: reserve.damage_type } : {}), ...(p.sauvegardes ? { sauvegardes: { ...p.sauvegardes } } : {}), ...(p.onSuccess ? { on_success: p.onSuccess } : {}) },
+    { combat: p.combatId, entity: p.entityId, label: p.label.slice(0, 200), total: reserve.total, plafond: reserve.plafond, cibles: lignes.map((l) => l.id), ...(reserve.damage_type ? { damage_type: reserve.damage_type } : {}), ...(p.sauvegardes ? { sauvegardes: { ...p.sauvegardes } } : {}), ...(p.onSuccess ? { on_success: p.onSuccess } : {}), ...(p.demandes && p.demandes.length > 0 ? { demandes: p.demandes } : {}) },
     engineSigningKeyFromEnv(),
   );
   return {

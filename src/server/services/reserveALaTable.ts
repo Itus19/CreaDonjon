@@ -12,6 +12,8 @@ import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/ser
 import { lireReserve, RESERVE_JETON } from "@/src/server/services/jetonDeReserve";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
+import { ouvrirDemandesDeZone } from "@/src/server/services/demandesDeZone";
+import type { DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -58,7 +60,11 @@ export async function infligerLaReserve(
 
   const participants = p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
   const campagne = await getCampaign(supabase, p.campaignId);
-  const pcEntityIds = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  const personnages = (await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc);
+  const pcEntityIds = new Set(personnages.map((c) => c.entity_id));
+  /** Les PJ pris dans la zone : leur part part dans leur demande de sauvegarde, pas en dégâts directs. */
+  const enAttente = new Map((jeton.demandes ?? []).map((d) => [d.participantId, d]));
+  const demandes: DemandeDeZone[] = [];
   const effects: ResolvedEffect[] = [];
   const defenses: Record<string, TurnActor["defenses"]> = {};
   const morceaux: string[] = [];
@@ -68,6 +74,19 @@ export async function infligerLaReserve(
     const reussie = jeton.sauvegardes?.[id];
     const part = reussie === undefined ? choisie : damageAfterSave(choisie, reussie, jeton.on_success);
     const ligne = participants.find((x) => x.id === id);
+    const attendue = enAttente.get(id);
+    if (ligne && attendue) {
+      // La part d'un échec ; la réussite vaut ce que dit la fiche (la moitié, ou rien).
+      demandes.push({
+        cible: ligne,
+        label: attendue.label,
+        ability: attendue.ability,
+        dc: attendue.dc,
+        effect: { ...attendue.effect, on_fail: { ...attendue.effect.on_fail, damage: choisie }, on_success: { ...attendue.effect.on_success, damage: damageAfterSave(choisie, true, jeton.on_success) } },
+      });
+      morceaux.push(`${ligne.label} ${choisie} (sauvegarde demandée)`);
+      continue;
+    }
     if (!ligne || part <= 0) continue;
     const cle = `participant:${id}`;
     effects.push({ action: "deal_damage", who: cle, amount: part, ...(jeton.damage_type ? { damage_type: jeton.damage_type } : {}) });
@@ -77,6 +96,8 @@ export async function infligerLaReserve(
     }
   }
   const note = `${jeton.label} (${jeton.total}) : ${morceaux.length > 0 ? morceaux.join(", ") : "aucune part"}`;
+  // V4-118 (H4) : les PJ pris dans la zone reçoivent leur demande de sauvegarde, avec leur part pour dégâts.
+  await ouvrirDemandesDeZone(supabase, { campaignId: p.campaignId, combatId: combat.id, joueur: !p.callerIsGm, originRollId: null, demandes, personnages });
   if (effects.length === 0) return { ok: true, changes: [note] };
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: p.campaignId,

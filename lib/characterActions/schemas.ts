@@ -417,6 +417,6 @@ export const identifyItemSchema = z
  */
 export const infligerReserveSchema = z.object({
   campaignId: z.string().uuid(),
-  jeton: z.string().min(1).max(4000),
+  jeton: z.string().min(1).max(40000),
   parts: z.record(z.string().uuid(), z.number().int().min(0).max(10000)).refine((p) => Object.keys(p).length <= 20, { message: "Trop de cibles." }),
 });

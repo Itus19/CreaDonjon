@@ -117,13 +117,20 @@ describe("V4-118 (H4, esquisse A) : une réserve de dégâts dans un sort de zon
     expect(r.faits).toEqual(["Worg : sauvegarde réussie, sa part de la réserve à répartir.", "Ogre : sauvegarde ratée, sa part de la réserve à répartir."]);
   });
 
-  it("avec un PJ dans la zone : la répartition par défaut, et sa demande fige sa part", async () => {
+  it("avec un PJ dans la zone : sa demande de sauvegarde attend « Infliger », prête dans le jeton", async () => {
     enReserve = true;
+    lanceurId = "39335772-0a92-4ce8-befd-4a0e7eb42bb0";
     naturels = [3];
-    const r = await jouer([w, brann]);
+    const b = ligne("6fa459ea-ee8a-4ca4-894e-db77e160355e", "Brann", { entity_id: "e-brann", combat_id: COMBAT } as Partial<CombatParticipantRow>);
+    const r = await jouer([w, b]);
     if (!r.ok) throw new Error("refus");
-    expect(r.reserve).toBeUndefined();
-    expect(r.demandes[0]).toMatchObject({ effect: { on_fail: { damage: 14 }, on_success: { damage: 7 } } });
+    expect(r.demandes).toEqual([]);
+    expect(r.reserve).toMatchObject({ total: 28, cibles: [{ participantId: w.id, part: 14 }, { participantId: b.id, part: 14 }] });
+    expect(r.faits).toContain("Sauvegarde DEX DD 15 demandée à Brann une fois la réserve répartie.");
+    const { lireReserve } = await import("./jetonDeReserve");
+    const jeton = lireReserve(r.reserve!.jeton, { id: "k", secret: Buffer.alloc(32, 7) });
+    expect(jeton?.demandes).toEqual([expect.objectContaining({ participantId: b.id, ability: "dex", dc: 15 })]);
+    expect(jeton?.sauvegardes).toEqual({ [w.id]: false });
   });
 });
 
