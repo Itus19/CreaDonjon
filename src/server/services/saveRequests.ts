@@ -43,6 +43,7 @@ import { selleApresLaSauvegarde } from "@/src/server/services/selleALaTable";
 import { withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
 import { defensesAvecReductions } from "@/src/core/rules/turn";
+import { reductionsALaTable } from "@/src/server/services/reductionsALaTable";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages } from "@/src/server/services/ecrireUsages";
 import { rngDeLaTable } from "@/src/core/dice/deLaTable";
@@ -460,7 +461,19 @@ export async function answerSaveRequest(
           campaignId: request.campaign_id,
           combatId: request.combat_id,
           // V4-195 (Résistance, le sort mineur) : le dé de réduction, lancé par le serveur pour ces dégâts.
-          base: defensesAvecReductions(await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }), ctx.sheet.damageReduction, serverRng)!,
+          // Une fois par tour : sur sa ligne de combat, l'usage se lit et se note par l'écriture signée.
+          base: defensesAvecReductions(
+            await defensesDuPjALaLumiere(supabase, ctx, { campaignId: request.campaign_id, combatId: request.combat_id, locale: params.locale }),
+            request.target_kind === "participant" && request.combat_id
+              ? await reductionsALaTable(supabase, {
+                  target: { id: request.target_id, combat_id: request.combat_id, turn_usage: (avant as { turn_usage?: Json } | null)?.turn_usage ?? null },
+                  reductions: ctx.sheet.damageReduction,
+                  typesSubis: effetsPj.flatMap((e) => (e.action === "deal_damage" && e.damage_type ? [e.damage_type] : [])),
+                  joueur: { campaignId: request.campaign_id },
+                })
+              : ctx.sheet.damageReduction,
+            serverRng,
+          )!,
           typee: effetsPj.some((e) => e.action === "deal_damage" && e.damage_type),
         }),
       },

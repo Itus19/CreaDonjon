@@ -552,6 +552,16 @@ export async function activateFeature(
     : new Map<string, string[]>();
   // V4-195 (Agrandissement/rapetissement) : en combat, une cible de l'autre camp que celui qui active ne consent pas.
   const ligneDeLActeur = participants.find((x) => x.entity_id === params.entityId) ?? null;
+  // V4-195 (Lueur d'espoir) : un soin donne le maximum à la cible qui porte `heal.received_max` ; les effets du combat ne
+  // se lisent que pour une activation qui soigne une ligne du combat (une lecture).
+  const soigneUneLigne = combatId !== null && cibles.length > 0 && JSON.stringify(effectNodes).includes('"action":"heal"');
+  const soinsAuMax = soigneUneLigne
+    ? new Set(
+        (await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatId!, participants, pcEntityIds, callerIsGm: params.callerIsGm }))
+          .filter((e) => e.modifiers.some((m) => m.target === "heal.received_max"))
+          .map((e) => e.bearer),
+      )
+    : new Set<string>();
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -563,6 +573,7 @@ export async function activateFeature(
     }
     // V4-132 (SRD 5.1) : un jet d'attaque se tranche contre la CA de la ligne ; inconnue, il reste sans verdict.
     if (attaque && p.ac !== null) numbers["ac"] = p.ac;
+    if (soinsAuMax.has(porteurDeLaLigne(p, pcEntityIds))) numbers["heal.received_max"] = 1;
     const saveDice: Record<string, BonusDie[]> = {};
     for (const ability of abilities) {
       const found = await targetSaveBonus(supabase, { target: p, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
