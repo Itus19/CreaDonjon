@@ -1,6 +1,7 @@
 "use client";
 
 import { EFFETS_POSES } from "@/lib/ui/activationApi";
+import { activationsDeLaFiche } from "@/components/blocks/activationsDeLaFiche";
 import BlocMourant from "@/components/blocks/BlocMourant";
 import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
@@ -812,6 +813,7 @@ export default function FicheJouableSolo({
               preparedSpells={preparedSpells}
               spellSlots={sheet.spellcasting?.slots ?? {}}
               spellSlotsUsed={runtimeState?.spell_slots_used ?? {}}
+              niveauDuPersonnage={sheet.prerequisiteFacts.level}
               spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
               spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
               spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}
@@ -825,6 +827,24 @@ export default function FicheJouableSolo({
               classKeys={[]}
               onGesteEmplacement={() => {}}
               emplacementsDesactives={true}
+              {...(jetsALaTable
+                ? {
+                    // V4-166 : à la table, les aptitudes et les sorts qui convoquent, posent une zone ou téléportent passent par leurs activations, comme sur la fiche de la table.
+                    activations: activationsDeLaFiche({
+                      remote,
+                      entityId,
+                      campaignId,
+                      estMj: jetsALaTable.estMj,
+                      niveauTotal: Math.max(1, (character?.classes ?? []).reduce((n, c) => n + c.level, 0)),
+                      nomDuSort: (cle) => sortedKnownSpells.find((k) => k.known.ref.kind === "rule" && k.known.ref.key === cle)?.label ?? sheet.grantedSpells.find((g) => g.key === cle)?.label ?? cle,
+                      apresActivation: () => {
+                        void reloadRemote();
+                        jetsALaTable.apres?.();
+                      },
+                      busy,
+                    }),
+                  }
+                : {})}
             />
           )}
           {tab === "actions" && apresActions}

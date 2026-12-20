@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mapOpportunite, mapPret, mapSessionEventToFilItem, visibleInFil, withTurnSummaries } from "./turnFil";
+import { mapOpportunite, mapPret, mapSessionEventToFilItem, noteDeCombat, visibleInFil, withTurnSummaries } from "./turnFil";
 import type { SessionEventRow } from "@/src/server/repos/sessions";
 
 /**
@@ -191,6 +191,24 @@ describe("V3.2-27 — withTurnSummaries", () => {
     const items = withTurnSummaries(evts, null, false);
     expect(items.map((i) => i.kind)).toEqual(["player_action", "rule_application", "rule_application"]);
     expect(items[2]).toMatchObject({ id: "r2", createdAt: "2026-12-13T16:00:00Z" });
+  });
+
+  it("V4-166 : le journal du MJ prend les notes du combat ; sans elles (joueuse, solo), rien ne change", () => {
+    const evts = [
+      row({ id: "c1", seq: 1, kind: "combat", actor: "gm", payload: { combatId: "k", target: "participant", targetId: "m", after: { label: "Mage" }, note: "Mage commence à lancer Boule de feu : Lia (Contresort) peut le contrer." } }),
+      row({ id: "c2", seq: 2, kind: "combat", actor: "gm", payload: { combatId: "k", target: "participant", targetId: "m", after: { label: "Mage" }, note: "Cibler — Dégâts sur Mage : 7." } }),
+      row({ id: "c3", seq: 3, kind: "combat", actor: "gm", payload: { combatId: "k", target: "participant", targetId: "g", after: { label: "Gobelin" }, note: "PV -5", by_hand: true } }),
+    ];
+    expect(withTurnSummaries(evts, null, false, true)).toMatchObject([
+      { id: "c1", kind: "combat_note", note: "Mage commence à lancer Boule de feu : Lia (Contresort) peut le contrer.", byHand: false },
+      { id: "c3", kind: "combat_note", note: "Gobelin : PV -5", byHand: true },
+    ]);
+    expect(withTurnSummaries(evts, null, false).every((i) => i.kind === "other")).toBe(true);
+  });
+
+  it("V4-166 : noteDeCombat écarte une note vide et nomme le combat sans participant", () => {
+    expect(noteDeCombat({ target: "combat", note: "Tour suivant" })).toEqual({ note: "Tour suivant", byHand: false });
+    expect(noteDeCombat({ target: "combat", note: "  " })).toBeNull();
   });
 });
 

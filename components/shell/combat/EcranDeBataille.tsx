@@ -7,7 +7,7 @@ import { usePositionPoignee } from "@/components/shared/usePositionPoignee";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
 import { participantsARepondre, type DemandeDuBandeau } from "@/lib/ui/demandesDeReponse";
 import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
-import { entreesDuJournal, avecSecondsToursCompacts, monturesEnRetrait, lignesCompactes, zonesEtEffets, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { aurasNommees, entreesDuJournal, avecSecondsToursCompacts, monturesEnRetrait, lignesCompactes, zonesEtEffets, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import { usePeintureDesObstacles } from "./usePeintureDesObstacles";
 import { jetonsDepuisLignes, type MouvementRecu, type Point } from "@/lib/ui/planCombat";
@@ -46,6 +46,7 @@ export default function EcranDeBataille({
   combat,
   participants,
   porteursDAura,
+  aurasDuPlan,
   secondsTours,
   actifId,
   selectionId,
@@ -59,7 +60,6 @@ export default function EcranDeBataille({
   volet,
   enAttente,
   nombreEnAttente,
-  corrections,
   rendreLeFil,
   barrePlan,
   enPause = false,
@@ -71,6 +71,8 @@ export default function EcranDeBataille({
   combat: CombatRow;
   participants: CombatParticipantRow[];
   porteursDAura: string[];
+  /** V4-166 : le rayon de chaque aura portée (le plan la dessine, l'onglet « Zones et effets » le dit). */
+  aurasDuPlan: readonly { porteurId: string; rayonM: number }[];
   /** V4-126 : les seconds tours du round 1 (index dans `participants`). */
   secondsTours: SecondTourDansLOrdre[];
   actifId: string | null;
@@ -88,7 +90,6 @@ export default function EcranDeBataille({
   volet: ReactNode;
   enAttente: ReactNode;
   nombreEnAttente: number;
-  corrections: CorrectionLocale[];
   /**
    * V4-165 : le jeu à distance. Donné, l'onglet « Journal » devient « Fil » et son contenu vient d'ici : les
    * événements du combat, l'erreur de lecture, et les demandes qui attendent une réponse (`cartes`, le même
@@ -117,8 +118,8 @@ export default function EcranDeBataille({
   // V4-96 (esquisse C) : les pièges posés sur ce plan, l'outil qui peint leurs cases, et le jeton qui entre dessus.
   const pieges = usePiegesDuPlan(campaignId, combat.id, cle);
   const { items, erreur } = useFilDuCombat(campaignId, (onglet === "journal" || onglet === "fil") && !enPause, cleJournal, t("journal.erreur"));
-  const entrees = entreesDuJournal(items, combat.created_at, corrections);
-  const effets = zonesEtEffets({ zones, participants, porteursDAura });
+  const entrees = entreesDuJournal(items, combat.created_at, []);
+  const effets = zonesEtEffets({ zones, participants, porteursDAura, aurasDuPlan });
   // V4-188 : la monture contrôlée sous son cavalier.
   const lignes = monturesEnRetrait(avecSecondsToursCompacts(lignesCompactes(participants, actifId, conduites), participants, secondsTours, { turnIndex: combat.turn_index, enCours: combat.status === "running" }), participants);
   const camps = new Map(participants.map((p) => [p.id, p.is_ally || p.source_kind === "entity"]));
@@ -155,6 +156,7 @@ export default function EcranDeBataille({
               cleDuTour={`${combat.round}:${combat.turn_index}`}
               selectionId={selectionId}
               onSelection={onSelection}
+              auras={aurasNommees(aurasDuPlan, participants)}
             />
             </div>
             {pieges.faits.length > 0 && (

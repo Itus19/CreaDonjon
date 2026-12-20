@@ -388,6 +388,12 @@ export type FilItem =
    */
   | { id: string; seq: number; createdAt: string; kind: "opening"; text: string; narrated: boolean; others: string[] }
   | { id: string; seq: number; createdAt: string; kind: "world_update"; note: string }
+  /**
+   * V4-166 — la note d'une modification de combat (`session_events.kind = combat`) : le sort d'un monstre qui
+   * attend un Contresort, son issue, un tour passé, une correction. Seulement dans le journal du MJ (écran de
+   * bataille) ; `byHand` : une correction à la main (V4-160).
+   */
+  | { id: string; seq: number; createdAt: string; kind: "combat_note"; note: string; byHand: boolean }
   | { id: string; seq: number; createdAt: string; kind: "note"; question: string; answer: string }
   /**
    * V3.2-27 (ADR 0114) — la ligne du tour, sous son dernier événement : l'heure

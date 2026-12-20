@@ -12,6 +12,7 @@ import { getCombatById, getCombatParticipantById, listCombatParticipants, listPl
 import { getClaimedCharacterEntityId, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { checkCombatAccess, journalCombatEvent } from "@/src/server/services/combats";
+import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { rollAbilityCheck, rollSkillCheck } from "@/src/server/services/checkRolls";
 import { readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
@@ -166,13 +167,15 @@ export async function seLibererDeLaZone(
 
   const libere = liberation.porteur ? scene.ligneDe(liberation.porteur)?.label ?? null : null;
   const tente = libere ? `tente de libérer ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")}` : `tente de se libérer de ${liberation.label}`;
+  // V4-166 : l'état tombé, en français au journal (« Entravé », pas « restrained »).
+  const tombes = liberation.conditions.map((c) => CONDITION_LABELS_FR[c.charAt(0).toUpperCase() + c.slice(1)] ?? c).join(", ");
   const phrase =
     reussi === null
       ? `${ligne.label} ${tente} (${detail}).`
       : reussi
         ? libere
-          ? `${ligne.label} libère ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
-          : `${ligne.label} se libère de ${liberation.label} (${detail}) : ${liberation.conditions.join(", ")} tombe.`
+          ? `${ligne.label} libère ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")} (${detail}) : ${tombes} tombe.`
+          : `${ligne.label} se libère de ${liberation.label} (${detail}) : ${tombes} tombe.`
         : `${ligne.label} ${tente} (${detail}) : raté.`;
   if (reussi) {
     const qui = liberation.porteur ?? porteurDeLaLigne(ligne, pcEntityIds);

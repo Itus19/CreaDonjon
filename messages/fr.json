@@ -2832,6 +2832,7 @@
       "aura": "Aura",
       "etat": "État",
       "auraPortee": "portée par ce personnage",
+      "auraPorteeRayon": "portée par ce personnage · rayon {rayon}",
       "note": "La durée restante n'est donnée que pour les zones ; les états et les auras n'en ont pas dans la lecture.",
       "duree": {
         "tours": "{nombre, plural, one {# tour} other {# tours}}",
@@ -2855,6 +2856,10 @@
     }
   },
   "planCombat": {
+    "auras": {
+      "legende": "Auras sur le plan",
+      "protection": "Aura de protection · {nom} · {n} m"
+    },
     "murPoser": "Poser : {nom}",
     "murRetourner": "⇄ Côté brûlant",
     "murRetournerAide": "Retourner le côté actif de {nom}",

@@ -1219,7 +1219,9 @@ export async function activateFeature(
       if (sienne) {
         const lu = zTurnUsage.safeParse(sienne.turn_usage);
         const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-        const suite = { ...usage, once: { ...usage.once, zone_posee: `${zonePosee.instanceId}@${new Date().toISOString()}` } };
+        // V4-166 : un geste daté court (≤ 40 signes, la limite d'un changement signé) ; l'identifiant entier et
+        // l'heure ISO en faisaient 61, et la zone d'une joueuse échouait après avoir dépensé l'emplacement.
+        const suite = { ...usage, once: { ...usage.once, zone_posee: marqueDeZonePosee(zonePosee.instanceId, Date.now()) } };
         if (params.callerIsGm) await updateCombatParticipant(supabase, sienne.id, { turnUsage: suite as unknown as Json });
         else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: sienne.id, turn_usage: suite }] });
       }
@@ -1441,4 +1443,9 @@ async function castSpellWithoutActivation(
     lignes.push(...(r.ok ? [...r.facts, ...r.changes] : [`Le sort « ${p.spellKey} » n'a pas pu être lancé (${r.reason}).`]));
   }
   return lignes;
+}
+
+/** V4-166 — la marque datée d'une zone posée sur la ligne de son lanceur : le début de son identifiant et l'instant en base 36 (≤ 40 signes). */
+export function marqueDeZonePosee(instanceId: string, maintenant: number): string {
+  return `${instanceId.slice(0, 8)}@${maintenant.toString(36)}`;
 }

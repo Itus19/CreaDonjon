@@ -1,6 +1,7 @@
 import { ACTIVATION_ATTAQUE_DU_FAMILIER, PACTE_DE_LA_CHAINE } from "@/src/core/rules/pacteDeLaChaine";
 import { evaluate } from "@/src/core/formula/evaluate";
 import type { FormulaNode } from "@/src/core/formula/ast";
+import { UnknownReferenceError } from "@/src/core/formula/errors";
 import { activationUnlocked, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { SheetResource } from "@/src/core/rules/sheet";
 import { ACTIVATION_ARME_DE_PACTE, PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
@@ -54,11 +55,19 @@ export function nombresDeLaFiche(p: {
   return nombres;
 }
 
-/** La valeur moyenne d'une formule ; `null` si elle lit un nombre que la fiche ne connaît pas (l'erreur reste en console). */
+/**
+ * V4-166 — les nombres que seul le serveur pose, au moment de jouer : l'emplacement dépensé, le montant choisi
+ * (Imposition des mains), le niveau dans la classe qui accorde l'aptitude. Une formule qui les lit n'a pas de
+ * valeur sur la carte, et ce n'est pas une erreur : la console ne s'en remplit plus.
+ */
+const NOMBRES_DU_JEU = new Set(["slot.level", "amount", "class.level"]);
+
+/** La valeur moyenne d'une formule ; `null` si elle lit un nombre que la fiche ne connaît pas (l'erreur reste en console, sauf un nombre du jeu). */
 export function evaluerNombre(formule: FormulaNode, nombres: Readonly<Record<string, number>>): number | null {
   try {
     return Math.floor(evaluate(formule, nombres, SANS_DES, "average").value);
   } catch (erreur) {
+    if (erreur instanceof UnknownReferenceError && NOMBRES_DU_JEU.has(erreur.refName)) return null;
     console.error("Formule d'activation illisible côté fiche", erreur);
     return null;
   }

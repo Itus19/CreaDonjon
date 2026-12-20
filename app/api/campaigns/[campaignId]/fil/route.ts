@@ -4,6 +4,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { z } from "zod";
 import { buildFilApres, buildFilForSession } from "@/src/server/services/turnFil";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { checkCombatAccess } from "@/src/server/services/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { lireConduiteDuPj, phraseObeir } from "@/src/server/services/conduiteALaBascule";
 
@@ -31,11 +32,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const replier = lue.data.deplie === undefined;
   const supabase = await createClient();
   const [sessionId, scene] = await Promise.all([getOrOpenSessionForCampaign(supabase, campaignId), getSceneState(supabase, campaignId)]);
+  // V4-166 : le journal déplié du MJ prend aussi les notes des modifications de combat ; une lecture de plus, le
+  // journal de l'écran de bataille seulement. Jamais pour une joueuse (PV et gestes des adversaires).
+  // MJ = administration du monde de la partie, comme pour les routes du combat (`checkCombatAccess`).
+  const notesDeCombat = !replier && (await estMjDuCombat(supabase, campaignId));
   // V3.2-244 : avec `apres`, seulement la fin du fil, de `depuis` (début de tour) ; sans, tout (`depuis` 0).
   const { items, depuis } =
     apres === undefined
-      ? { items: await buildFilForSession(supabase, sessionId, scene?.time ?? null, replier), depuis: 0 }
-      : await buildFilApres(supabase, sessionId, apres, scene?.time ?? null, replier);
+      ? { items: await buildFilForSession(supabase, sessionId, scene?.time ?? null, replier, notesDeCombat), depuis: 0 }
+      : await buildFilApres(supabase, sessionId, apres, scene?.time ?? null, replier, notesDeCombat);
   // V4-64 (ADR 0151) : en combat, le compte du tour du personnage (le bandeau du tour) ; deux lectures (le combat,
   // ses lignes, sous la RLS de l'appelant), seulement quand la scène a un combat en cours. Hors combat : `null`.
   const tour = pj && scene?.activeCombatId ? await lireTourDuPj(supabase, { campaignId, entityId: pj }) : null;
@@ -47,4 +52,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     { items, depuis, combatId: scene?.activeCombatId ?? null, tourDuPj: tour?.budget ?? null, conduiteDuPj: conduite ? { ...conduite.bandeau, obeir: phraseObeir(conduite) } : null },
     { status: 200 },
   );
+}
+
+/** V4-166 : l'appelant mène-t-il cette partie ? Deux lectures (la partie, l'administration du monde). */
+async function estMjDuCombat(supabase: Awaited<ReturnType<typeof createClient>>, campaignId: string): Promise<boolean> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  return user !== null && (await checkCombatAccess(supabase, { userId: user.id, campaignId })) === "ok";
 }

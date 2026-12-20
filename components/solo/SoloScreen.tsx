@@ -111,6 +111,7 @@ function summarizeForAnnounce(item: FilItem): string {
     case "event_reaction_offer":
       return item.reaction === "contresort" ? `${item.pnjLabel} lance ${item.sort ?? "un sort"} : ${item.label} ?` : `${item.pnjLabel} te frappe : ${item.label} ?`;
     case "turn_summary":
+    case "combat_note":
     case "other":
       return "";
   }

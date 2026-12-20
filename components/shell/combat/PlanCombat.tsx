@@ -163,6 +163,18 @@ export interface PlanCombatProps {
   combatId?: string;
   /** V4-182 (esquisse A, élan) : le tour en cours (`cleDuTour`), pour lire le saut choisi sous la capsule et tracer l'élan. */
   cleDuTour?: string;
+  /**
+   * V4-166 (maquette validée de l'écran de bataille) : les auras portées (l'Aura de protection), en cercle doré
+   * pointillé autour du jeton de leur porteur, et nommées dans la légende sous le plan. Un porteur sans jeton n'en dessine pas.
+   */
+  auras?: readonly AuraDuPlan[];
+}
+
+/** V4-166 : une aura à dessiner autour du jeton `porteurId` ; `nom` est celui de son porteur. */
+export interface AuraDuPlan {
+  porteurId: string;
+  nom: string;
+  rayonM: number;
 }
 
 interface Glisse {
@@ -203,7 +215,7 @@ const COULEURS: Record<JetonPlan["camp"], { rond: string; texte: string }> = {
 
 const BOUTON_PETIT = "min-h-11 min-w-11 rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture: peintureDesObstacles, pieges = [], onPieges, peintureDePiege, onMur, combatId, mj = false, cleDuTour }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, zone, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, peinture: peintureDesObstacles, pieges = [], onPieges, peintureDePiege, onMur, combatId, mj = false, cleDuTour, auras = [] }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const conteneur = useRef<HTMLDivElement | null>(null);
   const cadreRef = useRef<Cadre>({ largeur: 320, hauteur: 320 });
@@ -588,6 +600,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     </g>
   );
   const peutRetirer = retirable && onDeplacer && jetonChoisi?.pos && deplacables(jetonChoisi.id) && !outilActif;
+  const aurasPosees = auras.flatMap((a) => {
+    const pos = affiches.find((j) => j.id === a.porteurId)?.pos;
+    return pos ? [{ ...a, pos }] : [];
+  });
 
   return (
     <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
@@ -862,6 +878,10 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
               />
             );
           })}
+          {/* V4-166 : les auras, sous les zones et les jetons ; un rayon mesuré de centre à centre, comme le moteur (`aurasCovering`). */}
+          {aurasPosees.map((a) => (
+            <circle key={`aura-${a.porteurId}`} cx={ecran(a.pos).x} cy={ecran(a.pos).y} r={a.rayonM * k} className="fill-accent/[0.07] stroke-accent" strokeWidth={1.5} strokeDasharray="6 4" pointerEvents="none" data-aura={a.porteurId} />
+          ))}
           {dessous.map(peindre)}
           {/* V4-179 : les jointures des pans d'un mur qu'on brise, et ses brèches (le fond du plan, bordé de pointillés). */}
           {zonesDurables.map((z) => {
@@ -1092,6 +1112,19 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           <p className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-4 text-center text-xs italic text-ink-muted">{t("planVide")}</p>
         )}
       </div>
+
+      {aurasPosees.length > 0 && (
+        <ul className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft" aria-label={t("auras.legende")} data-testid="legende-auras">
+          {aurasPosees.map((a) => (
+            <li key={a.porteurId} className="flex items-center gap-1.5">
+              <svg width={14} height={14} aria-hidden="true" className="shrink-0">
+                <circle cx={7} cy={7} r={6} className="fill-accent/[0.07] stroke-accent" strokeWidth={1.5} strokeDasharray="3 2" />
+              </svg>
+              {t("auras.protection", { nom: a.nom, n: a.rayonM })}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {obstacles.length > 0 && (
         <ul className="flex shrink-0 flex-wrap gap-x-3 gap-y-1 text-xs text-ink-soft" aria-label={t("obstacles.legende")} data-testid="legende-obstacles">

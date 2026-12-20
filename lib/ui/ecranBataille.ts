@@ -84,6 +84,14 @@ export function lignesCompactes(participants: readonly CombatParticipantRow[], a
   });
 }
 
+/** V4-166 : les auras à dessiner sur le plan, avec le nom de leur porteur (une ligne disparue n'en dessine pas). */
+export function aurasNommees(auras: readonly { porteurId: string; rayonM: number }[], participants: readonly Pick<CombatParticipantRow, "id" | "label">[]): { porteurId: string; nom: string; rayonM: number }[] {
+  return auras.flatMap((a) => {
+    const nom = participants.find((x) => x.id === a.porteurId)?.label;
+    return nom === undefined ? [] : [{ ...a, nom }];
+  });
+}
+
 // ---- le journal ----------------------------------------------------------------
 
 export type MarqueJournal = "jet" | "effet" | "main";
@@ -122,6 +130,9 @@ export function entreesDuJournal(items: readonly FilItem[], depuis: string, corr
     } else if (it.kind === "world_update" && it.note.trim() !== "") {
       // V4-166 : un jet contre la mort s'écrit en note de monde (« Jet contre la mort : 15 ») ; le journal le montre.
       out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.note, marque: "effet" });
+    } else if (it.kind === "combat_note") {
+      // V4-166 : les notes du combat (le MJ seul les reçoit) ; une correction à la main garde sa marque.
+      out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.note, marque: it.byHand ? "main" : "effet" });
     } else if (it.kind === "turn_summary" && it.changes.length > 0) {
       out.push({ id: it.id, seq: it.seq, quand: it.createdAt, texte: it.changes.join(" · "), marque: "effet" });
     }
@@ -155,12 +166,18 @@ export function partiesDeDuree(d: DureeDeZone | undefined, nomDe: (participantId
   return out;
 }
 
-/** Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'existe que pour les zones (les états et les auras n'en ont pas dans la lecture). */
-export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: readonly CombatParticipantRow[]; porteursDAura: readonly string[] }): LigneEffet[] {
+/**
+ * Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'existe que pour les zones (les états et les auras n'en ont pas dans la lecture).
+ * V4-166 : une aura dont le rayon est connu (`aurasDuPlan`) le dit (« 3 m »).
+ */
+export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: readonly CombatParticipantRow[]; porteursDAura: readonly string[]; aurasDuPlan?: readonly { porteurId: string; rayonM: number }[] }): LigneEffet[] {
   const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
   const out: LigneEffet[] = [];
   for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: partiesDeDuree(z.duree, nom) });
-  for (const id of p.porteursDAura) out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: "", duree: [] });
+  for (const id of p.porteursDAura) {
+    const rayon = p.aurasDuPlan?.find((a) => a.porteurId === id)?.rayonM;
+    out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: rayon === undefined ? "" : `${rayon} m`, duree: [] });
+  }
   for (const x of p.participants) {
     for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }

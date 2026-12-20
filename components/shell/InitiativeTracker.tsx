@@ -35,6 +35,7 @@ import { useProfilsLegendaires } from "./initiative/useProfilsLegendaires";
 import { detailsDepuisCaracteristiques, type DetailsParticipant } from "./initiative/ActionsParticipant";
 import { useCombatTempsReel } from "./initiative/useCombatTempsReel";
 import PlanAvecZones from "./combat/PlanAvecZones";
+import { aurasNommees } from "@/lib/ui/ecranBataille";
 import { turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { budgetForTurn } from "@/src/core/rules/turnBudget";
 import OffreOpportunite from "./combat/OffreOpportunite";
@@ -46,7 +47,7 @@ import { offresDuCombat } from "@/lib/ui/offresOpportunite";
 import RappelPret from "./combat/RappelPret";
 import { pretsARappeler } from "@/lib/ui/pretsTable";
 import { jetonsDepuisLignes, type Point } from "@/lib/ui/planCombat";
-import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type CorrectionLocale, type EntreeJournal } from "@/lib/ui/ecranBataille";
+import { estGrandEcran, LARGEUR_GRAND_ECRAN_PX, type EntreeJournal } from "@/lib/ui/ecranBataille";
 import SelecteurLumiere from "./initiative/SelecteurLumiere";
 import EcranDeBataille from "./combat/EcranDeBataille";
 import FenetreDeDemande from "./combat/FenetreDeDemande";
@@ -108,6 +109,8 @@ export default function InitiativeTracker({
   const [participants, setParticipants] = useState<CombatParticipantRow[]>(initialCombat?.participants ?? []);
   /** V4-146 (esquisse A) : les lignes de PJ porteuses d'aura, relues avec le combat. */
   const [porteursDAura, setPorteursDAura] = useState<string[]>(initialCombat?.porteursDAura ?? []);
+  /** V4-166 : le rayon de chaque aura portée, pour la dessiner sur le plan. */
+  const [aurasDuPlan, setAurasDuPlan] = useState<{ porteurId: string; rayonM: number }[]>(initialCombat?.aurasDuPlan ?? []);
   const [porteursContreLesEnnemis, setPorteursContreLesEnnemis] = useState<string[]>(initialCombat?.porteursDAuraContreLesEnnemis ?? []);
   /** V4-126 : les seconds tours du round 1 (index dans `participants`), relus avec le combat. */
   const [secondsTours, setSecondsTours] = useState<SecondTourDansLOrdre[]>(initialCombat?.secondsTours ?? []);
@@ -141,8 +144,6 @@ export default function InitiativeTracker({
 
   /** V4-158 : la créature choisie, partagée par l'ordre du tour, le plan et le volet (grand écran). `null` : celle dont c'est le tour. */
   const [selectionId, setSelectionId] = useState<string | null>(null);
-  /** V4-158 : les corrections « à la main » faites depuis cet écran, pour l'onglet Journal (le fil ne rend pas encore leur note). */
-  const [corrections, setCorrections] = useState<CorrectionLocale[]>([]);
   /** V4-158 : la vitesse d'un PJ, apprise de ses pas sur le plan (la réponse du déplacement la porte). */
   const [vitessesPj, setVitessesPj] = useState<Record<string, number>>({});
   /** V4-158 : compte les relectures du combat, signal du journal (aucun sondage de plus). */
@@ -277,6 +278,7 @@ export default function InitiativeTracker({
     poserCombat(detail.combat);
     poserParticipants(detail.participants);
     setPorteursDAura(detail.porteursDAura ?? []);
+    setAurasDuPlan(detail.aurasDuPlan ?? []);
     setPorteursContreLesEnnemis(detail.porteursDAuraContreLesEnnemis ?? []);
     setSecondsTours(detail.secondsTours ?? []);
     setRelectures((n) => n + 1);
@@ -387,6 +389,7 @@ export default function InitiativeTracker({
       setCombat(detail.combat);
       poserParticipants(detail.participants);
       setPorteursDAura(detail.porteursDAura ?? []);
+      setAurasDuPlan(detail.aurasDuPlan ?? []);
       setPorteursContreLesEnnemis(detail.porteursDAuraContreLesEnnemis ?? []);
       setSecondsTours(detail.secondsTours ?? []);
       setOuverts(new Set());
@@ -527,7 +530,8 @@ export default function InitiativeTracker({
     await executer(async () => {
       const mis = await api.modifierParticipant(campaignId, combat.id, p.id, correctif, note, t("erreurGeste"));
       poserParticipants(participants.map((x) => (x.id === p.id ? mis : x)));
-      setCorrections((prev) => [...prev, { id: `main-${prev.length}`, quand: new Date().toISOString(), texte: `${p.label} : ${note}` }]);
+      // V4-166 : la note de la correction vient du serveur (le journal du MJ lit les notes du combat) : il se relit.
+      setRelectures((n) => n + 1);
     });
   }
 
@@ -705,6 +709,10 @@ export default function InitiativeTracker({
       apresJet={apresGesteDuVolet}
       sansActions={p.source_kind !== "entity"}
       tourEnCours={`${combat.round}:${combat.turn_index}`}
+      // V4-166 : comme en liste, l'abri lu sur le plan et le profil légendaire ; les secours sont en haut du volet.
+      obstacles={peindre.obstacles}
+      profilLegendaire={profilsLegendaires[p.id]}
+      sansSecours
     />
   );
 
@@ -769,7 +777,8 @@ export default function InitiativeTracker({
     const demandes = demandesDuBandeau({ participants, offres, reactions, sauvegardes: sauvegardesDuCombat, prets: prets.filter((r) => !pretsEcartes.has(clePret(r))), actif: actif?.label ?? null });
     // V4-166 : pendant les jets d'initiative, les PJ attendus se saisissent dans « En attente ».
     const initiativesAttendues = combat.status === "rolling" ? joueusesQuiManquent : [];
-    const nbReponses = offres.length + reactions.length + prets.length + sauvegardesDuCombat.length + initiativesAttendues.length;
+    // V4-166 : l'échange d'initiative de Vigilant, listé dans « En attente », compte aussi dans sa pastille.
+    const nbReponses = offres.length + reactions.length + lignesVigilant.length + prets.length + sauvegardesDuCombat.length + initiativesAttendues.length;
     return (
       <div ref={mesurerRacine} className="flex flex-col gap-3">
         <EcranDeBataille
@@ -778,6 +787,7 @@ export default function InitiativeTracker({
           combat={combat}
           participants={participants}
           porteursDAura={porteursDAura}
+          aurasDuPlan={aurasDuPlan}
           secondsTours={secondsTours}
           actifId={actif?.id ?? null}
           selectionId={selection?.id ?? null}
@@ -788,7 +798,6 @@ export default function InitiativeTracker({
           cleJournal={`${combat.round}:${combat.turn_index}:${relectures}`}
           onDeplacer={deplacerSurLePlan}
           onEnregistrerObstacles={enregistrerObstacles}
-          corrections={corrections}
           {...(rendreLeFil ? { rendreLeFil } : {})}
           {...(enPause !== undefined ? { enPause } : {})}
           {...(barrePlan ? { barrePlan } : {})}
@@ -958,7 +967,7 @@ export default function InitiativeTracker({
 
       {affichage === "plan" && (
         <section className="rounded-[18px] border border-edge bg-panel p-2 backdrop-blur-[var(--blur)]" data-testid="plan-mj">
-          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable mj {...peindre} cleDuTour={`${combat.round}:${combat.turn_index}`} />
+          <PlanAvecZones campaignId={campaignId} combatId={combat.id} cle={`${combat.round}:${combat.turn_index}:${participants.length}:${pasDuPlan}:${zonesPosees}`} jetons={jetonsDepuisLignes(participants, actif?.id ?? null)} lumiere={combat.lighting} deplacables={() => true} onDeplacer={deplacerSurLePlan} retirable mj {...peindre} cleDuTour={`${combat.round}:${combat.turn_index}`} auras={aurasNommees(aurasDuPlan, participants)} />
           {offres.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{offres.map((o) => offreUI(o))}</div>}
           {reactions.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{reactions.map((x) => reactionUI(x))}</div>}
           {prets.length > 0 && <div className="mt-2 flex flex-col gap-1.5">{prets.map((r) => pretUI(r))}</div>}

@@ -17,31 +17,31 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Ce qui **dure** (zone, aura, état, concentration, marque) se lit sur le **plan** et dans l'onglet « Zones et effets » ; un état est une pastille de la capsule des états.
 - Ce qui **s'est passé** va au **journal** (MJ) et à l'historique (joueuses, vue filtrée).
 
-**Relevé** (premier temps fait le 12 décembre 2026 d'après le code de `master` 018f266 ; « les deux » = importé chez le MJ et chez la joueuse) :
+**Relevé** (premier temps fait le 12 décembre 2026 d'après le code de `master` 018f266, complété le 20 décembre des gestes ajoutés depuis ; « les deux » = importé chez le MJ et chez la joueuse ; « placé » = monté au bon endroit d'après le code, pas encore rejoué) :
 
 | Geste | Composant(s) aujourd'hui | Qui le voit | Forme aujourd'hui | Dans l'écran de bataille | Rejoué MJ / joueuse |
 |---|---|---|---|---|---|
 | Jet d'initiative, invitation | `InvitationInitiative` (via `CombatJoueur`), gestes de `BandeauCombat` | joueuse ; MJ | bouton dans l'écran joueuse ; bandeau MJ | Fenêtre chez la joueuse ; ligne « En attente » + saisie par le MJ (V4-159) | ☑ / ☑ |
 | Sauvegarde demandée à un PJ (sort, zone, monstre) | `BandeauSauvegarde` (monté par `AppShell`), `ListeSauvegardesMj`, `SaisieVraiDe` | les deux | bandeau (feuille sur téléphone) ; rangées MJ | Fenêtre des deux côtés (V4-162) ; `SaisieVraiDe` passe au dé seul (V4-159) | ☑ / ☑ |
-| Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☐ / ☐ |
-| Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☐ / ☐ |
+| Fenêtre de jet (réaction sur un jet lancé : Bouclier, Inspiration bardique, Chance…) | `BandeauReaction` (monté par `AppShell`, route `roll-windows`) | les deux | bandeau | Fenêtre des deux côtés (V4-162) | ☑ / ☑ |
+| Réaction à un événement (Représailles, Attaque sournoise hors tour, Contresort…) | `OffreReaction` (route `reaction`) | les deux | rangée sous la ligne | Fenêtre des deux côtés ; pour un allié (V4-153), chacun la sienne | ☑ / ☑ |
 | Attaque d'opportunité | `OffreOpportunite` (route `opportunite`) | les deux | rangée sous la ligne | Fenêtre des deux côtés | ☑ / ☑ |
-| Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☑ / — |
+| Jet de concentration d'un monstre ou PNJ | serveur seul (`jetsDeConcentrationDesPnj`, `targetedRoll`) | MJ (journal) | phrase au journal ; pastille sur `LigneParticipant` | Automatique, au journal ; pastille « Concentration » dans la capsule des états | ☑ / ☑ |
 | Jet de concentration d'un PJ | **en solo et sur une attaque d'opportunité seulement** (`jetsDeConcentration`, tiré par le serveur). Un PJ touché par une attaque du MJ à la table ne fait aucun jet | — | aucune | **Écart** : V4-168 (demande de sauvegarde de Constitution, fenêtre des deux côtés) | ☐ / ☐ |
 | Rompre sa concentration | route `actions/concentration` via `OutilTable` | MJ | bouton | Croix sur la pastille « Concentration » de la capsule des états | ☑ / ☐ |
 | À terre à 0 PV, jets contre la mort | `BlocMourant` (fiche de la joueuse via `RangeeChiffree`, `OutilTable` côté MJ), route `actions/death-save` | les deux | bloc dans la fiche | Bloc en tête du volet à son tour (le PJ lance lui-même, ce n'est pas une demande) ; dé de la table (V4-159) ; état « À terre » en pastille | ☑ / ☑ |
 | Se tenir prêt | `SeTenirPret` (`CombatJoueur`, `LigneParticipant`) | les deux | bouton à menu | Bouton d'action de base du volet | ☑ / ☑ |
 | Rappel du déclencheur préparé | `RappelPret` (`InitiativeTracker`) | MJ seulement | rangée sous la ligne | Fenêtre des deux côtés (c'est une demande) + « En attente » | ☑ / — |
 | Actions communes (Esquiver, Foncer, Se désengager, Aider, Se cacher) | `CombatJoueur` (routes `common-action`, `hide`), menu « Action… » de `LigneParticipant` | les deux | rangée de boutons ; menu MJ | Actions de base expliquées du volet (V4-157) | ☑ / ☑ |
-| Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☐ / ☐ |
+| Se libérer d'une zone | `SeLibererDeZone` (route `escape-zone`) | les deux | entrée de menu ou bouton | Bouton du volet, seulement quand on est pris | ☑ / ☑ |
 | Sorts et actions de monstre | `ActionsParticipant`, `RangeesLancer` (route `monster-cast`) | MJ | rangée dépliée | Onglets Actions / Magie du volet du monstre | ☑ / — |
 | Recharge d'un pouvoir de monstre | `LigneParticipant` (route `recharge`) | MJ | menu | Bouton du volet du monstre (« Recharge 5-6 ») | ☑ / — |
 | Sort de zone, cibles cochées, « Épargné » | `OutilDes` (« Cibler ») | les deux | outil de dés | Inchangé dans l'outil de dés ; cibles lues sur le plan | ☑ / ☑ |
-| Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☐ / ☐ |
-| Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☐ / ☐ |
-| Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☐ / ☐ |
+| Poser une zone | `PoseZone` (via `ActivationsPanel`) | les deux | plan en mode pose | Pose sur le plan central | ☑ / ☑ |
+| Zones qui durent | `PlanAvecZones`, `useZonesDurables` (route `zones`) | les deux | plan | Plan + onglet « Zones et effets » | ☑ / ☑ |
+| Déplacement forcé, téléportation | `FenetreDeplacement`, `PoseTeleportation` (routes `placer`, `actions/teleport`) | les deux | fenêtre au centre ; plan en mode pose | Fenêtre au centre gardée ; « Choisir sur le plan » pointe le plan central | ☑ / ☑ |
 | Déplacer son jeton | `PlanCombat` (route `position`) | les deux | plan | Plan central ; la joueuse ne bouge que le sien | ☑ / ☑ |
-| Créature convoquée ou pilotée | `CreaturePilotee` (`CombatJoueur`, route `participants/[id]/creature`) | joueuse | bouton et rangées | Une ligne de l'ordre du tour ; son volet à la sélection | ☐ / ☐ |
+| Créature convoquée ou pilotée | `CreaturePilotee` (`CombatJoueur`, route `participants/[id]/creature`) | joueuse | bouton et rangées | Une ligne de l'ordre du tour ; son volet à la sélection | ☑ / ☑ |
 | États posés à la main, « par qui ? » | `LigneParticipant` | MJ | menu de la ligne | Capsule des états du volet (« + », ×) | ☑ / ☑ |
 | PV, PV temporaires, retrait d'un participant | `LigneParticipant` (PATCH et DELETE `participants/[id]`) | MJ | champs de la ligne | Flèches ▲▼ et « ··· » du volet (V4-160) | ☑ / — |
 | Caractéristiques d'un participant | `ActionsParticipant` (route `characteristics`) | MJ | rangée dépliée | Volet de la créature | ☑ / — |
@@ -49,9 +49,22 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 | Déroulé (commencer, au suivant, pause, fin, menace, annonces) | `BandeauCombat` | MJ | bandeau | Barre du haut (V4-158) | ☑ / — |
 | Liste des combats | `ListeCombats` | MJ | liste | Inchangée, avant d'entrer dans un combat | ☑ / — |
 | Anneau de PV, origine du combattant | `AnneauPv`, `IconeGenre` | MJ | pastille | Ordre du tour (les deux, sans PV chiffrés des adversaires chez la joueuse) | ☑ / ☑ |
-| Pastilles de classe (Rage, Métamagie, Frappe malicieuse…) | `usePastillesDuBarbare`, `usePastillesDeLEnsorceleur`, `OutilDes` | les deux | pastilles de l'outil de dés | Inchangées dans l'outil de dés ; ressources dans l'`Egaliseur` | ☐ / ☐ |
-| Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☑ / ☐ |
+| Pastilles de classe (Rage, Métamagie, Frappe malicieuse…) | `usePastillesDuBarbare`, `usePastillesDeLEnsorceleur`, `OutilDes` | les deux | pastilles de l'outil de dés | Inchangées dans l'outil de dés ; ressources dans l'`Egaliseur` | ☑ / ☑ |
+| Lumière, « Plein soleil », « Dans l'aura de… » | pastilles de l'outil Initiative, ligne d'un allié | MJ | pastilles | Barre du haut ; l'aura se lit sur le plan dès qu'il y a des jetons | ☑ / ☑ |
 | Relance d'Inspiration héroïque | `OutilDes` (route `actions/heroic-reroll`) | les deux | bouton de l'outil de dés | Inchangée dans l'outil de dés | ☐ / ☑ |
+| Chute d'une créature en vol, d'un saut (V4-110) | `FenetreDeChute` | les deux | fenêtre | Fenêtre de demande (montée par `InitiativeTracker` et `EcranDeCombatJoueuse`) | placé / placé |
+| Vigilant : échanger son initiative (V4-191) | `FenetreVigilant` (`PlayerShell`), `VigilantMj` | les deux | fenêtre ; ligne « En attente » | Fenêtre des deux côtés + « En attente » | placé / placé |
+| Monture : en selle, la contrôler (V4-173) | `LigneDeSelle` | les deux | rangée du volet | Volet de la créature | ☑ / ☑ |
+| Lumière portée par une créature | `LumiereDeLaCreature` | les deux | rangée du volet | Volet de la créature ; halo sur le plan | placé / placé |
+| Allure (marcher, grimper, nager, voler, prudemment, sauter) | `SelecteurDAllure` | les deux | boutons du volet | Capsule du tour du volet | ☑ / ☑ |
+| Choix de l'action restante (Action Surge, Hâte) | `ChoixDeLActionRestante` | les deux | rangée du volet | Volet, sous la capsule du tour | placé / placé |
+| Ordre des effets au même moment | `OrdreDesEffets` | les deux | rangée du volet | Volet (et fiche du solo) | ☑ / ☑ |
+| Objets jetés, Paume vibratoire, Dégager, actions et résistances légendaires (MJ) | `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `RangeeDegager`, `RangeesLegendaires` (`ActionsParticipant`) | MJ | rangées dépliées | Volet de la créature, via sa ligne (`ligneDeLaSelection` reçoit maintenant le profil légendaire) | placé / — |
+| Pièges du plan | `usePiegesDuPlan` (`EcranDeBataille`) | MJ | plan | Plan central | placé / — |
+| Savoir du chasseur, lien de perception | `useSavoirDuChasseur`, `useLienDePerception` (`EcranDeCombatJoueuse`) | joueuse | volet | Volet de la joueuse | placé / placé |
+| Répartir des PV ou une réserve (Imposition des mains, Dés de supériorité…) | `RepartirLesPv`, `RepartirLaReserve` (`ActivationsPanel`, `OutilDes`) | les deux | fenêtre de l'aptitude | Capacités du volet (`ActivationsPanel`, maintenant présent dans le volet) | ☑ / ☑ |
+| Exposer à une affliction (poison, maladie) | `ExposerAUneAffliction` (`VoletDeLaSelection`) | MJ | bouton du volet | Gestes du MJ du volet | placé / — |
+| Initiatives attendues | `InitiativesAttendues` | MJ | « En attente » | « En attente » | ☑ / — |
 
 Aucun geste relevé ne reste sans place : pas d'esquisse à montrer pour ce premier temps. Un seul écart de fond, le jet de concentration d'un PJ à la table, nommé en ticket (V4-168).
 
@@ -99,3 +112,20 @@ Défauts trouvés et corrigés dans la même PR :
 10. Textes anglais : les sorts d'un monstre s'affichaient par leur clé (« fireball ») et les types de dégâts en anglais (« Slashing », « Dégâts : 55 (fire) ») ; ils se lisent « Boule de feu », « tranchants », « (feu) ».
 
 Pas rejoué, faute d'un personnage de test qui ait le geste (les comptes de test sont une guerrière et un clerc de niveau 1, et on ne crée pas de compte) : fenêtres de jet (26), réactions à un événement (27), jet de concentration d'un PJ touché (30, couvert par les tests de V4-168), se libérer d'une zone (36), poser une zone et zones qui durent (40, 41), déplacement forcé et téléportation (42), créature convoquée (44), pastilles de classe (52), « Dans l'aura de… » (53). Ces gestes passent par des composants qui n'ont pas changé de forme (outil de dés, fenêtres de V4-162) ; à rejouer avec un personnage de plus haut niveau, à la fin du backlog V4 comme les autres vérifications de l'auteur.
+
+*Quatrième passage (20 décembre 2026).* Deux personnages d'essai créés pour la séance, puis effacés (une ensorceleuse de niveau 5 pour Testeuse A, un paladin pour Testeur B ; aucun compte neuf), contre un mage : écran du MJ à 1388 × 794 et téléphone (iPhone 13). Rejoué et coché des deux côtés : fenêtre de jet Bouclier (26), Contresort contre la Boule de feu du mage (27), concentration d'un PJ touché (30), se libérer de la Toile (36), poser une zone et zones qui durent (40, 41), Foulée brumeuse (42), destrier convoqué (44), pastilles de métamagie et cibles (52), aura de protection (53).
+
+Défauts trouvés et corrigés dans la même PR :
+1. L'onglet Magie du volet plantait sur les fiches traduites en version 1 : la lecture des blocs par clé les met à niveau (`upgradeBlockRows`), comme les autres lectures.
+2. Le volet n'avait pas les capacités du personnage (Foulée brumeuse, convoquer le destrier, Imposition des mains) : `ActivationsPanel` y est, construit de la même façon que sur la fiche (`activationsDeLaFiche`), et ses noms sont en français.
+3. Poser une zone échouait (« marque » de plus de 40 caractères) : la marque de la zone posée est courte.
+4. Le journal donnait les sorts d'un PJ et le sort contré par leur clé anglaise (« fireball ») : « Boule de feu ».
+5. La demande de concentration s'intitulait « Résiste à Concentration de… » : elle dit « Concentration · sort ».
+6. Le journal du MJ ne montrait pas les notes du combat (sort du mage en attente d'un Contresort, son résultat, une correction à la main) : elles y sont, pour le MJ seulement, à leur heure.
+7. « Se libérer » était enfoui dans les gestes du MJ : il est en tête du volet ; et « restrained tombe » se lit « Entravé tombe ».
+8. La console se remplissait de « Formule d'activation illisible » pour `{slot.level}`, `{amount}`, `{class.level}` (des nombres connus seulement au lancer) : ils ne sont plus signalés.
+9. L'aura de protection ne se dessinait pas sur le plan : cercle pointillé doré et légende « Aura de protection · nom · 3 m » (9 m au niveau 18), chez le MJ et sur le téléphone, et son rayon dans « Zones et effets ».
+10. Un sort d'attaque lancé depuis la fiche (Trait de feu) ne pouvait pas viser : il passe par l'attaque de sort ciblée, avec ses pastilles de métamagie, et l'emplacement n'est dépensé qu'une fois.
+11. Les sorts mineurs ne montaient jamais avec le niveau (Trait de feu 1d10 au niveau 5) : le moteur lit le niveau du personnage pour l'axe `character_level` et le palier atteint le plus haut de la table (2d10 de 5 à 10), à la table comme au solo.
+
+Observé, sans correction ici (données d'import, pas l'écran) : la carte du destrier affiche « 1d8 + {slot.level} » et Soins « 1d8 + {spell_mod} » non résolus ; la liste de sorts du mage contient la clé « shield » non traduite ; une activation qui échoue après avoir dépensé l'emplacement ne le rend pas. Restent à rejouer à l'écran les lignes « placé » ajoutées au relevé (personnages de plus haut niveau), à la fin du backlog V4 avec les autres vérifications de l'auteur.
