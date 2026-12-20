@@ -78,6 +78,8 @@ export interface ForcedMove {
   direction: "away" | "toward";
   from: string;
   max_size?: "tiny" | "small" | "medium" | "large" | "huge" | "gargantuan";
+  /** V4-197 (Poussée télékinétique) : la direction est au choix (`metres` au plus, n'importe où) ; `direction` reste la place par défaut. */
+  free_direction?: true;
 }
 
 /** V4-113 (brique C12) : où arrive la téléportation — un point vu, ou un lieu décrit sans le voir (Porte dimensionnelle). */
@@ -569,6 +571,7 @@ const zForcedMove = z.object({
   direction: z.enum(["away", "toward"]),
   from: z.string().min(1),
   max_size: z.enum(["tiny", "small", "medium", "large", "huge", "gargantuan"]).optional(),
+  free_direction: z.literal(true).optional(),
 });
 
 export const zCondition: z.ZodType<ConditionNode> = z.lazy(() =>

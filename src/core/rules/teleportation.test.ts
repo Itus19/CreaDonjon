@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
-import { arriveeDansLaPiece, butDeTeleportation, compagnonsDuVoyage, compagnonsNommes, issueDArriveeOccupee, lireTeleportation, placesDesCompagnons, verifierEchange, verifierTeleportation, vuDansLaPiece, zonesApresEchange, zonesApresTeleportation } from "./teleportation";
+import { arriveeDansLaPiece, butDeTeleportation, placeDeLaPousseeLibre, compagnonsDuVoyage, compagnonsNommes, issueDArriveeOccupee, lireTeleportation, placesDesCompagnons, verifierEchange, verifierTeleportation, vuDansLaPiece, zonesApresEchange, zonesApresTeleportation } from "./teleportation";
 
 const glyph = { char: "#", ink: "#888", ground: "#222" };
 const mur = (id: string, x: number, y: number, w: number, d: number): PlanFurniture => ({ id, landmark: id, x, y, w, d, blocksSight: true, cover: "total", glyph });
@@ -150,5 +150,28 @@ describe("V4-113 — les compagnons nommés dans la phrase (« avec Ysolde », �
   });
   it("un nom sans « avec » n'emmène personne (« près d'Ysolde » est un but)", () => {
     expect(compagnonsNommes("je me téléporte près d'Ysolde", presents)).toEqual([]);
+  });
+});
+
+describe("V4-197 (Poussée télékinétique) — en solo, la phrase choisit où va la créature poussée", () => {
+  const at = { pj: { x: 2.25, y: 5.25 }, orc: { x: 3.75, y: 5.25 }, gobelin: { x: 5.25, y: 8.25 } };
+  const presents = [
+    { id: "pj", nom: "Lin" },
+    { id: "orc", nom: "l'orc" },
+    { id: "gobelin", nom: "le gobelin" },
+  ];
+  it("vers une créature nommée : une place libre près d'elle, à la portée de la poussée depuis la cible", () => {
+    const p = placeDeLaPousseeLibre({ plan: salle, at, cibleId: "orc", moiId: "pj", metres: 3, text: "je projette l'orc sur le gobelin", presents })!;
+    expect(distance(p, at.orc)).toBeLessThanOrEqual(3.01);
+    expect(distance(p, at.gobelin)).toBeLessThan(distance(at.orc, at.gobelin));
+  });
+  it("« vers moi » : la cible vient près du personnage", () => {
+    const loin = { ...at, orc: { x: 5.25, y: 5.25 } };
+    const p = placeDeLaPousseeLibre({ plan: salle, at: loin, cibleId: "orc", moiId: "pj", metres: 3, text: "je l'attire vers moi", presents })!;
+    expect(distance(p, loin.pj)).toBeLessThan(distance(loin.orc, loin.pj));
+  });
+  it("la cible elle-même n'est jamais le but, et sans but nommé, rien (la poussée par défaut s'applique)", () => {
+    expect(placeDeLaPousseeLibre({ plan: salle, at, cibleId: "orc", moiId: "pj", metres: 3, text: "je repousse l'orc", presents })).toBeNull();
+    expect(placeDeLaPousseeLibre({ plan: salle, at, cibleId: "orc", moiId: "pj", metres: 3, text: "", presents })).toBeNull();
   });
 });

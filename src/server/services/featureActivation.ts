@@ -1045,7 +1045,7 @@ export async function activateFeature(
     const lignesF = !enCours ? [] : combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, enCours.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: enCours.id });
     const sceneF = campaign.mode === "solo" && enCours ? await getSceneState(supabase, params.campaignId) : null;
     const pieceF = sceneF ? ((await planDeLaPiece(supabase, sceneF))?.plan ?? null) : null;
-    const joues = await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, solo: campaign.mode === "solo", cause: label });
+    const joues = await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, solo: campaign.mode === "solo", cause: label, ...(params.phrase ? { phrase: params.phrase } : {}) });
     phrasesTeleport.push(...joues.phrases);
     annonces.push(...joues.annonces);
   }

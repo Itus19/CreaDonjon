@@ -261,7 +261,7 @@ export async function soloRollWindow(
     roll,
     pool,
     label: `${params.pending.actor_name} — ${params.pending.what} : ${params.total}`,
-    resume: { entityId: params.ctx.entityId, campaignId: params.campaignId, origin: params.origin },
+    resume: { entityId: params.ctx.entityId, campaignId: params.campaignId, origin: params.origin, ...(params.pending.player_action_text ? { phrase: params.pending.player_action_text.slice(0, 400) } : {}) },
     origin: "solo_turn",
     locale: params.locale,
   });

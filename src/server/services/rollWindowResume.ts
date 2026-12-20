@@ -112,7 +112,8 @@ const zResumeOpportuniteTable = z.object({
   critique: z.boolean(),
   phrase: z.string().max(400),
 });
-const zResumeSolo = z.object({ entityId: z.string().uuid(), campaignId: z.string().uuid(), origin: z.enum(["volet", "a_la_main", "fiche"]) });
+// V4-197 (Poussée télékinétique) : la phrase du tour, pour une suite dont la direction est libre.
+const zResumeSolo = z.object({ entityId: z.string().uuid(), campaignId: z.string().uuid(), origin: z.enum(["volet", "a_la_main", "fiche"]), phrase: z.string().max(400).optional() });
 const zResumeCheck = z.object({
   replay: z.discriminatedUnion("fn", [
     z.object({ fn: z.literal("ability"), ability: z.enum(ABILITIES) }),
@@ -246,6 +247,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const suites: string[] = [];
   /** V4-184 : l'allié qui a pris la place du PNJ visé (Détourner l'attaque). */
   let detour: { pnj: string; allie: string } | undefined;
+  const resumeSolo = state.origin === "solo_turn" ? zResumeSolo.safeParse(state.resume) : null;
+  const phraseDuTour = resumeSolo?.success ? resumeSolo.data.phrase : undefined;
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
     // V4-184 : Détourner l'attaque, déjà jouée par le MJ en répondant ; la reprise vise l'allié (la première seulement).
@@ -313,6 +316,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         locale: params.locale,
         skipBudget: true,
         enchainee: true,
+        // V4-197 (Poussée télékinétique) : en solo, la phrase du tour dit où va une créature déplacée dans la direction choisie.
+        ...(phraseDuTour ? { phrase: phraseDuTour } : {}),
         // V4-197 (Balayage) : la suite inflige le type des dégâts du coup (sa variante de ce type).
         ...(c.autresCibles && state.roll.damageType ? { typeDesDegats: state.roll.damageType } : {}),
         // V4-192 (Châtiment de fournaise) : la suite d'un sort lit le niveau de l'emplacement déjà payé (`slot.level`), sans en dépenser.
