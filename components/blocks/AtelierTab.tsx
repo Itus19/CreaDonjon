@@ -69,6 +69,9 @@ export default function AtelierTab({
       setAtelier((a) => (typeof a === "object" ? { ...a, ouvrages: r.ouvrages } : a));
       setOuvert(null);
       apres?.();
+      // Le sac a changé (matières payées, objet livré) : la liste « Fabriquer » se relit, elle aussi.
+      lire();
+      if (Array.isArray(magiques)) lireMagiques(entityId, campaignId, t("erreurLecture")).then(setMagiques).catch((e: unknown) => console.error("Objets magiques de l'atelier non relus", entityId, e));
     } catch (e) {
       console.error("Geste de fabrication en échec", geste, e);
       setResultat({ texte: messageDe(e, t("erreurGeste")), erreur: true });
