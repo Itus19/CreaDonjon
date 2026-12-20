@@ -87,3 +87,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 ## Fait, douzième lot (nouvelle PR, 20 décembre)
 
 - **Épine mentale, les deux limites** : à la table, un PJ visé par le monstre qui l'a révélé n'est pour lui ni Invisible ni Caché (les effets du PJ visé, déjà lus pour Témérité, sont lus plus tôt) ; en solo, le PNJ qui a révélé le personnage le vise sans le chercher et l'attaque sans le désavantage de l'Invisibilité (`etatsDuPjVusPar` dans `soloNpcTurns`). Le sort est jouable.
+
+## Fait, treizième lot (nouvelle PR, 20 décembre)
+
+- **Résistance** : la sauvegarde à laquelle une joueuse répond elle-même à la table lit et note l'usage « une fois par tour » de sa ligne (`reductionsALaTable` avec `joueur` : lecture et écriture signées `turn_usage`). Le sort est jouable.
+- **Lueur d'espoir** : l'exécuteur donne le maximum d'un effet `heal` à la cible qui porte `heal.received_max` dans ses nombres (`actorNumbersFor` pour soi ; `featureActivation` pour les lignes du combat, une lecture des effets seulement pour une activation qui soigne) ; à la table, le sort de soin d'un PJ lit la cible (sa fiche, ou les effets du combat). Les PNJ ne soignent pas encore par le moteur : rien à jouer. Le sort est jouable.

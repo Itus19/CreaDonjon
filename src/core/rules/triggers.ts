@@ -1140,7 +1140,8 @@ function resolveEffect(
       // V4-151 : « tous ses points de vie » — le manque de la cible, lu dans ses nombres ; inconnu, la formule écrite.
       const n = actor(ctx, effect.who).numbers;
       const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : null;
-      const montant = manque ?? evalNumber(effect.amount, ctx, fired, rng);
+      // V4-195 (Lueur d'espoir) : la cible qui porte `heal.received_max` (ses nombres) reçoit le maximum des dés.
+      const montant = manque ?? ((n["heal.received_max"] ?? 0) > 0 ? evaluate(effect.amount, refContext(ctx, fired), rng, "max").value : evalNumber(effect.amount, ctx, fired, rng));
       // V4-171 (Survivance) : la moitié du maximum, au plus ; PV inconnus, rien n'est plafonné (on ne les invente pas).
       const plafond = effect.up_to_half && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, Math.floor(n["hp.max"] / 2) - n["hp.current"]) : null;
       return { resolved: { action: "heal", who: effect.who, amount: plafond === null ? montant : Math.min(montant, plafond) }, branch: [] };

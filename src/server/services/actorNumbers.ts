@@ -28,6 +28,8 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
       : {}),
     // V4-136 : le nombre d'emplacements de pacte (Rouerie magique : la moitié, arrondie au supérieur).
     ...(sheet.spellcasting?.pactSlots ? { "pact_slots.max": sheet.spellcasting.pactSlots.count } : {}),
+    // V4-195 (Lueur d'espoir) : les soins qu'il reçoit valent leur maximum (lu par l'exécuteur, effet `heal`).
+    ...(sheet.healing.receivedMax ? { "heal.received_max": 1 } : {}),
   };
   // V4-172 : le dé d'Arts martiaux du niveau de Moine, pour les formules (Métabolisme surnaturel, Déviation d'assaut).
   const moine = classesDuPerso.find((c) => c.key === "monk")?.level ?? 0;

@@ -17375,18 +17375,6 @@
       ]
     }
   },
-  "resistance": {
-    "_regle": "V4-194 — Résistance : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "elle réduit les dégâts subis de 1d4",
-          "missing": "La réduction joue une fois par tour, en solo comme à la table (compte de tour de la ligne) ; seule la sauvegarde à laquelle la personne qui joue répond elle-même à la table la relance sans voir ce compte (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "dissonant-whispers": {
     "_regle": "V4-194 — Murmures dissonants : ce que la charge ne joue pas.",
     "coverage": {
@@ -18262,18 +18250,6 @@
         {
           "text": "une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques",
           "missing": "Les 2d8 psychiques, quand la cible est dans l'illusion ou à 1,50 m, se lancent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "beacon-of-hope": {
-    "_regle": "V4-194 — Lueur d'espoir : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "récupère le maximum possible de points de vie chaque fois qu’on la soigne",
-          "missing": "En solo, un sort de soin du personnage donne le maximum à qui est sous Lueur d'espoir (lui-même, un compagnon, un PNJ) ; le soin d'un PNJ, d'une potion, ou à la table se compte à la main (V4-195).",
           "brick": "other"
         }
       ]
