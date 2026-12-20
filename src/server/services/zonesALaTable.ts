@@ -32,19 +32,22 @@ import {
   pointADistance,
   pointDEntree,
   resoudreCoup,
+  zonesDissipees,
   type CoupDue,
   type ZonePosee,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
-import { updateFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { applySignedEngineChange, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, setParticipantUsageForEngine, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { targetSaveBonus } from "@/src/server/services/participantSave";
 import { decompterResistancesLegendaires } from "@/src/server/services/resistanceLegendaire";
 import { ecrireUsages, ecrireUsagesSignes } from "@/src/server/services/ecrireUsages";
+import { patchCombatParticipant } from "@/src/server/services/combats";
+import { breakConcentration } from "@/src/server/services/concentration";
 import { serverRng } from "@/src/server/services/rng";
 import { etatsDeLaLigne } from "@/src/server/services/turnBudgetWrite";
 import { periodiqueEmpeche, typesSubis } from "@/src/core/rules/legendaires";
@@ -133,6 +136,8 @@ interface CoupsResolus {
   tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[];
   /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
   pousses: { ligne: CombatParticipantRow; point: Point }[];
+  /** V4-195 (Tempête de neige) : les lignes dont un coup raté rompt la Concentration. */
+  rompues: CombatParticipantRow[];
   /** Par ligne frappée : ses dégâts et ses états, et la zone qui l'a retenue (vitesse 0) s'il y en a une. */
   parLigne: Map<string, { degats: { amount: number; damage_type: string }[]; conditions: string[]; retenuPar: CoupDue[] }>;
 }
@@ -157,6 +162,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
   const tenues: { ligne: CombatParticipantRow; estPj: boolean; effet: ActiveDurableEffect }[] = [];
   /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
   const pousses: { ligne: CombatParticipantRow; point: Point }[] = [];
+  const rompues: CombatParticipantRow[] = [];
   for (const { ligne, du } of p.coups) {
     // V4-132 : un piège refermé plus tôt dans ce lot ne prend plus personne.
     if (refermees.has(du.zone.instanceId) && du.coup.springs) continue;
@@ -192,6 +198,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
       if (!(who in defenses)) defenses[who] = await targetDamageDefenses(supabase, { target: ligne, isPc: estPj, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", typesSubis: [issue.degats.damage_type] });
     }
     for (const key of issue.conditions) effets.push({ action: "apply_condition", who, key });
+    if (issue.rompConcentration && !rompues.some((l) => l.id === ligne.id)) rompues.push(ligne);
     const suiteDeLigne = parLigne.get(ligne.id) ?? { degats: [], conditions: [], retenuPar: [] };
     if (issue.degats) suiteDeLigne.degats.push(issue.degats);
     suiteDeLigne.conditions.push(...issue.conditions);
@@ -214,7 +221,7 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     phrases.push(`${ligne.label} dans ${du.zone.label}${detail}${du.coup.save ? (legendaire ? ", raté, puis réussi par sa Résistance légendaire" : issue.reussie ? ", réussi" : ", raté") : ""}${suite ? ` : ${suite}` : ""}${referme ? ` ; ${du.zone.label} se referme` : ""}`);
     datees.set(ligne.id, (datees.get(ligne.id) ?? new Set()).add(du.cle));
   }
-  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, tenues, pousses, parLigne };
+  return { phrases, effets, defenses, datees, surDesPj, employees, refermees, tenues, pousses, rompues, parLigne };
 }
 
 /**
@@ -251,7 +258,31 @@ async function jouerLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promise<
     if (fenetres.length > 0) phrases.push("Une réaction aux dégâts subis peut encore jouer");
   }
 
+  phrases.push(...(await rompreLesConcentrations(supabase, p, r.rompues)));
   phrases.push(...(await ecrireLesSuites(supabase, p, r)));
+  return phrases;
+}
+
+/**
+ * V4-195 (Tempête de neige) : la Concentration que des coups ratés rompent. Un PJ par la rupture unique
+ * (`breakConcentration`, qui retire ce qu'elle tenait) ; une créature par sa ligne, le MJ directement, une
+ * joueuse par l'écriture signée des usages (V4-127).
+ */
+async function rompreLesConcentrations(supabase: TypedClient, p: ParamsDesCoups, lignes: readonly CombatParticipantRow[]): Promise<string[]> {
+  const phrases: string[] = [];
+  for (const ligne of lignes) {
+    const estPj = ligne.entity_id !== null && p.pcEntityIds.has(ligne.entity_id);
+    if (estPj && ligne.entity_id) {
+      const change = await breakConcentration(supabase, { entityId: ligne.entity_id, campaignId: p.campaignId, actorUserId: p.callerId });
+      if (change.broken) phrases.push(`${ligne.label} perd sa concentration sur ${change.broken.label}`);
+      continue;
+    }
+    const tenue = ligne.concentration as { label?: unknown } | null;
+    if (!tenue) continue;
+    if (p.callerIsGm) await patchCombatParticipant(supabase, { participantId: ligne.id, patch: { concentration: null }, actorUserId: p.callerId, note: "Concentration rompue (zone)" });
+    else await setParticipantUsageForEngine(supabase, { campaignId: p.campaignId, participantId: ligne.id, concentration: null });
+    phrases.push(`${ligne.label} perd sa concentration${typeof tenue.label === "string" ? ` sur ${tenue.label}` : ""}`);
+  }
   return phrases;
 }
 
@@ -735,6 +766,16 @@ export async function apparitionDesZonesDeLObjet(
 ): Promise<string[]> {
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
   const phrases: string[] = [];
+  // V4-195 (Lumière du jour, Ténèbres) : la zone posée dissipe celles qu'elle chevauche (le MJ directement, une joueuse par l'écriture signée).
+  for (const effet of scene.effets) {
+    if (!effet.zone?.dispels || ancreDeLaZone({ ...effet, zone: effet.zone }, p.lignes, p.pcEntityIds) !== p.objetId) continue;
+    const posee = scene.zones.find((z) => z.instanceId === effet.instanceId);
+    for (const z of posee ? zonesDissipees(posee, scene.zones) : []) {
+      if (p.callerIsGm) await deleteFeatureEffect(supabase, z.instanceId);
+      else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: [{ kind: "effect_remove", id: z.instanceId }] });
+      phrases.push(`${effet.label} dissipe ${z.label}`);
+    }
+  }
   for (const effet of scene.effets) {
     const zone = effet.zone;
     if (!zone || zone.wall || zone.anchor !== "spell_object" || !(zone.hits ?? []).some((h) => h.when.includes("appear"))) continue;

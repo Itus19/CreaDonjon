@@ -24,3 +24,58 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-194.
+
+## Fait, premier lot (19 décembre)
+
+- **La variante nommée par la phrase**, en solo (`varianteDansLaPhrase`, noyau) : un sort de sauvegarde ou qui pose un effet prend la variante que la phrase nomme, par son nom, son identifiant ou le nom de l'effet qu'elle pose (« je l'assourdis », « une surdité ») ; les mots que toutes partagent ne comptent pas (« Malédiction »). Cécité/Surdité, Assistance, Amélioration de caractéristique, Agrandissement/rapetissement, Malédiction, Modification d'apparence. Aucune nommée : l'effet de base, comme avant.
+- **Discours captivant** : le nœud `saving_throw` porte `success_if_fighting` ; l'issue `success` de l'exécuteur réussit d'office, sans dé. En solo (le personnage et un PNJ qui lance), à la table (le personnage qui lance : rien à demander ; un monstre qui lance : le PJ qu'il combat n'est pas sollicité quand une réussite ne coûte rien).
+- **Agrandissement/rapetissement sur une cible non consentante** : `apply_effect` porte `unwilling_save` ; l'appelant dit qui ne consent pas (`unwilling`), l'exécuteur lance le JS avant de poser l'effet, réussi : rien. En combat, une cible de l'autre camp ne consent pas (solo et table). Hors combat, personne ne sauvegarde : le récit dit qui accepte.
+- **Modification d'apparence, Armes naturelles** : quatre variantes (griffes tranchantes, crocs et cornes perforants, sabots contondants ; « armes naturelles » sans plus : les griffes), modificateur `natural_weapon.<type>` (le dé), `armeNaturelle` de la fiche ; la frappe à mains nues devient une arme (`frappeAvecArmeNaturelle`, `mainsNuesEnArme`) : 1d6 du type, par la caractéristique d'incantation quand elle vaut mieux que la Force, en solo, à la table et en attaque d'opportunité.
+- **Fou rire à la table** : non fait. La table n'a pas de geste « se relever » (le MJ retire l'état À terre à la main) ; le refus reste celui du solo.
+
+## Fait, deuxième lot (« Compléter d'abord », 19 décembre)
+
+- **Tempête de neige** : le coup de zone porte `breaks_concentration` (`rompConcentration` de l'issue) ; raté, la créature perd sa Concentration. À la table et pour le personnage en solo (`zonesALaTable` : un PJ par `breakConcentration`, une créature par sa ligne, le MJ directement, une joueuse par l'écriture signée des usages) ; un PNJ en solo qui débute son tour dans la tempête aussi. Les flammes nues éteintes restent à la main.
+- **Lueur d'espoir** : en solo, un sort de soin du personnage donne le maximum à toute cible sous l'effet (un compagnon, un PNJ), lu sur ses effets qui durent (`soigneeAuMax`). Le soin d'un PNJ, d'une potion, et la table restent à la main.
+
+## Fait, troisième lot (« Compléter d'abord », 19 décembre)
+
+- **Malédiction, variante nécrotique, sur un sort** : modificateur `damage.spell_target` (lu par `desSurLaCibleDuSort`, cible par cible, jamais par le jet commun du sort) ; en solo, un sort à sauvegarde ou sans jet (Projectile magique) qui blesse la victime du lanceur lui ajoute 1d8 nécrotiques, lancés à part. Maléfice et la Marque du chasseur, qui ne valent que par un jet d'attaque, ne s'y ajoutent pas. À la table, ce dé reste à la main.
+- **Lumière du jour et Ténèbres** : la zone porte `dispels` (`magical_darkness` jusqu'au niveau 3, `magical_light` jusqu'au niveau 2) et fige son niveau d'emplacement (`level`) ; posée sur le plan (solo et table, `apparitionDesZonesDeLObjet`), elle dissipe les zones qu'elle chevauche (`zonesDissipees`). La zone rangée garde aussi `breaks_concentration` (Tempête de neige), qui se perdait au rangement.
+- **Motif hypnotique** : non fait. Secouer une créature hébétée demande un geste « réveiller » ; celui de l'assommé arrive avec V4-189 (PR 411), à reprendre une fois fusionné.
+
+## Fait, quatrième lot (« Compléter d'abord », 19 décembre)
+
+- **Image miroir à la table** : une touche sur le porteur de doubles (coup d'arme, attaque de monstre, sort d'attaque d'un personnage) lance un d6 par double ; un 3 ou plus, un double prend le coup, ni dégâts ni effet pour le porteur (`coupSurLesDoublesALaTable`). Le compte restant s'écrit sur la ligne de l'effet (le MJ directement, une joueuse par l'écriture signée : l'effet retiré puis reposé) ; le dernier parti, l'effet tombe. Un sort d'attaque lancé par un monstre du MJ garde son d6 à la main.
+- **Clignotement à la table** : à la bascule, le sortant qui porte le sort lance le d6 du serveur, écrit au Journal ; rien n'empêche encore de viser la créature éthérée, ni ne place son retour.
+- **Motif hypnotique** : fin d'effet `shaken` (une action d'une créature à son contact) ; le geste « je secoue X » du solo (V4-184) et le PNJ qui secoue son allié tirent la créature de son hébétude. À la table, le MJ retire l'effet à la main.
+
+## Fait, cinquième lot (« Compléter d'abord », 19 décembre)
+
+- **Image miroir contre un sort de monstre à la table** : le sort d'attaque qu'un monstre du MJ lance (`lancerPourUnMonstre`) passe par le même d6 par double ; un double qui le prend retire la cible des dégâts et de l'état. La fiche du lanceur lit ses sens (vision aveugle, vision véritable).
+- **Clignotement hors d'atteinte à la table** : le d6 réussi pose sur la ligne la marque `ethere` (« Sur le Plan Éthéré »), levée au début de son tour suivant avec la phrase du retour. Tant qu'elle tient, un jet ciblé (attaque, sort) d'une autre ligne ne part pas, et un sort de monstre la retire de ses cibles. Le retour à 3 m au plus de l'espace quitté se place à la main.
+
+## Fait, sixième lot (« Compléter d'abord », 19 décembre)
+
+- **Secouer à la table** — Forme : rangée d'action (`specs/grammaire-des-mecaniques.md` §2.2), à côté de « Libérer un allié » dans `SeLibererDeZone`, sans esquisse. « Secouer Brann », un bouton par allié du même camp à 1,50 m (sans positions : toujours), endormi par un sommeil qu'une action secoue ou hébété par Motif hypnotique (`reveilsDesLignes`, lu dans la même réponse que les autres secours). Route `shake-awake` (Zod, MJ ou son seul PJ, revérifié par `secouerUnAllie`) : l'action se paie, les effets tombent avec leurs états (écriture signée pour une joueuse), la phrase va au Journal.
+
+## Fait, septième lot (« Compléter d'abord », 19 décembre)
+
+- **Lenteur à la table** : le sort à composante somatique d'un monstre ralenti échoue sur le d100 du serveur (25 %, lu sur les effets de sa ligne déjà chargés pour Voleur de sorts) ; l'usage part, rien ne s'applique. Le sort d'un PJ à la table et la multiattaque d'un monstre ralenti restent à la main.
+- **Image miroir après un Contresort** (solo) : le sort d'attaque suspendu garde `attaqueSurLePj` ; s'il part (Contresort raté, ou réaction laissée sans réponse), les répliques jouent leur d6.
+- **Apaisement des émotions à la table** : l'immunité qu'un effet donne à un monstre qui attaque réprime aussi son Charmé ou son Effrayé déjà posé (ses effets sont déjà lus) ; ses tests et sauvegardes gardent l'état.
+
+## Fait, huitième lot (nouvelle PR, 19 décembre)
+
+- **Flou** : le jet subi porte `unless_attacker_senses` ; un assaillant doté de vision aveugle ou de vision véritable (fiche du monstre, sens de la fiche du PJ) n'a pas le Désavantage, en solo comme à la table (`situationDAttaque`, `sensDeLAssaillant`). Le sort est jouable.
+- **Lien de protection** : effet qui dure `ends_beyond_m` (18) ; à la bascule de la table et au tour des PNJ en solo, porteur et source à plus de 18 m sur le plan font tomber l'effet (`effetsRompusParLaDistance`), sans positions il tient. Le dégât qu'une personne qui joue écrit à la table se reporte aussi sur le lanceur (lecture signée des effets du combat, report par le même changement signé). Le sort est jouable.
+
+## Fait, neuvième lot (nouvelle PR, 19 décembre)
+
+- **Invocation d'animaux** : brique de zone `source_modifiers {within_m, modifiers}`, ce que la zone donne à son seul lanceur tant qu'il se tient près de son centre. La meute (taille G) donne l'Avantage aux sauvegardes de Force à 3 m au plus de son centre (1,50 m de son bord), lu par le même chemin que les modificateurs de zone (sauvegardes en solo, demandes de sauvegarde et jets ciblés à la table). Le sort est jouable.
+- **Image miroir** : le manque relevé (un assaillant qui perçoit les vibrations) ne tient pas, le SRD 5.2.1 ne nomme que l'Aveuglé, la Vision aveugle et la Vision lucide, ce que le moteur joue déjà. Le sort est jouable.
+
+## Fait, dixième lot (« Compléter d'abord » sur la PR 417, 20 décembre)
+
+- **Crosse des druides** : deux variantes au lancement, « Dégâts de force » et « Dégâts de l'arme » (choisies sur la carte à la table, nommées dans la phrase en solo). La force pose la cible `spell_weapon.force` ; la fiche la porte dans `armeDeSort.damageType` et `sousLaCrosse` donne ce type au gourdin ou au bâton. Reste à la main : changer de type d'un coup à l'autre, et la fin du sort quand l'arme est lâchée.
+- Non fait : Terreur (lâcher ce qu'elle tient : le moteur ne pose rien des objets tenus d'un PNJ ; le JS hors de vue attend un modèle de vue), Souffle du dragon donné à une autre créature (l'exhalaison est une activation du lanceur), Fou rire à la table (pas de geste « se relever » à la table).

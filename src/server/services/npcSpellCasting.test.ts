@@ -292,3 +292,27 @@ describe("V4-151 — un PNJ prononce un mot de pouvoir", () => {
     expect(lancerUnSoinTotal(mortel, 9, { id: "x", pv: { current: 1, max: 2, temp: 0 } })).toBeNull();
   });
 });
+
+describe("resoudreSortDePnj — V4-118 (H13), une table sans remise", () => {
+  const table = {
+    action: "roll_table" as const,
+    label: "Cartes du mage",
+    die: 2,
+    without_replacement: true as const,
+    entries: [
+      { from: 1, to: 1, label: "Soleil", effects: [] },
+      { from: 2, to: 2, label: "Lune", effects: [] },
+    ],
+  };
+  const cartes: Mecanique = { ...bouleDeFeu, key: "cartes", nom: "Cartes", genre: "damage", sauvegarde: null, typeDegats: undefined, scaling: undefined, zone: null, effets: { ...bouleDeFeu.effets!, effects: [table] } };
+  const cible = { id: "pj", label: "Ysolde", ac: 15, bonusSauvegarde: () => 2 };
+
+  it("rend ce qu'il a tiré, et lit ses usages : la carte tirée ne revient pas", () => {
+    des = [1];
+    const premier = resoudreSortDePnj({ lanceur: "Le mage", cibles: [cible], incantation: mage, mecanique: cartes, niveauLance: 3, nomVu: null, modIncantation: 3, usages: {} });
+    expect(premier.tirages).toEqual({ "table:Cartes du mage": 0b01 });
+    des = [1];
+    const second = resoudreSortDePnj({ lanceur: "Le mage", cibles: [cible], incantation: mage, mecanique: cartes, niveauLance: 3, nomVu: null, modIncantation: 3, usages: { "spell:fireball": 1, ...premier.tirages } });
+    expect(second.tirages).toEqual({ "table:Cartes du mage": 0b11 });
+  });
+});

@@ -314,7 +314,8 @@ export interface SceneState {
       typeDegats: string | null;
       etat: string | null;
       moitie: boolean;
-      derobade?: { conditions: string[] };
+      /** V4-118 (H1) : `evasion`, les caractéristiques protégées ; absent : la Dextérité. */
+      derobade?: { conditions: string[]; evasion?: string[] };
       /** V4-176 : l'état ratée se secoue par une sauvegarde refaite à la fin de chacun de ses tours (tenu par un effet qui dure). */
       repetee?: true;
       /** V4-184 : l'état tombe à la fin du prochain tour du PNJ ; `immunite` : réussie, elle immunise pour 24 heures. */
@@ -387,6 +388,8 @@ export interface SceneState {
         carac?: "str" | "dex" | "con" | "int" | "wis" | "cha";
         /** Son vrai nom (le voleur l'apprend en le volant), quand `nom` le cache (« un sort »). */
         nomReel?: string;
+        /** V4-195 (Image miroir) : un sort d'attaque qui touche le personnage ; s'il part, ses répliques le jouent alors. */
+        attaqueSurLePj?: true;
       };
     };
   };
@@ -670,7 +673,7 @@ export const zSceneState = z.object({
           typeDegats: z.string().max(40).nullable(),
           etat: z.string().max(40).nullable(),
           moitie: z.boolean(),
-          derobade: z.object({ conditions: z.array(z.string().max(60)).max(30) }).optional(),
+          derobade: z.object({ conditions: z.array(z.string().max(60)).max(30), evasion: z.array(z.enum(["str", "dex", "con", "int", "wis", "cha"])).max(6).optional() }).optional(),
           repetee: z.literal(true).optional(),
           prochainTour: z.literal(true).optional(),
           immunite: z.literal(true).optional(),
@@ -730,6 +733,7 @@ export const zSceneState = z.object({
               niveau: z.number().int().min(0).max(9).optional(),
               carac: z.enum(["str", "dex", "con", "int", "wis", "cha"]).optional(),
               nomReel: z.string().min(1).max(120).optional(),
+              attaqueSurLePj: z.literal(true).optional(),
             })
             .optional(),
         })

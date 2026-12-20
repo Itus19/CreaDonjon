@@ -7,6 +7,7 @@ import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
+import { frappeAvecArmeNaturelle } from "@/src/core/rules/armesNaturelles";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { armeDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
 import { composanteCouteuse } from "@/src/core/rules/composantes";
@@ -14,7 +15,7 @@ import { bonusDeDisciple, interventionPermise, INTERVENTION_DIVINE, INTERVENTION
 import { lumiereDuLanceur } from "@/src/server/services/lumiereDuLanceur";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { TargetRestriction } from "@/src/core/rules/targetRestriction";
-import { bonusDeDechargeDechirante, vigueurFielonne } from "@/src/core/rules/occultiste";
+import { vigueurFielonne } from "@/src/core/rules/occultiste";
 import type { FaitsDuJet } from "@/src/core/rules/situation";
 import { cleChargesObjet, effetsDeLObjet } from "@/src/core/rules/objetEquipable";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
@@ -66,7 +67,9 @@ import { contenanceDesModificateurs, poidsPorteAvecContenants } from "@/src/core
 import { forceDesPorteurs } from "@/src/core/rules/gages";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { mergeRuntimeState, type RuntimeStatePatch } from "@/src/core/rules/runtimeState";
-import { appliquerLEpuisement } from "@/src/core/rules/epuisement";
+import { appliquerLEpuisement, niveauApresReposLong } from "@/src/core/rules/epuisement";
+import type { EchelleDEtat } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { definitionsDEtatsDuRuleset } from "@/src/server/services/definitionsDEtats";
 import { defaultRuntimeState, zRuntimeState, type RuntimeState } from "@/src/core/schemas/runtimeState";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -130,7 +133,7 @@ import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
-import { runEffectList, type SharedDiceInfo } from "@/src/core/rules/effectList";
+import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { setConcentration } from "@/src/server/services/concentration";
 import type { Concentration } from "@/src/core/schemas/runtimeState";
@@ -238,6 +241,8 @@ export interface CharacterActionContext {
   resolveChoicesWith: (choices: CharacterBlockData["choices"]) => Promise<ResolvedChoices>;
   /** V4-167 (ADR 0164) : la forme de bête portée (Forme sauvage), sa fiche et ses actions ; `null` sinon. */
   formeSauvage: FormePortee | null;
+  /** V4-118 (H9) : l'échelle de l'Épuisement de son ruleset, lue quand il est épuisé ; absente : le glossaire 2024. */
+  echelleDEpuisement?: EchelleDEtat;
   /** V4-94 : la clé de règle de son espèce (« gnome »), pour les contagions qui l'épargnent ; absente si l'espèce est libre. */
   speciesKey?: string;
   /** V4-183 : les langues du personnage (clés du SRD : espèce, règle générale, choix), pour l'Influence. */
@@ -474,7 +479,10 @@ export async function resolveCharacterActionContext(
     carriedWeight,
     porteurs
   );
-  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement);
+  // V4-118 (H9) : l'échelle de l'Épuisement vient de sa fiche dans le ruleset (une variante peut la changer) ;
+  // lue seulement quand le personnage est épuisé (définitions gardées 5 minutes en mémoire, `definitionsDEtats.ts`).
+  const echelleDEpuisement = epuisement > 0 ? (await definitionsDEtatsDuRuleset(supabase, rulesetId)).exhaustion?.levels : undefined;
+  const sheet = appliquerLEpuisement(ficheSansEpuisement, epuisement, echelleDEpuisement);
 
   const hitDiceTotals: Record<string, number> = {};
   for (const cl of build.classes) {
@@ -489,6 +497,7 @@ export async function resolveCharacterActionContext(
     entityName: entity.name,
     worldId: entity.world_id,
     campaignId,
+    ...(echelleDEpuisement ? { echelleDEpuisement } : {}),
     characterData,
     characterBlockRow: characterRow,
     inventoryBlockRow: inventoryRow ?? null,
@@ -636,6 +645,9 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
     return arme ? { label: `${arme.label} (${ctx.formeSauvage.name})`, weapon: arme.weapon } : { error: "not_a_weapon" };
   }
   const de = deDArtsMartiaux(ctx);
+  // V4-195 (Modification d'apparence) : une arme naturelle frappe de son dé et de son type, sauf si les Arts martiaux font mieux.
+  const naturelle = ctx.sheet.armeNaturelle;
+  if (id === UNARMED_ACTION_ID && naturelle && (de === null || de < naturelle.faces)) return { label: `Frappe à mains nues (${naturelle.label})`, weapon: frappeAvecArmeNaturelle(naturelle, ctx.sheet.spellcasting?.ability) };
   if (id === UNARMED_ACTION_ID) return { label: "Frappe à mains nues", weapon: de !== null ? frappeDuMoine(de, ctx.sheet.empoweredStrikes === true) : frappeSansArtsMartiaux() };
   // V4-189 : une arme improvisée (« je lui fracasse une chaise »), ou une arme à distance qui frappe au contact.
   if (id === IMPROVISED_ACTION_ID) return { label: "Arme improvisée", weapon: armeImprovisee() };
@@ -661,6 +673,11 @@ export function armeDuPersonnage(ctx: Pick<CharacterActionContext, "inventoryDat
   // V4-195 (Crosse des druides) : un gourdin ou un bâton prend le dé du sort et la caractéristique d'incantation.
   const liee = sousLaCrosse(avecLePacte(weapon, armeDePacteLiee(ctx.activeEffects ?? [], id)), ref!.kind === "rule" ? ref!.key : "", ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability);
   return { label: itemLabel(item, ctx.ruleNameByKey), weapon: de !== null ? sousArtsMartiaux(liee, de) : liee };
+}
+
+/** V4-195 — la frappe à mains nues se joue comme une arme (un dé) : sous Arts martiaux, ou avec une arme naturelle (Modification d'apparence). */
+export function mainsNuesEnArme(ctx: Pick<CharacterActionContext, "inventoryData" | "weaponByKey" | "sheet">): boolean {
+  return deDArtsMartiaux(ctx) !== null || ctx.sheet.armeNaturelle !== undefined;
 }
 
 /** V4-172 — le dé d'Arts martiaux qui vaut maintenant : posé sur la fiche, et seulement des armes de Moine équipées. */
@@ -838,7 +855,8 @@ export interface CastSpellOutcome {
   /** V4-147 : le lanceur se téléporte (Foulée brumeuse) : portée, lieu vu ou décrit, compagnons, nom du sort et du lanceur. */
   teleport?: { range_m: number; to: "seen" | "described"; companions: number; nom: string; lanceur: string };
   /** V4-120 : les effets résolus par l'exécuteur pour les cibles de `jeu` (sauvegardes, dégâts figés, effets qui durent). */
-  jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[] };
+  /** V4-118 (H4) : `reserve`, la réserve de dégâts lancée (total, plafond, parts par défaut), pour la faire répartir à la table. */
+  jeu?: { effects: ResolvedEffect[]; applied: ActiveDurableEffect[]; reserve?: ReserveDeDegats };
   /** V4-171 : lancé par l'Intervention divine (sans emplacement) ; `souhait` : Souhait, au niveau 20. */
   interventionDivine?: { souhait: boolean };
   /** V4-171 : les listes du sort (Incantation puissante améliorée : un sort mineur de clerc). */
@@ -983,7 +1001,8 @@ export async function castSpell(
      * font à leur sauvegarde ; `casterId`, l'identifiant du lanceur dans les effets (`self`) ; `saveDc`, le DD d'une
      * aptitude ou d'un objet qui l'emporte sur celui du personnage. Absent : les dés seuls (la table).
      */
-    jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu) };
+    /** V4-118 (H4) : `repartition`, la consigne de la phrase du solo pour une réserve de dégâts (« tout sur le chef »). */
+    jeu?: { casterId: string; saveDc?: number; cibles: CiblesDuJeu | ((metamagiePayee: readonly MetamagieId[]) => CiblesDuJeu); repartition?: Repartition };
     /** V4-159 : les dés de la formule principale saisis à la table (`rngDeLaTable`) ; le reste se lance au serveur. */
     rngDegats?: Rng;
     /**
@@ -1140,14 +1159,13 @@ export async function castSpell(
         }
         // V3.1-156 (ADR 0074) : l'Affinité élémentaire (`damage.spell.<type>`), un bonus de dégâts de sort, des dés de bonus.
         const damageType = info.damageType ?? transmute ?? summary.damageType;
-        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
+        const extra = rollBonus(ctx.sheet, { roll: "damage", kind: "spell", spellKey: params.spellKey, ...(damageType ? { damageType } : {}), ...(school ? { school } : {}), ...(niveauDuSort === 0 ? { cantrip: true, ...(casting?.success ? { lists: casting.data.classes } : {}) } : {}), ...(params.faits ? { faits: params.faits } : {}) });
         // V4-107 : un dé d'un autre type (la force de la Marque du chasseur) se lance à part.
         const desDuSort = separerDesTypes(extra.dice, damageType);
         desAPart = desDuSort.aPart;
-        // V4-136 : Décharge déchirante (le Charisme aux dégâts du sort mineur désigné) ; Vigueur fiélonne (le dé au maximum).
-        const dechirante = niveauDuSort === 0 ? bonusDeDechargeDechirante(ctx.characterData.choices, params.spellKey, ctx.sheet.abilities.cha.mod) : 0;
+        // V4-136 : Vigueur fiélonne (le dé au maximum). V4-118 (H2) : Décharge déchirante est une donnée (`damage.spell.key.{choice:…}`), dans `extra`.
         const maximum = surcharge !== null || vigueurFielonne(ctx.characterData.choices, params.spellKey, gratuit.gratuit) || soinAuMax;
-        const entreeDegats = { formula: texte, bonus: extra.value + dechirante + disciple, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
+        const entreeDegats = { formula: texte, bonus: extra.value + disciple, bonusDice: desDuSort.avecLeJet, critical: info.critical, refs: { [SPELL_MOD_REF]: spellMod }, ...(maximum ? { maximize: true } : {}) };
         let principal: DamageRollResult;
         // V4-134 (Sort renforcé) : les dés les plus faibles, au plus le modificateur de Charisme, relancés une fois ; le nouveau résultat s'impose.
         if (metamagie?.ids.includes("empowered") && !maximum) {
@@ -1185,11 +1203,12 @@ export async function castSpell(
         rng: serverRng,
         locale: params.locale,
         sharedDice: lancer,
+        ...(params.jeu?.repartition ? { repartition: params.jeu.repartition } : {}),
         // L'attaque de sort est le jet du personnage (`rollSpellAttack`) ; `rollDamage` dit si ses dégâts se lancent.
         ...(estAttaque ? { attackVerdict: { hit: params.rollDamage === false ? null : true, critical: params.critical } } : {}),
       });
       if (!joue.ok) console.error("Sort injouable par l'exécuteur", params.spellKey, joue.reason, joue.detail);
-      else if (params.jeu) jeu = { effects: joue.effects, applied: joue.applied };
+      else if (params.jeu) jeu = { effects: joue.effects, applied: joue.applied, ...(joue.reserve ? { reserve: joue.reserve } : {}) };
       for (const { roll, bonus } of aEnregistrer) {
         await recordRoll(supabase, params.campaignId, {
           expression: roll.expression,
@@ -1377,14 +1396,14 @@ async function lireMetamagie(
 export async function readSpellMechanics(
   supabase: TypedClient,
   params: { rulesetId: string; spellKey: string }
-): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
+): Promise<{ save: { ability: string; effectOnSuccess?: string; advantageIfFighting?: true; successIfFighting?: true } | null; hasFormula: boolean; target: EffectTarget | null; repeatSave: boolean; level?: number; school?: string; push?: SpellSummary["push"]; genre?: SpellSummary["genre"]; healFull?: boolean; lists?: string[]; orders?: SpellSummary["orders"] } | null> {
   // V3.1-199 : la fiche RÉSOLUE (surcharges de la variante comprises) — sinon la version maison
   // d'un sort (Injonction, sa sauvegarde ajoutée par le formulaire) était ignorée.
   const resolved = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.spellKey);
   if (!resolved) return null;
   const summary = spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined);
   return {
-    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}) } : null,
+    save: summary.save ? { ability: summary.save.ability, effectOnSuccess: summary.save.half ? "half" : "none", ...(summary.save.advantageIfFighting ? { advantageIfFighting: true as const } : {}), ...(summary.save.successIfFighting ? { successIfFighting: true as const } : {}) } : null,
     hasFormula: summary.formula !== null,
     // V3.1-110/111 : qui l'effet peut viser (`isValidTarget`) ; V4-55 : le filtre de la charge, et les états qu'elle impose.
     target: summary.filter || summary.conditions.length > 0 ? { ...(summary.filter ?? {}), ...(summary.conditions.length > 0 ? { immune_conditions_block: summary.conditions } : {}) } : null,
@@ -1692,7 +1711,7 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(0, state.exhaustion - 1),
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),

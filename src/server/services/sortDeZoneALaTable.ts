@@ -24,6 +24,7 @@ import type { Locale } from "@/src/i18n/request";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import { lancerUnDeDeBonus } from "@/src/core/dice/roll";
+import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/jetonDeReserve";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -80,7 +81,7 @@ export async function jouerSortDeZoneALaTable(
     peutEcrireLesMonstres?: boolean;
   }
 ): Promise<
-  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[]; /** V4-147 */ annonces: AnnonceDeDeplacement[] }
+  | { ok: true; cast: CastSpellOutcome; faits: string[]; effects: ResolvedEffect[]; demandes: DemandeDeZone[]; /** Les effets qui durent des cibles qui ont raté, à poser après les dégâts. */ tenues: { participantId: string; tenue: TenueDEtat }[]; /** V4-147 */ annonces: AnnonceDeDeplacement[]; /** V4-118 (H4) : la réserve de dégâts à répartir avant « Infliger » ; ses dégâts ne sont pas dans `effects`. */ reserve?: ReserveARepartir }
   | { ok: false; error: Exclude<Awaited<ReturnType<typeof castSpell>>, CastSpellOutcome>["error"]; refus?: MetamagicRefusal["refus"] }
 > {
   const faits: string[] = [];
@@ -125,6 +126,16 @@ export async function jouerSortDeZoneALaTable(
   if ("error" in cast) return { ok: false, error: cast.error, ...("refus" in cast ? { refus: cast.refus } : {}) };
 
   const resolus = cast.jeu?.effects ?? [];
+  // V4-118 (H4, esquisse A) : une réserve de dégâts sur des créatures seulement attend les parts choisies ; avec un PJ
+  // pris dans la zone, sa demande de sauvegarde fige sa part par défaut, et la répartition par défaut s'applique.
+  const reserveLancee = cast.jeu?.reserve;
+  // Avec un PJ pris dans la zone, sa demande de sauvegarde attend aussi « Infliger », qui l'ouvre avec sa part.
+  const combatDuSort = p.cibles[0]?.combat_id ?? null;
+  const retenir =
+    reserveLancee !== undefined &&
+    combatDuSort !== null &&
+    Object.keys(reserveLancee.parts).length >= 2 &&
+    Object.keys(reserveLancee.parts).every((cle) => p.cibles.some((c) => `participant:${c.id}` === cle));
   // V4-115 (F3) : les Résistances légendaires employées ; au nom d'une joueuse, par l'écriture signée du moteur.
   faits.push(
     ...(await decompterResistancesLegendaires(supabase, {
@@ -162,7 +173,7 @@ export async function jouerSortDeZoneALaTable(
       continue;
     }
     if (l.id === intensifiee) faits.push(`Sort intensifié : ${l.label} fait sa sauvegarde avec le désavantage.`);
-    const degats = resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === l.id && e.amount > 0);
+    const degats = resolus.filter((e): e is Extract<ResolvedEffect, { action: "deal_damage" }> => e.action === "deal_damage" && e.who === l.id && e.amount > 0 && !(retenir && e.pool));
     const plein = degats.reduce((n, e) => n + e.amount, 0);
     const appuyee = jet.passed && cast.damage && plein === 0 ? degatsSortMineurAppuye({ actif: p.appuye, niveauDuSort: p.niveauDuSort, degats: cast.damage.total }) : null;
     if (appuyee !== null && appuyee > 0) {
@@ -171,7 +182,7 @@ export async function jouerSortDeZoneALaTable(
     } else effects.push(...degats);
     const total = appuyee ?? plein;
     // ADR 0118 §5 : ni le dé ni le total de la cible au journal des joueurs — l'issue et les dégâts suffisent.
-    faits.push(`${l.label} : sauvegarde ${jet.automatic ? "ratée d'office" : jet.passed ? "réussie" : "ratée"}` + (cast.damage ? (total > 0 ? `, ${total} dégâts.` : ", aucun dégât.") : "."));
+    faits.push(`${l.label} : sauvegarde ${jet.automatic ? "ratée d'office" : jet.passed ? "réussie" : "ratée"}` + (retenir ? ", sa part de la réserve à répartir." : cast.damage ? (total > 0 ? `, ${total} dégâts.` : ", aucun dégât.") : "."));
     // Les états de la branche ratée : posés directement, ou portés par un effet qui dure du sort (posés ici comme à une cible seule).
     const etats = new Set([...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === l.id ? [e.key] : [])), ...poses.filter((a) => a.bearer === l.id).flatMap((a) => a.conditions)]);
     for (const key of etats) effects.push({ action: "apply_condition", who: l.id, key });
@@ -181,22 +192,28 @@ export async function jouerSortDeZoneALaTable(
 
   // Les PJ cochés : la demande de sauvegarde, dégâts figés (ADR 0044) ; leurs états peuvent la faire rater d'office.
   const demandes: DemandeDeZone[] = [];
+  /** V4-118 (H4) : les demandes des PJ qui attendent la réserve répartie. */
+  const enAttente: DemandeDeZone[] = [];
   const lances = cast.damage?.total ?? 0;
+  /** V4-118 (H4) : la part par défaut d'un PJ dans une réserve de dégâts ; sans réserve, les dégâts lancés. */
+  const lancesPour = (c: CombatParticipantRow) => (reserveLancee ? (reserveLancee.parts[`participant:${c.id}`] ?? 0) : lances);
   const libelle = `${p.spellName} · JS ${ABILITY_LABELS[p.ability]} DD ${p.dc}`;
-  const effet = zSaveRequestEffect.parse({
-    on_fail: { damage: lances, conditions: [...p.imposes] },
-    on_success: { damage: damageAfterSave(lances, true, p.effectOnSuccess) || (degatsSortMineurAppuye({ actif: p.appuye, niveauDuSort: p.niveauDuSort, degats: lances }) ?? 0), conditions: [] },
-    source: { spell: true, ...(p.imposes.length > 0 ? { conditions: [...p.imposes] } : {}) },
-    ...(p.recul ? { push: p.recul.push } : {}),
-  });
+  const effetPour = (degats: number) =>
+    zSaveRequestEffect.parse({
+      on_fail: { damage: degats, conditions: [...p.imposes] },
+      on_success: { damage: damageAfterSave(degats, true, p.effectOnSuccess) || (degatsSortMineurAppuye({ actif: p.appuye, niveauDuSort: p.niveauDuSort, degats }) ?? 0), conditions: [] },
+      source: { spell: true, ...(p.imposes.length > 0 ? { conditions: [...p.imposes] } : {}) },
+      ...(p.recul ? { push: p.recul.push } : {}),
+    });
   for (const c of pjs) {
     if (protegees.has(c.id)) continue;
     const parEtats = avecLImposee(sauvegardeSelonEtats(profilDEtats({ conditions: etatsDe(c).map((key) => ({ key, sourceId: null })), definitions: await definitionsDEtatsDeLaCampagne(supabase, p.campaignId) }), p.ability), p.issuesImposees?.get(c.id));
     const intensifie = intensifiee === `participant:${c.id}`;
     const issue = intensifie ? avecDesavantage(parEtats) : parEtats;
+    const sesDegats = lancesPour(c);
     if (issue === "fail") {
-      faits.push(`${c.label} : sauvegarde ratée d'office` + (cast.damage ? `, ${lances} dégâts.` : "."));
-      if (lances > 0) effects.push({ action: "deal_damage", who: `participant:${c.id}`, amount: lances });
+      faits.push(`${c.label} : sauvegarde ratée d'office` + (retenir ? ", sa part de la réserve à répartir." : cast.damage ? `, ${sesDegats} dégâts.` : "."));
+      if (sesDegats > 0 && !retenir) effects.push({ action: "deal_damage", who: `participant:${c.id}`, amount: sesDegats });
       for (const key of p.imposes) effects.push({ action: "apply_condition", who: `participant:${c.id}`, key });
       const tenue = tenueDuPj(c);
       if (tenue) tenues.push({ participantId: c.id, tenue });
@@ -206,10 +223,33 @@ export async function jouerSortDeZoneALaTable(
     if (intensifie) faits.push(`Sort intensifié : ${c.label} fait sa sauvegarde avec le désavantage.`);
     const desavantage = issue === "disadvantage";
     const tenue = tenueDuPj(c);
-    demandes.push({ cible: c, label: desavantage ? `${libelle} · désavantage` : libelle, ability: p.ability, dc: p.dc, effect: { ...effet, ...(desavantage ? { roll_mode: "disadvantage" as const } : {}), ...(tenue ? { hold: tenue } : {}) } });
+    const demande = { cible: c, label: desavantage ? `${libelle} · désavantage` : libelle, ability: p.ability, dc: p.dc, effect: { ...effetPour(sesDegats), ...(desavantage ? { roll_mode: "disadvantage" as const } : {}), ...(tenue ? { hold: tenue } : {}) } };
+    // V4-118 (H4) : une réserve à répartir — la demande part à « Infliger », ses dégâts pris sur la part choisie.
+    if (retenir) enAttente.push(demande);
+    else demandes.push(demande);
   }
   if (demandes.length > 0) faits.push(`Sauvegarde ${p.ability.toUpperCase()} DD ${p.dc} demandée à ${demandes.map((d) => d.cible.label).join(", ")}.`);
-  return { ok: true, cast, faits, effects, demandes, tenues, annonces };
+  if (enAttente.length > 0) faits.push(`Sauvegarde ${p.ability.toUpperCase()} DD ${p.dc} demandée à ${enAttente.map((d) => d.cible.label).join(", ")} une fois la réserve répartie.`);
+  // V4-118 (H4, esquisse A) : la réserve retenue, signée avec l'issue de chaque créature et les demandes des PJ en attente.
+  const enAttenteIds = new Set(enAttente.map((d) => d.cible.id));
+  const retenue = retenir
+    ? retenirLaReserve({
+        reserve: reserveLancee,
+        effects: resolus,
+        solo: false,
+        combatId: combatDuSort,
+        entityId: p.casterEntityId,
+        label: p.spellName,
+        participants: p.cibles,
+        sauvegardes: Object.fromEntries(resolus.flatMap((e) => (e.action === "saving_throw" && e.who.startsWith("participant:") && !enAttenteIds.has(e.who.slice("participant:".length)) ? [[e.who.slice("participant:".length), e.passed]] : []))),
+        ...(p.effectOnSuccess ? { onSuccess: p.effectOnSuccess } : {}),
+        demandes: enAttente.map((d) => ({ participantId: d.cible.id, label: d.label, ability: d.ability, dc: d.dc, effect: d.effect })),
+      })
+    : null;
+  // La retenue n'a pas pu se faire (une cible hors du combat) : les demandes partent comme d'habitude, sur la part par défaut.
+  if (retenir && !retenue?.aRepartir) demandes.push(...enAttente);
+  const aRepartir = retenue?.aRepartir ?? null;
+  return { ok: true, cast, faits, effects, demandes, tenues, annonces, ...(aRepartir ? { reserve: aRepartir } : {}) };
 }
 
 /** Une demande de sauvegarde à ouvrir pour un PJ pris dans la zone (après le journal du jet, qui en est l'origine). */

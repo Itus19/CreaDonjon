@@ -29,3 +29,9 @@ describe("phrasesDEtat", () => {
     }
   });
 });
+
+describe("V4-118 (H9) — l'état à niveaux", () => {
+  it("l'Épuisement dit son malus par niveau, sa mort et son repos", () => {
+    expect(phrasesDEtat(SRD_CONDITION_EFFECTS.exhaustion!)).toEqual(["Par niveau : −2 à chaque test d20, 1,5 m de Vitesse ; 6 niveaux au plus, la mort au 6e.", "Un repos long retire un niveau."]);
+  });
+});

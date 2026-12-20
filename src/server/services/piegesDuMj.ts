@@ -151,7 +151,7 @@ async function declencherSur(
   await revealFacets(supabase, { campaignId: p.campaignId, entityId: p.locationId, facets: [facetteDuPiege(p.instance.id, "declenche")], userId: null });
   await montrerSurLePlan(supabase, p.campaignId, p.instance);
   const faits: string[] = [];
-  for (const victime of p.victimes) faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance: p.instance, piege: p.fiche, victime })));
+  for (const victime of p.victimes) faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance: p.instance, piege: p.fiche, victime, bloc: p.bloc })));
   if (p.fiche.course) faits.push(`${p.fiche.nom} roule ${String(p.fiche.course.metresParTour).replace(".", ",")} m par round jusqu'à un mur : désigne à chaque round les créatures sur son chemin.`);
   return faits;
 }
@@ -312,7 +312,7 @@ async function jouerLeGeste(
       const victimes = await victimesDe(supabase, { campaignId: p.campaignId, worldId: mj.worldId, ids: g.cibles });
       if (victimes.length === 0) return { erreur: "Ni personnage joueur de la campagne, ni créature du combat en cours." };
       const faits: string[] = [];
-      for (const victime of victimes) faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance, piege: fiche, victime })));
+      for (const victime of victimes) faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance, piege: fiche, victime, bloc })));
       return { faits };
     }
     case "arreter":

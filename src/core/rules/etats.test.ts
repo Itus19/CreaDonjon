@@ -34,7 +34,7 @@ const sans = (...keys: string[]) => keys.map((key) => ({ key, sourceId: null }))
 const par = (sourceId: string, ...keys: string[]) => keys.map((key) => ({ key, sourceId }));
 
 describe("les quinze états du SRD en briques", () => {
-  it("chaque état s'écrit comme un effet qui dure, sauf l'Épuisement (forme propre) ; Assourdi pose la capacité de monde `hearing.none` (V4-110)", () => {
+  it("chaque état s'écrit comme un effet qui dure,  l'Épuisement en état à niveaux (V4-118) ; Assourdi pose la capacité de monde `hearing.none` (V4-110)", () => {
     expect(SRD_CONDITION_KEYS).toHaveLength(15);
     for (const key of SRD_CONDITION_KEYS) {
       if (key in ETATS_EN_ATTENTE) {
@@ -46,10 +46,12 @@ describe("les quinze états du SRD en briques", () => {
       expect(zDurableEffect.safeParse(def).success, key).toBe(true);
       expect(def!.id).toBe(key);
       // Un état n'est jamais vide : il pose au moins une brique ou un autre état.
-      const briques = (def!.restrictions?.length ?? 0) + (def!.rolls ? 1 : 0) + (def!.source_link ? 1 : 0) + def!.modifiers.length + def!.conditions.length;
+      const briques = (def!.restrictions?.length ?? 0) + (def!.rolls ? 1 : 0) + (def!.source_link ? 1 : 0) + (def!.levels ? 1 : 0) + def!.modifiers.length + def!.conditions.length;
       expect(briques, key).toBeGreaterThan(0);
     }
-    expect(Object.keys(ETATS_EN_ATTENTE).sort()).toEqual(["exhaustion"]);
+    // V4-118 (H9) : l'Épuisement s'écrit aussi en briques (un état à niveaux).
+    expect(Object.keys(ETATS_EN_ATTENTE)).toEqual([]);
+    expect(SRD_CONDITION_EFFECTS.exhaustion?.levels).toEqual({ max: 6, d20_penalty: 2, speed_ft: 5, fatal: 6, long_rest_loss: 1 });
     expect(SRD_CONDITION_EFFECTS.deafened?.modifiers).toEqual([{ target: "hearing.none", op: "set", value: 1 }]);
   });
 
@@ -381,6 +383,19 @@ describe("V4-192 — jets subis réservés à certains types de créature", () =
 
   it("un assaillant de type inconnu n'est pas gêné", () => {
     expect(contre(null).avantage).toBe("normal");
+  });
+});
+
+describe("V4-195 — Flou : les sens qui ne se fient pas à la vue n'y sont pas gênés", () => {
+  const rien = profilDEtats({ conditions: [] });
+  const floue = profilDEtats({ conditions: [], effets: [{ sourceId: "mage", rolls: { attacks_against: [{ roll: "disadvantage", range: "any", unless_attacker_senses: ["blindsight", "truesight"] }] } }] });
+  const contre = (sensDeLAssaillant?: Record<string, number>) => situationDAttaque({ assaillant: rien, cible: floue, cibleIds: ["cible"], auContact: true, jetsPropres: true, ...(sensDeLAssaillant ? { sensDeLAssaillant } : {}) });
+
+  it("un assaillant ordinaire a le Désavantage ; doté de vision aveugle ou véritable, non", () => {
+    expect(contre().avantage).toBe("disadvantage");
+    expect(contre({ darkvision: 18 }).avantage).toBe("disadvantage");
+    expect(contre({ blindsight: 3 }).avantage).toBe("normal");
+    expect(contre({ truesight: 36 }).avantage).toBe("normal");
   });
 });
 

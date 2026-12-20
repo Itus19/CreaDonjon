@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SKILLS, type Skill } from "./abilities";
 import type { ResolvedEffect } from "./triggers";
-import { estNeutralise } from "./roublard";
+import { caracteristiquesDEsquive, estNeutralise, type Esquive } from "./roublard";
 import { concentrationSaveDc } from "./spellCast";
 
 /**
@@ -136,13 +136,13 @@ export function effectsForSaveOutcome(
   effect: SaveRequestEffect,
   passed: boolean,
   who: string,
-  /** V4-125 : Esquive totale de la cible, la caractéristique demandée et ses états ; absent : rien. */
-  derobade?: { ability: string; evasion: boolean; conditions: readonly string[] },
+  /** V4-125 : Esquive totale de la cible (V4-118 : `true` ou ses caractéristiques), la caractéristique demandée et ses états ; absent : rien. */
+  derobade?: { ability: string; evasion: Esquive; conditions: readonly string[] },
 ): ResolvedEffect[] {
   const outcome = passed ? effect.on_success : effect.on_fail;
   const effects: ResolvedEffect[] = [];
   // V4-125 : Esquive totale joue sur une sauvegarde de Dextérité pour moitié ; sinon le montant figé que la table a vu.
-  const derobe = derobade !== undefined && derobade.evasion && derobade.ability === "dex" && effect.on_success.damage > 0 && !estNeutralise(derobade.conditions);
+  const derobe = derobade !== undefined && caracteristiquesDEsquive(derobade.evasion).includes(derobade.ability) && effect.on_success.damage > 0 && !estNeutralise(derobade.conditions);
   const montant = derobe ? (passed ? 0 : Math.floor(effect.on_fail.damage / 2)) : outcome.damage;
   if (montant > 0) {
     effects.push({ action: "deal_damage", who, amount: montant, ...(outcome.damage_type ? { damage_type: outcome.damage_type } : {}) });

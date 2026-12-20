@@ -48,6 +48,16 @@ export async function listBlocksByTypeForEntities(
   return data as BlockRow[];
 }
 
+/**
+ * V4-118 (H6) : les fiches dont le sac tient cette ligne (un objet fabriqué donné à une autre créature). Une requête,
+ * seulement quand un tel objet tombe en morceaux ; la RLS ne rend que les sacs que l'appelant peut lire.
+ */
+export async function listEntitiesHoldingItem(supabase: TypedClient, itemId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("blocks").select("entity_id").eq("block_type", "inventory").contains("data", { items: [{ id: itemId }] }).limit(5);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => r.entity_id);
+}
+
 /** V3.1-96 : plusieurs types de blocs en UNE requête (la Chronologie du monde lit `timeline` et `character` ensemble). */
 export async function listBlocksByTypesForEntities(
   supabase: TypedClient,

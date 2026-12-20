@@ -196,7 +196,7 @@ export interface BrouillonDuree {
 }
 
 export interface BrouillonFin {
-  /** Un événement de `TRIGGER_EVENTS`, ou `dismissed` (au choix de la source). */
+  /** Un événement de `TRIGGER_EVENTS`, `dismissed` (au choix de la source) ou `shaken` (V4-195 : une action à son contact). */
   event: string;
   subject: "bearer" | "source";
 }
@@ -903,7 +903,7 @@ function dureeVersBrouillon(d: DurableEffectDuration): BrouillonDuree {
 }
 
 function finVersBrouillon(f: DurableEffectEnd): BrouillonFin {
-  return f.event === "dismissed" ? { event: "dismissed", subject: "bearer" } : { event: f.event, subject: f.subject };
+  return f.event === "dismissed" || f.event === "shaken" ? { event: f.event, subject: "bearer" } : { event: f.event, subject: f.subject };
 }
 
 /**
@@ -1356,7 +1356,7 @@ function dureeEcrite(d: BrouillonDuree, contexte: string, ctx: CtxEcriture): Dur
 
 function finEcrite(f: BrouillonFin): DurableEffectEnd {
   // Le cast est borné : `event` vient d'une liste fermée de l'écran, et Zod revalide juste après.
-  return f.event === "dismissed" ? { event: "dismissed" } : ({ event: f.event, subject: f.subject } as DurableEffectEnd);
+  return f.event === "dismissed" ? { event: "dismissed" } : f.event === "shaken" ? { event: "shaken" } : ({ event: f.event, subject: f.subject } as DurableEffectEnd);
 }
 
 /** Un modificateur de l'écran vers le bloc : un nombre reste un nombre, le reste est une formule (dés permis sur une cible de jet seulement). */

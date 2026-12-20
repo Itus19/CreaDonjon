@@ -207,6 +207,7 @@ import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
 import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
 import { perceptionConditions, sensesFromStatBlock } from "@/src/core/rules/perception";
 import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
 import { coupSurLesDoubles, effetADoubles, phraseDesDoubles, voitAuTraversDesDoubles } from "@/src/core/rules/imageMiroir";
 import { bonusDeDiscretion, bonusDePerception, chercherLeCache, DD_SE_CACHER, peutSeCacherEnCombat } from "@/src/core/rules/cache";
 import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from "@/src/server/services/seTenirPretSolo";
@@ -1391,6 +1392,20 @@ async function jouerTourDesPnjSansSelles(
     for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (fini(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
     pjSousConduite = effetsDuPj.some((e) => e.conduct);
   }
+  // V4-195 (Lien de protection) : porteur et source trop loin l'un de l'autre sur le plan (après le pas du personnage) :
+  // l'effet tombe. Sans positions, il tient. Effets déjà lus.
+  const ligneDeLaCle = (cle: string) => lignes.find((l) => `participant:${l.id}` === cle || (l.entity_id !== null && l.entity_id === cle));
+  const separes = effetsRompusParLaDistance([...effetsDuPj, ...effetsDesPnj.map((x) => x.e)], (cle) => {
+    const l = ligneDeLaCle(cle);
+    return l ? (at[l.id] ?? posOf(l)) : null;
+  });
+  if (separes.length > 0) {
+    await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: separes.map((e) => e.instanceId) }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+    for (const e of separes) faits.push(phraseDeLaSeparation(e, ligneDeLaCle(e.bearer)?.label ?? e.label));
+    const parti = (e: ActiveDurableEffect) => separes.some((x) => x.instanceId === e.instanceId);
+    for (let i = effetsDuPj.length - 1; i >= 0; i--) if (parti(effetsDuPj[i]!)) effetsDuPj.splice(i, 1);
+    for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (parti(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
+  }
   const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
   /** V4-184 : qui est Charmé par quel PNJ (« ligne:pnj ») : la proie de Dévorer les souvenirs de l'aboleth. */
   const charmesPar = new Set([
@@ -1399,9 +1414,17 @@ async function jouerTourDesPnjSansSelles(
   ]);
   /** V4-184 : qui dort d'un sommeil qu'une créature à son contact secoue par une action (sa ligne → les effets qui le tiennent). */
   const sommeils = new Map<string, string[]>();
-  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
-  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction).map((e) => e.instanceId);
-  if (sommeilsDuPj.length > 0) sommeils.set(pj.id, sommeilsDuPj);
+  /** V4-195 : les états que ces effets tiennent (Motif hypnotique : Charmé, Neutralisé ; pas d'Inconscient). */
+  const etatsSecoues = new Map<string, string[]>();
+  for (const x of effetsDesPnj.filter((y) => reveilleParUneAction(y.e))) {
+    sommeils.set(x.ligneId, [...(sommeils.get(x.ligneId) ?? []), x.e.instanceId]);
+    etatsSecoues.set(x.ligneId, [...(etatsSecoues.get(x.ligneId) ?? []), ...x.e.conditions]);
+  }
+  const sommeilsDuPj = effetsDuPj.filter(reveilleParUneAction);
+  if (sommeilsDuPj.length > 0) {
+    sommeils.set(pj.id, sommeilsDuPj.map((e) => e.instanceId));
+    etatsSecoues.set(pj.id, sommeilsDuPj.flatMap((e) => e.conditions));
+  }
   /** V4-114 : les ordres d'un seul tour déjà suivis (Injonction), retirés en fin de tour. */
   const conduitesSuivies: string[] = [];
   /** V4-114 : la source d'une conduite imposée (sa ligne), qu'elle soit portée par son entité ou sa ligne. */
@@ -2085,7 +2108,7 @@ async function jouerTourDesPnjSansSelles(
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
       const profilCible = profilDe(cible);
-      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null });
+      const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null, sensDeLAssaillant: sensesFromStatBlock(pnj.entity_id ? statblocks.get(pnj.entity_id)?.senses : undefined).senses });
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
       // V4-106 (E6) : chaque sauvegarde de la touche, contre les états qu'elle évite (Résistance naine contre un venin qui empoisonne).
@@ -2562,6 +2585,13 @@ async function jouerTourDesPnjSansSelles(
         ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
       ];
       if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);
+      // V4-195 (Tempête de neige) : le coup raté rompt aussi sa Concentration, et ce qu'elle tenait.
+      const tenue = pnj.concentration as { label?: unknown } | null;
+      if (issue.rompConcentration && tenue) {
+        await patchCombatParticipant(supabase, { participantId: pnj.id, patch: { concentration: null }, actorUserId: params.callerId, note: `Concentration rompue (${du.zone.label})` });
+        pnj.concentration = null;
+        dits.push(`${pnj.label} perd sa concentration${typeof tenue.label === "string" ? ` sur ${tenue.label}` : ""}.`);
+      }
     }
     return dits;
   };
@@ -2719,7 +2749,7 @@ async function jouerTourDesPnjSansSelles(
         // V4-184 : affaibli par un souffle, le désavantage à ses sauvegardes de Force.
         ...(cap.ability === "str" && affaibliDe(p) ? { desavantage: ["str" as const] } : {}),
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
-        ...(p.id === pj.id && ficheDuPj?.sheet.evasion ? { evasion: true, conditions: etatsActuels(p) } : {}),
+        ...(p.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { evasion: ficheDuPj!.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -2733,7 +2763,7 @@ async function jouerTourDesPnjSansSelles(
       const p = prises.find((x) => x.id === issue.id)!;
       // V4-153 : le personnage rate sa sauvegarde ; une réaction de sa fiche peut la changer (Contre-charme, Indomptable).
       if (p.id === pj.id && !issue.passed && !issue.automatic && (pv.get(pj.id) ?? 0) > 0 && ficheDuPj) {
-        const derobade = ficheDuPj.sheet.evasion ? { conditions: [...etatsActuels(p)] } : undefined;
+        const derobade = (ficheDuPj.sheet.evasionAbilities ?? []).length > 0 ? { conditions: [...etatsActuels(p)], evasion: [...ficheDuPj.sheet.evasionAbilities] } : undefined;
         const fenetre = await fenetreSurSauvegardeDuPj(supabase, {
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -2847,9 +2877,12 @@ async function jouerTourDesPnjSansSelles(
   const reveiller = async (qui: CombatParticipantRow, dormeur: CombatParticipantRow) => {
     const ids = sommeils.get(dormeur.id) ?? [];
     sommeils.delete(dormeur.id);
+    const etatsTenus = [...new Set(etatsSecoues.get(dormeur.id) ?? ["unconscious"])];
+    etatsSecoues.delete(dormeur.id);
     await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
-    retirerMarque(dormeur, "unconscious");
-    faits.push(`${qui.label} secoue ${dormeur.label}, qui se réveille.`);
+    for (const etat of etatsTenus) retirerMarque(dormeur, etat);
+    // V4-195 : un Motif hypnotique n'endort pas : la créature sort de son hébétude.
+    faits.push(etatsTenus.includes("unconscious") ? `${qui.label} secoue ${dormeur.label}, qui se réveille.` : `${qui.label} secoue ${dormeur.label}, qui sort de son hébétude.`);
   };
   /** V4-184 : une réussite contre une capacité qui en immunise (Regard effroyable, Gémissement) : la marque sur sa ligne. */
   const immuniserSiReussie = async (cap: Pick<NpcSaveAction, "name" | "immunite">, ligne: CombatParticipantRow, reussie: boolean, source: CombatParticipantRow) => {
@@ -3939,8 +3972,11 @@ async function jouerTourDesPnjSansSelles(
   if (reactionOubliee && sortOublie) {
     const lanceur = lignes.find((l) => l.id === reactionOubliee.pnjParticipantId);
     faits.push(...sortOublie.faits);
+    // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+    const doublesDuSort = sortOublie.attaqueSurLePj && lanceur ? await doublesDuPj(lanceur) : null;
+    if (doublesDuSort) faits.push(doublesDuSort.phrase);
     for (const [id, montant] of Object.entries(sortOublie.degats)) {
-      if ((pv.get(id) ?? 0) <= 0) continue;
+      if ((pv.get(id) ?? 0) <= 0 || (id === pj.id && doublesDuSort?.detourne)) continue;
       const coup = await coupPorte(id, montant, clesDesTypesDeDegats(reactionOubliee.types));
       effets.push(coup);
       if (id === pj.id && coup.amount > 0) coupsSurPj.push(coup.amount);
@@ -3993,7 +4029,10 @@ async function jouerTourDesPnjSansSelles(
       niveauLance: sort.niveauLance,
       nomVu: connu.has(facetteSortReconnu(sort.key)) ? mecanique.nom : null,
       modIncantation: abilityModifier(statblocks.get(l.entity_id!)!.abilities[incantation.caracteristique]),
+      usages: usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>),
     });
+    // V4-118 (H13) : ses tables sans remise gardent leurs tirages sur sa ligne.
+    if (lance.tirages) usagesApres.set(l.id, { ...(usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>)), ...lance.tirages });
     faits.push(`${l.label} joue une action légendaire : ${nom}.`, ...lance.faits);
     await detournerSurUnDouble(l, mecanique, lance);
     const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
@@ -4288,7 +4327,13 @@ async function jouerTourDesPnjSansSelles(
           // Dissipé : aucun effet, et l'usage n'est pas dépensé (comme l'emplacement d'un sort, règles 2024).
           if (reponse?.annule && !reponse.seulSurSoi) continue;
           // V4-197 (Voleur de sorts) : annulé pour le personnage seul ; le sort part (son usage aussi) pour les autres.
-          const epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          let epargne = reponse?.annule === true && reponse.seulSurSoi === true ? pj.id : null;
+          // V4-195 (Image miroir) : le sort d'attaque qui part touche peut-être une réplique du personnage.
+          if (!epargne && sortEnAttente.attaqueSurLePj) {
+            const doubles = await doublesDuPj(pnj);
+            if (doubles) faits.push(doubles.phrase);
+            if (doubles?.detourne) epargne = pj.id;
+          }
           const autresCibles = Object.keys(sortEnAttente.degats).some((id) => id !== epargne) || (sortEnAttente.etats?.ratees ?? []).some((id) => id !== epargne);
           if (!epargne || autresCibles) faits.push(...sortEnAttente.faits.filter((f) => !epargne || !f.startsWith(`${pj.label} : `)));
           for (const [id, montant] of Object.entries(sortEnAttente.degats)) {
@@ -5498,7 +5543,7 @@ async function jouerTourDesPnjSansSelles(
                 return fichePj ? issueAvecLaFiche(enSituationSave, avantageDeSauvegardeDeLaFiche(fichePj, c, etatsActuels(ligne))) : enSituationSave;
               },
               // V4-125 : Esquive totale du personnage.
-              ...(ligne.id === pj.id && ficheDuPj?.sheet.evasion ? { derobade: { conditions: etatsActuels(ligne) } } : {}),
+              ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
@@ -5516,7 +5561,10 @@ async function jouerTourDesPnjSansSelles(
             modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
             // V4-114 (C18) : l'ordre qu'il donne (Injonction, Suggestion), choisi selon son but de combat.
             variante: mecanique.effets ? (ordreDuPnj(esprit?.but, spellSummary(mecanique.effets).orders)?.variant ?? null) : null,
+            usages: usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>),
           });
+          // V4-118 (H13) : ses tables sans remise gardent leurs tirages sur sa ligne.
+          if (lance.tirages) usagesApres.set(pnj.id, { ...(usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>)), ...lance.tirages });
           // V4-109 (esquisse A) : le personnage peut contrer ce sort ; le sort résolu attend sa réponse, sans rien appliquer.
           // V4-197 : une réaction au sort qui le vise (Voleur de sorts) ne s'offre que s'il est parmi les cibles.
           const contre = (pv.get(pj.id) ?? 0) > 0 ? await reactionOfferteAuPj(pnj, "spell_cast", prises.cibles.includes(pj.id)) : null;
@@ -5557,6 +5605,7 @@ async function jouerTourDesPnjSansSelles(
                   niveau: sort.niveauLance ?? mecanique.niveau,
                   carac: incantation.caracteristique,
                   ...(nomVu !== mecanique.nom ? { nomReel: mecanique.nom } : {}),
+                  ...(mecanique.genre === "attack" && lance.ratees.includes(pj.id) ? { attaqueSurLePj: true as const } : {}),
                 },
               },
             };
@@ -5633,8 +5682,8 @@ async function jouerTourDesPnjSansSelles(
                 conditions: etatsDuSort,
               });
               const degatsSiRate = lance.degats.get(pj.id) ?? 0;
-              const derobe = ficheDuPj.sheet.evasion === true;
-              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", dex: mecanique.sauvegarde!.caracteristique === "dex", evasion: derobe, conditions: etatsActuels(pj) });
+              const derobe = (ficheDuPj.sheet.evasionAbilities ?? []).includes(mecanique.sauvegarde!.caracteristique as Ability);
+              const degatsSiReussi = degatsAvecDerobade({ degats: derobe ? degatsSiRate * 2 : degatsSiRate, reussie: true, moitieSurReussite: mecanique.sauvegarde!.surReussite === "half", ability: mecanique.sauvegarde!.caracteristique, evasion: ficheDuPj.sheet.evasionAbilities ?? [], conditions: etatsActuels(pj) });
               if (fenetre.kind === "window") {
                 lance.degats.delete(pj.id);
                 pause = {

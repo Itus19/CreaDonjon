@@ -38,9 +38,9 @@ export async function reveilSolo(supabase: TypedClient, params: { campaignId: st
     const ids = rows.flatMap((r) => {
       if (r.combat_participant_id !== l.id && (l.entity_id === null || r.entity_id !== l.entity_id)) return [];
       const e = effectFromRow(r, r.combat_participant_id ? `participant:${r.combat_participant_id}` : (r.entity_id ?? ""));
-      return e && reveilleParUneAction(e) ? [e.instanceId] : [];
+      return e && reveilleParUneAction(e) ? [{ id: e.instanceId, dort: e.conditions.includes("unconscious") }] : [];
     });
-    return ids.length > 0 ? [{ ligne: l, ids }] : [];
+    return ids.length > 0 ? [{ ligne: l, ids: ids.map((x) => x.id), dort: ids.some((x) => x.dort) }] : [];
   });
   const reste = normalizeForMatching(tournure.reste);
   const nomme = endormis.filter((x) => reste.includes(normalizeForMatching(x.ligne.label)));
@@ -55,5 +55,6 @@ export async function reveilSolo(supabase: TypedClient, params: { campaignId: st
   if (!geste) return null;
   if (geste.interdit) return { geste, fait: `${lu.ligne.label} ne peut pas secouer ${vise.ligne.label} : ${geste.interdit}.`, aide: null };
   await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: vise.ids }], callerId: params.callerId, callerIsGm: true, combatId: lu.combatId });
-  return { geste, fait: `${lu.ligne.label} secoue ${vise.ligne.label}, qui se réveille (action).`, aide: null };
+  // V4-195 : un Motif hypnotique n'endort pas : on tire la créature de son hébétude.
+  return { geste, fait: vise.dort ? `${lu.ligne.label} secoue ${vise.ligne.label}, qui se réveille (action).` : `${lu.ligne.label} secoue ${vise.ligne.label}, qui sort de son hébétude (action).`, aide: null };
 }

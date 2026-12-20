@@ -33,7 +33,7 @@ function dureeTexte(d: DurableEffect["duration"], t: Traduire): string {
 }
 
 function finTexte(f: DurableEffect["ends_on"][number], t: Traduire): string {
-  return f.event === "dismissed" ? t("evenements.dismissed") : `${t(`evenements.${f.event}`)} (${t(`sujet.${f.subject}`)})`;
+  return f.event === "dismissed" || f.event === "shaken" ? t(`evenements.${f.event}`) : `${t(`evenements.${f.event}`)} (${t(`sujet.${f.subject}`)})`;
 }
 
 /** V4-55 : le DD de sorts se dit en mots, une formule se lit telle quelle. */

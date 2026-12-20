@@ -10,6 +10,17 @@ import type { ActiveDurableEffect } from "./durableEffects";
  */
 export const CLIGNOTE_A_PARTIR_DE = 4;
 
+/**
+ * V4-195 — à la table, la marque de ligne du passé sur le Plan Éthéré, posée à la fin de son tour, levée au début du
+ * suivant : tant qu'elle tient, nulle attaque ni sort ciblé ne l'atteint (la ligne la montre, aucune lecture de plus).
+ */
+export const MARQUE_ETHERE = "ethere";
+
+/** Hors d'atteinte pour `qui` : la cible porte la marque, et ce n'est pas elle qui agit. */
+export function horsDAtteinteEthere(cible: { id: string; conditions: readonly string[] }, qui: string | null): boolean {
+  return cible.id !== qui && cible.conditions.includes(MARQUE_ETHERE);
+}
+
 export interface FinDeTourQuiClignote {
   effet: ActiveDurableEffect;
   de: number;

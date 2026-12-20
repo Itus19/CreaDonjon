@@ -66,7 +66,7 @@ import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import {
   armeDuPersonnage,
-  deDArtsMartiaux,
+  mainsNuesEnArme,
   changeInspiration,
   resolveCharacterActionContext,
   rollWeaponAttack,
@@ -132,6 +132,7 @@ import { avecCoupAuContact, choseVisee, frapperLaChoseVisee, lancerLArmeAuSol } 
 import { assommeDemande, IMPROVISED_ACTION_ID, maitriseDeLArme, TERMES_IMPROVISES_FR } from "@/src/core/rules/armesEtArmures";
 import { ouvrirCombatSolo, retirerCombatNonEngage } from "@/src/server/services/soloCombatOpening";
 import { abriDeLaCible, murQuiArreteLeTirSolo } from "@/src/server/services/scenePlan";
+import { abriApresLesRegles } from "@/src/core/rules/abri";
 import { estUnProjectile } from "@/src/core/rules/zones";
 import { armeMagique } from "@/src/core/rules/sheet";
 import { COVER_LABEL_FR } from "@/src/i18n/fr";
@@ -1490,7 +1491,7 @@ function buildPendingBasis(
   choice: RollChoice
 ): PendingBasis | { error: IntentErrorReason } {
   // V4-172 : un moine sous Arts martiaux frappe à mains nues comme avec une arme (son dé, sa Dextérité) : le chemin des armes.
-  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && deDArtsMartiaux(ctx) === null) {
+  if (choice.kind === "weapon_attack" && choice.actionId === UNARMED_ACTION_ID && !mainsNuesEnArme(ctx)) {
     const frappe = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus });
     const what = "Attaque — Frappe à mains nues";
     return {
@@ -1793,6 +1794,12 @@ export async function proposeIntentRequest(
     if (tenue && !("error" in tenue) && tenue.weapon.isRanged) {
       const tir = { projectile: estUnProjectile({ proprietes: tenue.weapon.properties }), magique: armeMagique(ctx.sheet, choice.actionId) };
       if (await murQuiArreteLeTirSolo(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, targetId: target.id, tir })) return { error: "total_cover" };
+    }
+    // V4-118 (H10) : une règle fait ignorer l'abri partiel ou important (une attaque d'arme à distance, ou toute attaque).
+    const genre = tenue && !("error" in tenue) && tenue.weapon.isRanged ? "ranged_weapon" : "melee_weapon";
+    if (abri && abri.bonus && abriApresLesRegles(abri.bonus, ctx.sheet.ignoredCover, genre) === 0) {
+      basis.what = `${basis.what}, l'abri de ${target.label} ne compte pas (${COVER_LABEL_FR[abri.level]})`;
+      abri = { ...abri, bonus: 0 };
     }
     if (abri && abri.bonus) basis.what = `${basis.what}, ${target.label} à l'abri (${COVER_LABEL_FR[abri.level]}${abri.source ? `, ${abri.source}` : ""}, +${abri.bonus} à la CA)`;
   }
@@ -2283,7 +2290,7 @@ async function finishResolution(
     ];
     // V3.2-70 : la frappe à mains nues a des dégâts fixes (1 + Force) : aucun dé à demander, ils s'écrivent avec l'attaque.
     let damage: { expression: string; total: number; trace: TraceStep[] } | null = null;
-    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || deDArtsMartiaux(ctx) === null);
+    const mainsNuesSansDe = pending.action_id === UNARMED_ACTION_ID && (!ctx || !mainsNuesEnArme(ctx));
     if (hit === true && mainsNuesSansDe && ctx) {
       const degats = unarmedStrike({ strMod: ctx.sheet.abilities.str.mod, proficiencyBonus: ctx.sheet.proficiencyBonus }).damage;
       facts.push(`Dégâts sur ${pending.target_label ?? "la cible"} : ${degats} (contondants).`);

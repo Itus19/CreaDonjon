@@ -50,16 +50,29 @@ function moitie(amount: FormulaNode): FormulaNode {
  * branche reste) ; ratée : la moitié des dégâts. Neutralisé, la règle ne joue pas.
  * Rend la branche à enchaîner.
  */
-export function brancheAvecDerobade(effect: SauvegardeNode, passed: boolean, porteur: { evasion?: boolean; conditions: readonly string[] }): EffectNode[] {
+export function brancheAvecDerobade(effect: SauvegardeNode, passed: boolean, porteur: { evasion?: Esquive; conditions: readonly string[] }): EffectNode[] {
   const branche = (passed ? effect.on_pass : effect.on_fail) ?? [];
-  if (!porteur.evasion || !derobadeSApplique(effect) || estNeutralise(porteur.conditions)) return branche;
+  if (!derobadeSApplique(effect, caracteristiquesDEsquive(porteur.evasion)) || estNeutralise(porteur.conditions)) return branche;
   if (passed) return branche.filter((e) => e.action !== "deal_damage");
   return branche.map((e) => (e.action === "deal_damage" ? { ...e, amount: moitie(e.amount) } : e));
 }
 
-/** Une sauvegarde de Dextérité « pour moitié » : sa réussite inflige encore des dégâts. */
-export function derobadeSApplique(effect: SauvegardeNode): boolean {
-  return effect.ability === "dex" && (effect.on_pass ?? []).some((e) => e.action === "deal_damage");
+/**
+ * V4-118 (brique étroite H1) — l'Esquive totale d'une créature, en données :
+ * `true` (l'ancienne forme, et la cible de modificateur `evasion`) vaut la
+ * Dextérité seule ; une liste vient des cibles `evasion.<car>` (une règle
+ * maison qui protège d'un cri par la Sagesse). Absent ou `false` : aucune.
+ */
+export type Esquive = boolean | readonly string[];
+
+export function caracteristiquesDEsquive(e: Esquive | undefined): readonly string[] {
+  if (e === true) return ["dex"];
+  return Array.isArray(e) ? e : [];
+}
+
+/** Une sauvegarde « pour moitié » d'une caractéristique d'Esquive (la Dextérité par défaut) : sa réussite inflige encore des dégâts. */
+export function derobadeSApplique(effect: SauvegardeNode, caracs: readonly string[] = ["dex"]): boolean {
+  return caracs.includes(effect.ability) && (effect.on_pass ?? []).some((e) => e.action === "deal_damage");
 }
 
 /**
@@ -67,8 +80,20 @@ export function derobadeSApplique(effect: SauvegardeNode): boolean {
  * les dégâts sont tirés une fois pour toutes les cibles) : réussite → 0 ;
  * échec → la moitié. `moitieSurReussite` : l'action inflige la moitié sur une réussite.
  */
-export function degatsAvecDerobade(p: { degats: number; reussie: boolean; moitieSurReussite: boolean; dex: boolean; evasion: boolean; conditions: readonly string[] }): number {
-  if (!p.evasion || !p.dex || !p.moitieSurReussite || estNeutralise(p.conditions)) return p.reussie ? (p.moitieSurReussite ? Math.floor(p.degats / 2) : 0) : p.degats;
+export function degatsAvecDerobade(p: {
+  degats: number;
+  reussie: boolean;
+  moitieSurReussite: boolean;
+  /** L'ancienne forme : la sauvegarde est-elle de Dextérité. */
+  dex?: boolean;
+  /** V4-118 (H1) : la caractéristique de la sauvegarde ; l'emporte sur `dex`. */
+  ability?: string;
+  evasion: Esquive;
+  conditions: readonly string[];
+}): number {
+  const caracs = caracteristiquesDEsquive(p.evasion);
+  const sApplique = p.ability !== undefined ? caracs.includes(p.ability) : p.dex === true && caracs.includes("dex");
+  if (!sApplique || !p.moitieSurReussite || estNeutralise(p.conditions)) return p.reussie ? (p.moitieSurReussite ? Math.floor(p.degats / 2) : 0) : p.degats;
   return p.reussie ? 0 : Math.floor(p.degats / 2);
 }
 

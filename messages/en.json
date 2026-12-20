@@ -643,7 +643,8 @@
         "long_rest": "Long rest",
         "enters_area": "Enters an area",
         "dies": "Dies",
-        "dismissed": "At the source's choice"
+        "dismissed": "At the source's choice",
+        "shaken": "An action by a creature next to it"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",
@@ -3185,6 +3186,8 @@
     "seLiberer": "Break free of {zone} (DC {dd})",
     "libererAllie": "Free {allie} from {zone} (DC {dd})",
     "erreurSeLiberer": "The attempt could not be played.",
+    "secouer": "Shake {allie}",
+    "erreurSecouer": "The gesture could not be played.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",
@@ -3486,6 +3489,7 @@
     },
     "activation": {
       "partageTotal": "Rolled total: {total} · left to share: {reste}", "partageMoins": "One less for {nom}", "partagePlus": "One more for {nom}", "partageRepartir": "Share the {total}",
+      "reserve": {"titre": "{nom} · pool {total}", "titrePlafond": "{nom} · pool {total}, at most {plafond} per target", "retirer": "Remove a point from {cible}", "ajouter": "Add a point to {cible}", "reste": "{n} left", "partsEgales": "Equal shares", "infliger": "Deal {n}", "erreur": "The pool could not be dealt."},
       "pacte": {"titre": "Pact weapon", "action": "Bonus Action", "invoquer": "Conjure", "lier": "Bond a weapon from the pack", "choisirArme": "Choose a weapon", "choisirArmeSac": "Choose a weapon from the pack", "aucuneArme": "No melee weapon in hand.", "typeDegats": "Damage type", "typeArme": "Weapon's type", "necrotic": "Necrotic", "psychic": "Psychic", "radiant": "Radiant", "liee": "Bonded: {arme}", "rompre": "Break", "note": "The bond breaks by itself: another pact weapon, the weapon leaves your hand, or Break.", "etiquette": "Pact", "mode": "How to take the weapon", "armeLiee": "a weapon", "armes": {"battleaxe": "Battleaxe", "club": "Club", "dagger": "Dagger", "flail": "Flail", "glaive": "Glaive", "greataxe": "Greataxe", "greatclub": "Greatclub", "greatsword": "Greatsword", "halberd": "Halberd", "handaxe": "Handaxe", "javelin": "Javelin", "lance": "Lance", "light-hammer": "Light Hammer", "longsword": "Longsword", "mace": "Mace", "maul": "Maul", "morningstar": "Morningstar", "pike": "Pike", "quarterstaff": "Quarterstaff", "rapier": "Rapier", "scimitar": "Scimitar", "shortsword": "Shortsword", "sickle": "Sickle", "spear": "Spear", "trident": "Trident", "war-pick": "War Pick", "warhammer": "War Hammer", "whip": "Whip"}},
       "pageDesNoms": {"titre": "Page of names · {n} of {places}", "titreSimple": "Page of names", "lecture": "Reading the page…", "vide": "No name written.", "effacer": "Erase", "choisir": "Choose a name to write", "inscrire": "Write", "disponible": "Available · once per long rest", "utilise": "Used until the next long rest", "erreur": "The page of names could not be read or changed."},
       "quantite": "Amount",

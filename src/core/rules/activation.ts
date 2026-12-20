@@ -6,8 +6,8 @@ import type { Activation, ActivationBlockData } from "../schemas/rule-blocks/pla
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "./actionBudget";
 import type { ActiveDurableEffect } from "./durableEffects";
 import { filtreDeCible, type TargetProfile } from "./targetRestriction";
-import { runEffectList } from "./effectList";
-import { portEffet, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
+import { runEffectList, type Repartition, type ReserveDeDegats } from "./effectList";
+import { portEffet, tiragesDesTables, type ConditionNode, type EffectNode, type ResolvedEffect, type TriggerContext } from "./triggers";
 
 /**
  * V3.1-129 (ADR 0060 §2 et §5) — jouer une règle, en fonction PURE.
@@ -58,6 +58,13 @@ export interface ActivationPlan {
   applied: ActiveDurableEffect[];
   /** V3.1-182 : l'objet de l'inventaire consommé (une fiole, une munition) ; le service le retire. */
   consume?: { key: string; count: number };
+  /** V4-118 (H4) : la réserve de dégâts lancée (total, plafond, parts par défaut), pour la faire répartir à la table. */
+  reserve?: ReserveDeDegats;
+}
+
+/** V4-118 (H13) : les tirages des tables sans remise, lus dans les usages (`table:<nom>` → un bit par entrée tirée). */
+export function tablesDesUsages(used: Readonly<Record<string, number>>): Record<string, number> {
+  return Object.fromEntries(Object.entries(used).filter(([k]) => k.startsWith("table:")));
 }
 
 export type ActivationResult = { ok: true; plan: ActivationPlan } | { ok: false; reason: ActivationRefusal; detail?: string };
@@ -179,6 +186,8 @@ export function planActivation(p: {
   maxHealDice?: boolean;
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
   resoudreCible?: (target: string) => string | null;
+  /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo). */
+  repartition?: Repartition;
 }): ActivationResult {
   try {
     const activation = p.block.activations.find((a) => a.id === p.activationId);
@@ -289,7 +298,8 @@ export function planActivation(p: {
       durableEffects: p.block.durable_effects,
       actorId: p.actorId,
       targetIds: cibles,
-      ctx: ctxEffets,
+      // V4-118 (H13) : les tables sans remise lisent ce qui en est déjà tiré, gardé dans les usages (`table:<nom>`).
+      ctx: { ...ctxEffets, tablesDrawn: tablesDesUsages(p.used) },
       originId: activation.id,
       currentTurn: p.currentTurn,
       round: p.round,
@@ -299,16 +309,19 @@ export function planActivation(p: {
       ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
       ...(p.profiles ? { profiles: p.profiles } : {}),
       ...(p.partage ? { partage: p.partage } : {}),
+      ...(p.repartition ? { repartition: p.repartition } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
     const resolved = run.effects;
     const applied = run.applied;
+    Object.assign(used, tiragesDesTables(resolved));
 
     return {
       ok: true,
       plan: {
         activationId: activation.id, variantId: variant?.id ?? null, spend, used, budget, overBudget, effects: resolved, applied,
         ...(cost.consume_item ? { consume: { key: cost.consume_item.key, count: cost.consume_item.count } } : {}),
+        ...(run.reserve ? { reserve: run.reserve } : {}),
       },
     };
   } catch (err) {
