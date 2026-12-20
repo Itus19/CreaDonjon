@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { abriParLesObstacles, auDessusDuVide, caseDe, metresSurLesCases, obstaclesSousLeSaut, traceDElan, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
+import { abriParLesObstacles, auDessusDuVide, caseDe, surDeLEau, metresSurLesCases, obstaclesSousLeSaut, traceDElan, surTerrainDifficile, traverseLeVide, zObstacles, type Obstacle } from "./obstaclesDuCombat";
 import { coutDuPas } from "./zones";
 
 /**
@@ -117,5 +117,14 @@ describe("V4-182 (esquisse A) — l'élan à la table : 3 m libres derrière le 
     expect(traceDElan({ obstacles: [{ c: 2, r: 0, k: "wall" }], autres: [], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(false);
     expect(traceDElan({ obstacles: [{ c: 2, r: 0, k: "difficult" }], autres: [], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(true);
     expect(traceDElan({ obstacles: [], autres: [{ x: 4.5, y: 0.75 }], depart: { x: 6, y: 0.75 }, vers: { x: 9, y: 0.75 } }).libre).toBe(false);
+  });
+});
+
+describe("V4-224 — sur une case d'eau peinte", () => {
+  it("la case qui porte le point", () => {
+    const eau: Obstacle[] = [{ c: 2, r: 1, k: "water" }];
+    expect(surDeLEau(eau, { x: 3.2, y: 2 })).toBe(true);
+    expect(surDeLEau(eau, { x: 1, y: 2 })).toBe(false);
+    expect(surDeLEau([{ c: 2, r: 1, k: "difficult" }], { x: 3.2, y: 2 })).toBe(false);
   });
 });

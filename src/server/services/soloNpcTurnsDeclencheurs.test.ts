@@ -499,6 +499,7 @@ vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: 
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "e1" }), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
   listFeatureEffectsForBearers: async () => effetsEnBase,
+  listItemCurseEffectsForEntity: async () => [],
   insertFeatureEffect: async (_s: unknown, p: { bearer: unknown; payload: unknown; duration?: unknown }) => {
     effetsPoses.push(p);
   },
@@ -528,6 +529,9 @@ vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveri
 vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => "not_found" }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async () => undefined }));
 vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => ({ ...(await importOriginal<typeof import("./npcSpellCasting")>()), chargerSortsDesPnj: async () => new Map() }));
+/** V4-224 : la scène en plein soleil, quand un test le fixe. */
+let soleil = false;
+vi.mock("@/src/server/services/pleinSoleil", async (orig) => ({ ...(await orig<object>()), sceneEnPleinSoleil: async () => soleil }));
 /** Un dé qui fait toujours 10. */
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
 
@@ -708,6 +712,15 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     expect(faits).toContain("le prêtre lance Dissipation de la magie (action bonus) sur le gnoll : Immobilisation de personne prend fin.");
     expect(expirations.flat()).toContainEqual({ kind: "ended", effectInstanceIds: [expect.any(String)] });
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
+  });
+
+  it("V4-224 : un sort de niveau 5 : le test de Sagesse du prêtre contre DD 15 ; raté, le sort tient", async () => {
+    const tenu = { ...effetDEtatsDuSort({ sortKey: "hold-person", nom: "Immobilisation de personne", etats: ["paralyzed"], concentration: true, repete: null, lanceurId: "x", porteur: "participant:p-gnoll", round: 1 }), spellLevel: 5 };
+    effetsEnBase = [{ ...effectToRow({ ...tenu, source: "pj" }, "hold-person"), id: "e-immo", entity_id: null, combat_participant_id: "p-gnoll" } as never];
+    lignes = [pj(), { ...pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), entity_id: "pretreDissipe" }, gnoll({ initiative: 5, conditions: ["paralyzed"], pos_x: null })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Dissipation de la magie (action bonus) sur le gnoll : Immobilisation de personne (test : 13 (dé : 10) contre DD 15) tient.");
+    expect(effetsAppliques).not.toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
   });
 
   it("V4-184 : posé au round 1, le Sanctuaire tombe au round 11 (une minute)", async () => {
@@ -1437,6 +1450,25 @@ describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampi
     lignes = [pj(), { ...vamp, conditions: ["forme:mist", "taille:medium"] }];
     expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("brume");
   });
+
+  it("V4-224 : en plein soleil, pas de Métamorphose : la Fuite brumeuse le laisse détruit", async () => {
+    soleil = true;
+    const vamp: Ligne = { id: "p-vamp", entity_id: "vampireBrume", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 0, hp_max: 195, ac: 16, conditions: [], pos_x: null, pos_y: null };
+    lignes = [pj(), vamp];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    soleil = false;
+    expect(faits).toContain("le vampire tombe à 0 point de vie en plein soleil : il ne peut pas se dissoudre en brume (Misty Escape), et il est détruit.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "dead" });
+    expect(effetsAppliques).not.toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "forme:mist" });
+  });
+
+  it("V4-224 : dans l'eau (sa marque), pas de Métamorphose non plus : détruit", async () => {
+    const { MARQUE_SOUS_L_EAU } = await import("@/src/core/rules/combatsParticuliers");
+    const vamp: Ligne = { id: "p-vamp", entity_id: "vampireBrume", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 0, hp_max: 195, ac: 16, conditions: [MARQUE_SOUS_L_EAU], pos_x: null, pos_y: null };
+    lignes = [pj(), vamp];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le vampire tombe à 0 point de vie dans l'eau : il ne peut pas se dissoudre en brume (Misty Escape), et il est détruit.");
+  });
 });
 
 vi.mock("@/src/server/repos/campaigns", async (orig) => ({ ...(await orig<object>()), getCampaignById: async () => ({ id: "camp", ruleset_id: "rs" }) }));
@@ -1451,7 +1483,15 @@ vi.mock("@/src/server/services/rules", async (orig) => ({
             ["actions", { actions: [{ name: "Life Drain", description: "Melee Attack Roll: +4, reach 5 ft. Hit: 7 (2d6) Necrotic damage. If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken." }] }],
           ]),
         }
-      : null,
+      : cle === "werebear"
+        ? {
+            name: "Werebear",
+            blocksByType: new Map<string, unknown>([
+              ["stat_block", { size: "Medium", creature_type: "Monstrosity", armor_class: 15, hit_points: 135, hit_dice: "18d8", speed: { walk: { value: 9, unit: "m" } }, abilities: { str: 19, dex: 10, con: 17, int: 11, wis: 12, cha: 12 }, challenge_rating: 5, proficiency_bonus: 3 }],
+              ["actions", { actions: [{ name: "Handaxe", description: "Melee Attack Roll: +7, reach 5 ft. Hit: 10 (1d6 + 4) Slashing damage." }] }],
+            ]),
+          }
+        : null,
 }));
 FICHES.ameSpectre = {
   ...(FICHES.ame as Record<string, unknown>),
@@ -1536,5 +1576,97 @@ describe("V4-184 — la malédiction du lycanthrope sur le personnage", () => {
     expect(faits).toContain("Ysolde ne tombe pas : la malédiction de l'ours-garou l'emporte");
     expect(changementsDuPj).toContainEqual({ death_saves: { success: 0, fail: 3 } });
     expect(effetsPoses).toHaveLength(0);
+  });
+});
+
+describe("V4-224 — les réactions d'un PNJ contre l'attaque d'un autre PNJ", () => {
+  const PARADE = "Trigger: The knight is hit by a melee attack roll while holding a weapon. Response: The knight adds 2 to its AC against that attack, possibly causing it to miss.";
+  const DETOUR = "Trigger: A creature the goblin can see makes an attack roll against it. Response: The goblin chooses a Small or Medium ally within 5 feet of itself. The goblin and that ally swap places, and the ally becomes the target of the attack instead.";
+  const DEVIER = "Trigger: The giant is hit by a ranged attack roll and takes Bludgeoning, Piercing, or Slashing damage from it. Response: The giant reduces the damage it takes from the attack by 11 (1d10 + 6). If that damage is reduced to 0, the giant can redirect some of the attack's force. Dexterity Saving Throw: DC 17, one creature the giant can see within 60 feet. Failure: 11 (1d10 + 6) Force damage.";
+  const ennemi = (id: string, label: string, ac: number, reactions: { name: string; text: string }[], p: Partial<Ligne> = {}): Ligne => {
+    FICHES[id] = {
+      __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: ac }, hp: { value: 40 }, speed: "9 m",
+      abilities: { str: 14, dex: 10, con: 12, int: 10, wis: 10, cha: 10 }, traits: [],
+      actions: [{ name: "Scimitar", text: "Melee Attack Roll: +4, reach 5 ft. Hit: 5 (1d6 + 2) Slashing damage." }],
+      reactions, legendary_actions: [],
+    };
+    return { id: `p-${id}`, entity_id: id, label, is_ally: false, initiative: 5, display_order: 2, hp_current: 40, hp_max: 40, ac, conditions: [], pos_x: null, pos_y: null, ...p };
+  };
+  const allie = (actions: { name: string; text: string }[]): Ligne => {
+    FICHES.ecuyer = {
+      __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 14 }, hp: { value: 30 }, speed: "9 m",
+      abilities: { str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions, reactions: [], legendary_actions: [],
+    };
+    return { id: "p-ecuyer", entity_id: "ecuyer", label: "l'écuyer", is_ally: true, initiative: 15, display_order: 1, hp_current: 30, hp_max: 30, ac: 14, conditions: [], pos_x: null, pos_y: null };
+  };
+  const epee = [{ name: "Longsword", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 7 (1d8 + 3) Slashing damage." }];
+
+  it("la Parade du chevalier fait rater le coup de l'écuyer (16 contre CA 15 + 2)", async () => {
+    lignes = [pj(), allie(epee), ennemi("chevalier", "le chevalier", 15, [{ name: "Parry", text: PARADE }])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("l'écuyer attaque le chevalier avec Longsword : 16 (dé : 10) contre CA 15 — paré : le chevalier réagit (Parry : CA 17).");
+    expect(effetsAppliques.some((e) => e.action === "deal_damage" && e.who === "participant:p-chevalier")).toBe(false);
+  });
+
+  it("le chef gobelin détourne l'attaque de l'écuyer sur un allié, le même jet relu contre lui", async () => {
+    lignes = [pj(), allie(epee), ennemi("chef", "le chef gobelin", 15, [{ name: "Redirect Attack", text: DETOUR }]), ennemi("sbire", "le sbire", 12, [], { hp_current: 30, display_order: 3 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le chef gobelin réagit (Redirect Attack) : le sbire prend sa place et devient la cible.");
+    expect(faits).toContain("l'écuyer attaque le sbire avec Longsword : 16 (dé : 10) contre CA 12 — touché");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "participant:p-sbire" }));
+  });
+
+  it("le géant de pierre dévie la flèche de l'écuyer et renvoie la force du coup", async () => {
+    lignes = [pj(), allie([{ name: "Longbow", text: "Ranged Attack Roll: +6, range 150/600 ft. Hit: 7 (1d8 + 3) Piercing damage." }]), ennemi("geant", "le géant", 12, [{ name: "Deflect Missile (Recharge 5-6)", text: DEVIER }])];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le géant réagit (Deflect Missile) : il dévie le projectile, les dégâts baissent de 16 (13 → 0).");
+    expect(faits).toContain("Il renvoie la force du coup sur l'écuyer (sauvegarde de Dextérité : 12 (dé : 10) contre DD 17) : ratée, 16 dégâts de force.");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "participant:p-ecuyer", amount: 16 }));
+  });
+});
+
+describe("V4-224 — un compagnon maudit par un lycanthrope", () => {
+  const morsure = (dd: number) =>
+    `Melee Attack Roll: +7, reach 5 ft. Hit: 17 (2d12 + 4) Piercing damage. If the target is a Humanoid, it is subjected to the following effect. Constitution Saving Throw: DC ${dd}. Failure: The target is cursed. If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM's control and has 10 Hit Points. Success: The target is immune to this werebear's curse for 24 hours.`;
+  const ours = (dd: number): Ligne => {
+    FICHES.oursGarou = {
+      __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 135 }, speed: "30 ft.",
+      abilities: { str: 19, dex: 10, con: 17, int: 11, wis: 12, cha: 12 }, traits: [],
+      actions: [{ name: "Bite", text: morsure(dd) }],
+      reactions: [], legendary_actions: [],
+    };
+    return { id: "p-ours", entity_id: "oursGarou", label: "l'ours-garou", is_ally: false, initiative: 10, display_order: 2, hp_current: 135, hp_max: 135, ac: 15, conditions: [], pos_x: null, pos_y: null };
+  };
+  const ecuyer = (pv: number): Ligne => {
+    FICHES.ecuyer = {
+      __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 14 }, hp: { value: 30 }, speed: "9 m",
+      abilities: { str: 14, dex: 14, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: [{ name: "Longsword", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 7 (1d8 + 3) Slashing damage." }], reactions: [], legendary_actions: [],
+    };
+    return { id: "p-ecuyer", entity_id: "ecuyer", label: "l'écuyer", is_ally: true, initiative: 5, display_order: 1, hp_current: pv, hp_max: 30, ac: 14, conditions: [], pos_x: null, pos_y: null };
+  };
+
+  it("la Morsure maudit l'écuyer : l'effet sur son entité", async () => {
+    modDeMoral = 20;
+    etatDuPj = { concentration: null, hp: { current: 0, max: 60, temp: 0 }, death_saves: { success: 3, fail: 0 } };
+    lignes = [{ ...pj(["unconscious"]), hp_current: 0 }, ecuyer(30), ours(30)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("La malédiction de l'ours-garou gagne l'écuyer");
+    expect(effetsPoses).toContainEqual(expect.objectContaining({ bearer: { entityId: "ecuyer" }, payload: expect.objectContaining({ tags: ["curse"] }) }));
+  });
+
+  it("déjà maudit, il tombe à 0 PV : une ligne du lycanthrope du ruleset prend sa place, à 10 PV, dans l'autre camp", async () => {
+    const { effetDeMalediction } = await import("@/src/core/rules/maledictionDuLycanthrope");
+    const maudit = effetDeMalediction({ devient: "Werebear", nom: "Malédiction du lycanthrope (l'ours-garou)", porteur: "ecuyer", source: "participant:p-autre", round: 1 });
+    effetsEnBase = [{ ...effectToRow(maudit, maudit.effectId), id: "e-maudit", entity_id: "ecuyer", combat_participant_id: null } as never];
+    modDeMoral = 20;
+    etatDuPj = { concentration: null, hp: { current: 0, max: 60, temp: 0 }, death_saves: { success: 3, fail: 0 } };
+    lignes = [{ ...pj(["unconscious"]), hp_current: 0 }, ecuyer(5), ours(30)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("gagne l'écuyer");
+    expect(faits).toContain("l'écuyer ne tombe pas");
+    expect(faits).toContain("sa ligne « l'écuyer (lycanthrope) »");
+    expect(inseres).toContainEqual(expect.objectContaining({ label: "l'écuyer (lycanthrope)", hp_current: 10, hp_max: 135, ac: 15, is_ally: false }));
+    expect(ecrits).toContainEqual({ id: "p-ecuyer", patch: { position: null } });
+    expect(ecrits).not.toContainEqual({ id: "p-ecuyer", patch: expect.objectContaining({ hpCurrent: 10 }) });
   });
 });

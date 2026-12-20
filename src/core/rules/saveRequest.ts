@@ -101,6 +101,12 @@ export const zSaveRequestEffect = z.object({
    * Ratée, la concentration tombe par le point unique (`breakConcentration`) ; réussie, elle tient.
    */
   concentration: z.object({ label: z.string().min(1).max(200) }).strict().optional(),
+  /**
+   * V4-224 : la malédiction du lycanthrope (sa Morsure sur un Humanoïde). Ratée, l'effet qui dure se pose sur la
+   * cible à la réponse (son entité, sinon sa ligne) : sans fin, étiqueté `curse` ; `devient` : la clé de la fiche du
+   * lycanthrope (« Werebear »), `source` : la ligne qui a mordu. Réussie, l'immunité vient de `on_success.conditions`.
+   */
+  malediction: z.object({ devient: z.string().min(1).max(60), nom: z.string().min(1).max(200), source: z.string().min(1).max(200) }).strict().optional(),
 });
 export type SaveRequestEffect = z.infer<typeof zSaveRequestEffect>;
 /** V4-144 : l'effet qui dure d'une demande, tel que la base l'accepte. */

@@ -71,7 +71,7 @@ describe("Restauration partielle et Dissipation de la magie (V4-184)", () => {
   });
   it("l'allié que des sorts adverses gênent le plus, à 36 m", () => {
     const e = (instanceId: string, conditions: string[]) => ({ instanceId, label: instanceId, conditions });
-    expect(cibleDeDissipation([{ id: "a", distance: 10, effets: [e("lent", ["slowed"])] }, { id: "b", distance: 20, effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] }])).toEqual({ id: "b", effets: [{ instanceId: "immo", label: "immo" }, { instanceId: "peur", label: "peur" }] });
+    expect(cibleDeDissipation([{ id: "a", distance: 10, effets: [e("lent", ["slowed"])] }, { id: "b", distance: 20, effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] }])).toEqual({ id: "b", effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] });
     expect(cibleDeDissipation([{ id: "a", distance: 40, effets: [e("immo", ["paralyzed"])] }])).toBeNull();
     expect(cibleDeDissipation([{ id: "a", distance: 5, effets: [e("bonus", [])] }])).toBeNull();
   });
