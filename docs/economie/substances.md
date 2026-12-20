@@ -1,6 +1,6 @@
 # Les substances : drogues, excitants et breuvages qui changent l'esprit
 
-**Statut :** liste proposée le 20 décembre 2026 (fil « Simuler les flux, la contrebande et les drogues »), à relire par l'auteur. Elle sert V4-217 (les drogues et leur commerce) et V4-218 (la dépendance). Format proche de `docs/nature/flore.md`.
+**Statut :** liste proposée et validée par l'auteur le 20 décembre 2026 (fil « Simuler les flux, la contrebande et les drogues »). Elle sert V4-217 (les drogues et leur commerce) et V4-218 (la dépendance). Format proche de `docs/nature/flore.md`.
 
 - **Aucun chiffre ici.** Les effets, les DD et la dépendance deviennent des règles en données dans le ruleset personnel (V4-218), validées par l'auteur ; cette liste ne donne qu'une idée d'effet et un **degré de dépendance** : aucun, léger, moyen, sévère (les trois degrés repris de Pathfinder, décision de l'auteur du 20 décembre).
 - Les plantes et les bêtes sont réelles ; en jeu, chaque monde tire son propre nom et la page garde « Dans notre monde : … » (`specs/faune-et-flore.md` §3.7).
@@ -74,14 +74,24 @@ Elles naissent des terres à forte empreinte magique (`specs/faune-et-flore.md` 
 | Cendre de tombe | `death` | cendre d'un lieu maudit | ne plus rien ressentir, ni peur ni douleur ; on parle aux morts, croit-on | sévère |
 | Éclat-d'orage | `storm` | poudre de pierre frappée par la foudre altérée | vitesse et réflexes, cheveux qui se dressent | moyenne |
 | Lumière-bue | `light` | eau d'une source lumineuse | clarté de l'esprit, aucune ruse ne prend ; on ne dort plus | moyenne |
-| Sang de dragon | aucune (bête) | sang d'un dragon ou d'une bête draconique altérée | vigueur, audace, peau plus dure un temps ; hors de prix | moyenne |
+| Sang de dragon | aucune (bête) | sang d'un dragon ou d'une bête draconique altérée | vigueur, audace, peau plus dure un temps ; **vendu seulement chez les connaisseurs** (V4-102), sans prix affiché ; le « sang de dragon » des étals ordinaires est presque toujours un faux (sang de bœuf et piment), une arnaque que le personnage peut déceler | moyenne |
+| Filtre d'amour | `mind`, `life` | la *Philtre d'amour* du SRD (objet magique) et ses imitations d'alchimiste | celle ou celui qui le boit est charmé par la première personne qu'il voit, le temps que disent les règles | aucune |
+| Philtre de désir | `life` | alchimie, plantes altérées | le désir monte chez qui le boit, pour quelques heures | légère |
+
+### 4.1 Les filtres d'amour et de désir : les bornes
+
+Demande de l'auteur (20 décembre). Ils existent, se vendent et se trafiquent (souvent interdits, donc au marché noir), mais :
+- ils ne concernent que des adultes ;
+- **le donner à quelqu'un à son insu est un crime** pour la loi de presque toutes les sociétés (V4-47) et une violence (V4-50) : le moteur le traite comme tel (réputation, peine, rancune) ;
+- un acte sexuel obtenu par un filtre est une violence sexuelle : le récit la nomme sans jamais la mettre en scène, quel que soit le réglage (bornes de V4-50) ;
+- pris de son plein gré entre adultes, le philtre de désir suit les réglages de contenu de la partie (V4-49).
 
 ## 5. Les excitants ordinaires
 
 Thé, café, kola, tabac, bière et vin sont des denrées ordinaires (`drink`, `luxury`) presque partout : ils ont un degré de dépendance pour que le moteur sache le gérer, mais une société ne les interdit que rarement, et pour une cause (V4-36).
 
-## 6. Questions pour l'auteur
+## 6. Choix de l'auteur (20 décembre 2026)
 
-1. Les plantes et produits animaux à ajouter (§1.2, §2) : tous, ou une partie ?
-2. Les substances magiques (§4) : les garder, en retirer, en ajouter ?
-3. Le sang de dragon : une substance de marché, ou seulement un trésor de connaisseurs (V4-102) ?
+1. Toute la liste est gardée : les plantes et produits animaux du §1.2 et du §2 entrent dans la flore et la faune.
+2. Les substances magiques sont gardées, avec un filtre d'amour et un philtre de désir en plus (§4.1).
+3. Le sang de dragon : marché des connaisseurs seulement, et des faux sur les étals (recommandation acceptée ou à confirmer).
