@@ -152,8 +152,8 @@ describe("ce que le jet doit savoir", () => {
   it("le premier round et les sauvegardes de la cible, seulement quand une opération en dépend", async () => {
     const { exigencesDuJet } = await import("./rollWindow");
     const op = (o: Record<string, unknown>) => ({ activation: { roll_operations: [o as never] } });
-    expect(exigencesDuJet([op({ op: "add_damage", formula: num(1) })])).toEqual({ premierRound: false, sauvegardesDeLaCible: [] });
-    expect(exigencesDuJet([op({ op: "add_damage", formula: num(1), first_round: true }), op({ op: "target_save", ability: "con", dc: num(15), factor: 2 })])).toEqual({ premierRound: true, sauvegardesDeLaCible: ["con"] });
+    expect(exigencesDuJet([op({ op: "add_damage", formula: num(1) })])).toEqual({ premierRound: false, sauvegardesDeLaCible: [], elanMin: null });
+    expect(exigencesDuJet([op({ op: "add_damage", formula: num(1), first_round: true }), op({ op: "target_save", ability: "con", dc: num(15), factor: 2 })])).toEqual({ premierRound: true, sauvegardesDeLaCible: ["con"], elanMin: null });
   });
 });
 

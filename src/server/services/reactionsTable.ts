@@ -70,9 +70,10 @@ export async function repondreReactionALaTable(
   }
   // V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'ordre reçu d'un allié. Un PNJ allié (le MJ répond)
   // frappe de son bloc, ou se replace (le MJ pose son jeton) ; un PJ frappe de son arme, ou danse sur ses places.
-  const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-  const allieEstPj = reacteur.entity_id !== null && pcIds.has(reacteur.entity_id);
-  if ((deDeLOrdre(params.regle) !== null || estUnOrdreDeDeplacement(params.regle)) && !allieEstPj) {
+  // Les PJ de la partie ne sont lus que pour un ordre (une Représailles n'en a pas besoin).
+  const estUnOrdre = deDeLOrdre(params.regle) !== null || estUnOrdreDeDeplacement(params.regle);
+  const allieEstPj = estUnOrdre && reacteur.entity_id !== null && (await listCampaignCharacters(supabase, params.campaignId)).some((c) => c.is_pc && c.entity_id === reacteur.entity_id);
+  if (estUnOrdre && !allieEstPj) {
     if (!callerIsGm) return { ok: false, reason: "forbidden" };
     const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
     if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
