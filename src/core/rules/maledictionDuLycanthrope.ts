@@ -1,5 +1,8 @@
 import type { Ability } from "./abilities";
 import type { ActiveDurableEffect } from "./durableEffects";
+import { estImmunise, marqueDImmunite } from "./declencheursDeMonstre";
+import type { SaveRequestEffect } from "./saveRequest";
+import { nomSansForme } from "./formesDeMonstre";
 
 /**
  * V4-184 — la malédiction du lycanthrope (SRD 2024, Morsure du loup-garou, de l'ours-garou…) :
@@ -34,6 +37,11 @@ export function cleDeMalediction(devient: string): string {
   return `lycanthropie:${devient.toLowerCase()}`;
 }
 
+/** V4-224 : le lycanthrope que devient le porteur d'une malédiction (`lycanthropie:werebear` → `werebear`), la clé de sa fiche au ruleset. */
+export function lycanthropeDevenu(effectId: string): string {
+  return effectId.startsWith("lycanthropie:") ? effectId.slice("lycanthropie:".length) : effectId;
+}
+
 /** Le porteur est-il déjà maudit par cette sorte de lycanthrope ? */
 export function estDejaMaudit(effets: readonly Pick<ActiveDurableEffect, "effectId" | "bearer">[], porteur: string, devient: string): boolean {
   return effets.some((e) => e.bearer === porteur && e.effectId === cleDeMalediction(devient));
@@ -60,5 +68,34 @@ export function effetDeMalediction(p: { devient: string; nom: string; porteur: s
     tokenUsesLeft: 0,
     startedRound: p.round,
     tags: ["curse"],
+  };
+}
+
+/**
+ * V4-224 — à la table, la sauvegarde que la Morsure d'un lycanthrope demande à sa cible : un Humanoïde, ni déjà
+ * maudit par cette sorte, ni immunisé contre ce lycanthrope (marque d'une réussite d'avant). Ratée, la malédiction se
+ * pose à la réponse (`malediction`) ; réussie, la marque d'immunité. `null` : rien à demander.
+ */
+export function demandeDeMalediction(p: {
+  texte: string;
+  humanoide: boolean;
+  /** Les effets qui durent de la cible, sous sa clé de porteur. */
+  effets: readonly Pick<ActiveDurableEffect, "effectId" | "bearer">[];
+  porteur: string;
+  etats: readonly string[];
+  mordeur: { id: string; label: string };
+}): { ability: MaledictionALaTouche["ability"]; dc: number; effect: SaveRequestEffect } | null {
+  const cap = maledictionALaTouche(p.texte);
+  if (!cap || !p.humanoide || estDejaMaudit(p.effets, p.porteur, cap.devient)) return null;
+  const cle = cleDeMalediction(cap.devient);
+  if (estImmunise(p.etats, cle, p.mordeur.id)) return null;
+  return {
+    ability: cap.ability,
+    dc: cap.dc,
+    effect: {
+      on_fail: { damage: 0, conditions: [] },
+      on_success: { damage: 0, conditions: [marqueDImmunite(cle, p.mordeur.id)] },
+      malediction: { devient: cap.devient, nom: `Malédiction du lycanthrope (${nomSansForme(p.mordeur.label)})`, source: `participant:${p.mordeur.id}` },
+    },
   };
 }
