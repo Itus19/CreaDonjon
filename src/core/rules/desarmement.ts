@@ -1,0 +1,56 @@
+/**
+ * V4-197 (Désarmement, esquisse A du 20 décembre) — « l'arme de l'attaque
+ * tombe ». Une créature qui rate sa sauvegarde lâche l'arme qu'elle tient :
+ *
+ * - un PNJ porte la marque `desarme` sur sa ligne ; il perd l'attaque de son
+ *   arme (la première attaque de son bloc qui n'est pas naturelle) jusqu'à ce
+ *   qu'il la ramasse d'une action ; son tour le fait d'office s'il n'a pas
+ *   d'autre attaque. Une créature qui n'a que des attaques naturelles (morsure,
+ *   griffes…) ne peut pas être désarmée : la marque ne prend pas.
+ * - un PJ ne porte pas de marque : son arme tenue (la première arme équipée
+ *   du sac) passe de la main au sol (déséquipée) ; il la reprend en l'équipant.
+ */
+export const MARQUE_DESARME = "desarme";
+
+/** Les mots des attaques naturelles, en anglais et en français (noms des blocs du SRD). */
+const NATURELLES = [
+  "bite", "claw", "claws", "slam", "tentacle", "tentacles", "sting", "gore", "tail", "talon", "talons", "hoof", "hooves", "horn", "horns",
+  "fist", "beak", "tusk", "tusks", "ram", "touch", "pseudopod", "tendril", "constrict", "unarmed", "rend", "trunk", "pincer", "pincers", "headbutt",
+  "morsure", "griffe", "griffes", "coup", "tentacule", "tentacules", "dard", "aiguillon", "encorner", "coup de corne", "queue", "serre", "serres",
+  "sabot", "sabots", "corne", "cornes", "poing", "bec", "defense", "defenses", "contact", "pseudopode", "vrille", "constriction", "mains nues",
+  "trompe", "pince", "pinces", "coup de tete", "toucher",
+];
+
+const sansAccent = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** L'attaque est-elle naturelle ? Le premier mot ou groupe de son nom le dit (« Griffes », « Bite », « Coup de corne »). */
+export function estAttaqueNaturelle(nom: string): boolean {
+  const n = sansAccent(nom).replace(/\(.*?\)/g, " ").replace(/[^a-z' ]/g, " ").replace(/\s+/g, " ").trim();
+  return NATURELLES.some((m) => n === m || n.startsWith(`${m} `));
+}
+
+export interface AttaqueDeBloc {
+  name: string;
+  attack_bonus?: number;
+}
+
+/** L'attaque que la marque fait perdre : la première attaque d'arme du bloc ; `null` s'il n'a que des attaques naturelles. */
+export function attaqueDesarmee(actions: readonly AttaqueDeBloc[]): string | null {
+  return actions.find((a) => a.attack_bonus !== undefined && !estAttaqueNaturelle(a.name))?.name ?? null;
+}
+
+/** Les autres attaques qu'il garde ; aucune : son tour ramasse l'arme. */
+export function attaquesGardees(actions: readonly AttaqueDeBloc[], etats: readonly string[]): string[] {
+  const perdue = etats.includes(MARQUE_DESARME) ? attaqueDesarmee(actions) : null;
+  return actions.filter((a) => a.attack_bonus !== undefined && a.name !== perdue).map((a) => a.name);
+}
+
+/** L'attaque choisie est-elle celle de l'arme tombée ? */
+export function attaqueRefuseeParLeDesarmement(actions: readonly AttaqueDeBloc[], etats: readonly string[], nom: string): boolean {
+  return etats.includes(MARQUE_DESARME) && attaqueDesarmee(actions) === nom;
+}
+
+/** L'arme tenue d'un PJ : la première arme équipée du sac (une ligne d'arme, d'après l'appelant). */
+export function armeTenueDuSac<T extends { id: string; equipped?: boolean }>(items: readonly T[], estUneArme: (i: T) => boolean): T | null {
+  return items.find((i) => i.equipped === true && estUneArme(i)) ?? null;
+}

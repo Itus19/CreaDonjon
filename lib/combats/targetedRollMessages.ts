@@ -3,6 +3,7 @@ import type { TargetedRollErrorReason } from "@/src/server/services/targetedRoll
 /** Les refus d'un jet ciblé, communs à la route du MJ et à celle du joueur (V3.1-107). */
 export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: number; error: string }> = {
   not_running: { status: 409, error: "Aucun combat en cours." },
+  weapon_dropped: { status: 409, error: "Son arme est au sol : il faut une action pour la ramasser (retire la marque « Désarmé »), ou une autre attaque." },
   target_not_found: { status: 404, error: "Cible introuvable dans ce combat." },
   actor_not_found: { status: 404, error: "Acteur introuvable." },
   invalid_action: { status: 400, error: "Cette action ne va pas avec ce jet." },

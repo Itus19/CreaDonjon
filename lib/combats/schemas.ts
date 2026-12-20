@@ -97,10 +97,12 @@ export const rechargeParticipantSchema = z.object({ key: z.string().regex(/^[a-z
  * `natural` est le d20 (1 à 20), ou le total déjà annoncé si
  * `modifierIncluded` (borné comme en base, −10 à 40).
  */
+/** V4-197 (Embuscade, esquisse A) : les cases cochées avant le jet, `<règle>/<activation>`. */
+const zChoisies = z.array(z.string().min(3).max(240)).max(8).optional();
 export const myInitiativeSchema = z.discriminatedUnion("mode", [
-  z.object({ mode: z.literal("roll") }),
+  z.object({ mode: z.literal("roll"), choisies: zChoisies }),
   z
-    .object({ mode: z.literal("die"), natural: z.number().int().min(-10).max(40), modifierIncluded: z.boolean() })
+    .object({ mode: z.literal("die"), natural: z.number().int().min(-10).max(40), modifierIncluded: z.boolean(), choisies: zChoisies })
     .refine((v) => v.modifierIncluded || (v.natural >= 1 && v.natural <= 20), {
       message: "Un d20 naturel va de 1 à 20.",
       path: ["natural"],

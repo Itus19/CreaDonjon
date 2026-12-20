@@ -72,6 +72,8 @@ export interface PendingRoll {
   weaponProperties?: string[];
   /** V3.2-269 : un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire) ; absent : non. */
   proficient?: boolean;
+  /** V4-197 (Présence imposante) : la compétence du test (`persuasion`) ; absent : inconnue, ou un test de caractéristique. */
+  skill?: string;
   /** V4-70 (Botte tactique) : la botte qui remplace celle de l'arme pour cette attaque ; absent : celle de l'arme. */
   masteryOverride?: "push" | "sap" | "slow";
   /**
@@ -95,6 +97,8 @@ export interface PendingRoll {
    * V4-173 (Défense du chasseur supérieure) : il choisit aussi la variante d'une réaction selon le type.
    */
   damageType?: string | null;
+  /** V4-197 (Fente) : le dernier pas de l'auteur lui a donné l'élan (`elanDuDernierPas`), lu seulement si une réaction en dépend. */
+  elan?: boolean;
   /**
    * V4-173 : des dégâts qui ne viennent pas d'une attaque (sort à sauvegarde, souffle) ; `false` seulement.
    * Une réaction « contre une attaque » (Esquive instinctive) ne s'y offre pas ; une réaction aux dégâts subis, si.
@@ -145,6 +149,8 @@ export function turnStamp(round: number, turnIndex: number): string {
 }
 
 export function limitKey(ruleKey: string, activationId: string): string {
+  // V4-197 (Implacable) : un groupe partagé entre plusieurs règles (`@nom`) ne dépend pas de la règle.
+  if (activationId.startsWith("@")) return activationId;
   return `${ruleKey}:${activationId}`;
 }
 
@@ -362,16 +368,22 @@ export function eligibleReactions(p: {
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
     if (t.proficient && p.roll.proficient !== true) continue;
+    // V4-197 : une compétence nommée ; un test dont la compétence est inconnue garde la réaction (le joueur tranche).
+    if (t.skills && p.roll.skill !== undefined && !t.skills.includes(p.roll.skill)) continue;
     // V4-125 : Attaque sournoise ; Esquive instinctive ne vise qu'un assaillant vu.
     if (t.edge && p.roll.edge === false) continue;
     // V4-173 : Pourfendeur de colosses, seulement contre une cible déjà blessée.
     if (t.target_wounded && p.roll.targetWounded === false) continue;
+    // V4-197 (Fente) : seulement après un élan que le jet a vérifié.
+    if (t.last_move_into_contact && p.roll.elan !== true) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-197 (Esprit de la vengeance) : seulement le jet d'une créature qui porte l'effet posé par celui qui réagit.
     if (t.roller_bears_effect && !portEffet(p.ctx.actors[p.roll.roller] ?? {}, t.roller_bears_effect, c.actorId)) continue;
+    // V4-197 (Attaque feinte) : seulement contre une cible qui porte l'effet posé par celui qui réagit.
+    if (t.target_bears_effect && !(p.roll.target !== null && portEffet(p.ctx.actors[p.roll.target] ?? {}, t.target_bears_effect, c.actorId))) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
     // V4-172 : Déviation d'assaut, seulement contre des dégâts contondants, perforants ou tranchants, quand le jet le sait.
@@ -652,9 +664,16 @@ export function varianteSelonLesDegats(activation: { variants?: readonly { id: s
 export function exigencesDuJet(candidates: readonly { activation: { roll_operations?: readonly RollOperation[] } }[]): {
   premierRound: boolean;
   sauvegardesDeLaCible: ("str" | "dex" | "con" | "int" | "wis" | "cha")[];
+  /** V4-197 (Fente) : l'élan minimal qu'une réaction exige ; `null` si aucune. */
+  elanMin: number | null;
 } {
   const ops = candidates.flatMap((c) => c.activation.roll_operations ?? []);
+  const elans = candidates.flatMap((c) => {
+    const t = (c.activation as { trigger?: { on: string; last_move_into_contact?: { min_m: number } } }).trigger;
+    return t?.on === "roll" && t.last_move_into_contact ? [t.last_move_into_contact.min_m] : [];
+  });
   return {
+    elanMin: elans.length > 0 ? Math.min(...elans) : null,
     premierRound: ops.some((o) => (o.op === "add_damage" || o.op === "target_save") && o.first_round === true),
     sauvegardesDeLaCible: [...new Set(ops.flatMap((o) => (o.op === "target_save" ? [o.ability] : [])))],
   };

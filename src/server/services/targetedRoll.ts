@@ -1,5 +1,9 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
+import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
+import { attaqueRefuseeParLeDesarmement } from "@/src/core/rules/desarmement";
+import { turnStamp } from "@/src/core/rules/rollWindow";
 import { PROPRIETE_MAINS_NUES } from "@/src/core/rules/moine";
 import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
@@ -362,6 +366,16 @@ export async function applyResolvedEffects(
   const pcEntityIds = participants.some((p) => p.entity_id)
     ? new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id))
     : new Set<string>();
+  // V4-197 (Désarmement, esquisse A) : l'arme qui tombe, tranchée avant tout (rien à lâcher, ou le sac d'un PJ).
+  const desarmements = await trancherLesDesarmements(supabase, {
+    effects: params.effects,
+    participants,
+    pcEntityIds,
+    campaignId: params.campaignId,
+    callerId: params.callerId,
+    ...(params.signedWrites ? { ownEntityIds: params.signedWrites.ownEntityIds } : {}),
+  });
+  params = { ...params, effects: desarmements.effects };
 
   const actors: Record<string, TurnActor> = {};
   const names: Record<string, string> = {};
@@ -789,6 +803,7 @@ export async function applyResolvedEffects(
   const hints = [
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "hint" }> => c.kind === "hint").map((c) => c.text),
     ...hintsRompues,
+    ...desarmements.hints,
   ];
 
   let applicationEventId: string | null = null;
@@ -863,6 +878,8 @@ export function journalPayloads(p: { joueur: boolean; secret: boolean; publique:
 // ---------------------------------------------------------------------------
 
 export type TargetedRollErrorReason =
+  /** V4-197 (Désarmement) : l'arme de cette attaque est au sol ; une action pour la ramasser. */
+  | "weapon_dropped"
   | "not_running"
   | "target_not_found"
   | "actor_not_found"
@@ -1465,23 +1482,27 @@ export async function resolveTargetedRoll(
 
   const action = input.action;
   const monsterAction = action.kind === "monster_action" ? (monster?.actions.find((a) => a.name === action.name) ?? null) : null;
+  // V4-197 (Désarmement, esquisse A) : l'attaque de l'arme tombée ne se joue plus, jusqu'à ce qu'elle soit ramassée.
+  if (input.kind === "attack" && monsterAction && monster && actorParticipant && attaqueRefuseeParLeDesarmement(monster.actions, (Array.isArray(actorParticipant.conditions) ? actorParticipant.conditions.filter((c): c is string => typeof c === "string") : []), monsterAction.name)) {
+    return { ok: false, reason: "weapon_dropped" };
+  }
 
   // V3.1-169 (ADR 0077) : l'arme du jet, pour `when.wielding` et les étiquettes `weapon:` / `property:` des événements.
   const armeDuJet = (() => {
     if (action.kind !== "weapon" || !ctx) return null;
     // V4-167 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
     const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
-    if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
+    if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon), damageType: deForme.weapon.damageType };
     // V4-197 : une arme que donne une règle (Lames psychiques), étiquetée par son identifiant.
     const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
-    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon) };
+    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon), damageType: donnee.weapon.damageType };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
     const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
     // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
     // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
     const donnees = brute && ref?.kind === "rule" ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)), ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : null;
-    return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
+    return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees), damageType: donnees.damageType } : null;
   })();
 
   // V4-95 : le Bouclier d'attraction des projectiles d'un personnage attire le tir qui vise une créature à 3 m de lui :
@@ -1978,6 +1999,8 @@ export async function resolveTargetedRoll(
         acBonus: 0,
         damage: null,
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
+        // V4-197 (Balayage) : le type des dégâts de l'arme, que la suite sur une autre créature reprend.
+        ...(armeDuJet?.damageType ? { damageType: armeDuJet.damageType } : {}),
       };
       const pool = await reactorPool();
       // V3.1-207 : une réaction impose une sauvegarde à l'assaillant (Majesté souveraine) : ses bonus, lus seulement alors.
@@ -2346,6 +2369,12 @@ export async function resolveTargetedRoll(
       // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
       const exigences = exigencesDuJet(pool.candidates);
       if (exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+      // V4-197 (Fente, esquisse A) : le dernier pas de l'auteur, à son tour, finit-il au contact de la cible ?
+      if (exigences.elanMin !== null) {
+        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+        const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId) ?? null;
+        roll = { ...roll, elan: elanDeLaLigne(auteur, target, turnStamp(combat.round, combat.turn_index), exigences.elanMin) };
+      }
       if (exigences.sauvegardesDeLaCible.length > 0) {
         const targetSaves: NonNullable<PendingRoll["targetSaves"]> = {};
         for (const carac of exigences.sauvegardesDeLaCible)
@@ -2925,7 +2954,7 @@ export async function resolveTargetedRoll(
             joueuse: joueur,
           });
           for (const f of faits) fait(f);
-        } else if (e.action === "reveal") {
+        } else if (e.action === "reveal" && e.what !== "defenses") {
           // Ce que le sort révèle ne va qu'à qui le lance : au MJ dans ses détails, à la joueuse dans sa fenêtre.
           const lu =
             e.what === "magic"

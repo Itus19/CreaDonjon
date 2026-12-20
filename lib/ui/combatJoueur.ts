@@ -136,7 +136,22 @@ export async function lireSavoirDuChasseur(campaignId: string): Promise<Record<s
   }
 }
 
-export type EnvoiInitiative = { mode: "roll" } | { mode: "die"; natural: number; modifierIncluded: boolean };
+/** V4-197 (Embuscade) : `choisies`, les cases cochées avant le jet (`<règle>/<activation>`). */
+export type EnvoiInitiative = ({ mode: "roll" } | { mode: "die"; natural: number; modifierIncluded: boolean }) & { choisies?: string[] };
+
+/** V4-197 (Embuscade, esquisse A) — une case avant le jet : une activation d'Initiative « sur choix » de son PJ. */
+export interface OptionDInitiativeVue {
+  cle: string;
+  libelle: string;
+}
+
+/** Les cases de l'invitation ; une erreur de lecture n'en montre aucune (le jet reste possible). */
+export async function lireMesOptionsDInitiative(campaignId: string, combatId: string): Promise<OptionDInitiativeVue[]> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/my-initiative`);
+  const corps = (await res.json().catch(() => null)) as { options?: unknown } | null;
+  if (!res.ok || !Array.isArray(corps?.options)) return [];
+  return corps.options.filter((o): o is OptionDInitiativeVue => typeof o === "object" && o !== null && typeof (o as OptionDInitiativeVue).cle === "string" && typeof (o as OptionDInitiativeVue).libelle === "string");
+}
 
 export class ErreurInitiative extends Error {}
 

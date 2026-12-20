@@ -268,7 +268,8 @@
         "general": "Général",
         "fighting-style": "Style de combat",
         "epic-boon": "Faveur épique",
-        "eldritch-invocation": "Manifestation occulte"
+        "eldritch-invocation": "Manifestation occulte",
+        "maneuver": "Manœuvre"
       },
       "repetable": "Répétable",
       "inclut": "Inclut",
@@ -3003,7 +3004,13 @@
     "danseLaisser": "Laisser passer",
     "danseFrappes": "Frappe à mains nues :",
     "danseFrapper": "Frapper {source} d'abord",
-    "danseSansFrappe": "Sans frappe"
+    "danseSansFrappe": "Sans frappe",
+    "ordreFrapper": "Un allié t'ordonne de frapper {source} : ta réaction, +1d{faces} aux dégâts si tu touches",
+    "ordreFrapperMj": "{reacteur} reçoit l'ordre de frapper {source} (sa réaction, +1d{faces} aux dégâts) : à toi de répondre.",
+    "ordreSeReplacer": "Un allié t'ordonne de te replacer : ta réaction, la moitié de ta Vitesse, sans attaque d'Opportunité de {source}",
+    "ordreSeReplacerMj": "{reacteur} reçoit l'ordre de se replacer (sa réaction, la moitié de sa Vitesse, sans attaque d'Opportunité de {source}) : tu poses son jeton.",
+    "ordreDetail": "Un ordre de ce tour · il tombe s'il n'est pas pris",
+    "seReplacer": "Se replacer"
   },
   "voletCombat": {
     "sousLEau": "Sous l'eau",
@@ -3247,6 +3254,7 @@
     "planErreurDeplacement": "Le déplacement n'a pas pu être enregistré.",
     "invitationTitre": "Vous entrez en combat",
     "invitationAide": "Le MJ attend votre initiative.",
+    "optionInitiative": "Jouer « {nom} » à ce jet",
     "lancer": "Lancer l'initiative · d20",
     "ou": "ou",
     "valeurDe": "Résultat du dé",
@@ -3344,6 +3352,8 @@
     "jetTestRate": "{what} : {total}, raté",
     "jetTestSansVerdict": "{what} : {total}",
     "frappeSecondeCible": "Aussi près de la main du mage :",
+    "autreCible": "Vise aussi :",
+    "allieOrdonne": "Allié qui reçoit l'ordre :",
     "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",
@@ -4740,7 +4750,8 @@
         "general": "Général",
         "fighting-style": "Style de combat",
         "epic-boon": "Faveur épique",
-        "eldritch-invocation": "Manifestation occulte"
+        "eldritch-invocation": "Manifestation occulte",
+        "maneuver": "Manœuvre"
       },
       "repetable": "Répétable",
       "refuse": "Pas pour ce personnage : {raisons}",

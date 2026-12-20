@@ -233,6 +233,8 @@ async function recordAndBuildOutcome(
     react?: { callerId: string; locale: Locale; replay: SheetCheckReplay; params: Omit<RollParams, "preset">; preset?: RollParams["preset"] };
     /** V3.2-269 : le test emploie une maîtrise de compétence (Savoir-faire) ; absent : non. */
     proficient?: boolean;
+    /** V4-197 : la compétence du test, pour une réaction qui la filtre (Présence imposante). */
+    skill?: string;
     /** V4-105 (D9) : la sauvegarde est ratée d'office par un état (Paralysé, Étourdi…) ; son nom. Aucun dé n'est lancé. */
     echecDOffice?: string;
     /** V4-130 (Puissance indomptable) : le total ne descend pas sous ce plancher (la valeur de Force). */
@@ -272,7 +274,7 @@ async function recordAndBuildOutcome(
         callerIsGm: params.isAdmin,
       campaignId: params.campaignId,
       combat,
-      roll: { kind: params.kind === "save" ? "save" : "check", roller: params.entityId, target: null, natural, total, critRange: 20, ac: null, dc: params.dc, acBonus: 0, damage: null, ...(params.proficient ? { proficient: true } : {}) },
+      roll: { kind: params.kind === "save" ? "save" : "check", roller: params.entityId, target: null, natural, total, critRange: 20, ac: null, dc: params.dc, acBonus: 0, damage: null, ...(params.proficient ? { proficient: true } : {}), ...(params.skill ? { skill: params.skill } : {}) },
       pool,
       label: `${params.who} — ${params.what} : ${total}`,
       resume: { replay: params.react.replay, params: params.react.params },
@@ -472,6 +474,7 @@ export async function rollSkillCheck(
     chips: skillResult.sources,
     dice: skillResult.dice,
     proficient: usesProficiency(skillResult),
+    skill: params.skill,
     advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal"),
     ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
     dc: params.dc,

@@ -553,6 +553,11 @@ export const zDurableEffect = z.object({
   conditions: z.array(z.string().min(1)),
   /** Modificateurs DÉCLARÉS : leurs valeurs sont recalculées par `characterSheet()` en couche 7, jamais figées. */
   modifiers: z.array(zModifier),
+  /**
+   * V4-197 (Jeu de jambes défensif) : des ajouts lancés UNE fois à la pose, avec les nombres de la source (un dé à la CA
+   * jusqu'au début du tour suivant), puis gardés comme un nombre parmi les modificateurs de l'instance.
+   */
+  frozen_modifiers: z.array(z.object({ target: z.string().min(1).max(60), op: z.literal("add"), value: zFormulaNode })).min(1).max(4).optional(),
   duration: zEffectDuration,
   /** Lié à la concentration de la source : la rompre retire l'effet. */
   concentration: z.boolean(),

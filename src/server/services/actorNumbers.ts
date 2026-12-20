@@ -34,6 +34,10 @@ export function actorNumbersFor(ctx: Pick<CharacterActionContext, "characterData
   // V4-172 : le dé d'Arts martiaux du niveau de Moine, pour les formules (Métabolisme surnaturel, Déviation d'assaut).
   const moine = classesDuPerso.find((c) => c.key === "monk")?.level ?? 0;
   if (moine > 0) numbers.martial_arts_die = deDuNiveauDeMoine(moine);
+  // V4-197 (dés de Supériorité) : le niveau dans chaque classe, pour une règle choisie hors de sa classe (une manœuvre).
+  for (const c of classesDuPerso) numbers[`class.${c.key}.level`] = c.level;
+  // V4-197 : les colonnes de progression atteintes (dé d'Énergie psionique, dés de Supériorité).
+  for (const [k, v] of Object.entries(sheet.columns ?? {})) numbers[`column.${k}`] = v;
   for (const a of ABILITIES) {
     numbers[`ability.${a}`] = sheet.abilities[a].mod;
     numbers[`save.${a}`] = sheet.savingThrows[a].mod;

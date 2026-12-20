@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
 import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
@@ -47,6 +48,9 @@ export default function OffreReaction({
   const t = useTranslations("reactionTable");
   // V4-109 : Contresort d'un monstre sur le sort suspendu d'un personnage (MJ seul), ou Représailles.
   const contresort = regle === "counterspell";
+  // V4-197 (Instruction, Manœuvre tactique) : un ordre reçu d'un allié (frapper avec le dé de l'ordre, ou se replacer).
+  const facesDeLOrdre = deDeLOrdre(regle);
+  const ordreDeDeplacement = estUnOrdreDeDeplacement(regle);
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   // V4-197 (Déplacement exaltant, esquisse B) : une offre qui est une danse porte ses places (une lecture à l'ouverture).
@@ -89,6 +93,7 @@ export default function OffreReaction({
     <div role="group" aria-label={t("aria", { source })} className="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2" data-testid="offre-reaction">
       {danse ? (
         <CarteDeDanse
+          ordre={ordreDeDeplacement}
           source={source}
           places={danse}
           busy={busy}
@@ -100,6 +105,15 @@ export default function OffreReaction({
         <>
           <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
           <p className="text-xs text-ink-muted">{t("detailJoueuseContresort")}</p>
+        </>
+      ) : facesDeLOrdre !== null || ordreDeDeplacement ? (
+        <>
+          <p className="text-sm font-semibold text-accent">
+            {vue === "mj"
+              ? t(ordreDeDeplacement ? "ordreSeReplacerMj" : "ordreFrapperMj", { source, reacteur, faces: facesDeLOrdre ?? 0 })
+              : t(ordreDeDeplacement ? "ordreSeReplacer" : "ordreFrapper", { source, faces: facesDeLOrdre ?? 0 })}
+          </p>
+          <p className="text-xs text-ink-muted">{t("ordreDetail")}</p>
         </>
       ) : vue === "mj" ? (
         <p className="text-sm text-ink">{t(contresort ? "questionContresort" : "questionMj", { source, reacteur })}</p>
@@ -117,7 +131,7 @@ export default function OffreReaction({
           disabled={busy}
           className="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
-          {contresort ? t("contrer") : t("frapper", { source })}
+          {contresort ? t("contrer") : ordreDeDeplacement ? t("seReplacer") : t("frapper", { source })}
         </button>
         <button
           type="button"

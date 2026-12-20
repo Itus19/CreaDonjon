@@ -1,4 +1,7 @@
 import "server-only";
+import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
+import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
+import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { offrirLesDansesDeFinDeTour } from "@/src/server/services/deplacementExaltantTable";
 import { afflictionsAuDebutDuTour, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
@@ -235,6 +238,22 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       participants = await listCombatParticipants(supabase, combat.id);
     } catch (err) {
       console.error("Retour du Plan Éthéré impossible", entrantEthere.id, err);
+    }
+  }
+  // V4-197 (Désarmement, esquisse A) : une créature désarmée sans autre attaque ramasse son arme d'office, de son action.
+  const entrantDesarme = orderParticipants(participants)[combat.turn_index];
+  if (entrantDesarme && Array.isArray(entrantDesarme.conditions) && entrantDesarme.conditions.includes(MARQUE_DESARME) && !personnages.some((c) => c.is_pc && c.entity_id === entrantDesarme.entity_id)) {
+    try {
+      const campagne = await getCampaign(supabase, combat.campaign_id);
+      const actions = await actionsDeLaLigne(supabase, entrantDesarme, campagne?.worldId ?? null);
+      const etats = entrantDesarme.conditions.filter((c): c is string => typeof c === "string");
+      if (actions && attaquesGardees(actions, etats).length === 0) {
+        await patchCombatParticipant(supabase, { participantId: entrantDesarme.id, patch: { conditions: etats.filter((c) => c !== MARQUE_DESARME) }, actorUserId: params.actorUserId, note: `${entrantDesarme.label} ramasse son arme : son action y passe.` });
+        await spendTurnBudgetFor(supabase, { campaignId: combat.campaign_id, actor: { participantId: entrantDesarme.id }, kind: "action", attacksPerAction: 1, callerIsGm: true });
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
+    } catch (err) {
+      console.error("Arme ramassée en début de tour impossible", entrantDesarme.id, err);
     }
   }
   const entrant = orderParticipants(participants)[combat.turn_index];

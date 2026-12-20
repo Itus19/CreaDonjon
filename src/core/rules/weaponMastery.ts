@@ -1,4 +1,5 @@
 import { epuisementDesEtats } from "./epuisement";
+import { MARQUE_DESARME } from "./desarmement";
 import { libelleDeCombatParticulier } from "./combatsParticuliers";
 import { CONDITION_LABELS_FR } from "@/src/i18n/fr";
 import { libelleDeMarqueDeDegats, MARQUE_ANTRE } from "./legendaires";
@@ -222,6 +223,8 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
 /** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
   if (condition === DODGE_MARKER) return "Esquive";
+  // V4-197 (Désarmement) : l'arme est à terre, une action pour la ramasser.
+  if (condition === MARQUE_DESARME) return "Désarmé";
   if (condition === MARQUE_CHATIMENT_DE_PROTECTION) return "Châtiment de protection";
   if (condition === SHIELD_MARKER) return "Bouclier";
   if (condition === STEADY_AIM_MARKER) return "Visée appliquée";

@@ -34,6 +34,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
+import { lireAutreCible, offreUneAutreCible, poserAutreCible } from "@/src/server/services/autreCibleTable";
 import { reprendreApresDegatsALaTable, zResumeDegatsSubis } from "@/src/server/services/reactionApresDegatsTable";
 
 type TypedClient = SupabaseClient<Database>;
@@ -69,7 +70,7 @@ export type ResumedRoll =
 
 export type RollWindowAnswerResult =
   | { ok: true; closed: boolean; resumed: ResumedRoll | null }
-  | { ok: false; reason: "refused" | "not_found" | "invalid_strikes" };
+  | { ok: false; reason: "refused" | "not_found" | "invalid_strikes" | "invalid_target" };
 
 const zAnswers = z.record(z.string(), z.object({ use: z.boolean() }).passthrough());
 
@@ -146,6 +147,12 @@ export async function answerRollWindow(
     const row = await getRollWindow(supabase, params.windowId);
     if (!row) return { ok: false, reason: "not_found" };
     if (!(await poserFrappesChoisies(supabase, { row, index: params.index, frappes: params.strikes, campaignId: row.campaign_id, ...(params.secondTarget ? { secondeCible: params.secondTarget } : {}) }))) return { ok: false, reason: "invalid_strikes" };
+  }
+  // V4-197 (Balayage, esquisse A) : l'autre créature que vise la suite, revérifiée et écrite AVANT la réponse.
+  if (params.use && params.secondTarget && !(params.strikes && params.strikes.length > 0)) {
+    const row = await getRollWindow(supabase, params.windowId);
+    if (!row) return { ok: false, reason: "not_found" };
+    if (offreUneAutreCible(row, params.index) && !(await poserAutreCible(supabase, { row, index: params.index, cible: params.secondTarget }))) return { ok: false, reason: "invalid_target" };
   }
   // V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ ; il la joue ici, avec SES droits
   // (coût, réaction du round, ressources), l'auteur ne lisant pas sa fiche. Refusée (réaction déjà prise) : « passer ».
@@ -286,7 +293,12 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       continue;
     }
     // V4-137 : l'activation enchaînée, sur la cible du jet (une créature du combat) ; un refus de son filtre ne défait rien.
-    const cibleDuJet = state.roll.target?.startsWith("participant:") ? state.roll.target.slice("participant:".length) : null;
+    // V4-197 (Balayage) : une suite sur une autre créature vise celle choisie dans la fenêtre, sinon la plus blessée.
+    const cibleDuJet = c.autresCibles
+      ? await lireAutreCible(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, index: i, liste: c.autresCibles, callerIsGm: authorIsGm })
+      : state.roll.target?.startsWith("participant:")
+        ? state.roll.target.slice("participant:".length)
+        : null;
     if (c.suite && cibleDuJet) {
       const suite = await activateFeature(supabase, {
         entityId: c.actorId,
@@ -294,12 +306,15 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         ruleKey: c.ruleKey,
         activationId: c.suite,
         variantId: null,
-        targetParticipantIds: [cibleDuJet],
+        // V4-197 (Manœuvre tactique) : l'allié choisi, puis la cible du jet (l'ennemi de l'ordre).
+        targetParticipantIds: c.avecLaCible && state.roll.target?.startsWith("participant:") ? [cibleDuJet, state.roll.target.slice("participant:".length)] : [cibleDuJet],
         callerId: params.callerId,
         callerIsGm: authorIsGm,
         locale: params.locale,
         skipBudget: true,
         enchainee: true,
+        // V4-197 (Balayage) : la suite inflige le type des dégâts du coup (sa variante de ce type).
+        ...(c.autresCibles && state.roll.damageType ? { typeDesDegats: state.roll.damageType } : {}),
         // V4-192 (Châtiment de fournaise) : la suite d'un sort lit le niveau de l'emplacement déjà payé (`slot.level`), sans en dépenser.
         ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot, free: true } } : {}),
       });

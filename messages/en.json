@@ -267,7 +267,8 @@
         "general": "General",
         "fighting-style": "Fighting style",
         "epic-boon": "Epic boon",
-        "eldritch-invocation": "Eldritch invocation"
+        "eldritch-invocation": "Eldritch invocation",
+        "maneuver": "Maneuver"
       },
       "repetable": "Repeatable",
       "inclut": "Includes",
@@ -2998,7 +2999,13 @@
     "danseLaisser": "Let it pass",
     "danseFrappes": "Unarmed strike:",
     "danseFrapper": "Strike {source} first",
-    "danseSansFrappe": "No strike"
+    "danseSansFrappe": "No strike",
+    "ordreFrapper": "An ally orders you to strike {source}: your reaction, +1d{faces} damage on a hit",
+    "ordreFrapperMj": "{reacteur} is ordered to strike {source} (their reaction, +1d{faces} damage): your call.",
+    "ordreSeReplacer": "An ally orders you to reposition: your reaction, half your Speed, no Opportunity Attack from {source}",
+    "ordreSeReplacerMj": "{reacteur} is ordered to reposition (their reaction, half their Speed, no Opportunity Attack from {source}): you place their token.",
+    "ordreDetail": "An order for this turn · it lapses if not taken",
+    "seReplacer": "Reposition"
   },
   "voletCombat": {
     "sousLEau": "Underwater",
@@ -3242,6 +3249,7 @@
     "planErreurDeplacement": "The move could not be saved.",
     "invitationTitre": "You enter combat",
     "invitationAide": "The GM is waiting for your initiative.",
+    "optionInitiative": "Use “{nom}” on this roll",
     "lancer": "Roll initiative · d20",
     "ou": "or",
     "valeurDe": "Die result",
@@ -3339,6 +3347,8 @@
     "jetTestRate": "{what}: {total}, failure",
     "jetTestSansVerdict": "{what}: {total}",
     "frappeSecondeCible": "Also near the mage hand:",
+    "autreCible": "Also targets:",
+    "allieOrdonne": "Ally who gets the order:",
     "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
@@ -4736,7 +4746,8 @@
         "general": "General",
         "fighting-style": "Fighting style",
         "epic-boon": "Epic boon",
-        "eldritch-invocation": "Eldritch invocation"
+        "eldritch-invocation": "Eldritch invocation",
+        "maneuver": "Maneuver"
       },
       "repetable": "Repeatable",
       "refuse": "Not for this character: {raisons}",

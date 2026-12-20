@@ -9,7 +9,9 @@ import type { JetAffiche } from "@/lib/ui/outilDes";
 import {
   DECOMPTE_VALIDATION_S,
   envoyerMonInitiative,
+  lireMesOptionsDInitiative,
   naturelDepuisSaisie,
+  type OptionDInitiativeVue,
   saisieValide,
   type EnvoiInitiative,
 } from "@/lib/ui/combatJoueur";
@@ -102,6 +104,20 @@ export default function InvitationInitiative({
   const [saisie, setSaisie] = useState("");
   const [inclus, setInclus] = useState(false);
   const [decompte, setDecompte] = useState(DECOMPTE_VALIDATION_S);
+  // V4-197 (Embuscade, esquisse A) : les cases avant le jet, décochées ; lues une fois à l'ouverture.
+  const [options, setOptions] = useState<OptionDInitiativeVue[]>([]);
+  const [cochees, setCochees] = useState<string[]>([]);
+  useEffect(() => {
+    let vivant = true;
+    lireMesOptionsDInitiative(campaignId, combatId)
+      .then((o) => {
+        if (vivant) setOptions(o);
+      })
+      .catch((e: unknown) => console.error("Options d'initiative non lues", e));
+    return () => {
+      vivant = false;
+    };
+  }, [campaignId, combatId]);
 
   // V3.1-144 : l'invitation montre déjà le résultat ; le jet qui arrive en direct
   // (la ligne `dice_rolls` de l'initiative) ne doit pas ouvrir l'outil de dés par-dessus la fiche.
@@ -116,7 +132,7 @@ export default function InvitationInitiative({
     setErreur(null);
     setPhase("envoi");
     try {
-      const ecrite = await envoyerMonInitiative(campaignId, combatId, envoi);
+      const ecrite = await envoyerMonInitiative(campaignId, combatId, cochees.length > 0 ? { ...envoi, choisies: cochees } : envoi);
       setJet(jetDepuisInitiative(ecrite.initiative, ecrite.natural, t("titreJet")));
       setPhase("resultat");
       onValidation();
@@ -155,6 +171,18 @@ export default function InvitationInitiative({
 
         {phase === "attente" ? (
           <>
+            {options.length > 0 ? (
+              <div className="flex flex-col gap-1.5">
+                {options.map((o) => (
+                  <Interrupteur
+                    key={o.cle}
+                    actif={cochees.includes(o.cle)}
+                    onChange={(v) => setCochees((c) => (v ? [...c, o.cle] : c.filter((x) => x !== o.cle)))}
+                    libelle={t("optionInitiative", { nom: o.libelle })}
+                  />
+                ))}
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => void envoyer({ mode: "roll" })}

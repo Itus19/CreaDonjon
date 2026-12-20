@@ -24,6 +24,10 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetedRollSchema } from "@/lib/combats/schemas";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { activationDeDanse, danserALaTable, placesDeLaDanse } from "@/src/server/services/deplacementExaltantTable";
+import { deDeLOrdre, estUnOrdreDeDeplacement, poserReplacementSurOrdre } from "@/src/core/rules/ordreALAllie";
+import { frappeDuCompagnon } from "@/src/server/services/ordreALAllieTable";
+import { getCampaign } from "@/src/server/services/campaigns";
+import { serverRng } from "@/src/server/services/rng";
 import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 
 type TypedClient = SupabaseClient<Database>;
@@ -63,6 +67,27 @@ export async function repondreReactionALaTable(
     if (sortDeMonstreEnAttente(source)) return repondreContresortDuPj(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, callerIsGm, locale: params.locale });
     if (!callerIsGm) return { ok: false, reason: "forbidden" };
     return repondreContresort(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale });
+  }
+  // V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'ordre reçu d'un allié. Un PNJ allié (le MJ répond)
+  // frappe de son bloc, ou se replace (le MJ pose son jeton) ; un PJ frappe de son arme, ou danse sur ses places.
+  // Les PJ de la partie ne sont lus que pour un ordre (une Représailles n'en a pas besoin).
+  const estUnOrdre = deDeLOrdre(params.regle) !== null || estUnOrdreDeDeplacement(params.regle);
+  const allieEstPj = estUnOrdre && reacteur.entity_id !== null && (await listCampaignCharacters(supabase, params.campaignId)).some((c) => c.is_pc && c.entity_id === reacteur.entity_id);
+  if (estUnOrdre && !allieEstPj) {
+    if (!callerIsGm) return { ok: false, reason: "forbidden" };
+    const retire = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+    // V4-197 (Manœuvre tactique) : le jeton que le MJ pose ensuite n'expose pas la cible de l'attaque (la marque du tour).
+    const apres = params.reagir && estUnOrdreDeDeplacement(params.regle) ? { ...retire, once: poserReplacementSurOrdre(retire.once, stamp, source.id) } : retire;
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    const faces = deDeLOrdre(params.regle);
+    const campagne = await getCampaign(supabase, params.campaignId);
+    const faits = !params.reagir
+      ? [`${reacteur.label} laisse passer l'ordre.`]
+      : faces !== null && campagne
+        ? await frappeDuCompagnon(supabase, { campaignId: params.campaignId, combat, lignes, compagnon: reacteur, cible: source, faces, callerId: params.userId, callerIsGm, worldId: campagne.worldId, locale: params.locale })
+        : [`${reacteur.label} se replace, de la moitié de sa Vitesse, sans attaque d'Opportunité de ${source.label} (les autres ennemis la gardent) : le MJ pose son jeton.`];
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: "gm", restoreTurnUsage: true });
+    return { ok: true, faits };
   }
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
   // V4-197 (Déplacement exaltant, esquisse B) : la danse se joue avec ses places.
@@ -126,7 +151,7 @@ export async function placesDeLaDanseALaTable(
   const activation = ctx ? activationDeDanse(ctx, params.regle) : null;
   if (!ctx || !activation) return { ok: false, reason: "not_found" };
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-  return { ok: true, frappe: ctx.sheet.agileStrikes === true, label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
+  return { ok: true, frappe: ctx.sheet.agileStrikes === true && !estUnOrdreDeDeplacement(params.regle), label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
 }
 
 /** V4-109 : la riposte (Représailles) ou son refus, après la lecture de l'offre. */
@@ -143,11 +168,14 @@ async function repondreAUneRiposte(
   if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
   let degats = 0;
   if (!params.reagir) {
-    faits = [`${reacteur.label} ne rend pas le coup à ${source.label}.`];
+    faits = [deDeLOrdre(offre.regle) !== null ? `${reacteur.label} laisse passer l'ordre de frapper ${source.label}.` : `${reacteur.label} ne rend pas le coup à ${source.label}.`];
   } else {
     const coup = await jetAuPassageDuPj(supabase, { campaignId: params.campaignId, locale: params.locale, entityId: reacteur.entity_id, label: reacteur.label, cible: { label: source.label, ac: source.ac }, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
-    faits = [`Représailles : ${coup.phrase}`];
-    degats = coup.degats;
+    // V4-197 (Instruction) : sur ordre, le dé de celui qui l'a donné s'ajoute aux dégâts d'une touche (dé du serveur).
+    const facesDeLOrdre = deDeLOrdre(offre.regle);
+    const enPlus = facesDeLOrdre !== null && coup.degats > 0 ? serverRng.nextInt(facesDeLOrdre) + 1 : 0;
+    faits = [facesDeLOrdre !== null ? `Sur ordre : ${coup.phrase}${enPlus > 0 ? ` Le dé de l'ordre : +${enPlus}.` : ""}` : `Représailles : ${coup.phrase}`];
+    degats = coup.degats + enPlus;
   }
   if (degats > 0) {
     const { changes } = await applyResolvedEffects(supabase, {

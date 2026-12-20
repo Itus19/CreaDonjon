@@ -16,6 +16,7 @@ import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAu
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { phrasesDesDefensesRevelees } from "@/src/server/services/defensesRevelees";
 import { illusionsDeLObjetEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
@@ -68,6 +69,8 @@ import { empecheDAgir } from "@/src/core/rules/etats";
 import { metresDe, vitessesDe } from "@/src/core/rules/vitessesCreature";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -307,9 +310,10 @@ export async function activateFeature(
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
-  if (retouchee) block = { ...block, activations: block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a) };
+  // V4-197 (Implacable) : les jumelles qu'une retouche ajoute (`activations.relief`) se jouent aussi.
+  if (retouchee) block = { ...block, activations: [...block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a), ...retouchee.activations.filter((r) => !block.activations.some((a) => a.id === r.id))] };
   // V4-130 : les effets qui durent retouchés aussi (Savoir primal, Rage aveugle ajoutent des modificateurs à la Rage).
-  if (retouchee) block = { ...block, durable_effects: block.durable_effects.map((d) => retouchee.durable_effects.find((r) => r.id === d.id) ?? d) };
+  if (retouchee) block = { ...block, durable_effects: [...block.durable_effects.map((d) => retouchee.durable_effects.find((r) => r.id === d.id) ?? d), ...retouchee.durable_effects.filter((r) => !block.durable_effects.some((d) => d.id === r.id))] };
   // V4-130 : la Rage déjà active ne se relance pas : l'action Bonus la prolonge, sans usage (« prolonger la Rage »).
   if (params.ruleKey === RAGE && possede && !params.skipBudget && !params.spell) {
     if (jetons === null) await lireJetons();
@@ -1046,6 +1050,27 @@ export async function activateFeature(
     annonces.push(...joues.annonces);
   }
 
+  // V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'ordre à l'allié, parmi les deux cibles ; son offre de réaction.
+  if (activation.ally_offer) {
+    const combatO = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    if (combatO && combatO.status === "running") {
+      const lignesO = combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, combatO.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combatO.id });
+      const deDeLOrdre = activation.ally_offer.kind === "attack" ? activation.ally_offer.damage_die : null;
+      let faces = 0;
+      try {
+        faces = deDeLOrdre ? evaluate(deDeLOrdre, actorNumbers, serverRng, "max").value : 0;
+      } catch (err) {
+        console.error("V4-197 : dé de l'ordre illisible", params.ruleKey, err);
+      }
+      const offre = deDeLOrdre ? { kind: "attack" as const, faces: faces > 0 ? faces : 6 } : { kind: "half_move" as const };
+      phrasesTeleport.push(
+        ...(await donnerLOrdre(supabase, { campaignId: params.campaignId, combat: combatO, lignes: lignesO, acteurEntityId: params.entityId, cibles: params.targetParticipantIds, offre, solo: campaign.mode === "solo", pcEntityIds, callerIsGm: params.callerIsGm, callerId: params.callerId, worldId: campaign.worldId, locale: params.locale }))
+      );
+    } else {
+      phrasesTeleport.push("L'ordre à un allié ne se donne qu'en combat.");
+    }
+  }
+
   // V4-195 (Murmures dissonants) : à la table, la cible qui rate, encore debout et libre d'agir, dépense aussitôt sa
   // Réaction pour s'éloigner du lanceur de toute sa Vitesse, au plus court : annoncée (rien ne bouge d'office, V4-147).
   // Coût (QUOTAS) : par cible ratée, sa ligne relue et sa Réaction écrite ; le bloc de stats d'un monstre.
@@ -1339,7 +1364,7 @@ export async function activateFeature(
   // V4-191 (Perception divine) : un effet `reveal` d'aptitude dit ce que perçoit le personnage, comme une détection lancée.
   const revelations: string[] = [];
   for (const e of plan.plan.effects) {
-    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic") continue;
+    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic" || e.what === "defenses") continue;
     revelations.push(
       await revelationSolo(supabase, {
         campaignId: params.campaignId,
@@ -1350,6 +1375,21 @@ export async function activateFeature(
         spellLabel: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
         reveal: { what: e.what, ...(e.creature_types ? { creature_types: e.creature_types } : {}), range_m: e.range_m },
       }),
+    );
+  }
+
+  // V4-197 (Observation de l'ennemi) : les défenses de chaque créature visée, lues sur son profil.
+  const defensesVisees = plan.plan.effects.flatMap((e) => (e.action === "reveal" && e.what === "defenses" && e.who !== params.entityId ? [e.who] : []));
+  if (defensesVisees.length > 0) {
+    revelations.push(
+      ...(await phrasesDesDefensesRevelees(supabase, {
+        cles: [...new Set(defensesVisees)],
+        participants,
+        worldId: campaign.worldId,
+        locale: params.locale,
+        lanceur: ctx.entityName,
+        regle: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
+      })),
     );
   }
 

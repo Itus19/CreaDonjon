@@ -1,4 +1,5 @@
 import "server-only";
+import { estUnOrdreDeDeplacement, ORDRE_DE_DEPLACEMENT, poserReplacementSurOrdre } from "@/src/core/rules/ordreALAllie";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -16,7 +17,7 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { applySignedEngineChange } from "@/src/server/services/engineSigning";
-import { prendreOffre } from "@/src/server/services/opportunitesTable";
+import { prendreOffre, proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getParticipantCharacteristics } from "@/src/server/services/combats";
@@ -34,9 +35,23 @@ const debout = (l: CombatParticipantRow) => (l.hp_current ?? 1) > 0 && !estNeutr
 
 /** L'activation de réaction de la fiche qui se déplace (`half_move`) sur la fin du tour d'un ennemi. */
 export function activationDeDanse(ctx: CharacterActionContext, regle: string): Activation | null {
+  // V4-197 (Manœuvre tactique, esquisse A) : l'ordre de se replacer joue la danse de celui qui le reçoit, seul
+  // (moitié de sa Vitesse, sans attaque d'Opportunité de l'ennemi), sans coût ni règle sur sa fiche.
+  if (estUnOrdreDeDeplacement(regle)) return ORDRE_DE_SE_REPLACER;
   const f = ctx.sheet.features.find((x) => x.key === regle);
   return f?.activation?.activations.find((a) => a.trigger?.on === "event" && a.trigger.event === "turn_ended" && (a.event_operations ?? []).some((o) => o.op === "half_move")) ?? null;
 }
+
+/** V4-197 : la danse d'un ordre de se replacer : personne d'autre ne suit (un rayon de 1 cm). */
+const ORDRE_DE_SE_REPLACER: Activation = {
+  id: ORDRE_DE_DEPLACEMENT,
+  label: { fr: "Se replacer sur ordre", en: "Reposition on command" },
+  cost: { action: "reaction", resources: [] },
+  targets: { kind: "self" },
+  effects: [],
+  variants: null,
+  event_operations: [{ op: "half_move", allies_within_m: 0.01 }],
+};
 
 /**
  * V4-197 (Déplacement exaltant, esquisse B) — à la table, un ennemi vient de finir son tour : chaque personnage à
@@ -173,7 +188,10 @@ export async function danserALaTable(
   if (couts.some((c) => (etat.resources[c.key] ?? 0) + c.n > max(c.key))) return { ok: false, reason: "plus_en_attente" };
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   const offre = { regle: p.regle, sourceId: p.source.id };
-  const apres = retirerOffreDeReaction(turnUsageOf(p.reacteur.turn_usage), offre, stamp);
+  const surOrdre = estUnOrdreDeDeplacement(p.regle);
+  const retire = retirerOffreDeReaction(turnUsageOf(p.reacteur.turn_usage), offre, stamp);
+  // V4-197 (Manœuvre tactique) : la marque du replacement sur ordre, qui épargne la cible de l'attaque.
+  const apres = surOrdre ? { ...retire, once: poserReplacementSurOrdre(retire.once, stamp, p.source.id) } : retire;
   if (!(await prendreOffre(supabase, { campaignId: p.campaignId, id: p.reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
   if (couts.length > 0)
     await applyRuntimeStateChange(supabase, {
@@ -225,11 +243,18 @@ export async function danserALaTable(
       }
     } else await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: changements });
   }
+  // V4-197 (Manœuvre tactique) : sur ordre, le pas expose aux autres ennemis (leur attaque d'Opportunité offerte).
+  const depart = pos(p.reacteur);
+  const opportunites =
+    surOrdre && depart && placeBarde.cle !== "rester"
+      ? await proposerOpportunitesALaTable(supabase, { campaignId: p.campaignId, combat: p.combat, moverId: p.reacteur.id, avant: depart, apres: placeBarde.point, callerIsGm: p.callerIsGm, epargnes: [p.source.id] })
+      : [];
   const nom = p.activation.label.fr ?? p.regle;
   const m = (n: number) => String(n).replace(".", ",");
   const faits = [
     ...faitsDeFrappe,
-    `${nom} : ${p.reacteur.label} ${placeBarde.cle === "rester" ? "reste en place" : `${placeBarde.label.charAt(0).toLowerCase()}${placeBarde.label.slice(1)} (${m(placeBarde.metres)} m)`}, sans attaque d'Opportunité.`,
+    `${nom} : ${p.reacteur.label} ${placeBarde.cle === "rester" ? "reste en place" : `${placeBarde.label.charAt(0).toLowerCase()}${placeBarde.label.slice(1)} (${m(placeBarde.metres)} m)`}, sans attaque d'Opportunité${surOrdre ? ` de ${p.source.label}` : ""}.`,
+    ...opportunites,
     ...(ligneAllie && placeAllie
       ? [`${ligneAllie.label} suit par sa réaction${placeAllie.cle === "rester" ? " et reste en place" : ` : ${placeAllie.label.charAt(0).toLowerCase()}${placeAllie.label.slice(1)} (${m(placeAllie.metres)} m)`}.`]
       : []),

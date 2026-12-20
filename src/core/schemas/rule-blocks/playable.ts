@@ -146,6 +146,11 @@ export const zRollTrigger = z
     natural_at_most: z.number().int().min(1).max(19).optional(),
     /** V3.2-269 : seulement un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire). */
     proficient: z.literal(true).optional(),
+    /**
+     * V4-197 (Présence imposante, Évaluation tactique) : seulement un test de l'une de ces compétences (clés du moteur :
+     * `persuasion`, `history`…). Le jet le dit (`PendingRoll.skill`) ; ne le disant pas, la réaction reste proposée.
+     */
+    skills: z.array(z.string().min(1)).min(1).max(18).optional(),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     /** Sans fenêtre : s'applique d'office (Chance). */
     automatic: z.boolean().optional(),
@@ -177,11 +182,22 @@ export const zRollTrigger = z
      * (le Vœu d'hostilité). Les marques des acteurs le disent (`TriggerActorState.marks`) ; ne le disant pas, non.
      */
     roller_bears_effect: z.string().min(1).optional(),
+    /**
+     * V4-197 (Attaque feinte) : la cible du jet porte cet effet qui dure (son `id`), posé par celui qui réagit.
+     * Les marques des acteurs le disent ; ne le disant pas (aucune cible, ou marques non lues), non.
+     */
+    target_bears_effect: z.string().min(1).optional(),
+    /**
+     * V4-197 (Fente, esquisse A) : le dernier déplacement de l'auteur, à son tour, fait au moins `min_m` et finit au
+     * contact de la cible (`elanDuDernierPas`). Le jet le dit (`PendingRoll.elan`) ; ne le disant pas, non.
+     */
+    last_move_into_contact: z.object({ min_m: z.number().positive().max(30) }).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
     if (t.when === "natural" ? valeurs !== 1 : valeurs !== 0)
       ctx.addIssue({ code: "custom", message: "Le moment « natural » prend une valeur exacte ou un seuil (« au plus »), jamais les deux ; un autre moment n'en prend aucun." });
+    if (t.skills && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« un test de ces compétences » ne se dit que d'un test." });
     if (t.proficient && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« avec une maîtrise » ne se dit que d'un test." });
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
@@ -189,6 +205,7 @@ export const zRollTrigger = z
     if (t.damage_types && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« des dégâts de ce type » ne se dit que d'un jet de dégâts." });
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
+    if (t.last_move_into_contact && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« après un élan » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
@@ -394,7 +411,10 @@ export function rollOperationProblems(trigger: ActivationTrigger | undefined, op
 
 export const zActivationLimit = z.object({
   per: z.enum(["turn", "round"]),
-  /** V4-137 : des activations de la même règle qui partagent leur limite (Buveuse de vie, un type de dégâts chacune). */
+  /**
+   * V4-137 : des activations de la même règle qui partagent leur limite (Buveuse de vie, un type de dégâts chacune).
+   * V4-197 (Implacable) : `@nom`, une limite partagée par des activations de plusieurs règles.
+   */
   group: z.string().min(1).optional(),
 });
 
@@ -434,6 +454,19 @@ export const zActivation = z.object({
    */
   follow_up: z.string().min(1).optional(),
   /**
+   * V4-197 (Balayage, esquisse A) : la suite vise une AUTRE créature, à `within_m` de la cible du jet et à
+   * l'allonge de l'attaquant, que le total de l'attaque aurait touchée (`autresCiblesDuCoup`). À la table, elle
+   * se choisit dans la fenêtre ; en solo, la plus blessée d'office. Sans créature possible, la réaction n'est pas offerte.
+   * `allies` (Manœuvre tactique) : un allié de l'auteur (`alliesDuCoup`), la cible du jet passée en seconde cible.
+   */
+  follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) })]).optional(),
+  /**
+   * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
+   * (`allieEtEnnemi`), et donne à l'allié sa propre offre de réaction : attaquer l'ennemi (le dé `damage_die` en plus
+   * aux dégâts), ou se déplacer de la moitié de sa Vitesse sans attaque d'Opportunité de lui. En solo, un compagnon répond d'office.
+   */
+  ally_offer: z.discriminatedUnion("kind", [z.object({ kind: z.literal("attack"), damage_die: zFormulaNode }), z.object({ kind: z.literal("half_move") })]).optional(),
+  /**
    * V4-197 (Inspiration martiale) : ne se joue que par le jeton d'une autre règle qui l'accorde (`token.grants_also`) ;
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
    */
@@ -442,7 +475,8 @@ export const zActivation = z.object({
    * V4-197 (Pirouettes coordonnées) : jouée au jet d'Initiative, elle tire `formula` (le dé d'Inspiration bardique) et
    * l'ajoute à l'Initiative du personnage et de ses alliés à `allies_within_m` mètres au plus (sans plan : tous).
    */
-  initiative_bonus: z.object({ formula: zFormulaNode, allies_within_m: z.number().positive().max(36) }).strict().optional(),
+  // V4-197 (Embuscade) : sans `allies_within_m`, le dé ne va qu'au personnage.
+  initiative_bonus: z.object({ formula: zFormulaNode, allies_within_m: z.number().positive().max(36).optional() }).strict().optional(),
   /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
@@ -504,6 +538,11 @@ export const zActivationBlockData = z
     for (const a of d.activations) {
       if (a.refund_if_failed && (a.trigger?.on !== "roll" || a.trigger.when !== "failed")) {
         ctx.addIssue({ code: "custom", message: `« ${a.id} » : « coût rendu si le jet rate encore » ne va qu'avec une réaction à un jet raté.` });
+      }
+      // Balayage lit le total de l'attaque ; l'ordre à un allié (Manœuvre tactique) suit aussi les dégâts d'une touche.
+      const surLeJet = a.trigger?.on === "roll" && (a.trigger.roll === "attack" || (a.trigger.roll === "damage" && a.follow_up_other !== undefined && "allies" in a.follow_up_other));
+      if (a.follow_up_other && (!a.follow_up || !surLeJet)) {
+        ctx.addIssue({ code: "custom", message: `« ${a.id} » : une suite sur une autre créature demande une suite et une réaction à un jet d'attaque (ou à ses dégâts, pour un allié).` });
       }
       for (const ops of [a.roll_operations ?? [], ...(a.variants ?? []).map((v) => v.roll_operations ?? [])]) {
         for (const message of rollOperationProblems(a.trigger, ops)) ctx.addIssue({ code: "custom", message: `« ${a.id} » : ${message}` });

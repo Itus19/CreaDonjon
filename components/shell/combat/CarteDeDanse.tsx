@@ -12,12 +12,15 @@ import type { ChoixDeDanse, PlacesDeDanse } from "@/lib/ui/reactionTableApi";
  * de plus, « Frapper {source} d'abord » (choisie d'office) ou « Sans frappe ».
  */
 export default function CarteDeDanse({
+  ordre = false,
   source,
   places,
   busy,
   onDanser,
   onLaisser,
 }: {
+  /** V4-197 (Manœuvre tactique) : un ordre de se replacer, pas une danse ; seule la question change. */
+  ordre?: boolean;
   source: string;
   places: PlacesDeDanse;
   busy: boolean;
@@ -48,7 +51,7 @@ export default function CarteDeDanse({
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-sm font-semibold text-accent">
-        {t("danseQuestion", { source, nom: places.label })}
+        {ordre ? t("ordreSeReplacer", { source }) : t("danseQuestion", { source, nom: places.label })}
       </p>
       <div
         role="radiogroup"

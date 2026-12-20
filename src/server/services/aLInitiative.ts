@@ -11,7 +11,7 @@ import { activateFeature } from "@/src/server/services/featureActivation";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { listCampaignCharacters, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { getActiveCombatForCampaign, listCombatParticipants, listPlayerCombatViewRows, setOwnInitiative, updateCombatParticipant } from "@/src/server/repos/combats";
-import { initiativeAvecBonus, lignesDuBonusDInitiative, type LigneDInitiative } from "@/src/core/rules/bonusDInitiative";
+import { initiativeAvecBonus, lignesDuBonusDInitiative, optionsDeLaPhrase, optionsDInitiative, type LigneDInitiative, type OptionDInitiative } from "@/src/core/rules/bonusDInitiative";
 import { evaluate } from "@/src/core/formula/evaluate";
 import type { FormulaNode } from "@/src/core/formula/ast";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -37,7 +37,17 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function jouerALInitiative(
   supabase: TypedClient,
-  params: { entityId: string; campaignId: string; callerId: string; callerIsGm: boolean; locale: Locale }
+  params: {
+    entityId: string;
+    campaignId: string;
+    callerId: string;
+    callerIsGm: boolean;
+    locale: Locale;
+    /** V4-197 (Embuscade) : les activations « sur choix » cochées avant le jet (`<règle>/<activation>`). */
+    choisies?: readonly string[];
+    /** V4-197 (solo) : la phrase du joueur, qui choisit les mêmes options par leur nom (« je tends une embuscade »). */
+    phrase?: string;
+  }
 ): Promise<string[]> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return [];
@@ -65,9 +75,12 @@ export async function jouerALInitiative(
   }
 
   let used = apres;
+  const choisies = [...(params.choisies ?? []), ...optionsDeLaPhrase(params.phrase, optionsDInitiative(ctx.sheet.features, apres, ctx.sheet.resources))];
   for (const f of ctx.sheet.features) {
     for (const a of f.activation?.activations ?? []) {
-      if (a.trigger?.on !== "event" || a.trigger.event !== "initiative" || a.trigger.automatic !== true) continue;
+      if (a.trigger?.on !== "event" || a.trigger.event !== "initiative") continue;
+      // V4-197 (Embuscade, esquisse A) : sans `automatic`, seulement si la case est cochée (ou la phrase du solo le dit).
+      if (a.trigger.automatic !== true && !choisies.includes(`${f.key}/${a.id}`)) continue;
       if (!initiativeUtile(a, used, ctx.sheet.resources)) continue;
       // V4-197 (Pirouettes coordonnées) : « si vous n'êtes pas Neutralisé ».
       if (a.initiative_bonus && estNeutralise(etat.conditions)) continue;
@@ -110,7 +123,7 @@ export async function jouerALInitiative(
  */
 async function partagerLeBonusDInitiative(
   supabase: TypedClient,
-  p: { ctx: CharacterActionContext; ruleKey: string; nom: string; bonus: { formula: FormulaNode; allies_within_m: number }; campaignId: string; callerId: string; callerIsGm: boolean },
+  p: { ctx: CharacterActionContext; ruleKey: string; nom: string; bonus: { formula: FormulaNode; allies_within_m?: number }; campaignId: string; callerId: string; callerIsGm: boolean },
 ): Promise<string[]> {
   const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
   if (!combat) return [];
@@ -164,4 +177,15 @@ export async function jouerALInitiativePourLesPj(
     faits.push(...(await jouerALInitiative(supabase, { ...params, entityId })));
   }
   return faits;
+}
+
+/**
+ * V4-197 (Embuscade, esquisse A) — les cases à montrer avant le jet d'Initiative de ce personnage : ses activations
+ * « sur choix » qu'il peut payer. Coût : la fiche et l'état de jeu (deux lectures), à l'ouverture de l'invitation.
+ */
+export async function optionsDInitiativeDuPersonnage(supabase: TypedClient, p: { entityId: string; campaignId: string; locale: Locale }): Promise<OptionDInitiative[]> {
+  const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
+  if (!ctx) return [];
+  const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);
+  return optionsDInitiative(ctx.sheet.features, etat.resources, ctx.sheet.resources);
 }

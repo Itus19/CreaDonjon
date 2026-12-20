@@ -1,4 +1,5 @@
 import "server-only";
+import { poserDernierPas } from "@/src/core/rules/dernierPas";
 import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
@@ -823,7 +824,8 @@ export async function pasDuPjEnCombat(
     if (mur) return { point: at[pj.id]!, metres: 0, cout: 0, reached: false, reste, mur: mur.label };
   }
   const depense = spendMovement(budget, pas.metres, vitesse);
-  await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget } as unknown as Json });
+  // V4-197 (Fente, esquisse A) : le pas qui le rapproche, lu par une réaction à élan.
+  await updateCombatParticipant(supabase, pj.id, { position: pas.point, turnUsage: { ...usage, budget: depense.budget, once: poserDernierPas(usage.once, stamp, pas.metres) } as unknown as Json });
   // V4-132 : les zones où il entre le frappent pendant son pas (chausse-trappes, billes, piège) ; retenu, il s'arrête où il est entré.
   const frappes: string[] = [];
   let retenu = false;

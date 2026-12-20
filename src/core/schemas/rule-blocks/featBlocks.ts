@@ -21,7 +21,8 @@ import { ABILITIES, type Ability } from "../../rules/abilities";
  * depuis V3.1-116 : les renommer obligerait à réécrire chaque fiche de choix.
  */
 // V4-136 : les Manifestations occultes de l'occultiste sont des dons de leur propre catégorie (choix de l'auteur à confirmer).
-export const FEAT_CATEGORIES = ["origin", "general", "fighting-style", "epic-boon", "eldritch-invocation"] as const;
+// V4-197 : `maneuver`, les manœuvres de combat choisies par case (comme les manifestations), données personnelles ou maison.
+export const FEAT_CATEGORIES = ["origin", "general", "fighting-style", "epic-boon", "eldritch-invocation", "maneuver"] as const;
 export type FeatCategory = (typeof FEAT_CATEGORIES)[number];
 
 export const zFeatBlockData = z.object({
