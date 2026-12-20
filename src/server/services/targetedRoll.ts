@@ -14,6 +14,7 @@ import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
 import { horsDAtteinteEthere, MARQUE_ETHERE } from "@/src/core/rules/clignotement";
+import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
@@ -1613,13 +1614,19 @@ export async function resolveTargetedRoll(
         fait(`Les effets qui durent de ${target.label} : CA ${target.ac + enPlus}.`);
       }
     }
-    const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+    const etatsBruts = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
+    // V4-195 (Épine mentale) : la cible révélée à l'assaillant (sa source) n'est pour lui ni Invisible ni Cachée ; ses effets sont
+    // déjà lus (`effetsSansFiche`) quand elle n'a pas de fiche de PJ.
+    const idsDeLAssaillant = attaquant ? [porteurDeLaLigne(attaquant, pcEntityIds), `participant:${attaquant.id}`, ...(attaquant.entity_id ? [attaquant.entity_id] : [])] : [];
+    const etats = (row: CombatParticipantRow | undefined) =>
+      row && row.id === target.id && effetsSansFiche.length > 0 ? etatsVusPar(etatsBruts(row), effetsSansFiche, porteurDeLaLigne(target, pcEntityIds), idsDeLAssaillant) : etatsBruts(row);
+    const cibleVue = etats(target).length === etatsBruts(target).length ? target : { ...target, conditions: etats(target) };
     const marques = advantageFromMarkers({ attackerSource: attaquant?.id ?? "", attackerConditions: etats(attaquant), targetConditions: etats(target), chosen: input.advantage });
     // V3.1-181 (ADR 0078) : qui voit qui. Une cible qu'on ne voit pas : désavantage ; un attaquant que la cible ne voit pas : avantage.
     // Rien n'est lu dans le cas courant (plein jour, personne d'Aveuglé, d'Invisible ni de Caché).
     const vue = attaquant
       ? await attackSightFor(supabase, {
-          combat, rows: tousParticipants, attacker: attaquant, target, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, callerIsGm: !joueur, ...(ctx ? { loaded: [ctx] } : {}),
+          combat, rows: tousParticipants.map((l) => (l.id === cibleVue.id ? cibleVue : l)), attacker: attaquant, target: cibleVue, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, callerIsGm: !joueur, ...(ctx ? { loaded: [ctx] } : {}),
         })
       : null;
     // V3.1-199, V4-105 (D10) : les liens à la source de l'assaillant (Charmé, Effrayé, Empoigné) demandent la source de

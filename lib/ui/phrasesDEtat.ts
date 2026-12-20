@@ -97,6 +97,7 @@ export function phrasesDEtat(effect: DurableEffect): string[] {
     if (lien.others_attack_disadvantage) phrases.push("Désavantage aux attaques contre toute autre cible que la source.");
     if (lien.source_attack_disadvantage) phrases.push("Désavantage aux attaques contre la source.");
     if (lien.source_social_advantage) phrases.push("La source a l'avantage à ses tests sociaux contre lui.");
+    if (lien.revealed_to_source) phrases.push("Ne peut se cacher de la source, et son Invisibilité ne lui sert à rien contre elle.");
   }
   // V4-118 (H9) : un état à niveaux (l'Épuisement).
   const l = effect.levels;

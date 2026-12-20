@@ -227,8 +227,10 @@ export const zSourceLinkBrick = z
     /** V4-195 (Malédiction) : désavantage aux attaques contre la source seule. */
     source_attack_disadvantage: z.boolean().optional(),
     source_social_advantage: z.boolean().optional(),
+    /** V4-195 (Épine mentale) : le porteur ne peut se cacher de sa source, et son Invisibilité ne lui sert à rien contre elle. */
+    revealed_to_source: z.boolean().optional(),
   })
-  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage, {
+  .refine((l) => l.no_approach || l.no_harm || (l.disadvantage_in_sight?.length ?? 0) > 0 || l.others_attack_disadvantage || l.source_attack_disadvantage || l.source_social_advantage || l.revealed_to_source, {
     message: "Un lien à la source sans aucun effet.",
   });
 export type SourceLinkBrick = z.infer<typeof zSourceLinkBrick>;
