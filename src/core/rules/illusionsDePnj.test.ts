@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appatSuivi, BRUIT_D_APPAT, BRUIT_D_APPAT_VOISIN, pieceDeLAppat, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
+import { appatSuivi, BRUIT_D_APPAT, BRUIT_D_APPAT_VOISIN, illusionDAppatEnImage, pieceDeLAppat, SILHOUETTE_D_APPAT, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -95,5 +95,16 @@ describe("V4-198 — l'appât se referme : qui suit le bruit tombe sur son lance
     expect(voisin.apparence).toBe(`${BRUIT_D_APPAT_VOISIN} « Cellier »`);
     expect(voisin.appat).toEqual({ vers: pieces[1] });
     expect(appatSuivi([voisin], "pj", "je suis la voix")?.id).toBe("i1");
+  });
+
+  it("avec Image majeure, l'appât est une silhouette blessée qui appelle à l'aide au fond de la pièce voisine, tenue par concentration", () => {
+    const vers = { name: "Cellier", description: "" };
+    const image = illusionDAppatEnImage({ ...base, incantation, utilises: {}, vers })!;
+    expect(image.sort.key).toBe("major-image");
+    expect(image.illusion).toMatchObject({ apparence: `${SILHOUETTE_D_APPAT} « Cellier »`, concentration: true, sens: "image_sound", appat: { vers } });
+    expect(phraseDIllusionPourLeJoueur(image.illusion, "pj")).toContain("silhouette blessée");
+    expect(appatSuivi([image.illusion], "pj", "je m'approche de la voix")?.id).toBe("i1");
+    expect(illusionDAppatEnImage({ ...base, incantation, utilises: { "spell:major-image": 1 }, vers })).toBeNull();
+    expect(illusionDAppatEnImage({ ...base, incantation, utilises: {}, vers, peutSeConcentrer: false })).toBeNull();
   });
 });

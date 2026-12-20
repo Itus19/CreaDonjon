@@ -44,7 +44,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
-import { appatSuivi, illusionDAppat, illusionDePiege, imageTenueParLePnj, pieceDeLAppat } from "@/src/core/rules/illusionsDePnj";
+import { appatSuivi, illusionDAppat, illusionDAppatEnImage, illusionDePiege, imageTenueParLePnj, pieceDeLAppat } from "@/src/core/rules/illusionsDePnj";
 import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
 import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -631,12 +631,20 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, ca
     const [page] = await listEntitiesByIds(supabase, [h.entityId]);
     const utilises = usagesAvantLeRepos(suite.usagesPnj?.[h.entityId], minutesAbsolues(scene.time));
     const lancer = { incantation, utilises, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true };
-    // Le mur d'une image d'abord ; faute d'image, un bruit trompeur d'Illusion mineure pour attirer le personnage,
-    // depuis une pièce voisine du wiki s'il y en a une (il s'y glisse et l'y attend caché).
-    let piege = illusionDePiege(lancer);
-    let vers: { name: string; description: string } | null = null;
-    if (!piege && lancer.incantation.sorts.some((s) => s.key === "minor-illusion")) {
-      vers = pieceDeLAppat(await piecesDuLieu(supabase, lieu), piece, seedFromId(cleDe(h.entityId)));
+    // Avec Image majeure et une pièce voisine au wiki : une silhouette blessée qui appelle à l'aide, au fond de cette
+    // pièce (il s'y glisse et l'y attend caché). Sinon le mur d'une image ; faute d'image, le bruit d'Illusion mineure,
+    // depuis une pièce voisine s'il y en a une.
+    const sait = (cle: string) => lancer.incantation.sorts.some((s) => s.key === cle);
+    let piecesLues: Promise<{ name: string; description: string }[]> | null = null;
+    const voisine = async () => pieceDeLAppat(await (piecesLues ??= piecesDuLieu(supabase, lieu)), piece, seedFromId(cleDe(h.entityId)));
+    let vers: { name: string; description: string } | null = sait("major-image") ? await voisine() : null;
+    let piege = vers ? illusionDAppatEnImage({ ...lancer, vers }) : null;
+    if (!piege) {
+      vers = null;
+      piege = illusionDePiege(lancer);
+    }
+    if (!piege && sait("minor-illusion")) {
+      vers = await voisine();
       piege = illusionDAppat({ ...lancer, vers });
     }
     if (!piege) continue;

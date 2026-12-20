@@ -323,6 +323,23 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     pieces = {};
   });
 
+  it("avec Image majeure et une pièce voisine : une silhouette blessée l'appelle, sa concentration suivie ; sans pièce voisine, le mur", async () => {
+    statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Major Image" }], reactions: [], legendary_actions: [] } };
+    pieces = { geole: [{ visibility_level: "public", rooms: [{ id: "cellier", name: "Cellier", description: "" }] }] };
+    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "pj", zone: "near" }, { entityId: "mage", zone: "near", disposition: "hostile" }] };
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(vu.faits.join(" ")).toContain("une silhouette blessée qui appelle à l'aide, au fond de la pièce voisine « Cellier »");
+    expect(vu.scene.concentrationsPnj).toEqual({ mage: { sort: "Image majeure" } });
+    expect(vu.scene.present.find((x) => x.entityId === "mage")?.room).toBe("Cellier");
+    const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je cours vers la voix", jetDInvestigation: () => 1 });
+    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    expect(suivie.scene.concentrationsPnj).toBeUndefined();
+    pieces = {};
+    const sansVoisine = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(sansVoisine.faits).toContain("On voit ici : un mur de pierre qui ferme la sortie.");
+    statblocks = {};
+  });
+
   it("une fois par PNJ et par pièce ; sa concentration suivie par la scène tient l'image", async () => {
     statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): 1/Day Each: Silent Image" }], reactions: [], legendary_actions: [] } };
     scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "mage", zone: "near", disposition: "hostile" }] };

@@ -40,6 +40,8 @@ export const MUR_DU_PIEGE = "un mur de pierre qui ferme la sortie";
 export const BRUIT_D_APPAT = "une voix qui appelle à l'aide, un peu plus loin";
 /** La voix qui vient d'une pièce voisine : suivie du nom de la pièce. */
 export const BRUIT_D_APPAT_VOISIN = "une voix qui appelle à l'aide, depuis la pièce voisine";
+/** L'appât d'Image majeure : suivi du nom de la pièce voisine. */
+export const SILHOUETTE_D_APPAT = "une silhouette blessée qui appelle à l'aide, au fond de la pièce voisine";
 
 interface Lancer {
   incantation: IncantationPnj;
@@ -111,6 +113,15 @@ export function illusionDAppat(p: Lancer & { vers?: { name: string; description:
   const illusion: Illusion = { ...poser(p, sort, vers ? `${BRUIT_D_APPAT_VOISIN} « ${vers.name} »` : BRUIT_D_APPAT), appat: { vers } };
   // À volonté, il relance son bruit tant qu'il attend : l'appât tient une demi-heure, le temps que le personnage le suive.
   return { illusion: sort.usages === null ? { ...illusion, jusquA: p.maintenant + APPAT_RELANCE_MINUTES } : illusion, sort };
+}
+
+/**
+ * L'appât d'Image majeure (une image avec ses sons, tenue par concentration) : une silhouette blessée qui appelle
+ * à l'aide au fond de la pièce voisine. Il lui faut une pièce voisine ; sans elle, son image mure la sortie.
+ */
+export function illusionDAppatEnImage(p: Lancer & { vers: { name: string; description: string } }): { illusion: Illusion; sort: SortDePnj } | null {
+  const sort = choisir(p, ["major-image"]);
+  return sort ? { illusion: { ...poser(p, sort, `${SILHOUETTE_D_APPAT} « ${p.vers.name} »`), appat: { vers: p.vers } }, sort } : null;
 }
 
 /**
