@@ -46,7 +46,10 @@ vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ogre") ? [{ entity_id: "ogre", data: OGRE }] : ids.includes("kobold") ? [{ entity_id: "kobold", data: KOBOLD }] : ids.includes("mimique") ? [{ entity_id: "mimique", data: MIMIQUE }] : []),
 }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "ysolde", is_pc: true, user_id: "u-y" }, { entity_id: "lyra", is_pc: true, user_id: "u-l" }] }));
+/** V4-195 : les effets qui durent de l'ogre (Apaisement des émotions). */
+let effetsDeLOgre: unknown[] = [];
 vi.mock("@/src/server/repos/activeEffects", () => ({
+  listFeatureEffectsForBearers: async () => effetsDeLOgre,
   deleteFeatureEffect: async (_s: unknown, id: string) => {
     supprimes.push(id);
   },
@@ -82,6 +85,7 @@ const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "camp", combatId: "c", userId: "mj", participantId: "p-ogre", locale: "fr" as const };
 
 beforeEach(() => {
+  effetsDeLOgre = [];
   lignes = [ligne({ id: "p-ogre", entity_id: "ogre", label: "l'ogre", conditions: ["grappled"] }), ligne({ id: "p-ysolde", entity_id: "ysolde", label: "Ysolde", is_ally: true }), ligne({ id: "p-lyra", entity_id: "lyra", label: "Lyra", is_ally: true })];
   prises = [{ cibleId: "p-ogre", sourceId: "p-ysolde", effetId: "00000000-0000-4000-8000-000000000001" }];
   de = 9;
@@ -184,5 +188,29 @@ describe("V4-198 — la prise d'une mimique impose le désavantage au dégagemen
     const r = await seDegagerALaTable(supabase, { ...base, participantId: "p-kobold" });
     expect(r.ok && r.faits[0]).toBe("le kobold tente de se dégager (prise de la mimique) : Acrobaties contre une prise qui colle (désavantage) : 5 contre DD 13 — raté.");
     expect(patchs).toHaveLength(0);
+  });
+});
+
+describe("V4-195 — l'immunité d'un effet (Apaisement des émotions) sur le monstre qui se dégage", () => {
+  const apaise = {
+    id: "fx-calme",
+    entity_id: null,
+    combat_participant_id: "p-ogre",
+    source_key: "calm-emotions",
+    label: "Apaisement des émotions",
+    modifiers: [{ target: "immune_condition.poisoned", op: "set", value: 1 }],
+    duration: { remainingRounds: 10, untilTurnEnd: null, untilRest: false },
+    payload: { effectId: "calm-emotions", activationId: "cast", source: "lyra", conditions: [], endsOn: [], concentration: true, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1 },
+  };
+
+  it("un état qui pèse sur ses tests (Empoisonné) ; sous l'immunité qu'un effet lui donne, il ne pèse plus", async () => {
+    lignes[0] = ligne({ id: "p-ogre", entity_id: "ogre", label: "l'ogre", conditions: ["grappled", "poisoned"] });
+    desSuite = [9, 0];
+    await seDegagerALaTable(supabase, base);
+    expect(jets).toEqual([]); // 1 + 6 = 7 : raté avec le désavantage
+    desSuite = [9, 0];
+    effetsDeLOgre = [apaise];
+    await seDegagerALaTable(supabase, base);
+    expect(jets[0]).toMatchObject({ total: 16 });
   });
 });

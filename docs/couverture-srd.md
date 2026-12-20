@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 205 | 34 | 100 | 339 | 60 % |
+| Sorts | 210 | 32 | 97 | 339 | 62 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 744 | 278 | 468 | 1490 | 50 % |
+| **Ensemble** | 749 | 276 | 465 | 1490 | 50 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 54 |
+| `other` (Autre) | 52 |
 
 ## Règles concernées, par brique
 
@@ -416,10 +416,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 54
+### `other` (Autre) — 52
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
-- Lueur d’espoir (`beacon-of-hope`) : récupère le maximum possible de points de vie chaque fois qu’on la soigne
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
 - Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
@@ -453,7 +452,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
-- Résistance (`resistance`) : elle réduit les dégâts subis de 1d4
 - Sanctuaire (`sanctuary`) : toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse
 - Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
@@ -478,10 +476,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 33
+### Sorts non jouables, niveaux 0 à 3 — 31
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
-- niveau 3 : Lueur d’espoir (`beacon-of-hope`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
 - niveau 3 : Clignotement (`blink`), partielle
 - niveau 2 : Apaisement des émotions (`calm-emotions`), partielle
@@ -504,7 +501,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
-- niveau 0 : Résistance (`resistance`), partielle
 - niveau 1 : Sanctuaire (`sanctuary`), partielle
 - niveau 0 : Crosse des druides (`shillelagh`), partielle
 - niveau 3 : Tempête de neige (`sleet-storm`), partielle
@@ -544,7 +540,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 73 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -567,8 +563,8 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 116
 | 1 | 17 | 20 | 85 % |
 | 2 | 17 | 20 | 85 % |
 | 3 | 11 | 15 | 73 % |
-| 4 | 3 | 9 | 33 % |
-| 5 | 6 | 16 | 38 % |
+| 4 | 4 | 9 | 44 % |
+| 5 | 7 | 16 | 44 % |
 | 6 | 0 | 7 | 0 % |
 | 7 | 4 | 10 | 40 % |
 | 8 | 3 | 5 | 60 % |
@@ -576,7 +572,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 65 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 67 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -595,10 +591,10 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 65 jouable(s) sur 107
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 5 | 7 | 71 % |
+| 0 | 6 | 7 | 86 % |
 | 1 | 14 | 15 | 93 % |
 | 2 | 15 | 17 | 88 % |
-| 3 | 13 | 19 | 68 % |
+| 3 | 14 | 19 | 74 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
 | 6 | 4 | 10 | 40 % |
@@ -608,7 +604,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 65 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 68 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 71 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -628,13 +624,13 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 68 jouable(s) sur 111
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 7 | 9 | 78 % |
+| 0 | 8 | 9 | 89 % |
 | 1 | 16 | 17 | 94 % |
 | 2 | 15 | 17 | 88 % |
 | 3 | 10 | 12 | 83 % |
-| 4 | 7 | 17 | 41 % |
+| 4 | 8 | 17 | 47 % |
 | 5 | 3 | 14 | 21 % |
-| 6 | 3 | 9 | 33 % |
+| 6 | 4 | 9 | 44 % |
 | 7 | 3 | 5 | 60 % |
 | 8 | 2 | 7 | 29 % |
 | 9 | 2 | 4 | 50 % |
@@ -770,7 +766,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 90 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 91 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -795,7 +791,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | 2 | 17 | 24 | 71 % |
 | 3 | 12 | 20 | 60 % |
 | 4 | 7 | 12 | 58 % |
-| 5 | 5 | 11 | 45 % |
+| 5 | 6 | 11 | 55 % |
 | 6 | 4 | 9 | 44 % |
 | 7 | 6 | 8 | 75 % |
 | 8 | 4 | 5 | 80 % |
@@ -803,7 +799,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -825,7 +821,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
 | 1 | 8 | 8 | 100 % |
 | 2 | 10 | 11 | 91 % |
 | 3 | 8 | 11 | 73 % |
-| 4 | 3 | 5 | 60 % |
+| 4 | 4 | 5 | 80 % |
 | 5 | 2 | 4 | 50 % |
 | 6 | 1 | 7 | 14 % |
 | 7 | 2 | 4 | 50 % |
@@ -834,7 +830,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 120 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 122 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -856,8 +852,8 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 120 jouable(s) sur 214
 | 1 | 27 | 30 | 90 % |
 | 2 | 26 | 34 | 76 % |
 | 3 | 18 | 28 | 64 % |
-| 4 | 11 | 25 | 44 % |
-| 5 | 6 | 24 | 25 % |
+| 4 | 12 | 25 | 48 % |
+| 5 | 7 | 24 | 29 % |
 | 6 | 5 | 19 | 26 % |
 | 7 | 6 | 15 | 40 % |
 | 8 | 5 | 12 | 42 % |

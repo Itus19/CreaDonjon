@@ -5290,6 +5290,32 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${pnj.label} passe outre ${nom} (sauvegarde de ${ABILITY_LABELS[garde.ability]} réussie).`);
       }
     }
+    // V4-195 (Sanctuaire) : un compagnon protégé (le personnage a posé la garde sur lui) : même JS, une fois par tour et par
+    // compagnon visé ; raté, le PNJ ne le vise pas. Les effets du combat sont lus une fois par round (déjà partagés).
+    if (ennemis.some((e) => !e.joueur)) {
+      const pcIdsGarde = new Set(pjEntite ? [pjEntite] : []);
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsGarde, callerIsGm: true });
+      const fichePnj = statblocks.get(pnj.entity_id);
+      const retenus = new Set<string>();
+      for (const e of ennemis) {
+        if (e.joueur) continue;
+        const ligne = lignes.find((l) => l.id === e.id);
+        if (!ligne) continue;
+        const porteur = porteurDeLaLigne(ligne, pcIdsGarde);
+        const protection = effetsDuCombatLus.find((x) => x.bearer === porteur && x.garde);
+        if (!protection?.garde) continue;
+        const g = protection.garde;
+        const bonus = fichePnj ? modificateurJetPnj(fichePnj, { kind: "save", key: g.ability, label: ABILITY_LABELS[g.ability] }) : 0;
+        const jet = resoudreJetPnj(bonus, g.dc, serverRng, sauvegardeSelonEtats(profilDe(pnj), g.ability), etatsActuels(pnj));
+        if (!jet.reussi) {
+          retenus.add(e.id);
+          faits.push(`${pnj.label} ne peut se résoudre à viser ${ligne.label} (${protection.label} : sauvegarde de ${ABILITY_LABELS[g.ability]} ratée).`);
+        } else {
+          faits.push(`${pnj.label} passe outre ${protection.label} sur ${ligne.label} (sauvegarde de ${ABILITY_LABELS[g.ability]} réussie).`);
+        }
+      }
+      if (retenus.size > 0) ennemis = ennemis.filter((e) => !retenus.has(e.id));
+    }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
