@@ -4468,6 +4468,27 @@ async function jouerTourDesPnjSansSelles(
   // V4-142 : la fin du tour du personnage. Englouti, s'il a porté assez de dégâts depuis l'intérieur (lus contre les PV que la
   // créature avait à la fin du passage d'avant, `MARQUE_PV_ENGLOUTISSEMENT`), elle fait sa sauvegarde de Constitution ou
   // régurgite ce qu'elle a englouti, À terre. Une créature morte libère ce qu'elle avait englouti (il s'en extrait, À terre).
+  /** Blessée de l'intérieur d'au moins son seuil depuis `avant` : sauvegarde de Constitution, ratée elle régurgite tout, À terre. */
+  const regurgiterSiBlesse = (ventre: CombatParticipantRow, avant: number) => {
+    const profil = ventre.entity_id ? engloutissements.get(ventre.entity_id) : undefined;
+    const dedans = profil ? engloutiesPar(ventre) : [];
+    if (!profil || dedans.length === 0 || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) return;
+    const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
+    const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng, null, etatsActuels(ventre));
+    const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
+    if (jet.reussi) {
+      faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
+      return;
+    }
+    for (const l of dedans) {
+      for (const key of etatsLevesParLaRegurgitation(etatsActuels(l))) retirerMarque(l, key);
+      if (!etatsActuels(l).includes("prone")) {
+        effets.push({ action: "apply_condition", who: `participant:${l.id}`, key: "prone" });
+        etatsPoses.set(l.id, [...(etatsPoses.get(l.id) ?? []), "prone"]);
+      }
+    }
+    faits.push(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${dedans.map((l) => l.label).join(", ")}, à terre près de lui.`);
+  };
   if (!params.reprise && !avantLePjSeulement && engloutissements.size > 0) {
     for (const ventre of lignes) {
       const profil = ventre.entity_id ? engloutissements.get(ventre.entity_id) : undefined;
@@ -4489,14 +4510,26 @@ async function jouerTourDesPnjSansSelles(
         continue;
       }
       const avant = ((ventre.resources_used ?? {}) as Record<string, number>)[MARQUE_PV_ENGLOUTISSEMENT];
-      if (!dedans.some((l) => l.id === pj.id) || avant === undefined || !doitRegurgiter({ pvAvant: avant, pvApres: pv.get(ventre.id) ?? 0, seuil: profil.seuil })) continue;
-      const fiche = ventre.entity_id ? statblocks.get(ventre.entity_id) : undefined;
-      const jet = resoudreJetPnj(fiche ? bonusDeFicheAllegee(fiche)("con") : 0, profil.ddRegurgiter, serverRng, null, etatsActuels(ventre));
-      const lu = `sauvegarde de Constitution : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.ddRegurgiter}`;
-      if (jet.reussi) faits.push(`${ventre.label} encaisse ${avant - (pv.get(ventre.id) ?? 0)} dégâts venus de l'intérieur et garde ce qu'il a englouti (${lu}).`);
-      else liberer(`${ventre.label}, blessé de l'intérieur, rate sa ${lu} : il régurgite ${qui}, à terre près de lui.`);
+      if (!dedans.some((l) => l.id === pj.id) || avant === undefined) continue;
+      regurgiterSiBlesse(ventre, avant);
     }
   }
+  /**
+   * V4-184 : un PNJ englouti (un allié du personnage) qui blesse de l'intérieur, pendant son tour, celle qui l'a
+   * englouti : les PV de celle-ci au début de son tour, comparés à la fin, sous le même seuil que pour le personnage.
+   */
+  const pvDuVentreAuDebut = new Map<string, { ventreId: string; pv: number }>();
+  const noterLeVentre = (pnj: CombatParticipantRow) => {
+    const ventreId = engloutiPar(etatsActuels(pnj));
+    if (ventreId !== null && (pv.get(ventreId) ?? 0) > 0) pvDuVentreAuDebut.set(pnj.id, { ventreId, pv: pv.get(ventreId) ?? 0 });
+  };
+  const regurgiterApresSonTour = (finissantId: string) => {
+    const lu = pvDuVentreAuDebut.get(finissantId);
+    pvDuVentreAuDebut.delete(finissantId);
+    const ventre = lu ? lignes.find((l) => l.id === lu.ventreId) : undefined;
+    if (!lu || !ventre || (pv.get(ventre.id) ?? 0) <= 0) return;
+    regurgiterSiBlesse(ventre, lu.pv);
+  };
 
   // V4-184 : le Nuage d'encre, à la fin du tour du personnage (sa réaction) : sous l'eau, la pieuvre blessée (ou que le
   // personnage serre de près) lâche un Cube d'encre à Visibilité nulle là où elle est, puis nage au plus loin de lui.
@@ -4525,7 +4558,9 @@ async function jouerTourDesPnjSansSelles(
       if (pause) break;
       if (finissant) compterLesTetes(finissant);
       if (finissant) eteindreDefensesMulti(finissant);
+      if (finissant && pvDuVentreAuDebut.size > 0) regurgiterApresSonTour(finissant);
       finissant = pnj.id;
+      if (engloutissements.size > 0) noterLeVentre(pnj);
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
     // V4-114 : après les actions légendaires d'une autre créature, c'est lui qui porte les coups.
     auteurDuCoup = pnj;
@@ -6354,6 +6389,7 @@ async function jouerTourDesPnjSansSelles(
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
   if (pause === null && finissant) compterLesTetes(finissant);
+  if (pause === null && finissant && pvDuVentreAuDebut.size > 0) regurgiterApresSonTour(finissant);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);
   ecrireLesTetes();
   // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).

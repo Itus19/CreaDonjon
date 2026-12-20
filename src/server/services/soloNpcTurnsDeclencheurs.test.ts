@@ -96,6 +96,12 @@ const FICHES: Record<string, unknown> = {
     reactions: [{ name: "Split", id: "split", text: DIVISION, play: { cost: "reaction" } }], legendary_actions: [],
   },
 };
+FICHES.champion = {
+  __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 18 }, hp: { value: 200 }, speed: "9 m",
+  abilities: { str: 20, dex: 10, con: 16, int: 10, wis: 10, cha: 10 }, traits: [],
+  actions: [{ name: "Greatsword", text: "Melee Attack Roll: +20, reach 5 ft. Hit: 30 (3d10) Slashing damage." }],
+  reactions: [], legendary_actions: [],
+};
 FICHES.gnoll = {
   __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 15 }, hp: { value: 27 }, speed: "9 m",
   abilities: { str: 14, dex: 12, con: 11, int: 6, wis: 10, cha: 7 }, traits: [],
@@ -580,6 +586,16 @@ describe("V4-142 — le ver pourpre avale sa proie empoignée", () => {
     expect(faits).toContain("le ver pourpre, blessé de l'intérieur, rate sa sauvegarde de Constitution : 16 (dé : 10) contre DD 21 : il régurgite Ysolde, à terre près de lui.");
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-pj", key: "englouti_par:p-ver" });
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "prone" });
+  });
+
+  it("V4-184 : un allié englouti lui porte 30 dégâts de l'intérieur pendant son tour : il le régurgite à terre", async () => {
+    const champion: Ligne = { id: "p-champion", entity_id: "champion", label: "la championne", is_ally: true, initiative: 5, display_order: 2, hp_current: 200, hp_max: 200, ac: 18, conditions: ["blinded", "restrained", "englouti_par:p-ver"], pos_x: null, pos_y: null };
+    modDeMoral = 5;
+    lignes = [pj(), ver(), champion];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("la championne attaque le ver pourpre");
+    expect(faits).toContain("le ver pourpre, blessé de l'intérieur, rate sa sauvegarde de Constitution : 16 (dé : 10) contre DD 21 : il régurgite la championne, à terre près de lui.");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-champion", key: "englouti_par:p-ver" });
   });
 
   it("mort, il libère ce qu'il avait englouti", async () => {
