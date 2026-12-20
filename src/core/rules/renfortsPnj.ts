@@ -113,3 +113,42 @@ export function cibleDArmeSpirituelle<T extends { id: string; pv: number; distan
   const aPortee = ennemis.filter((e) => e.pv > 0 && (e.distance === null || e.distance <= PORTEE_ARME_SPIRITUELLE + 0.01));
   return aPortee.find((e) => e.id === prefereeId) ?? [...aPortee].sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))[0] ?? null;
 }
+
+// ---------------------------------------------------------------------------
+// V4-184 : Restauration partielle et Dissipation de la magie (Aide divine du prêtre, du couatl, de la licorne)
+// ---------------------------------------------------------------------------
+
+/** Les états que Restauration partielle fait cesser (SRD 5.2.1), du plus grave au moins grave. */
+export const ETATS_DE_RESTAURATION = ["paralyzed", "blinded", "poisoned", "deafened"] as const;
+
+/** La portée d'un sort de contact, en mètres. */
+const CONTACT = 1.5;
+
+/**
+ * L'allié (ou lui-même) qu'il touche pour faire cesser l'état le plus grave ; `distance` `null` : pas de plan, le
+ * moteur le tient au contact. `null` : personne à soigner ainsi.
+ */
+export function cibleDeRestauration(candidats: readonly { id: string; etats: readonly string[]; distance: number | null }[]): { id: string; etat: string } | null {
+  for (const etat of ETATS_DE_RESTAURATION) {
+    const c = candidats.find((x) => x.etats.includes(etat) && (x.distance === null || x.distance <= CONTACT + 0.01));
+    if (c) return { id: c.id, etat };
+  }
+  return null;
+}
+
+/** La portée de Dissipation de la magie, en mètres (120 pieds). */
+export const PORTEE_DISSIPATION = 36;
+
+/**
+ * L'allié (ou lui-même) sous les effets de sorts du camp adverse qui imposent le plus d'états, à 36 m : les effets à
+ * dissiper. `null` : rien qui gêne un allié.
+ */
+export function cibleDeDissipation(candidats: readonly { id: string; distance: number | null; effets: readonly { instanceId: string; label: string; conditions: readonly string[] }[] }[]): { id: string; effets: { instanceId: string; label: string }[] } | null {
+  const genants = candidats
+    .filter((c) => c.distance === null || c.distance <= PORTEE_DISSIPATION + 0.01)
+    .map((c) => ({ id: c.id, effets: c.effets.filter((e) => e.conditions.length > 0) }))
+    .filter((c) => c.effets.length > 0)
+    .sort((a, b) => b.effets.reduce((s, e) => s + e.conditions.length, 0) - a.effets.reduce((s, e) => s + e.conditions.length, 0));
+  const c = genants[0];
+  return c ? { id: c.id, effets: c.effets.map((e) => ({ instanceId: e.instanceId, label: e.label })) } : null;
+}

@@ -681,6 +681,25 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13:1" });
   });
 
+  it("V4-184 : Restauration partielle sur l'allié paralysé au contact : l'état prend fin", async () => {
+    lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ initiative: 5, conditions: ["paralyzed"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Restauration partielle (action bonus) sur le gnoll");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
+  });
+
+  it("V4-184 : Dissipation de la magie sur l'allié que tient un sort du personnage", async () => {
+    // Sans Restauration partielle (qui passerait d'abord sur un allié paralysé).
+    FICHES.pretreDissipe = { ...(FICHES.pretre as Record<string, unknown>), actions: [...(FICHES.pretre as { actions: { name: string }[] }).actions.filter((a) => !a.name.startsWith("Divine Aid")), { name: "Divine Aid (3/Day)", text: "The priest casts Bless, Dispel Magic, or Healing Word, using the same spellcasting ability as Spellcasting.", play: { cost: "bonus", usage: { kind: "per_day", times: 3 } } }] };
+    const tenu = effetDEtatsDuSort({ sortKey: "hold-person", nom: "Immobilisation de personne", etats: ["paralyzed"], concentration: true, repete: null, lanceurId: "x", porteur: "participant:p-gnoll", round: 1 });
+    effetsEnBase = [{ ...effectToRow({ ...tenu, source: "pj" }, "hold-person"), id: "e-immo", entity_id: null, combat_participant_id: "p-gnoll" } as never];
+    lignes = [pj(), { ...pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), entity_id: "pretreDissipe" }, gnoll({ initiative: 5, conditions: ["paralyzed"], pos_x: null })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Dissipation de la magie (action bonus) sur le gnoll : Immobilisation de personne prend fin.");
+    expect(expirations.flat()).toContainEqual({ kind: "ended", effectInstanceIds: [expect.any(String)] });
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
+  });
+
   it("V4-184 : posé au round 1, le Sanctuaire tombe au round 11 (une minute)", async () => {
     roundDuCombat = 11;
     lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ hp_current: 10, initiative: 5, conditions: ["sanctuaire:p-pretre:13:1"] })];

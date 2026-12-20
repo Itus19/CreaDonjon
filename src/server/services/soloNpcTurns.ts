@@ -39,7 +39,7 @@ import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire, cibleDeDissipation, cibleDeRestauration } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
@@ -3799,6 +3799,8 @@ async function jouerTourDesPnjSansSelles(
    * se bat encore : Bénédiction (lui et deux alliés à 9 m, sa concentration ; jamais le personnage, que sa fiche
    * lit), sinon Sanctuaire sur l'allié debout le plus blessé, en péril. Marques `benediction:` et `sanctuaire:`.
    */
+  /** V4-184 : les effets déjà dissipés pendant ce passage. */
+  const dissipes: string[] = [];
   const renfortBonus = async (pnj: CombatParticipantRow, allies: readonly CombatParticipantRow[]) => {
     const incantation = incantationDe(pnj);
     if (!incantation || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
@@ -3835,6 +3837,40 @@ async function jouerTourDesPnjSansSelles(
         await frapper(pnj, cible.ligne, [attaque], "", 0, true);
         return;
       }
+    }
+    // V4-184 : Restauration partielle sur l'allié (ou lui-même) au contact qu'un état grave tient (Paralysé d'abord).
+    const restauration = dispo("lesser-restoration");
+    const aRestaurer = restauration ? cibleDeRestauration([pnj, ...allies].filter((l) => l.id !== pj.id && (pv.get(l.id) ?? 0) > 0).map((l) => ({ id: l.id, etats: clesDEtats(l), distance: l.id === pnj.id ? 0 : aPortee(l) }))) : null;
+    if (restauration && aRestaurer) {
+      const l = lignes.find((x) => x.id === aRestaurer.id)!;
+      retirerMarque(l, aRestaurer.etat);
+      depenser(restauration);
+      faits.push(`${pnj.label} lance Restauration partielle (action bonus) sur ${l.id === pnj.id ? "lui-même" : l.label} : ${etatFr(aRestaurer.etat)} prend fin.`);
+      return;
+    }
+    // V4-184 : Dissipation de la magie sur l'allié (ou lui-même) que des sorts du camp adverse gênent le plus, à 36 m.
+    const dissipation = dispo("dispel-magic");
+    const aDissiper = dissipation
+      ? cibleDeDissipation(
+          [pnj, ...allies].filter((l) => l.id !== pj.id && (pv.get(l.id) ?? 0) > 0).map((l) => ({
+            id: l.id,
+            distance: l.id === pnj.id ? 0 : aPortee(l),
+            effets: effetsDesPnj.filter((x) => x.ligneId === l.id && dissipes.every((d) => d !== x.e.instanceId)).flatMap((x) => {
+              const source = ligneDeLaCle(x.e.source);
+              return source && campDe(source) !== campDe(pnj) ? [{ instanceId: x.e.instanceId, label: x.e.label, conditions: x.e.conditions }] : [];
+            }),
+          })),
+        )
+      : null;
+    if (dissipation && aDissiper) {
+      const l = lignes.find((x) => x.id === aDissiper.id)!;
+      const ids = aDissiper.effets.map((e) => e.instanceId);
+      dissipes.push(...ids);
+      await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+      for (const x of effetsDesPnj) if (ids.includes(x.e.instanceId)) for (const c of x.e.conditions) if (clesDEtats(l).includes(c)) retirerMarque(l, c);
+      depenser(dissipation);
+      faits.push(`${pnj.label} lance Dissipation de la magie (action bonus) sur ${l.id === pnj.id ? "lui-même" : l.label} : ${aDissiper.effets.map((e) => e.label).join(", ")} prend fin.`);
+      return;
     }
     const benediction = concentre ? undefined : dispo("bless");
     if (benediction) {

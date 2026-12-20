@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, cibleDeDissipation, cibleDeRestauration, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
 
 /** V4-176 — les sorts de renfort qu'un PNJ lance en action bonus (Aide divine) : Bénédiction et Sanctuaire, en marques. */
 
@@ -60,5 +60,19 @@ describe("V4-184 — Arme spirituelle", () => {
     expect(cibleDArmeSpirituelle(ennemis, "visee")?.id).toBe("visee");
     expect(cibleDArmeSpirituelle(ennemis, "loin")?.id).toBe("pres");
     expect(cibleDArmeSpirituelle([{ id: "x", pv: 3, distance: null }], null)?.id).toBe("x");
+  });
+});
+
+describe("Restauration partielle et Dissipation de la magie (V4-184)", () => {
+  it("l'état le plus grave d'un allié au contact", () => {
+    expect(cibleDeRestauration([{ id: "a", etats: ["poisoned"], distance: 1 }, { id: "b", etats: ["paralyzed"], distance: 1.5 }])).toEqual({ id: "b", etat: "paralyzed" });
+    expect(cibleDeRestauration([{ id: "a", etats: ["paralyzed"], distance: 6 }])).toBeNull();
+    expect(cibleDeRestauration([{ id: "a", etats: ["prone"], distance: null }])).toBeNull();
+  });
+  it("l'allié que des sorts adverses gênent le plus, à 36 m", () => {
+    const e = (instanceId: string, conditions: string[]) => ({ instanceId, label: instanceId, conditions });
+    expect(cibleDeDissipation([{ id: "a", distance: 10, effets: [e("lent", ["slowed"])] }, { id: "b", distance: 20, effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] }])).toEqual({ id: "b", effets: [{ instanceId: "immo", label: "immo" }, { instanceId: "peur", label: "peur" }] });
+    expect(cibleDeDissipation([{ id: "a", distance: 40, effets: [e("immo", ["paralyzed"])] }])).toBeNull();
+    expect(cibleDeDissipation([{ id: "a", distance: 5, effets: [e("bonus", [])] }])).toBeNull();
   });
 });
