@@ -73,7 +73,8 @@ import { randomUUID } from "node:crypto";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Point } from "@/src/core/rules/geometry";
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
-import { placeDeRecul, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
+import { placeDeRecul, reactionDeCa, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
+import { paradeContreUnPnj } from "@/src/core/rules/reactionsEntrePnj";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   MARQUE_PV_ENGLOUTISSEMENT,
@@ -113,6 +114,10 @@ import {
   etatsDeLEngloutie,
   etatsLevesParLaRegurgitation,
   lancerLesDegats,
+  detournementDe,
+  alliesDuDetournement,
+  deviationDe,
+  deviationDeclenchee,
   priseALaTouche,
   tailleDeLaLigne,
   marqueDeTaille,
@@ -2167,7 +2172,83 @@ async function jouerTourDesPnjSansSelles(
    * `sansFenetre` (V4-115) : une action légendaire, jouée entre deux tours, n'ouvre pas de fenêtre de réaction
    * (Bouclier, Représailles) : la reprise du tour des PNJ ne sait reprendre qu'au tour d'un PNJ.
    */
-  const frapper = async (pnj: CombatParticipantRow, cibleVisee: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false): Promise<boolean> => {
+  /** V4-224 : ceux qui ont réagi pendant ce passage (sa ligne relue ne le dit pas encore). */
+  const ontReagi = new Set<string>();
+  const reactionLibreDe = (l: CombatParticipantRow) =>
+    !ontReagi.has(l.id) && (pv.get(l.id) ?? 0) > 0 && peutReagir({ ...l, hp_current: pv.get(l.id) ?? l.hp_current, conditions: clesDEtats(l) }, scene, definitions) && reactionLibreCeRound(usageDe(l), combat.round);
+  const reagirEntrePnj = async (l: CombatParticipantRow) => {
+    ontReagi.add(l.id);
+    await depenserReaction(supabase, l, combat, params.callerId);
+  };
+  /** V4-224 : deux places échangées sur le plan (écrites en fin de tour avec les autres pas). */
+  const echangerLesPlaces = (a: CombatParticipantRow, b: CombatParticipantRow) => {
+    const ici = at[a.id];
+    const la = at[b.id];
+    if (!ici || !la) return;
+    at[a.id] = la;
+    at[b.id] = ici;
+    bouges.add(a.id);
+    bouges.add(b.id);
+  };
+  /**
+   * V4-224 — Détourner l'attaque (chef gobelin) quand un autre PNJ l'attaque (un compagnon du personnage) : un allié
+   * debout, de taille permise, à portée sur le plan (sans plan : dans la même zone que lui), le plus de PV d'abord.
+   */
+  const detournementEntrePnj = (assaillant: CombatParticipantRow, l: CombatParticipantRow): { nom: string; allie: CombatParticipantRow } | null => {
+    const profil = l.entity_id ? detournementDe(statblocks.get(l.entity_id)?.reactions ?? []) : null;
+    if (!profil || !reactionLibreDe(l)) return null;
+    const zoneDe = (x: CombatParticipantRow) => (x.entity_id ? (zones.get(x.entity_id) ?? null) : null);
+    const candidats = lignes.flatMap((x): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
+      if (x.id === l.id || x.id === pj.id || x.id === assaillant.id || x.is_ally !== l.is_ally || !auCombat(x)) return [];
+      const taille = tailleDeLaLigne(etatsActuels(x), x.entity_id ? statblocks.get(x.entity_id)?.size : null);
+      if (at[l.id] && at[x.id]) return [{ id: x.id, taille, pv: pv.get(x.id) ?? 0, distance: distance(at[l.id]!, at[x.id]!) }];
+      return zoneDe(x) !== null && zoneDe(x) === zoneDe(l) ? [{ id: x.id, taille, pv: pv.get(x.id) ?? 0, distance: null }] : [];
+    });
+    const choisi = alliesDuDetournement(profil, candidats)[0];
+    const allie = choisi ? lignes.find((x) => x.id === choisi.id) : undefined;
+    return allie ? { nom: profil.nom, allie } : null;
+  };
+  /** V4-224 — la Parade ou le Bouclier du PNJ touché par un autre PNJ, s'ils font rater le coup. */
+  const paradeEntrePnj = (l: CombatParticipantRow, coup: { total: number; naturel: number; ca: number; corpsACorps: boolean }) => {
+    const fiche = l.entity_id ? statblocks.get(l.entity_id) : undefined;
+    if (!fiche) return null;
+    const r = reactionDeCa(fiche.reactions);
+    const utilises = usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>);
+    return paradeContreUnPnj({
+      reactions: fiche.reactions,
+      etats: clesDEtats(l),
+      ...coup,
+      armeEnMain: npcAttacks(fiche.actions).some((a) => a.melee),
+      usagesDuBouclier: r?.bouclier ? (utilises[r.bouclier.cle] ?? 0) : 0,
+      reactionLibre: reactionLibreDe(l),
+    });
+  };
+  /**
+   * V4-224 — Dévier le projectile (géant de pierre) touché par le tir d'un autre PNJ : les dégâts baissent de ses dés ;
+   * réduits à 0, il renvoie la force du coup au tireur (sa sauvegarde, ratée les dégâts). Rend les dégâts qui restent.
+   */
+  const deviationEntrePnj = async (tireur: CombatParticipantRow, l: CombatParticipantRow, coup: { aDistance: boolean; type: string | null; degats: number }): Promise<{ degats: number; phrase: string } | null> => {
+    const profil = l.entity_id ? deviationDe(statblocks.get(l.entity_id)?.reactions ?? []) : null;
+    if (!profil || !deviationDeclenchee(profil, coup) || (profil.usage && !usageDisponible(l)(profil.usage)) || !reactionLibreDe(l)) return null;
+    await reagirEntrePnj(l);
+    if (profil.usage) usagesApres.set(l.id, depenserUsage(usagesApres.get(l.id) ?? ((l.resources_used ?? {}) as Record<string, number>), profil.usage));
+    const [reduite] = lancerLesDegats([profil.reduction], serverRng);
+    const reste = Math.max(0, coup.degats - reduite!.montant);
+    let phrase = ` ${l.label} réagit (${abilityName(profil.nom)}) : il dévie le projectile, les dégâts baissent de ${reduite!.montant} (${coup.degats} → ${reste}).`;
+    if (reste === 0 && profil.renvoi && (pv.get(tireur.id) ?? 0) > 0) {
+      const jet = resoudreJetPnj(await sauvegardeDe(tireur, profil.renvoi.ability), profil.renvoi.dd, serverRng);
+      const [renvoi] = lancerLesDegats([profil.renvoi.degats], serverRng);
+      const lu = `sauvegarde de ${ABILITY_LABELS[profil.renvoi.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${profil.renvoi.dd}`;
+      phrase += jet.reussi ? ` Il renvoie la force du coup sur ${tireur.label} (${lu}) : réussie, sans dégâts.` : ` Il renvoie la force du coup sur ${tireur.label} (${lu}) : ratée, ${renvoi!.montant} dégâts de force.`;
+      if (!jet.reussi) await toucher(tireur, renvoi!.montant, [], [profil.renvoi.degats.type]);
+    }
+    return { degats: reste, phrase };
+  };
+  /**
+   * V4-224 — `opts.des` : les dés du premier coup, rejoués (l'attaque détournée sur un allié garde son jet) ;
+   * `opts.sansDetour` : la nouvelle cible ne détourne pas à son tour.
+   */
+  const frapper = async (pnj: CombatParticipantRow, cibleVisee: CombatParticipantRow, attaques: readonly NpcAttack[], avantDepart: string, bonusAbri: number, sansFenetre = false, opts?: { des?: readonly number[]; sansDetour?: true }): Promise<boolean> => {
     auteurDuCoup = pnj;
     let avant = avantDepart;
     // V4-95 : le Bouclier d'attraction des projectiles du personnage attire un tir qui vise une créature à 3 m de lui.
@@ -2298,7 +2379,7 @@ async function jouerTourDesPnjSansSelles(
         ...(insaisissable ? { insaisissable } : {}),
       };
       // V4-154 : les dés gardés, pour refaire l'issue d'une sauvegarde changée par une réaction sans rien relancer.
-      const des = desEnregistres(serverRng);
+      const des = desEnregistres(i === 0 && opts?.des ? desRejoues(opts.des, serverRng) : serverRng);
       const jet = resoudreAttaquePnj(attaqueJouee, ca, des.rng, sauvegardes, avantageDesMarques, optionsDuJet);
       const siSauvegardeReussie = (ability: Ability) =>
         resoudreAttaquePnj(attaqueJouee, ca, desRejoues(des.tirages, serverRng), { ...sauvegardes, [ability]: (sauvegardes[ability] ?? 0) + 100 }, avantageDesMarques, optionsDuJet);
@@ -2308,6 +2389,30 @@ async function jouerTourDesPnjSansSelles(
         ...jet.sauvegardes.map((s) => ` Sauvegarde de ${ABILITY_LABELS[s.ability as Ability] ?? s.ability} : ${s.total} contre DD ${s.dc} — ${s.passed ? "réussie" : "ratée"}.`),
         ...jet.etats.map((e) => ` ${cible.label} est ${etatFr(e)}.`),
       ].join("");
+      // V4-224 : un PNJ touché par l'attaque d'un autre PNJ réagit comme contre le personnage : le chef gobelin
+      // détourne l'attaque sur un allié (le même dé, relu contre lui), la Parade ou le Bouclier font rater le coup.
+      if (cible.id !== pj.id && jet.touche && ca !== null) {
+        const detour = !opts?.sansDetour ? detournementEntrePnj(pnj, cible) : null;
+        if (detour) {
+          await reagirEntrePnj(cible);
+          echangerLesPlaces(cible, detour.allie);
+          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu} — touché, mais ${cible.label} réagit (${abilityName(detour.nom)}) : ${detour.allie.label} prend sa place et devient la cible.`);
+          return frapper(pnj, detour.allie, attaques.slice(i), "", bonusAbri, sansFenetre, { des: des.tirages, sansDetour: true });
+        }
+        const parade = paradeEntrePnj(cible, { total: jet.total, naturel: jet.naturel, ca, corpsACorps: attaque.melee && !attaque.ranged });
+        if (parade) {
+          if (parade.reaction) await reagirEntrePnj(cible);
+          if (parade.bouclier) {
+            if (parade.bouclier.usages !== null) usagesApres.set(cible.id, depenserUsage(usagesApres.get(cible.id) ?? ((cible.resources_used ?? {}) as Record<string, number>), parade.bouclier.cle));
+            effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: SHIELD_MARKER });
+            etatsPoses.set(cible.id, [...(etatsPoses.get(cible.id) ?? []), SHIELD_MARKER]);
+          }
+          const comment = parade.bouclier ? `il lance Bouclier (${abilityName(parade.nom)}, +5 à la CA, ${parade.ca})` : parade.reaction ? `${abilityName(parade.nom)} : CA ${parade.ca}` : `son Bouclier tient encore, CA ${parade.ca}`;
+          faits.push(`${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu} — paré : ${cible.label} réagit (${comment}).`);
+          avant = "";
+          continue;
+        }
+      }
       // V3.2-221 : le personnage touché peut réagir (Bouclier) ; le tour s'arrête et lui demande, avant tout dégât.
       if (!sansFenetre && cible.id === pj.id && jet.touche && ca !== null && pj.entity_id) {
         const phrase = `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel}) contre CA ${ca}${abriLu}`;
@@ -2406,6 +2511,9 @@ async function jouerTourDesPnjSansSelles(
       // V4-150 : le personnage touché peut réagir aux dégâts (Mots cinglants, Esquive instinctive) ; le tour attend.
       let degats = jet.degats;
       let reactionAuxDegats = "";
+      // V4-224 : le géant de pierre touché par le tir d'un autre PNJ dévie le projectile.
+      const deviation = cible.id !== pj.id && jet.touche ? await deviationEntrePnj(pnj, cible, { aDistance: attaque.ranged && !attaque.melee, type: jet.typesPortes[0] ?? null, degats }) : null;
+      if (deviation) degats = deviation.degats;
       // V4-173 : une attaque légendaire (sans autre fenêtre) ouvre celle des dégâts sur son dernier coup (Défense du chasseur supérieure).
       const fenetreLegendaire = sansFenetre && contexteLegendaire !== null && pausePossible() && i === attaques.length - 1;
       // V4-138 : son familier touché, le personnage peut lui donner la Résistance (Engagement du maître des chaînes, sa Réaction).
@@ -2445,7 +2553,7 @@ async function jouerTourDesPnjSansSelles(
       faits.push(
         `${pnj.label}${avant} attaque ${cible.label} avec ${attaque.name}${sape} : ${jet.total} (dé : ${jet.naturel})${verdict}` +
           `${jet.critique ? " — critique" : jet.naturel === 1 ? " — échec critique" : ""}.` +
-          (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}` : "")
+          (jet.touche ? ` Dégâts : ${degats}${types ? ` ${types}` : ""}${reactionAuxDegats}.${suites}${deviation ? deviation.phrase : ""}` : "")
       );
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
@@ -3799,19 +3907,32 @@ async function jouerTourDesPnjSansSelles(
     }
   };
   /**
-   * V4-184 — la Morsure d'un lycanthrope sur le personnage (un Humanoïde) : sa sauvegarde de Constitution (d20 du serveur) ;
+   * V4-184 — la Morsure d'un lycanthrope sur le personnage ou un compagnon (un Humanoïde) : sa sauvegarde de Constitution (d20 du serveur) ;
    * ratée, la malédiction le gagne (effet qui dure sur son entité, étiqueté `curse`, levé par Délivrance des malédictions) ;
    * réussie, il est immunisé contre la malédiction de ce lycanthrope (marque sur sa ligne, le combat dure moins de 24 h).
-   * Une seule malédiction par sorte de lycanthrope. Ce qui arrive à 0 PV attend la décision de l'auteur.
+   * Une seule malédiction par sorte de lycanthrope. V4-224 : un compagnon Humanoïde du personnage aussi (l'effet sur son entité).
    */
   const malediction = new Map<string, { devient: string; pv: number; par: string }>();
+  /** V4-224 : les compagnons humanoïdes maudits pendant ce passage (par ligne), et les malédictions qu'ils portaient déjà (lues une fois). */
+  const maledictionDesCompagnons = new Map<string, { devient: string; pv: number; par: string }>();
+  let maledictionsDejaPortees: ActiveDurableEffect[] | null = null;
+  const maledictionsDesCompagnons = async (): Promise<ActiveDurableEffect[]> => {
+    const ids = lignes.filter((l) => l.id !== pj.id && l.is_ally === pj.is_ally && l.entity_id !== null).map((l) => l.entity_id!);
+    maledictionsDejaPortees ??= ids.length === 0 ? [] : (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: ids, participantIds: [] })).flatMap((r) => (r.entity_id ? (effectFromRow(r, r.entity_id) ?? []) : [])).filter((e) => e.effectId.startsWith("lycanthropie:"));
+    return maledictionsDejaPortees;
+  };
+  /** V4-224 : un compagnon du personnage, Humanoïde, qu'une Morsure de lycanthrope peut maudire. */
+  const compagnonHumanoide = (l: CombatParticipantRow) => l.id !== pj.id && l.is_ally === pj.is_ally && l.entity_id !== null && (typesDeLaSource(l).typesDeCreature ?? []).includes("humanoid");
   const maledictionApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<void> => {
-    if (cible.id !== pj.id || !pjEntite || (pv.get(cible.id) ?? 0) <= 0) return;
+    const surLePj = cible.id === pj.id;
+    const porteur = surLePj ? pjEntite : compagnonHumanoide(cible) ? cible.entity_id : null;
+    if (!porteur || (pv.get(cible.id) ?? 0) <= 0) return;
     const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
     const cap = action ? maledictionALaTouche(action.text) : null;
     if (!cap) return;
     const cle = cleDeMalediction(cap.devient);
-    if (malediction.has(cle) || estDejaMaudit(effetsDuPj, pjEntite, cap.devient) || estImmunise(clesDEtats(cible), cle, pnj.id)) return;
+    const deja = surLePj ? malediction.has(cle) || estDejaMaudit(effetsDuPj, porteur, cap.devient) : maledictionDesCompagnons.has(cible.id) || estDejaMaudit(await maledictionsDesCompagnons(), porteur, cap.devient);
+    if (deja || estImmunise(clesDEtats(cible), cle, pnj.id)) return;
     const naturel = serverRng.nextInt(20) + 1;
     const total = naturel + (await sauvegardeDe(cible, cap.ability));
     const lu = `sauvegarde de Constitution : ${total} (dé : ${naturel}) contre DD ${cap.dc}`;
@@ -3820,10 +3941,10 @@ async function jouerTourDesPnjSansSelles(
       faits.push(`${cible.label} résiste à la malédiction de ${pnj.label} (${lu}) et n'y craint plus rien de sa part pendant 24 heures.`);
       return;
     }
-    malediction.set(cle, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) });
+    (surLePj ? malediction.set(cle, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) }) : maledictionDesCompagnons.set(cible.id, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) }));
     const nom = `Malédiction du lycanthrope (${nomSansForme(pnj.label)})`;
-    const effet = effectToRow(effetDeMalediction({ devient: cap.devient, nom, porteur: pjEntite, source: `participant:${pnj.id}`, round: combat.round ?? null }), cle);
-    await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: pjEntite }, label: effet.label, sourceKey: effet.source_key, modifiers: effet.modifiers as unknown as Json, duration: effet.duration as unknown as Json, payload: effet.payload as unknown as Json });
+    const effet = effectToRow(effetDeMalediction({ devient: cap.devient, nom, porteur, source: `participant:${pnj.id}`, round: combat.round ?? null }), cle);
+    await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: porteur }, label: effet.label, sourceKey: effet.source_key, modifiers: effet.modifiers as unknown as Json, duration: effet.duration as unknown as Json, payload: effet.payload as unknown as Json });
     faits.push(`La malédiction de ${pnj.label} gagne ${cible.label} (${lu}) : seule Délivrance des malédictions peut la lever.`);
   };
   const petrificationApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<boolean> => {
@@ -6695,6 +6816,23 @@ async function jouerTourDesPnjSansSelles(
       faits.push(`${pj.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${pj.label} se relève lycanthrope comme lui, à ${maudit.pv} PV, perdu pour les siens. Sa partie s'arrête là ; la relève peut prendre la suite.`);
     }
   }
+  // V4-224 : un compagnon maudit par un lycanthrope (ce passage ou avant) qui tombe à 0 PV ne tombe pas : il se relève
+  // lycanthrope à 10 PV et passe dans l'autre camp, sous la coupe du MJ (écrit après les PV, plus bas).
+  const devenusLycanthropes: { ligne: CombatParticipantRow; pv: number; isAlly: boolean }[] = [];
+  if (pause === null) {
+    const tombes = lignes.filter((l) => l.id !== pj.id && l.is_ally === pj.is_ally && l.entity_id !== null && (l.hp_current ?? 0) > 0 && (pv.get(l.id) ?? 0) <= 0);
+    const anciennes = tombes.length > 0 && tombes.some((l) => !maledictionDesCompagnons.has(l.id)) ? await maledictionsDesCompagnons() : [];
+    for (const l of tombes) {
+      const ancienne = anciennes.find((e) => e.bearer === l.entity_id);
+      const maudit = maledictionDesCompagnons.get(l.id) ?? (ancienne ? { devient: ancienne.effectId.slice("lycanthropie:".length), pv: 10, par: /\((.+)\)$/.exec(ancienne.label)?.[1] ?? ancienne.label } : null);
+      if (!maudit) continue;
+      devenusLycanthropes.push({ ligne: l, pv: maudit.pv, isAlly: !l.is_ally });
+      // Ce qui suit (la fin du combat, le moral) le voit debout, de l'autre camp.
+      pv.set(l.id, maudit.pv);
+      l.is_ally = !l.is_ally;
+      faits.push(`${l.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${l.label} se relève lycanthrope, à ${maudit.pv} PV, et se retourne contre ${pj.label}.`);
+    }
+  }
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;
   for (const l of lignes) {
@@ -6762,6 +6900,14 @@ async function jouerTourDesPnjSansSelles(
         combatId: combat.id,
       })
     : { changes: [] as string[] };
+
+  // V4-224 : le compagnon devenu lycanthrope : 10 PV, l'autre camp, debout (sa fiche à lui garde ses PV aussi).
+  for (const d of devenusLycanthropes) {
+    await updateCombatParticipant(supabase, d.ligne.id, { hpCurrent: d.pv, isAlly: d.isAlly, conditions: clesDEtats(d.ligne).filter((c) => c !== "unconscious" && c !== "dead") as unknown as Json });
+    if (d.ligne.entity_id && compagnons.has(d.ligne.entity_id)) {
+      await applyRuntimeStateChange(supabase, { entityId: d.ligne.entity_id, campaignId: params.campaignId, patch: { hp: { current: d.pv }, death_saves: { success: 0, fail: 0 } }, note: "Devenu lycanthrope", sessionId: await getOrOpenSessionForCampaign(supabase, params.campaignId), actor: "system", actorUserId: null });
+    }
+  }
 
   // V4-68 : les empoignades posées ce tour gardent leur source ; celles qui ont cessé perdent leur effet.
   for (const x of prisesPosees) {
