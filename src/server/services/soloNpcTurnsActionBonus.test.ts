@@ -166,7 +166,7 @@ describe("V4-140 — l'action bonus des créatures au tour solo", () => {
     zone = "engaged";
     actions = [epee, FORME];
     lignes = [pj(), pnj()];
-    expect((await jouer()).join(" ")).toContain("le gobelin prend sa forme hybride (Shape-Shift, action bonus) ; son profil ne change pas.");
+    expect((await jouer()).join(" ")).toContain("le gobelin prend sa forme hybride (Shape-Shift, action bonus) : taille grande.");
     lignes = [pj(), { ...pnj(), resources_used: { "shape-shift": 1 } } as Ligne];
     expect((await jouer()).join(" ")).not.toContain("forme hybride");
   });

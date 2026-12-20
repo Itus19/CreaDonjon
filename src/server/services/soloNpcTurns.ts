@@ -5182,7 +5182,8 @@ async function jouerTourDesPnjSansSelles(
     marcherDArbreEnArbre(pnj, campDe(pj) !== campDe(pnj) && auCombat(pj) ? pj : undefined, sansBonus);
     // V4-184 : ceux qu'envoûte son Chant marchent vers la harpie.
     await attirerParLeChant(pnj);
-    if (forme && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
+    // V4-184 : un lycanthrope que le moteur lit (sa forme, sa taille) passe par sa propre tenue, plus bas.
+    if (forme && !lycanthropies.has(pnj.entity_id) && !sansBonus && !bonusJoues.has(pnj.id) && !(utilisesForme[forme.cle] ?? 0) && adversaires.some(auCombat)) {
       depenserActionBonus(pnj, null);
       usagesApres.set(pnj.id, { ...utilisesForme, [forme.cle]: 1 });
       faits.push(`${pnj.label} prend sa forme hybride (${abilityName(forme.nom)}, action bonus) ; son profil ne change pas.`);
@@ -5481,14 +5482,16 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : un lycanthrope dans sa vraie forme prend sa forme hybride (action bonus), où toutes ses attaques se jouent,
     // à sa taille (« Large wolf-humanoid hybrid ») ; la tactique fixe du moteur, au premier tour où il peut agir.
     const lycan = lycanthropies.get(pnj.entity_id);
-    if (lycan && formeTenue(etatsActuels(pnj)) === null && (!lycan.bonus || !bonusJoues.has(pnj.id))) {
-      if (lycan.bonus) depenserActionBonus(pnj, null);
+    // Une forme prise avant V4-184 (l'usage noté, sans marque) se tient sans geste ni phrase.
+    const dejaHybride = forme !== null && (utilisesForme[forme.cle] ?? 0) > 0;
+    if (lycan && formeTenue(etatsActuels(pnj)) === null && (dejaHybride || ((!lycan.bonus || (!bonusJoues.has(pnj.id) && !sansBonus)) && adversaires.some(auCombat)))) {
+      if (lycan.bonus && !dejaHybride) depenserActionBonus(pnj, null);
       const tailleTenue = etatsActuels(pnj).find((c) => c.startsWith("taille:"));
       if (tailleTenue) retirerMarque(pnj, tailleTenue);
       const marques = [`${PREFIXE_FORME}${FORME_HYBRIDE}`, marqueDeTaille(lycan.hybride)];
       for (const key of marques) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key });
       pnj.conditions = [...etatsDe(pnj).filter((c) => c !== tailleTenue), ...marques];
-      faits.push(`${pnj.label} prend sa forme ${FORMES_DE_LYCANTHROPE_FR[FORME_HYBRIDE]} (${abilityName(lycan.nom)}${lycan.bonus ? ", action bonus" : ""}) : taille ${TAILLES_FR[lycan.hybride].toLowerCase()}.`);
+      if (!dejaHybride) faits.push(`${pnj.label} prend sa forme ${FORMES_DE_LYCANTHROPE_FR[FORME_HYBRIDE]} (${abilityName(lycan.nom)}${lycan.bonus ? ", action bonus" : ""}) : taille ${TAILLES_FR[lycan.hybride].toLowerCase()}.`);
     }
     // V4-184 : seulement les attaques de la forme qu'il tient.
     const attaques = toutesSesAttaques.filter(dansSaForme(pnj));
