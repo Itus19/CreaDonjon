@@ -72,6 +72,9 @@ interface SoloContexteValeur {
   /** V3.2-67 : le dernier élément du fil pendant un combat, pour relire le volet Combat quand un tour s'y ajoute. */
   repereCombat: number | null;
   definirCombat: (combatId: string | null, repere: number | null) => void;
+  /** V4-212 : joue une phrase comme une action libre du fil (l'atelier : « Je fabrique… ») ; `null` hors du Jeu solo (le jeu à distance, l'écran de bataille). */
+  envoyerAuJeu: ((phrase: string) => void) | null;
+  definirEnvoiAuJeu: (envoi: ((phrase: string) => void) | null) => void;
   /** V3.2-214 : le changement de scène à la main (outil du MJ), ouvert par le bouton du bandeau, montré par le Jeu. */
   sceneOuverte: boolean;
   basculerScene: (ouverte?: boolean) => void;
@@ -101,6 +104,8 @@ const SoloContexte = createContext<SoloContexteValeur>({
   combatActif: null,
   repereCombat: null,
   definirCombat: () => {},
+  envoyerAuJeu: null,
+  definirEnvoiAuJeu: () => {},
   sceneOuverte: false,
   basculerScene: () => {},
 });

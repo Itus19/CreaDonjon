@@ -539,7 +539,7 @@ function Armor({ data }: { data: ArmorBlockData }) {
  * (`PucesObjet`) ; la section ne garde que le reste (capacité, contenu ; ce que fait un objet jeté ou posé est son activation, V4-132).
  */
 export function proprietesHorsPuces(data: Partial<ResolvedItemPropertiesBlockData>): boolean {
-  return Boolean(data.capacity || (data.contents && data.contents.length > 0));
+  return Boolean(data.capacity || (data.contents && data.contents.length > 0) || (data.crafts_resolved && data.crafts_resolved.length > 0));
 }
 
 function ItemProperties({ data, worldSlug }: { data: ResolvedItemPropertiesBlockData; worldSlug: string }) {
@@ -563,6 +563,24 @@ function ItemProperties({ data, worldSlug }: { data: ResolvedItemPropertiesBlock
                       <span>{item.resolved_label}</span>
                     )}
                   </div>
+                ))}
+              </div>
+            ),
+          },
+        ]
+      : []),
+    // V4-212 : la liste « Artisanat » d'un outil, cliquable vers la fiche de chaque objet qu'il permet de fabriquer.
+    ...(data.crafts_resolved && data.crafts_resolved.length > 0
+      ? [
+          {
+            label: "Artisanat",
+            fullWidth: true,
+            value: (
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+                {data.crafts_resolved.map((c) => (
+                  <LienRegle key={c.key} worldSlug={worldSlug} ruleKey={c.key} className="hover:underline" style={{ color: "var(--link-rule)" }}>
+                    {c.name}
+                  </LienRegle>
                 ))}
               </div>
             ),
