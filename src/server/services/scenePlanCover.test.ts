@@ -13,7 +13,7 @@ import { coverBetween } from "@/src/core/rules/planCover";
 vi.mock("server-only", () => ({}));
 let scene: SceneState | null = null;
 let blocs: { block_type: string; data: unknown; display_order: number }[] = [];
-let participants: { id: string; entity_id: string | null; pos_x: number | null; pos_y: number | null; hp_current?: number | null }[] = [];
+let participants: { id: string; entity_id: string | null; pos_x: number | null; pos_y: number | null; hp_current?: number | null; label?: string; conditions?: string[] }[] = [];
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async () => blocs }));
 vi.mock("@/src/server/repos/combats", () => ({ listCombatParticipants: async () => participants }));
