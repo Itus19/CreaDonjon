@@ -327,3 +327,34 @@ describe("V4-96 — une fouille remarque un piège", () => {
     expect(rate.facts[0]).toContain("Rien trouvé");
   });
 });
+
+describe("revealCluesFromCheck — V4-184, la Perspicacité perce un métamorphe déguisé", () => {
+  const perspicacite = (total: number) => ({ intent: { kind: "skill_check", action_id: "insight", target_id: "entity:mabelle" }, check: { total, dc: 12, verdict: "success" as const } });
+  const avant = { creature_type: statblock.creature_type, actions: statblock.actions };
+  const deguiser = () => Object.assign(statblock, { creature_type: "Fiend", skills: { Deception: 9 }, actions: [...avant.actions, { name: "Shape-Shift", text: "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form." }] });
+  const remettre = () => {
+    Object.assign(statblock, avant);
+    delete (statblock as { skills?: unknown }).skills;
+  };
+
+  it("à 19 (10 + Tromperie 9), sa vraie nature est percée et dite à la narration", async () => {
+    deguiser();
+    try {
+      const out = await revealCluesFromCheck(supabase, { ...base, detail: perspicacite(19) });
+      expect(ecrites[0]!.facets).toContain("nature");
+      expect(out.facts[0]).toContain("nature : un fiélon sous une forme d'emprunt");
+    } finally {
+      remettre();
+    }
+  });
+
+  it("à 18, elle reste cachée", async () => {
+    deguiser();
+    try {
+      await revealCluesFromCheck(supabase, { ...base, detail: perspicacite(18) });
+      expect(ecrites[0]?.facets ?? []).not.toContain("nature");
+    } finally {
+      remettre();
+    }
+  });
+});

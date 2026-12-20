@@ -4,7 +4,7 @@ import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
-import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectToRow } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { tournerLeVentSolo } from "@/src/server/services/dirigerLeVent";
@@ -92,7 +92,7 @@ import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo
 import type { RefusVigilant } from "@/src/core/rules/vigilant";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
-import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
 import { interactionSolo } from "@/src/server/services/interactionSolo";
 import { reveilSolo } from "@/src/server/services/reveilSolo";
@@ -1518,6 +1518,7 @@ async function applyResolvedTurn(
         pcId: params.entityId,
         text: params.text,
         jetDInvestigation: () => serverRng.nextInt(20) + 1 + ctx.sheet.skills.investigation.mod,
+        passives: { perception: ctx.sheet.passives.perception.value, insight: ctx.sheet.passives.insight.value, callerId: params.callerId },
       });
       scene = monde.scene;
       faitsDuPlan = [...faitsDuPlan, ...monde.faits];
@@ -1734,6 +1735,9 @@ async function applyResolvedTurn(
       combatId: null,
     });
     changes.push(...blessure.changes);
+    // V4-184 : le maximum de PV baisse des dégâts du Rêve (un effet qui dure, lu par `characterSheet()`, règle 16).
+    const drain = effectToRow(hantise.tourmente.drain, hantise.tourmente.drain.effectId);
+    await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: params.entityId }, label: drain.label, sourceKey: drain.source_key, modifiers: drain.modifiers as unknown as Json, duration: drain.duration as unknown as Json, payload: drain.payload as unknown as Json });
   } else if (sommeil?.repos === "applique") {
     const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
     const repos = await takeLongRest(supabase, {

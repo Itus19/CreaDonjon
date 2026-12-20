@@ -25,6 +25,8 @@ import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { horsDAtteinteEthere } from "@/src/core/rules/clignotement";
 import { sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { tenueDeLaCapacite } from "@/src/core/rules/tenueDeSauvegarde";
+import { estImmunise, marqueDImmunite } from "@/src/core/rules/declencheursDeMonstre";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
@@ -394,8 +396,23 @@ async function jouer(
   if (p.quoi.kind === "sauvegarde") {
     const nom = p.quoi.nom;
     const action = fiche.actions.find((a) => a.name === nom);
-    const cap = action ? npcSaveActionFromAction(action) : null;
+    // V4-184 : l'état qui se secoue en fin de tour, ou qui tient jusqu'au prochain tour du monstre, se lit aussi à la table.
+    const cap = action ? npcSaveActionFromAction(action, { repetee: true, tours: true }) : null;
     if (!cap) return { ok: false, reason: "action_inconnue" };
+    // V4-184 : qui a réussi avant est immunisé contre cette capacité de ce monstre (24 heures, donc le combat).
+    const cleCap = abilityKey(cap.name);
+    if (cap.immunite) {
+      const immunises = cibles.filter((c) => estImmunise(etatsDe(c), cleCap, acteur.id));
+      if (immunises.length > 0) faits.push(`${immunises.map((c) => c.label).join(", ")} ${immunises.length > 1 ? "sont immunisés" : "est immunisé"} contre ${abilityName(cap.name)} de ${acteur.label} (sauvegarde déjà réussie).`);
+      cibles = cibles.filter((c) => !immunises.includes(c));
+      if (cibles.length === 0) return { ok: false, reason: "sans_cible" };
+    }
+    const marqueImmunite = cap.immunite ? [marqueDImmunite(cleCap, acteur.id)] : [];
+    const etatsDeLEchec = cap.failCondition ? [cap.failCondition, ...(cap.etatsLies ?? [])] : [];
+    const tenueDe = (id: string, etats: readonly string[]) => {
+      const t = tenueDeLaCapacite(cap, { porteur: `participant:${id}`, lanceurId: acteur.id, round: p.combat.round, etats });
+      return t ? effectToRow(t, cleCap) : null;
+    };
     // Une recharge (5–6) ou des usages par jour : décomptés ; sans mention, l'action se répète à volonté.
     const ressource = creatureResourcesFrom(fiche.actions).find((r) => r.key === abilityKey(cap.name));
     if (ressource && usagesRestants(utilises, ressource) <= 0) return { ok: false, reason: "plus_d_usage" };
@@ -420,27 +437,39 @@ async function jouer(
     for (const c of aux) {
       const mode = modeDemande(c, cap.ability);
       const typeDegats = cap.failDamage ? { damage_type: cap.failDamage.type } : {};
+      const tenue = tenueDe(c.id, etatsDeLEchec);
       await demanderAuPj(c, {
         label: `${abilityName(cap.name)} · JS ${carac} DD ${cap.dc}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
         ability: cap.ability,
         dc: cap.dc,
         effect: zSaveRequestEffect.parse({
-          on_fail: { damage: r.degatsLances, ...typeDegats, conditions: cap.failCondition ? [cap.failCondition] : [] },
-          on_success: { damage: surReussite, ...typeDegats, conditions: [] },
+          on_fail: { damage: r.degatsLances, ...typeDegats, conditions: etatsDeLEchec },
+          on_success: { damage: surReussite, ...typeDegats, conditions: marqueImmunite },
           ...(cap.failCondition || typesDeLaSource.typesDeCreature ? { source: { ...(cap.failCondition ? { conditions: [cap.failCondition] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) } } : {}),
           ...(mode ? { roll_mode: mode } : {}),
+          ...(tenue ? { hold: { label: tenue.label, source_key: tenue.source_key, modifiers: tenue.modifiers, duration: tenue.duration, payload: tenue.payload } } : {}),
         }),
       });
     }
     if (demandees.length > 0) faits.push(`Sauvegarde de ${carac} DD ${cap.dc} demandée à ${demandees.join(", ")}.`);
     const effets: ResolvedEffect[] = [];
+    const tenues: { id: string; row: ReturnType<typeof effectToRow> }[] = [];
     for (const issue of r.issues) {
       const c = cibles.find((x) => x.id === issue.id)!;
+      const tenue = issue.passed ? null : tenueDe(c.id, issue.etats);
+      if (tenue) tenues.push({ id: c.id, row: tenue });
+      if (issue.passed && cap.immunite) effets.push({ action: "apply_condition", who: `participant:${c.id}`, key: marqueImmunite[0]! });
       faits.push(
         `${c.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
           `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`,
       );
-      if (issue.degats > 0)
+      // V4-184 : deux dégâts typés (Morsure du vampire) se partagent au prorata, chacun contre sa défense.
+      if (issue.degats > 0 && r.parts.length > 1 && r.degatsLances > 0)
+        for (const part of r.parts) {
+          const montant = Math.round((part.amount * issue.degats) / r.degatsLances);
+          if (montant > 0) effets.push({ action: "deal_damage", who: `participant:${c.id}`, amount: montant, damage_type: part.type });
+        }
+      else if (issue.degats > 0)
         effets.push({
           action: "deal_damage",
           who: `participant:${c.id}`,
@@ -464,7 +493,14 @@ async function jouer(
         ),
       )),
     );
-    await ecrireLanceur(ressource ? { resourcesUsed: depenserUsage(utilises, ressource.key) } : {});
+    await ecrireLanceur({ ...(ressource ? { resourcesUsed: depenserUsage(utilises, ressource.key) } : {}), ...(cap.concentration ? { concentration: { label: abilityName(cap.name) } } : {}) });
+    // V4-184 : l'état tenu par un effet qui dure (sauvegarde refaite à la bascule de tour, fin du prochain tour du monstre).
+    const signes: EngineChangeLine[] = [];
+    for (const { id, row } of tenues) {
+      if (p.callerIsGm) await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { participantId: id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      else signes.push({ kind: "effect_add", id, bearer: "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } });
+    }
+    if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
     return { ok: true, faits, enAttente: false };
   }
 

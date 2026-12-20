@@ -17,6 +17,7 @@ import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "
  * dissimulé par son paragraphe (`mark:<id>`, V3.2-81).
  * V3.2-64 : `speech`, la façon de parler du bloc `personality`, entendue.
  * V4-96 : `trap:<id>--<chose>`, ce qu'on a remarqué d'un piège d'un lieu (`pieges.ts`).
+ * V4-184 : `nature`, la vraie nature d'un métamorphe déguisé, percée (`deguisements.ts`).
  *
  * La vue joueur se CONSTRUIT à partir des facettes découvertes, champ par
  * champ, plutôt que de retirer ce qui est caché : un champ ajouté plus tard
@@ -25,7 +26,7 @@ import { estIncantation, FACETTE_MAGIE, incantationDuPnj, sortsReconnus } from "
 
 const ABILITY_KEYS: readonly BlockAbility[] = ["str", "dex", "con", "int", "wis", "cha"];
 // V3.2-147 : `magic` (il sait lancer des sorts), `spell_seen:<clé>` (vu, pas reconnu), `spell:<clé>` (reconnu), `npcSpells.ts`.
-const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|magic|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap):[A-Za-z0-9_-]{1,64})$/;
+const FACET_PATTERN = /^(?:ac|hp|speed|purse|speech|magic|nature|(?:spell|spell_seen):[a-z0-9-]{1,64}|ability:(?:str|dex|con|int|wis|cha)|(?:action|trait):\d{1,3}|(?:item|mark|trap):[A-Za-z0-9_-]{1,64})$/;
 
 export function isFacetKey(value: string): boolean {
   // V3.2-63 : et les facettes de psyché (`pole:<clé>`, `aspiration:<id>`…, `psycheDecouverte.ts`).

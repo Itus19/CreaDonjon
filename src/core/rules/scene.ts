@@ -110,6 +110,8 @@ const zAttaqueDeConvoque = z.object({
   ranged: z.boolean(),
   attackBonus: z.number().int(),
   damage: z.array(z.object({ count: z.number().int().min(0), faces: z.number().int().min(0), bonus: z.number().int(), type: z.string().max(40) })).max(6),
+  /** V4-184 : la touche baisse le maximum de PV (Drain de vie du spectre levé par une âme-en-peine). */
+  drain: z.object({ type: z.string().max(40).nullable(), soigneLaSource: z.boolean() }).optional(),
 });
 export const zConvoqueEnScene = z.object({
   combatId: z.string().min(1),

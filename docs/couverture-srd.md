@@ -11,16 +11,16 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 211 | 31 | 97 | 339 | 62 % |
+| Sorts | 213 | 29 | 97 | 339 | 63 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
-| Monstres | 124 | 210 | 0 | 334 | 37 % |
+| Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 750 | 275 | 465 | 1490 | 50 % |
+| **Ensemble** | 756 | 269 | 465 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -38,9 +38,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 11 |
+| `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 50 |
+| `other` (Autre) | 47 |
 
 ## Règles concernées, par brique
 
@@ -60,19 +60,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 11
+### `monster_action` (Action de monstre) — 1
 
-- Esprit draconique (`draconic-spirit`) : Multiattack
-- Hydre (`hydra`) : Multiattack
 - Mimique (`mimic`) : Shape-Shift
-- Vampire (`vampire`) : Multiattack (Vampire Form Only)
-- Vampire (`vampire`) : Shape-Shift
-- Ours-garou (`werebear`) : Multiattack
-- Sanglier-garou (`wereboar`) : Multiattack
-- Rat-garou (`wererat`) : Multiattack
-- Tigre-garou (`weretiger`) : Multiattack
-- Loup-garou (`werewolf`) : Multiattack
-- Âme-en-peine (`wraith`) : Create Specter
 
 ### `monster_trait` (Trait de monstre) — 339
 
@@ -416,7 +406,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 50
+### `other` (Autre) — 47
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
@@ -438,11 +428,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Terreur (`fear`) : Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Empoigneur (`grappler`) : Votre Vitesse n’est pas réduite de moitié lorsque vous déplacez une créature à laquelle vous imposez l’état Agrippé
-- Hâte (`haste`) : bénéficie d’une action supplémentaire à chacun de ses tours
 - Fou rire (`hideous-laughter`) : chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS
 - Fou rire (`hideous-laughter`) : ne peut se relever d’elle-même
 - Motif hypnotique (`hypnotic-pattern`) : Chaque créature prise dans la zone, si elle voit le motif
-- Couteau de glace (`ice-knife`) : toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité
 - Neutralisé (`incapacitated`) : Ne peut pas parler : pas encore signalé
 - Lévitation (`levitate`) : monte verticalement d’un maximum de 6 m et y reste, en suspension
 - Lumière (`light`) : Vous touchez physiquement un objet de taille G ou inférieure qui n’est porté par personne d’autre
@@ -453,7 +441,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
 - Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
-- Lenteur (`slow`) : elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque
 - Lenteur (`slow`) : il y a 25 % de chances que le sort échoue
 - Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
@@ -474,7 +461,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 30
+### Sorts non jouables, niveaux 0 à 3 — 28
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -490,10 +477,8 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Terreur (`fear`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), non évaluée
-- niveau 3 : Hâte (`haste`), partielle
 - niveau 1 : Fou rire (`hideous-laughter`), partielle
 - niveau 3 : Motif hypnotique (`hypnotic-pattern`), partielle
-- niveau 1 : Couteau de glace (`ice-knife`), partielle
 - niveau 1 : Identification (`identify`), non évaluée
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 0 : Lumière (`light`), partielle
@@ -601,7 +586,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 68 jouable(s) sur 107
 
 ### Druide
 
-aptitudes : 18 jouable(s) sur 18 ; sorts : 71 jouable(s) sur 111
+aptitudes : 18 jouable(s) sur 18 ; sorts : 72 jouable(s) sur 111
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -622,7 +607,7 @@ aptitudes : 18 jouable(s) sur 18 ; sorts : 71 jouable(s) sur 111
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 9 | 89 % |
-| 1 | 16 | 17 | 94 % |
+| 1 | 17 | 17 | 100 % |
 | 2 | 15 | 17 | 88 % |
 | 3 | 10 | 12 | 83 % |
 | 4 | 8 | 17 | 47 % |
@@ -763,7 +748,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 91 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 93 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -784,9 +769,9 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 14 | 16 | 88 % |
-| 1 | 19 | 20 | 95 % |
+| 1 | 20 | 20 | 100 % |
 | 2 | 17 | 24 | 71 % |
-| 3 | 12 | 20 | 60 % |
+| 3 | 13 | 20 | 65 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
 | 6 | 4 | 9 | 44 % |
@@ -827,7 +812,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 122 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 124 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -846,9 +831,9 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 122 jouable(s) sur 214
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 13 | 15 | 87 % |
-| 1 | 27 | 30 | 90 % |
+| 1 | 28 | 30 | 93 % |
 | 2 | 26 | 34 | 76 % |
-| 3 | 18 | 28 | 64 % |
+| 3 | 19 | 28 | 68 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
 | 6 | 5 | 19 | 26 % |

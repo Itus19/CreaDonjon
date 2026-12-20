@@ -8,6 +8,9 @@ import { normalizeForMatching } from "../linker/normalize";
 export const TAILLES = ["tiny", "small", "medium", "large", "huge", "gargantuan"] as const;
 export type Taille = (typeof TAILLES)[number];
 
+/** V4-184 : le nom français d'une taille, pour le journal (« Grande »). */
+export const TAILLES_FR: Record<Taille, string> = { tiny: "Très petite", small: "Petite", medium: "Moyenne", large: "Grande", huge: "Très grande", gargantuan: "Gargantuesque" };
+
 /** La taille d'un personnage dont la fiche ne la dit pas : Moyenne (les espèces du SRD sont Petites ou Moyennes). */
 export const TAILLE_PJ_PAR_DEFAUT: Taille = "medium";
 

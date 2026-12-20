@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "./renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, cibleDeDissipation, cibleDeRestauration, modificateursDeBenediction, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
 
 /** V4-176 — les sorts de renfort qu'un PNJ lance en action bonus (Aide divine) : Bénédiction et Sanctuaire, en marques. */
 
@@ -22,6 +22,14 @@ describe("Bénédiction", () => {
 });
 
 describe("Sanctuaire", () => {
+  it("V4-184 : posé au round 3, il dure une minute (10 rounds) ; sans round (marques d'avant), il tient", () => {
+    const m = marqueDeSanctuaire("p1", 13, 3);
+    expect(sanctuaireDe([m])).toEqual({ lanceurId: "p1", dd: 13, marque: "sanctuaire:p1:13:3" });
+    expect(sanctuairesEchus([m, "prone"], 12)).toEqual([]);
+    expect(sanctuairesEchus([m, "prone"], 13)).toEqual([m]);
+    expect(sanctuairesEchus([marqueDeSanctuaire("p1", 13)], 99)).toEqual([]);
+  });
+
   it("la marque garde le lanceur et le DD", () => {
     expect(sanctuaireDe(["prone", marqueDeSanctuaire("p1", 13)])).toEqual({ lanceurId: "p1", dd: 13, marque: "sanctuaire:p1:13" });
     expect(sanctuaireDe(["prone"])).toBeNull();
@@ -52,5 +60,25 @@ describe("V4-184 — Arme spirituelle", () => {
     expect(cibleDArmeSpirituelle(ennemis, "visee")?.id).toBe("visee");
     expect(cibleDArmeSpirituelle(ennemis, "loin")?.id).toBe("pres");
     expect(cibleDArmeSpirituelle([{ id: "x", pv: 3, distance: null }], null)?.id).toBe("x");
+  });
+});
+
+describe("Restauration partielle et Dissipation de la magie (V4-184)", () => {
+  it("l'état le plus grave d'un allié au contact", () => {
+    expect(cibleDeRestauration([{ id: "a", etats: ["poisoned"], distance: 1 }, { id: "b", etats: ["paralyzed"], distance: 1.5 }])).toEqual({ id: "b", etat: "paralyzed" });
+    expect(cibleDeRestauration([{ id: "a", etats: ["paralyzed"], distance: 6 }])).toBeNull();
+    expect(cibleDeRestauration([{ id: "a", etats: ["prone"], distance: null }])).toBeNull();
+  });
+  it("l'allié que des sorts adverses gênent le plus, à 36 m", () => {
+    const e = (instanceId: string, conditions: string[]) => ({ instanceId, label: instanceId, conditions });
+    expect(cibleDeDissipation([{ id: "a", distance: 10, effets: [e("lent", ["slowed"])] }, { id: "b", distance: 20, effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] }])).toEqual({ id: "b", effets: [{ instanceId: "immo", label: "immo" }, { instanceId: "peur", label: "peur" }] });
+    expect(cibleDeDissipation([{ id: "a", distance: 40, effets: [e("immo", ["paralyzed"])] }])).toBeNull();
+    expect(cibleDeDissipation([{ id: "a", distance: 5, effets: [e("bonus", [])] }])).toBeNull();
+  });
+});
+
+describe("Bénédiction sur le personnage (V4-184)", () => {
+  it("+1d4 aux attaques et aux sauvegardes, en modificateurs de fiche", () => {
+    expect(modificateursDeBenediction().map((m) => [m.target, m.op])).toEqual([["attack", "add"], ["save", "add"]]);
   });
 });
