@@ -1050,7 +1050,8 @@ export async function ciblesDeZoneDuPj(
 /**
  * V4-181 — en solo, un mur que les sorts ne traversent pas (Mur prismatique), ou qui bloque tout (Mur de force),
  * entre le lanceur et la cible du sort : son nom, ou `null`. Coût : les lignes du combat en cours ; les effets
- * seulement si un objet de sort est posé.
+ * seulement si un objet de sort est posé. V4-184 : une cible engloutie (ou sur le plan éthéré), ou un lanceur
+ * englouti par une autre créature, ne s'atteint pas : le nom de la cible, sans plan aussi.
  */
 export async function murQuiArreteLeSortSolo(
   supabase: TypedClient,
@@ -1061,6 +1062,9 @@ export async function murQuiArreteLeSortSolo(
   const rows = await listCombatParticipants(supabase, scene.activeCombatId);
   const tireur = rows.find((r) => r.entity_id === params.actorEntityId);
   const cible = params.targetId.startsWith("participant:") ? rows.find((r) => r.id === params.targetId.slice("participant:".length)) : rows.find((r) => `entity:${r.entity_id}` === params.targetId);
+  // V4-184 : une créature engloutie (ou passée sur le plan éthéré) n'est atteinte par aucun sort du dehors, ni ne l'atteint.
+  const etatsDe = (r: (typeof rows)[number]) => (Array.isArray(r.conditions) ? r.conditions.filter((c): c is string => typeof c === "string") : []);
+  if (tireur && cible && abriTotalDEngloutissement({ id: tireur.id, conditions: etatsDe(tireur) }, { id: cible.id, conditions: etatsDe(cible) })) return cible.label;
   if (!tireur || !cible || tireur.pos_x === null || tireur.pos_y === null || cible.pos_x === null || cible.pos_y === null) return null;
   const { murEntreLesLignes } = await import("@/src/server/services/zonesLecture");
   const mur = await murEntreLesLignes(supabase, {

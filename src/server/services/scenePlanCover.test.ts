@@ -19,7 +19,7 @@ vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: asyn
 vi.mock("@/src/server/repos/combats", () => ({ listCombatParticipants: async () => participants }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "taverne", name: "Auberge du Sanglier" }] }));
 
-const { abriDeLaCible, planDepuisBlocs } = await import("./scenePlan");
+const { abriDeLaCible, murQuiArreteLeSortSolo, planDepuisBlocs } = await import("./scenePlan");
 const supabase = {} as SupabaseClient<Database>;
 
 const base = { locationId: "taverne", lighting: "bright", activeCombatId: null } as unknown as SceneState;
@@ -95,5 +95,18 @@ describe("abriDeLaCible (V3.2-127)", () => {
     expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toEqual({ level: "half", bonus: 2 });
     participants = ligne(0);
     expect(await abriDeLaCible(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toEqual({ level: "none", bonus: 0 });
+  });
+});
+
+describe("murQuiArreteLeSortSolo (V4-184 : l'engloutissement)", () => {
+  it("une cible engloutie par un autre ne se vise pas d'un sort, même sans positions ; celle qui l'a engloutie, si", async () => {
+    scene = { ...base, activeCombatId: "combat-1" } as SceneState;
+    participants = [
+      { id: "p-pj", entity_id: "pj", pos_x: null, pos_y: null, label: "Ysolde", conditions: [] },
+      { id: "p-garde", entity_id: "garde", pos_x: null, pos_y: null, label: "le garde", conditions: ["englouti_par:p-ver"] },
+      { id: "p-ver", entity_id: "ver", pos_x: null, pos_y: null, label: "le ver", conditions: [] },
+    ];
+    expect(await murQuiArreteLeSortSolo(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-garde" })).toBe("le garde");
+    expect(await murQuiArreteLeSortSolo(supabase, { campaignId: "c", actorEntityId: "pj", targetId: "participant:p-ver" })).toBeNull();
   });
 });
