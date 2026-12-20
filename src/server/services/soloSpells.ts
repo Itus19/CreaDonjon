@@ -13,6 +13,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
+import { sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { issueSiCombattue } from "@/src/core/rules/spellCast";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
@@ -708,6 +709,11 @@ export async function castSoloSpell(
       runtimeBefore,
     };
   }
+  // V4-184 : Sanctuaire posé par un PNJ sur sa cible : un sort de dégâts qui la vise (pas une zone) demande d'abord
+  // une sauvegarde de Sagesse au personnage ; ratée, le sort est perdu (l'emplacement dépensé, comme l'attaque perdue).
+  const degatsVises = hostile && !spell.area && !murVise && (spell.genre !== "save" || mechanics?.hasFormula === true);
+  const sanctuaire = degatsVises && target && params.campaignId && combatDuSort ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: () => ctx.sheet.savingThrows.wis.mod, perte: `le sort (${spell.label}) est perdu, et son emplacement avec` }) : null;
+  if (sanctuaire) facts.push(sanctuaire.fait);
   const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
   const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
   const ac = acBase === null ? null : acBase + bonusAbri;
@@ -764,6 +770,10 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
     detail.wall = { target: target?.id ?? null };
+  } else if (sanctuaire?.perdue) {
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    detail.sanctuary = { target: target?.id ?? null, lost: true };
   } else if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;

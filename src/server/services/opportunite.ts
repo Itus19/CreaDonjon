@@ -545,7 +545,7 @@ export async function detournerLAttaque(
  */
 export async function sanctuaireContreLePj(
   supabase: TypedClient,
-  params: { campaignId: string; targetId: string; actorName: string; saveBonus: number }
+  params: { campaignId: string; targetId: string; actorName: string; /** Lu seulement sous Sanctuaire. */ saveBonus: number | (() => number); /** V4-184 : ce qui est perdu (un sort). */ perte?: string }
 ): Promise<{ fait: string; perdue: boolean } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return null;
@@ -557,9 +557,9 @@ export async function sanctuaireContreLePj(
   const sanctuaire = sanctuaireDe(etats);
   if (!cible || !sanctuaire) return null;
   const naturel = serverRng.nextInt(20) + 1;
-  const total = naturel + params.saveBonus;
+  const total = naturel + (typeof params.saveBonus === "function" ? params.saveBonus() : params.saveBonus);
   const lu = `sauvegarde de Sagesse : ${total} (dé : ${naturel}) contre DD ${sanctuaire.dd}`;
   return total >= sanctuaire.dd
     ? { fait: `Le Sanctuaire ${deNom(cible.label)} ne retient pas ${params.actorName} (${lu}).`, perdue: false }
-    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : l'attaque est perdue.`, perdue: true };
+    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : ${params.perte ?? "l'attaque est perdue"}.`, perdue: true };
 }

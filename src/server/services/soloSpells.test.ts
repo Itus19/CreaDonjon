@@ -113,6 +113,12 @@ let poussePush: { metres: number; direction: "away" | "toward" } | undefined;
 /** V4-180 : la sauvegarde du sort a l'Avantage si le camp du lanceur combat la cible (Domination). */
 let avantageSiCombattue = false;
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null }));
+/** V4-184 : le Sanctuaire d'un PNJ sur la cible (sa sauvegarde a ses tests avec l'attaque d'arme). */
+let sanctuaireLu: { fait: string; perdue: boolean } | null = null;
+vi.mock("@/src/server/services/opportunite", async (orig) => ({
+  ...(await orig<typeof import("@/src/server/services/opportunite")>()),
+  sanctuaireContreLePj: async () => sanctuaireLu,
+}));
 /** V4-195 (Murmures dissonants) : la Réaction de la cible est-elle encore libre ? */
 let reactionLibre = true;
 const reactionsDepensees: string[] = [];
@@ -257,6 +263,7 @@ function lancer(actionId: string, target: IntentTargetDetail | null, slotLevel =
 beforeEach(() => {
   lignesDuCombat = LIGNES_DE_BASE.map((l) => ({ ...l }));
   zoneSurLePlan = null;
+  sanctuaireLu = null;
   appels.length = 0;
   poussees = [];
   teleports = [];
@@ -313,6 +320,16 @@ describe("ce que le sort fait", () => {
     expect(r.detail.verdict).toBe("hit");
     expect(r.detail.damage).toMatchObject({ total: 7 });
     expect(r.facts[0]).toContain("contre CA 13 — touché");
+  });
+
+  it("V4-184 : retenu par le Sanctuaire de la cible, le sort est perdu : l'emplacement part, ni jet ni dégâts", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    sanctuaireLu = { fait: "Le Sanctuaire du gobelin retient Ysolde : l'attaque est perdue.", perdue: true };
+    const r = await lancer("fire-bolt", gobelin, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:0:sans-degats"]);
+    expect(r.facts).toContain(sanctuaireLu.fait);
+    expect(r.detail.sanctuary).toEqual({ target: "participant:g1", lost: true });
   });
 
   it("une attaque ratée dépense le sort sans lancer de dégâts", async () => {
