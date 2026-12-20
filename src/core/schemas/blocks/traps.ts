@@ -42,6 +42,11 @@ export const zTrapInstance = z.object({
   arrete: z.boolean().optional(),
   /** V4-118 (H13) : ce que ses tables sans remise ont déjà tiré (clé `table:<nom>`, un bit par entrée). Facultatif. */
   tirages: z.record(z.string().regex(/^table:/), z.number().int().nonnegative()).optional(),
+  /**
+   * V4-195 (Glyphe de garde) : posé par un sort, ses chiffres viennent du lanceur et non de la fiche : le DD de ses
+   * sorts (détection et sauvegarde), le type de dégâts choisi et le nombre de d8 selon l'emplacement. Facultatif.
+   */
+  sort: z.object({ dd: z.number().int().min(1).max(40), type: z.string().regex(/^[a-z]{1,20}$/), des: z.number().int().min(1).max(20) }).strict().optional(),
 });
 export type TrapInstance = z.infer<typeof zTrapInstance>;
 

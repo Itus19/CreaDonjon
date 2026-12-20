@@ -88,7 +88,7 @@ export interface SpellSummary {
   raise: Extract<EffectNode, { action: "raise_dead" }> | null;
   endEffect: Extract<EffectNode, { action: "end_effect" }> | null;
   /** V4-116 (G1, G2, G3) : l'effet sur le monde tel que la fiche l'écrit (objet, illusion, voyage lointain). */
-  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" }> | null;
+  world: Extract<EffectNode, { action: "object_effect" | "create_illusion" | "travel_far" | "set_trap" }> | null;
   /**
    * V4-114 (C18) : les ordres fixés que le sort peut imposer, un par variante (Injonction : cinq) ;
    * `variant: null`, l'ordre des effets de base. Vide : le sort n'impose aucun ordre fixé.
@@ -167,6 +167,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "object_effect":
     case "create_illusion":
     case "travel_far":
+    case "set_trap":
       return { ...empty, ...common, genre: "world", world: first };
     case "saving_throw": {
       const fail = amountOf(first.on_fail);

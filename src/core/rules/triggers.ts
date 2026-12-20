@@ -413,6 +413,12 @@ export type EffectNode =
    */
   | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true; appearance?: string; until_dispelled?: true }
   /**
+   * V4-195 (Glyphe de garde) — poser un piège de la fiche `trap` (`pieges-2024.json`) dans le lieu où se tient le
+   * lanceur, avec ses chiffres : le DD de ses sorts (`dc`), le type de dégâts choisi et le nombre de d8 (`dice`,
+   * selon l'emplacement). Le service l'écrit dans le bloc « Pièges » du lieu, réservé au MJ.
+   */
+  | { action: "set_trap"; who: string; trap: string; dc: FormulaNode; damage_type: string; dice: FormulaNode }
+  /**
    * V4-116 (brique G3) — le voyage lointain du groupe (`travelers` voyageurs au
    * plus, lanceur compris) : vers un lieu connu (`familiarity` : la table de
    * Téléportation), un autre plan, ou le sanctuaire désigné. `voyageLointain.ts`.
@@ -534,6 +540,8 @@ export type ResolvedEffect =
   | TravelFarNode
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
   | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
+  /** V4-195 (Glyphe de garde) : le DD et le nombre de d8 résolus avec les nombres du lanceur. */
+  | { action: "set_trap"; who: string; trap: string; dc: number; damage_type: string; dice: number }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -760,6 +768,14 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       travelers: z.number().int().min(1).max(20),
       familiarity: z.literal(true).optional(),
     }).refine((e) => e.familiarity === undefined || e.to === "known_place", { message: "La table de familiarité ne vaut que pour un lieu connu." }),
+    z.object({
+      action: z.literal("set_trap"),
+      who: z.string().min(1),
+      trap: z.string().regex(/^[a-z0-9-]{1,40}$/),
+      dc: zFormulaNode,
+      damage_type: z.string().regex(/^[a-z]{1,20}$/),
+      dice: zFormulaNode,
+    }),
     z.object({ action: z.literal("transfer_effect"), who: z.string().min(1), effect: z.string().min(1), when_bearer: z.enum(TRANSFER_WHEN) }),
     z.object({ action: z.literal("narrate_hint"), text: z.string().min(1) }),
     z
@@ -1258,6 +1274,12 @@ function resolveEffect(
     case "create_illusion":
       // V4-116 (G2) : le DD de sauvegarde des sorts du lanceur, lu dans ses nombres.
       return { resolved: { ...effect, dc: Math.max(1, Math.trunc(evalNumber(effect.dc, ctx, fired, rng))) }, branch: [] };
+    case "set_trap":
+      // V4-195 (Glyphe de garde) : le DD des sorts et les dés selon l'emplacement, lus dans les nombres du lanceur (bornés).
+      return {
+        resolved: { ...effect, dc: Math.min(40, Math.max(1, Math.trunc(evalNumber(effect.dc, ctx, fired, rng)))), dice: Math.min(20, Math.max(1, Math.trunc(evalNumber(effect.dice, ctx, fired, rng)))) },
+        branch: [],
+      };
     case "end_effect": {
       // V4-112 (C20) : le niveau d'emplacement et le bonus d'incantation, lus dans les nombres de qui agit.
       const { spells, ...reste } = effect;

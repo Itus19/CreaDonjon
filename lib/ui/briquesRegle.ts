@@ -1137,6 +1137,8 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
     case "object_effect":
     case "create_illusion":
     case "travel_far":
+    // V4-195 (Glyphe de garde) : conservé tel quel (V4-63).
+    case "set_trap":
     case "transfer_effect":
       return { ...base, who: e.who, type: "opaque", effet: e };
     // V4-114 (G4) : la table tirée, conservée telle quelle (V4-63) ; elle ne vise personne, ses entrées le font.

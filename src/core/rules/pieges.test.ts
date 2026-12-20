@@ -9,6 +9,7 @@ import {
   facetteDuPiege,
   neutralisationsPossibles,
   palierDuPiege,
+  piegeDeLInstance,
   piegesConnus,
   remarquer,
   reussitParSaTaille,
@@ -35,9 +36,9 @@ const moyenne = (f: FormulaNode) => evaluate(f, {}, { nextInt: () => 0 }, "avera
 const instance = (cle: string, over: Partial<TrapInstance> = {}): TrapInstance => ({ id: "p1", cle, palier: 1, piece: null, objet: null, etat: "arme", declenchements: 0, ...over });
 
 describe("les huit pièges du SRD, lus depuis les données", () => {
-  it("les huit fiches sont là", () => {
+  it("les huit fiches sont là, et le Glyphe de garde (V4-195)", () => {
     expect(PIEGES_SRD.map((p) => p.cle).sort()).toEqual(
-      ["collapsing-roof", "falling-net", "fire-casting-statue", "hidden-pit", "poisoned-darts", "poisoned-needle", "rolling-stone", "spiked-pit"],
+      ["collapsing-roof", "falling-net", "fire-casting-statue", "glyph-of-warding", "hidden-pit", "poisoned-darts", "poisoned-needle", "rolling-stone", "spiked-pit"],
     );
   });
 
@@ -253,5 +254,24 @@ describe("V4-96 — la pierre qui roule continue", () => {
     expect(roulEncore(pierre, partie)).toBe(true);
     expect(roulEncore(pierre, { ...partie, arrete: true })).toBe(false);
     expect(roulEncore(piegeSrd("hidden-pit")!, { ...partie, cle: "hidden-pit" })).toBe(false);
+  });
+});
+
+describe("V4-195 — le Glyphe de garde posé par un sort", () => {
+  const glyphe: TrapInstance = { id: "g1", cle: "glyph-of-warding", palier: 1, piece: null, objet: "coffre", etat: "arme", declenchements: 0, sort: { dd: 15, type: "cold", des: 6 } };
+
+  it("le DD des sorts du lanceur, le type choisi et les dés de l'emplacement remplacent ceux de la fiche", () => {
+    const fiche = piegeDeLInstance(glyphe)!;
+    expect(fiche.detection[0]!.dd).toBe(15);
+    expect(fiche.paliers.every((p) => p.sauvegarde?.dd === 15)).toBe(true);
+    expect(fiche.paliers[0]!.degats).toEqual([{ formule: "6d8", type: "cold" }]);
+  });
+
+  it("un piège posé par le MJ garde sa fiche", () => {
+    expect(piegeDeLInstance({ ...glyphe, sort: undefined })).toEqual(piegeSrd("glyph-of-warding"));
+  });
+
+  it("une clé inconnue : rien", () => {
+    expect(piegeDeLInstance({ ...glyphe, cle: "inconnu" })).toBeNull();
   });
 });

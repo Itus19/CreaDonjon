@@ -2,9 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { apresLeDeclenchement, connuDuPiege, declenche } from "@/src/core/rules/pieges";
+import { apresLeDeclenchement, connuDuPiege, declenche, piegeDeLInstance } from "@/src/core/rules/pieges";
 import { obstaclesAvecLePiege, piegesAuPassage } from "@/src/core/rules/piegesDuPlan";
-import { piegeSrd } from "@/src/core/rules/piegesSrd";
 import { zTrapsBlockData, type TrapInstance } from "@/src/core/schemas/blocks/traps";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -61,7 +60,7 @@ export async function piegesAuPas(
   const versions = new Map(blocs.map((b) => [b.block_id, b.version]));
   for (const cle of touches) {
     const { bloc, instance } = poses.find((x) => `${x.bloc.block_id}:${x.instance.id}` === cle)!;
-    const fiche = piegeSrd(instance.cle);
+    const fiche = piegeDeLInstance(instance);
     if (!fiche) continue;
     try {
       if (pc) {
