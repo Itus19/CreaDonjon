@@ -57,7 +57,7 @@ Le tout se conçoit d'abord en une fois (V4-213, Fable), pour que ces tickets pa
 
 ## 6. Plus petits, sans ticket : à la demande de l'auteur
 
-- **Les commerces du vice** : tripots, maisons closes, combats clandestins. Ils suivraient les mêmes règles que la drogue (statut légal, marché noir, condition matérielle). À trancher dans V4-213.
+- **Les commerces du vice** : tripots, maisons closes, combats clandestins. **L'auteur les veut dans la simulation (20 décembre)** : ils entrent dans V4-217, avec les mêmes règles que la drogue.
 - **L'espionnage** : des États qui ont des informateurs, des nouvelles qui voyagent plus vite pour qui paie. Se grefferait sur V4-46.
 - **Les langues de commerce** : une langue véhiculaire le long des grandes routes. Se grefferait sur V4-37 et V4-214.
 
@@ -76,5 +76,5 @@ V4-213 (conception), V4-223 (le banc, pour régler le reste), V4-214, V4-220, V4
 1. La liste des substances, et lesquelles sont magiques.
 2. Les chiffres de la dépendance (le SRD n'en donne pas) : DD, délais, effets du manque.
 3. Les formes de servitude retenues.
-4. Les commerces du vice : oui ou non.
+4. ~~Les commerces du vice~~ : oui (l'auteur, 20 décembre), dans V4-217.
 5. L'ordre : ce thème reste-t-il après le récit et les règles jouables ?
