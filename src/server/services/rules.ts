@@ -822,6 +822,8 @@ function visionDansLeNoir(fiches: Map<string, ResolvedEntryBlocks>, keys: readon
  */
 export type ResolvedItemPropertiesBlockData = Omit<ItemPropertiesBlockData, "contents"> & {
   contents?: { ref?: ReferencePrimitive; label: string; quantity: number; resolved_label: string }[];
+  /** V4-212 : la liste « Artisanat » d'un outil (`crafts`, clés d'objets) avec le nom lu de chaque objet. */
+  crafts_resolved?: { key: string; name: string }[];
 };
 
 /**
@@ -1469,13 +1471,14 @@ export async function getRuleEntryForWorld(
   const itemPropertiesBlockIndex = blocks.findIndex((b) => b.blockType === "item_properties");
   if (itemPropertiesBlockIndex !== -1) {
     const itemData = blocks[itemPropertiesBlockIndex].data as ItemPropertiesBlockData;
-    const contentKeys = itemData.contents?.flatMap((c) => (c.ref ? [c.ref.key] : [])) ?? [];
+    const contentKeys = [...(itemData.contents?.flatMap((c) => (c.ref ? [c.ref.key] : [])) ?? []), ...(itemData.crafts ?? [])];
     const contentNames = await resolveEntryNames(supabase, rulesetId, contentKeys, locale);
     blocks[itemPropertiesBlockIndex] = {
       ...blocks[itemPropertiesBlockIndex],
       data: {
         ...itemData,
         contents: itemData.contents?.map((c) => ({ ...c, resolved_label: c.ref ? (contentNames.get(c.ref.key) ?? c.label) : c.label })),
+        ...(itemData.crafts?.length ? { crafts_resolved: itemData.crafts.map((key) => ({ key, name: contentNames.get(key) ?? key })) } : {}),
       } satisfies ResolvedItemPropertiesBlockData,
     };
   }
@@ -1836,6 +1839,7 @@ export async function listRuleEntryBlocksByKeys(
       } else if (block.blockType === "item_properties") {
         const data = block.data as ItemPropertiesBlockData;
         for (const c of data.contents ?? []) if (c.ref) refKeys.add(c.ref.key);
+        for (const k of data.crafts ?? []) refKeys.add(k);
       } else if (block.blockType === "class_equipment") {
         const data = block.data as ClassEquipmentBlockData;
         for (const it of data.fixed) {
@@ -1930,6 +1934,7 @@ export async function listRuleEntryBlocksByKeys(
                 ...c,
                 resolved_label: c.ref ? (resolved.get(c.ref.key)?.name ?? c.label) : c.label,
               })),
+              ...(data.crafts?.length ? { crafts_resolved: data.crafts.map((key) => ({ key, name: resolved.get(key)?.name ?? key })) } : {}),
             } satisfies ResolvedItemPropertiesBlockData,
           };
         } else if (block.blockType === "class_equipment") {

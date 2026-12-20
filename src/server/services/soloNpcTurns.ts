@@ -183,7 +183,7 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
 import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
-import { abriRecuDesAuras, defensesDesAurasDuPjPour, ficheAvecSesPropresAuras, vitesseDesAurasDuPjPour } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, defensesDesAurasDuPjPour, esquiveDesAurasDuPjPour, ficheAvecSesPropresAuras, vitesseDesAurasDuPjPour } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage, vitesseDeVol } from "@/src/core/rules/npcPlanMoves";
 import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
@@ -218,6 +218,8 @@ import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { concentrationDeLaLigne, jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { dansePnjFinissant } from "@/src/server/services/deplacementExaltantSolo";
+import { vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
 import { allongeDesArmesTenues, allongeEnMetres, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
@@ -788,6 +790,11 @@ async function jouerTourDesPnjSansSelles(
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
+  /**
+   * V4-197 (Esquive cavalière) : l'Esquive totale qu'un compagnon reçoit des auras du personnage (sa fiche déjà lue),
+   * quand l'effet soumet aussi le personnage à la même sauvegarde (`vises`).
+   */
+  const esquiveDuCompagnon = (l: CombatParticipantRow, vises: readonly string[]): string[] => (l.is_ally && vises.includes(pj.id) && ficheDuPj ? esquiveDesAurasDuPjPour(ficheDuPj, pj, l) : []);
   /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
   const abriDeLaLigne = (cible: CombatParticipantRow) =>
     abriRecuDesAuras(supabase, {
@@ -2810,6 +2817,8 @@ async function jouerTourDesPnjSansSelles(
     if (reflet) faits.push(`${pnj.label} voit son reflet dans ${reflet} et fait aussi la sauvegarde.`);
     const ids = reflet ? [...idsVises, pnj.id] : idsVises;
     const prises = ids.map((id) => lignes.find((p) => p.id === id)!);
+    // V4-197 (Esquive cavalière) : sa fiche lue avant les compagnons, qui peuvent recevoir l'Esquive de son aura.
+    if (ids.includes(pj.id) && pj.entity_id && prises.some((x) => x.id !== pj.id && x.is_ally)) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
     const avecBonus = await Promise.all(
       prises.map(async (p) => ({
         id: p.id,
@@ -2825,6 +2834,8 @@ async function jouerTourDesPnjSansSelles(
         ...(cap.ability === "str" && affaibliDe(p) ? { desavantage: ["str" as const] } : {}),
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
         ...(p.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { evasion: ficheDuPj!.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
+        // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+        ...(p.id !== pj.id && esquiveDuCompagnon(p, ids).length > 0 ? { evasion: esquiveDuCompagnon(p, ids), conditions: etatsActuels(p) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -4362,6 +4373,52 @@ async function jouerTourDesPnjSansSelles(
       })
     : false;
 
+  /**
+   * V4-197 (Déplacement exaltant, esquisse B) — un ennemi finit son tour au contact du personnage : la danse se joue
+   * d'office (`dansePnjFinissant`). Rien n'est lu sans contact ; la fiche du personnage est celle du passage.
+   */
+  const danseApres = async (finissantId: string): Promise<void> => {
+    if (pause || !pj.entity_id) return;
+    const fin = lignes.find((l) => l.id === finissantId);
+    if (!fin || fin.id === pj.id || fin.is_ally === pj.is_ally || (pv.get(pj.id) ?? 0) <= 0) return;
+    const contact = at[pj.id] && at[fin.id] ? distance(at[pj.id]!, at[fin.id]!) <= CONTACT_METRES + 1e-9 : present.find((x) => x.entityId === fin.entity_id)?.zone === "engaged";
+    if (!contact) return;
+    try {
+      if (ficheDuPj === undefined) ficheDuPj = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      if (!ficheDuPj) return;
+      const r = await dansePnjFinissant(supabase, {
+        campaignId: params.campaignId,
+        combat,
+        callerId: params.callerId,
+        ctx: ficheDuPj,
+        pj,
+        finissant: fin,
+        lignes,
+        debout: (l) => (pv.get(l.id) ?? 0) > 0 && (l.id === pj.id || auCombat(l)) && peutReagir({ ...l, hp_current: pv.get(l.id) ?? l.hp_current }, scene, definitions),
+        at,
+        plan,
+        present,
+        etatsDe: (l) => etatsActuels(l),
+        locale: params.locale ?? "fr",
+        demiVitesseDe: (l) => {
+          const v = l.entity_id ? vitessesDesFiches.get(l.entity_id) : undefined;
+          return Math.floor(((v ? vitesseDeDeplacement(v) : 9) / 2) * 10) / 10;
+        },
+      });
+      if (!r) return;
+      faits.push(...r.faits);
+      // V4-197 (Frappes agiles) : la frappe à mains nues portée avant l'écart.
+      if (r.frappe && (pv.get(fin.id) ?? 0) > 0) effets.push(await coupPorte(fin.id, r.frappe.degats, ["bludgeoning"]));
+      for (const [id, point] of Object.entries(r.positions)) {
+        at[id] = point;
+        bouges.add(id);
+      }
+      if (r.present) present = present.map((x) => r.present!.find((y) => y.entityId === x.entityId) ?? x);
+    } catch (err) {
+      console.error("[V4-197] Déplacement exaltant impossible", err);
+    }
+  };
+
   for (const pnj of suite) {
     // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
     if (montureControlee(clesDEtats(pnj))) continue;
@@ -4371,6 +4428,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-173 : arrêté sur les dégâts d'une action légendaire ; la reprise joue le tour de ce PNJ.
       if (pause) break;
       if (finissant) eteindreDefensesMulti(finissant);
+      if (finissant) await danseApres(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
     // V4-114 : après les actions légendaires d'une autre créature, c'est lui qui porte les coups.
@@ -5632,6 +5690,8 @@ async function jouerTourDesPnjSansSelles(
           }
           const cibles: CibleDeSort[] = [];
           const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+          // V4-197 (Esquive cavalière) : sa fiche lue avant les compagnons, qui peuvent recevoir l'Esquive de son aura.
+          if (prises.cibles.includes(pj.id) && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
           for (const id of prises.cibles) {
             const ligne = lignes.find((p) => p.id === id)!;
             let bonusSauvegarde: BonusDeSauvegarde = () => 0;
@@ -5662,6 +5722,8 @@ async function jouerTourDesPnjSansSelles(
               },
               // V4-125 : Esquive totale du personnage.
               ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
+              // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne, prises.cibles).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne, prises.cibles) } } : {}),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });
@@ -6214,6 +6276,7 @@ async function jouerTourDesPnjSansSelles(
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);
+  if (pause === null && finissant) await danseApres(finissant);
   // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).
   if (pause === null && !avantLePjSeulement) await regardsAvantLeTourDuPj();
 

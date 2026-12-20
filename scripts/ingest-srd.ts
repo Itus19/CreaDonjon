@@ -1686,6 +1686,11 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     })
     .filter((c): c is { ref: { kind: "rule"; key: string }; label: string; quantity: number } => c !== null);
 
+  // V4-89 : la liste « Artisanat » d'un outil (SRD 2024, `craft`), lue par la fabrication.
+  const crafts = Array.isArray(entry.craft)
+    ? [...new Set((entry.craft as SrdRecord[]).map((c) => c.index).filter((i): i is string => typeof i === "string"))]
+    : [];
+
   // V4-59 (ADR 0157) : la restriction lisible par le moteur, et ce que la fiche reçoit à l'obtention.
   const attunementBy = attunementByFromSrd(attunementRestriction);
   const recoit = sourceAttribution === "SRD 5.2.1" && typeof entry.index === "string" ? SRD_OBJETS[entry.index]?.receives : undefined;
@@ -1703,6 +1708,7 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     category,
     capacity,
     contents: contents.length > 0 ? contents : undefined,
+    crafts: crafts.length > 0 ? crafts : undefined,
   };
   if (
     !data.weight &&
@@ -1713,7 +1719,8 @@ function itemPropertiesBlock(entry: SrdRecord, sourceAttribution: string): Entry
     !data.receives &&
     !data.category &&
     !data.capacity &&
-    !data.contents
+    !data.contents &&
+    !data.crafts
   )
     return null;
 

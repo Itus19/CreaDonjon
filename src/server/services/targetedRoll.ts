@@ -1,5 +1,6 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { PROPRIETE_MAINS_NUES } from "@/src/core/rules/moine";
 import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
 import type { RefusIntervention } from "@/src/core/rules/clerc";
@@ -50,7 +51,7 @@ import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
-import { abriRecuDesAuras, aurasDeDefensePour, aurasDeLaLanceusePourSauvegardes, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, aurasDeDefensePour, esquivesDesAurasPour, aurasDeLaLanceusePourSauvegardes, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
@@ -1904,6 +1905,10 @@ export async function resolveTargetedRoll(
         // V4-195 (Hâte) : l'action en plus limitée paie une attaque de plus, une fois par tour.
         ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : effetsDeLAttaquant?.actionEnPlusLimitee === true) ? { actionLimitee: true } : {}),
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
+        ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
+        // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
+        ...(action.kind === "weapon" && ctx?.sheet.agileStrikes && armeDuJet?.properties.includes(PROPRIETE_MAINS_NUES) && !frappeDuMoine ? { frappeAgile: true } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
         ...(action.kind === "weapon" && ctx && !enPlus && !frappeDuMoine
           ? {
@@ -2693,6 +2698,10 @@ export async function resolveTargetedRoll(
         appuye,
         niveauDuSort: mechanics.level ?? action.slotLevel,
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
+        // V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux créatures prises dans la zone.
+        ...(/half|moiti/i.test(mechanics.save.effectOnSuccess ?? "")
+          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }) }
+          : {}),
         spellName,
         ...(action.protectedIds && action.protectedIds.length > 0
           ? { proteges: { ids: action.protectedIds, faconneur: { actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS), ecole: mechanics.school }, modCharisme: ctx.sheet.abilities.cha.mod } }

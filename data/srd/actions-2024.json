@@ -334,6 +334,19 @@
    ]
   },
   {
+   "cle": "glassblowers-tools",
+   "nom": "Outils de souffleur de verre",
+   "caracteristique": "int",
+   "usages": [
+    {
+     "cle": "discern-what-a-glass-object-held",
+     "nom": "déterminer ce qu'a contenu un objet en verre lors des dernières 24 heures",
+     "dd": 15,
+     "caracteristique": "int"
+    }
+   ]
+  },
+  {
    "cle": "herbalism-kit",
    "nom": "Matériel d'herboriste",
    "caracteristique": "int",

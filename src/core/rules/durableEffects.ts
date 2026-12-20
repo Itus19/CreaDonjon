@@ -53,6 +53,8 @@ export interface ActiveDurableEffect {
   tokenUsesLeft: number;
   /** V4-107 (D7) : un jeton sans limite d'usages tant que l'effet dure ; jouer ne le décompte pas. */
   tokenUnlimited?: boolean;
+  /** V4-197 (Inspiration martiale) : d'autres activations que le jeton accorde, d'une autre règle (`token.grants_also`). */
+  tokenGrantsAlso?: { ruleKey: string; activationId: string }[];
   /** Round de pose (journal) ; `null` hors combat. */
   startedRound: number | null;
   /** V3.1-195 : le JS que le porteur refait à la fin de chacun de ses tours (DD figé à la pose). */
@@ -296,6 +298,7 @@ export function instantiateDurableEffect(
     tokenGrants: def.token?.grants ?? null,
     tokenUsesLeft: def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
+    ...(def.token?.grants_also?.length ? { tokenGrantsAlso: def.token.grants_also.map((g) => ({ ruleKey: g.rule, activationId: g.activation })) } : {}),
     startedRound: at.round,
     ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}), ...(def.repeat_save.also_on_damage ? { alsoOnDamage: def.repeat_save.also_on_damage } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
@@ -451,11 +454,14 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
  * toujours là. Lu par la fiche, les réactions et le serveur des activations.
  */
 export function activationUnlocked(
-  bloc: { durable_effects: readonly { token: { grants: string } | null }[] },
+  bloc: { durable_effects: readonly { token: { grants: string } | null }[]; activations?: readonly { id: string; token_only?: true }[] },
   activationId: string,
   effects: readonly ActiveDurableEffect[],
   ruleKey: string,
 ): boolean {
+  // V4-197 (Inspiration martiale) : une activation qui ne se joue que par le jeton d'une autre règle (`token_only`).
+  if (bloc.activations?.some((a) => a.id === activationId && a.token_only === true))
+    return effects.some((e) => e.tokenUsesLeft > 0 && (e.tokenGrantsAlso ?? []).some((g) => g.ruleKey === ruleKey && g.activationId === activationId));
   if (!bloc.durable_effects.some((d) => d.token?.grants === activationId)) return true;
   return effects.some((e) => e.tokenGrants === activationId && e.tokenUsesLeft > 0 && (e.ruleKey === undefined || e.ruleKey === ruleKey));
 }
@@ -526,7 +532,11 @@ export interface GrantedActivation {
 export function grantedActivations(effects: readonly ActiveDurableEffect[], bearer: string): GrantedActivation[] {
   return effects.flatMap((e) =>
     e.bearer === bearer && e.tokenGrants !== null && e.tokenUsesLeft > 0 && e.ruleKey !== undefined
-      ? [{ ruleKey: e.ruleKey, activationId: e.tokenGrants, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) } }]
+      ? [
+          { ruleKey: e.ruleKey, activationId: e.tokenGrants, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) } },
+          // V4-197 (Inspiration martiale) : les autres activations du même jeton, d'une autre règle, avec ses valeurs.
+          ...(e.tokenGrantsAlso ?? []).map((g) => ({ ruleKey: g.ruleKey, activationId: g.activationId, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) } })),
+        ]
       : [],
   );
 }
@@ -632,6 +642,8 @@ export const zStoredEffectPayload = z.object({
   tokenUsesLeft: z.number().int().nonnegative(),
   /** V4-107 : absent des lignes antérieures. */
   tokenUnlimited: z.boolean().optional(),
+  /** V4-197 : absent des lignes antérieures. */
+  tokenGrantsAlso: z.array(z.object({ ruleKey: z.string().min(1), activationId: z.string().min(1) })).max(4).optional(),
   startedRound: z.number().int().nullable(),
   /** V3.1-195 : absent des lignes antérieures. */
   repeatSave: z
@@ -734,6 +746,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       tokenGrants: e.tokenGrants,
       tokenUsesLeft: e.tokenUsesLeft,
       ...(e.tokenUnlimited ? { tokenUnlimited: true } : {}),
+      ...(e.tokenGrantsAlso ? { tokenGrantsAlso: e.tokenGrantsAlso } : {}),
       startedRound: e.startedRound,
       ...(e.repeatSave ? { repeatSave: e.repeatSave } : {}),
       ...(e.tokenValues ? { tokenValues: e.tokenValues } : {}),

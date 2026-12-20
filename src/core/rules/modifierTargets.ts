@@ -203,7 +203,14 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "spell_weapon.count", category: "spell_weapon" },
   // V4-195 (Modification d'apparence) : la frappe à mains nues d'une arme naturelle, par type ; la valeur est le dé (faces).
   ...(["bludgeoning", "piercing", "slashing"] as const).map((t): ModifierTargetOption => ({ target: `natural_weapon.${t}`, category: "spell_weapon" })),
+  // V4-197 (Dégâts bardiques) : le dé de la frappe à mains nues, par la Dextérité.
+  ...(["bludgeoning", "piercing", "slashing"] as const).map((t): ModifierTargetOption => ({ target: `unarmed_strike.${t}`, category: "spell_weapon" })),
   { target: "empowered_strikes", category: "defense_trait" },
+  // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action à la place d'une attaque.
+  { target: "attack_action.cantrip", category: "defense_trait" },
+  // V4-197 (Magie de guerre) : une attaque d'arme par l'action Bonus après un sort d'une action.
+  { target: "bonus_attack.after_action_spell", category: "defense_trait" },
+  { target: "unarmed_strike.after_bardic_inspiration", category: "defense_trait" },
   { target: "jump.double", category: "jump" },
   // V4-197 (Athlète d'exception) : des pieds de plus aux sauts en longueur et en hauteur.
   { target: "jump.bonus", category: "jump_bonus" },

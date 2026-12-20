@@ -1,4 +1,5 @@
 import "server-only";
+import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
@@ -18,6 +19,7 @@ import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
+import { coutDuSortMineur } from "@/src/core/rules/collegesDuBarde";
 import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -50,6 +52,9 @@ import { PRICE_LIST_GROUPS, type PriceListGroup } from "@/src/core/schemas/block
 import { ecrireSurvie, jetDeConstitution, reglagesDeVie, repasDuTour, repasEcrit } from "@/src/server/services/survival";
 import { milieuApresLeTemps, milieuAvantLeTour, ventFortAuVol } from "@/src/server/services/milieuSolo";
 import { comptesDeLaVie } from "@/src/server/services/trainDeVie";
+import { tourDeFabrication, type TourDeFabrication } from "@/src/server/services/fabrication";
+import { lireFabrication } from "@/src/core/rules/fabrication";
+import { FABRICATION_SRD } from "@/src/core/rules/fabricationSrd";
 import { avantageAvecGuide, veilleDeLaGarde } from "@/src/core/rules/gages";
 import { spendFromBudget, type ActionBudget, type BudgetKind } from "@/src/core/rules/actionBudget";
 import { eventsForAttack, eventsForDropToZero } from "@/src/core/rules/gameEvents";
@@ -214,11 +219,18 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};
       // V4-195 (Hâte) : une attaque entre dans l'action en plus limitée (une seule attaque).
       const hate = ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {};
-      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate } : { kind: "attack", ...horde, ...hate };
+      // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque se paie par l'action Bonus.
+      const apresUnSort = ctx.sheet.bonusAttackAfterSpell ? { apresUnSort: true } : {};
+      // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour.
+      const agile = ctx.sheet.agileStrikes && intent?.action_id === UNARMED_ACTION_ID ? { frappeAgile: true as const } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile };
     }
     case "cast_spell": {
       const c = spellCost(detail);
-      return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
+      // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action à la place d'une attaque.
+      const mineur = (detail.spell as { level?: unknown } | undefined)?.level === 0;
+      if (coutDuSortMineur(ctx.sheet, { cantrip: mineur, cost: c }) === "attack") return { kind: "attack", sortDAction: true };
+      return c === "bonus" ? { kind: "bonus" } : c === "reaction" ? { kind: "reaction" } : { kind: "magic", sortDAction: true };
     }
     case "skill_check": {
       // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
@@ -1126,6 +1138,8 @@ async function applyResolvedTurn(
   let souffle: ReturnType<typeof souffleSousLEau> | null = null;
   // V4-92 : les sauvegardes du milieu de ce tour.
   let faitsDuMilieu: string[] = [];
+  // V4-89 : la fabrication de ce tour (journées faites, et leurs phrases).
+  let fabrication: TourDeFabrication | null = null;
   // 6. La scene avance — l'heure, les zones que les effets ont changees,
   //    et les evenements recents. Ecrite en dernier : si tout ce qui
   //    precede a tenu, elle est le resume de ce tour.
@@ -1220,7 +1234,25 @@ async function applyResolvedTurn(
           cueillette = { apport, fait: phraseDeCueillette({ total, dd, apport }) };
         }
       }
-      const minutes = route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene)));
+      // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
+      // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
+      if (!route && !sommeil && !pause && !cueillette && !scene.activeCombatId) {
+        if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
+          faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
+        } else {
+          try {
+            fabrication = await tourDeFabrication(supabase, { ctx, scene, texte: params.text, campaignId: params.campaignId, callerId: params.callerId });
+            if (fabrication) faitsDuPlan.push(...fabrication.faits);
+            if (fabrication?.minutes && fabrication.jours > 1) {
+              sommeil = decideLongRest({ sommeil: true, minutesEcrites: fabrication.minutes, enCombat: false, maintenant: scene.time, dernierRepos: scene.lastLongRestEnd?.[params.entityId] ?? null, requis: dureeDuRepos });
+            }
+          } catch (e) {
+            // Le tour passe d'abord : sans fabrication, l'horloge suit son cours habituel.
+            console.error("Fabrication non jouée", e);
+          }
+        }
+      }
+      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);

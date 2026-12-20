@@ -244,6 +244,9 @@ export default function SoloShell({
     rechargeRef.current = recharger;
   }, []);
   const rechargerFiche = useCallback(() => rechargeRef.current?.(), []);
+  // V4-212 : le Jeu s'inscrit pour que la fiche (l'onglet Atelier) lui envoie une phrase comme une action libre.
+  const [envoyerAuJeu, setEnvoyerAuJeu] = useState<((phrase: string) => void) | null>(null);
+  const definirEnvoiAuJeu = useCallback((envoi: ((phrase: string) => void) | null) => setEnvoyerAuJeu(() => envoi), []);
   // V3.2-245 : le Jeu s'inscrit pour relire le fil après un geste de la fiche ou du Monde ; un repère pour les onglets qui suivent les tours.
   const relectureFilRef = useRef<(() => void) | null>(null);
   const inscrireRelectureFil = useCallback((relire: (() => void) | null) => {
@@ -278,8 +281,8 @@ export default function SoloShell({
   const [sceneOuverte, setSceneOuverte] = useState(false);
   const basculerScene = useCallback((ouverte?: boolean) => setSceneOuverte((v) => ouverte ?? !v), []);
   const contexte = useMemo(
-    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, sceneOuverte, basculerScene }),
-    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, sceneOuverte, basculerScene]
+    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene }),
+    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene]
   );
 
   /**

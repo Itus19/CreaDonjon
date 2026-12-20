@@ -215,6 +215,8 @@ export const zItemPropertiesBlockData = z.object({
   category: z.string().optional(),
   capacity: z.string().optional(),
   contents: z.array(z.object({ ref: zReference.optional(), label: z.string(), quantity: z.number().int().positive() })).optional(),
+  /** V4-89 : la liste « Artisanat » d'un outil — les clés des objets qu'il sert à fabriquer (SRD, `craft`). */
+  crafts: z.array(z.string().min(1)).optional(),
 });
 export type ItemPropertiesBlockData = z.infer<typeof zItemPropertiesBlockData>;
 

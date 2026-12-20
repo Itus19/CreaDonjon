@@ -373,6 +373,17 @@ export async function listPlayerCombatViewRows(supabase: TypedClient, combatId: 
 }
 
 /**
+ * V3.1-103 (ADR 0040) — une joueuse écrit l'Initiative de SON PJ pendant les jets (`public.set_own_initiative`
+ * refait toutes les vérifications). Rend la ligne avant et après, ou `null` si la base refuse.
+ */
+export async function setOwnInitiative(supabase: TypedClient, participantId: string, value: number): Promise<{ before?: unknown; after?: unknown } | null> {
+  const { data, error } = await supabase.rpc("set_own_initiative", { p_participant: participantId, p_value: value });
+  if (error) throw new Error(error.message);
+  if (data === null || typeof data !== "object" || Array.isArray(data)) return null;
+  return data as { before?: unknown; after?: unknown };
+}
+
+/**
  * V3.1-169 (ADR 0077) — une joueuse déplace SON PJ. `public.set_own_position`
  * refait toutes les vérifications (PJ réclamé par l'appelant, combat en cours,
  * bornes) et rend `null` sinon. Rend la ligne avant et après, pour le journal.

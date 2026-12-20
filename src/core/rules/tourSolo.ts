@@ -17,6 +17,12 @@ export interface CoutDuGeste {
   light?: "weapon" | "extra";
   /** V4-125 : une action qu'une règle permet en action bonus (Se cacher par Ruse, Escamotage par Mains lestes) : l'action bonus, une fois l'action épuisée. */
   enBonusSi?: boolean;
+  /** V4-197 (Magie de guerre) : une attaque d'arme qui se paie par l'action Bonus après un sort d'une action ce tour (`attaqueEnBonusApresUnSort`). */
+  apresUnSort?: boolean;
+  /** V4-197 (Magie de guerre) : ce geste est un sort d'une action ; le tour le date (`ONCE_SORT_D_ACTION`). */
+  sortDAction?: true;
+  /** V4-197 (Frappes agiles) : une frappe à mains nues, offerte si une Inspiration vient de se dépenser ce tour. */
+  frappeAgile?: true;
   /**
    * V4-173 : une attaque d'arme contre cette cible (`participant:<id>`), retenue comme cible initiale du tour. Avec
    * Briseur de hordes (`aLOption`), l'attaque qui dépasse le compte se joue gratuitement contre une autre créature à
