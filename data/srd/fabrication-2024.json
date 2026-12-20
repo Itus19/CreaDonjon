@@ -1,0 +1,87 @@
+{
+  "_source": "SRD 5.2.1 (CC-BY-4.0) : « Équipement », Fabrication d'objets non magiques, Préparer des potions de guérison, Écrire des parchemins de sort et la table « Coût des parchemins de sort » (data/srd/en-source/srd-5.2.1-en.txt, l. 7154 à 7200) ; « Objets magiques », Fabrication d'objets magiques, tables « Outils pour objets magiques » et « Temps et coût de fabrication » (l. 11697 à 11793). V4-89. `outilHorsListe` est un choix de l'auteur, pas du SRD : le SRD laisse le MJ donner l'outil d'un objet absent de toute liste « Artisanat » ; cette table fermée le donne en solo, et le MJ peut le changer à la table.",
+  "heuresParJour": 8,
+  "aidesParDefaut": 1,
+  "nonMagique": { "diviseurDesMatieres": 2, "poParJour": 10 },
+  "potionDeGuerison": { "cle": "potion-of-healing", "outils": ["herbalism-kit"], "matieresPo": 25, "jours": 1 },
+  "parchemin": {
+    "cle": "spell-scroll",
+    "competence": "arcana",
+    "outil": "calligraphers-supplies",
+    "table": [
+      { "niveau": 0, "jours": 1, "po": 15 },
+      { "niveau": 1, "jours": 1, "po": 25 },
+      { "niveau": 2, "jours": 3, "po": 100 },
+      { "niveau": 3, "jours": 5, "po": 150 },
+      { "niveau": 4, "jours": 10, "po": 1000 },
+      { "niveau": 5, "jours": 25, "po": 1500 },
+      { "niveau": 6, "jours": 40, "po": 10000 },
+      { "niveau": 7, "jours": 50, "po": 12500 },
+      { "niveau": 8, "jours": 60, "po": 15000 },
+      { "niveau": 9, "jours": 120, "po": 50000 }
+    ]
+  },
+  "objetMagique": {
+    "competence": "arcana",
+    "diviseurConsommable": 2,
+    "table": [
+      { "rarete": "common", "jours": 5, "po": 50 },
+      { "rarete": "uncommon", "jours": 10, "po": 200 },
+      { "rarete": "rare", "jours": 50, "po": 2000 },
+      { "rarete": "very_rare", "jours": 125, "po": 20000 },
+      { "rarete": "legendary", "jours": 250, "po": 100000 }
+    ],
+    "outils": {
+      "armor": { "outils": ["leatherworkers-tools", "smiths-tools", "weavers-tools"], "selonLaBase": true },
+      "potion": { "outils": ["alchemists-supplies", "herbalism-kit"] },
+      "ring": { "outils": ["jewelers-tools"] },
+      "rod": { "outils": ["woodcarvers-tools"] },
+      "scroll": { "outils": ["calligraphers-supplies"] },
+      "staff": { "outils": ["woodcarvers-tools"] },
+      "wand": { "outils": ["woodcarvers-tools"] },
+      "weapon": { "outils": ["leatherworkers-tools", "smiths-tools", "woodcarvers-tools"], "selonLaBase": true },
+      "wondrous": { "outils": ["tinkers-tools"], "ouCeluiDeLaBase": true }
+    }
+  },
+  "disponibiliteDesMatieres": { "villePourcent": 75, "autrePourcent": 25, "joursAvantNouvelEssai": 7 },
+  "outilHorsListe": {
+    "parCle": {
+      "shield": "smiths-tools",
+      "morningstar": "smiths-tools",
+      "pike": "smiths-tools",
+      "rapier": "smiths-tools",
+      "scimitar": "smiths-tools",
+      "shortsword": "smiths-tools",
+      "book": "calligraphers-supplies",
+      "spellbook": "calligraphers-supplies",
+      "holy-water": "alchemists-supplies",
+      "saddle-military": "leatherworkers-tools",
+      "saddle-riding": "leatherworkers-tools",
+      "saddle-exotic": "leatherworkers-tools",
+      "cart": "carpenters-tools",
+      "carriage": "carpenters-tools",
+      "chariot": "carpenters-tools",
+      "sled": "carpenters-tools",
+      "wagon": "carpenters-tools",
+      "rowboat": "carpenters-tools",
+      "keelboat": "carpenters-tools",
+      "longship": "carpenters-tools",
+      "sailing-ship": "carpenters-tools",
+      "galley": "carpenters-tools",
+      "warship": "carpenters-tools"
+    },
+    "parCategorie": {
+      "weapon_melee": "smiths-tools",
+      "weapon_ranged": "woodcarvers-tools",
+      "armor_light": "leatherworkers-tools",
+      "armor_medium": "smiths-tools",
+      "armor_heavy": "smiths-tools",
+      "armor_shield": "smiths-tools",
+      "instrument": "woodcarvers-tools",
+      "jeu": "woodcarvers-tools",
+      "outil": "tinkers-tools",
+      "autre": "tinkers-tools"
+    },
+    "nonFabricables": ["camel", "mastiff", "pony", "mule", "elephant", "warhorse", "horse-riding", "horse-draft", "stabling-1-day", "animal-feed-1-day", "burglars-pack", "diplomat-pack", "dungeoneer-pack", "entertainers-pack", "explorers-pack", "priests-pack", "scholars-pack"]
+  }
+}

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zBlockReference } from "./reference";
+import { zFabrication } from "../../rules/fabricationOuvrage";
 
 const zItemCommon = z.object({
   id: z.string().min(1),
@@ -84,5 +85,7 @@ export const zInventoryBlockData = z.object({
   items: z.array(zInventoryItem),
   containers: z.array(zContainer),
   currency: zCurrency,
+  /** V4-89 : les ouvrages en cours (fabrication) et les essais ratés de trouver des matières. Absent : aucun. */
+  crafting: zFabrication.optional(),
 });
 export type InventoryBlockData = z.infer<typeof zInventoryBlockData>;
