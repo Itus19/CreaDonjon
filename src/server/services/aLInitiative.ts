@@ -2,13 +2,21 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { estNeutralise } from "@/src/core/rules/roublard";
 import { initiativeUtile } from "@/src/core/rules/reactionsAuxEvenements";
 import { rechargeAtInitiative } from "@/src/core/rules/resourceRecharge";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { listCampaignCharacters, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { getActiveCombatForCampaign, listCombatParticipants, listPlayerCombatViewRows, setOwnInitiative, updateCombatParticipant } from "@/src/server/repos/combats";
+import { initiativeAvecBonus, lignesDuBonusDInitiative, type LigneDInitiative } from "@/src/core/rules/bonusDInitiative";
+import { evaluate } from "@/src/core/formula/evaluate";
+import type { FormulaNode } from "@/src/core/formula/ast";
+import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { serverRng } from "@/src/server/services/rng";
+import type { CharacterActionContext } from "@/src/server/services/characterActions";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -61,6 +69,8 @@ export async function jouerALInitiative(
     for (const a of f.activation?.activations ?? []) {
       if (a.trigger?.on !== "event" || a.trigger.event !== "initiative" || a.trigger.automatic !== true) continue;
       if (!initiativeUtile(a, used, ctx.sheet.resources)) continue;
+      // V4-197 (Pirouettes coordonnées) : « si vous n'êtes pas Neutralisé ».
+      if (a.initiative_bonus && estNeutralise(etat.conditions)) continue;
       const r = await activateFeature(supabase, {
         entityId: params.entityId,
         campaignId: params.campaignId,
@@ -79,11 +89,67 @@ export async function jouerALInitiative(
         continue;
       }
       used = r.used;
+      // V4-197 (Pirouettes coordonnées) : le dé tiré s'ajoute à l'Initiative du personnage et des alliés proches.
+      if (a.initiative_bonus) {
+        faits.push(...(await partagerLeBonusDInitiative(supabase, { ctx, ruleKey: f.key, nom, bonus: a.initiative_bonus, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: params.callerIsGm })));
+        continue;
+      }
       const regains = a.effects.flatMap((e) => (e.action === "restore_resource" ? [libelle(e.key)] : []));
       faits.push(`Initiative : ${nom}${regains.length > 0 ? ` rend ${regains.join(", ")}` : ""} à ${ctx.entityName}.`);
     }
   }
   return faits;
+}
+
+/**
+ * V4-197 (Pirouettes coordonnées, `initiative_bonus`) — le dé tiré par le serveur (règle 8) s'ajoute à l'Initiative
+ * du personnage et de ses alliés à portée dont le jet est fait. Le MJ (et la joueuse du solo) écrit chaque ligne ;
+ * une joueuse de la table n'écrit que la sienne (`set_own_initiative`), le fait nomme les autres pour le MJ.
+ *
+ * Coût (QUOTAS) : le combat et ses lignes (deux lectures), une écriture par ligne servie.
+ */
+async function partagerLeBonusDInitiative(
+  supabase: TypedClient,
+  p: { ctx: CharacterActionContext; ruleKey: string; nom: string; bonus: { formula: FormulaNode; allies_within_m: number }; campaignId: string; callerId: string; callerIsGm: boolean },
+): Promise<string[]> {
+  const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
+  if (!combat) return [];
+  const de = Math.max(0, Math.floor(evaluate(p.bonus.formula, actorNumbersFor(p.ctx, p.ruleKey), serverRng, "roll").value));
+  const pos = (x: number | null | undefined, y: number | null | undefined) => (x !== null && x !== undefined && y !== null && y !== undefined ? { x: Number(x), y: Number(y) } : null);
+  type Ligne = LigneDInitiative & { label: string };
+  let lignes: Ligne[];
+  if (p.callerIsGm) {
+    const pj = new Set((await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    lignes = (await listCombatParticipants(supabase, combat.id)).map((l) => ({
+      id: l.id,
+      label: l.label,
+      porteur: l.entity_id === p.ctx.entityId,
+      allie: l.is_ally || (l.entity_id !== null && pj.has(l.entity_id)),
+      initiative: l.initiative,
+      pos: pos(l.pos_x, l.pos_y),
+      etats: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [],
+    }));
+  } else {
+    const vue = (await listPlayerCombatViewRows(supabase, combat.id)) ?? [];
+    lignes = vue.map((l) => ({ id: l.id, label: l.label, porteur: l.entity_id === p.ctx.entityId && l.side === "ally", allie: l.side === "ally", initiative: l.initiative, pos: pos(l.pos_x, l.pos_y), etats: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [] }));
+  }
+  const servies = lignesDuBonusDInitiative(lignes, p.bonus.allies_within_m).flatMap((id) => lignes.filter((l) => l.id === id));
+  if (servies.length === 0) return [];
+  const ecrites: string[] = [];
+  const auMj: string[] = [];
+  for (const l of servies) {
+    const valeur = initiativeAvecBonus(l.initiative ?? 0, de);
+    if (p.callerIsGm) {
+      await updateCombatParticipant(supabase, l.id, { initiative: valeur });
+      ecrites.push(`${l.label} ${valeur}`);
+    } else if (l.porteur && (await getClaimedCharacterEntityId(supabase, { campaignId: p.campaignId, userId: p.callerId })) === p.ctx.entityId && (await setOwnInitiative(supabase, l.id, valeur))) {
+      ecrites.push(`${l.label} ${valeur}`);
+    } else auMj.push(l.label);
+  }
+  return [
+    `Initiative : ${p.nom} de ${p.ctx.entityName}, +${de}${ecrites.length > 0 ? ` (${ecrites.join(", ")})` : ""}.`,
+    ...(auMj.length > 0 ? [`Le MJ ajoute ${de} à l'Initiative de ${auMj.join(", ")}.`] : []),
+  ];
 }
 
 /** La table : « Lancer toutes les initiatives » — chaque personnage joueur du combat, une fois. Les monstres n'en ont pas. */

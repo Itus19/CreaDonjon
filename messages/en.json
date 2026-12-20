@@ -2984,7 +2984,16 @@
     "detailJoueuse": "Retaliation · your reaction this round",
     "frapper": "Strike {source}",
     "laisser": "Not this time",
-    "erreur": "The answer could not be sent. Try again."
+    "erreur": "The answer could not be sent. Try again.",
+    "danseQuestion": "{source} ends its turn next to you. {nom} (reaction, 1 Inspiration):",
+    "danseOuAller": "Where to dance",
+    "danseEntrainer": "Bring along:",
+    "dansePersonne": "Nobody",
+    "danser": "Dance",
+    "danseLaisser": "Let it pass",
+    "danseFrappes": "Unarmed strike:",
+    "danseFrapper": "Strike {source} first",
+    "danseSansFrappe": "No strike"
   },
   "voletCombat": {
     "sousLEau": "Underwater",

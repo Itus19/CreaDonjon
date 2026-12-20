@@ -17,6 +17,7 @@ import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type Defi
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
 import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
+import { attaqueEnBonusApresUnSort, frappeAgileJouee, frappeAgileOfferte, ONCE_SORT_D_ACTION } from "@/src/core/rules/collegesDuBarde";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
@@ -78,9 +79,20 @@ export async function spendTurnBudgetFor(
      * `distanceDe` : de la ligne d'une cible initiale à celle-ci, en mètres (`null` sans plan).
      */
     horde?: { cible: string; demande: boolean; aLOption: boolean; distanceDe: (initiale: string) => number | null };
+    /** V4-197 (Magie de guerre) : une attaque d'arme qui se paie par l'action Bonus après un sort d'une action ce tour. */
+    apresUnSort?: boolean;
+    /** V4-197 (Magie de guerre) : ce geste est un sort d'une action ; le tour le date. */
+    sortDAction?: boolean;
+    /** V4-197 (Frappes agiles) : une frappe à mains nues, gratuite si une Inspiration bardique l'a offerte ce tour. */
+    frappeAgile?: boolean;
   },
 ): Promise<({ over: boolean; budget: TurnBudget; hordeBreaker?: boolean } & Interdit) | null> {
-  const aDater = [...(params.once ?? []), ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.kind === "magic" ? [ONCE_MAGIE] : [])];
+  const aDater = [
+    ...(params.once ?? []),
+    ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []),
+    ...(params.kind === "magic" ? [ONCE_MAGIE] : []),
+    ...(params.sortDAction ? [ONCE_SORT_D_ACTION] : []),
+  ];
   return updateTurnBudgetFor(
     supabase,
     params,
@@ -91,16 +103,25 @@ export async function spendTurnBudgetFor(
       let budget = initial;
       for (const g of params.grants ?? []) budget = grantTurnBudget(budget, g);
       if (params.light === "extra") return spendLightExtraAttack(budget);
+      // V4-197 (Frappes agiles) : la frappe offerte par l'Inspiration dépensée fait partie de ce geste ; rien ne se paie.
+      if (params.frappeAgile && frappeAgileOfferte(ctx.once, ctx.ownStamp)) return { budget, over: false };
       const h = params.horde;
       if (h?.demande) {
         const permis = briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: budget.derniereCible ? h.distanceDe(budget.derniereCible) : null });
         if (permis) return { budget: depenserBriseurDeHordes(budget, h.cible), over: false, hordeBreaker: true };
       }
-      const r = spendTurnBudget(budget, params.kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      // V4-197 (Magie de guerre) : l'attaque d'arme se paie par l'action Bonus après un sort d'une action.
+      const kind = params.kind === "attack" && params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp) ? "bonus" : params.kind;
+      const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
       return h ? { ...r, budget: { ...r.budget, derniereCible: h.cible }, ...(h.demande ? { hordeBreaker: false } : {}) } : r;
     },
     params.limitKey,
-    aDater.length > 0 ? (once, stampDeSonTour) => daterDuTour(once, aDater, stampDeSonTour) : undefined,
+    aDater.length > 0 || params.frappeAgile
+      ? (once, stampDeSonTour) => {
+          const datee = aDater.length > 0 ? daterDuTour(once, aDater, stampDeSonTour) : once;
+          return params.frappeAgile ? frappeAgileJouee(datee, stampDeSonTour) : datee;
+        }
+      : undefined,
   );
 }
 
@@ -520,11 +541,17 @@ export async function depenserGesteSolo(
       })()
     : params.cout;
   // V4-195 (Hâte) : l'action en plus limitée, une fois par tour (datée dans `once`).
-  const coutLimite: CoutDuGeste = cout.actionLimitee && lu.usage.once[ONCE_ACTION_LIMITEE] === lu.stamp ? { ...cout, actionLimitee: false } : cout;
-  const paye = depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
+  const coutLimite0: CoutDuGeste = cout.actionLimitee && lu.usage.once[ONCE_ACTION_LIMITEE] === lu.stamp ? { ...cout, actionLimitee: false } : cout;
+  // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
+  const coutLimite: CoutDuGeste =
+    coutLimite0.kind === "attack" && coutLimite0.apresUnSort && coutLimite0.light === undefined && attaqueEnBonusApresUnSort(lu.budget, lu.usage.once, lu.stamp) ? { kind: "bonus" } : coutLimite0;
+  // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
+  const offerte = coutLimite.frappeAgile === true && frappeAgileOfferte(lu.usage.once, lu.stamp);
+  const paye = offerte ? { budget: { ...lu.budget, gestures: (lu.budget.gestures ?? 0) + 1 }, over: false } : depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
   const spent = { ...paye, budget: (params.accorde ?? []).reduce((b, g) => grantTurnBudget(b, g), paye.budget) };
-  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : []), ...(paye.actionLimitee ? [ONCE_ACTION_LIMITEE] : [])];
-  const once = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
+  const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : []), ...(paye.actionLimitee ? [ONCE_ACTION_LIMITEE] : []), ...(params.cout.sortDAction ? [ONCE_SORT_D_ACTION] : [])];
+  const datee = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
+  const once = offerte ? frappeAgileJouee(datee, lu.stamp) : datee;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
   if (params.callerId && actionPrise(lu.budget, spent.budget)) {
     await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, ligne: lu.ligne, participants: lu.lignes });

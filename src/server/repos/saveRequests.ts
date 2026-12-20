@@ -74,6 +74,16 @@ export async function getSaveRequestById(supabase: TypedClient, id: string): Pro
   return data;
 }
 
+/**
+ * V4-197 (Esquive cavalière) — les cibles des demandes nées du même jet (la même sauvegarde contre le même effet).
+ * Lecture du MJ (RLS : toutes les demandes de sa campagne) ; une requête.
+ */
+export async function listSaveRequestTargetsOfOrigin(supabase: TypedClient, originRollId: string): Promise<{ target_kind: string; target_id: string; target_entity_id: string | null }[]> {
+  const { data, error } = await supabase.from("save_requests").select("target_kind, target_id, target_entity_id").eq("origin_roll_id", originRollId);
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** Les demandes en attente qu'un compte voit dans une campagne (RLS : les siennes, ou toutes pour le MJ). */
 export async function listPendingSaveRequests(supabase: TypedClient, campaignId: string): Promise<SaveRequestRow[]> {
   const { data, error } = await supabase

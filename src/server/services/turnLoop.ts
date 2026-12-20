@@ -1,4 +1,5 @@
 import "server-only";
+import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
@@ -18,6 +19,7 @@ import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
+import { coutDuSortMineur } from "@/src/core/rules/collegesDuBarde";
 import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -217,11 +219,18 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};
       // V4-195 (Hâte) : une attaque entre dans l'action en plus limitée (une seule attaque).
       const hate = ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {};
-      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate } : { kind: "attack", ...horde, ...hate };
+      // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque se paie par l'action Bonus.
+      const apresUnSort = ctx.sheet.bonusAttackAfterSpell ? { apresUnSort: true } : {};
+      // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour.
+      const agile = ctx.sheet.agileStrikes && intent?.action_id === UNARMED_ACTION_ID ? { frappeAgile: true as const } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile };
     }
     case "cast_spell": {
       const c = spellCost(detail);
-      return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
+      // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action à la place d'une attaque.
+      const mineur = (detail.spell as { level?: unknown } | undefined)?.level === 0;
+      if (coutDuSortMineur(ctx.sheet, { cantrip: mineur, cost: c }) === "attack") return { kind: "attack", sortDAction: true };
+      return c === "bonus" ? { kind: "bonus" } : c === "reaction" ? { kind: "reaction" } : { kind: "magic", sortDAction: true };
     }
     case "skill_check": {
       // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
