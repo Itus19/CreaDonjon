@@ -162,7 +162,7 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
   feature_not_owned: "sa fiche ne le permet pas",
 };
 import { gatherReactors, interveneOnRoll, lignesDeDetour, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
-import { detournementPossible } from "@/src/server/services/opportunite";
+import { detournementPossible } from "@/src/server/services/detournerLAttaque";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
