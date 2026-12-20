@@ -135,6 +135,11 @@ const zWindowChoice = z.object({
    * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
    */
   parSonJoueur: z.literal(true).optional(),
+  /**
+   * V4-184 (esquisse A) : Détourner l'attaque d'un PNJ (chef gobelin) touché par l'attaque d'un PJ : le MJ choisit
+   * l'allié qui prend sa place. Joué par le MJ en répondant (places et réaction) ; la reprise vise l'allié.
+   */
+  detour: z.object({ pnj: z.string().uuid(), allie: z.string().uuid() }).optional(),
 });
 export type WindowChoice = z.infer<typeof zWindowChoice>;
 
@@ -369,6 +374,32 @@ export const zChoixPublic = z.object({
 export const zReactionDAllie = z.object({ choice: zWindowChoice, view: zChoixPublic });
 export type ReactionDAllie = z.infer<typeof zReactionDAllie>;
 
+/** V4-184 : la clé de Détourner l'attaque dans une fenêtre de réaction. */
+export const DETOURNER_L_ATTAQUE = "redirect-attack";
+
+/**
+ * V4-184 (esquisse A) — les lignes de Détourner l'attaque offertes au MJ : une par allié qui peut prendre la place
+ * du PNJ visé (« g1 prend sa place »), sans CA ni PV (ce que tout répondant lit, ADR 0040).
+ */
+export function lignesDeDetour(p: { pnj: { id: string; label: string }; nom: string; allies: readonly { id: string; label: string }[] }): ReactionDAllie[] {
+  return p.allies.map((a) => ({
+    choice: {
+      actorId: `participant:${p.pnj.id}`,
+      participantId: p.pnj.id,
+      userId: null,
+      ruleKey: DETOURNER_L_ATTAQUE,
+      activationId: `detour:${p.pnj.id}:${a.id}`,
+      reaction: true,
+      limitKey: null,
+      numbers: {},
+      operations: [],
+      usage: EMPTY_TURN_USAGE,
+      detour: { pnj: p.pnj.id, allie: a.id },
+    },
+    view: { user_id: null, actor_label: p.pnj.label, rule_key: DETOURNER_L_ATTAQUE, activation_id: `detour:${p.pnj.id}:${a.id}`, label: `${p.nom} : ${a.label} prend sa place`, changes_outcome: null },
+  }));
+}
+
 export type InterveneResult =
   | { kind: "continue"; roll: PendingRoll; automatic: EligibleReaction[] }
   | { kind: "window"; windowId: string };
@@ -404,6 +435,8 @@ export async function interveneOnRoll(
     frappes?: { actorId: string; vue: VueDeFrappe };
     /** V4-153 (esquisse A) : les réactions des alliés notées à la demande, ajoutées si le jet est raté. */
     alliesSiRate?: readonly ReactionDAllie[];
+    /** V4-184 (esquisse A) : les lignes de Détourner l'attaque du PNJ visé, ajoutées si le jet touche. */
+    pnjSiTouche?: readonly ReactionDAllie[];
   },
 ): Promise<InterveneResult> {
   const stamp = params.combat ? turnStamp(params.combat.round, params.combat.turn_index) : null;
@@ -416,7 +449,7 @@ export async function interveneOnRoll(
   const roll = automatic.length === 0 ? params.roll : applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: numbersOf(e) })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool: params.pool, automatic, stamp, callerIsGm: params.callerIsGm });
   // V4-153 : les réactions des alliés (Contre-charme), sur un jet qui reste raté après l'automatique.
-  const allies = outcomeOf(roll) === "failure" ? (params.alliesSiRate ?? []) : [];
+  const allies = [...(outcomeOf(roll) === "failure" ? (params.alliesSiRate ?? []) : []), ...(outcomeOf(roll) === "hit" ? (params.pnjSiTouche ?? []) : [])];
   if (choices.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
 
   // Après l'automatique, l'éligibilité peut avoir changé (Chance a relancé un 1) : on la refait.

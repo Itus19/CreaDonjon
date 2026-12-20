@@ -42,7 +42,7 @@ import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/rea
 import { depenserUneTeteReactive, etatDesTetes, reactionDOpportunite, tetesMultiplesDe, tetesReactivesDe } from "@/src/core/rules/tetesMultiples";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
-import { allieDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { alliesDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
 import { arriveeDansLaPiece, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { rollDice } from "@/src/core/dice/roll";
@@ -518,6 +518,22 @@ export async function detournerLAttaque(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; targetId: string }
 ): Promise<{ fait: string; cible: CombatParticipantRow } | null> {
+  const lu = await detournementPossible(supabase, params);
+  const cible = lu?.allies[0];
+  if (!lu || !cible) return null;
+  await echangerPourLeDetournement(supabase, { gobelin: lu.gobelin, cible, combat: lu.combat, callerId: params.callerId });
+  return { fait: `${lu.gobelin.label} réagit (${lu.profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
+}
+
+/**
+ * V4-184 — ce que Détourner l'attaque permet sur cette cible : le PNJ qui la tient (réaction libre ce round, en
+ * état de réagir), sa règle, et les alliés qui peuvent prendre sa place (le plus de PV d'abord). Le solo prend le
+ * premier ; la table les offre tous au MJ (esquisse A). `null` : pas de détournement possible. Lecture seule.
+ */
+export async function detournementPossible(
+  supabase: TypedClient,
+  params: { campaignId: string; targetId: string }
+): Promise<{ gobelin: CombatParticipantRow; profil: NonNullable<ReturnType<typeof detournementDe>>; combat: CombatRow; allies: CombatParticipantRow[] } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return null;
   const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
@@ -526,9 +542,9 @@ export async function detournerLAttaque(
     ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
     : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
   if (!gobelin?.entity_id) return null;
-  const allies = lignes.filter((l) => l.id !== gobelin.id && l.is_ally === gobelin.is_ally && (l.hp_current ?? 0) > 0 && l.entity_id !== null);
-  if (allies.length === 0) return null;
-  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set([gobelin.entity_id, ...allies.map((a) => a.entity_id!)])], "statblock");
+  const autres = lignes.filter((l) => l.id !== gobelin.id && l.is_ally === gobelin.is_ally && (l.hp_current ?? 0) > 0 && l.entity_id !== null);
+  if (autres.length === 0) return null;
+  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set([gobelin.entity_id, ...autres.map((a) => a.entity_id!)])], "statblock");
   const fiches = new Map(blocs.flatMap((b) => {
     const f = zStatblockBlockData.safeParse(b.data);
     return f.success ? [[b.entity_id, f.data] as const] : [];
@@ -540,24 +556,31 @@ export async function detournerLAttaque(
   const place = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
   const zoneDe = (l: CombatParticipantRow) => scene.present?.find((x) => x.entityId === l.entity_id)?.zone ?? null;
   const ici = place(gobelin);
-  const allie = allieDuDetournement(
+  const possibles = alliesDuDetournement(
     profil,
-    allies.flatMap((l): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
+    autres.flatMap((l): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
       const la = place(l);
       // Sans plan : seulement un allié dans la même zone que lui (au contact du personnage comme lui).
       if (!ici || !la) return zoneDe(l) !== null && zoneDe(l) === zoneDe(gobelin) ? [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: null }] : [];
       return [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: distance(ici, la) }];
     })
   );
-  const cible = allie ? lignes.find((l) => l.id === allie.id) : undefined;
-  if (!cible) return null;
-  await depenserReaction(supabase, gobelin, combat, params.callerId);
-  const la = place(cible);
+  const allies = possibles.flatMap((a) => lignes.filter((l) => l.id === a.id));
+  return allies.length > 0 ? { gobelin, profil, combat, allies } : null;
+}
+
+/** V4-184 — le détournement joué : la réaction du PNJ dépensée, les deux places échangées sur le plan. */
+export async function echangerPourLeDetournement(
+  supabase: TypedClient,
+  p: { gobelin: CombatParticipantRow; cible: CombatParticipantRow; combat: CombatRow; callerId: string }
+): Promise<void> {
+  await depenserReaction(supabase, p.gobelin, p.combat, p.callerId);
+  const ici = p.gobelin.pos_x !== null && p.gobelin.pos_y !== null ? { x: Number(p.gobelin.pos_x), y: Number(p.gobelin.pos_y) } : null;
+  const la = p.cible.pos_x !== null && p.cible.pos_y !== null ? { x: Number(p.cible.pos_x), y: Number(p.cible.pos_y) } : null;
   if (ici && la) {
-    await updateCombatParticipant(supabase, gobelin.id, { position: la });
-    await updateCombatParticipant(supabase, cible.id, { position: ici });
+    await updateCombatParticipant(supabase, p.gobelin.id, { position: la });
+    await updateCombatParticipant(supabase, p.cible.id, { position: ici });
   }
-  return { fait: `${gobelin.label} réagit (${profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
 }
 
 /**

@@ -471,11 +471,12 @@ export function detournementDe(reactions: readonly ActionDeFiche[]): ProfilDeDet
  * au contact comme lui). Le plus de PV d'abord (celui qui encaisse le mieux) ; une taille inconnue passe.
  */
 export function allieDuDetournement<T extends { id: string; taille: Taille | null; pv: number; distance: number | null }>(p: ProfilDeDetournement, allies: readonly T[]): T | null {
-  return (
-    allies
-      .filter((a) => a.pv > 0 && (a.taille === null || p.tailles.includes(a.taille)) && (a.distance === null || a.distance <= p.metres + 0.01))
-      .sort((a, b) => b.pv - a.pv)[0] ?? null
-  );
+  return alliesDuDetournement(p, allies)[0] ?? null;
+}
+
+/** V4-184 (à la table, esquisse A) : tous les alliés qui peuvent prendre sa place, le plus de PV d'abord ; le MJ choisit. */
+export function alliesDuDetournement<T extends { id: string; taille: Taille | null; pv: number; distance: number | null }>(p: ProfilDeDetournement, allies: readonly T[]): T[] {
+  return allies.filter((a) => a.pv > 0 && (a.taille === null || p.tailles.includes(a.taille)) && (a.distance === null || a.distance <= p.metres + 0.01)).sort((a, b) => b.pv - a.pv);
 }
 
 // ---------------------------------------------------------------------------

@@ -10,7 +10,8 @@ import type { Locale } from "@/src/i18n/request";
 import { applyRollOperations, attaquesEnRetour, outcomeOf, partsDesDegats, recordUse, stillFailed, turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
-import { reprendreOpportunites } from "@/src/server/services/opportunite";
+import { detournementPossible, echangerPourLeDetournement, reprendreOpportunites } from "@/src/server/services/opportunite";
+import { isCampaignGm } from "@/src/server/repos/campaigns";
 import { reprendreOpportuniteTable } from "@/src/server/services/opportunitesTable";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
@@ -27,7 +28,7 @@ import { playResumedSoloTurn, type EncashedTurn } from "@/src/server/services/tu
 import { answerSaveRequestSchema } from "@/lib/saveRequests/schemas";
 import { ABILITIES } from "@/src/core/rules/abilities";
 import { SKILLS } from "@/src/core/rules/sheet";
-import { zChoixPublic, zRollWindowState } from "@/src/server/services/rollWindows";
+import { DETOURNER_L_ATTAQUE, zChoixPublic, zRollWindowState } from "@/src/server/services/rollWindows";
 import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
@@ -167,6 +168,16 @@ export async function answerRollWindow(
       if (!joue.ok) use = false;
       else if (row.combat_id) await compterLaReactionDeLAllie(supabase, { campaignId: row.campaign_id, combatId: row.combat_id, entityId: ligne.actor_id });
     }
+    // V4-184 (esquisse A) : Détourner l'attaque, jouée par le MJ en répondant (sa réaction, les deux places échangées),
+    // revérifiée à cet instant ; la reprise vise ensuite l'allié. Une seule fois : la réaction dépensée, une autre ligne passe.
+    if (row && lue?.success && ligne?.rule_key === DETOURNER_L_ATTAQUE) {
+      const [, pnjId, allieId] = ligne.activation_id.split(":");
+      const gm = await isCampaignGm(supabase, { campaignId: row.campaign_id, userId: params.callerId });
+      const possible = gm && pnjId ? await detournementPossible(supabase, { campaignId: row.campaign_id, targetId: `participant:${pnjId}` }) : null;
+      const allie = possible?.allies.find((a) => a.id === allieId);
+      if (!possible || !allie) use = false;
+      else await echangerPourLeDetournement(supabase, { gobelin: possible.gobelin, cible: allie, combat: possible.combat, callerId: params.callerId });
+    }
   }
   const answered = await answerRollWindowRow(supabase, { windowId: params.windowId, index: params.index, use });
   if (!answered) return { ok: false, reason: "refused" };
@@ -225,8 +236,15 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
   const bonusPaye = new Set<string>();
   /** V4-137 : ce que les activations enchaînées ont fait (À terre), ajouté au résultat de la table. */
   const suites: string[] = [];
+  /** V4-184 : l'allié qui a pris la place du PNJ visé (Détourner l'attaque). */
+  let detour: { pnj: string; allie: string } | undefined;
   for (const [i, c] of state.choices.entries()) {
     if (answers[String(i)]?.use !== true) continue;
+    // V4-184 : Détourner l'attaque, déjà jouée par le MJ en répondant ; la reprise vise l'allié (la première seulement).
+    if (c.detour) {
+      detour ??= c.detour;
+      continue;
+    }
     // V4-153 : jouée par le joueur de l'allié en répondant ; il ne reste que ses opérations sur le jet.
     if (c.parSonJoueur) {
       used.push(c);
@@ -429,8 +447,16 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     return { origin: "sheet_check", result };
   }
 
-  const resume = zResumeTargeted.parse(state.resume);
+  const repris = zResumeTargeted.parse(state.resume);
   if (!state.combatId) throw new Error("Une fenêtre de jet ciblé appartient à un combat.");
+  // V4-184 : détournée, l'attaque vise l'allié qui a pris la place ; le jet se relit contre sa CA.
+  const resume = detour ? { ...repris, input: { ...repris.input, targetId: detour.allie } } : repris;
+  if (detour) {
+    const lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: state.combatId });
+    const pnj = lignes.find((l) => l.id === detour!.pnj);
+    const allie = lignes.find((l) => l.id === detour!.allie);
+    if (pnj && allie) suites.unshift(`${pnj.label} réagit (Détourner l'attaque) : ${allie.label} prend sa place et devient la cible de l'attaque.`);
+  }
   const result = await resolveTargetedRoll(supabase, {
     campaignId: params.campaignId,
     combatId: state.combatId,

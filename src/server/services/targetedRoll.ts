@@ -151,7 +151,7 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import { exigencesDuJet, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { exigencesDuJet, outcomeOf, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { ARME_SACREE } from "@/src/core/rules/armeSacree";
 import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
 
@@ -161,7 +161,8 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
   weapon_not_held: "il faut une arme de corps à corps tenue",
   feature_not_owned: "sa fiche ne le permet pas",
 };
-import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
+import { gatherReactors, interveneOnRoll, lignesDeDetour, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
+import { detournementPossible } from "@/src/server/services/opportunite";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -1961,7 +1962,12 @@ export async function resolveTargetedRoll(
         }
         roll.rollerSaves = bonus;
       }
+      // V4-184 (esquisse A) : un PNJ touché par l'attaque d'un PJ, qui peut Détourner l'attaque (chef gobelin) : une ligne
+      // par allié qui peut prendre sa place, offerte au MJ. Lu seulement sur une touche (quatre lectures : scène, combat, lignes, fiches).
+      const touche = outcomeOf(roll) === "hit";
+      const detour = touche && ctx && !targetIsPc ? await detournementPossible(supabase, { campaignId: params.campaignId, targetId: `participant:${target.id}` }) : null;
       const r = await interveneOnRoll(supabase, {
+        ...(detour ? { pnjSiTouche: lignesDeDetour({ pnj: { id: detour.gobelin.id, label: detour.gobelin.label }, nom: "Détourner l'attaque", allies: detour.allies.map((a) => ({ id: a.id, label: a.label })) }) } : {}),
         callerIsGm: params.callerIsGm ?? true,
         campaignId: params.campaignId,
         combat,
