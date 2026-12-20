@@ -21,7 +21,6 @@ import {
   conditionsDuJour,
   maitriseQuiManque,
   libelleDOutil,
-  lireRarete,
   type ConditionsDuJour,
   coutDuDepart,
   jourDeTravail,
@@ -768,7 +767,7 @@ export async function magiquesDeLaFiche(supabase: TypedClient, params: { entityI
       if (issue.ok) magiques.push(ligneDuPlan(issue.plan, perso, { phrase: bonus ? `Je fabrique ${nomsDuSac(b)} +${bonus} pendant 1 jour.` : "", rarete, baseCle: b }));
     }
   }
-  magiques.sort((a, b) => (lireRarete(a.rarete) === lireRarete(b.rarete) ? 0 : a.prixCp - b.prixCp) || a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
+  magiques.sort((a, b) => a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
   if (magiques.length > 0) groupes.push({ id: "magiques", titre: "Objets magiques", lignes: magiques });
   return groupes;
 }
