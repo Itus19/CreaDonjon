@@ -4319,6 +4319,7 @@ async function jouerTourDesPnjSansSelles(
         plan,
         present,
         etatsDe: (l) => etatsActuels(l),
+        locale: params.locale ?? "fr",
         demiVitesseDe: (l) => {
           const v = l.entity_id ? vitessesDesFiches.get(l.entity_id) : undefined;
           return Math.floor(((v ? vitesseDeDeplacement(v) : 9) / 2) * 10) / 10;
@@ -4326,6 +4327,8 @@ async function jouerTourDesPnjSansSelles(
       });
       if (!r) return;
       faits.push(...r.faits);
+      // V4-197 (Frappes agiles) : la frappe à mains nues portée avant l'écart.
+      if (r.frappe && (pv.get(fin.id) ?? 0) > 0) effets.push(await coupPorte(fin.id, r.frappe.degats, ["bludgeoning"]));
       for (const [id, point] of Object.entries(r.positions)) {
         at[id] = point;
         bouges.add(id);

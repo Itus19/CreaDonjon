@@ -11,7 +11,7 @@ import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 export async function repondreReactionTable(
   campaignId: string,
   combatId: string,
-  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[]; danse?: { barde: string; allie: { id: string; cle: string } | null } },
+  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[]; danse?: ChoixDeDanse },
   parDefaut: string
 ): Promise<string[]> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reaction`, {
@@ -33,8 +33,16 @@ export interface PlaceDeDanse {
   label: string;
   metres: number;
 }
+/** V4-197 : ce que la carte de danse renvoie ; `frapper` (Frappes agiles, esquisse A) : la frappe d'abord. */
+export interface ChoixDeDanse {
+  barde: string;
+  allie: { id: string; cle: string } | null;
+  frapper?: boolean;
+}
 export interface PlacesDeDanse {
   label: string;
+  /** V4-197 (Frappes agiles) : la rangée « Frapper d'abord » s'offre. */
+  frappe: boolean;
   barde: PlaceDeDanse[];
   allies: { id: string; label: string; metres: number; places: PlaceDeDanse[] }[];
 }
@@ -62,7 +70,7 @@ export async function placesDeDanse(campaignId: string, combatId: string, corps:
   if (!res.ok) return null;
   const lu: unknown = await res.json().catch(() => null);
   if (!lu || typeof lu !== "object") return null;
-  const o = lu as { label?: unknown; places?: { barde?: unknown; allies?: unknown } };
+  const o = lu as { label?: unknown; frappe?: unknown; places?: { barde?: unknown; allies?: unknown } };
   const barde = lirePlaces(o.places?.barde);
   if (barde.length === 0) return null;
   const allies = Array.isArray(o.places?.allies)
@@ -71,5 +79,5 @@ export async function placesDeDanse(campaignId: string, combatId: string, corps:
         return typeof x.id === "string" && typeof x.label === "string" && typeof x.metres === "number" ? [{ id: x.id, label: x.label, metres: x.metres, places: lirePlaces(x.places) }] : [];
       })
     : [];
-  return { label: typeof o.label === "string" ? o.label : "", barde, allies };
+  return { label: typeof o.label === "string" ? o.label : "", frappe: o.frappe === true, barde, allies };
 }

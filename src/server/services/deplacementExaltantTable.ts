@@ -20,6 +20,9 @@ import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { lireObstacles } from "@/src/server/services/obstaclesDuCombat";
+import type { DeSaisi } from "@/src/core/dice/deLaTable";
+import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
+import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -137,11 +140,13 @@ export async function danserALaTable(
     ctx: CharacterActionContext;
     activation: Activation;
     regle: string;
-    choix: { barde: string; allie: { id: string; cle: string } | null };
+    choix: { barde: string; allie: { id: string; cle: string } | null; frapper?: boolean };
     pcEntityIds: ReadonlySet<string>;
     callerIsGm: boolean;
     userId: string;
     locale: Locale;
+    /** V4-162 : les dés de la table pour la frappe (le d20 à l'attaque, le reste aux dégâts). */
+    tableDice?: readonly DeSaisi[];
   },
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: "plus_en_attente" | "not_found" }> {
   const places = await placesDeLaDanse(supabase, p);
@@ -168,6 +173,28 @@ export async function danserALaTable(
       actor: p.callerIsGm ? "gm" : "player",
       actorUserId: p.userId,
     });
+  // V4-197 (Frappes agiles, esquisse A) : la frappe à mains nues sur l'ennemi, d'abord, au contact, avant l'écart.
+  const faitsDeFrappe: string[] = [];
+  if (p.choix.frapper && p.ctx.sheet.agileStrikes === true) {
+    const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.reacteur.label, cible: { label: p.source.label, ac: p.source.ac }, frappeAgile: true, ...(p.tableDice ? { tableDice: p.tableDice } : {}) });
+    faitsDeFrappe.push(coup.phrase);
+    if (coup.degats > 0) {
+      const { changes } = await applyResolvedEffects(supabase, {
+        campaignId: p.campaignId,
+        callerId: p.userId,
+        actor: null,
+        scene: null,
+        spend: null,
+        effects: [{ action: "deal_damage", who: `participant:${p.source.id}`, amount: coup.degats }],
+        note: "Frappe à mains nues",
+        fromEventId: null,
+        combatId: p.combat.id,
+        participants: [...p.lignes],
+        ...(p.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set<string>() } }),
+      });
+      faitsDeFrappe.push(...changes);
+    }
+  }
   const ligneAllie = allie ? p.lignes.find((l) => l.id === allie.id) : undefined;
   const changements = [
     ...(placeBarde.cle !== "rester" ? [{ kind: "position" as const, id: p.reacteur.id, position: placeBarde.point }] : []),
@@ -189,6 +216,7 @@ export async function danserALaTable(
   const nom = p.activation.label.fr ?? p.regle;
   const m = (n: number) => String(n).replace(".", ",");
   const faits = [
+    ...faitsDeFrappe,
     `${nom} : ${p.reacteur.label} ${placeBarde.cle === "rester" ? "reste en place" : `${placeBarde.label.charAt(0).toLowerCase()}${placeBarde.label.slice(1)} (${m(placeBarde.metres)} m)`}, sans attaque d'Opportunité.`,
     ...(ligneAllie && placeAllie
       ? [`${ligneAllie.label} suit par sa réaction${placeAllie.cle === "rester" ? " et reste en place" : ` : ${placeAllie.label.charAt(0).toLowerCase()}${placeAllie.label.slice(1)} (${m(placeAllie.metres)} m)`}.`]

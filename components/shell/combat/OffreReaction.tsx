@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
-import { placesDeDanse, repondreReactionTable, type PlacesDeDanse } from "@/lib/ui/reactionTableApi";
+import { placesDeDanse, repondreReactionTable, type ChoixDeDanse, type PlacesDeDanse } from "@/lib/ui/reactionTableApi";
 import CarteDeDanse from "@/components/shell/combat/CarteDeDanse";
 
 /**
@@ -64,7 +64,10 @@ export default function OffreReaction({
     };
   }, [campaignId, combatId, reactorId, sourceId, regle, contresort]);
 
-  async function repondre(reagir: boolean, tableDice?: readonly DeSaisiUi[], choixDeDanse?: { barde: string; allie: { id: string; cle: string } | null }) {
+  // V4-197 (Frappes agiles, esquisse A) : aux vrais dés, la danse qui frappe attend le d20 de la table.
+  const [danseEnAttente, setDanseEnAttente] = useState<ChoixDeDanse | null>(null);
+
+  async function repondre(reagir: boolean, tableDice?: readonly DeSaisiUi[], choixDeDanse?: ChoixDeDanse) {
     setBusy(true);
     setErreur(null);
     try {
@@ -89,7 +92,7 @@ export default function OffreReaction({
           source={source}
           places={danse}
           busy={busy}
-          onDanser={(choix) => void repondre(true, undefined, choix)}
+          onDanser={(choix) => (deDeLaTable && choix.frapper ? setDanseEnAttente(choix) : void repondre(true, undefined, choix))}
           onLaisser={() => void repondre(false, undefined, { barde: "rester", allie: null })}
         />
       ) : vue === "joueuse" && contresort ? (
@@ -126,6 +129,7 @@ export default function OffreReaction({
         </button>
       </div>
       )}
+      {danse && danseEnAttente && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des, danseEnAttente)} />}
       {deDeLaTable && !contresort && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">

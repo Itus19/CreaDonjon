@@ -34,5 +34,5 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { status, error } = MESSAGES[r.reason];
     return NextResponse.json({ error }, { status });
   }
-  return NextResponse.json({ places: r.places, label: r.label }, { status: 200 });
+  return NextResponse.json({ places: r.places, label: r.label, frappe: r.frappe }, { status: 200 });
 }

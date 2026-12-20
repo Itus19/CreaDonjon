@@ -2990,7 +2990,10 @@
     "danseEntrainer": "Bring along:",
     "dansePersonne": "Nobody",
     "danser": "Dance",
-    "danseLaisser": "Let it pass"
+    "danseLaisser": "Let it pass",
+    "danseFrappes": "Unarmed strike:",
+    "danseFrapper": "Strike {source} first",
+    "danseSansFrappe": "No strike"
   },
   "voletCombat": {
     "sousLEau": "Underwater",

@@ -13,6 +13,8 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import { depenserReaction, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
+import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
 type Zone = "engaged" | "near" | "far";
@@ -22,6 +24,8 @@ type Zone = "engaged" | "near" | "far";
  * du personnage : s'il a la réaction `half_move`, libre, et l'Inspiration qu'elle coûte, il s'écarte des ennemis de
  * la moitié de sa Vitesse, et le premier compagnon à portée qui peut réagir s'écarte aussi ; sans attaque
  * d'Opportunité. Sans place pour s'écarter, rien n'est dépensé. Rend ce qui change ; le tour des PNJ l'écrit.
+ * V4-197 (Frappes agiles, esquisse A) : un personnage qui frappe à mains nues en dépensant l'Inspiration frappe
+ * d'office l'ennemi au contact avant de s'écarter ; ses dégâts (`frappe`) sont portés par le tour des PNJ.
  *
  * Coût (QUOTAS) : rien sans contact ni réaction ; sinon l'état de jeu du personnage, puis une écriture de son état,
  * de sa ligne et de celle du compagnon qui suit.
@@ -43,8 +47,9 @@ export async function dansePnjFinissant(
     demiVitesseDe: (l: CombatParticipantRow) => number;
     /** Les états du moment (le tour des PNJ les tient en mémoire). */
     etatsDe: (l: CombatParticipantRow) => readonly string[];
+    locale: Locale;
   },
-): Promise<{ faits: string[]; positions: Record<string, Point>; present: { entityId: string; zone: Zone }[] | null } | null> {
+): Promise<{ faits: string[]; positions: Record<string, Point>; present: { entityId: string; zone: Zone }[] | null; frappe?: { degats: number } } | null> {
   const surLePlan = p.plan !== null && p.at[p.pj.id] !== undefined && p.at[p.finissant.id] !== undefined;
   const distanceM = surLePlan ? distance(p.at[p.pj.id]!, p.at[p.finissant.id]!) : p.present.find((x) => x.entityId === p.finissant.entity_id)?.zone === "engaged" ? 1.5 : null;
   if (distanceM === null) return null;
@@ -96,6 +101,7 @@ export async function dansePnjFinissant(
     suit = allies.find((l) => l.entity_id !== null && p.present.find((x) => x.entityId === l.entity_id)?.zone !== "far") ?? null;
     phrase = `${nom} : ${p.pj.label} s'écarte des ennemis${suit ? `, ${suit.label} suit` : ""}`;
   }
+  const coup = p.ctx.sheet.agileStrikes === true ? await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.ctx.entityId, label: p.pj.label, cible: { label: p.finissant.label, ac: p.finissant.ac }, frappeAgile: true }) : null;
   await applyRuntimeStateChange(supabase, {
     entityId: p.ctx.entityId,
     campaignId: p.campaignId,
@@ -110,5 +116,5 @@ export async function dansePnjFinissant(
     await depenserReaction(supabase, l, p.combat, p.callerId);
     l.turn_usage = recordUse(usageDe(l), { key: null, reaction: true, stamp: turnStamp(p.combat.round, p.combat.turn_index) }) as unknown as Json;
   }
-  return { faits: [`${phrase}, sans attaque d'Opportunité (1 Inspiration, réaction).`], positions, present };
+  return { faits: [...(coup ? [coup.phrase] : []), `${phrase}, sans attaque d'Opportunité (1 Inspiration, réaction).`], positions, present, ...(coup && coup.degats > 0 ? { frappe: { degats: coup.degats } } : {}) };
 }

@@ -2995,7 +2995,10 @@
     "danseEntrainer": "Entraîner :",
     "dansePersonne": "Personne",
     "danser": "Danser",
-    "danseLaisser": "Laisser passer"
+    "danseLaisser": "Laisser passer",
+    "danseFrappes": "Frappe à mains nues :",
+    "danseFrapper": "Frapper {source} d'abord",
+    "danseSansFrappe": "Sans frappe"
   },
   "voletCombat": {
     "sousLEau": "Sous l'eau",

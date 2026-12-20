@@ -51,7 +51,7 @@ export async function repondreReactionALaTable(
     locale: Locale;
     /** V4-162 */ tableDice?: readonly DeSaisi[];
     /** V4-197 (Déplacement exaltant) : les places choisies. */
-    danse?: { barde: string; allie: { id: string; cle: string } | null };
+    danse?: { barde: string; allie: { id: string; cle: string } | null; /** V4-197 (Frappes agiles, esquisse A) : frapper d'abord. */ frapper?: boolean };
   }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
   const lu = await lireOffreALaTable(supabase, params);
@@ -76,7 +76,7 @@ export async function repondreReactionALaTable(
     const activation = ctx ? activationDeDanse(ctx, params.regle) : null;
     if (!ctx || !activation) return { ok: false, reason: "not_found" };
     const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-    const r = await danserALaTable(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, source, ctx, activation, regle: params.regle, choix: params.danse, pcEntityIds, callerIsGm, userId: params.userId, locale: params.locale });
+    const r = await danserALaTable(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, source, ctx, activation, regle: params.regle, choix: params.danse, pcEntityIds, callerIsGm, userId: params.userId, locale: params.locale, ...(params.tableDice ? { tableDice: params.tableDice } : {}) });
     if (!r.ok) return r;
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: reacteur, note: r.faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
     return r;
@@ -118,7 +118,7 @@ async function lireOffreALaTable(supabase: TypedClient, params: { campaignId: st
 export async function placesDeLaDanseALaTable(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string; locale: Locale }
-): Promise<{ ok: true; places: ChoixExaltants; label: string } | { ok: false; reason: RefusReactionTable }> {
+): Promise<{ ok: true; places: ChoixExaltants; label: string; /** V4-197 (Frappes agiles) : la case « Frapper d'abord » s'offre. */ frappe: boolean } | { ok: false; reason: RefusReactionTable }> {
   const lu = await lireOffreALaTable(supabase, params);
   if (!lu.ok) return lu;
   if (!lu.reacteur.entity_id) return { ok: false, reason: "not_found" };
@@ -126,7 +126,7 @@ export async function placesDeLaDanseALaTable(
   const activation = ctx ? activationDeDanse(ctx, params.regle) : null;
   if (!ctx || !activation) return { ok: false, reason: "not_found" };
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
-  return { ok: true, label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
+  return { ok: true, frappe: ctx.sheet.agileStrikes === true, label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
 }
 
 /** V4-109 : la riposte (Représailles) ou son refus, après la lecture de l'offre. */

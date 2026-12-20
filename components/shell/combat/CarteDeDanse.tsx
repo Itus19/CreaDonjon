@@ -2,12 +2,14 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { PlacesDeDanse } from "@/lib/ui/reactionTableApi";
+import type { ChoixDeDanse, PlacesDeDanse } from "@/lib/ui/reactionTableApi";
 
 /**
  * V4-197 (Déplacement exaltant, esquisse B) — la carte de réaction d'une danse à la table : les places du barde
  * (rangée de pastilles, une seule choisie), puis qui il entraîne (« Brann, s'écarter », ou personne), et « Danser » :
  * un clic pose les deux pions. Les places viennent du serveur et y sont recalculées à la réponse.
+ * V4-197 (Frappes agiles, esquisse A) : un barde qui frappe à mains nues en dépensant l'Inspiration a une rangée
+ * de plus, « Frapper {source} d'abord » (choisie d'office) ou « Sans frappe ».
  */
 export default function CarteDeDanse({
   source,
@@ -19,10 +21,7 @@ export default function CarteDeDanse({
   source: string;
   places: PlacesDeDanse;
   busy: boolean;
-  onDanser: (choix: {
-    barde: string;
-    allie: { id: string; cle: string } | null;
-  }) => void;
+  onDanser: (choix: ChoixDeDanse) => void;
   onLaisser: () => void;
 }) {
   const t = useTranslations("reactionTable");
@@ -42,6 +41,7 @@ export default function CarteDeDanse({
     )
     .slice(0, 6);
   const [allie, setAllie] = useState<{ id: string; cle: string } | null>(null);
+  const [frapper, setFrapper] = useState(places.frappe);
   const m = (n: number) => `${String(n).replace(".", ",")} m`;
   const pastille = (actif: boolean) =>
     `min-h-11 rounded-md border px-3 py-0.5 text-xs font-medium transition-colors disabled:opacity-50 sm:min-h-0 ${actif ? "border-accent bg-panel-raised text-accent" : "border-edge text-ink hover:bg-panel-raised"}`;
@@ -108,10 +108,39 @@ export default function CarteDeDanse({
           </button>
         </div>
       )}
+      {places.frappe && (
+        <div
+          role="radiogroup"
+          aria-label={t("danseFrappes")}
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <span className="text-xs text-ink-muted">{t("danseFrappes")}</span>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={frapper}
+            onClick={() => setFrapper(true)}
+            disabled={busy}
+            className={pastille(frapper)}
+          >
+            {t("danseFrapper", { source })}
+          </button>
+          <button
+            type="button"
+            role="radio"
+            aria-checked={!frapper}
+            onClick={() => setFrapper(false)}
+            disabled={busy}
+            className={pastille(!frapper)}
+          >
+            {t("danseSansFrappe")}
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
-          onClick={() => onDanser({ barde, allie })}
+          onClick={() => onDanser({ barde, allie, ...(frapper ? { frapper: true } : {}) })}
           disabled={busy}
           className="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
         >

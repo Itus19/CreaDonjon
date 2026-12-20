@@ -162,7 +162,7 @@ export const reactionTableSchema = z
     reagir: z.boolean(),
     tableDice: zDesDuCoupAuPassage.optional(),
     /** V4-197 (Déplacement exaltant, esquisse B) : la place du barde et, s'il en entraîne un, celle de l'allié (clés des places). */
-    danse: z.object({ barde: zClePlaceDeDanse, allie: z.object({ id: z.string().uuid(), cle: zClePlaceDeDanse }).strict().nullable() }).strict().optional(),
+    danse: z.object({ barde: zClePlaceDeDanse, allie: z.object({ id: z.string().uuid(), cle: zClePlaceDeDanse }).strict().nullable(), frapper: z.boolean().optional() }).strict().optional(),
   })
   .strict();
 
