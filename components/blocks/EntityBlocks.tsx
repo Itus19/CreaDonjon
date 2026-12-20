@@ -121,6 +121,8 @@ import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 import TrapsBlockEditor from "./TrapsBlockEditor";
+import WorldMagicBlockEditor from "./WorldMagicBlockEditor";
+import type { WorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
 import type { MusicBlockData } from "@/src/core/schemas/blocks/music";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { GenealogyBlockData } from "@/src/core/schemas/blocks/genealogy";
@@ -180,6 +182,8 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   space_plan: "Plans des pièces",
   map_geometry: "Géométrie de la carte",
   traps: "Pièges",
+  place_traits: "Particularités du lieu",
+  world_magic: "Magie du lieu",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -400,6 +404,17 @@ export function BlockDataEditor({
       return (
         <TrapsBlockEditor
           data={block.data as TrapsBlockData}
+          locationId={block.entityId}
+          campaignId={campaignId}
+          pieces={siblings.filter((b) => b.blockType === "rooms").flatMap((b) => (b.data as RoomsBlockData).rooms.map((r) => r.name))}
+          onBlockRefreshed={onBlockRefreshed}
+        />
+      );
+    case "world_magic":
+      // V4-196 (esquisse 1 A) : les gestes passent par la route de la magie du lieu ; la donnée écrite revient par onBlockRefreshed.
+      return (
+        <WorldMagicBlockEditor
+          data={block.data as WorldMagicBlockData}
           locationId={block.entityId}
           campaignId={campaignId}
           pieces={siblings.filter((b) => b.blockType === "rooms").flatMap((b) => (b.data as RoomsBlockData).rooms.map((r) => r.name))}
@@ -882,7 +897,8 @@ export default function EntityBlocks({
     onBlocksChange?.(blocksRef.current);
   }
 
-  const sortedBlocks = [...blocks].sort(
+  // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");

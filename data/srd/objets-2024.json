@@ -2773,5 +2773,790 @@
         }
       ]
     }
+  },
+  "deck-of-illusions": {
+    "_regle": "V4-196 (G2) : action Magie, piocher une lame au hasard et la jeter à 9 m ; l'illusion d'une créature (table d100) tient jusqu'à dissipation ; la toucher la perce, l'Étude aussi (Investigation DD 15). 34 lames, qui ne servent qu'une fois.",
+    "resources": [
+      {
+        "key": "cards",
+        "label": {
+          "fr": "Lames",
+          "en": "Cards"
+        },
+        "max": {
+          "op": "num",
+          "value": 34
+        },
+        "recharge": "never"
+      }
+    ],
+    "activation": {
+      "activations": [
+        {
+          "id": "draw",
+          "label": {
+            "fr": "Piocher une lame"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [
+              {
+                "key": "cards",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "roll_table",
+              "label": "Tarot fantasmagorique",
+              "die": 100,
+              "entries": [
+                {
+                  "from": 1,
+                  "to": 3,
+                  "label": "Un archimage",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un archimage",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 4,
+                  "to": 6,
+                  "label": "Un assassin",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un assassin",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 7,
+                  "to": 9,
+                  "label": "Un basilic",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un basilic",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 10,
+                  "to": 12,
+                  "label": "Un berserker",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un berserker",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 13,
+                  "to": 15,
+                  "label": "Un capitaine bandit",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un capitaine bandit",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 16,
+                  "to": 18,
+                  "label": "Un chevalier",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un chevalier",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 19,
+                  "to": 21,
+                  "label": "Un combattant gnoll",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un combattant gnoll",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 22,
+                  "to": 24,
+                  "label": "Un combattant gobelin",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un combattant gobelin",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 25,
+                  "to": 27,
+                  "label": "Un combattant gobelours",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un combattant gobelours",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 28,
+                  "to": 30,
+                  "label": "Un combattant hobgobelin",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un combattant hobgobelin",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 31,
+                  "to": 33,
+                  "label": "Un combattant kobold",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un combattant kobold",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 34,
+                  "to": 36,
+                  "label": "Un dragon rouge adulte",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un dragon rouge adulte",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 37,
+                  "to": 39,
+                  "label": "Un druide",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un druide",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 40,
+                  "to": 42,
+                  "label": "Un ecclésiastique",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un ecclésiastique",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 43,
+                  "to": 45,
+                  "label": "Une érinye",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une érinye",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 46,
+                  "to": 48,
+                  "label": "Un ettin",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un ettin",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 49,
+                  "to": 51,
+                  "label": "Un géant des collines",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un géant des collines",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 52,
+                  "to": 54,
+                  "label": "Un géant des nuages",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un géant des nuages",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 55,
+                  "to": 57,
+                  "label": "Un géant du feu",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un géant du feu",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 58,
+                  "to": 60,
+                  "label": "Un géant du givre",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un géant du givre",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 61,
+                  "to": 63,
+                  "label": "Un golem de fer",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un golem de fer",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 64,
+                  "to": 66,
+                  "label": "Une guenaude nocturne",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une guenaude nocturne",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 67,
+                  "to": 69,
+                  "label": "Un incube",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un incube",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 70,
+                  "to": 72,
+                  "label": "Une liche",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une liche",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 73,
+                  "to": 75,
+                  "label": "Une méduse",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une méduse",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 76,
+                  "to": 78,
+                  "label": "Un naga gardien",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un naga gardien",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 79,
+                  "to": 81,
+                  "label": "Un ogre",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un ogre",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 82,
+                  "to": 84,
+                  "label": "Un oni",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un oni",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 85,
+                  "to": 87,
+                  "label": "Une succube",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une succube",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 88,
+                  "to": 90,
+                  "label": "Un troll",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un troll",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 91,
+                  "to": 93,
+                  "label": "Un vétéran",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "un vétéran",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 94,
+                  "to": 96,
+                  "label": "Une vouivre",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "une vouivre",
+                      "until_dispelled": true
+                    }
+                  ]
+                },
+                {
+                  "from": 97,
+                  "to": 100,
+                  "label": "Le double de la personne qui a tiré la lame",
+                  "effects": [
+                    {
+                      "action": "create_illusion",
+                      "who": "self",
+                      "sense": "image",
+                      "size_m": 3,
+                      "dc": {
+                        "op": "num",
+                        "value": 15
+                      },
+                      "appearance": "le double de la personne qui a tiré la lame",
+                      "until_dispelled": true
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Vous pouvez consacrer l'action Magie à piocher une lame au hasard et à la jeter au sol, en un point situé dans un rayon de 9 m de vous. L'illusion d'une créature, déterminée par un tirage sur la table « Tarot fantasmagorique », se forme au-dessus de la carte ainsi jetée et persiste jusqu'à dissipation."
+          }
+        }
+      ]
+    }
+  },
+  "decanter-of-endless-water": {
+    "_regle": "V4-196 (G1) : action Magie, déboucher la carafe et prononcer un mot : Éclaboussure (4 litres), Fontaine (20 litres), ou Geyser (120 litres en Ligne de 9 m : une créature de votre choix sur la ligne réussit un JS de Force DD 13 ou subit 1d4 contondants et À terre ; un objet de 100 kg au plus, non porté, est renversé). L'eau se raconte (la faim et la soif comptent ce qu'on boit).",
+    "activation": {
+      "activations": [
+        {
+          "id": "pour",
+          "label": {
+            "fr": "Déboucher la carafe"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "splash",
+              "label": {
+                "fr": "Éclaboussure (4 litres)"
+              },
+              "effects": [
+                {
+                  "action": "narrate_hint",
+                  "text": "La carafe débouchée produit 4 litres d'eau douce ou salée, au choix ; l'eau cesse de couler au début du tour suivant."
+                }
+              ]
+            },
+            {
+              "id": "fountain",
+              "label": {
+                "fr": "Fontaine (20 litres)"
+              },
+              "effects": [
+                {
+                  "action": "narrate_hint",
+                  "text": "La carafe débouchée produit 20 litres d'eau douce ou salée, au choix ; l'eau cesse de couler au début du tour suivant."
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "Vous pouvez consacrer l'action Magie à retirer le bouchon et prononcer l'un des trois mots de commande, après quoi une quantité d'eau douce ou d'eau salée (au choix) s'écoule de la carafe."
+          }
+        },
+        {
+          "id": "geyser",
+          "label": {
+            "fr": "Geyser (120 litres)"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature",
+            "range": {
+              "value": 9,
+              "unit": "m"
+            }
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "str",
+              "dc": {
+                "op": "num",
+                "value": 13
+              },
+              "on_fail": [
+                {
+                  "action": "deal_damage",
+                  "who": "target",
+                  "amount": {
+                    "op": "dice",
+                    "count": 1,
+                    "faces": 4
+                  },
+                  "damage_type": "bludgeoning"
+                },
+                {
+                  "action": "apply_condition",
+                  "who": "target",
+                  "key": "prone"
+                }
+              ]
+            },
+            {
+              "action": "narrate_hint",
+              "text": "La carafe produit 120 litres d'une eau qui jaillit en Ligne de 9 m de long pour 30 cm de large ; l'eau cesse de couler au début du tour suivant."
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "effects.0": "Une créature de votre choix présente sur cette Ligne doit réussir un jet de sauvegarde de Force DD 13 sous peine de subir 1d4 dégâts contondants et l'état À terre."
+          }
+        }
+      ]
+    }
   }
 }

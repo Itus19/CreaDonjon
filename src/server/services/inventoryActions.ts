@@ -1,4 +1,5 @@
 import "server-only";
+import { marquerLaProvenance } from "@/src/core/rules/voyageLointain";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { applyCurrencyDelta, isStandardCoin, type CurrencyDelta, type CurrencySystem } from "@/src/core/rules/currency";
@@ -87,11 +88,21 @@ async function createInventory(supabase: TypedClient, entityId: string, actorUse
  */
 export async function applyTrade(
   supabase: TypedClient,
-  params: { entityId: string; trade: Trade; actorUserId: string; system: CurrencySystem }
+  params: {
+    entityId: string;
+    trade: Trade;
+    actorUserId: string;
+    system: CurrencySystem;
+    /** V4-196 (G3) : où l'échange a lieu ; les objets reçus le retiennent (l'« objet lié » d'une Téléportation). */
+    provenance?: { locationId: string; siteId?: string | null; jour: number };
+  }
 ): Promise<InventoryActionOutcome | { status: "short"; missing: TradeMissing[] } | { error: InventoryActionError }> {
   let current = await loadInventory(supabase, params.entityId);
   const outcome = settleTrade(current?.data ?? EMPTY_INVENTORY, params.trade, () => crypto.randomUUID(), params.system);
   if (outcome.status === "short") return outcome;
+  if (params.provenance) {
+    outcome.inventory = { ...outcome.inventory, items: marquerLaProvenance(current?.data.items ?? [], outcome.inventory.items, params.provenance) };
+  }
   if (!current) {
     const created = await createInventory(supabase, params.entityId, params.actorUserId);
     if ("error" in created) return created;

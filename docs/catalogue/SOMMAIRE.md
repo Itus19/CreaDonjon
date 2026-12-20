@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
-## Fiche.dc.html (167 Ko, 24 sections)
+## Fiche.dc.html (175 Ko, 26 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -46,12 +46,14 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `choix-rouverts` | Choix rouverts par le repos | components/blocks/ChoixRouverts.tsx | 4 |
 | `icones-des` | Icônes de dés | components/shared/DieIcon.tsx | 4 |
 | `nom-table` | Nom pour la table (AG-12) | app/m/…/f/[entitySlug]/EditEntityForm.tsx (en-tête de la fiche, sous les alias) | 3 |
+| `pastilles-du-lieu` | Pastilles du lieu (V4-196) | entities/PastillesDuLieu.tsx · EditEntityForm.tsx (en-tête d'une page de lieu, MJ seul) | 4 |
 | `archetype-vie` | Archétype de vie (V3.2-37) | components/entities/psyche/PersonalityRadar.tsx, components/blocks/PersonalityBlockEditor.tsx | 3 |
 | `emplacements` | Égaliseur : emplacements et ressources | Egaliseur.tsx | 5 |
 | `objet` | Carte d'objet | InventoryPanel.tsx (ItemCard) | 13 |
 | `objet-equipable` | Bloc « Objet équipable » (AG-19) | components/blocks/EquippableBlockEditor.tsx · rules/briques/ContexteBriques.tsx | 9 |
 | `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |
+| `sac-sans-fond` | Sac sans fond dans l'onglet Sac (V4-196) | solo/FicheJouableSac.tsx (prop rangement) · FicheJouableSolo.tsx · /api/entities/[id]/actions/ranger | 5 |
 | `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
 | `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |
@@ -181,7 +183,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (145 Ko, 18 sections)
+## WikiVisuel.dc.html (151 Ko, 19 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -197,6 +199,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 6 |
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
 | `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/PlanCombat.tsx (outil « Pièges ») | 4 |
+| `magie-du-lieu` | Bloc Magie du lieu (MJ seul) | blocks/WorldMagicBlockEditor.tsx · lib/ui/magieDuLieuApi.ts · /api/campaigns/[id]/magie-du-lieu | 6 |
 | `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 5 |
 | `image` | Bloc Image et image dans le texte | blocks/ImageBlockEditor.tsx · entities/richtext/InlineImage.tsx · lib/ui/imageBloc.ts | 8 |
 | `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |

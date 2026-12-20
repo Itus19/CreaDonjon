@@ -405,6 +405,16 @@ export const namesPageSchema = z.discriminatedUnion("geste", [
 export const gazeLinkSchema = z.object({ campaignId: z.string().uuid() }).strict();
 
 /** V4-95 : identifier un objet magique du sac — un Repos court passé à l'étudier, une gorgée (potion), le sort Identification. */
+/** V4-196 (esquisse A) — « Ranger » (`contenantId` : le Sac sans fond) et « Sortir » (`contenantId` : `null`) depuis l'onglet Sac. */
+export const rangerItemSchema = z
+  .object({
+    campaignId: campaignIdField,
+    itemId: z.string().min(1).max(80),
+    contenantId: z.string().min(1).max(80).nullable(),
+    confirmer: z.boolean().default(false),
+  })
+  .strict();
+
 export const identifyItemSchema = z
   .object({
     campaignId: campaignIdField,

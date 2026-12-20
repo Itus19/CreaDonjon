@@ -119,3 +119,6 @@ describe("finDuRoundSolo (V3.2-118)", () => {
     expect(appelsFin).toEqual([]);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

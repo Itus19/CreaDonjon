@@ -26,6 +26,7 @@ import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
+import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
 /**
  * V3-A4 — L'etat de scene (specs/moteur-de-jeu.md §6).
@@ -509,7 +510,30 @@ export interface SceneState {
   illusions?: Illusion[];
   /** V4-116 (G3) — le sanctuaire que chaque lanceur a désigné pour Mot de retour : le lieu et son nom. Facultatif et sans changer `__v`. */
   sanctuaires?: Record<string, { locationId: string; nom: string }>;
+  /** V4-196 (G3) — le temps passé dans chaque ville de la carte (par site) : la familiarité d'une Téléportation. */
+  tempsEnVille?: Record<string, TempsEnVille>;
+  /** V4-196 — la ville où l'horloge a compté la dernière fois : y revenir après l'avoir quittée ouvre un séjour. */
+  derniereVille?: string;
+  /** V4-196 (G3) — les séquences de runes de cercles permanents que connaît chaque lanceur (Cercle de téléportation). */
+  cerclesConnus?: Record<string, CercleConnu[]>;
+  /** V4-196 — les lieux dont la scène a déjà repris le bloc « Magie du lieu » (une lecture par lieu, au plus `MAGIE_LUE_MAX`). */
+  magieLue?: string[];
+  /** V4-196 — les lieux et pièces où le moteur a déjà tiré s'il cache une mimique (`mimiqueTiree`), au plus `MAGIE_LUE_MAX`. */
+  mimiquesTirees?: string[];
+  /**
+   * V4-198 — la concentration de chaque PNJ qui tient une image (par entité) : le nom du sort, et le combat
+   * sur la ligne duquel elle est passée (le tour des PNJ la pose et la relit), absent hors combat.
+   */
+  concentrationsPnj?: Record<string, { sort: string; combatId?: string }>;
+  /**
+   * V4-198 — les usages bornés (« 1/Day ») de chaque PNJ, d'un combat à l'autre et hors combat, jusqu'à son
+   * repos long (`reposDuPnj.ts`) ; `retour` : la minute absolue où ils lui reviennent.
+   */
+  usagesPnj?: Record<string, { retour: number; cles: Record<string, number> }>;
 }
+
+/** V4-196 — les lieux dont la scène garde la trace d'avoir lu la « Magie du lieu ». */
+export const MAGIE_LUE_MAX = 60;
 
 export interface SceneCombatMinds {
   combatId: string;
@@ -808,6 +832,24 @@ export const zSceneState = z.object({
   objetsDuMonde: z.record(z.string(), zObjetDuMonde).refine((o) => Object.keys(o).length <= 60).optional(),
   illusions: z.array(zIllusion).max(12).optional(),
   sanctuaires: z.record(z.string(), z.object({ locationId: z.string().min(1), nom: z.string().min(1).max(120) })).optional(),
+  tempsEnVille: z
+    .record(z.string().min(1), z.object({ minutes: z.number().int().nonnegative(), sejours: z.number().int().nonnegative() }))
+    .refine((v) => Object.keys(v).length <= VILLES_SUIVIES)
+    .optional(),
+  derniereVille: z.string().min(1).max(64).optional(),
+  magieLue: z.array(z.string().min(1).max(64)).max(MAGIE_LUE_MAX).optional(),
+  mimiquesTirees: z.array(z.string().min(1).max(40)).max(MAGIE_LUE_MAX).optional(),
+  concentrationsPnj: z
+    .record(z.string().min(1).max(64), z.object({ sort: z.string().min(1).max(80), combatId: z.string().min(1).max(64).optional() }))
+    .refine((o) => Object.keys(o).length <= 40)
+    .optional(),
+  usagesPnj: z
+    .record(z.string().min(1).max(64), z.object({ retour: z.number().int(), cles: z.record(z.string().min(1).max(120), z.number().int().nonnegative()) }))
+    .refine((o) => Object.keys(o).length <= 60)
+    .optional(),
+  cerclesConnus: z
+    .record(z.string(), z.array(z.object({ siteId: z.string().min(1).max(64).optional(), locationId: z.string().min(1).max(64).optional(), nom: z.string().min(1).max(120) })).max(CERCLES_CONNUS_MAX))
+    .optional(),
   releve: z.literal(true).optional(),
   assommes: z.array(z.object({ entityId: z.string().min(1), locationId: z.string().min(1), reveil: zGameTime, zone: z.enum(TRIGGER_ZONES), room: z.string().min(1).max(80).nullable().optional() })).max(40).optional(),
   auSol: z.array(z.object({ entityId: z.string().min(1), itemId: z.string().min(1), label: z.string().min(1).max(200), locationId: z.string().min(1), room: z.string().min(1).max(80).nullable(), point: z.object({ x: z.number(), y: z.number() }).optional() })).max(40).optional(),
@@ -881,7 +923,25 @@ export function advanceSceneTime(scene: SceneState, minutes: number): SceneState
   const time = advanceTime(scene.time, minutes);
   // V3.2-31 : les gens du lieu vont et viennent avec l'heure, au même endroit pour la même raison.
   // V3.2-34 : et la ville vit les heures passées ; le personnage voit ce qui arrive dans son lieu.
-  return garderLesAssommes(rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time));
+  return compterLaVille(garderLesAssommes(rafraichirLaVie({ ...scene, time, lighting: lightingAt(time) }, scene.time)), minutes);
+}
+
+/** V4-196 — la ville de la carte où se tient la scène, ou `null` hors des villes. */
+export function villeDeLaScene(scene: SceneState): string | null {
+  return scene.life && scene.life.locationId === scene.locationId ? (scene.life.settlement.siteId ?? null) : null;
+}
+
+/** V4-196 (G3) — l'horloge compte le temps passé en ville, au même endroit que l'heure (`compterLeTempsEnVille`). */
+function compterLaVille(scene: SceneState, minutes: number): SceneState {
+  const apres = villeDeLaScene(scene);
+  if (!apres) {
+    if (scene.derniereVille === undefined) return scene;
+    const sans = { ...scene };
+    delete sans.derniereVille;
+    return sans;
+  }
+  const tempsEnVille = compterLeTempsEnVille(scene.tempsEnVille, { avant: scene.derniereVille ?? null, apres, minutes });
+  return { ...scene, derniereVille: apres, ...(tempsEnVille ? { tempsEnVille } : {}) };
 }
 
 /** V4-189 — le mot des Présents pour un PNJ assommé (épicène). */

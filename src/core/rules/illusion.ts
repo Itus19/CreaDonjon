@@ -45,6 +45,13 @@ export const zIllusion = z.object({
   percee: z.array(z.string().min(1)).max(60),
   /** Qui l'a déjà examinée (une Étude par créature, pour un PNJ que le moteur fait examiner). */
   examinee: z.array(z.string().min(1)).max(60),
+  /** V4-196 : une mimique sous sa forme d'objet (Engluage) : qui la touche lui adhère, Agrippé avec ce DD d'évasion. */
+  engluage: z.number().int().min(1).max(30).optional(),
+  /**
+   * V4-198 : l'appât d'un PNJ hostile (un bruit d'Illusion mineure) ; `vers` : la pièce voisine d'où vient la voix,
+   * où il attend caché (le suivre y emmène le personnage), `null` : la pièce même.
+   */
+  appat: z.object({ vers: z.object({ name: z.string().min(1).max(80), description: z.string().max(600) }).nullable() }).optional(),
 });
 export type Illusion = z.infer<typeof zIllusion>;
 

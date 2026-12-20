@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { areaTargetsInScene, cleDeSort, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
+import { areaTargetsInScene, cleDeSort, usagesReportes, epargnerAllies, facetteSortReconnu, facetteSortVu, incantationDuPnj, moyenneFormule, sculpteLesSorts, sortAReconnaitre, sortDuTour, sortsReconnus, type SortJouable } from "./npcSpells";
 
 const mage = {
   name: "Spellcasting",
@@ -223,5 +223,14 @@ describe("sculpteLesSorts — V3.2-164", () => {
     expect(sculpteLesSorts([{ name: "Sculpter les sorts" }])).toBe(true);
     expect(sculpteLesSorts([{ name: "Magic Resistance" }])).toBe(false);
     expect(sculpteLesSorts(undefined)).toBe(false);
+  });
+});
+
+describe("V4-198 — les usages bornés d'un PNJ, d'un combat à l'autre et hors combat, jusqu'à son repos long", () => {
+  const incantation = incantationDuPnj([{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Light 1/Day Each: Silent Image, Fireball" }])!;
+  it("reporte sur la ligne le plus haut des deux, pour ses seuls sorts bornés ; rien à écrire s'il n'y a rien de neuf", () => {
+    expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:fireball": 1, "recharge:breath": 1 })).toEqual({ "spell:fireball": 1, "recharge:breath": 1, "spell:silent-image": 1 });
+    expect(usagesReportes(incantation, { "spell:silent-image": 1 }, { "spell:silent-image": 1 })).toBeNull();
+    expect(usagesReportes(incantation, { "spell:light": 4 }, {})).toBeNull();
   });
 });

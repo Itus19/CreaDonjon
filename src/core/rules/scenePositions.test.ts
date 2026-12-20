@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SpacePlan } from "../worldgen/spacePlan";
-import { approach, goTo, placeActors, readApproach, zoneBetween, type ScenePositions } from "./scenePositions";
+import { approach, embuscadeAuContact, goTo, placeActors, readApproach, zoneBetween, type ScenePositions } from "./scenePositions";
 
 /** Une salle de 10 × 8 m : porte au sud, comptoir au nord, une table au milieu. */
 const salle: SpacePlan = {
@@ -152,5 +152,23 @@ describe("la phrase du déplacement", () => {
     expect(deLandmark("l'âtre")).toBe("de l'âtre");
     expect(deLandmark("une table")).toBe("d'une table");
     expect(deLandmark("Garin")).toBe("de Garin");
+  });
+});
+
+describe("V4-198 — l'embuscade de l'appât", () => {
+  it("il surgit au contact du personnage, de derrière le meuble le plus proche", () => {
+    const at = { pj: { x: 4.75, y: 3.25 }, mage: { x: 9, y: 7 } };
+    const r = embuscadeAuContact(salle, at, "pj", "mage")!;
+    expect(r.obstacle).toBe("une table");
+    expect(dist(r.point, at.pj)).toBeLessThanOrEqual(1.5);
+    expect(inside(r.point, salle)).toBe(true);
+    expect(dist(r.point, at.pj)).toBeGreaterThanOrEqual(0.5);
+  });
+  it("sans meuble à portée, une place libre au contact ; sans personnage posé, rien", () => {
+    const vide: SpacePlan = { ...salle, furniture: [] };
+    const r = embuscadeAuContact(vide, { pj: { x: 5, y: 5 } }, "pj", "mage")!;
+    expect(r.obstacle).toBeNull();
+    expect(dist(r.point, { x: 5, y: 5 })).toBeLessThanOrEqual(1.5);
+    expect(embuscadeAuContact(salle, {}, "pj", "mage")).toBeNull();
   });
 });

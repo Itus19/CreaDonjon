@@ -201,3 +201,6 @@ describe("V4-126 — Réflexes de voleur en solo", () => {
     expect(rounds).toEqual([]);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

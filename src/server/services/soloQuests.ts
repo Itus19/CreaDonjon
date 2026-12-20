@@ -27,6 +27,7 @@ import {
   type RefusDeQuete,
 } from "@/src/core/rules/soloQuests";
 import { presentsIci, esquissesIci } from "@/src/core/rules/scenePresence";
+import { villeDeLaScene } from "@/src/core/rules/scene";
 import {
   budgetDuDonneur,
   cadeauDeReconnaissance,
@@ -402,7 +403,10 @@ async function remettreLesRecompenses(supabase: TypedClient, params: { campaignI
   }
   if (receive.length > 0) {
     const system = await readCurrencySystemForEntity(supabase, { entityId: params.playerEntityId, campaignId: params.campaignId });
-    const recu = await applyTrade(supabase, { entityId: params.playerEntityId, trade: { give: [], receive }, actorUserId: params.callerId, system });
+    // V4-196 (G3) : un objet reçu en récompense garde d'où il vient (l'objet lié d'une Téléportation).
+    const scene = await getSceneState(supabase, params.campaignId);
+    const provenance = scene?.time ? { locationId: scene.locationId, siteId: villeDeLaScene(scene), jour: scene.time.day } : undefined;
+    const recu = await applyTrade(supabase, { entityId: params.playerEntityId, trade: { give: [], receive }, actorUserId: params.callerId, system, ...(provenance ? { provenance } : {}) });
     if ("error" in recu || "missing" in recu) console.error("Récompense matérielle de quête non remise", params.title, "error" in recu ? recu.error : "échange court");
     else remis.push(...params.data.rewards.filter((r) => r.grant && r.grant.kind !== "xp").map((r) => r.text));
   }

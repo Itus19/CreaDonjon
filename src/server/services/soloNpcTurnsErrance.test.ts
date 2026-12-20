@@ -206,6 +206,9 @@ describe("V4-114 — l'errance de Confusion sur le plan", () => {
   });
 });
 
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
+
 describe("V4-189 — l'ennemi assommé, le combat fini", () => {
   it("le seul ennemi assommé : le combat finit, il reste sans connaissance une heure aux Présents", async () => {
     lignes = [pj(1, 8), { ...garde(2, 8), hp_current: 1, conditions: ["unconscious", "assomme"] }];

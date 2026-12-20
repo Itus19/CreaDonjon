@@ -200,3 +200,6 @@ describe("V4-180 — le personnage dominé par un PNJ", () => {
     expect(effetsPoses).toHaveLength(0);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
