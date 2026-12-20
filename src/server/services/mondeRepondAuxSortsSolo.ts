@@ -462,7 +462,7 @@ export async function mondeDuTour(
     /** Le total d'un test d'Intelligence (Investigation) du personnage, lancé par le serveur (règle 8). */
     jetDInvestigation: () => number;
   }
-): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string } }> {
+): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string; complices: string[] } }> {
   let scene = p.scene;
   const faits: string[] = [];
   const lance = p.record.detail.world as MondeDuLancer | undefined;
@@ -527,7 +527,7 @@ export async function mondeDuTour(
     faits.push(r.percee ? phraseDIllusionPourLeJoueur(r.illusion, p.pcId) : `Le personnage examine ${visee.apparence} et n'y trouve rien d'étrange.`);
   }
   // V4-198 : le personnage, trompé, suit le bruit d'un PNJ hostile ; la voix se tait, son lanceur l'attend caché (`lAppatSeReferme`, une fois la scène écrite).
-  let appat: { lanceurId: string } | undefined;
+  let appat: { lanceurId: string; complices: string[] } | undefined;
   const suivi = !visee && !scene.activeCombatId ? appatSuivi(ici, p.pcId, p.text) : null;
   if (suivi) {
     tiennent = tiennent.filter((i) => i.id !== suivi.id);
@@ -538,7 +538,11 @@ export async function mondeDuTour(
       faits.push(`Le personnage suit la voix qui appelait à l'aide jusqu'à « ${vers.name} » ; elle se tait.`);
       ici = tiennent.filter(dansLaPiece);
     } else faits.push("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
-    if (scene.present.some((x) => x.entityId === suivi.lanceurId)) appat = { lanceurId: suivi.lanceurId };
+    if (scene.present.some((x) => x.entityId === suivi.lanceurId)) {
+      // Dans la pièce voisine, les PNJ hostiles qui l'y ont suivi se joignent à l'embuscade.
+      const complices = vers ? scene.present.filter((x) => x.entityId !== p.pcId && x.entityId !== suivi.lanceurId && /hostil/i.test(x.disposition ?? "") && x.room === vers.name).map((x) => x.entityId) : [];
+      appat = { lanceurId: suivi.lanceurId, complices };
+    }
   }
 
   // Les PNJ méfiants présents examinent une fois l'illusion du personnage (dé du serveur, fiche allégée).
@@ -650,9 +654,11 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, ca
     if (!piege) continue;
     suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion) };
     if (vers) {
+      // Il se glisse dans la pièce voisine ; les autres PNJ hostiles de la pièce l'y suivent, pour l'embuscade.
       const ou = vers.name;
-      const at = suite.positions ? Object.fromEntries(Object.entries(suite.positions.at).filter(([id]) => id !== h.entityId)) : null;
-      suite = { ...suite, present: suite.present.map((x) => (x.entityId === h.entityId ? { ...x, room: ou } : x)), ...(suite.positions && at ? { positions: { ...suite.positions, at } } : {}) };
+      const partent = new Set([h.entityId, ...suite.present.filter((x) => x.entityId !== pcId && /hostil/i.test(x.disposition ?? "") && (x.room ?? piece ?? null) === (piece ?? null)).map((x) => x.entityId)]);
+      const at = suite.positions ? Object.fromEntries(Object.entries(suite.positions.at).filter(([id]) => !partent.has(id))) : null;
+      suite = { ...suite, present: suite.present.map((x) => (partent.has(x.entityId) ? { ...x, room: ou } : x)), ...(suite.positions && at ? { positions: { ...suite.positions, at } } : {}) };
     }
     if (piege.illusion.concentration) suite = { ...suite, concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
     // V4-198 : un sort borné (« 1/Day ») se décompte jusqu'à son repos long, comme en combat.

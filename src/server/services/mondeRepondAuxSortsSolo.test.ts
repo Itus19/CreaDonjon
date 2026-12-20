@@ -301,7 +301,7 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(vu.scene.usagesPnj).toBeUndefined();
     // Le personnage suit la voix : elle se tait, la mage l'attend (le combat s'ouvre une fois la scène écrite).
     const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je suis la voix", jetDInvestigation: () => 1 });
-    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [] });
     expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
     expect(suivie.scene.illusions).toBeUndefined();
     statblocks = {};
@@ -310,15 +310,18 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
   it("la voix vient d'une pièce voisine du wiki (jamais la pièce secrète) : il s'y glisse, la suivre y emmène le personnage", async () => {
     statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Minor Illusion" }], reactions: [], legendary_actions: [] } };
     pieces = { geole: [{ visibility_level: "public", rooms: [{ id: "cellier", name: "Cellier", description: "Des tonneaux." }] }, { visibility_level: "gm", rooms: [{ id: "cache", name: "Cache secrète", description: "" }] }] };
-    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "pj", zone: "near" }, { entityId: "mage", zone: "near", disposition: "hostile" }] };
+    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "pj", zone: "near" }, { entityId: "mage", zone: "near", disposition: "hostile" }, { entityId: "brute", zone: "near", disposition: "hostile" }, { entityId: "aubergiste", zone: "near", disposition: "neutre" }] };
     const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
     expect(vu.faits).toContain("On entend ici : une voix qui appelle à l'aide, depuis la pièce voisine « Cellier ».");
     expect(vu.scene.present.find((x) => x.entityId === "mage")?.room).toBe("Cellier");
+    // La brute hostile le suit ; l'aubergiste reste.
+    expect(vu.scene.present.find((x) => x.entityId === "brute")?.room).toBe("Cellier");
+    expect(vu.scene.present.find((x) => x.entityId === "aubergiste")?.room).toBeUndefined();
     const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je vais voir d'où vient cet appel", jetDInvestigation: () => 1 });
     expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide jusqu'à « Cellier » ; elle se tait.");
     expect(suivie.scene.room).toEqual({ locationId: "geole", name: "Cellier", description: "Des tonneaux.", anchored: true });
     expect(suivie.scene.present.find((x) => x.entityId === "pj")?.room).toBe("Cellier");
-    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: ["brute"] });
     statblocks = {};
     pieces = {};
   });
@@ -332,7 +335,7 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(vu.scene.concentrationsPnj).toEqual({ mage: { sort: "Image majeure" } });
     expect(vu.scene.present.find((x) => x.entityId === "mage")?.room).toBe("Cellier");
     const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je cours vers la voix", jetDInvestigation: () => 1 });
-    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [] });
     expect(suivie.scene.concentrationsPnj).toBeUndefined();
     pieces = {};
     const sansVoisine = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });

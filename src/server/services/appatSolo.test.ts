@@ -20,9 +20,9 @@ vi.mock("@/src/server/services/scenePlan", () => ({
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de - 1 } }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async () => [{ entity_id: "mage", data: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, skills: { Stealth: 4 }, traits: [], actions: [], reactions: [], legendary_actions: [] } }],
+  listBlocksByTypeForEntities: async () => [{ entity_id: "brute", data: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 15, dex: 8, con: 11, int: 7, wis: 10, cha: 8 }, traits: [], actions: [], reactions: [], legendary_actions: [] } }, { entity_id: "mage", data: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, skills: { Stealth: 4 }, traits: [], actions: [], reactions: [], legendary_actions: [] } }],
 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "mage", name: "La mage" }] }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "mage", name: "La mage" }, { id: "brute", name: "La brute" }] }));
 vi.mock("@/src/server/services/embuscade", () => ({
   ouvrirLeCombat: async (_s: unknown, p: { surpris: boolean; creatures: string[]; places?: Record<string, { x: number; y: number }> }) => {
     ouvertures.push(p);
@@ -70,6 +70,22 @@ describe("V4-198 — l'appât se referme sur le personnage", () => {
     expect(ecrites).toBe(1);
     expect(ouvertures.at(-1)!.places!.pj).toEqual({ x: 4.75, y: 3.25 });
     expect(r.faits[0]).toContain("de derrière une pile de tonneaux");
+    scene = null;
+  });
+
+  it("ses complices se joignent : chacun sa Discrétion, surpris seulement si aucun ne se trahit ; chacun au contact", async () => {
+    de = 15; // mage 19, brute 14 (Dex 8 : -1) contre 13 : surpris
+    scene = { positions: { locationId: "l", room: null, at: { pj: { x: 4.75, y: 3.25 } } } };
+    let r = await lAppatSeReferme(supabase, { ...params, complices: ["brute"] });
+    expect(ouvertures.at(-1)).toMatchObject({ surpris: true, creatures: ["mage", "brute"] });
+    const places = ouvertures.at(-1)!.places!;
+    expect(Math.hypot(places.brute!.x - 4.75, places.brute!.y - 3.25)).toBeLessThanOrEqual(1.5);
+    expect(places.brute).not.toEqual(places.mage);
+    expect(r.faits[0]).toBe("La mage, La brute surgissent de derrière une pile de tonneaux : la voix était un piège.");
+    de = 14; // brute 13 : elle se trahit
+    r = await lAppatSeReferme(supabase, { ...params, complices: ["brute"] });
+    expect(ouvertures.at(-1)).toMatchObject({ surpris: false });
+    expect(r.faits[0]).toContain("Le personnage repère La mage, La brute, qui l'attendaient à couvert");
     scene = null;
   });
 });

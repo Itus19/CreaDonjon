@@ -20,7 +20,9 @@ type TypedClient = SupabaseClient<Database>;
  * V4-198 — le personnage a suivi le bruit trompeur d'un PNJ hostile (`mondeDuTour` a retiré l'illusion) :
  * le PNJ l'attendait caché et attaque. Sa Discrétion (dé du serveur, fiche allégée) contre la Perception
  * passive du personnage : au-dessus, le personnage est surpris (désavantage à l'Initiative, ADR 0121).
- * Le combat s'ouvre ; rien si un combat tourne déjà.
+ * Le combat s'ouvre ; rien si un combat tourne déjà. Les complices (les PNJ hostiles qui l'ont suivi dans la
+ * pièce voisine) se joignent à l'embuscade : chacun jette sa Discrétion, et le personnage n'est surpris que si
+ * aucun ne se trahit.
  *
  * Sur le plan de la pièce, il surgit au contact du personnage, de derrière un meuble (`embuscadeAuContact`).
  *
@@ -29,14 +31,20 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function lAppatSeReferme(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; pcEntityId: string; locale: Locale; lanceurId: string; perceptionPassive: number }
+  p: { campaignId: string; callerId: string; pcEntityId: string; locale: Locale; lanceurId: string; complices?: readonly string[]; perceptionPassive: number }
 ): Promise<{ faits: string[]; combat: boolean }> {
-  const [blocs, [page]] = await Promise.all([listBlocksByTypeForEntities(supabase, [p.lanceurId], "statblock"), listEntitiesByIds(supabase, [p.lanceurId])]);
-  const fiche = zStatblockBlockData.safeParse(blocs[0]?.data);
-  const mod = fiche.success ? modificateurJetPnj(fiche.data, NPC_CHECK_ACTIONS.se_cacher) : 0;
-  const surpris = resoudreJetPnj(mod, ddDeLEmbuscade(p.perceptionPassive), serverRng).reussi;
-  const nom = page?.name ?? "Un PNJ";
-  // Sur le plan de la pièce, s'il y en a un et que le personnage y est posé : il surgit au contact, de derrière un meuble.
+  const ids = [p.lanceurId, ...(p.complices ?? []).filter((x) => x !== p.lanceurId)];
+  const [blocs, pages] = await Promise.all([listBlocksByTypeForEntities(supabase, ids, "statblock"), listEntitiesByIds(supabase, ids)]);
+  // Chacun jette sa Discrétion : le personnage n'est surpris que si aucun ne se trahit.
+  let surpris = true;
+  for (const id of ids) {
+    const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.entity_id === id)?.data);
+    const mod = fiche.success ? modificateurJetPnj(fiche.data, NPC_CHECK_ACTIONS.se_cacher) : 0;
+    if (!resoudreJetPnj(mod, ddDeLEmbuscade(p.perceptionPassive), serverRng).reussi) surpris = false;
+  }
+  const noms = ids.map((id) => pages.find((e) => e.id === id)?.name ?? "Un PNJ");
+  const nom = noms.join(", ");
+  // Sur le plan de la pièce, s'il y en a un et que le personnage y est posé : chacun surgit au contact, de derrière un meuble.
   // Passé dans la pièce voisine d'où venait la voix : il y entre par la porte, et les places de cette pièce se posent.
   let scene = await getSceneState(supabase, p.campaignId);
   const lu = scene ? await planDeLaPiece(supabase, scene) : null;
@@ -45,10 +53,24 @@ export async function lAppatSeReferme(
     await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
   }
   const pc = scene ? positionDuPj(scene, p.pcEntityId) : null;
-  const surgit = scene?.positions && lu && pc ? embuscadeAuContact(lu.plan, scene.positions.at, p.pcEntityId, p.lanceurId) : null;
-  const places: Record<string, Point> | undefined = pc && surgit ? { [p.pcEntityId]: pc, [p.lanceurId]: surgit.point } : undefined;
-  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: [p.lanceurId], noms: [nom], but: "vaincre", surpris, ...(places ? { places } : {}) });
-  const derriere = surgit?.obstacle ? ` de derrière ${surgit.obstacle}` : "";
-  const fait = surpris ? `${nom} surgit${derriere || " de sa cachette"} : la voix était un piège.` : `Le personnage repère ${nom}, qui l'attendait à couvert${derriere ? `${derriere.replace(" de derrière", " derrière")}` : ""} : la voix était un piège.`;
+  let places: Record<string, Point> | undefined;
+  let obstacle: string | null = null;
+  if (scene?.positions && lu && pc) {
+    const at = { ...scene.positions.at };
+    places = { [p.pcEntityId]: pc };
+    for (const id of ids) {
+      const surgit = embuscadeAuContact(lu.plan, at, p.pcEntityId, id);
+      if (!surgit) continue;
+      at[id] = surgit.point;
+      places[id] = surgit.point;
+      if (id === p.lanceurId) obstacle = surgit.obstacle;
+    }
+  }
+  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: ids, noms, but: "vaincre", surpris, ...(places ? { places } : {}) });
+  const plusieurs = ids.length > 1;
+  const derriere = obstacle ? ` de derrière ${obstacle}` : "";
+  const fait = surpris
+    ? `${nom} ${plusieurs ? "surgissent" : "surgit"}${derriere || (plusieurs ? " de leur cachette" : " de sa cachette")} : la voix était un piège.`
+    : `Le personnage repère ${nom}, ${plusieurs ? "qui l'attendaient" : "qui l'attendait"} à couvert${obstacle ? ` derrière ${obstacle}` : ""} : la voix était un piège.`;
   return { faits: ouvert.combat ? [fait, ...ouvert.faits] : [], combat: ouvert.combat };
 }
