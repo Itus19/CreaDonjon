@@ -93,7 +93,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-68](backlog-v4/05-toutes-les-regles-jouables/68-la-lutte-et-la-bousculade.md) | ☑ | Opus | sans | La lutte et la bousculade, et l'état Empoigné | — |
 | [V4-69](backlog-v4/05-toutes-les-regles-jouables/69-trier-les-aptitudes-venues-de-2014.md) | ☑ | Opus | sans | Trier les fiches d'aptitude venues de la base 2014 | — |
 | [V4-70](backlog-v4/05-toutes-les-regles-jouables/70-le-guerrier-complet.md) | ☑ | Opus | sans | Le guerrier complet, niveaux 1 à 20, Champion compris | — |
-| [V4-89](backlog-v4/05-toutes-les-regles-jouables/89-fabriquer-des-objets.md) | ☐ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) | — |
+| [V4-89](backlog-v4/05-toutes-les-regles-jouables/89-fabriquer-des-objets.md) | ☑ | Opus | sans | Fabriquer des objets : objets ordinaires, potions de guérison, parchemins de sort, objets magiques (lignes directrices : Fable) | — |
 | [V4-90](backlog-v4/05-toutes-les-regles-jouables/90-les-actions-qui-restent.md) | ☑ | Opus | sans | Les actions qui restent : se cacher en combat, influencer, étudier, utiliser un objet ou un outil | — |
 | [V4-91](backlog-v4/05-toutes-les-regles-jouables/91-se-deplacer-autrement.md) | ☑ | Opus | sans | Se déplacer autrement : sauter, grimper, nager, ramper, voler, le terrain difficile | — |
 | [V4-92](backlog-v4/05-toutes-les-regles-jouables/92-les-dangers-du-milieu.md) | ☑ | Opus | sans | Les dangers du milieu : chute, feu, suffocation, froid, chaleur, eau, altitude, glace, vent | — |
@@ -196,6 +196,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-171](backlog-v4/05-toutes-les-regles-jouables/171-le-clerc-complet.md) | ☑ | Opus | sans | Le clerc complet, niveaux 1 à 20, Domaine de la Vie compris | V4-107, V4-133 |
 | [V4-177](backlog-v4/05-toutes-les-regles-jouables/177-un-compagnon-a-fiche-de-personnage-joue-en-solo.md) | ☑ | Opus | sans | Un compagnon bâti comme un personnage joue son tour en solo | V4-171 |
 | [V4-173](backlog-v4/05-toutes-les-regles-jouables/173-le-rodeur-complet.md) | ☑ | Opus | sans | Le rôdeur complet, niveaux 1 à 20, Chasseur compris (absorbe V4-141) | V4-107, V4-109, V4-133 |
+| [V4-212](backlog-v4/05-toutes-les-regles-jouables/212-l-ecran-de-l-atelier.md) | ☐ | Sonnet | sans | L'écran de l'atelier : ce qu'on peut fabriquer, l'ouvrage en cours, les raisons d'un refus, les corrections du MJ (après esquisses) | V4-89 |
 | [V4-32](backlog-v4/06-l-heredite-des-traits/32-les-traits-suivent-les-peuples.md) | ☐ | Opus | sans | Les traits physiques suivent les peuples dans l'histoire du monde | — |
 | [V4-33](backlog-v4/06-l-heredite-des-traits/33-les-enfants-ressemblent-a-leurs-parents.md) | ☐ | Opus | sans | Les enfants ressemblent à leurs parents, dans les familles connues | — |
 | [V4-34](backlog-v4/06-l-heredite-des-traits/34-les-enfants-de-deux-especes.md) | ☐ | Opus | sans | Les enfants de deux espèces : les règles de l'une, le physique des deux | — |

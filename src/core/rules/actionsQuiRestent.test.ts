@@ -16,7 +16,8 @@ describe("V4-90 — les données du SRD", () => {
   it("se lisent et se valident ; un chiffre mal saisi casse le chargement", () => {
     expect(ACTIONS_SRD.seCacher.dd).toBe(15);
     expect(ACTIONS_SRD.influencer.ddMin).toBe(15);
-    expect(ACTIONS_SRD.outils.length).toBe(36);
+    // V4-89 : les outils de souffleur de verre (SRD 5.2.1) manquaient ; 37 avec eux.
+    expect(ACTIONS_SRD.outils.length).toBe(37);
     expect(() => lireActionsSrd({ ...ACTIONS_SRD, seCacher: { ...ACTIONS_SRD.seCacher, dd: "quinze" } })).toThrow();
   });
 });

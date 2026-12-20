@@ -45,6 +45,9 @@ import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
 import { tailleDuLieu } from "@/src/core/rules/sortsPayants";
 import type { SceneState } from "@/src/core/rules/scene";
 import { presentsIci } from "@/src/core/rules/scenePresence";
+import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listRulesetEntries, listRulesetEntriesByKeys } from "@/src/server/repos/rules";
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
@@ -176,16 +179,31 @@ function valeursDuParchemin(ctx: CharacterActionContext, plan: PlanDOuvrage): Va
 }
 
 /**
- * Les aides du solo : une personne engagée à gages pour « aider à fabriquer »,
- * présente. Engagée, elle a accepté ; artisan qualifié (SRD, « Employés »),
- * elle maîtrise l'outil de l'ouvrage, mais pas les Arcanes : elle n'aide ni à
- * un objet magique ni à un parchemin.
+ * Les aides du solo, présentes ici :
+ * - une personne engagée à gages pour « aider à fabriquer ». Engagée, elle a accepté ; artisan qualifié (SRD,
+ *   « Employés »), elle maîtrise l'outil de l'ouvrage, mais pas les Arcanes : elle n'aide ni à un objet magique ni
+ *   à un parchemin ;
+ * - un compagnon bâti comme un personnage (bloc `character`, V4-177) qui est l'ami du personnage (attitude au-delà
+ *   du seuil d'amitié) : il accepte, et ses maîtrises sont celles de sa fiche calculée.
+ * Coût : rien sans présent ; sinon les blocs `character` des présents (une lecture) et, s'il y en a, leurs
+ * attitudes (une lecture) et la fiche de chacun.
  */
-function aidesDuSolo(scene: SceneState, entityId: string, plan: PlanDOuvrage): Artisan[] {
-  const ici = new Set(presentsIci(scene).map((p) => p.entityId));
-  return (scene.gages?.[entityId] ?? [])
-    .filter((e) => e.tache === "fabriquer" && ici.has(e.entityId))
-    .map((e) => ({ nom: e.nom, outilsMaitrises: plan.outils, competences: [] }));
+async function aidesDuSolo(supabase: TypedClient, p: { scene: SceneState; ctx: CharacterActionContext; plan: PlanDOuvrage; campaignId: string }): Promise<Artisan[]> {
+  const ici = [...new Set(presentsIci(p.scene).map((x) => x.entityId))].filter((id) => id !== p.ctx.entityId);
+  const engages = (p.scene.gages?.[p.ctx.entityId] ?? []).filter((e) => e.tache === "fabriquer" && ici.includes(e.entityId));
+  const aides: Artisan[] = engages.map((e) => ({ nom: e.nom, outilsMaitrises: p.plan.outils, competences: [] }));
+  const autres = ici.filter((id) => !engages.some((e) => e.entityId === id));
+  if (autres.length === 0) return aides;
+  const fiches = (await listBlocksByTypeForEntities(supabase, autres, "character")).map((b) => b.entity_id);
+  if (fiches.length === 0) return aides;
+  const attitudes = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: fiches, targetEntityId: p.ctx.entityId });
+  for (const a of attitudes) {
+    const amitie = (a.axes as Record<string, unknown> | null)?.friendship_hostility;
+    if (typeof amitie !== "number" || amitie < SEUIL_D_AMITIE) continue;
+    const c = await resolveCharacterActionContext(supabase, a.source_entity_id, p.campaignId, "fr");
+    if (c) aides.push(persoArtisan(c, c.inventoryData));
+  }
+  return aides;
 }
 
 /**
@@ -336,7 +354,7 @@ export async function tourDeFabrication(
   }
 
   const perso = persoArtisan(ctx, inventaire);
-  const aides = aidesDuSolo(scene, ctx.entityId, plan);
+  const aides = await aidesDuSolo(supabase, { scene, ctx, plan, campaignId: params.campaignId });
   const premier = conditionsDuJour({ plan, perso, aides, ...(ouvrage?.tool ? { outilImpose: ouvrage.tool } : {}), ...(ouvrage?.max_helpers !== undefined ? { maxAides: ouvrage.max_helpers } : {}) });
   if (!premier.ok) return { minutes: null, jours: 0, faits: [phraseDuRefus(plan.nom, premier.raisons)] };
 
