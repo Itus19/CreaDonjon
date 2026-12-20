@@ -1,6 +1,6 @@
 # Couverture du SRD 5.2
 
-Généré le 2026-12-19.
+Généré le 2026-12-20.
 
 Pour régénérer (lecture seule, à la main) : `npx tsx --env-file=.env.local scripts/couverture-srd.ts`
 
@@ -10,8 +10,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
-| Aptitudes et dons | 296 | 6 | 89 | 391 | 76 % |
-| Sorts | 200 | 39 | 100 | 339 | 59 % |
+| Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
+| Sorts | 202 | 37 | 100 | 339 | 60 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -19,8 +19,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
-| États | 8 | 6 | 1 | 15 | 53 % |
-| **Ensemble** | 737 | 283 | 470 | 1490 | 49 % |
+| États | 9 | 6 | 0 | 15 | 60 % |
+| **Ensemble** | 741 | 281 | 468 | 1490 | 50 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 60 |
+| `other` (Autre) | 57 |
 
 ## Règles concernées, par brique
 
@@ -416,7 +416,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 60
+### `other` (Autre) — 57
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Lueur d’espoir (`beacon-of-hope`) : récupère le maximum possible de points de vie chaque fois qu’on la soigne
@@ -424,7 +424,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
-- Flou (`blur`) : Un assaillant qui vous perçoit par la Vision aveugle ou la Vision lucide est immunisé contre cet effet.
 - Apaisement des émotions (`calm-emotions`) : Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.
 - Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
@@ -474,8 +473,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mur de pierre (`wall-of-stone`) : Le mur peut prendre toute forme de votre choix
 - Mur de pierre (`wall-of-stone`) : Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent
 - Mur de pierre (`wall-of-stone`) : ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ
-- Lien de protection (`warding-bond`) : Tant que la cible se trouve dans un rayon de 18 m de vous
-- Lien de protection (`warding-bond`) : chaque fois qu’elle subit des dégâts, vous en subissez autant
 - Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
 - Toile d’araignée (`web`) : La toile est inflammable
 
@@ -484,13 +481,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 38
+### Sorts non jouables, niveaux 0 à 3 — 36
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Lueur d’espoir (`beacon-of-hope`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
 - niveau 3 : Clignotement (`blink`), partielle
-- niveau 2 : Flou (`blur`), partielle
 - niveau 2 : Apaisement des émotions (`calm-emotions`), partielle
 - niveau 3 : Invocation d’animaux (`conjure-animals`), partielle
 - niveau 2 : Flamme éternelle (`continual-flame`), partielle
@@ -522,7 +518,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
 - niveau 0 : Coup au but (`true-strike`), partielle
-- niveau 2 : Lien de protection (`warding-bond`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
 ## Par classe et par niveau
@@ -587,7 +582,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 71 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 64 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 65 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -608,7 +603,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 64 jouable(s) sur 107
 |---:|---:|---:|---:|
 | 0 | 5 | 7 | 71 % |
 | 1 | 14 | 15 | 93 % |
-| 2 | 14 | 17 | 82 % |
+| 2 | 15 | 17 | 88 % |
 | 3 | 13 | 19 | 68 % |
 | 4 | 2 | 9 | 22 % |
 | 5 | 5 | 13 | 38 % |
@@ -781,7 +776,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 87 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 88 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -803,7 +798,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 |---:|---:|---:|---:|
 | 0 | 14 | 16 | 88 % |
 | 1 | 19 | 20 | 95 % |
-| 2 | 14 | 24 | 58 % |
+| 2 | 15 | 24 | 63 % |
 | 3 | 12 | 20 | 60 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 5 | 11 | 45 % |
@@ -845,7 +840,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 42 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 117 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 118 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -865,7 +860,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 117 jouable(s) sur 214
 |---:|---:|---:|---:|
 | 0 | 13 | 15 | 87 % |
 | 1 | 27 | 30 | 90 % |
-| 2 | 23 | 34 | 68 % |
+| 2 | 24 | 34 | 71 % |
 | 3 | 18 | 28 | 64 % |
 | 4 | 11 | 25 | 44 % |
 | 5 | 6 | 24 | 25 % |
