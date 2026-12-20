@@ -62,6 +62,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
@@ -318,7 +319,8 @@ export async function activateFeature(
   if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
   // seulement tant qu'un effet actif de cette règle en porte le jeton. La fiche la cache ; le serveur tranche.
-  const accordeeParJeton = block.durable_effects.some((d) => d.token?.grants === found.id);
+  // V4-197 (Inspiration martiale) : `token_only`, accordée par le jeton d'une autre règle (`token.grants_also`).
+  const accordeeParJeton = found.token_only === true || block.durable_effects.some((d) => d.token?.grants === found.id);
   if (accordeeParJeton) {
     if (jetons === null) await lireJetons();
     if (!activationUnlocked(block, found.id, effetsDuPorteur, params.ruleKey)) return { ok: false, reason: "token_required" };
@@ -1207,13 +1209,17 @@ export async function activateFeature(
     : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: { entityId: params.entityId },
-        kind: activation.cost.action,
+        // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action se paie comme une attaque.
+        kind: coutDuSortMineur(sheet, { cantrip: params.spell !== undefined && !activation.cost.slot, cost: activation.cost.action }),
+        // V4-197 (Magie de guerre) : un sort d'une action lancé ce tour, daté.
+        sortDAction: params.spell !== undefined && (activation.cost.action === "action" || activation.cost.action === "magic"),
         attacksPerAction: sheet.attacksPerAction,
         grants: accorde,
         ...(cleLimite ? { limitKey: cleLimite } : {}),
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
-        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
+        // V4-197 (Frappes agiles) : l'Inspiration dépensée par l'action ou l'action Bonus offre une frappe à mains nues ce tour.
+        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,

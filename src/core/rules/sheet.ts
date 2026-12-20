@@ -569,9 +569,15 @@ export interface DerivedSheet {
    * V4-195 (Modification d'apparence, cibles `natural_weapon.<type>`) : la frappe à mains nues inflige ce dé, de ce
    * type, par la caractéristique d'incantation (`frappeAvecArmeNaturelle`). Absent : la frappe ordinaire.
    */
-  armeNaturelle?: { faces: number; damageType: string; label: string };
+  armeNaturelle?: { faces: number; damageType: string; label: string; /** V4-197 (Dégâts bardiques) : par la Dextérité si elle vaut mieux, jamais par la caractéristique d'incantation. */ finesse?: true };
   /** V4-172 (Frappes renforcées, cible `empowered_strikes`) : la frappe à mains nues peut infliger des dégâts de force. */
   empoweredStrikes?: boolean;
+  /** V4-197 (Attaque supplémentaire de la Vaillance, cible `attack_action.cantrip`) : un sort mineur d'une action à la place d'une attaque. */
+  cantripInAttack?: true;
+  /** V4-197 (Magie de guerre, cible `bonus_attack.after_action_spell`) : une attaque d'arme par l'action Bonus après un sort d'une action. */
+  bonusAttackAfterSpell?: true;
+  /** V4-197 (Frappes agiles, cible `unarmed_strike.after_bardic_inspiration`) : une frappe à mains nues offerte avec l'Inspiration dépensée. */
+  agileStrikes?: true;
 }
 
 export interface DamageDefenses {
@@ -1376,14 +1382,24 @@ export function characterSheet(
   const desArtsMartiaux = allModifiers.filter((m) => m.target === "martial_arts.die" && m.value !== undefined && m.value > 0 && (m.op === "set" || m.op === "max")).map((m) => m.value!);
   const martialArtsDie = desArtsMartiaux.length > 0 ? Math.max(...desArtsMartiaux) : undefined;
   const empoweredStrikes = drapeau("empowered_strikes");
+  const cantripInAttack = drapeau("attack_action.cantrip");
+  const bonusAttackAfterSpell = drapeau("bonus_attack.after_action_spell");
+  const agileStrikes = drapeau("unarmed_strike.after_bardic_inspiration");
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
   const armeDeSort = facesDeSort.length > 0
     ? { faces: Math.max(...facesDeSort.map((m) => m.value!)), count: Math.max(1, ...allModifiers.filter((m) => m.target === "spell_weapon.count" && (m.value ?? 0) > 0).map((m) => m.value!)), label: facesDeSort[0]!.label, ...(drapeau("spell_weapon.force") ? { damageType: "force" } : {}) }
     : undefined;
   // V4-195 (Modification d'apparence) : l'arme naturelle posée, le plus grand dé l'emporte.
-  const naturelles = allModifiers.filter((m) => m.target.startsWith("natural_weapon.") && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max")).sort((a, b) => b.value! - a.value!);
-  const armeNaturelle = naturelles[0] ? { faces: naturelles[0].value!, damageType: naturelles[0].target.slice("natural_weapon.".length), label: naturelles[0].label } : undefined;
+  // V4-197 (Dégâts bardiques, cibles `unarmed_strike.<type>`) : le même dé à mains nues, mais par la Dextérité (finesse).
+  const naturelles = allModifiers
+    .filter((m) => (m.target.startsWith("natural_weapon.") || /^unarmed_strike\.(bludgeoning|piercing|slashing)$/.test(m.target)) && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"))
+    .sort((a, b) => b.value! - a.value!);
+  const armeNaturelle = naturelles[0]
+    ? naturelles[0].target.startsWith("unarmed_strike.")
+      ? { faces: naturelles[0].value!, damageType: naturelles[0].target.slice("unarmed_strike.".length), label: naturelles[0].label, finesse: true as const }
+      : { faces: naturelles[0].value!, damageType: naturelles[0].target.slice("natural_weapon.".length), label: naturelles[0].label }
+    : undefined;
   const cantripRangeBonusM = allModifiers.some((m) => m.target === "spell_range.cantrip") ? resolveTargetStack("spell_range.cantrip", allModifiers, 0, null).value : 0;
   const attunementSlots = allModifiers.some((m) => m.target === "attunement_slots") ? resolveTargetStack("attunement_slots", allModifiers, 3, null).value : 3;
 
@@ -1468,6 +1484,9 @@ export function characterSheet(
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
+    ...(cantripInAttack ? { cantripInAttack: true as const } : {}),
+    ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
+    ...(agileStrikes ? { agileStrikes: true as const } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
   };

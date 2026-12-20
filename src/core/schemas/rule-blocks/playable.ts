@@ -426,6 +426,11 @@ export const zActivation = z.object({
    */
   follow_up: z.string().min(1).optional(),
   /**
+   * V4-197 (Inspiration martiale) : ne se joue que par le jeton d'une autre règle qui l'accorde (`token.grants_also`) ;
+   * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
+   */
+  token_only: z.literal(true).optional(),
+  /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
    */
