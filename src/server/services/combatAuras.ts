@@ -7,6 +7,7 @@ import type { ForcedSaveFailuresBlockData } from "@/src/core/schemas/rule-blocks
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { distance, type Point } from "@/src/core/rules/geometry";
 import { abriDesModificateurs, MARQUE_CHATIMENT_DE_PROTECTION } from "@/src/core/rules/abri";
+import { esquiveDesModificateurs } from "@/src/core/rules/roublard";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -367,4 +368,39 @@ export function vitesseDesAurasDuPjPour(ctx: Pick<CharacterActionContext, "chara
   return aurasCovering({ target: { id: allie.id, pos: posOf(allie), team: "pj", declared: declareesDe(allie) }, sources: sourcesOf(ctx, ligneDuPj, "pj") })
     .flatMap((r) => r.modifiers)
     .reduce((t, m) => t + (m.target === "speed" && m.op === "add" && m.value !== undefined ? m.value : 0), 0);
+}
+
+/**
+ * V4-197 (Esquive cavalière) — à la table, l'Esquive totale que les auras des PJ posés près d'elles donnent aux
+ * créatures qui ne sont pas des PJ joués (PNJ alliés, adversaires si l'aura les touche) : par ligne, les
+ * caractéristiques protégées. Le camp de chaque cible décide (`affects`), comme pour les autres auras.
+ *
+ * Coût (QUOTAS) : rien quand aucun PJ n'est posé près d'une cible (ou dit dans son aura) ; sinon les blocs de
+ * personnage de ces PJ (une lecture), puis une fiche par porteur d'aura (paladin 6+, barde 14+).
+ */
+export async function esquivesDesAurasPour(
+  supabase: TypedClient,
+  p: { campaignId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; cibles: readonly CombatParticipantRow[]; locale: Locale },
+): Promise<Map<string, string[]>> {
+  const out = new Map<string, string[]>();
+  const proches = p.lignes.filter((l) => l.entity_id !== null && p.pcEntityIds.has(l.entity_id) && p.cibles.some((c) => c.id !== l.id && aPortee(l, c, posOf(c))));
+  if (proches.length === 0) return out;
+  const blocs = await listBlocksByTypeForEntities(supabase, proches.map((l) => l.entity_id!), "character");
+  const porteurs = proches.filter((l) => blocs.some((b) => b.entity_id === l.entity_id && porteUneAura(b.data)));
+  if (porteurs.length === 0) return out;
+  const fiches = await Promise.all(porteurs.map((l) => resolveCharacterActionContext(supabase, l.entity_id!, p.campaignId, p.locale)));
+  const teamOf = (l: CombatParticipantRow) => (l.is_ally || (l.entity_id !== null && p.pcEntityIds.has(l.entity_id)) ? "pj" : "adv");
+  const sources = porteurs.flatMap((l, i) => (fiches[i] ? sourcesOf(fiches[i]!, l, teamOf(l)) : []));
+  for (const c of p.cibles) {
+    const recues = aurasCovering({ target: { id: c.id, pos: posOf(c), team: teamOf(c), declared: declareesDe(c) }, sources: sources.filter((s) => s.id !== c.id) });
+    const caracs = esquiveDesModificateurs(recues.flatMap((r) => r.modifiers));
+    if (caracs.length > 0) out.set(c.id, caracs);
+  }
+  return out;
+}
+
+/** V4-197 (Esquive cavalière, solo) — l'Esquive totale que les auras du personnage donnent à un allié posé près de lui. */
+export function esquiveDesAurasDuPjPour(ctx: Pick<CharacterActionContext, "characterData" | "sheet">, ligneDuPj: CombatParticipantRow, allie: CombatParticipantRow): string[] {
+  if (allie.id === ligneDuPj.id) return [];
+  return esquiveDesModificateurs(aurasCovering({ target: { id: allie.id, pos: posOf(allie), team: "pj", declared: declareesDe(allie) }, sources: sourcesOf(ctx, ligneDuPj, "pj") }).flatMap((r) => r.modifiers));
 }

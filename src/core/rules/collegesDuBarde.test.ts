@@ -6,6 +6,8 @@ import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { parseFormula } from "../formula/parser";
 import { frappeAvecArmeNaturelle } from "./armesNaturelles";
 import { PROPRIETE_MAINS_NUES } from "./moine";
+import { esquiveDesModificateurs } from "./roublard";
+import { porteUneAura } from "./auras";
 import { attaqueEnBonusApresUnSort, coutDuSortMineur, frappeAgileJouee, frappeAgileOfferte, ONCE_FRAPPE_AGILE, ONCE_SORT_D_ACTION, ouvreUneFrappeAgile } from "./collegesDuBarde";
 
 // V4-197 — les collèges du barde du Manuel. Données inventées : aucune règle hors SRD dans le dépôt
@@ -150,5 +152,18 @@ describe("V4-197 — Frappes agiles : une frappe à mains nues offerte avec l'In
       modifiers: [{ target: "unarmed_strike.after_bardic_inspiration", op: "set" as const, value: 1, layer: 7 as const, source: "subclass:danse", label: "Frappes agiles" }],
     };
     expect(characterSheet(build(3, ["frappes"]), { classes: { bard: BARD }, features: { frappes } }, [], []).agileStrikes).toBe(true);
+  });
+});
+
+describe("V4-197 — Esquive cavalière partagée par l'aura", () => {
+  it("lit les caractéristiques d'Esquive totale des modificateurs reçus", () => {
+    expect(esquiveDesModificateurs([{ target: "evasion.dex", op: "set", value: 1 }])).toEqual(["dex"]);
+    expect(esquiveDesModificateurs([{ target: "evasion", op: "set", value: 1 }, { target: "evasion.wis", op: "set", value: 1 }])).toEqual(["dex", "wis"]);
+    expect(esquiveDesModificateurs([{ target: "evasion.dex", op: "set", value: 0 }, { target: "speed", op: "add", value: 10 }])).toEqual([]);
+  });
+  it("une fiche de barde de niveau 14 peut porter une aura, pas avant", () => {
+    const fiche = (level: number) => ({ classes: [{ class: { kind: "rule", key: "bard" }, level }] });
+    expect(porteUneAura(fiche(14))).toBe(true);
+    expect(porteUneAura(fiche(13))).toBe(false);
   });
 });

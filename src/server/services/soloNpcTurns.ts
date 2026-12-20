@@ -181,7 +181,7 @@ import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
 import { trancherLesSelles } from "@/src/server/services/selleSolo";
 import { abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
-import { abriRecuDesAuras, defensesDesAurasDuPjPour, ficheAvecSesPropresAuras, vitesseDesAurasDuPjPour } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, defensesDesAurasDuPjPour, esquiveDesAurasDuPjPour, ficheAvecSesPropresAuras, vitesseDesAurasDuPjPour } from "@/src/server/services/combatAuras";
 import { moveToward, seekCover, speedInMetres, stepAway, stepToward, vitesseDeNage, vitesseDeVol } from "@/src/core/rules/npcPlanMoves";
 import { degatsDeChute } from "@/src/core/rules/survival";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
@@ -759,6 +759,8 @@ async function jouerTourDesPnjSansSelles(
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
+  /** V4-197 (Esquive cavalière) : l'Esquive totale qu'un compagnon reçoit des auras du personnage (sa fiche déjà lue). */
+  const esquiveDuCompagnon = (l: CombatParticipantRow): string[] => (l.is_ally && ficheDuPj ? esquiveDesAurasDuPjPour(ficheDuPj, pj, l) : []);
   /** V4-152 : l'abri qu'une ligne reçoit des auras (Châtiment de protection) ; rien n'est lu si aucun PJ n'en porte la marque. */
   const abriDeLaLigne = (cible: CombatParticipantRow) =>
     abriRecuDesAuras(supabase, {
@@ -2752,6 +2754,8 @@ async function jouerTourDesPnjSansSelles(
         ...(cap.ability === "str" && affaibliDe(p) ? { desavantage: ["str" as const] } : {}),
         // V4-125 : Esquive totale du personnage (sa fiche est déjà lue par `sauvegardeDe`).
         ...(p.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { evasion: ficheDuPj!.sheet.evasionAbilities, conditions: etatsActuels(p) } : {}),
+        // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+        ...(p.id !== pj.id && esquiveDuCompagnon(p).length > 0 ? { evasion: esquiveDuCompagnon(p), conditions: etatsActuels(p) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -5590,6 +5594,8 @@ async function jouerTourDesPnjSansSelles(
               },
               // V4-125 : Esquive totale du personnage.
               ...(ligne.id === pj.id && (ficheDuPj?.sheet.evasionAbilities ?? []).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: ficheDuPj!.sheet.evasionAbilities } } : {}),
+              // V4-197 (Esquive cavalière) : un compagnon dans l'aura du personnage.
+              ...(ligne.id !== pj.id && esquiveDuCompagnon(ligne).length > 0 ? { derobade: { conditions: etatsActuels(ligne), evasion: esquiveDuCompagnon(ligne) } } : {}),
               // V4-151 : ses PV, que lit un mot de pouvoir (le moteur les connaît ; le PNJ, non : il l'a choisi sans eux).
               ...(ligne.hp_max !== null ? { pv: { current: pv.get(ligne.id) ?? ligne.hp_current ?? 0, max: ligne.hp_max, temp: ligne.temp_hp ?? 0 } } : {}),
             });

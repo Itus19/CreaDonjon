@@ -51,7 +51,7 @@ import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
-import { abriRecuDesAuras, aurasDeDefensePour, aurasDeLaLanceusePourSauvegardes, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
+import { abriRecuDesAuras, aurasDeDefensePour, esquivesDesAurasPour, aurasDeLaLanceusePourSauvegardes, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
 import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
@@ -2675,6 +2675,10 @@ export async function resolveTargetedRoll(
         appuye,
         niveauDuSort: mechanics.level ?? action.slotLevel,
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
+        // V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux créatures prises dans la zone.
+        ...(/half|moiti/i.test(mechanics.save.effectOnSuccess ?? "")
+          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale }) }
+          : {}),
         spellName,
         ...(action.protectedIds && action.protectedIds.length > 0
           ? { proteges: { ids: action.protectedIds, faconneur: { actif: ctx.sheet.features.some((f) => f.key === SCULPT_SPELLS), ecole: mechanics.school }, modCharisme: ctx.sheet.abilities.cha.mod } }
