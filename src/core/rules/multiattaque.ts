@@ -2,6 +2,7 @@ import type { z } from "zod";
 import { zMultiattackStep, type Multiattack } from "../schemas/rule-blocks/creatureBlocks";
 import { moyenneDegats, npcAttacks, type ActionDeFiche, type NpcAttack } from "./npcRolls";
 import { idDeCreature } from "./creatureRecharge";
+import { nomSansForme } from "./formesDeMonstre";
 
 /**
  * V4-104 (brique F2) — la multiattaque d'une créature : une action qui
@@ -34,7 +35,8 @@ function nomsConnus(liste: string, connus: readonly string[]): string[] | null {
     .filter(Boolean);
   const out: string[] = [];
   for (const m of morceaux) {
-    const trouve = connus.find((c) => c.toLowerCase() === m.toLowerCase());
+    // V4-184 : « Bite » cite « Bite (Wolf or Hybrid Form Only) » (lycanthropes, vampire).
+    const trouve = connus.find((c) => c.toLowerCase() === m.toLowerCase()) ?? connus.find((c) => nomSansForme(c).toLowerCase() === m.toLowerCase());
     if (!trouve) return null;
     if (!out.includes(trouve)) out.push(trouve);
   }

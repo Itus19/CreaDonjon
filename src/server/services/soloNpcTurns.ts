@@ -32,6 +32,8 @@ import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodique
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus, type MilieuDuPnj } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
+import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
+import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -106,6 +108,7 @@ import {
   lancerLesDegats,
   priseALaTouche,
   tailleDeLaLigne,
+  marqueDeTaille,
   type ProfilDEngloutissement,
   projectionDe,
   antennesDe,
@@ -171,7 +174,7 @@ import {
   type ProfilDeProjection,
   type ProfilDeDivision,
 } from "@/src/core/rules/declencheursDeMonstre";
-import { TAILLES } from "@/src/core/rules/tailles";
+import { TAILLES, TAILLES_FR } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
 import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, vaPrudemment, type AutreSurLePlan } from "@/src/core/rules/deplacement";
@@ -532,6 +535,11 @@ async function jouerTourDesPnjSansSelles(
   const fouleesEtherees = new Map<string, { nom: string }>();
   /** V4-184 : la Métamorphose (diablotin, quasit, succube, guenaude nocturne), son coût et les vitesses de la fiche. */
   const metamorphoses = new Map<string, { profil: ProfilDeMetamorphose; bonus: boolean; speed: string }>();
+  /** V4-184 : la vraie forme d'une créature dont des actions ne se jouent que dans certaines formes (lycanthropes, vampire), et la lycanthropie. */
+  const vraiesFormes = new Map<string, string>();
+  const lycanthropies = new Map<string, ProfilDeLycanthropie>();
+  /** V4-184 : les Têtes multiples (hydre) et l'attaque que sa multiattaque répète une fois par tête, par fiche. */
+  const tetesDesFiches = new Map<string, { profil: ProfilDeTetes; morsure: string }>();
   /** V4-184 : la Hantise cauchemardesque (guenaude nocturne) et son DD. */
   const hantisesDesFiches = new Map<string, { dc: number }>();
   /** V4-184 : le Cri du criard (réaction) et la Marche des arbres de la dryade (action bonus), par fiche. */
@@ -580,6 +588,10 @@ async function jouerTourDesPnjSansSelles(
       const bonus = parsed.data.actions.find((a) => a.name === metamorphose.nom)?.play?.cost === "bonus";
       metamorphoses.set(b.entity_id, { profil: metamorphose, bonus, speed: parsed.data.speed });
     }
+    const vraie = vraieFormeDe(parsed.data.actions);
+    if (vraie) vraiesFormes.set(b.entity_id, vraie);
+    const lycan = lycanthropieDe(parsed.data.actions);
+    if (lycan) lycanthropies.set(b.entity_id, lycan);
     const hantise = hantiseDe(parsed.data.actions);
     if (hantise?.dc) hantisesDesFiches.set(b.entity_id, { dc: hantise.dc });
     const criDeCriard = criDe(parsed.data.reactions);
@@ -623,6 +635,9 @@ async function jouerTourDesPnjSansSelles(
         })
       : [];
     if (citees.length > 0) capacitesDeMultiattaque.set(b.entity_id, citees);
+    const tetes = tetesMultiplesDe(parsed.data.traits);
+    const morsure = texteMulti ? morsuresParTete(texteMulti) : null;
+    if (tetes && morsure) tetesDesFiches.set(b.entity_id, { profil: tetes, morsure });
     const usagesDeLaFiche = creatureResourcesFrom(parsed.data.actions);
     const enBonus = parsed.data.actions
       .filter((a) => a.play?.cost === "bonus" && !usagesDeLaFiche.some((r) => r.key === abilityKey(a.name)))
@@ -809,6 +824,23 @@ async function jouerTourDesPnjSansSelles(
   const etatsActuels = (p: CombatParticipantRow): string[] => {
     const restent = etatsDe(p).filter((c) => !marquesRetirees.has(`participant:${p.id}|${c}`));
     return esquivesPosees.has(p.id) && !restent.includes(DODGE_MARKER) ? [...restent, DODGE_MARKER] : restent;
+  };
+  /** V4-184 : une action « (Wolf or Hybrid Form Only) » ne se joue que dans les formes qu'elle nomme (la marque `forme:`, sinon la vraie). */
+  const dansSaForme = (p: CombatParticipantRow) => {
+    const vraie = p.entity_id ? vraiesFormes.get(p.entity_id) : undefined;
+    if (!vraie) return () => true;
+    const forme = formeTenue(etatsActuels(p)) ?? vraie;
+    return (a: { name: string }) => utilisableDansLaForme(a.name, forme);
+  };
+  /** V4-184 : l'état des têtes de chaque hydre pendant ce passage (sa marque n'est écrite qu'à la fin, `ecrireLesTetes`). */
+  const etatsDesTetes = new Map<string, EtatDesTetes>();
+  const feuAvantSonTour = new Set<string>();
+  const tetesDe = (l: CombatParticipantRow): EtatDesTetes => {
+    const profil = l.entity_id ? tetesDesFiches.get(l.entity_id)?.profil : undefined;
+    if (!profil) return { vivantes: 1, mortes: 0, repere: 0 };
+    const e = etatsDesTetes.get(l.id) ?? etatDesTetes(etatsDe(l), profil, l.hp_max ?? l.hp_current ?? 0);
+    etatsDesTetes.set(l.id, e);
+    return e;
   };
   const esquiver = (p: CombatParticipantRow) => {
     esquivesPosees.add(p.id);
@@ -1896,11 +1928,19 @@ async function jouerTourDesPnjSansSelles(
   const etatFr = (cle: string) => MARQUES_DE_SOUFFLE_FR[cle] ?? (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
   /** V4-104 (F2) : les attaques qu'il enchaîne ce tour — sa multiattaque dans le mode de l'attaque choisie, sinon elle seule. */
-  const sequenceDuTour = (entityId: string, choisie: NpcAttack, zone: ZoneCombat): NpcAttack[] => {
-    const multi = multiattaques.get(entityId);
-    if (!multi) return [choisie];
+  const sequenceDuTour = (pnj: CombatParticipantRow, choisie: NpcAttack, zone: ZoneCombat): NpcAttack[] => {
+    // V4-184 : l'hydre mord autant de fois qu'elle a de têtes vivantes.
+    const tetes = pnj.entity_id ? tetesDesFiches.get(pnj.entity_id) : undefined;
+    if (tetes) {
+      const morsure = (fiches.get(pnj.entity_id!) ?? []).find((a) => a.name.toLowerCase() === tetes.morsure.toLowerCase());
+      return morsure ? Array.from({ length: tetesDe(pnj).vivantes }, () => morsure) : [choisie];
+    }
+    const multi = pnj.entity_id ? multiattaques.get(pnj.entity_id) : undefined;
+    if (!multi || !pnj.entity_id) return [choisie];
     const auContact = zone !== "far" && choisie.melee;
-    const seq = sequenceDeMultiattaque(multi, fiches.get(entityId) ?? [], (a) => (auContact ? a.melee : a.ranged));
+    // V4-184 : dans la forme qu'il tient (la Morsure du loup-garou, pas en forme humaine).
+    const forme = dansSaForme(pnj);
+    const seq = sequenceDeMultiattaque(multi, fiches.get(pnj.entity_id) ?? [], (a) => (auContact ? a.melee : a.ranged) && forme(a));
     return seq.length > 0 ? seq : [choisie];
   };
 
@@ -2687,7 +2727,8 @@ async function jouerTourDesPnjSansSelles(
   const subisDuPassage = new Map<string, Set<string>>();
   const marquerSubis = (cible: CombatParticipantRow, types: readonly string[]) => {
     // V4-142 : la foudre ou le tranchant subis fractionnent aussi le pouding (lu au début du passage suivant).
-    if (cible.id === pj.id || !cible.entity_id || (!regenerations.has(cible.entity_id) && !divisions.has(cible.entity_id))) return;
+    // V4-184 : le feu subi empêche aussi les têtes de l'hydre de repousser.
+    if (cible.id === pj.id || !cible.entity_id || (!regenerations.has(cible.entity_id) && !divisions.has(cible.entity_id) && !tetesDesFiches.has(cible.entity_id))) return;
     for (const type of new Set(types.map((x) => x.toLowerCase()))) {
       effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marqueDeDegats(type) });
       // Son tour peut venir plus loin dans ce même passage : la marque n'est pas encore sur sa ligne relue.
@@ -4166,6 +4207,47 @@ async function jouerTourDesPnjSansSelles(
     }
   };
   /** V4-173 : la Défense contre les attaques multiples tombe à la fin du tour de l'assaillant. */
+  /**
+   * V4-184 — un tour vient de finir (`finissantId`) : chaque hydre qui y a subi 25 dégâts ou plus perd une tête (sans
+   * tête, elle meurt) ; si c'était le sien, ses têtes mortes repoussent par deux, sauf après du feu, et elle regagne 20 PV.
+   */
+  const compterLesTetes = (finissantId: string): void => {
+    if (tetesDesFiches.size === 0) return;
+    for (const l of lignes) {
+      const fiche = l.entity_id ? tetesDesFiches.get(l.entity_id) : undefined;
+      if (!fiche || (pv.get(l.id) ?? 0) <= 0) continue;
+      const r = apresUnTour(tetesDe(l), pv.get(l.id) ?? 0, fiche.profil);
+      let etat = r.etat;
+      if (r.morte) {
+        effets.push({ action: "deal_damage", who: `participant:${l.id}`, amount: pv.get(l.id) ?? 0 });
+        pv.set(l.id, 0);
+        faits.push(`${l.label} perd sa dernière tête et meurt (${abilityName(fiche.profil.nom)}).`);
+      } else if (r.teteMorte) faits.push(`Une tête de ${l.label} meurt (${fiche.profil.seuil} dégâts ou plus ce tour) : ${etat.vivantes} ${etat.vivantes > 1 ? "têtes restent" : "tête reste"}.`);
+      if (l.id === finissantId && !r.morte) {
+        const f = finDeSonTour(etat, fiche.profil, { feu: feuAvantSonTour.has(l.id) || typesSubis([...(subisDuPassage.get(l.id) ?? [])].map(marqueDeDegats)).some((t) => fiche.profil.arretePar.includes(t)), pv: pv.get(l.id) ?? 0, pvMax: l.hp_max ?? 0 });
+        if (f.poussees > 0) {
+          pv.set(l.id, (pv.get(l.id) ?? 0) + f.soin);
+          if (f.soin > 0) effets.push({ action: "heal", who: `participant:${l.id}`, amount: f.soin });
+          faits.push(`${f.poussees} têtes repoussent à ${l.label}, qui en compte ${f.etat.vivantes}${f.soin > 0 ? ` et regagne ${f.soin} PV` : ""}.`);
+        } else if (etat.mortes > 0) faits.push(`Le feu empêche les têtes de ${l.label} de repousser.`);
+        etat = f.etat;
+        feuAvantSonTour.delete(l.id);
+      }
+      etatsDesTetes.set(l.id, etat);
+    }
+  };
+  /** V4-184 : la marque des têtes de chaque hydre, réécrite une fois à la fin du passage. */
+  const ecrireLesTetes = (): void => {
+    for (const [id, e] of etatsDesTetes) {
+      const l = lignes.find((x) => x.id === id);
+      if (!l) continue;
+      const avant = marqueDesTetesDans(etatsDe(l));
+      const apres = marqueDesTetes(e);
+      if (avant === apres) continue;
+      if (avant) retirerMarque(l, avant);
+      effets.push({ action: "apply_condition", who: `participant:${l.id}`, key: apres });
+    }
+  };
   const eteindreDefensesMulti = (finissantId: string): void => {
     for (const l of lignes) for (const key of defensesMultiattaqueEteintes(clesDEtats(l), finissantId)) retirerMarque(l, key);
   };
@@ -4299,6 +4381,7 @@ async function jouerTourDesPnjSansSelles(
       if (finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, pnj.id);
       // V4-173 : arrêté sur les dégâts d'une action légendaire ; la reprise joue le tour de ce PNJ.
       if (pause) break;
+      if (finissant) compterLesTetes(finissant);
       if (finissant) eteindreDefensesMulti(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
@@ -4551,6 +4634,9 @@ async function jouerTourDesPnjSansSelles(
       const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
       const etatsDebut = [...etatsDe(pnj), ...[...(subisDuPassage.get(pnj.id) ?? [])].map(marqueDeDegats)];
       subisDuPassage.delete(pnj.id);
+      // V4-184 : le feu subi depuis son dernier tour, lu avant que ses marques tombent, empêche ses têtes de repousser.
+      const tetesP = pnj.entity_id ? tetesDesFiches.get(pnj.entity_id)?.profil : undefined;
+      if (tetesP && typesSubis(etatsDebut).some((t) => tetesP.arretePar.includes(t))) feuAvantSonTour.add(pnj.id);
       const aZero = (pv.get(pnj.id) ?? 0) <= 0;
       if (regen && (!aZero || etatsDebut.includes(MARQUE_REGENERE_A_ZERO)) && etat(pnj) === "combat") {
         const subis = typesSubis(etatsDebut);
@@ -4643,8 +4729,8 @@ async function jouerTourDesPnjSansSelles(
       continue;
     }
     if (!auCombat(pnj) || !pnj.entity_id) continue;
-    const attaques = fiches.get(pnj.entity_id);
-    if (!attaques) continue; // ni fiche allégée ni fiche de personnage lisible : rien à jouer (V4-177)
+    const toutesSesAttaques = fiches.get(pnj.entity_id);
+    if (!toutesSesAttaques) continue; // ni fiche allégée ni fiche de personnage lisible : rien à jouer (V4-177)
     // V4-104 (A6) : au début de son tour, le d6 de chaque capacité « Recharge » dépensée, lancé par le serveur.
     const usagesBornes = ressources.get(pnj.entity_id);
     if (usagesBornes) {
@@ -4992,12 +5078,17 @@ async function jouerTourDesPnjSansSelles(
         if (meta.bonus) depenserActionBonus(pnj, null);
         if (tenue) retirerMarque(pnj, `${PREFIXE_FORME}${tenue}`);
         if (envol.forme) {
-          effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: `${PREFIXE_FORME}${envol.forme}` });
-          pnj.conditions = [...etatsDe(pnj), `${PREFIXE_FORME}${envol.forme}`];
+          // V4-184 : la taille de la forme, quand la fiche la dit (la chauve-souris Très petite du vampire).
+          const taille = meta.profil.formes.find((f) => f.nom === envol.forme)?.taille;
+          const tailleTenue = taille ? etatsActuels(pnj).find((c) => c.startsWith("taille:")) : undefined;
+          if (tailleTenue) retirerMarque(pnj, tailleTenue);
+          const marques = [`${PREFIXE_FORME}${envol.forme}`, ...(taille ? [marqueDeTaille(taille)] : [])];
+          for (const key of marques) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key });
+          pnj.conditions = [...etatsDe(pnj).filter((c) => c !== tailleTenue), ...marques];
         }
         const vol = String(envol.vol).replace(".", ",");
         const geste = envol.forme
-          ? `prend la forme d'${FORMES_FR[envol.forme] === "araignée" || FORMES_FR[envol.forme] === "chauve-souris" ? "une" : "un"} ${FORMES_FR[envol.forme] ?? envol.forme} (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`
+          ? `prend la forme d'${["araignée", "chauve-souris", "brume"].includes(FORMES_FR[envol.forme] ?? "") ? "une" : "un"} ${FORMES_FR[envol.forme] ?? envol.forme} (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`
           : `reprend sa vraie forme et ses ailes (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`;
         motifDeFuite = `${motifDeFuite}, ${geste}`;
       }
@@ -5203,6 +5294,20 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${pnj.label} passe outre ${nom} (sauvegarde de ${ABILITY_LABELS[garde.ability]} réussie).`);
       }
     }
+    // V4-184 : un lycanthrope dans sa vraie forme prend sa forme hybride (action bonus), où toutes ses attaques se jouent,
+    // à sa taille (« Large wolf-humanoid hybrid ») ; la tactique fixe du moteur, au premier tour où il peut agir.
+    const lycan = lycanthropies.get(pnj.entity_id);
+    if (lycan && formeTenue(etatsActuels(pnj)) === null && (!lycan.bonus || !bonusJoues.has(pnj.id))) {
+      if (lycan.bonus) depenserActionBonus(pnj, null);
+      const tailleTenue = etatsActuels(pnj).find((c) => c.startsWith("taille:"));
+      if (tailleTenue) retirerMarque(pnj, tailleTenue);
+      const marques = [`${PREFIXE_FORME}${FORME_HYBRIDE}`, marqueDeTaille(lycan.hybride)];
+      for (const key of marques) effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key });
+      pnj.conditions = [...etatsDe(pnj).filter((c) => c !== tailleTenue), ...marques];
+      faits.push(`${pnj.label} prend sa forme ${FORMES_DE_LYCANTHROPE_FR[FORME_HYBRIDE]} (${abilityName(lycan.nom)}${lycan.bonus ? ", action bonus" : ""}) : taille ${TAILLES_FR[lycan.hybride].toLowerCase()}.`);
+    }
+    // V4-184 : seulement les attaques de la forme qu'il tient.
+    const attaques = toutesSesAttaques.filter(dansSaForme(pnj));
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
@@ -5803,7 +5908,7 @@ async function jouerTourDesPnjSansSelles(
       const arme = action.kind === "attack" ? action.attack : null;
       const relance = await fougueDe(pnj, cibleDAvant, arme ? arme.melee && !arme.ranged : true);
       if (!relance || !pnj.entity_id) return false;
-      const sequence = arme ? sequenceDuTour(pnj.entity_id, arme, zone) : [];
+      const sequence = arme ? sequenceDuTour(pnj, arme, zone) : [];
       const aPortee = relance.aPortee && sequence.length > 0;
       const sortEnPlus = await sortDeLAction(aPortee ? sequence.reduce((t, a) => t + moyenneDegats(a), 0) : null, relance.cible.id);
       if (sortEnPlus === "pause") return true;
@@ -5851,7 +5956,7 @@ async function jouerTourDesPnjSansSelles(
           ennemi: campDe(p) !== campDuPnj,
           zone: p.id === pj.id ? ("engaged" as const) : plan && at[p.id] && at[pj.id] ? zoneFromDistance(distance(at[p.id]!, at[pj.id]!)) : p.entity_id ? (zones.get(p.entity_id) ?? "engaged") : "engaged",
         }));
-      const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj.entity_id, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
+      const valeurArmes = action.kind === "attack" ? sequenceDuTour(pnj, action.attack, zone).reduce((s, a) => s + moyenneDegats(a), 0) : 0;
       let choix: { cap: NpcSaveAction; cle: string; cibles: string[]; valeur: number } | null = null;
       for (const cap of sesCapacites) {
         const res = ressources.get(pnj.entity_id)?.find((r) => r.key === abilityKey(cap.name));
@@ -5999,7 +6104,7 @@ async function jouerTourDesPnjSansSelles(
           opportunite: true,
           vers,
           cibleId: cible.id,
-          suite: sansAttaque ? [] : sequenceDuTour(pnj.entity_id, action.attack, zone).map((a) => a.name),
+          suite: sansAttaque ? [] : sequenceDuTour(pnj, action.attack, zone).map((a) => a.name),
         };
         break;
       }
@@ -6012,7 +6117,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-67 : son pas l'amène au personnage, qui guettait l'approche : le tour attend sa réponse, avant l'attaque.
       if (vers && prepPj?.declencheur === "approche") {
         faits.push(`${pnj.label}${avant.replace(/ et$/, "")}.`);
-        if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj.entity_id, action.attack, zone).map((a) => a.name) })) break;
+        if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj, action.attack, zone).map((a) => a.name) })) break;
         faits.pop();
       }
       const bonus = abriContre(pnj, cible);
@@ -6027,7 +6132,7 @@ async function jouerTourDesPnjSansSelles(
     if (!surLePlan && action.approche && prepPj?.declencheur === "approche") {
       faits.push(`${pnj.label} s'approche.`);
       present = present.map((p) => (p.entityId === pnj.entity_id ? { ...p, zone: "engaged" } : p));
-      if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj.entity_id, action.attack, zone).map((a) => a.name) })) break;
+      if (await surveiller("approche", pnj, { cibleId: cible.id, suite: sequenceDuTour(pnj, action.attack, zone).map((a) => a.name) })) break;
       faits.pop();
     }
     // V4-176 : seul un coup de ce tour-ci ouvre son Moulinet.
@@ -6047,7 +6152,7 @@ async function jouerTourDesPnjSansSelles(
     // à la place de sa dernière attaque (dans sa multiattaque), ou de toute son action s'il en prend au moins deux (dragonnet).
     const repulsif = repulsifs.get(pnj.entity_id);
     // V4-195 (Lenteur) : une seule attaque par action ; sa multiattaque se réduit à son premier coup.
-    const sequenceEntiere = sequenceDuTour(pnj.entity_id, action.attack, zone);
+    const sequenceEntiere = sequenceDuTour(pnj, action.attack, zone);
     const ralenti = sequenceEntiere.length > 1 && (await effetsDeLaLigne(pnj))?.uneSeuleAttaque === true;
     if (ralenti) faits.push(`${pnj.label}, ralenti, ne porte qu'une attaque de sa multiattaque.`);
     const sequence = ralenti ? sequenceEntiere.slice(0, 1) : sequenceEntiere;
@@ -6098,7 +6203,9 @@ async function jouerTourDesPnjSansSelles(
   if (pause === null && !avantLePjSeulement) await sucsEnFinDeTour();
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
+  if (pause === null && finissant) compterLesTetes(finissant);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);
+  ecrireLesTetes();
   // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).
   if (pause === null && !avantLePjSeulement) await regardsAvantLeTourDuPj();
 

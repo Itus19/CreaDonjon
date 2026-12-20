@@ -236,6 +236,10 @@ describe("V4-142 — le relevé de couverture", () => {
   it("engloutir et se fractionner sont jouées", () => {
     expect(actionADeclencheur({ name: "Swallow", text: ENGLOUTIR_VER, play: { cost: "bonus" } })).toBe(true);
     expect(actionADeclencheur({ name: "Split", text: DIVISION, play: { cost: "reaction" } })).toBe(true);
+    // V4-184 : la multiattaque par tête de l'hydre, celle de l'esprit draconique, la forme hybride des lycanthropes.
+    expect(actionADeclencheur({ name: "Multiattack", text: "The hydra makes as many Bite attacks as it has heads." })).toBe(true);
+    expect(actionADeclencheur({ name: "Multiattack", text: "The spirit makes a number of Rend attacks equal to half the spell's level (round down), and it uses Breath Weapon." })).toBe(true);
+    expect(actionADeclencheur({ name: "Shape-Shift", text: "The wererat shape-shifts into a Medium rat-humanoid hybrid or a Small rat, or it returns to its true humanoid form." })).toBe(true);
     expect(actionADeclencheur({ name: "Shape-Shift", text: "The imp shape-shifts.", play: { cost: "action" } })).toBe(false);
   });
 });
@@ -909,6 +913,13 @@ describe("Métamorphose et Hantise cauchemardesque (V4-184)", () => {
     expect(metamorphoseDe([diablotin])).toEqual({ nom: "Shape-Shift", formes: [{ nom: "rat", speed: "20 ft." }, { nom: "raven", speed: "20 ft., Fly 60 ft." }, { nom: "spider", speed: "20 ft., Climb 20 ft." }], humanoide: false, volEnVraieFormeSeulement: false });
     expect(metamorphoseDe([succube])).toMatchObject({ formes: [], humanoide: true, volEnVraieFormeSeulement: true });
     expect(metamorphoseDe([{ name: "Claw", text: "Melee Attack Roll: +7" }])).toBeNull();
+  });
+
+  it("lit la chauve-souris et la brume du vampire, qui fuit en chauve-souris", () => {
+    const vampire = { name: "Shape-Shift", text: "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft. [hover]), or it returns to its vampire form. Anything it is wearing transforms with it." };
+    const p = metamorphoseDe([vampire]);
+    expect(p).toEqual({ nom: "Shape-Shift", formes: [{ nom: "bat", speed: "5 ft., Fly 30 ft.", taille: "tiny" }, { nom: "mist", speed: "5 ft., Fly 20 ft.", taille: "medium" }], humanoide: false, volEnVraieFormeSeulement: false });
+    expect(formeDEnvol(p!, null, "40 ft., Climb 40 ft.")).toEqual({ forme: "bat", vol: 9 });
   });
 
   it("donne les vitesses de la forme tenue", () => {

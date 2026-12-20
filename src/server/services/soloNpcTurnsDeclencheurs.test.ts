@@ -1256,3 +1256,68 @@ describe("V4-184 — la Métamorphose des fiélons et la Hantise de la guenaude 
     expect(scenesEcrites.at(-1)?.hantises).toEqual({ pj: [{ entityId: "guenaude", nom: "la guenaude", dc: 14 }] });
   });
 });
+
+FICHES.loupGarou = {
+  __v: 1, size: "Medium or Small", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 71 }, speed: "30 ft., 40 ft. (wolf form only)",
+  abilities: { str: 15, dex: 14, con: 14, int: 10, wis: 11, cha: 10 }, traits: [],
+  actions: [
+    { name: "Multiattack", text: "The werewolf makes two attacks, using Scratch or Longbow in any combination. It can replace one attack with a Bite attack." },
+    { name: "Bite (Wolf or Hybrid Form Only)", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 12 (2d8 + 3) Piercing damage." },
+    { name: "Scratch", text: "Melee Attack Roll: +5, reach 5 ft. Hit: 10 (2d6 + 3) Slashing damage." },
+    { name: "Longbow (Humanoid or Hybrid Form Only)", text: "Ranged Attack Roll: +4, range 150/600 ft. Hit: 11 (2d8 + 2) Piercing damage." },
+    { name: "Shape-Shift", text: "The werewolf shape-shifts into a Large wolf-humanoid hybrid form or a Medium wolf, or it returns to its true humanoid form. Its game statistics, other than its size, are the same in each form.", play: { cost: "bonus" } },
+  ],
+  reactions: [], legendary_actions: [],
+};
+FICHES.hydre = {
+  __v: 1, size: "Huge", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 184 }, speed: "40 ft., Swim 40 ft.",
+  abilities: { str: 20, dex: 12, con: 20, int: 2, wis: 10, cha: 7 },
+  traits: [
+    {
+      name: "Multiple Heads",
+      text: "The hydra has five heads. Whenever the hydra takes 25 damage or more on a single turn, one of its heads dies. The hydra dies if all its heads are dead. At the end of each of its turns when it has at least one living head, the hydra grows two heads for each of its heads that died since its last turn, unless it has taken Fire damage since its last turn. The hydra regains 20 Hit Points when it grows new heads.",
+    },
+  ],
+  actions: [
+    { name: "Multiattack", text: "The hydra makes as many Bite attacks as it has heads." },
+    { name: "Bite", text: "Melee Attack Roll: +8, reach 10 ft. Hit: 10 (1d10 + 5) Piercing damage." },
+  ],
+  reactions: [], legendary_actions: [],
+};
+
+describe("V4-184 — les lycanthropes prennent leur forme hybride", () => {
+  it("le loup-garou se change en hybride (action bonus, taille Grande) puis mord et griffe", async () => {
+    effetsAppliques = [];
+    lignes = [pj(), { id: "p-loup", entity_id: "loupGarou", label: "le loup-garou", is_ally: false, initiative: 10, display_order: 1, hp_current: 71, hp_max: 71, ac: 15, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le loup-garou prend sa forme hybride (Shape-Shift, action bonus) : taille grande.");
+    expect(faits).toContain("Bite");
+    expect(faits).toContain("Scratch");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-loup", key: "forme:hybrid" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-loup", key: "taille:large" });
+  });
+  it("déjà hybride, il ne se change pas une seconde fois", async () => {
+    lignes = [pj(), { id: "p-loup", entity_id: "loupGarou", label: "le loup-garou", is_ally: false, initiative: 10, display_order: 1, hp_current: 71, hp_max: 71, ac: 15, conditions: ["forme:hybrid", "taille:large"], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).not.toContain("forme hybride");
+  });
+});
+
+describe("V4-184 — les têtes de l'hydre", () => {
+  it("72 dégâts au tour du personnage tuent une tête : 4 morsures, puis 2 têtes repoussent et 20 PV", async () => {
+    effetsAppliques = [];
+    lignes = [pj(), { id: "p-hyd", entity_id: "hydre", label: "l'hydre", is_ally: false, initiative: 10, display_order: 1, hp_current: 100, hp_max: 172, ac: 15, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Une tête de l'hydre meurt (25 dégâts ou plus ce tour) : 4 têtes restent.");
+    expect(faits.match(/Bite/g)?.length).toBe(4);
+    expect(faits).toContain("2 têtes repoussent à l'hydre, qui en compte 6 et regagne 20 PV.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-hyd", key: "tetes:6:0:120" });
+  });
+  it("le feu subi depuis son dernier tour empêche la repousse", async () => {
+    effetsAppliques = [];
+    lignes = [pj(), { id: "p-hyd", entity_id: "hydre", label: "l'hydre", is_ally: false, initiative: 10, display_order: 1, hp_current: 100, hp_max: 172, ac: 15, conditions: ["subi:fire"], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Le feu empêche les têtes de l'hydre de repousser.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-hyd", key: "tetes:4:0:100" });
+  });
+});
