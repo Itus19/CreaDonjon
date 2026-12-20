@@ -18208,7 +18208,7 @@
       "gaps": [
         {
           "text": "monte verticalement d’un maximum de 6 m et y reste, en suspension",
-          "missing": "L'altitude n'est pas sur le plan ; la hauteur et la sauvegarde d'une cible non consentante se jouent à la main (V4-195).",
+          "missing": "La sauvegarde de Constitution d'une cible non consentante se joue (comme Agrandissement) ; l'altitude n'est pas sur le plan : la hauteur et le déplacement en prenant appui se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18271,7 +18271,7 @@
       "gaps": [
         {
           "text": "Chaque créature prise dans la zone, si elle voit le motif",
-          "missing": "Le Cube de 9 m n'est pas sur la fiche du sort : chaque créature visée se nomme ; qui ne voit pas le motif s'en défait à la main (V4-195).",
+          "missing": "Le Cube de 9 m est posé sur la fiche à l'import (la source du SRD ne le donne pas) ; qui ne voit pas le motif (Aveuglée) s'en défait à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -19225,7 +19225,7 @@
       "gaps": [
         {
           "text": "Lancez 1d6 à la fin de chacun de vos tours",
-          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; le retour à 3 m au plus de l'espace quitté se place à la main, comme l'action contre une créature éthérée (V4-195).",
+          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; au retour, à la table, sa place prise entre-temps, le jeton passe à l'espace libre le plus proche ; choisir une autre place à 3 m se fait à la main, comme l'action contre une créature éthérée (V4-195).",
           "brick": "other"
         }
       ]
