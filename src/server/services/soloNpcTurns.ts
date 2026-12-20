@@ -221,7 +221,7 @@ import { loadInventory } from "@/src/server/services/sacEcriture";
 import { ceQueDonnentSesEffets, type CeQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { finDEffetsSolo, releverUnMort } from "@/src/server/services/revelerReleverDissiperSolo";
 import { malusDuRetourDUnPnj, releveeDuSort } from "@/src/core/rules/relever";
-import { finDuSortDUnPnj } from "@/src/core/rules/dissiper";
+import { dissiper, finDuSortDUnPnj } from "@/src/core/rules/dissiper";
 import { perceptionConditions, sensesFromStatBlock } from "@/src/core/rules/perception";
 import { clignoteALaFinDuTour, phraseDuClignotement } from "@/src/core/rules/clignotement";
 import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
@@ -3941,7 +3941,9 @@ async function jouerTourDesPnjSansSelles(
       faits.push(`${cible.label} résiste à la malédiction de ${pnj.label} (${lu}) et n'y craint plus rien de sa part pendant 24 heures.`);
       return;
     }
-    (surLePj ? malediction.set(cle, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) }) : maledictionDesCompagnons.set(cible.id, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) }));
+    const lue = { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) };
+    if (surLePj) malediction.set(cle, lue);
+    else maledictionDesCompagnons.set(cible.id, lue);
     const nom = `Malédiction du lycanthrope (${nomSansForme(pnj.label)})`;
     const effet = effectToRow(effetDeMalediction({ devient: cap.devient, nom, porteur, source: `participant:${pnj.id}`, round: combat.round ?? null }), cle);
     await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: porteur }, label: effet.label, sourceKey: effet.source_key, modifiers: effet.modifiers as unknown as Json, duration: effet.duration as unknown as Json, payload: effet.payload as unknown as Json });
@@ -4032,19 +4034,34 @@ async function jouerTourDesPnjSansSelles(
             distance: l.id === pnj.id ? 0 : aPortee(l),
             effets: effetsDesPnj.filter((x) => x.ligneId === l.id && dissipes.every((d) => d !== x.e.instanceId)).flatMap((x) => {
               const source = ligneDeLaCle(x.e.source);
-              return source && campDe(source) !== campDe(pnj) ? [{ instanceId: x.e.instanceId, label: x.e.label, conditions: x.e.conditions }] : [];
+              return source && campDe(source) !== campDe(pnj) ? [{ instanceId: x.e.instanceId, label: x.e.label, conditions: x.e.conditions, spellLevel: x.e.spellLevel ?? null }] : [];
             }),
           })),
         )
       : null;
     if (dissipation && aDissiper) {
       const l = lignes.find((x) => x.id === aDissiper.id)!;
-      const ids = aDissiper.effets.map((e) => e.instanceId);
-      dissipes.push(...ids);
-      await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+      // V4-224 : un sort de niveau 3 au plus (ou celui de l'emplacement) prend fin ; au-delà, un test de sa caractéristique
+      // d'incantation contre 10 + le niveau du sort (d20 du serveur). Un effet au niveau inconnu tombe comme avant.
+      const tranche = dissiper(
+        { spells: { max_level: dissipation.niveauLance ?? 3, check_bonus: fiche ? abilityModifier(fiche.abilities[incantation.caracteristique]) : 0 }, which: "all" },
+        aDissiper.effets.map((e) => ({ instanceId: e.instanceId, label: e.label, spellLevel: e.spellLevel ?? 0, tags: [], conditions: [] })),
+        [],
+        serverRng,
+      );
+      const ids = tranche.ended.map((e) => e.instanceId);
+      dissipes.push(...aDissiper.effets.map((e) => e.instanceId));
+      if (ids.length > 0) await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: ids }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
       for (const x of effetsDesPnj) if (ids.includes(x.e.instanceId)) for (const c of x.e.conditions) if (clesDEtats(l).includes(c)) retirerMarque(l, c);
       depenser(dissipation);
-      faits.push(`${pnj.label} lance Dissipation de la magie (action bonus) sur ${l.id === pnj.id ? "lui-même" : l.label} : ${aDissiper.effets.map((e) => e.label).join(", ")} prend fin.`);
+      const lu = (c: { roll: number; total: number; dc: number }) => `test : ${c.total} (dé : ${c.roll}) contre DD ${c.dc}`;
+      const finis = tranche.ended.map((e) => (e.check ? `${e.label} (${lu(e.check)})` : e.label));
+      const tenus = tranche.resisted.map((e) => `${e.label} (${lu(e.check)})`);
+      faits.push(
+        `${pnj.label} lance Dissipation de la magie (action bonus) sur ${l.id === pnj.id ? "lui-même" : l.label} : ` +
+          [...(finis.length > 0 ? [`${finis.join(", ")} prend fin`] : []), ...(tenus.length > 0 ? [`${tenus.join(", ")} tient`] : [])].join(" ; ") +
+          ".",
+      );
       return;
     }
     const benediction = concentre ? undefined : dispo("bless");
@@ -6790,7 +6807,14 @@ async function jouerTourDesPnjSansSelles(
   // V4-184 : le vampire tombé à 0 PV se fait brume (Fuite brumeuse, sans action) et s'échappe vers son lieu de repos.
   for (const l of lignes) {
     const fuite = l.entity_id ? fuitesBrumeuses.get(l.entity_id) : undefined;
-    if (!fuite || (pv.get(l.id) ?? 0) > 0 || formeTenue(etatsActuels(l)) === "mist") continue;
+    if (!fuite || (pv.get(l.id) ?? 0) > 0 || formeTenue(etatsActuels(l)) === "mist" || etatsActuels(l).includes("dead")) continue;
+    // V4-224 : en plein soleil, il ne peut pas se métamorphoser (« If the vampire isn't in sunlight or running water ») :
+    // sans Métamorphose, la Fuite brumeuse le laisse détruit.
+    if ((await enPleinSoleil()) || (await auSoleilDUneZone(l))) {
+      effets.push({ action: "apply_condition", who: `participant:${l.id}`, key: "dead" });
+      faits.push(`${l.label} tombe à 0 point de vie en plein soleil : il ne peut pas se dissoudre en brume (${abilityName(fuite.nom)}), et il est détruit.`);
+      continue;
+    }
     const tailleTenue = etatsActuels(l).find((c) => c.startsWith("taille:"));
     if (tailleTenue) retirerMarque(l, tailleTenue);
     const tenue = formeTenue(etatsActuels(l));

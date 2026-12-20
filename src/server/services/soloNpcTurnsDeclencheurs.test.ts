@@ -529,6 +529,9 @@ vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveri
 vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => "not_found" }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async () => undefined }));
 vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => ({ ...(await importOriginal<typeof import("./npcSpellCasting")>()), chargerSortsDesPnj: async () => new Map() }));
+/** V4-224 : la scène en plein soleil, quand un test le fixe. */
+let soleil = false;
+vi.mock("@/src/server/services/pleinSoleil", async (orig) => ({ ...(await orig<object>()), sceneEnPleinSoleil: async () => soleil }));
 /** Un dé qui fait toujours 10. */
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
 
@@ -709,6 +712,15 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     expect(faits).toContain("le prêtre lance Dissipation de la magie (action bonus) sur le gnoll : Immobilisation de personne prend fin.");
     expect(expirations.flat()).toContainEqual({ kind: "ended", effectInstanceIds: [expect.any(String)] });
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
+  });
+
+  it("V4-224 : un sort de niveau 5 : le test de Sagesse du prêtre contre DD 15 ; raté, le sort tient", async () => {
+    const tenu = { ...effetDEtatsDuSort({ sortKey: "hold-person", nom: "Immobilisation de personne", etats: ["paralyzed"], concentration: true, repete: null, lanceurId: "x", porteur: "participant:p-gnoll", round: 1 }), spellLevel: 5 };
+    effetsEnBase = [{ ...effectToRow({ ...tenu, source: "pj" }, "hold-person"), id: "e-immo", entity_id: null, combat_participant_id: "p-gnoll" } as never];
+    lignes = [pj(), { ...pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), entity_id: "pretreDissipe" }, gnoll({ initiative: 5, conditions: ["paralyzed"], pos_x: null })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Dissipation de la magie (action bonus) sur le gnoll : Immobilisation de personne (test : 13 (dé : 10) contre DD 15) tient.");
+    expect(effetsAppliques).not.toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "paralyzed" });
   });
 
   it("V4-184 : posé au round 1, le Sanctuaire tombe au round 11 (une minute)", async () => {
@@ -1437,6 +1449,17 @@ describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampi
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "forme:mist" });
     lignes = [pj(), { ...vamp, conditions: ["forme:mist", "taille:medium"] }];
     expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("brume");
+  });
+
+  it("V4-224 : en plein soleil, pas de Métamorphose : la Fuite brumeuse le laisse détruit", async () => {
+    soleil = true;
+    const vamp: Ligne = { id: "p-vamp", entity_id: "vampireBrume", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 0, hp_max: 195, ac: 16, conditions: [], pos_x: null, pos_y: null };
+    lignes = [pj(), vamp];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    soleil = false;
+    expect(faits).toContain("le vampire tombe à 0 point de vie en plein soleil : il ne peut pas se dissoudre en brume (Misty Escape), et il est détruit.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "dead" });
+    expect(effetsAppliques).not.toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "forme:mist" });
   });
 });
 
