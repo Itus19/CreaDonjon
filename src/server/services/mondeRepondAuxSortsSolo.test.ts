@@ -23,8 +23,11 @@ let magies: Record<string, unknown> = {};
 // V4-198 : les fiches allégées des PNJ.
 let statblocks: Record<string, unknown> = {};
 let lectures = 0;
+// V4-198 : les pièces du wiki d'un lieu (bloc « Pièces »), d'où peut venir la voix de l'appât.
+let pieces: Record<string, { visibility_level: string; rooms: { id: string; name: string; description: string }[] }[]> = {};
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => {
+    if (type === "rooms") return ids.flatMap((id) => (pieces[id] ?? []).map((b) => ({ entity_id: id, visibility_level: b.visibility_level, data: { __v: 1, rooms: b.rooms } })));
     if (type === "statblock") return ids.filter((id) => statblocks[id]).map((id) => ({ entity_id: id, data: statblocks[id] }));
     if (type === "world_magic") {
       lectures++;
@@ -302,6 +305,22 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
     expect(suivie.scene.illusions).toBeUndefined();
     statblocks = {};
+  });
+
+  it("la voix vient d'une pièce voisine du wiki (jamais la pièce secrète) : il s'y glisse, la suivre y emmène le personnage", async () => {
+    statblocks = { mage: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, traits: [], actions: [{ name: "Spellcasting", text: "The mage casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 14): At Will: Minor Illusion" }], reactions: [], legendary_actions: [] } };
+    pieces = { geole: [{ visibility_level: "public", rooms: [{ id: "cellier", name: "Cellier", description: "Des tonneaux." }] }, { visibility_level: "gm", rooms: [{ id: "cache", name: "Cache secrète", description: "" }] }] };
+    scene = { ...emptyScene("geole"), magieLue: ["geole"], present: [{ entityId: "pj", zone: "near" }, { entityId: "mage", zone: "near", disposition: "hostile" }] };
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });
+    expect(vu.faits).toContain("On entend ici : une voix qui appelle à l'aide, depuis la pièce voisine « Cellier ».");
+    expect(vu.scene.present.find((x) => x.entityId === "mage")?.room).toBe("Cellier");
+    const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je vais voir d'où vient cet appel", jetDInvestigation: () => 1 });
+    expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide jusqu'à « Cellier » ; elle se tait.");
+    expect(suivie.scene.room).toEqual({ locationId: "geole", name: "Cellier", description: "Des tonneaux.", anchored: true });
+    expect(suivie.scene.present.find((x) => x.entityId === "pj")?.room).toBe("Cellier");
+    expect(suivie.appat).toEqual({ lanceurId: "mage" });
+    statblocks = {};
+    pieces = {};
   });
 
   it("une fois par PNJ et par pièce ; sa concentration suivie par la scène tient l'image", async () => {

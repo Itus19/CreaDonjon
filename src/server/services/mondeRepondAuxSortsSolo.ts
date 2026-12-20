@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { MAGIE_LUE_MAX, pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { changerDePiece } from "@/src/core/rules/scenePresence";
+import { zRoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import { jouerSurLaMagieDuLieu, magieDuBlocDansLaScene, mimiqueTiree } from "@/src/core/rules/magieDuLieu";
 import { phraseDEngluage } from "@/src/core/rules/objetsDIllusion";
 import { DEFAULT_WORLD_MAGIC_BLOCK_DATA, zWorldMagicBlockData } from "@/src/core/schemas/blocks/worldMagic";
@@ -42,7 +44,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
-import { appatSuivi, illusionDAppat, illusionDePiege, imageTenueParLePnj } from "@/src/core/rules/illusionsDePnj";
+import { appatSuivi, illusionDAppat, illusionDePiege, imageTenueParLePnj, pieceDeLAppat } from "@/src/core/rules/illusionsDePnj";
 import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
 import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -507,7 +509,8 @@ export async function mondeDuTour(
     const lignes = surLaLigne.length > 0 ? await listLatestCombatLinesForEntities(supabase, { campaignId: p.campaignId, entityIds: surLaLigne }) : new Map<string, { concentration: string | null }>();
     tiennent = tiennent.filter((i) => i.lanceurId === p.pcId || imageTenueParLePnj(i, { entree: entrees[i.lanceurId], combatEnCours: enCombat, ligne: lignes.has(i.lanceurId) ? lignes.get(i.lanceurId)!.concentration : undefined }));
   }
-  const ici = tiennent.filter((i) => i.locationId === scene.locationId && (i.piece ?? null) === (pieceCourante(scene) ?? null));
+  const dansLaPiece = (i: Illusion) => i.locationId === scene.locationId && (i.piece ?? null) === (pieceCourante(scene) ?? null);
+  let ici = tiennent.filter(dansLaPiece);
 
   // Le geste du personnage sur une illusion qu'il ne sait pas en être une (pas au tour même de son lancer).
   const geste = lance?.illusions ? null : gesteSurIllusion(p.text);
@@ -528,7 +531,13 @@ export async function mondeDuTour(
   const suivi = !visee && !scene.activeCombatId ? appatSuivi(ici, p.pcId, p.text) : null;
   if (suivi) {
     tiennent = tiennent.filter((i) => i.id !== suivi.id);
-    faits.push("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
+    const vers = suivi.appat?.vers ?? null;
+    if (vers) {
+      // Il passe dans la pièce voisine d'où venait la voix, où son lanceur l'attend.
+      scene = { ...changerDePiece(scene, { avant: pieceCourante(scene), apres: vers.name, suivent: [p.pcId] }), room: { locationId: scene.locationId, name: vers.name, description: vers.description, anchored: true } };
+      faits.push(`Le personnage suit la voix qui appelait à l'aide jusqu'à « ${vers.name} » ; elle se tait.`);
+      ici = tiennent.filter(dansLaPiece);
+    } else faits.push("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
     if (scene.present.some((x) => x.entityId === suivi.lanceurId)) appat = { lanceurId: suivi.lanceurId };
   }
 
@@ -622,10 +631,21 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, ca
     const [page] = await listEntitiesByIds(supabase, [h.entityId]);
     const utilises = usagesAvantLeRepos(suite.usagesPnj?.[h.entityId], minutesAbsolues(scene.time));
     const lancer = { incantation, utilises, lanceurId: h.entityId, lanceurNom: page?.name ?? "Un PNJ", locationId: lieu, piece, maintenant: minutesAbsolues(scene.time), id: cleDe(h.entityId), peutSeConcentrer: true };
-    // Le mur d'une image d'abord ; faute d'image, un bruit trompeur d'Illusion mineure pour attirer le personnage.
-    const piege = illusionDePiege(lancer) ?? illusionDAppat(lancer);
+    // Le mur d'une image d'abord ; faute d'image, un bruit trompeur d'Illusion mineure pour attirer le personnage,
+    // depuis une pièce voisine du wiki s'il y en a une (il s'y glisse et l'y attend caché).
+    let piege = illusionDePiege(lancer);
+    let vers: { name: string; description: string } | null = null;
+    if (!piege && lancer.incantation.sorts.some((s) => s.key === "minor-illusion")) {
+      vers = pieceDeLAppat(await piecesDuLieu(supabase, lieu), piece, seedFromId(cleDe(h.entityId)));
+      piege = illusionDAppat({ ...lancer, vers });
+    }
     if (!piege) continue;
     suite = { ...suite, illusions: poserIllusion(suite.illusions, piege.illusion) };
+    if (vers) {
+      const ou = vers.name;
+      const at = suite.positions ? Object.fromEntries(Object.entries(suite.positions.at).filter(([id]) => id !== h.entityId)) : null;
+      suite = { ...suite, present: suite.present.map((x) => (x.entityId === h.entityId ? { ...x, room: ou } : x)), ...(suite.positions && at ? { positions: { ...suite.positions, at } } : {}) };
+    }
     if (piege.illusion.concentration) suite = { ...suite, concentrationsPnj: { ...(suite.concentrationsPnj ?? {}), [h.entityId]: { sort: piege.illusion.sortNom } } };
     // V4-198 : un sort borné (« 1/Day ») se décompte jusqu'à son repos long, comme en combat.
     if (piege.sort.usages !== null) {
@@ -635,6 +655,15 @@ async function pieger(supabase: TypedClient, scene: SceneState, pcId: string, ca
     break;
   }
   return suite;
+}
+
+/** V4-198 — les pièces du wiki d'un lieu que la personne qui joue peut connaître (jamais la pièce secrète du MJ). */
+async function piecesDuLieu(supabase: TypedClient, lieu: string): Promise<{ name: string; description: string }[]> {
+  const blocs = await listBlocksByTypeForEntities(supabase, [lieu], "rooms");
+  return blocs.filter((b) => b.visibility_level !== "gm").flatMap((b) => {
+    const lu = zRoomsBlockData.safeParse(b.data);
+    return lu.success ? lu.data.rooms.map((r) => ({ name: r.name, description: r.description })) : [];
+  });
 }
 
 /**

@@ -10,10 +10,13 @@ const salle = {
   width: 10, depth: 8, exits: [], unplaced: [],
   furniture: [{ id: "t", landmark: "une pile de tonneaux", x: 4, y: 4, w: 1.5, d: 1, blocksSight: true, cover: "half", glyph: { char: "o", ink: "#000", ground: "#fff" } }],
 };
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+let ecrites = 0;
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: unknown }) => { ecrites++; scene = p.state; } }));
 vi.mock("@/src/server/services/scenePlan", () => ({
   positionDuPj: (s: { positions?: { at: Record<string, { x: number; y: number }> } }, id: string) => s.positions?.at[id] ?? null,
   planDeLaPiece: async () => ({ plan: salle }),
+  // Entré dans la pièce : posé à la porte.
+  positionsAJour: (s: Record<string, unknown>, _lu: unknown, pcId: string) => ({ scene: { ...s, positions: { locationId: "l", room: "Cuisine", at: { [pcId]: { x: 4.75, y: 3.25 } } } }, entry: "@lieu" }),
 }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de - 1 } }));
 vi.mock("@/src/server/repos/blocks", () => ({
@@ -56,6 +59,17 @@ describe("V4-198 — l'appât se referme sur le personnage", () => {
     expect(r.faits[0]).toBe("La mage surgit de derrière une pile de tonneaux : la voix était un piège.");
     de = 9;
     expect((await lAppatSeReferme(supabase, params)).faits[0]).toBe("Le personnage repère La mage, qui l'attendait à couvert derrière une pile de tonneaux : la voix était un piège.");
+    scene = null;
+  });
+
+  it("entré dans la pièce voisine d'où venait la voix : posé à la porte, la scène écrite une fois, puis l'embuscade", async () => {
+    de = 10;
+    ecrites = 0;
+    scene = { positions: { locationId: "l", room: null, at: {} } };
+    const r = await lAppatSeReferme(supabase, params);
+    expect(ecrites).toBe(1);
+    expect(ouvertures.at(-1)!.places!.pj).toEqual({ x: 4.75, y: 3.25 });
+    expect(r.faits[0]).toContain("de derrière une pile de tonneaux");
     scene = null;
   });
 });

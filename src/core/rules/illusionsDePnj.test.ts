@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appatSuivi, BRUIT_D_APPAT, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
+import { appatSuivi, BRUIT_D_APPAT, BRUIT_D_APPAT_VOISIN, pieceDeLAppat, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -80,9 +80,20 @@ describe("V4-198 — l'appât se referme : qui suit le bruit tombe sur son lance
     expect(appatSuivi([appat], "pj", "je reste là")).toBeNull();
     expect(appatSuivi([{ ...appat, percee: ["pj"] }], "pj", "je suis la voix")).toBeNull();
     expect(appatSuivi([{ ...appat, lanceurId: "pj" }], "pj", "je suis la voix")).toBeNull();
-    expect(appatSuivi([{ ...appat, apparence: MUR_DU_PIEGE }], "pj", "je suis la voix")).toBeNull();
+    expect(appatSuivi([{ ...appat, appat: undefined }], "pj", "je suis la voix")).toBeNull();
   });
   it("surpris si sa Discrétion dépasse la Perception passive du personnage", () => {
     expect(ddDeLEmbuscade(13)).toBe(14);
+  });
+
+  it("la voix peut venir d'une pièce voisine du wiki, tirée à graine fixe, jamais la pièce même", () => {
+    const pieces = [{ name: "Cuisine", description: "" }, { name: "Cellier", description: "" }];
+    expect(pieceDeLAppat(pieces, "cuisine", 0)?.name).toBe("Cellier");
+    expect(pieceDeLAppat(pieces, null, 1)?.name).toBe("Cellier");
+    expect(pieceDeLAppat([{ name: "Cuisine" }], "Cuisine", 3)).toBeNull();
+    const voisin = illusionDAppat({ ...base, incantation, utilises: {}, vers: pieces[1]! })!.illusion;
+    expect(voisin.apparence).toBe(`${BRUIT_D_APPAT_VOISIN} « Cellier »`);
+    expect(voisin.appat).toEqual({ vers: pieces[1] });
+    expect(appatSuivi([voisin], "pj", "je suis la voix")?.id).toBe("i1");
   });
 });

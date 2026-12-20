@@ -1,4 +1,5 @@
 import { trompe, type Illusion } from "./illusion";
+import { normaliserNomPiece } from "./rooms";
 import { SORTS_D_ILLUSION, type SortDIllusion } from "./magieDuLieu";
 import { cleDUsage, type IncantationPnj, type SortDePnj } from "./npcSpells";
 
@@ -37,6 +38,8 @@ export const CACHETTE = "une pile de caisses";
 export const MUR_DU_PIEGE = "un mur de pierre qui ferme la sortie";
 /** V4-198 : l'appât d'un lieu, hors combat, d'Illusion mineure (un son) : de quoi attirer le personnage. */
 export const BRUIT_D_APPAT = "une voix qui appelle à l'aide, un peu plus loin";
+/** La voix qui vient d'une pièce voisine : suivie du nom de la pièce. */
+export const BRUIT_D_APPAT_VOISIN = "une voix qui appelle à l'aide, depuis la pièce voisine";
 
 interface Lancer {
   incantation: IncantationPnj;
@@ -101,12 +104,22 @@ export function illusionDePiege(p: Lancer): { illusion: Illusion; sort: SortDePn
 }
 
 /** Attirer le personnage hors combat, faute d'image : un bruit trompeur d'Illusion mineure (sans concentration). */
-export function illusionDAppat(p: Lancer): { illusion: Illusion; sort: SortDePnj } | null {
+export function illusionDAppat(p: Lancer & { vers?: { name: string; description: string } | null }): { illusion: Illusion; sort: SortDePnj } | null {
   const sort = choisir(p, ["minor-illusion"]);
   if (!sort) return null;
-  const illusion = poser(p, sort, BRUIT_D_APPAT);
+  const vers = p.vers ?? null;
+  const illusion: Illusion = { ...poser(p, sort, vers ? `${BRUIT_D_APPAT_VOISIN} « ${vers.name} »` : BRUIT_D_APPAT), appat: { vers } };
   // À volonté, il relance son bruit tant qu'il attend : l'appât tient une demi-heure, le temps que le personnage le suive.
   return { illusion: sort.usages === null ? { ...illusion, jusquA: p.maintenant + APPAT_RELANCE_MINUTES } : illusion, sort };
+}
+
+/**
+ * V4-198 — la pièce voisine d'où vient la voix : une pièce du wiki du lieu autre que celle où se tient le
+ * personnage, tirée à graine fixe ; `null` : le lieu n'en a pas d'autre, la voix vient de la pièce même.
+ */
+export function pieceDeLAppat<R extends { name: string }>(pieces: readonly R[], ici: string | null, graine: number): R | null {
+  const autres = pieces.filter((r) => ici === null || normaliserNomPiece(r.name) !== normaliserNomPiece(ici));
+  return autres.length > 0 ? autres[Math.abs(graine) % autres.length]! : null;
 }
 
 /** V4-198 : combien de temps un PNJ qui sait Illusion mineure à volonté relance son appât. */
@@ -124,7 +137,7 @@ export function suitLAppat(texte: string): boolean {
 /** L'appât d'un PNJ que le personnage, trompé, suit ce tour ; `null` : aucun. */
 export function appatSuivi(illusions: readonly Illusion[], pcId: string, texte: string): Illusion | null {
   if (!suitLAppat(texte)) return null;
-  return illusions.find((i) => i.apparence === BRUIT_D_APPAT && i.lanceurId !== pcId && trompe(i, pcId)) ?? null;
+  return illusions.find((i) => i.appat !== undefined && i.lanceurId !== pcId && trompe(i, pcId)) ?? null;
 }
 
 /**

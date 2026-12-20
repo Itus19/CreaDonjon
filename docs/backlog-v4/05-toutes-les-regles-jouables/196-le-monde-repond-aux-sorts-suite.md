@@ -67,4 +67,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Seizième tour** (Gab, « Compléter d'abord », 20 décembre) : sur le plan, il surgit au contact du personnage, de derrière un meuble (fiche de V4-198).
 
+**Dix-septième tour** (Gab, « Compléter d'abord », 20 décembre) : la voix peut venir d'une pièce voisine du wiki ; la suivre y emmène le personnage, où le PNJ l'attend (fiche de V4-198).
+
 **Limites.** Un PNJ ne pose hors combat que le mur qui ferme la sortie ; un jour de jeu qui change rend ses usages (l'aube approchée par le jour) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.
