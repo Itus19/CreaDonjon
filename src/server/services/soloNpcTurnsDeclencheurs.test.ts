@@ -681,6 +681,16 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13:1" });
   });
 
+  it("V4-184 : allié du personnage, il le bénit aussi : des modificateurs que sa fiche lit, sans marque", async () => {
+    lignes = [pj(), pretre({ is_ally: true }), gnoll({ initiative: 5 })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le prêtre lance Bénédiction (action bonus) sur lui-même, Ysolde");
+    const surLePj = effetsPoses.find((e) => JSON.stringify(e.bearer) === JSON.stringify({ entityId: "pj" }));
+    expect(surLePj).toBeDefined();
+    expect(JSON.stringify(surLePj)).toContain('"target":"attack"');
+    expect(effetsAppliques).not.toContainEqual(expect.objectContaining({ who: "participant:p-pj", key: "benediction:p-pretre" }));
+  });
+
   it("V4-184 : Restauration partielle sur l'allié paralysé au contact : l'état prend fin", async () => {
     lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ initiative: 5, conditions: ["paralyzed"] })];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");

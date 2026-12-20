@@ -16,6 +16,9 @@ const PREFIXE_BENEDICTION = "benediction:";
 const PREFIXE_SANCTUAIRE = "sanctuaire:";
 
 /** La portée de Bénédiction (9 m) et son nombre de cibles. */
+import { parseFormula } from "../formula/parser";
+import type { Modifier } from "../schemas/rule-blocks/primitives";
+
 export const PORTEE_BENEDICTION = 9;
 const CIBLES_BENEDICTION = 3;
 
@@ -32,6 +35,17 @@ export function ciblesDeBenediction(lanceurId: string, allies: readonly { id: st
     .filter((a) => a.id !== lanceurId && a.pv > 0 && (a.distance === null || a.distance <= PORTEE_BENEDICTION + 0.01))
     .sort((a, b) => (a.distance ?? Number.POSITIVE_INFINITY) - (b.distance ?? Number.POSITIVE_INFINITY));
   return [lanceurId, ...proches.map((a) => a.id)].slice(0, CIBLES_BENEDICTION);
+}
+
+/**
+ * V4-184 — la Bénédiction d'un PNJ allié sur le personnage : pas de marque (sa fiche ne la lit pas), mais les
+ * modificateurs que `characterSheet()` lit comme ceux du sort lancé par un personnage (+1d4 aux attaques et sauvegardes).
+ */
+export function modificateursDeBenediction(): Modifier[] {
+  return [
+    { target: "attack", op: "add", value: parseFormula("1d4") },
+    { target: "save", op: "add", value: parseFormula("1d4") },
+  ];
 }
 
 /** Le d4 qu'ajoute la Bénédiction à un jet (une fois, quel que soit le nombre de marques). */

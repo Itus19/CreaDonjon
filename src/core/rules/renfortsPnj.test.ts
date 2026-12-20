@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, cibleDeDissipation, cibleDeRestauration, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, cibleDeDissipation, cibleDeRestauration, modificateursDeBenediction, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
 
 /** V4-176 — les sorts de renfort qu'un PNJ lance en action bonus (Aide divine) : Bénédiction et Sanctuaire, en marques. */
 
@@ -74,5 +74,11 @@ describe("Restauration partielle et Dissipation de la magie (V4-184)", () => {
     expect(cibleDeDissipation([{ id: "a", distance: 10, effets: [e("lent", ["slowed"])] }, { id: "b", distance: 20, effets: [e("immo", ["paralyzed"]), e("peur", ["frightened"])] }])).toEqual({ id: "b", effets: [{ instanceId: "immo", label: "immo" }, { instanceId: "peur", label: "peur" }] });
     expect(cibleDeDissipation([{ id: "a", distance: 40, effets: [e("immo", ["paralyzed"])] }])).toBeNull();
     expect(cibleDeDissipation([{ id: "a", distance: 5, effets: [e("bonus", [])] }])).toBeNull();
+  });
+});
+
+describe("Bénédiction sur le personnage (V4-184)", () => {
+  it("+1d4 aux attaques et aux sauvegardes, en modificateurs de fiche", () => {
+    expect(modificateursDeBenediction().map((m) => [m.target, m.op])).toEqual([["attack", "add"], ["save", "add"]]);
   });
 });

@@ -39,7 +39,7 @@ import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire, cibleDeDissipation, cibleDeRestauration } from "@/src/core/rules/renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire, cibleDeDissipation, cibleDeRestauration, modificateursDeBenediction } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
@@ -3874,9 +3874,14 @@ async function jouerTourDesPnjSansSelles(
     }
     const benediction = concentre ? undefined : dispo("bless");
     if (benediction) {
-      const ids = ciblesDeBenediction(pnj.id, allies.filter((l) => l.id !== pj.id && auCombat(l)).map((l) => ({ id: l.id, pv: pv.get(l.id) ?? 0, distance: aPortee(l) })));
+      // V4-184 : le personnage allié du lanceur aussi, par les modificateurs que sa fiche lit (pas de marque).
+      const ids = ciblesDeBenediction(pnj.id, allies.filter((l) => auCombat(l) && (l.id !== pj.id || pj.entity_id !== null)).map((l) => ({ id: l.id, pv: pv.get(l.id) ?? 0, distance: aPortee(l) })));
       const cibles = ids.flatMap((id) => lignes.filter((l) => l.id === id));
       for (const l of cibles) {
+        if (l.id === pj.id) {
+          await tenirLEtatDuSort(l, { sortKey: "bless", nom: "Bénédiction", etats: [], concentration: true, repete: null, lanceurId: pnj.id, modifiers: modificateursDeBenediction() });
+          continue;
+        }
         const marque = marqueDeBenediction(pnj.id);
         await toucher(l, 0, [marque]);
         await tenirLEtatDuSort(l, { sortKey: "bless", nom: "Bénédiction", etats: [marque], concentration: true, repete: null, lanceurId: pnj.id });
