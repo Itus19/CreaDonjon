@@ -5,13 +5,16 @@ import { useTranslations } from "next-intl";
 import ProgressionTable from "@/components/rules/layouts/ProgressionTable";
 import { ErreurLancer } from "@/lib/ui/outilDes";
 import { phraseDeTravail } from "@/lib/ui/atelierPhrases";
-import { jouerLaFabrication, lireAides, lireAtelier, lireMagiques } from "@/lib/ui/atelierApi";
+import { jouerLaFabrication, lireAides, lireAtelier, lireAutresBases, lireMagiques } from "@/lib/ui/atelierApi";
 import type { AideVue, AtelierVu, GroupeAFabriquer, LigneAFabriquer, OuvrageVu } from "@/src/server/services/fabrication";
 import { formatCpFr } from "@/src/i18n/fr";
 
 const BOUTON = "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-ink";
 const PUCE = "rounded-full border border-edge px-2 py-0.5 text-xs text-ink-muted";
 const CHAMP = "rounded-md border border-edge bg-panel-sunken px-2 py-1 text-xs text-ink";
+
+/** La valeur de l'option « Une autre arme… » du menu « Poser sur ». */
+const AUTRES = "__autres";
 
 const messageDe = (e: unknown, parDefaut: string) => (e instanceof ErreurLancer || e instanceof Error ? e.message : parDefaut);
 
@@ -44,6 +47,8 @@ export default function AtelierTab({
   const t = useTranslations("fabrication");
   const [atelier, setAtelier] = useState<AtelierVu | "chargement" | "erreur">("chargement");
   const [magiques, setMagiques] = useState<GroupeAFabriquer[] | "chargement" | "erreur" | null>(null);
+  // V4-212 (esquisse A) : les autres bases (armes ou armures hors du sac) d'un objet +N, lues quand on choisit « Une autre arme… ».
+  const [autres, setAutres] = useState<Record<string, LigneAFabriquer[] | "chargement" | "erreur">>({});
   const [ouvert, setOuvert] = useState<string | null>(null);
   const [occupe, setOccupe] = useState(false);
   const [resultat, setResultat] = useState<{ texte: string; erreur: boolean } | null>(null);
@@ -89,6 +94,17 @@ export default function AtelierTab({
   function declarer(l: LigneAFabriquer) {
     if (envoyerAuJeu) return envoyer(l.phrase);
     void jouer(l.genre === "parchemin" ? { kind: "declarer", spellKey: l.sortCle! } : { kind: "declarer", itemKey: l.cle, ...(l.baseCle ? { baseKey: l.baseCle } : {}) });
+  }
+
+  async function chargerAutres(cle: string) {
+    setAutres((a) => ({ ...a, [cle]: "chargement" }));
+    try {
+      const variantes = await lireAutresBases(entityId, campaignId, cle, t("erreurLecture"));
+      setAutres((a) => ({ ...a, [cle]: variantes }));
+    } catch (e) {
+      console.error("Autres bases de l'atelier non lues", cle, e);
+      setAutres((a) => ({ ...a, [cle]: "erreur" }));
+    }
   }
 
   async function deplierLesMagiques() {
@@ -150,7 +166,7 @@ export default function AtelierTab({
         <h3 className="text-xs font-semibold uppercase tracking-wide text-ink-muted">{t("fabriquer")}</h3>
         {groupes.length === 0 && <p className="text-sm text-ink-muted">{t("aucunOutil")}</p>}
         {groupes.map((g) => (
-          <TableDeLignes key={g.id} groupe={g} occupe={occupe} solo={envoyerAuJeu !== undefined} onFabriquer={declarer} />
+          <TableDeLignes key={g.id} groupe={g} occupe={occupe} solo={envoyerAuJeu !== undefined} autres={autres} chargerAutres={(c) => void chargerAutres(c)} onFabriquer={declarer} />
         ))}
         {magiques === null && (
           <button type="button" className={`${BOUTON} self-start`} aria-expanded={false} onClick={() => void deplierLesMagiques()}>
@@ -164,14 +180,30 @@ export default function AtelierTab({
           </p>
         )}
         {Array.isArray(magiques) && magiques.length === 0 && <p className="text-sm text-ink-muted">{t("aucunMagique")}</p>}
-        {Array.isArray(magiques) && magiques.map((g) => <TableDeLignes key={g.id} groupe={g} occupe={occupe} solo={envoyerAuJeu !== undefined} onFabriquer={declarer} />)}
+        {Array.isArray(magiques) && magiques.map((g) => <TableDeLignes key={g.id} groupe={g} occupe={occupe} solo={envoyerAuJeu !== undefined} autres={autres} chargerAutres={(c) => void chargerAutres(c)} onFabriquer={declarer} />)}
       </section>
     </div>
   );
 }
 
-function TableDeLignes({ groupe, occupe, solo, onFabriquer }: { groupe: GroupeAFabriquer; occupe: boolean; solo: boolean; onFabriquer: (l: LigneAFabriquer) => void }) {
+function TableDeLignes({
+  groupe,
+  occupe,
+  solo,
+  autres,
+  chargerAutres,
+  onFabriquer,
+}: {
+  groupe: GroupeAFabriquer;
+  occupe: boolean;
+  solo: boolean;
+  autres: Record<string, LigneAFabriquer[] | "chargement" | "erreur">;
+  chargerAutres: (cle: string) => void;
+  onFabriquer: (l: LigneAFabriquer) => void;
+}) {
   const t = useTranslations("fabrication");
+  // La base choisie pour chaque objet +N (clé de l'objet -> clé de la base).
+  const [choix, setChoix] = useState<Record<string, string>>({});
   return (
     <div className="flex flex-col gap-1">
       <h4 className="text-sm font-semibold text-ink">{groupe.titre}</h4>
@@ -182,7 +214,11 @@ function TableDeLignes({ groupe, occupe, solo, onFabriquer }: { groupe: GroupeAF
           { key: "jours", label: t("colJours"), align: "center" },
           { key: "geste", label: "", align: "center" },
         ]}
-        rows={groupe.lignes.map((l) => {
+        rows={groupe.lignes.map((ligne) => {
+          const lues = autres[ligne.cle];
+          const toutes = [...(ligne.variantes ?? []), ...(Array.isArray(lues) ? lues : [])];
+          // Un objet +N se joue par sa variante : la ligne de la base choisie ; sans choix, la ligne attend.
+          const l: LigneAFabriquer = ligne.recoit ? (toutes.find((v) => v.baseCle === choix[ligne.cle]) ?? { ...ligne, prixCp: 0, jours: 0, refus: [t("choisisLaBase")], phrase: "" }) : ligne;
           // En solo, une ligne sans phrase (un « +N » dont on ne sait pas écrire la phrase) se joue en la disant dans le fil.
           const sansPhrase = solo && l.phrase === "";
           const refuse = l.refus.length > 0 || sansPhrase;
@@ -192,7 +228,31 @@ function TableDeLignes({ groupe, occupe, solo, onFabriquer }: { groupe: GroupeAF
               key: "nom",
               value: (
                 <span className={`flex flex-col ${refuse ? "opacity-60" : ""}`}>
-                  <span>{l.nom}</span>
+                  <span>{ligne.recoit ? ligne.nom : l.nom}</span>
+                  {ligne.recoit && (
+                    <select
+                      aria-label={t("poserSur")}
+                      value={choix[ligne.cle] ?? ""}
+                      onChange={(e) => {
+                        if (e.target.value === AUTRES) chargerAutres(ligne.cle);
+                        else setChoix((c) => ({ ...c, [ligne.cle]: e.target.value }));
+                      }}
+                      className={`${CHAMP} mt-1 w-fit max-w-full`}
+                    >
+                      <option value="">{t("poserSur")}</option>
+                      {(ligne.variantes ?? []).map((v) => (
+                        <option key={v.baseCle} value={v.baseCle}>{`${v.baseNom ?? v.baseCle} (${t("dansLeSac")})`}</option>
+                      ))}
+                      {Array.isArray(lues) && lues.length > 0 && (
+                        <optgroup label={t("aAcheter")}>
+                          {lues.map((v) => (
+                            <option key={v.baseCle} value={v.baseCle}>{v.baseNom ?? v.baseCle}</option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {!Array.isArray(lues) && <option value={AUTRES}>{lues === "chargement" ? t("chargement") : t(ligne.recoit === "armor" ? "uneAutreArmure" : "uneAutreArme")}</option>}
+                    </select>
+                  )}
                   {refuse && <small className="text-xs text-danger">{`${raisons.join(" ; ")}.`.replace(/^./, (c) => c.toUpperCase())}</small>}
                 </span>
               ),

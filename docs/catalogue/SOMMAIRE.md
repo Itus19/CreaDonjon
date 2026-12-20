@@ -33,7 +33,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `ouverture` | Scène d'ouverture | ChoixOuverture.tsx | 2 |
 | `depart-solo` | Départ d'une partie solo : étapes et personnages tirés | PlayerShell.tsx (CoquilleSoloHorsJeu) · ChooseCharacterScreen.tsx · ContenuCartePersonnageTire.tsx · V3.2-205, 206 | 4 |
 
-## Fiche.dc.html (180 Ko, 27 sections)
+## Fiche.dc.html (181 Ko, 27 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -54,7 +54,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `porte-monnaie` | Porte-monnaie | InventoryPanel.tsx · FicheJouableSac.tsx · lib/ui/monnaie.ts | 8 |
 | `pastille-de-flamme` | Pastille de flamme | FicheJouableSac.tsx · lib/ui/lumieresDuSac.ts | 2 |
 | `sac-sans-fond` | Sac sans fond dans l'onglet Sac (V4-196) | solo/FicheJouableSac.tsx (prop rangement) · FicheJouableSolo.tsx · /api/entities/[id]/actions/ranger | 5 |
-| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 4 |
+| `atelier` | Onglet Atelier : ouvrages et « Fabriquer » (V4-212) | blocks/AtelierTab.tsx · lib/ui/atelierApi.ts · /api/entities/[id]/actions/fabrication | 5 |
 | `fiche-divers` | États, avertissement, barres PV/XP | CharacterSheetHeader.tsx | 3 |
 | `mourant` | Jets contre la mort (0 PV) | components/blocks/BlocMourant.tsx · lib/ui/etatMourant.ts | 6 |
 | `nom-de-regle` | Nom de règle | components/blocks/NomDeRegle.tsx · components/shared/FeuilleDuBas.tsx | 5 |

@@ -5556,6 +5556,12 @@
     "travailFait": "Work done",
     "corriger": "Correct",
     "envoye": "Sent to the feed: the turn will tell what happened.",
-    "diteLeDansLeFil": "say which one in the feed"
+    "diteLeDansLeFil": "say which one in the feed",
+    "poserSur": "Place on…",
+    "dansLeSac": "in the bag",
+    "aAcheter": "To buy with the materials",
+    "uneAutreArme": "Another weapon…",
+    "uneAutreArmure": "Another armor…",
+    "choisisLaBase": "choose the weapon or armor to place it on"
   }
 }

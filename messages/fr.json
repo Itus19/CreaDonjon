@@ -5560,6 +5560,12 @@
     "travailFait": "Travail fait",
     "corriger": "Corriger",
     "envoye": "Envoyé au fil : le tour dira ce qui s'est passé.",
-    "diteLeDansLeFil": "dis laquelle dans le fil"
+    "diteLeDansLeFil": "dis laquelle dans le fil",
+    "poserSur": "Poser sur…",
+    "dansLeSac": "dans le sac",
+    "aAcheter": "À acheter avec les matières",
+    "uneAutreArme": "Une autre arme…",
+    "uneAutreArmure": "Une autre armure…",
+    "choisisLaBase": "choisis l'arme ou l'armure sur laquelle la poser"
   }
 }

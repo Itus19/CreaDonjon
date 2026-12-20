@@ -419,6 +419,8 @@ export const zGesteDeFabrication = z.discriminatedUnion("kind", [
   /** V4-212 : les objets magiques et les parchemins, lus seulement quand on déplie ce groupe (lecture plus lourde). */
   z.object({ kind: z.literal("magiques") }).strict(),
   /** V4-212 : les aides possibles d'un ouvrage, lues quand on déplie « Travailler ». */
+  /** V4-212 (esquisse A) : les armes ou armures du jeu hors du sac, pour poser un objet +N sur une autre base. */
+  z.object({ kind: z.literal("bases"), itemKey: z.string().min(1).max(120) }).strict(),
   z.object({ kind: z.literal("aides"), workId: z.string().min(1).max(64) }).strict(),
   /** Déclarer un ouvrage : un objet (et sa base pour un objet magique posé sur une arme ou une armure), ou un sort à recopier. */
   z.object({ kind: z.literal("declarer"), itemKey: z.string().min(1).max(120).optional(), baseKey: z.string().min(1).max(120).optional(), spellKey: z.string().min(1).max(120).optional() }).strict(),
@@ -504,7 +506,7 @@ export async function jouerUnGesteDeFabrication(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string | null; userId: string; locale: Locale; geste: GesteDeFabrication }
 ): Promise<{ faits: string[]; ouvrages: OuvrageVu[] } | { error: RefusDeGeste } | { refus: string }> {
-  if (params.geste.kind === "atelier" || params.geste.kind === "magiques" || params.geste.kind === "aides") return { error: "invalid" };
+  if (params.geste.kind === "atelier" || params.geste.kind === "magiques" || params.geste.kind === "bases" || params.geste.kind === "aides") return { error: "invalid" };
   if (params.geste.kind === "voir") {
     const vus = await ouvragesDeLaFiche(supabase, params);
     return vus === "not_found" ? { error: "not_found" } : { faits: [], ouvrages: vus };
@@ -611,6 +613,12 @@ export interface LigneAFabriquer {
   sortCle?: string;
   /** La phrase que le solo envoie au tour pour commencer cet ouvrage. */
   phrase: string;
+  /** Une arme ou une armure +N : ce qu'elle reçoit. Ses `variantes` sont les bases du sac ; d'autres se lisent à la demande (geste `bases`). */
+  recoit?: "weapon" | "armor";
+  variantes?: LigneAFabriquer[];
+  /** Une variante : le nom de sa base, et si elle est déjà dans le sac (sinon son prix s'ajoute aux matières). */
+  baseNom?: string;
+  dansLeSac?: boolean;
 }
 
 export interface GroupeAFabriquer {
@@ -635,21 +643,45 @@ export interface AtelierVu {
   groupes: GroupeAFabriquer[];
 }
 
-function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; sortCle?: string }): LigneAFabriquer {
+function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; baseNom?: string; dansLeSac?: boolean; sortCle?: string }): LigneAFabriquer {
   const c = conditionsDuJour({ plan, perso });
   return {
     cle: plan.cle,
     nom: plan.nom,
     genre: plan.genre,
-    prixCp: plan.matieresCp,
+    // Ce que coûte le départ : les matières, plus la base d'un objet +N si elle n'est pas dans le sac.
+    prixCp: coutDuDepart(plan, extra.dansLeSac ?? false),
     jours: plan.jours,
     quantite: plan.quantite,
     refus: c.ok ? [] : c.raisons,
     ...(extra.rarete !== undefined ? { rarete: extra.rarete } : {}),
     ...(extra.baseCle ? { baseCle: extra.baseCle } : {}),
+    ...(extra.baseNom ? { baseNom: extra.baseNom } : {}),
+    ...(extra.dansLeSac !== undefined ? { dansLeSac: extra.dansLeSac } : {}),
     ...(extra.sortCle ? { sortCle: extra.sortCle } : {}),
     phrase: extra.phrase,
   };
+}
+
+/** Une arme ou une armure +N posée sur chacune de ces bases : une variante par base, avec son coût et ses refus. */
+function variantesSurBases(p: {
+  cle: string;
+  nom: string;
+  fiche: ResolvedEntryBlocks;
+  rarete: string | null;
+  bases: readonly string[];
+  blocs: ReadonlyMap<string, ResolvedEntryBlocks>;
+  nomDe: (cle: string) => string;
+  perso: PersoArtisan;
+  dansLeSac: boolean;
+}): LigneAFabriquer[] {
+  const bonus = /^(?:weapon|armor)-([123])$/.exec(p.cle)?.[1];
+  const variantes: LigneAFabriquer[] = [];
+  for (const b of p.bases) {
+    const issue = planDOuvrage(ficheAFabriquer({ cle: p.cle, nom: p.nom, fiche: p.fiche, base: { cle: b, nom: p.nomDe(b), blocs: p.blocs.get(b) }, blocsDesOutils: p.blocs }));
+    if (issue.ok) variantes.push(ligneDuPlan(issue.plan, p.perso, { phrase: bonus ? `Je fabrique ${p.nomDe(b)} +${bonus} pendant 1 jour.` : "", rarete: p.rarete, baseCle: b, baseNom: p.nomDe(b), dansLeSac: p.dansLeSac }));
+  }
+  return variantes;
 }
 
 /** Les noms français des objets d'après leurs clés, sinon les noms anglais de la fiche. */
@@ -755,19 +787,11 @@ export async function magiquesDeLaFiche(supabase: TypedClient, params: { entityI
       if (issue.ok) magiques.push(ligneDuPlan(issue.plan, perso, { phrase: `Je fabrique ${nom} pendant 1 jour.`, rarete }));
       continue;
     }
-    // Une arme ou une armure +N : posée sur une arme ou une armure du sac (à défaut, la phrase du solo ou le MJ l'indique).
-    const bonus = /^(?:weapon|armor)-([123])$/.exec(cle)?.[1];
-    const bases = basesDuSac(recoit);
-    if (bases.length === 0) {
-      magiques.push({ cle, nom, genre: "magique", prixCp: 0, jours: 0, quantite: 1, refus: [`il te faut ${recoit === "armor" ? "une armure" : "une arme"} dans le sac pour la poser dessus`], rarete, phrase: "" });
-      continue;
-    }
-    for (const b of bases) {
-      const issue = planDOuvrage(ficheAFabriquer({ cle, nom, fiche, base: { cle: b, nom: nomsDuSac(b), blocs: blocs.get(b) }, blocsDesOutils: blocs }));
-      if (issue.ok) magiques.push(ligneDuPlan(issue.plan, perso, { phrase: bonus ? `Je fabrique ${nomsDuSac(b)} +${bonus} pendant 1 jour.` : "", rarete, baseCle: b }));
-    }
+    // Une arme ou une armure +N : la ligne porte les bases du sac ; une autre base se lit à la demande (geste `bases`).
+    const variantes = variantesSurBases({ cle, nom, fiche, rarete, bases: basesDuSac(recoit), blocs, nomDe: nomsDuSac, perso, dansLeSac: true });
+    magiques.push({ cle, nom, genre: "magique", prixCp: variantes[0]?.prixCp ?? 0, jours: variantes[0]?.jours ?? 0, quantite: 1, refus: [], rarete, phrase: "", recoit, variantes });
   }
-  magiques.sort((a, b) => a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
+  magiques.sort((a, b) => (a.recoit ? 1 : 0) - (b.recoit ? 1 : 0) || a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
   if (magiques.length > 0) groupes.push({ id: "magiques", titre: "Objets magiques", lignes: magiques });
   return groupes;
 }
@@ -796,4 +820,33 @@ export async function aidesPossiblesDeLOuvrage(supabase: TypedClient, params: { 
     aides.push({ id: a.entityId, nom: a.entityName, ok: manque === null, raison: manque ? `il lui manque ${manque}` : null });
   }
   return aides;
+}
+
+/**
+ * V4-212 (esquisse A) — Les autres bases d'un objet +N : les armes (ou armures) ordinaires du jeu qui ne sont pas
+ * dans le sac, chacune avec le coût total (la base s'achète au départ avec les matières). Lu quand on choisit
+ * « Une autre arme… » : la liste des objets puis leurs fiches par paquets (lecture plus lourde, jamais en sondage).
+ */
+export async function autresBasesDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; itemKey: string; locale: Locale }): Promise<LigneAFabriquer[] | "not_found" | "invalid"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const perso = persoArtisan(ctx, ctx.inventoryData);
+  const clesDuSac = new Set((ctx.inventoryData?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "rule" && i.qty > 0 ? [i.ref.key] : [])));
+  const catalogue = new Map<string, string>();
+  for (const link of await walkRulesetChain(supabase, ctx.rulesetId)) {
+    for (const e of await listRulesetEntries(supabase, link.rulesetId, { entryTypes: ["item"], locale: "fr" })) {
+      if (catalogue.has(e.entry_key) || clesDuSac.has(e.entry_key)) continue;
+      const en = (e.source_raw as { name?: unknown } | null)?.name;
+      catalogue.set(e.entry_key, e.translated_name ?? (typeof en === "string" ? en : e.entry_key));
+    }
+  }
+  const blocs = await resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, [params.itemKey, ...catalogue.keys(), ...OUTILS]);
+  const fiche = blocs.get(params.itemKey);
+  const props = proprietes(fiche);
+  const recoit = props?.receives === "weapon" || props?.receives === "armor" ? props.receives : null;
+  if (!fiche || !recoit) return "invalid";
+  const bases = [...catalogue.keys()].filter((c) => (recoit === "weapon" ? zWeaponBlockData : zArmorBlockData).safeParse(blocs.get(c)?.blocksByType.get(recoit)).success);
+  const nom = ctx.ruleNameByKey[params.itemKey] ?? [...(await nomsFrancais(supabase, ctx.rulesetId, [params.itemKey])).values()][0] ?? params.itemKey;
+  const variantes = variantesSurBases({ cle: params.itemKey, nom, fiche, rarete: props?.rarity ?? null, bases, blocs, nomDe: (c) => catalogue.get(c) ?? c, perso, dansLeSac: false });
+  return variantes.sort((a, b) => a.prixCp - b.prixCp || (a.baseNom ?? "").localeCompare(b.baseNom ?? "", "fr"));
 }
