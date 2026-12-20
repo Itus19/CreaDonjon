@@ -50,7 +50,7 @@ import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { bouclierSansPositions, cibleAttireeParUnBouclier, rayonDAttraction } from "@/src/core/rules/maledictions";
 import { abriRecuDesAuras, immunitesDEtatDesCibles, immunitesDesLignesAvecEtats, type CibleDUnEtat } from "@/src/server/services/combatAuras";
-import { ABRI_IMPORTANT, ABRI_PARTIEL, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
+import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDeLAbri } from "@/src/core/rules/abri";
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
@@ -64,7 +64,7 @@ import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import type { TraceStep } from "@/src/core/formula/evaluate";
 import { rollsForDisplay, type RollDisplay } from "@/src/core/dice/diceTool";
-import { degatsSortMineurAppuye, POTENT_CANTRIP, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
+import { degatsSortMineurAppuye, sortAppuye, protegesFaconneur, SCULPT_SPELLS } from "@/src/core/rules/magicien";
 import { metamagie, metamagiesConnues } from "@/src/core/rules/ensorceleur";
 import {
   armeDuPersonnage,
@@ -123,6 +123,8 @@ import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefu
 import { serverRng } from "@/src/server/services/rng";
 import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
+import type { ReserveARepartir } from "@/src/server/services/jetonDeReserve";
+import { ouvrirDemandesDeZone } from "@/src/server/services/demandesDeZone";
 import { poserTenues, tenueDe } from "@/src/server/services/tenirEtatsALaTable";
 import { ciblesDuMot, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { lireSauvegarde } from "@/src/server/services/sortDeZoneALaTable";
@@ -268,6 +270,7 @@ export async function fireActorTriggers(
         runtime,
         event,
         scene: params.scene ?? undefined,
+        garde: { entityId: params.actorEntityId, campaignId: params.campaignId },
       });
       effects.push(...out.effects);
     } catch (err) {
@@ -928,6 +931,8 @@ export type TargetedRollResult =
       dice: RollDisplay | null;
       /** V4-147 (esquisse A) : qui bouge et de combien ; rien n'a bougé d'office, la fenêtre de la table l'annonce. */
       annonces?: AnnonceDeDeplacement[];
+      /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone, lancée ; ses dégâts attendent « Infliger ». */
+      reserve?: ReserveARepartir;
     }
   | { ok: false; reason: TargetedRollErrorReason; detail?: { refusal: TargetRefusal; value: string } };
 
@@ -1307,7 +1312,11 @@ export async function resolveTargetedRoll(
       fait(`${mur.label} entre ${attaquantRow.label} et ${target.label} : abri total.`);
       return "total";
     }
-    const bonus = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
+    const abriLu = abriLePlusFort(plan?.bonus ?? 0, aura.bonus, mur?.bonus ?? 0) ?? 0;
+    // V4-118 (H10) : la fiche de l'attaquant fait ignorer l'abri partiel ou important (attaque de sort, arme à distance).
+    const genre = sort ? "spell_attack" : action.kind === "weapon" && armeDuJet && ctx?.weaponByKey[armeDuJet.key]?.isRanged ? "ranged_weapon" : "melee_weapon";
+    const bonus = ctx ? (abriApresLesRegles(abriLu, ctx.sheet.ignoredCover, genre) ?? 0) : abriLu;
+    if (abriLu > 0 && bonus === 0) fait(`${nomDeLAbri(abriLu)} de ${target.label} ignoré par ${ctx?.entityName ?? "l'attaquant"}.`);
     if (bonus > 0) {
       const source = mur && mur.bonus === bonus ? mur.label : aura.bonus >= bonus && aura.source ? aura.source : "lu sur le plan";
       fait(`${nomDeLAbri(bonus)} (${source}) : +${bonus} à la CA de ${target.label}.`);
@@ -1399,6 +1408,8 @@ export async function resolveTargetedRoll(
   let ciblesDeZone: CombatParticipantRow[] | null = null;
   /** V4-144 : les PJ cochés, à qui la sauvegarde est demandée une fois le jet journalisé. */
   let demandesDeZone: DemandeDeZone[] = [];
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts d'un sort de zone, à répartir avant « Infliger ». */
+  let reserveDeZone: ReserveARepartir | null = null;
   /** V4-144 : les effets qui durent des cibles qui ont raté (état tenu par la concentration, sauvegarde répétée), posés après les dégâts. */
   const tenues: { participantId: string; tenue: TenueDEtat }[] = [];
   /** Les jets à montrer dans l'outil de dés (le serveur les a lancés, règle 8). */
@@ -2466,7 +2477,7 @@ export async function resolveTargetedRoll(
       const noms = mm.ids.map((id) => metamagie(id).nom).join(", ");
       fait(`Métamagie : ${noms} (${mm.points} point${mm.points > 1 ? "s" : ""} de sorcellerie${mm.gratuite ? `, ${metamagie(mm.gratuite).nom} offert par l'Apothéose arcanique` : ""}).`);
     };
-    const appuye = mechanics?.level === 0 && ctx.sheet.features.some((f) => f.key === POTENT_CANTRIP);
+    const appuye = sortAppuye(ctx.sheet.halfDamageOnSpellMiss, mechanics?.level);
     // V4-129 — Surcharge : le contrecoup nécrotique frappe le lanceur juste après (Résistance et Immunité ignorées).
     const surcharge = async (cast: CastSpellOutcome) => {
       // V4-133 : le d4 de la Mémoire magique, dit avec le lancer.
@@ -2662,6 +2673,7 @@ export async function resolveTargetedRoll(
       for (const f of joue.faits) fait(f);
       effects.push(...joue.effects);
       demandesDeZone = joue.demandes;
+      reserveDeZone = joue.reserve ?? null;
       tenues.push(...joue.tenues);
       annonces.push(...joue.annonces);
       amount = joue.cast.damage?.total ?? null;
@@ -3110,35 +3122,7 @@ export async function resolveTargetedRoll(
   // V4-144 : les PJ pris dans la zone reçoivent leur demande de sauvegarde (dégâts figés), comme à une cible seule.
   let saveRequestIdDeZone: string | null = null;
   if (demandesDeZone.length > 0) {
-    if (joueur) {
-      const lignes = demandesDeZone.map((d) => ({ id: randomUUID(), d }));
-      await applySignedEngineChange(supabase, {
-        campaignId: params.campaignId,
-        changes: lignes.map(({ id, d }) => ({
-          kind: "save_request" as const,
-          id,
-          request: { combat_id: combat.id, target_id: d.cible.id, label: d.label, ability: d.ability, dc: d.dc, effect: d.effect as unknown as Record<string, unknown>, origin_roll_id: rollEvent.id },
-        })),
-      });
-      saveRequestIdDeZone = lignes[0]?.id ?? null;
-    } else {
-      for (const d of demandesDeZone) {
-        const request = await insertSaveRequest(supabase, {
-          campaignId: params.campaignId,
-          combatId: combat.id,
-          originRollId: rollEvent.id,
-          targetKind: "participant",
-          targetId: d.cible.id,
-          targetEntityId: d.cible.entity_id,
-          targetUserId: d.cible.entity_id ? (campaignCharacters.find((c) => c.entity_id === d.cible.entity_id)?.user_id ?? null) : null,
-          label: d.label,
-          ability: d.ability,
-          dc: d.dc,
-          effect: d.effect as unknown as Json,
-        });
-        saveRequestIdDeZone ??= request.id;
-      }
-    }
+    saveRequestIdDeZone = await ouvrirDemandesDeZone(supabase, { campaignId: params.campaignId, combatId: combat.id, joueur, originRollId: rollEvent.id, demandes: demandesDeZone, personnages: campaignCharacters });
   }
   // V4-144 : les autres cibles d'un sort de zone qui tombent.
   for (const c of ciblesDeZone ?? []) {
@@ -3175,6 +3159,7 @@ export async function resolveTargetedRoll(
     saveRequestId: saveRequestIdDeZone,
     dice: rollsForDisplay(shown),
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(reserveDeZone ? { reserve: reserveDeZone } : {}),
   };
 }
 

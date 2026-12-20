@@ -156,7 +156,18 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "death_save", category: "death_save" },
   { target: "death_save.crit_range", category: "death_save" },
   { target: "evasion", category: "defense_trait" },
+  // V4-118 (H1) : l'Esquive totale sur une autre caractéristique (une règle maison) ; `evasion` seule vaut la Dextérité.
+  ...ABILITIES.map((a): ModifierTargetOption => ({ target: `evasion.${a}`, category: "defense_trait", ability: a })),
+  // V4-118 (H3, H5) : échanger l'Initiative (Vigilant) ; la moitié des dégâts d'un sort raté (Sort mineur appuyé : `.cantrip`).
+  // `damage.spell.key.<clé>` (H2) vise un sort précis : comme `immune.spell.<clé>`, il se saisit en données.
+  { target: "initiative.swap", category: "defense_trait" },
+  { target: "spell_miss.half_damage", category: "defense_trait" },
+  { target: "spell_miss.half_damage.cantrip", category: "defense_trait" },
   { target: "attacks_against.no_advantage", category: "defense_trait" },
+  // V4-118 (H10) : ignorer l'abri partiel et important d'une cible (toute attaque, arme à distance, attaque de sort).
+  { target: "cover.ignore", category: "defense_trait" },
+  { target: "cover.ignore.ranged_weapon", category: "defense_trait" },
+  { target: "cover.ignore.spell_attack", category: "defense_trait" },
   // V4-197 (Omniprésence) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature (lu par le moteur).
   { target: "cunning_strike.trip_second_target", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },

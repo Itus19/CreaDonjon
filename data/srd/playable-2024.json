@@ -19336,5 +19336,542 @@
         }
       ]
     }
+  },
+  "large-form": {
+    "_regle": "Forme de géant (Goliath, niveau de personnage 5, V4-118 H7) : action Bonus, taille G pendant 10 minutes (cible `size` à 3, l'indice de « large » dans TAILLES), Avantage aux tests de Force, Vitesse +10 pieds ; une fois par repos long. « Assez d'espace » reste au jugement de la table.",
+    "resources": {
+      "resources": [
+        {
+          "key": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "max": {
+            "op": "num",
+            "value": 1
+          },
+          "recharge": "long_rest",
+          "passage": "Une fois ce trait utilisé, vous devez terminer un Repos long pour pouvoir y recourir de nouveau."
+        }
+      ]
+    },
+    "activation": {
+      "activations": [
+        {
+          "id": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "requires": {
+            "op": "gte",
+            "args": [
+              {
+                "op": "ref",
+                "name": "level"
+              },
+              {
+                "op": "num",
+                "value": 5
+              }
+            ]
+          },
+          "cost": {
+            "action": "bonus",
+            "resources": [
+              {
+                "key": "large-form",
+                "amount": {
+                  "op": "num",
+                  "value": 1
+                }
+              }
+            ]
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "large-form"
+            }
+          ],
+          "variants": null,
+          "passages": {
+            "cost": "devenir de taille G par une action Bonus"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "large-form",
+          "label": {
+            "fr": "Forme de géant",
+            "en": "Large Form"
+          },
+          "conditions": [],
+          "modifiers": [
+            {
+              "target": "size",
+              "op": "set",
+              "value": 3
+            },
+            {
+              "target": "check.str",
+              "op": "advantage"
+            },
+            {
+              "target": "speed",
+              "op": "add",
+              "value": 10
+            }
+          ],
+          "duration": {
+            "unit": "minute",
+            "amount": 10
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "passage": "Pour toute la durée, vous avez l’Avantage aux tests de Force et votre Vitesse augmente de 3 m."
+        }
+      ]
+    }
+  },
+  "gnomish-lineage-rock-gnome": {
+    "_regle": "Gnome des roches (V4-118 H6) : un appareil mécanique de taille TP, une variante par effet de prestidigitation (une seule option fixée à la création), 8 heures, trois à la fois (`max_active` : un quatrième fait tomber le plus ancien), démonté par simple contact (fin `dismissed`). Les 10 minutes de création se jouent hors combat ; l'appareil est une ligne du sac (CA 5, 1 PV, `crafted_item`) qui tombe en morceaux avec son effet ; son effet, activé par une action Bonus, reste au récit.",
+    "activation": {
+      "activations": [
+        {
+          "id": "clockwork-device",
+          "label": {
+            "fr": "Appareil mécanique",
+            "en": "Clockwork Device"
+          },
+          "cost": {
+            "action": "none",
+            "resources": []
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [],
+          "variants": [
+            {
+              "id": "sensory",
+              "label": {
+                "fr": "Effet sensoriel",
+                "en": "Sensory Effect"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-sensory"
+                }
+              ]
+            },
+            {
+              "id": "light-fire",
+              "label": {
+                "fr": "Allume-feu",
+                "en": "Fire Starter"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-light-fire"
+                }
+              ]
+            },
+            {
+              "id": "snuff-fire",
+              "label": {
+                "fr": "Éteignoir",
+                "en": "Fire Snuffer"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-snuff-fire"
+                }
+              ]
+            },
+            {
+              "id": "clean",
+              "label": {
+                "fr": "Nettoyage",
+                "en": "Cleaning"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-clean"
+                }
+              ]
+            },
+            {
+              "id": "soil",
+              "label": {
+                "fr": "Maculage",
+                "en": "Soiling"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-soil"
+                }
+              ]
+            },
+            {
+              "id": "chill",
+              "label": {
+                "fr": "Refroidissement",
+                "en": "Chilling"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-chill"
+                }
+              ]
+            },
+            {
+              "id": "warm",
+              "label": {
+                "fr": "Réchauffement",
+                "en": "Warming"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-warm"
+                }
+              ]
+            },
+            {
+              "id": "flavor",
+              "label": {
+                "fr": "Parfum",
+                "en": "Flavoring"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-flavor"
+                }
+              ]
+            },
+            {
+              "id": "mark",
+              "label": {
+                "fr": "Marque magique",
+                "en": "Magic Mark"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-mark"
+                }
+              ]
+            },
+            {
+              "id": "trinket",
+              "label": {
+                "fr": "Création mineure",
+                "en": "Minor Creation"
+              },
+              "effects": [
+                {
+                  "action": "apply_effect",
+                  "who": "self",
+                  "effect": "clockwork-device-trinket"
+                }
+              ]
+            }
+          ],
+          "passages": {
+            "cost": "consacrer 10 minutes à lancer prestidigitation pour créer un appareil mécanique de taille TP"
+          }
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "clockwork-device-sensory",
+          "label": {
+            "fr": "Appareil mécanique : effet sensoriel",
+            "en": "Clockwork Device: Sensory Effect"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-light-fire",
+          "label": {
+            "fr": "Appareil mécanique : allume-feu",
+            "en": "Clockwork Device: Fire Starter"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-snuff-fire",
+          "label": {
+            "fr": "Appareil mécanique : éteignoir",
+            "en": "Clockwork Device: Fire Snuffer"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-clean",
+          "label": {
+            "fr": "Appareil mécanique : nettoyage",
+            "en": "Clockwork Device: Cleaning"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-soil",
+          "label": {
+            "fr": "Appareil mécanique : maculage",
+            "en": "Clockwork Device: Soiling"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-chill",
+          "label": {
+            "fr": "Appareil mécanique : refroidissement",
+            "en": "Clockwork Device: Chilling"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-warm",
+          "label": {
+            "fr": "Appareil mécanique : réchauffement",
+            "en": "Clockwork Device: Warming"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-flavor",
+          "label": {
+            "fr": "Appareil mécanique : parfum",
+            "en": "Clockwork Device: Flavoring"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-mark",
+          "label": {
+            "fr": "Appareil mécanique : marque magique",
+            "en": "Clockwork Device: Magic Mark"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        },
+        {
+          "id": "clockwork-device-trinket",
+          "label": {
+            "fr": "Appareil mécanique : création mineure",
+            "en": "Clockwork Device: Minor Creation"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "hour",
+            "amount": 8
+          },
+          "concentration": false,
+          "ends_on": [
+            {
+              "event": "dismissed"
+            }
+          ],
+          "token": null,
+          "max_active": 3,
+          "crafted_item": {
+            "ac": 5,
+            "hp": 1
+          },
+          "passage": "Vous pouvez avoir trois appareils actifs de ce type à la fois, et chacun tombe en morceaux 8 heures après sa création"
+        }
+      ]
+    }
   }
 }

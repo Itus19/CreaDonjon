@@ -1,4 +1,7 @@
 import "server-only";
+import { tablesDesUsages } from "@/src/core/rules/activation";
+import { tiragesDesTables } from "@/src/core/rules/triggers";
+import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -124,6 +127,11 @@ export async function fireTriggersForCharacter(
      * de tour resoudra les fiches de toute la scene (lot B).
      */
     scene?: SceneState;
+    /**
+     * V4-118 (H13) : où garder ce que tirent les tables sans remise (les usages de cette fiche, dans cette campagne).
+     * Absent : le tirage ne se souvient que de son propre lot.
+     */
+    garde?: { entityId: string; campaignId: string | null; actorUserId?: string | null };
   }
 ): Promise<TriggerRunResult & { rejected: { entryKey: string; index: number; reason: string }[] }> {
   const featureKeys = entryKeysForFeatures(params.sheet.features);
@@ -144,8 +152,14 @@ export async function fireTriggersForCharacter(
     if (other.entityId === params.subject) continue;
     actors[other.entityId] = { conditions: [], features: [], numbers: {}, zone: other.zone };
   }
-  const ctx: TriggerContext = { actors };
+  const ctx: TriggerContext = { actors, ...(params.runtime ? { tablesDrawn: tablesDesUsages(params.runtime.resources) } : {}) };
 
   // Les regles chargees sont celles du personnage : il est le porteur que `self` designe.
-  return { ...runTriggers({ event: params.event, triggers, ctx, rng: serverRng, self: params.subject }), rejected };
+  const out = runTriggers({ event: params.event, triggers, ctx, rng: serverRng, self: params.subject });
+  // V4-118 (H13) : une carte tirée d'un jeu sans remise ne revient pas au tirage suivant (une écriture, seulement s'il y en a).
+  const tirages = tiragesDesTables(out.effects);
+  if (params.garde && Object.keys(tirages).length > 0) {
+    await applyRuntimeStateChange(supabase, { entityId: params.garde.entityId, campaignId: params.garde.campaignId, patch: { resources: tirages }, note: "Table tirée sans remise", actor: "system", actorUserId: params.garde.actorUserId ?? null });
+  }
+  return { ...out, rejected };
 }

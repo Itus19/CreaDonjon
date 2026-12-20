@@ -1,4 +1,5 @@
 import "server-only";
+import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
@@ -13,7 +14,9 @@ import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
-import { activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
+import { modifierLeSac } from "@/src/server/services/sacEcriture";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
 import { effectBranches, type EffectNode, type ResolvedEffect, type TriggerActorState, type TriggerContext } from "@/src/core/rules/triggers";
@@ -30,6 +33,9 @@ import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
+import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/jetonDeReserve";
+import type { Repartition } from "@/src/core/rules/effectList";
+import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
@@ -145,6 +151,8 @@ export interface ActivateFeatureSuccess {
   targets: { participantId: string; label: string; saved: boolean | null; applied: string[]; save?: { roll: number; total: number; dc: number }; hit?: boolean | null }[];
   /** V4-147 (esquisse A) : à la table, qui bouge et de combien — la fenêtre « la cible bouge » ; rien n'a bougé d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /** V4-118 (H4, esquisse A) : la réserve de dégâts lancée, à répartir sous la rangée avant « Infliger » ; ses dégâts ne sont pas encore appliqués. */
+  reserve?: ReserveARepartir;
 }
 
 /** Les caractéristiques qu'une liste d'effets fait sauvegarder (branches comprises), pour ne lire que ces bonus-là. */
@@ -222,6 +230,10 @@ export async function activateFeature(
      * désignés au lancement. Chacun doit être du combat en cours.
      */
     sparedParticipantIds?: readonly string[];
+    /** V4-118 (H4) : comment répartir une réserve de dégâts (la phrase du solo) ; à la table, les parts se choisissent après le jet. */
+    repartition?: Repartition;
+    /** V4-118 (H4, esquisse solo B) : la phrase du joueur ; sa consigne (« tout sur le chef ») répartit une réserve de dégâts. */
+    phrase?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -577,6 +589,10 @@ export async function activateFeature(
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
     resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    ...((r) => (r ? { repartition: r } : {}))(
+      params.repartition ??
+        (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
+    ),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
@@ -770,11 +786,13 @@ export async function activateFeature(
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
-  if (plan.plan.spend.length > 0 || regain || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+  const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
+  if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
-      patch: { ...(plan.plan.spend.length > 0 || regain ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
+      // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
+      patch: { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
       note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
@@ -791,6 +809,8 @@ export async function activateFeature(
   const enCombat = marquePossible !== null && (combatId !== null || (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running");
   const marque = enCombat ? marquePossible : null;
   if (marque && !state.conditions.includes(marque)) etats.push({ action: "apply_condition", who: params.entityId, key: marque });
+  // V4-118 (H4, esquisse table A) : à la table, les dégâts d'une réserve sur plusieurs cibles attendent les parts choisies.
+  const retenue = retenirLaReserve({ reserve: params.repartition ? undefined : plan.plan.reserve, effects: plan.plan.effects, solo: campaign.mode === "solo", combatId, entityId: params.entityId, label, participants });
   const outcome = await applyResolvedEffects(supabase, {
     campaignId: params.campaignId,
     callerId: params.callerId,
@@ -800,7 +820,7 @@ export async function activateFeature(
     // V3.1-199 : « lancer un sort » se joue plus bas, par le service du lancer : pas ici (sinon le journal le disait « non lancé »).
     // V3.1-183 : formes, invocations et regain se jouent à part (plus bas, et sur le compteur ci-dessus).
     effects: [
-      ...plan.plan.effects.filter(
+      ...retenue.effects.filter(
         (e) =>
           e.action !== "apply_effect" &&
           e.action !== "cast_spell" &&
@@ -899,6 +919,16 @@ export async function activateFeature(
   const porteursDirects = plan.plan.applied
     .map((effet) => ({ effet, porteur: bearerOf(effet, participants, pcEntityIds) }))
     .filter(({ porteur }) => params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId));
+  // V4-118 (H6) : les lignes du sac que des effets fabriquent (à poser) ou qui tombent avec un effet retiré sous le plafond.
+  const lignesFabriqueesFinies: { entityId: string; id: string }[] = [];
+  const lignesFabriquees: { entityId: string; ligne: InventoryItem }[] = [];
+  for (const { effet, porteur } of porteursDirects) {
+    if (!effet.objetAFabriquer || !("entityId" in porteur)) continue;
+    const ligne = ligneFabriquee(effet, { id: `fabrique-${crypto.randomUUID()}`, ruleKey: params.ruleKey });
+    if (!ligne) continue;
+    effet.fabrique = ligne.id;
+    lignesFabriquees.push({ entityId: porteur.entityId, ligne });
+  }
   if (porteursDirects.length > 0) {
     const existants = await listFeatureEffectsForBearers(supabase, {
       campaignId: params.campaignId,
@@ -906,10 +936,22 @@ export async function activateFeature(
       participantIds: porteursDirects.flatMap(({ porteur }) => ("participantId" in porteur ? [porteur.participantId] : [])),
     });
     for (const { effet, porteur } of porteursDirects) {
+      const memePorteur = (row: (typeof existants)[number]) => ("entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId);
+      // V4-118 (H6) : des exemplaires qui coexistent (`max_active`) ; le plus ancien tombe quand le plafond est atteint.
+      if (effet.maxActive !== undefined) {
+        const plafonnes = existants.filter((row) => memePorteur(row) && row.source_key === params.ruleKey && (row.payload as { maxActive?: unknown } | null)?.maxActive !== undefined);
+        const nouveaux = porteursDirects.filter((x) => x.effet.maxActive !== undefined && x.porteur === porteur).length;
+        for (const id of aRetirerSousLePlafond(plafonnes.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux, effet.maxActive)) {
+          await deleteFeatureEffect(supabase, id);
+          const fabrique = (plafonnes.find((r) => r.id === id)?.payload as { fabrique?: unknown } | null)?.fabrique;
+          // Dans le sac qui le tient : celui de son auteur, ou celui de la créature à qui il l'a donné.
+          if (typeof fabrique === "string") for (const tenant of await listEntitiesHoldingItem(supabase, fabrique)) lignesFabriqueesFinies.push({ entityId: tenant, id: fabrique });
+        }
+        continue;
+      }
       for (const row of existants) {
-        const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
         const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
+        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
       }
     }
   }
@@ -953,6 +995,13 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
+  for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
+    const ajout = lignesFabriquees.filter((x) => x.entityId === entityId).map((x) => x.ligne);
+    const retrait = lignesFabriqueesFinies.filter((x) => x.entityId === entityId).map((x) => x.id);
+    const ecrit = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sansLesLignesFabriquees(sac, retrait), items: [...sansLesLignesFabriquees(sac, retrait).items, ...ajout] }) });
+    if (!ecrit || "error" in ecrit) console.error("Objet fabriqué : le sac n'a pas été écrit", { entityId, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+  }
 
   // V4-107 (D7) : les effets déplacés, leur temps restant compris.
   const phrasesTransferts: string[] = [];
@@ -1110,6 +1159,7 @@ export async function activateFeature(
     used: usesApres,
     overBudget: budget?.over ?? false,
     ...(annonces.length > 0 ? { annonces } : {}),
+    ...(retenue.aRepartir ? { reserve: retenue.aRepartir } : {}),
   };
 }
 

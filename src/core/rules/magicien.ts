@@ -25,8 +25,18 @@ function sansAccents(texte: string): string {
  * sauvegarde, inflige quand même la moitié de ses dégâts (arrondie à
  * l'inférieur), sans aucun autre effet. `null` : l'aptitude ne joue pas.
  */
+/**
+ * V4-118 (H5) — la règle s'applique-t-elle à ce sort : la fiche le dit
+ * (`halfDamageOnSpellMiss`, cibles `spell_miss.half_damage[.cantrip]`).
+ */
+export function sortAppuye(regle: "none" | "cantrip" | "all", niveauDuSort: number | undefined): boolean {
+  if (regle === "all") return niveauDuSort !== undefined;
+  return regle === "cantrip" && niveauDuSort === 0;
+}
+
 export function degatsSortMineurAppuye(p: { actif: boolean; niveauDuSort: number; degats: number }): number | null {
-  if (!p.actif || p.niveauDuSort !== 0 || p.degats <= 0) return null;
+  // V4-118 (H5) : `actif` dit déjà si la règle vaut pour ce sort (`sortAppuye`) ; une règle maison peut viser tous les sorts.
+  if (!p.actif || p.degats <= 0) return null;
   return Math.floor(p.degats / 2);
 }
 

@@ -7,13 +7,13 @@ import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks"
 import { cleMagique, estNonIdentifie, identifier, inventaireVuParLeJoueur, gardeLesInconnus, lireSecret, maledictionReveleePar, potionInconnueVue, remettreLesSecrets, reunirLeSecret, separerLeSecret, type MoyenDIdentifier, type NatureDeLObjet } from "@/src/core/rules/identification";
 import { deleteItemSecrets, listItemSecrets, revealInventoryItem, upsertItemSecret } from "@/src/server/repos/inventoryItemSecrets";
 import { zInventoryItem } from "@/src/core/schemas/blocks/inventory";
-import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, type MaledictionPosee } from "@/src/core/rules/maledictions";
+import { apresUnReposLong, declencherLaMalediction, faitDeMalediction, liensALiberer, maledictionDeLaLigne, poserUneMalediction, refusDOter, refusDeRompreLeLien, refusDeSeSeparer, type MaledictionPosee } from "@/src/core/rules/maledictions";
 import { effectFromRow, effectToRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { getCampaignById, listCampaignIdsForCharacter } from "@/src/server/repos/campaigns";
-import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForEntity, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForEntity, listItemCurseEffectsForEntity, listKeepItemEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 
@@ -108,14 +108,18 @@ export async function avantEcritureDuSac(supabase: TypedClient, p: { worldId: st
     const b = apres.items.find((x) => x.id === a.id);
     return (a.attuned === true && b?.attuned !== true) || (a.equipped === true && b?.equipped !== true);
   });
-  if (lache.length === 0) return apres;
-  const maudits = await maledictionsDObjet(supabase, p.entityId);
-  if (maudits.length === 0) return apres;
+  // V4-118 (H12) : une ligne qui quitte le sac (lâchée, donnée, vendue), même ni liée ni portée.
+  const sorties = p.avant.items.filter((a) => !apres.items.some((x) => x.id === a.id) && !lache.includes(a));
+  if (lache.length === 0 && sorties.length === 0) return apres;
+  const maudits = lache.length > 0 ? await maledictionsDObjet(supabase, p.entityId) : [];
+  const retiennent = (await listKeepItemEffectsForEntity(supabase, p.entityId)).flatMap((r) => effectFromRow(r, p.entityId) ?? []);
+  if (maudits.length === 0 && retiennent.length === 0) return apres;
   const retenues = new Map<string, InventoryItem>();
-  for (const a of lache) {
-    const lien = a.attuned === true && refusDeRompreLeLien(a.id, maudits) !== null;
-    const port = a.equipped === true && refusDOter(a.id, maudits) !== null;
-    if (lien || port) retenues.set(a.id, { ...a, ...(lien ? { attuned: true } : {}), ...(port ? { equipped: true } : {}) });
+  for (const a of [...lache, ...sorties]) {
+    const garde = refusDeSeSeparer(a.id, retiennent) !== null;
+    const lien = a.attuned === true && (garde || refusDeRompreLeLien(a.id, maudits) !== null);
+    const port = a.equipped === true && (garde || refusDOter(a.id, maudits) !== null);
+    if (lien || port || garde) retenues.set(a.id, { ...a, ...(lien ? { attuned: true } : {}), ...(port ? { equipped: true } : {}) });
   }
   if (retenues.size === 0) return apres;
   const presentes = new Set(apres.items.map((i) => i.id));
@@ -201,9 +205,13 @@ async function poserLEffet(supabase: TypedClient, p: { campaignId: string; entit
 }
 
 /** Un refus de délier ou d'ôter un objet maudit, en mots ; `null` : permis. */
-export async function refusSurObjetMaudit(supabase: TypedClient, p: { entityId: string; item: InventoryItem; attuned?: boolean; equipped?: boolean }): Promise<string | null> {
+export async function refusSurObjetMaudit(supabase: TypedClient, p: { entityId: string; item: InventoryItem; attuned?: boolean; equipped?: boolean; separe?: boolean }): Promise<string | null> {
   const delie = p.attuned === false && p.item.attuned === true;
   const ote = p.equipped === false && p.item.equipped === true;
+  if (!delie && !ote && p.separe !== true) return null;
+  // V4-118 (H12) : l'objet qu'un effet retient (restriction `keep_item`) ne s'ôte ni ne quitte le porteur.
+  const garde = refusDeSeSeparer(p.item.id, (await listKeepItemEffectsForEntity(supabase, p.entityId)).flatMap((r) => effectFromRow(r, p.entityId) ?? []));
+  if (garde && (ote || p.separe === true)) return `${garde.label} : impossible de se séparer de l'objet avant Délivrance des malédictions.`;
   if (!delie && !ote) return null;
   const maudits = await maledictionsDObjet(supabase, p.entityId);
   const tient = (delie ? refusDeRompreLeLien(p.item.id, maudits) : null) ?? (ote ? refusDOter(p.item.id, maudits) : null);

@@ -44,9 +44,7 @@ export const SRD_CONDITION_KEYS = [
 ] as const;
 
 /** Les états qui ne s'écrivent pas encore en briques, et pourquoi (`docs/briques-de-regles.md` §7, V4-110). */
-export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {
-  exhaustion: "forme propre : un niveau cumulatif qui retranche aux d20 et à la Vitesse (catalogue §7)",
-};
+export const ETATS_EN_ATTENTE: Readonly<Record<string, string>> = {};
 
 /** Aveuglé et Invisible changent l'avantage selon QUI VOIT QUI : la perception (ADR 0078) les lit quand elle est calculée. */
 const ETATS_DE_PERCEPTION = new Set(["blinded", "invisible"]);
@@ -63,6 +61,8 @@ export const SRD_CONDITION_EFFECTS: Readonly<Record<string, DurableEffect>> = {
   blinded: etat("blinded", "Aveuglé", { modifiers: [mod("attack", "disadvantage")], rolls: { attacks_against: [contreAvantage] } }),
   // V4-110 : la capacité de monde `hearing.none` (`estSourd`, perception.ts) : le bruit ne réveille pas, le test d'ouïe du tour rate d'office.
   deafened: etat("deafened", "Assourdi", { modifiers: [mod("hearing.none", "set", 1)] }),
+  // V4-118 (H9) : l'état à niveaux du glossaire 2024 (−2 par niveau aux d20, −5 pieds de Vitesse, mort au niveau 6, −1 par repos long).
+  exhaustion: etat("exhaustion", "Épuisement", { levels: { max: 6, d20_penalty: 2, speed_ft: 5, fatal: 6, long_rest_loss: 1 } }),
   charmed: etat("charmed", "Charmé", { source_link: { no_harm: true, source_social_advantage: true } }),
   frightened: etat("frightened", "Effrayé", { source_link: { no_approach: true, disadvantage_in_sight: ["attack", "check"] } }),
   grappled: etat("grappled", "Empoigné", { restrictions: ["no_movement"], source_link: { others_attack_disadvantage: true } }),
@@ -633,6 +633,7 @@ export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   stunned: NEUTRALISE,
   petrified: [...NEUTRALISE, "L'immunité à l'état Empoisonné"],
   unconscious: [...NEUTRALISE, "Lâche ce qu'il tient"],
+  // V4-118 (H9) : le niveau, ses malus, le repos long et la mort au niveau qui tue sont joués (`mortParEpuisement`).
 };
 
 /**

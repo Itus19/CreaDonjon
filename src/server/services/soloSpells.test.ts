@@ -625,7 +625,7 @@ describe("les composantes du sort (V3.2-222)", () => {
 describe("le magicien complet (V4-129)", () => {
   const evocateur = {
     ...ctx,
-    sheet: { ...ctx.sheet, features: ["evoker-potent-cantrip", "evoker-sculpt-spells", "evoker-overchannel"].map((key) => ({ key })) },
+    sheet: { ...ctx.sheet, features: ["evoker-potent-cantrip", "evoker-sculpt-spells", "evoker-overchannel"].map((key) => ({ key })), halfDamageOnSpellMiss: "cantrip" },
   } as unknown as CharacterActionContext;
   const sorts: SpellOption[] = SORTS.map((s) => (s.key === "burning-hands" ? { ...s, school: "Evocation" } : s.key === "fire-bolt" ? { ...s, school: "Evocation" } : s));
   const mira: IntentTargetDetail = { id: "participant:g2", label: "Mira", ac: 13, hpCurrent: 7, source: "combat" };

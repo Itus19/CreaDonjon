@@ -410,3 +410,13 @@ export const identifyItemSchema = z
     moyen: z.enum(["short_rest", "taste", "identify"]),
   })
   .strict();
+
+/**
+ * V4-118 (H4, esquisse table A) — « Infliger » : le jeton signé de la réserve de dégâts rendu au jet, et les parts
+ * choisies par ligne du combat. Le serveur vérifie la signature, les cibles, le plafond, le total, et qu'il ne sert qu'une fois.
+ */
+export const infligerReserveSchema = z.object({
+  campaignId: z.string().uuid(),
+  jeton: z.string().min(1).max(40000),
+  parts: z.record(z.string().uuid(), z.number().int().min(0).max(10000)).refine((p) => Object.keys(p).length <= 20, { message: "Trop de cibles." }),
+});

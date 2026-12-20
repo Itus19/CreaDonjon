@@ -80,6 +80,8 @@ export interface SpellSummary {
   targetCount: FormulaNode | null;
   /** V4-151 : un soin de tous les points de vie (Mot de pouvoir guérisseur), joué par l'exécuteur avec les PV de la cible. */
   healFull: boolean;
+  /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles (genre `damage`). Absent : non. */
+  pool?: true;
   /** V4-112 (C16) : ce que révèle un sort de détection. */
   reveal: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number } | null;
   /** V4-112 (C17, C20) : l'effet tel que la fiche l'écrit ; résolu au lancer avec les nombres du lanceur. */
@@ -177,7 +179,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
     case "hp_threshold":
       return { ...empty, ...common, genre: "threshold" };
     case "deal_damage":
-      return { ...empty, ...common, genre: "damage", formula: first.amount, damageType: first.damage_type };
+      return { ...empty, ...common, genre: "damage", formula: first.amount, damageType: first.damage_type, ...(first.pool ? { pool: true } : {}) };
     case "narrate_hint":
       return { ...empty, ...common, genre: "described", described: first.text };
     case "apply_effect": {

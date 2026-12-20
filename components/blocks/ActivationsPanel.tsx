@@ -42,6 +42,7 @@ import CartePageDesNoms from "./CartePageDesNoms";
 import { PRESENT_DES_SAUVEURS } from "@/src/core/rules/pacteDeLaChaine";
 import { FORME_SAUVAGE, porteeDuSortMineur } from "@/src/core/rules/druide";
 import PoseTeleportation from "./PoseTeleportation";
+import RepartirLaReserve from "./RepartirLaReserve";
 import { monParticipant } from "@/lib/ui/combatJoueur";
 import { jetonsDepuisLignes, jetonsDepuisVue, type JetonPlan, type Point } from "@/lib/ui/planCombat";
 import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
@@ -806,6 +807,21 @@ function CarteCapacite(
       )}
 
       {resultat !== null && <ResultatActivation reponse={resultat} estMj={estMj} nom={nomCapacite} caracteristique={libelleSauvegarde} onFermer={() => setResultat(null)} />}
+
+      {/* V4-118 (H4, esquisse A) : la réserve lancée se répartit sous la rangée ; « Infliger » applique les parts, puis la carte se referme. */}
+      {resultat?.reserve && campaignId !== null && (
+        <RepartirLaReserve
+          key={resultat.reserve.jeton}
+          entityId={p.entityId}
+          campaignId={campaignId}
+          nom={nomCapacite}
+          reserve={resultat.reserve}
+          onInflige={(changes) => {
+            setResultat({ ...resultat, reserve: undefined, changes: [...resultat.changes, ...changes] });
+            p.apresActivation();
+          }}
+        />
+      )}
     </div>
   );
 }

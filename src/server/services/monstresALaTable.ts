@@ -674,6 +674,7 @@ async function jouer(
     // À la table, le MJ voit le nom du sort ; le journal le dit.
     nomVu: nomDuSort,
     modIncantation: abilityModifier(fiche.abilities[incantation.caracteristique]),
+    usages: usageApres ?? utilises,
   });
   faits.push(...lance.faits);
   faits.push(...desAjoutes);
@@ -785,8 +786,10 @@ async function jouer(
     }
     if (demandees.length > 0) faits.push(`Sauvegarde de ${ABILITY_LABELS[caracDuSort]} DD ${incantation.dd} demandée à ${demandees.join(", ")}.`);
   }
+  // V4-118 (H13) : ses tables sans remise gardent leurs tirages sur sa ligne, avec ses usages.
+  const usagesEcrits = lance.tirages ? { ...(usageApres ?? utilises), ...lance.tirages } : usageApres;
   const patch = {
-    ...(usageApres ? { resourcesUsed: usageApres } : {}),
+    ...(usagesEcrits ? { resourcesUsed: usagesEcrits } : {}),
     ...(mecanique.concentration ? { concentration: { label: nomDuSort } } : {}),
   };
   await ecrireLanceur(patch);

@@ -191,6 +191,7 @@ export async function fireForRoll(
       sheet: emit.sheet,
       runtime,
       event,
+      ...(emit.ctx.campaignId ? { garde: { entityId: emit.ctx.entityId, campaignId: emit.ctx.campaignId } } : {}),
     });
     if (out.effects.length === 0 && out.failures.length === 0 && out.rejected.length === 0) return null;
     return { effects: out.effects, failures: out.failures, rejected: out.rejected, trace: out.trace };

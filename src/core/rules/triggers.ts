@@ -6,12 +6,12 @@ import { doubleDiceCounts } from "../formula/doubleDice";
 import { SITUATIONS, zFormulaNode, type Situation } from "../schemas/rule-blocks/primitives";
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
-import { brancheAvecDerobade } from "./roublard";
+import { brancheAvecDerobade, type Esquive } from "./roublard";
 import { REVEAL_KINDS, type RevealKind } from "./reveler";
 import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
-import { DE_DE_TABLE_MAX, erreurDePlages, tirerSurTable } from "./tableTiree";
+import { DE_DE_TABLE_MAX, erreurDePlages, TABLE_ENTREES_MAX, tableSansRemiseCle, tirerSansRemise, tirerSurTable } from "./tableTiree";
 import { lancerUnDeDeBonus } from "../dice/roll";
 import { FERMETURES, OPERATIONS_SUR_OBJET, type Fermeture, type OperationSurObjet } from "./objetDuMonde";
 import { SENS_D_ILLUSION, type SensDIllusion } from "./illusion";
@@ -155,6 +155,8 @@ export interface RollTableEntry {
   to: number;
   label: string;
   effects: EffectNode[];
+  /** V4-118 (H13) : tirée d'une table sans remise, l'entrée revient quand même (une carte qui retourne dans le jeu). */
+  returns?: true;
 }
 
 /** V4-104 (brique C2) : corps à corps ou à distance ; d'arme ou de sort. */
@@ -233,7 +235,21 @@ export type EffectNode =
    * V4-191 : `except_creature_types` — ces dégâts épargnent les créatures de ces types (Traversée des
    * enfers : « si elle n'est pas un Fiélon ») ; retirés par l'exécuteur quand le type de la cible est connu.
    */
-  | { action: "deal_damage"; who: string; amount: FormulaNode; damage_type?: string; except_creature_types?: string[]; ignore_resistance?: true }
+  | {
+      action: "deal_damage";
+      who: string;
+      amount: FormulaNode;
+      damage_type?: string;
+      except_creature_types?: string[];
+      ignore_resistance?: true;
+      /**
+       * V4-118 (H4) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles (`runEffectList`) :
+       * selon les parts que le lanceur a choisies, sinon dans l'ordre jusqu'à `max_per_target`, sinon à parts égales.
+       */
+      pool?: true;
+      /** V4-118 (H4) : ce qu'une cible prend au plus de la réserve (formule lue avec les nombres du lanceur). */
+      max_per_target?: FormulaNode;
+    }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
       action: "heal";
@@ -346,7 +362,7 @@ export type EffectNode =
    * la créature qui sort du sac). Remplace « le MJ décide » quand le SRD
    * donne une table (`tableTiree.ts`).
    */
-  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[] }
+  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[]; without_replacement?: true }
   /**
    * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
    * `range_m` mètres : la magie (Détection de la magie), des créatures par type
@@ -454,6 +470,8 @@ export type ResolvedEffect =
       at_zero?: { stays: boolean; text: string | null; depense: string | null; /** V4-130 : les PV gardés (Rage implacable) ; 1 par défaut. */ pv?: number; /** V4-138 : l'entité qui paie la ressource (Présent des sauveurs : l'occultiste) ; absente, celle qui tombe. */ depensePar?: string };
       /** V4-151 : une mort (Mot de pouvoir mortel), pas des dégâts — le montant vide les PV et passe le maximum. */
       lethal?: true;
+      /** V4-118 (H4) : la part de la cible dans une réserve de dégâts ; l'appelant peut la retenir pour la faire choisir (la table). */
+      pool?: true;
       /** V4-93 (Assommer) : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
       knock_out?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
@@ -482,7 +500,15 @@ export type ResolvedEffect =
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
-  | { action: "roll_table"; label: string; die: number; roll: number; entry: string | null }
+  | {
+      action: "roll_table";
+      label: string;
+      die: number;
+      roll: number;
+      entry: string | null;
+      /** V4-118 (H13) : sans remise, ce qui est tiré désormais (`key` dans les usages, `mask` : un bit par entrée) ; `empty` : plus rien à tirer. */
+      drawn?: { key: string; mask: number; empty?: true };
+    }
   | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
   | {
@@ -602,8 +628,12 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         except_creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional(),
         /** V4-197 (Armes envenimées) : la Résistance de la cible à CE type de dégâts ne joue pas. */
         ignore_resistance: z.literal(true).optional(),
+        /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles. */
+        pool: z.literal(true).optional(),
+        max_per_target: zFormulaNode.optional(),
       })
-      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." }),
+      .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
+      .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
     z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
@@ -730,9 +760,18 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         label: z.string().min(1).max(80),
         die: z.number().int().min(2).max(DE_DE_TABLE_MAX),
         entries: z
-          .array(z.object({ from: z.number().int().min(1), to: z.number().int().min(1), label: z.string().min(1).max(80), effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger) }))
+          .array(
+            z.object({
+              from: z.number().int().min(1),
+              to: z.number().int().min(1),
+              label: z.string().min(1).max(80),
+              effects: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger),
+              returns: z.literal(true).optional(),
+            }),
+          )
           .min(2)
-          .max(20),
+          .max(TABLE_ENTREES_MAX),
+        without_replacement: z.literal(true).optional(),
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);
@@ -772,8 +811,8 @@ export interface TriggerActorState {
   saveOutcomes?: Readonly<Partial<Record<string, "fail" | "advantage" | "disadvantage" | "success">>>;
   /** V4-195 : ce porteur ne consent pas à l'effet qu'on lui pose (`apply_effect.unwilling_save`). Dit par l'appelant. */
   unwilling?: boolean;
-  /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). */
-  evasion?: boolean;
+  /** V4-125 (Esquive totale) : une sauvegarde de Dextérité pour moitié n'inflige rien sur une réussite, la moitié sur un échec (`brancheAvecDerobade`). V4-118 (H1) : ou la liste des caractéristiques qu'elle protège. */
+  evasion?: Esquive;
   /** V4-107 (B5) : les effets qui durent qu'il porte, avec leur source (`bears_effect`). Absent : aucun connu. */
   marks?: readonly { effect: string; source: string }[];
   /**
@@ -791,6 +830,8 @@ export interface TriggerActorState {
 
 export interface TriggerContext {
   actors: Readonly<Record<string, TriggerActorState>>;
+  /** V4-118 (H13) : les entrées déjà tirées des tables sans remise, par clé (`tableSansRemiseCle`), un bit par entrée. */
+  tablesDrawn?: Readonly<Record<string, number>>;
 }
 
 export interface FiredEvent {
@@ -1090,6 +1131,7 @@ function resolveEffect(
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
           ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
+          ...(effect.pool ? { pool: true as const } : {}),
         },
         branch: [],
       };
@@ -1188,8 +1230,19 @@ function resolveEffect(
     }
     case "roll_table": {
       // V4-114 (G4) : le dé est lancé ICI, par le moteur (règle 8) ; l'entrée désignée se joue dans la foulée.
-      const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
-      return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+      if (!effect.without_replacement) {
+        const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
+        return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+      }
+      // V4-118 (H13) : sans remise, le dé ne désigne qu'une entrée qui reste ; ce lot voit ses propres tirages (deux cartes de suite).
+      const key = tableSansRemiseCle(effect.label);
+      const masque = resistances.get(key) ?? ctx.tablesDrawn?.[key] ?? 0;
+      const t = tirerSansRemise(effect.die, effect.entries, masque, rng);
+      resistances.set(key, t.masque);
+      return {
+        resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: t.roll, entry: t.entree?.label ?? null, drawn: { key, mask: t.masque, ...(t.entree ? {} : { empty: true as const }) } },
+        branch: t.entree ? [...t.entree.effects] : [],
+      };
     }
     case "create_illusion":
       // V4-116 (G2) : le DD de sauvegarde des sorts du lanceur, lu dans ses nombres.
@@ -1348,4 +1401,11 @@ export function runTriggers(params: {
   }
 
   return { effects, trace, failures };
+}
+
+/** V4-118 (H13) : ce que les tables sans remise d'un lot ont tiré, par clé des usages (le dernier masque de chaque table). */
+export function tiragesDesTables(effects: readonly ResolvedEffect[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const e of effects) if (e.action === "roll_table" && e.drawn) out[e.drawn.key] = e.drawn.mask;
+  return out;
 }

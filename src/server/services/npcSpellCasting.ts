@@ -1,4 +1,6 @@
 import "server-only";
+import { tablesDesUsages } from "@/src/core/rules/activation";
+import { tiragesDesTables } from "@/src/core/rules/triggers";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
@@ -268,6 +270,8 @@ export interface SortLance {
    * sur ceux qui ont raté, porteur = l'identifiant de la cible ; le tour des PNJ les range sur leur ligne.
    */
   conduites?: ActiveDurableEffect[];
+  /** V4-118 (H13) : les tirages des tables sans remise du sort, à ajouter aux usages de la ligne du lanceur. */
+  tirages?: Record<string, number>;
   /**
    * V4-195 (Couteau de glace) — touché ou raté, le sort explose : la sauvegarde de la cible et des autres `cibles`
    * (ses voisines, que l'appelant lit sur le plan), et leurs dégâts, d'un autre type que ceux de l'attaque.
@@ -283,7 +287,8 @@ export interface CibleDeSort {
   /** V4-105 (D9) : ce que ses états font à sa sauvegarde (`sauvegardeSelonEtats`) ; absent : rien. */
   selonEtats?: (caracteristique: Ability) => "fail" | "advantage" | "disadvantage" | null;
   /** V4-125 : Esquive totale, avec les états de la cible (Neutralisée, elle ne joue pas) ; absent : non. */
-  derobade?: { conditions: readonly string[] };
+  /** V4-118 (H1) : `evasion`, les caractéristiques protégées ; absent : la Dextérité. */
+  derobade?: { conditions: readonly string[]; evasion?: readonly string[] };
   /**
    * V4-154 (table) : la personne qui joue ce PJ fait elle-même sa sauvegarde (une demande, ADR 0044), où sa réaction
    * et celles des autres PJ s'offrent (Contre-charme). L'exécuteur la joue ratée, sans dé, pour figer ses dégâts.
@@ -312,6 +317,8 @@ export function resoudreSortDePnj(p: {
   modIncantation: number;
   /** V4-114 : la variante choisie (l'ordre d'Injonction, `ordreDuPnj`) ; absente : la charge de base. */
   variante?: string | null;
+  /** V4-118 (H13) : les usages du lanceur (`resources_used` de sa ligne), où ses tables sans remise gardent leurs tirages. */
+  usages?: Readonly<Record<string, number>>;
 }): SortLance {
   const m = p.mecanique;
   const niveau = p.niveauLance ?? m.niveau;
@@ -352,7 +359,7 @@ export function resoudreSortDePnj(p: {
         ...(c.pv ? { "hp.current": c.pv.current, "hp.max": c.pv.max, "hp.temp": c.pv.temp } : {}),
       },
       ...(sauvegarde && issue ? { saveOutcomes: { [sauvegarde.caracteristique]: issue } } : {}),
-      ...(c.derobade && !c.demandee ? { evasion: true } : {}),
+      ...(c.derobade && !c.demandee ? { evasion: c.derobade.evasion ?? true } : {}),
     };
   }
   const joue = charge
@@ -361,7 +368,7 @@ export function resoudreSortDePnj(p: {
         durableEffects: charge.durable_effects,
         actorId: lanceurId,
         targetIds: visees.map((c) => c.id),
-        ctx: { actors },
+        ctx: { actors, ...(p.usages ? { tablesDrawn: tablesDesUsages(p.usages) } : {}) },
         originId: `npc-spell:${m.key}`,
         currentTurn: null,
         round: null,
@@ -372,6 +379,9 @@ export function resoudreSortDePnj(p: {
     : null;
   if (joue && !joue.ok) console.error("Sort de PNJ injouable par l'exécuteur", m.key, joue.reason, joue.detail);
   const resolus = joue?.ok ? joue.effects : [];
+  // V4-118 (H13) : ce que ses tables sans remise ont tiré ; l'appelant l'ajoute aux usages de la ligne du lanceur.
+  const tirages = tiragesDesTables(resolus);
+  const avecTirages = Object.keys(tirages).length > 0 ? { tirages } : {};
   const conduites = (joue?.ok ? joue.applied : []).filter((a) => a.conduct).map((a) => ({ ...a, label: p.nomVu ?? a.label }));
   for (const e of resolus) if (e.action === "deal_damage" && e.amount > 0) degats.set(e.who, (degats.get(e.who) ?? 0) + Math.max(0, e.amount));
 
@@ -401,6 +411,7 @@ export function resoudreSortDePnj(p: {
         tenus,
         ...(resolus.some((e) => e.action === "stabilize") ? { stables: resolus.filter((e): e is Extract<ResolvedEffect, { action: "stabilize" }> => e.action === "stabilize") } : {}),
       },
+      ...avecTirages,
     };
   }
   if (m.genre === "attack") {
@@ -414,12 +425,13 @@ export function resoudreSortDePnj(p: {
       niveau,
       ratees: jet?.hit ? [premiere.id] : [],
       ...(explosion && eclats ? { eclats: { degats: explosion.degats, type: explosion.type, figes: explosion.figes, caracteristique: eclats.effet.ability as Ability } } : {}),
+      ...avecTirages,
     };
   }
   // V3.2-221 : sans jet d'attaque ni sauvegarde, les dégâts portent d'office (Projectile magique).
   if (m.genre === "damage" || !sauvegarde) {
     const total = degats.get(premiere.id) ?? 0;
-    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau, ratees: [premiere.id] };
+    return { faits: [`${p.lanceur} lance ${quoi} sur ${premiere.label} : le sort touche d'office.${total > 0 ? ` Dégâts : ${total}${types}.` : ""}`], degats, niveau, ratees: [premiere.id], ...avecTirages };
   }
   const dd = p.incantation.dd!;
   const figes: Record<string, number> = {};
@@ -442,10 +454,10 @@ export function resoudreSortDePnj(p: {
   const avecConduites = conduites.length > 0 ? { conduites } : {};
   if (p.cibles.length === 1) {
     const fait = `${entete} — ${issue(premiere)}.`;
-    return { faits: [fait], degats, niveau, ratees, jets, figes, ...avecConduites };
+    return { faits: [fait], degats, niveau, ratees, jets, figes, ...avecConduites, ...avecTirages };
   }
   const faits = [`${entete}.`, ...p.cibles.map((c) => `${c.label} : sauvegarde ${issue(c)}.`)];
-  return { faits, degats, niveau, ratees, jets, figes, ...avecConduites };
+  return { faits, degats, niveau, ratees, jets, figes, ...avecConduites, ...avecTirages };
 }
 
 /**

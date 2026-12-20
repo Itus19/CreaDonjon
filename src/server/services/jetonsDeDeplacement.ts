@@ -49,13 +49,14 @@ export const TELEPORT_JETON = "teleport:jeton";
 
 const DUREE_MS = 10 * 60 * 1000;
 
-function signer(corps: object, key: EngineSigningKey): string {
+/** V4-118 : exporté pour les autres jetons de la table (la réserve de dégâts), même clé, même forme. */
+export function signer(corps: object, key: EngineSigningKey): string {
   const texte = canonicalJson(corps);
   const signature = createHmac("sha256", key.secret).update(texte, "utf8").digest("hex");
   return `${Buffer.from(texte, "utf8").toString("base64url")}.${signature}`;
 }
 
-function lire<T>(token: string, schema: z.ZodType<T & { iat: string }>, key: EngineSigningKey, now: Date): T | null {
+export function lire<T>(token: string, schema: z.ZodType<T & { iat: string }>, key: EngineSigningKey, now: Date): T | null {
   const [corps, signature] = token.split(".");
   if (!corps || !signature || !/^[0-9a-f]{64}$/.test(signature)) return null;
   const texte = Buffer.from(corps, "base64url").toString("utf8");

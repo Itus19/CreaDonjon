@@ -1,8 +1,9 @@
 import "server-only";
+import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { endFormsAndSummons } from "@/src/server/services/combatForms";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { effectFromRow, effectToRow, effetApresLaFin, effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
+import { effectFromRow, effectToRow, effetApresLaFin, effetsQuiFinissentAuGeste, expireEffects, sansLesLignesFabriquees, type ActiveDurableEffect, type ExpiryEvent, type ExpiryReason } from "@/src/core/rules/durableEffects";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, updateFeatureEffect, type ActiveEffectRow } from "@/src/server/repos/activeEffects";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -208,6 +209,20 @@ export async function expireFeatureEffects(
     const ecrit = await modifierLeSac(supabase, { entityId: effect.bearer, actorUserId: params.callerId, changer: (inv) => retirerUneMunition(inv, ligne) ?? inv });
     if (ecrit && "error" in ecrit) console.error("V4-187 : lumière consumée restée au sac", effect.bearer, ligne, ecrit.error);
     else consumees.add(effect.instanceId);
+  }
+
+  // V4-118 (H6) : l'objet qu'un effet avait fabriqué (l'appareil mécanique) tombe en morceaux avec lui, dans le sac
+  // qui le tient, celui de son auteur ou celui de la créature à qui il l'a donné ; une écriture par sac.
+  const fabriquees = new Map<string, string[]>();
+  for (const { effect } of partis) {
+    if (!effect.fabrique || effect.bearer.startsWith("participant:") || !aMoi(effect)) continue;
+    const tenants = await listEntitiesHoldingItem(supabase, effect.fabrique);
+    if (tenants.length === 0) console.error("V4-118 : objet fabriqué introuvable (déjà parti, ou dans un sac que l'appelant ne lit pas)", effect.fabrique);
+    for (const entityId of tenants) fabriquees.set(entityId, [...(fabriquees.get(entityId) ?? []), effect.fabrique]);
+  }
+  for (const [entityId, ids] of fabriquees) {
+    const ecrit = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (inv) => sansLesLignesFabriquees(inv, ids) });
+    if (ecrit && "error" in ecrit) console.error("V4-118 : objet fabriqué resté au sac", entityId, ids, ecrit.error);
   }
 
   const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: consumees.has(effect.instanceId) ? `${effect.label} (consumée)` : effect.label, reason }));

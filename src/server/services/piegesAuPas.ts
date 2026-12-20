@@ -78,7 +78,19 @@ export async function piegesAuPas(
       const version = versions.get(bloc.block_id)!;
       await springTrapForEngine(supabase, { campaignId: p.campaignId, combatId: p.combat.id, blockId: bloc.block_id, expectedVersion: version, trap: apres, obstacles });
       versions.set(bloc.block_id, version + 1);
-      faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance, piege: fiche, victime })));
+      // V4-118 (H13) : ses tirages sans remise, gardés par une seconde écriture signée du même piège (état d'après compris).
+      const garderLesTirages = async (tirages: Record<string, number>): Promise<boolean> => {
+        const v = versions.get(bloc.block_id)!;
+        try {
+          await springTrapForEngine(supabase, { campaignId: p.campaignId, combatId: p.combat.id, blockId: bloc.block_id, expectedVersion: v, trap: { ...apres, tirages: { ...(apres.tirages ?? {}), ...tirages } }, obstacles });
+        } catch (e) {
+          console.error("Piège au pas : tirages sans remise non gardés", instance.id, e);
+          return false;
+        }
+        versions.set(bloc.block_id, v + 1);
+        return true;
+      };
+      faits.push(...(await frapperAvecLePiege(supabase, { campaignId: p.campaignId, callerId: p.userId, instance, piege: fiche, victime, garderLesTirages })));
       if (fiche.course) faits.push(`${fiche.nom} roule ${String(fiche.course.metresParTour).replace(".", ",")} m par round jusqu'à un mur : le MJ désigne à chaque round qui est sur son chemin.`);
     } catch (e) {
       console.error("Piège au pas en échec", instance.id, e);
