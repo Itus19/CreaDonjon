@@ -38,6 +38,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
 import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
+import { autresCiblesDuCoup } from "@/src/core/rules/autreCibleDuCoup";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -81,6 +82,8 @@ const zPendingRoll = z.object({
   /** V4-197 : sauvegardes de la cible (Coup meurtrier) et le premier round du combat (Assassin). */
   targetSaves: z.partialRecord(z.enum(["str", "dex", "con", "int", "wis", "cha"]), z.number()).optional(),
   firstRound: z.boolean().optional(),
+  /** V4-197 (Fente) : le dernier pas de l'auteur lui a donné l'élan. */
+  elan: z.boolean().optional(),
   /** V4-133 : la Visée infaillible a forcé la touche. */
   forcedHit: z.boolean().optional(),
   /** V3.1-171 : l'arme du jet (Attaque sournoise). */
@@ -132,6 +135,11 @@ const zWindowChoice = z.object({
   cunning: zVueDeFrappe.optional(),
   /** V4-137 : l'activation enchaînée sur la cible du jet (`follow_up`, Frappe occulte : À terre). */
   suite: z.string().min(1).max(100).optional(),
+  /**
+   * V4-197 (Balayage, esquisse A) : la suite vise une autre créature (`follow_up_other`), l'une de ces lignes du
+   * combat, les plus blessées d'abord ; la réponse en choisit une (revérifiée contre cette liste), sinon la première.
+   */
+  autresCibles: z.array(z.object({ id: z.string().uuid(), nom: z.string() })).min(1).max(12).optional(),
   /**
    * V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ. Son joueur la joue lui-même,
    * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
@@ -367,6 +375,9 @@ export const zChoixPublic = z.object({
   changes_outcome: z.boolean().nullable(),
   /** V4-153 : l'entité de l'allié qui joue cette ligne lui-même (`parSonJoueur`). */
   actor_id: z.string().optional(),
+  /** V4-197 (Balayage) : les créatures que la suite peut viser, et la ligne de l'acteur (où le choix s'écrit). */
+  autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
+  participant_id: z.string().nullable().optional(),
 });
 
 /**
@@ -463,7 +474,32 @@ export async function interveneOnRoll(
   const frappesDe = (e: EligibleReaction): VueDeFrappe | null =>
     params.frappes && e.ruleKey === SNEAK_ATTACK && e.actorId === params.frappes.actorId && params.frappes.vue.options.length > 0 ? params.frappes.vue : null;
   const usageOf = (e: EligibleReaction) => params.pool.candidates.find((c) => c.actorId === e.actorId)?.usage ?? EMPTY_TURN_USAGE;
-  const stateChoices: WindowChoice[] = ordered.map((e) => ({
+  // V4-197 (Balayage, esquisse A) : les autres créatures qu'une suite peut viser ; lues seulement si une réaction en a besoin.
+  // Sans créature possible, la réaction n'est pas offerte (elle ne ferait rien).
+  const autres = new Map<EligibleReaction, { id: string; nom: string }[]>();
+  if (ordered.some((e) => activationOf(e)?.follow_up_other) && params.combat) {
+    const lignes = params.callerIsGm ? await listCombatParticipants(supabase, params.combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: params.combat.id });
+    const cleDe = (l: CombatParticipantRow) => (l.entity_id && params.pool.teams[l.entity_id] !== undefined ? l.entity_id : `participant:${l.id}`);
+    const ligneDe = (cle: string | null) => lignes.find((l) => cleDe(l) === cle) ?? null;
+    const cible = ligneDe(roll.target);
+    const auteur = ligneDe(roll.roller);
+    const aDistance = (roll.weaponProperties ?? []).includes("ranged");
+    for (const e of ordered) {
+      const suite = activationOf(e)?.follow_up_other;
+      if (!suite) continue;
+      const liste =
+        cible && !aDistance
+          ? autresCiblesDuCoup(
+              lignes.map((l) => ({ id: l.id, nom: l.label, ca: l.ac, pv: l.hp_current, pvMax: l.hp_max, pos: l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null, allie: params.pool.teams[cleDe(l)] === "pj" })),
+              { cible: cible.id, auteur: auteur?.id ?? null, rayonM: suite.within_m, allongeM: (roll.weaponProperties ?? []).includes("reach") ? 3 : 1.5, total: roll.total }
+            ).slice(0, 12)
+          : [];
+      autres.set(e, liste);
+    }
+  }
+  const offertes = ordered.filter((e) => !activationOf(e)?.follow_up_other || (autres.get(e) ?? []).length > 0);
+  if (offertes.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
+  const stateChoices: WindowChoice[] = offertes.map((e) => ({
     actorId: e.actorId,
     participantId: params.pool.meta[e.actorId]?.participantId ?? null,
     userId: params.pool.meta[e.actorId]?.userId ?? null,
@@ -479,6 +515,7 @@ export async function interveneOnRoll(
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
+    ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
   }));
   stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {
@@ -507,7 +544,7 @@ export async function interveneOnRoll(
       label: params.label,
       // Ce que tout répondant lit : le total et l'issue, jamais la CA ni le DD (ADR 0040).
       view: { total: roll.total, natural: roll.natural, outcome: outcome ? OUTCOME_FR[outcome] : null },
-      choices: ordered.map((e) => ({
+      choices: offertes.map((e) => ({
         user_id: params.pool.meta[e.actorId]?.userId ?? null,
         actor_label: params.pool.meta[e.actorId]?.name ?? "?",
         rule_key: e.ruleKey,
@@ -516,6 +553,7 @@ export async function interveneOnRoll(
         changes_outcome: e.changesOutcome,
         // V4-125 : la ligne du roublard (où son choix s'écrit) et ses options de Frappe malicieuse ; ni CA ni DD.
         ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
+        ...((autres.get(e) ?? []).length > 0 ? { autres_cibles: autres.get(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
       })).concat(allies.map((a) => a.view)),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },

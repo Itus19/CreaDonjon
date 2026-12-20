@@ -3341,6 +3341,7 @@
     "jetTestRate": "{what} : {total}, raté",
     "jetTestSansVerdict": "{what} : {total}",
     "frappeSecondeCible": "Aussi près de la main du mage :",
+    "autreCible": "Vise aussi :",
     "frappeSecondeAucune": "Aucune",
     "frappeTitre": "Frappe malicieuse ({max} au plus) :",
     "frappeDes": "Attaque sournoise : {des}d6 → {reste}d6",

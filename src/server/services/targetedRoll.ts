@@ -1,5 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
+import { turnStamp } from "@/src/core/rules/rollWindow";
 import { PROPRIETE_MAINS_NUES } from "@/src/core/rules/moine";
 import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
 import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/vitalitePuissante";
@@ -1449,17 +1451,17 @@ export async function resolveTargetedRoll(
     if (action.kind !== "weapon" || !ctx) return null;
     // V4-167 : une attaque de la bête sous Forme sauvage (`forme:<action>`), étiquetée par sa clé.
     const deForme = ctx.formeSauvage?.armes.find((a) => a.id === action.itemId);
-    if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon) };
+    if (deForme) return { key: deForme.id, properties: weaponRollProperties(deForme.weapon), damageType: deForme.weapon.damageType };
     // V4-197 : une arme que donne une règle (Lames psychiques), étiquetée par son identifiant.
     const donnee = armeDAptitude(ctx.sheet.features, action.itemId);
-    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon) };
+    if (donnee) return { key: donnee.id, properties: weaponRollProperties(donnee.weapon), damageType: donnee.weapon.damageType };
     const objet = ctx.inventoryData?.items.find((i) => i.id === action.itemId);
     const ref = objet ? ((objet as { ref?: { kind: "rule"; key: string } | { kind: "entity"; id: string } }).ref ?? null) : null;
     const brute = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
     // V4-137 : l'arme de pacte porte `pact` (Frappe occulte, Buveuse de vie la lisent).
     // V4-195 : sous Crosse des druides, le gourdin ou le bâton porte la caractéristique d'incantation.
     const donnees = brute && ref?.kind === "rule" ? sousLaCrosse(avecLePacte(brute, armeDePacteLiee(ctx.activeEffects, action.itemId)), ref.key, ctx.sheet.armeDeSort, ctx.sheet.spellcasting?.ability) : null;
-    return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees) } : null;
+    return ref?.kind === "rule" && donnees ? { key: ref.key, properties: weaponRollProperties(donnees), damageType: donnees.damageType } : null;
   })();
 
   // V4-95 : le Bouclier d'attraction des projectiles d'un personnage attire le tir qui vise une créature à 3 m de lui :
@@ -1956,6 +1958,8 @@ export async function resolveTargetedRoll(
         acBonus: 0,
         damage: null,
         ...(armeDuJet ? { weaponProperties: armeDuJet.properties } : {}),
+        // V4-197 (Balayage) : le type des dégâts de l'arme, que la suite sur une autre créature reprend.
+        ...(armeDuJet?.damageType ? { damageType: armeDuJet.damageType } : {}),
       };
       const pool = await reactorPool();
       // V3.1-207 : une réaction impose une sauvegarde à l'assaillant (Majesté souveraine) : ses bonus, lus seulement alors.
@@ -2302,6 +2306,12 @@ export async function resolveTargetedRoll(
       // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
       const exigences = exigencesDuJet(pool.candidates);
       if (exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+      // V4-197 (Fente, esquisse A) : le dernier pas de l'auteur, à son tour, finit-il au contact de la cible ?
+      if (exigences.elanMin !== null) {
+        const lignes = participantsSignes ?? (await listCombatParticipants(supabase, combat.id));
+        const auteur = actorParticipant ?? lignes.find((l) => l.entity_id !== null && l.entity_id === ctx?.entityId) ?? null;
+        roll = { ...roll, elan: elanDeLaLigne(auteur, target, turnStamp(combat.round, combat.turn_index), exigences.elanMin) };
+      }
       if (exigences.sauvegardesDeLaCible.length > 0) {
         const targetSaves: NonNullable<PendingRoll["targetSaves"]> = {};
         for (const carac of exigences.sauvegardesDeLaCible)

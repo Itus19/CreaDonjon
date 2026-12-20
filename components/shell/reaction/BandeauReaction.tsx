@@ -177,6 +177,23 @@ function Fenetre({
                   </select>
                 </label>
               )}
+              {choix.autres_cibles && choix.autres_cibles.length > 0 && (
+                <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+                  {t("autreCible")}
+                  <select
+                    value={secondes[index] ?? choix.autres_cibles[0]!.id}
+                    disabled={occupe}
+                    onChange={(e) => setSecondes((s) => ({ ...s, [index]: e.target.value }))}
+                    className="min-h-9 rounded-md border border-edge bg-panel px-2 text-xs text-ink"
+                  >
+                    {choix.autres_cibles.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.nom}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -189,6 +206,8 @@ function Fenetre({
                         use: true,
                         ...((frappes[index] ?? []).length > 0 ? { strikes: frappes[index] } : {}),
                         ...((frappes[index] ?? []).includes("trip") && secondes[index] ? { second_target: secondes[index] } : {}),
+                        // V4-197 (Balayage) : l'autre créature visée ; sans choix, la première (la plus blessée).
+                        ...(choix.autres_cibles && choix.autres_cibles.length > 0 ? { second_target: secondes[index] ?? choix.autres_cibles[0]!.id } : {}),
                       },
                       index
                     )

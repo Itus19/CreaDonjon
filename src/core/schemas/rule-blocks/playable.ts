@@ -187,6 +187,11 @@ export const zRollTrigger = z
      * Les marques des acteurs le disent ; ne le disant pas (aucune cible, ou marques non lues), non.
      */
     target_bears_effect: z.string().min(1).optional(),
+    /**
+     * V4-197 (Fente, esquisse A) : le dernier déplacement de l'auteur, à son tour, fait au moins `min_m` et finit au
+     * contact de la cible (`elanDuDernierPas`). Le jet le dit (`PendingRoll.elan`) ; ne le disant pas, non.
+     */
+    last_move_into_contact: z.object({ min_m: z.number().positive().max(30) }).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -200,6 +205,7 @@ export const zRollTrigger = z
     if (t.damage_types && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« des dégâts de ce type » ne se dit que d'un jet de dégâts." });
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
+    if (t.last_move_into_contact && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« après un élan » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });
@@ -448,6 +454,12 @@ export const zActivation = z.object({
    */
   follow_up: z.string().min(1).optional(),
   /**
+   * V4-197 (Balayage, esquisse A) : la suite vise une AUTRE créature, à `within_m` de la cible du jet et à
+   * l'allonge de l'attaquant, que le total de l'attaque aurait touchée (`autresCiblesDuCoup`). À la table, elle
+   * se choisit dans la fenêtre ; en solo, la plus blessée d'office. Sans créature possible, la réaction n'est pas offerte.
+   */
+  follow_up_other: z.object({ within_m: z.number().positive().max(9) }).optional(),
+  /**
    * V4-197 (Inspiration martiale) : ne se joue que par le jeton d'une autre règle qui l'accorde (`token.grants_also`) ;
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
    */
@@ -519,6 +531,9 @@ export const zActivationBlockData = z
     for (const a of d.activations) {
       if (a.refund_if_failed && (a.trigger?.on !== "roll" || a.trigger.when !== "failed")) {
         ctx.addIssue({ code: "custom", message: `« ${a.id} » : « coût rendu si le jet rate encore » ne va qu'avec une réaction à un jet raté.` });
+      }
+      if (a.follow_up_other && (!a.follow_up || a.trigger?.on !== "roll" || a.trigger.roll !== "attack")) {
+        ctx.addIssue({ code: "custom", message: `« ${a.id} » : une suite sur une autre créature demande une suite et une réaction à un jet d'attaque.` });
       }
       for (const ops of [a.roll_operations ?? [], ...(a.variants ?? []).map((v) => v.roll_operations ?? [])]) {
         for (const message of rollOperationProblems(a.trigger, ops)) ctx.addIssue({ code: "custom", message: `« ${a.id} » : ${message}` });

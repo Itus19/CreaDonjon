@@ -1,5 +1,6 @@
 import { mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import "server-only";
+import { poserDernierPas } from "@/src/core/rules/dernierPas";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
@@ -433,7 +434,9 @@ export async function spendMovementFor(
     undefined,
     (once, stamp) => {
       if (demi) return poserDemiDeplacement(once, demi.stamp, demi.reste);
-      return a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : once;
+      const avecAura = a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : once;
+      // V4-197 (Fente, esquisse A) : le pas de ce tour, d'un seul geste (un trait droit), lu par une réaction à élan.
+      return poserDernierPas(avecAura, stamp, moved);
     },
   );
   return r ? { ...r, moved, speedMetres: vitesse } : null;

@@ -1,4 +1,8 @@
 import "server-only";
+import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
+import { turnStamp } from "@/src/core/rules/rollWindow";
+import { approachVerbAt } from "@/src/core/rules/scenePositions";
+import { APPROACH_VERBS_FR } from "@/src/i18n/fr";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -92,10 +96,12 @@ function weaponDiceOf(ctx: CharacterActionContext, pending: PendingRequest, natu
   return des ? { weaponDice: { ...des, ...(pending.die_min ? { min: pending.die_min } : {}) } } : {};
 }
 
-function proprietesDeLArme(ctx: CharacterActionContext, pending: PendingRequest): { weaponProperties?: string[] } {
+function proprietesDeLArme(ctx: CharacterActionContext, pending: PendingRequest): { weaponProperties?: string[]; damageType?: string } {
   if (pending.kind !== "weapon_attack" && pending.kind !== "weapon_damage") return {};
   const tenue = armeDuPersonnage(ctx, pending.action_id);
-  return "error" in tenue || !tenue.weapon ? {} : { weaponProperties: weaponRollProperties(tenue.weapon) };
+  if ("error" in tenue || !tenue.weapon) return {};
+  // V4-197 (Balayage) : sur l'attaque, le type des dégâts de l'arme, que la suite sur une autre créature reprend.
+  return { weaponProperties: weaponRollProperties(tenue.weapon), ...(pending.kind === "weapon_attack" && tenue.weapon.damageType ? { damageType: tenue.weapon.damageType } : {}) };
 }
 
 /**
@@ -231,6 +237,13 @@ export async function soloRollWindow(
   // V4-197 (Assassin) : le premier round et les sauvegardes de la cible, lus seulement si une réaction en dépend.
   const exigences = kind === "damage" ? exigencesDuJet(pool.candidates) : null;
   if (exigences && combat && exigences.premierRound) roll = { ...roll, firstRound: combat.round === 1 };
+  // V4-197 (Fente, esquisse A) : le pas qui l'a rapproché de sa cible ; sans plan, la phrase le dit (un verbe de déplacement).
+  if (exigences && combat && exigences.elanMin !== null) {
+    const lignes = await listCombatParticipants(supabase, combat.id);
+    const auteur = lignes.find((l) => l.entity_id === params.ctx.entityId) ?? null;
+    const cible = lignes.find((l) => `participant:${l.id}` === roll.target) ?? null;
+    roll = { ...roll, elan: elanDeLaLigne(auteur, cible, turnStamp(combat.round, combat.turn_index), exigences.elanMin, approachVerbAt(params.pending.player_action_text ?? "", APPROACH_VERBS_FR) !== -1) };
+  }
   if (exigences && combat && exigences.sauvegardesDeLaCible.length > 0 && roll.target?.startsWith("participant:")) {
     const cible = (await listCombatParticipants(supabase, combat.id)).find((p) => `participant:${p.id}` === roll.target);
     if (cible) {

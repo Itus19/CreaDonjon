@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { characterSheet, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { FEAT_CATEGORIES } from "../schemas/rule-blocks/featBlocks";
 import { zChoicesBlockData } from "../schemas/rule-blocks/choices";
-import { zActivation, zRollTrigger, type Activation } from "../schemas/rule-blocks/playable";
+import { zActivation, zActivationBlockData, zRollTrigger, type Activation } from "../schemas/rule-blocks/playable";
 import { EMPTY_TURN_USAGE, eligibleReactions, type PendingRoll } from "./rollWindow";
 import type { TriggerActorState } from "./triggers";
 import { runEffectList } from "./effectList";
@@ -192,5 +192,68 @@ describe("V4-197 — une activation d'Initiative sur choix (une case avant le je
     ];
     expect(lignesDuBonusDInitiative(lignes, undefined)).toEqual(["moi"]);
     expect(lignesDuBonusDInitiative(lignes, 9)).toEqual(["moi", "amie"]);
+  });
+});
+
+describe("V4-197 — une autre cible pour la suite d'une réaction (Balayage)", () => {
+  it("garde les créatures voisines de la cible, à l'allonge, que le total touche, les plus blessées d'abord", async () => {
+    const { autresCiblesDuCoup } = await import("./autreCibleDuCoup");
+    const l = (id: string, x: number, y: number, ca: number | null, pv = 10, pvMax = 10, allie = false) => ({ id, nom: id, ca, pv, pvMax, pos: { x, y }, allie });
+    const lignes = [l("guerrier", 0, 0, 18, 30, 30, true), l("orc", 1.5, 0, 13), l("loup", 3, 1.5, 12, 4, 11), l("gobelin", 1.5, 1.5, 15, 3, 7), l("ogre", 1.5, -1.5, 19), l("archer", 6, 0, 10), l("mort", 3, 0, 10, 0, 7)];
+    const autres = autresCiblesDuCoup(lignes, { cible: "orc", auteur: "guerrier", rayonM: 1.5, allongeM: 1.5, total: 16 });
+    // Le loup est voisin de l'orc mais hors d'allonge ; l'ogre a une CA trop haute ; l'archer est loin ; le mort ne compte pas.
+    expect(autres.map((a) => a.id)).toEqual(["gobelin"]);
+    expect(autresCiblesDuCoup(lignes, { cible: "orc", auteur: "guerrier", rayonM: 1.5, allongeM: 3, total: 16 }).map((a) => a.id)).toEqual(["loup", "gobelin"]);
+  });
+
+  it("sans plan, garde le camp de la cible et écarte une CA inconnue", async () => {
+    const { autresCiblesDuCoup } = await import("./autreCibleDuCoup");
+    const s = (id: string, ca: number | null, allie: boolean) => ({ id, nom: id, ca, pv: 5, pvMax: 5, pos: null, allie });
+    const lignes = [s("guerrier", 18, true), s("ami", 10, true), s("orc", 13, false), s("gobelin", 12, false), s("ombre", null, false)];
+    expect(autresCiblesDuCoup(lignes, { cible: "orc", auteur: "guerrier", rayonM: 1.5, allongeM: 1.5, total: 14 }).map((a) => a.id)).toEqual(["gobelin"]);
+  });
+
+  it("le schéma accepte une suite sur une autre créature, seulement avec une suite", () => {
+    const base = { id: "balayage", label: { fr: "Balayage" }, cost: { action: "none", resources: [] }, targets: { kind: "self" }, effects: [], variants: null, trigger: { on: "roll", roll: "attack", subject: "self", when: "hit" } };
+    const suite = { id: "balayage-degats", label: { fr: "Balayage : dégâts" }, cost: { action: "none", resources: [] }, targets: { kind: "creature" }, effects: [], variants: null };
+    const bloc = (a: object) => zActivationBlockData.safeParse({ activations: [a, suite], durable_effects: [] }).success;
+    expect(bloc({ ...base, follow_up: "balayage-degats", follow_up_other: { within_m: 1.5 } })).toBe(true);
+    expect(bloc({ ...base, follow_up_other: { within_m: 1.5 } })).toBe(false);
+    expect(bloc({ ...base, trigger: { ...base.trigger, roll: "damage", when: "rolled" }, follow_up: "balayage-degats", follow_up_other: { within_m: 1.5 } })).toBe(false);
+  });
+});
+
+describe("V4-197 — le dernier pas compte (Fente)", () => {
+  it("écrit le pas de ce tour, le remplace au suivant, et lit l'élan au contact", async () => {
+    const { poserDernierPas, dernierPasDuTour, elanDuDernierPas } = await import("./dernierPas");
+    const once = poserDernierPas({ autre: "x" }, "2:1", 4.5);
+    expect(once.autre).toBe("x");
+    expect(dernierPasDuTour(once, "2:1")).toBe(4.5);
+    expect(dernierPasDuTour(once, "3:1")).toBeNull();
+    const court = poserDernierPas(once, "2:1", 1);
+    expect(dernierPasDuTour(court, "2:1")).toBe(1);
+    const base = { once, tour: "2:1", minM: 1.5 };
+    expect(elanDuDernierPas({ ...base, auteur: { x: 3, y: 3 }, cible: { x: 4.5, y: 4.5 } })).toBe(true);
+    expect(elanDuDernierPas({ ...base, auteur: { x: 3, y: 3 }, cible: { x: 6, y: 3 } })).toBe(false);
+    expect(elanDuDernierPas({ ...base, once: court, auteur: { x: 3, y: 3 }, cible: { x: 4.5, y: 3 } })).toBe(false);
+    expect(elanDuDernierPas({ ...base, tour: "3:1", auteur: null, cible: null })).toBe(false);
+    expect(elanDuDernierPas({ ...base, auteur: null, cible: null })).toBe(true);
+    expect(elanDuDernierPas({ ...base, auteur: null, cible: null, auContactSansPlan: false })).toBe(false);
+  });
+
+  it("lit l'élan sur les lignes du combat, et la phrase sans plan", async () => {
+    const { elanDeLaLigne } = await import("./dernierPas");
+    const ligne = (x: number | null, once: Record<string, string> = {}) => ({ turn_usage: { reaction_at: null, once }, pos_x: x, pos_y: x === null ? null : 0 });
+    expect(elanDeLaLigne(ligne(3, { "dernier-pas": "1:0|6" }), ligne(4.5), "1:0", 1.5)).toBe(true);
+    expect(elanDeLaLigne(ligne(3), ligne(4.5), "1:0", 1.5)).toBe(false);
+    expect(elanDeLaLigne(ligne(null), ligne(null), "1:0", 1.5, true)).toBe(true);
+    expect(elanDeLaLigne(ligne(null), ligne(null), "1:0", 1.5, false)).toBe(false);
+    expect(elanDeLaLigne(null, ligne(4.5), "1:0", 1.5)).toBe(false);
+  });
+
+  it("une réaction à élan ne se propose que si le jet le dit", () => {
+    const trig = { on: "roll", roll: "damage", subject: "self", when: "rolled", last_move_into_contact: { min_m: 1.5 } };
+    expect(zRollTrigger.safeParse(trig).success).toBe(true);
+    expect(zRollTrigger.safeParse({ ...trig, roll: "save" }).success).toBe(false);
   });
 });

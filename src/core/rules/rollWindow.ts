@@ -97,6 +97,8 @@ export interface PendingRoll {
    * V4-173 (Défense du chasseur supérieure) : il choisit aussi la variante d'une réaction selon le type.
    */
   damageType?: string | null;
+  /** V4-197 (Fente) : le dernier pas de l'auteur lui a donné l'élan (`elanDuDernierPas`), lu seulement si une réaction en dépend. */
+  elan?: boolean;
   /**
    * V4-173 : des dégâts qui ne viennent pas d'une attaque (sort à sauvegarde, souffle) ; `false` seulement.
    * Une réaction « contre une attaque » (Esquive instinctive) ne s'y offre pas ; une réaction aux dégâts subis, si.
@@ -372,6 +374,8 @@ export function eligibleReactions(p: {
     if (t.edge && p.roll.edge === false) continue;
     // V4-173 : Pourfendeur de colosses, seulement contre une cible déjà blessée.
     if (t.target_wounded && p.roll.targetWounded === false) continue;
+    // V4-197 (Fente) : seulement après un élan que le jet a vérifié.
+    if (t.last_move_into_contact && p.roll.elan !== true) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
@@ -660,9 +664,16 @@ export function varianteSelonLesDegats(activation: { variants?: readonly { id: s
 export function exigencesDuJet(candidates: readonly { activation: { roll_operations?: readonly RollOperation[] } }[]): {
   premierRound: boolean;
   sauvegardesDeLaCible: ("str" | "dex" | "con" | "int" | "wis" | "cha")[];
+  /** V4-197 (Fente) : l'élan minimal qu'une réaction exige ; `null` si aucune. */
+  elanMin: number | null;
 } {
   const ops = candidates.flatMap((c) => c.activation.roll_operations ?? []);
+  const elans = candidates.flatMap((c) => {
+    const t = (c.activation as { trigger?: { on: string; last_move_into_contact?: { min_m: number } } }).trigger;
+    return t?.on === "roll" && t.last_move_into_contact ? [t.last_move_into_contact.min_m] : [];
+  });
   return {
+    elanMin: elans.length > 0 ? Math.min(...elans) : null,
     premierRound: ops.some((o) => (o.op === "add_damage" || o.op === "target_save") && o.first_round === true),
     sauvegardesDeLaCible: [...new Set(ops.flatMap((o) => (o.op === "target_save" ? [o.ability] : [])))],
   };

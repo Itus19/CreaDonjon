@@ -31,6 +31,8 @@ export const zChoixReaction = z.object({
     })
     .optional(),
   participant_id: z.string().nullable().optional(),
+  /** V4-197 (Balayage, esquisse A) : les autres créatures que la suite peut viser, les plus blessées d'abord. */
+  autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
 });
 export type ChoixReaction = z.infer<typeof zChoixReaction>;
 

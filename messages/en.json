@@ -3336,6 +3336,7 @@
     "jetTestRate": "{what}: {total}, failure",
     "jetTestSansVerdict": "{what}: {total}",
     "frappeSecondeCible": "Also near the mage hand:",
+    "autreCible": "Also targets:",
     "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
