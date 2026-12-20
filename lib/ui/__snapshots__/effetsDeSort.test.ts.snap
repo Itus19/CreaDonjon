@@ -5,9 +5,8 @@ exports[`effets d'un sort dans le brouillon de briques > garde à l'identique le
   "differents": [
     "resistance",
     "sorcerous-burst",
-    "enlarge-reduce",
     "true-strike",
   ],
-  "total": 84,
+  "total": 86,
 }
 `;

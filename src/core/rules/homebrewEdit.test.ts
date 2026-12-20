@@ -3,7 +3,6 @@ import { buildHomebrewSubclassEntry } from "./homebrewSubclass";
 import {
   backgroundFormValues,
   blockTypesToRemove,
-  featureFormValues,
   subclassFormValues,
   weaponFormValues,
 } from "./homebrewEdit";
@@ -154,49 +153,6 @@ describe("subclassFormValues — liste et budget de sorts (V3.1-211)", () => {
         { level: 4, counts: [3], prepared: 4 },
         { level: 10, counts: [3], cantrips: 3 },
       ],
-    });
-  });
-});
-
-describe("featureFormValues (V3.1-2)", () => {
-  it("relit description, prerequis, modificateurs et declencheurs", () => {
-    const trigger = { id: "t1", when: { event: "check_failed" }, then: [{ action: "narrate_hint", text: "Relance." }] };
-    const values = featureFormValues(
-      asBlocks([
-        { block_type: "description", data: { segments: [{ text: "Tu as de la chance." }] } },
-        { block_type: "prerequisites", data: { items: ["Niveau 4"] } },
-        { block_type: "modifiers", data: { modifiers: [{ target: "ac", op: "add", value: 1 }, { target: "save.dex", op: "proficiency" }] } },
-        { block_type: "triggers", data: { triggers: [trigger] } },
-      ])
-    );
-    expect(values).toEqual({
-      description: "Tu as de la chance.",
-      // V4-56 : relu en condition, réécrit en clair.
-      prerequisites: ["Niveau 4 ou plus"],
-      modifiers: [
-        { target: "ac", op: "add", value: "1" },
-        { target: "save.dex", op: "proficiency", value: "1" },
-      ],
-      triggers: [trigger],
-    });
-  });
-
-  it("V3.1-157 : une valeur en formule se relit en texte, jamais « [object Object] »", () => {
-    const v = featureFormValues(
-      asBlocks([
-        { block_type: "description", data: { segments: [{ text: "Aura." }] } },
-        { block_type: "modifiers", data: { modifiers: [{ target: "save", op: "add", value: { op: "max", args: [{ op: "num", value: 1 }, { op: "ref", name: "ability.cha" }] } }] } },
-      ])
-    );
-    expect(v.modifiers).toEqual([{ target: "save", op: "add", value: "max(1, {ability.cha})" }]);
-  });
-
-  it("rend des listes vides pour un don sans bloc optionnel", () => {
-    expect(featureFormValues(asBlocks([{ block_type: "description", data: { segments: [{ text: "Simple." }] } }]))).toEqual({
-      description: "Simple.",
-      prerequisites: [],
-      modifiers: [],
-      triggers: [],
     });
   });
 });

@@ -423,6 +423,52 @@
       "enCours": "Opening…"
     },
     "editeur": {
+      "ceQueFaitLaRegle": "What the rule does",
+      "don": {
+        "categorie": "Category",
+        "repetable": "Repeatable (the feat can be taken more than once)",
+        "choixDistinct": "Choice that must differ each time (key, optional)"
+      },
+      "prerequis": {
+        "genre": "Condition",
+        "genres": {
+          "level": "Level",
+          "ability": "Ability",
+          "capability": "Capability",
+          "armor_training": "Armor training",
+          "class_level": "Class level",
+          "feat": "Other feat",
+          "text": "As text"
+        },
+        "niveauMin": "Minimum",
+        "caracteristique": "Ability",
+        "valeurMin": "Minimum score",
+        "ouUneAutre": "+ or another ability",
+        "capacites": {
+          "spellcasting": "Spellcasting",
+          "pact_magic": "Pact magic",
+          "fighting_style": "Fighting style"
+        },
+        "armures": {
+          "light": "Light",
+          "medium": "Medium",
+          "heavy": "Heavy",
+          "shield": "Shield"
+        },
+        "classe": "Class",
+        "choisir": "Choose…",
+        "texteExemple": "Member of the Wardens",
+        "retirer": "Remove",
+        "ajouter": "+ Add a condition",
+        "incomplet": "A condition is incomplete: choose its class, its feat, or write its text."
+      },
+      "etat": {
+        "nom": "Effect name",
+        "texte": "Effect text",
+        "retirer": "Remove",
+        "ajouter": "+ Add an effect",
+        "effetGarde": "The bricks the engine reads for this condition are kept as is."
+      },
       "nom": "Sheet name",
       "heritee": "Inherited sheet: each changed block is saved as an override in your variant; the original rule stays intact. Its name does not change here.",
       "ecrire": "Write",

@@ -269,7 +269,17 @@ export type CorpsEffet =
   /** Un effet hors du formulaire (dépense de ressource, inspiration) : conservé tel quel. */
   | { type: "opaque"; effet: EffectNode };
 
-export type BrouillonEffet = { uid: string; who: string; passage: string | null } & CorpsEffet;
+export type BrouillonEffet = {
+  uid: string;
+  who: string;
+  passage: string | null;
+  /**
+   * V4-63 : la sauvegarde d'une cible qui ne consent pas à l'effet posé
+   * (`apply_effect.unwilling_save`, V4-195 : Agrandissement/Rapetissement,
+   * Lévitation). Pas encore de champ : relue et réécrite telle quelle.
+   */
+  refus?: { ability: string; dc: FormulaNode };
+} & CorpsEffet;
 
 /** Les listes d'effets imbriquées d'une brique (échec et réussite d'une sauvegarde, touché et raté d'une attaque). */
 export function branchesDe(e: BrouillonEffet): BrouillonEffet[][] {
@@ -1034,7 +1044,7 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
 }
 
 function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture): BrouillonEffet {
-  const base = { uid: nouvelUid(), passage: ctx.passages?.[chemin] ?? null };
+  let base: { uid: string; passage: string | null; refus?: { ability: string; dc: FormulaNode } } = { uid: nouvelUid(), passage: ctx.passages?.[chemin] ?? null };
   const liste = (effets: readonly EffectNode[] | undefined, prefixe: string) => (effets ?? []).map((x, i) => effetVersBrouillon(x, `${prefixe}.${i}`, ctx));
   switch (e.action) {
     case "saving_throw": {
@@ -1106,6 +1116,7 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
     case "restore_resource":
       return { ...base, who: e.who, type: "restore_resource", cle: e.key, quantite: e.amount ? formatFormulaNode(e.amount) : "1", tout: e.all === true };
     case "apply_effect": {
+      if (e.unwilling_save) base = { ...base, refus: e.unwilling_save };
       const d = ctx.durables.get(e.effect);
       if (!d) return { ...base, who: e.who, type: "opaque", effet: e };
       if (durableSaisissable(d) && !ctx.repris.has(d.id)) {
@@ -1575,7 +1586,7 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
           ...(e.passage ? { passage: e.passage } : {}),
         });
       }
-      return { action: "apply_effect", who: e.who, effect: e.effectId };
+      return { action: "apply_effect", who: e.who, effect: e.effectId, ...(e.refus ? { unwilling_save: e.refus } : {}) };
     }
     case "grant_token": {
       const nom = e.nom.trim();
@@ -1596,12 +1607,12 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
           ...(e.passage ? { passage: e.passage } : {}),
         });
       }
-      return { action: "apply_effect", who: e.who, effect: e.effectId };
+      return { action: "apply_effect", who: e.who, effect: e.effectId, ...(e.refus ? { unwilling_save: e.refus } : {}) };
     }
     case "existing_durable": {
       const d = ctx.conserves.get(e.effectId);
       if (d && !ctx.durables.some((x) => x.id === d.id)) ctx.durables.push(d);
-      return { action: "apply_effect", who: e.who, effect: e.effectId };
+      return { action: "apply_effect", who: e.who, effect: e.effectId, ...(e.refus ? { unwilling_save: e.refus } : {}) };
     }
     case "apply_boost": {
       const nom = e.nom.trim();
@@ -1620,7 +1631,7 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
           ...(e.passage ? { passage: e.passage } : {}),
         });
       }
-      return { action: "apply_effect", who: e.who, effect: e.effectId };
+      return { action: "apply_effect", who: e.who, effect: e.effectId, ...(e.refus ? { unwilling_save: e.refus } : {}) };
     }
     case "grant_budget":
       return { action: "grant_budget", who: e.who, kind: e.kind, amount: formule(e.montant, `${ou}, montant`, ctx) };

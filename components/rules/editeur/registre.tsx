@@ -7,6 +7,12 @@ import BlocIncantation from "@/components/rules/editeur/BlocIncantation";
 import BlocEffets from "@/components/rules/editeur/BlocEffets";
 import BlocMonteeEnPuissance from "@/components/rules/editeur/BlocMonteeEnPuissance";
 import BlocDescription from "@/components/rules/editeur/BlocDescription";
+import BlocDon from "@/components/rules/editeur/BlocDon";
+import BlocPrerequis from "@/components/rules/editeur/BlocPrerequis";
+import BlocJouable from "@/components/rules/editeur/BlocJouable";
+import BlocModificateurs from "@/components/rules/editeur/BlocModificateurs";
+import BlocDeclencheurs from "@/components/rules/editeur/BlocDeclencheurs";
+import BlocEtat from "@/components/rules/editeur/BlocEtat";
 
 /**
  * V4-63 — le registre des éditeurs de bloc (`specs/editeur-de-fiche.md` §4.1) :
@@ -20,4 +26,11 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   effects: BlocEffets,
   scaling: BlocMonteeEnPuissance,
   description: BlocDescription,
+  feat: BlocDon,
+  prerequisites: BlocPrerequis,
+  // « Ce que la règle fait » : tient aussi ressources, lacunes et échecs forcés (BLOCS_DU_GROUPE_JOUABLE).
+  activation: BlocJouable,
+  modifiers: BlocModificateurs,
+  triggers: BlocDeclencheurs,
+  condition_effects: BlocEtat,
 };

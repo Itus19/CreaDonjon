@@ -95,8 +95,6 @@ export default function PlayableBricksEditor({
   const [brouillon, setBrouillon] = useState<Brouillon>(() => blocsVersBrouillon(entry.blocks));
   const [selection, setSelection] = useState<string | null>(null);
   const [survol, setSurvol] = useState<string | null>(null);
-  const [declarees, setDeclarees] = useState<RessourceDeclaree[]>([]);
-  const [ressourcesIndisponibles, setRessourcesIndisponibles] = useState(false);
   const [enCours, setEnCours] = useState(false);
   const [erreurs, setErreurs] = useState<string[]>([]);
   const [messageServeur, setMessageServeur] = useState<string | null>(null);
@@ -110,47 +108,15 @@ export default function PlayableBricksEditor({
   const texte = useMemo(() => texteDeLaRegle(entry.blocks), [entry.blocks]);
 
   // Les ressources des AUTRES règles, lues une seule fois à l'ouverture (docs/QUOTAS.md).
-  useEffect(() => {
-    if (officielle) return;
-    let annule = false;
-    chargerRessourcesDeclarees(worldSlug)
-      .then((r) => {
-        if (annule) return;
-        if (r) setDeclarees(r);
-        else setRessourcesIndisponibles(true);
-      })
-      .catch((erreur: unknown) => {
-        console.error("Ressources déclarées non chargées", erreur);
-        if (!annule) setRessourcesIndisponibles(true);
-      });
-    return () => {
-      annule = true;
-    };
-  }, [worldSlug, officielle]);
+  const { declarees, indisponibles: ressourcesIndisponibles } = useRessourcesDeclarees(worldSlug, !officielle);
 
   const etats = useMemo(() => regles.filter((r) => r.entryType === "condition").map((r) => ({ value: r.key, label: r.name })), [regles]);
   const nomsEtats = useMemo(() => Object.fromEntries(etats.map((e) => [e.value, e.label])), [etats]);
 
-  // Les ressources dépensables : celles du ruleset, plus celles que cette fiche déclare (pas encore enregistrées).
-  const ressources = useMemo(() => {
-    const parCle = new Map(declarees.map((r) => [r.key, r.label]));
-    for (const r of brouillon.ressources) {
-      const cle = r.key.trim() || cleDepuisLibelle(r.label);
-      if (cle !== "") parCle.set(cle, r.label.trim() || cle);
-    }
-    return [...parCle].map(([value, label]) => ({ value, label }));
-  }, [declarees, brouillon.ressources]);
-
-  const numeros = useMemo(() => {
-    const tous = new Map<string, number>();
-    for (const a of brouillon.activations) {
-      for (const [k, v] of numeroterEffets([a.effets, ...a.variantes.map((x) => x.effets)])) tous.set(k, v);
-    }
-    return tous;
-  }, [brouillon.activations]);
+  const ressources = useMemo(() => ressourcesDepensables(declarees, brouillon), [declarees, brouillon]);
+  const numeros = useMemo(() => numerosDuBrouillon(brouillon), [brouillon]);
 
   const surlignages = useMemo(() => surlignagesDuBrouillon(brouillon), [brouillon]);
-  const accordees = useMemo(() => accordeesParJeton(brouillon), [brouillon]);
   const fragments = useMemo(() => decouperTexte(texte, surlignages), [texte, surlignages]);
 
   const contexte: ContexteBriquesValeur = {
@@ -242,8 +208,6 @@ export default function PlayableBricksEditor({
     }
     onCancel();
   }
-
-  const majActivation = (i: number, a: BrouillonActivation) => setBrouillon({ ...brouillon, activations: remplacerA(brouillon.activations, i, a) });
 
   return (
     <FournisseurBriques value={contexte}>
@@ -356,7 +320,87 @@ export default function PlayableBricksEditor({
           </div>
 
           <div className="flex min-w-0 flex-1 flex-col gap-6">
-            <SectionRessources brouillon={brouillon} onChange={setBrouillon} ressources={ressources} />
+            <CorpsBriques
+              brouillon={brouillon}
+              onChange={setBrouillon}
+              ressources={ressources}
+              etats={etats}
+              sorts={regles.filter((r) => r.entryType === "spell").map((r) => ({ key: r.key, name: r.name }))}
+            />
+          </div>
+        </div>
+      </section>
+    </FournisseurBriques>
+  );
+}
+
+/** V4-63 : les ressources des AUTRES règles, lues une fois à l'ouverture (docs/QUOTAS.md) ; partagé avec l'éditeur de fiche. */
+export function useRessourcesDeclarees(worldSlug: string, actif: boolean): { declarees: RessourceDeclaree[]; indisponibles: boolean } {
+  const [declarees, setDeclarees] = useState<RessourceDeclaree[]>([]);
+  const [indisponibles, setIndisponibles] = useState(false);
+  useEffect(() => {
+    if (!actif) return;
+    let annule = false;
+    chargerRessourcesDeclarees(worldSlug)
+      .then((r) => {
+        if (annule) return;
+        if (r) setDeclarees(r);
+        else setIndisponibles(true);
+      })
+      .catch((erreur: unknown) => {
+        console.error("Ressources déclarées non chargées", erreur);
+        if (!annule) setIndisponibles(true);
+      });
+    return () => {
+      annule = true;
+    };
+  }, [worldSlug, actif]);
+  return { declarees, indisponibles };
+}
+
+/** Les ressources dépensables : celles du ruleset, plus celles que cette fiche déclare (pas encore enregistrées). */
+export function ressourcesDepensables(declarees: readonly RessourceDeclaree[], brouillon: Brouillon): { value: string; label: string }[] {
+  const parCle = new Map(declarees.map((r) => [r.key, r.label]));
+  for (const r of brouillon.ressources) {
+    const cle = r.key.trim() || cleDepuisLibelle(r.label);
+    if (cle !== "") parCle.set(cle, r.label.trim() || cle);
+  }
+  return [...parCle].map(([value, label]) => ({ value, label }));
+}
+
+/** Le numéro de chaque brique, toutes utilisations confondues. */
+export function numerosDuBrouillon(brouillon: Brouillon): Map<string, number> {
+  const tous = new Map<string, number>();
+  for (const a of brouillon.activations) {
+    for (const [k, v] of numeroterEffets([a.effets, ...a.variantes.map((x) => x.effets)])) tous.set(k, v);
+  }
+  return tous;
+}
+
+/**
+ * V4-63 — ce que la règle fait : ressources, utilisations, échecs forcés,
+ * auras et lacunes. Le corps de cet éditeur, partagé avec l'éditeur de fiche
+ * unique ; il lit son contexte de briques (`FournisseurBriques`) au-dessus de lui.
+ */
+export function CorpsBriques({
+  brouillon,
+  onChange,
+  ressources,
+  etats,
+  sorts,
+}: {
+  brouillon: Brouillon;
+  onChange: (b: Brouillon) => void;
+  ressources: readonly { value: string; label: string }[];
+  etats: readonly { value: string; label: string }[];
+  sorts: readonly { key: string; name: string }[];
+}) {
+  const t = useTranslations("regles.briques");
+  const accordees = useMemo(() => accordeesParJeton(brouillon), [brouillon]);
+  const majActivation = (i: number, a: BrouillonActivation) => onChange({ ...brouillon, activations: remplacerA(brouillon.activations, i, a) });
+  return (
+    <>
+            <SectionRessources brouillon={brouillon} onChange={onChange} ressources={ressources} />
             <section className="flex flex-col gap-3">
               <h3 className="block-title">{t("utilisations")}</h3>
               {brouillon.activations.map((a, i) => (
@@ -365,27 +409,24 @@ export default function PlayableBricksEditor({
                   activation={a}
                   accordeePar={accordees.get(a.id)}
                   onChange={(n) => majActivation(i, n)}
-                  onRemove={() => setBrouillon({ ...brouillon, activations: retirerA(brouillon.activations, i) })}
+                  onRemove={() => onChange({ ...brouillon, activations: retirerA(brouillon.activations, i) })}
                 />
               ))}
               <div className="w-fit">
-                <BoutonPetit onClick={() => setBrouillon({ ...brouillon, activations: [...brouillon.activations, nouvelleActivation(brouillon)] })}>
+                <BoutonPetit onClick={() => onChange({ ...brouillon, activations: [...brouillon.activations, nouvelleActivation(brouillon)] })}>
                   {t("ajouterUtilisation")}
                 </BoutonPetit>
               </div>
             </section>
             <SectionEchecs
               brouillon={brouillon}
-              onChange={setBrouillon}
+              onChange={onChange}
               etats={etats}
-              sorts={regles.filter((r) => r.entryType === "spell").map((r) => ({ key: r.key, name: r.name }))}
+              sorts={sorts}
             />
-            <SectionAuras brouillon={brouillon} onChange={setBrouillon} />
-            <SectionLacunes brouillon={brouillon} onChange={setBrouillon} />
-          </div>
-        </div>
-      </section>
-    </FournisseurBriques>
+            <SectionAuras brouillon={brouillon} onChange={onChange} />
+            <SectionLacunes brouillon={brouillon} onChange={onChange} />
+    </>
   );
 }
 

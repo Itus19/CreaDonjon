@@ -424,6 +424,52 @@
       "enCours": "Ouverture…"
     },
     "editeur": {
+      "ceQueFaitLaRegle": "Ce que la règle fait",
+      "don": {
+        "categorie": "Catégorie",
+        "repetable": "Se reprend (le don peut se prendre plusieurs fois)",
+        "choixDistinct": "Choix qui doit changer à chaque prise (clé, facultatif)"
+      },
+      "prerequis": {
+        "genre": "Condition",
+        "genres": {
+          "level": "Niveau",
+          "ability": "Caractéristique",
+          "capability": "Capacité",
+          "armor_training": "Formation d'armure",
+          "class_level": "Niveau de classe",
+          "feat": "Autre don",
+          "text": "En texte"
+        },
+        "niveauMin": "Minimum",
+        "caracteristique": "Caractéristique",
+        "valeurMin": "Valeur minimale",
+        "ouUneAutre": "+ ou une autre caractéristique",
+        "capacites": {
+          "spellcasting": "Sorts",
+          "pact_magic": "Magie de pacte",
+          "fighting_style": "Style de combat"
+        },
+        "armures": {
+          "light": "Légère",
+          "medium": "Intermédiaire",
+          "heavy": "Lourde",
+          "shield": "Bouclier"
+        },
+        "classe": "Classe",
+        "choisir": "Choisir…",
+        "texteExemple": "Appartenir à l'ordre des Gardiens",
+        "retirer": "Retirer",
+        "ajouter": "+ Ajouter une condition",
+        "incomplet": "Une condition n'est pas complète : choisis sa classe, son don ou écris son texte."
+      },
+      "etat": {
+        "nom": "Nom de l'effet",
+        "texte": "Texte de l'effet",
+        "retirer": "Retirer",
+        "ajouter": "+ Ajouter un effet",
+        "effetGarde": "Les briques que le moteur lit pour cet état se gardent telles quelles."
+      },
       "nom": "Nom de la fiche",
       "heritee": "Fiche héritée : chaque bloc changé s'enregistre comme une surcharge dans ta variante, la règle d'origine reste intacte. Son nom ne change pas ici.",
       "ecrire": "Écrire",
