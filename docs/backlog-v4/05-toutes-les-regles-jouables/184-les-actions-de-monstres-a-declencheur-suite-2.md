@@ -254,4 +254,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Le déguisement hors combat (mimique, fiélons) : ce que le personnage voit d'une créature déguisée, et comment il la perce (modèle de connaissance).
   - La malédiction du lycanthrope sur une Morsure : ce que devient un personnage maudit.
   - Détourner l'attaque à la table : une fenêtre à dessiner.
-- **Reste, sans choix de l'auteur** : les sorts de renfort Invisibilité, Restauration partielle et Dissipation de la magie des PNJ ; la Bénédiction d'un PNJ sur le personnage ; le trajet d'un téléport ; les Têtes réactives de l'hydre (une attaque d'opportunité de plus par tête) ; Détourner l'attaque contre un sort à jet d'attaque, contre un allié du personnage, ou quand le coup aurait raté. Le vampire n'est pas empêché de fuir en brume au soleil ou sur l'eau courante.
+- **Comblé ensuite, le même jour** :
+  - **Têtes réactives** de l'hydre (`reactionDOpportunite`, clé `tetes_reactives` de `turn_usage.once`) : une attaque d'opportunité de plus par tête vivante au-delà de la première, chaque round.
+  - **Renforts des PNJ** : Restauration partielle (l'état le plus grave d'un allié au contact : Paralysé, Aveuglé, Empoisonné, Assourdi) et Dissipation de la magie (les effets de sorts du camp adverse sur l'allié le plus gêné, à 36 m). L'Invisibilité sur soi était déjà jouée.
+  - **Bénédiction d'un PNJ allié sur le personnage** : des modificateurs de fiche (+1d4 aux attaques et sauvegardes), tenus par la concentration du lanceur.
+  - **Trajet du téléport** : un PNJ qui se téléporte en action bonus marche sa Vitesse, puis saute en ligne droite vers une place libre qu'il voit (`arriveeDansLaPiece`), par-dessus ce qu'on ne traverse pas à pied.
+  - **Détourner l'attaque contre un sort à jet d'attaque** du personnage : l'allié prend la place, le jet est relu contre sa CA, les dégâts vont à lui.
+- **Reste, une brique à part** : les réactions d'un PNJ contre l'attaque d'un autre PNJ (Parade, Détourner l'attaque contre un allié du personnage) ; le tour solo ne joue aujourd'hui ces réactions que contre le personnage. Le chef gobelin ne détourne pas un coup qui le manque : c'est voulu, il n'exposerait pas un allié pour rien.
+- Dissipation de la magie traite chaque effet comme un sort de niveau 3 ou moins (pas de test de caractéristique au-delà). Le vampire n'est pas empêché de fuir en brume au soleil ou sur l'eau courante.
