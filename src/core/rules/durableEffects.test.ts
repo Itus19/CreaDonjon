@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { evenementsDesAuteurs, sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, effetApresLaFin, expireEffects, instantiateDurableEffect, rollRepeatSave, type ActiveDurableEffect } from "./durableEffects";
+import { evenementsDesAuteurs, sortsVoles, activeEffectsForSheet, consumeToken, grantedActivations, effectFromRow, activationUnlocked, aggraverLEffet, effectToRow, effetsQuiFinissentAuGeste, effectsDueForRepeatSave, effetApresLaFin, expireEffects, instantiateDurableEffect, rollRepeatSave, apresLeJetRepete, retenueDuJetRate, type ActiveDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/playable";
 
 /**
@@ -518,5 +518,49 @@ describe("V4-197 — ce que font les auteurs (Voile psychique)", () => {
   it("se blesser soi-même ou sauvegarder soi-même ne compte pas ; sans auteur, pas de sauvegarde imposée", () => {
     expect(evenementsDesAuteurs([{ who: "pj", by: "pj" }], [{ who: "pj" }, { who: "entity:pj" }], "pj")).toEqual([]);
     expect(evenementsDesAuteurs([], [{ who: "participant:g1" }], undefined)).toEqual([]);
+  });
+});
+
+describe("V4-195 — Malédiction : le JS du début de tour qui fait perdre l'action", () => {
+  const maudit: ActiveDurableEffect = {
+    instanceId: "m1",
+    effectId: "bestow-curse-action",
+    activationId: "cast:bestow-curse",
+    label: "Malédiction (action perdue)",
+    bearer: "participant:g",
+    source: "pj",
+    conditions: [],
+    modifiers: [],
+    concentration: true,
+    endsOn: [],
+    remainingRounds: 10,
+    untilTurnEnd: null,
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: 1,
+    repeatSave: { ability: "wis", dc: 14, on: "turn_start", holdOnFail: { restrictions: ["no_action"] } },
+  };
+
+  it("réussi ou raté, le JS ne finit pas la malédiction", () => {
+    expect(apresLeJetRepete(maudit.repeatSave!, true).fin).toBeNull();
+    expect(apresLeJetRepete(maudit.repeatSave!, false).fin).toBeNull();
+  });
+
+  it("raté : l'action est interdite jusqu'à la fin du tour en cours du porteur", () => {
+    const r = retenueDuJetRate(maudit);
+    expect(r).toMatchObject({ instanceId: "m1:retenue", bearer: "participant:g", source: "pj", restrictions: ["no_action"], untilTurnEnd: { actor: "participant:g", left: 1 }, concentration: false, remainingRounds: null });
+    expect(r!.repeatSave).toBeUndefined();
+  });
+
+  it("sans retenue sur l'échec : rien", () => {
+    expect(retenueDuJetRate({ ...maudit, repeatSave: { ability: "wis", dc: 14 } })).toBeNull();
+  });
+});
+
+describe("V4-195 — Terreur : le JS refait hors de vue de la source", () => {
+  it("le drapeau de la fiche passe sur l'instance, avec son DD figé", () => {
+    const e = instantiateDurableEffect({ ...EFFRAYE, ends_on: [], repeat_save: { ability: "wis", dc: { op: "num", value: 13 }, only_if_source_unseen: true } }, { bearer: "g", source: "pj", activationId: "fear", round: 1, currentTurn: "pj", repeatSaveDc: 13 });
+    expect(e.repeatSave).toEqual({ ability: "wis", dc: 13, siLaSourceNeSeVoitPas: true });
   });
 });

@@ -18232,7 +18232,7 @@
       "gaps": [
         {
           "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
-          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour, qui fait perdre l'action sur un échec, se joue à la main (V4-195).",
+          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour aussi (variante « Action perdue ») : un échec interdit l'action jusqu'à la fin du tour, en solo comme à la table (V4-195).",
           "brick": "other"
         },
         {
@@ -18259,7 +18259,7 @@
         },
         {
           "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Le JS refait hors de vue du lanceur se joue à la main (V4-195).",
+          "missing": "Le JS refait à la fin d'un tour hors de vue du lanceur se joue en solo et à la table, selon la vue du moteur (lumière, sens, états, zones de vue) ; un mur d'un plan de table n'est pas lu, le MJ tranche (V4-195).",
           "brick": "other"
         }
       ]

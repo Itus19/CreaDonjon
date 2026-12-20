@@ -113,3 +113,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Fou rire** : un monstre de la table qui se relèverait par sa réaction reste À terre tant qu'il porte la restriction `no_stand_up` ; le JS refait aux dégâts, à l'Avantage, joue aussi quand une personne qui joue écrit elle-même les dégâts (`jetsRepetesAuxDegatsSignes`, lecture et retrait par la voie signée).
 - **Lenteur** : le d100 se lance aussi sur un sort de réaction d'un PJ joué par sa fenêtre (Bouclier) ; sur un échec, la réaction est comptée et les opérations du sort ne jouent pas (`sortEchoue`).
 - Reste, sans choix de l'auteur : la sauvegarde de Malédiction au début de chaque tour (variante « action perdue », brique à poser), Terreur (lâcher ce qu'on tient, JS hors de vue), Lévitation, Détection des pensées, Motif hypnotique (cube), retour de Clignotement, Glyphe de garde.
+
+## Fait, dix-septième lot (nouvelle PR, 20 décembre)
+
+- **Malédiction, variante « Action perdue »** : `repeat_save.hold_on_fail {restrictions}` ; le JS de Sagesse du début de chaque tour ne finit jamais l'effet ; raté, une retenue `no_action` tient jusqu'à la fin du tour en cours (`retenueDuJetRate`, datée par la ligne à la table, par la clé du porteur en solo). Le PNJ du solo perd son action ce tour ; à la table, la bascule lit aussi ces JS sans zone ni effet de chaque tour.
+- **Terreur** : `repeat_save.only_if_source_unseen` ; à la fin d'un tour où le porteur ne voit plus le lanceur (vue du moteur : lumière, sens, états, zones de vue), il refait le JS et une réussite y met fin. Un mur d'un plan de table n'est pas lu.
+- Reste, sans choix de l'auteur : Terreur (lâcher ce qu'on tient : aucun modèle des objets tenus d'un PNJ), Lévitation, Détection des pensées, Motif hypnotique (cube), retour de Clignotement, Glyphe de garde.
