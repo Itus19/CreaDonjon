@@ -1207,7 +1207,9 @@ export async function executeIntent(
       text: params.text,
     });
     if ("error" in cast) return cast;
-    const payload = { intent, facts: cast.facts, ...cast.detail };
+    // V4-184 (Détourner l'attaque) : l'allié qui a pris la place devient la cible des dégâts.
+    const detourne = cast.detail.redirected_target as { id: string; label: string } | undefined;
+    const payload = { intent: detourne ? { ...intent, target_id: detourne.id, target_label: detourne.label } : intent, facts: cast.facts, ...cast.detail };
     const eventId = await journalTurn(supabase, {
       campaignId: params.campaignId,
       callerId: params.callerId,

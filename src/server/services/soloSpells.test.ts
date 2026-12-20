@@ -115,9 +115,12 @@ let avantageSiCombattue = false;
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => null }));
 /** V4-184 : le Sanctuaire d'un PNJ sur la cible (sa sauvegarde a ses tests avec l'attaque d'arme). */
 let sanctuaireLu: { fait: string; perdue: boolean } | null = null;
+/** V4-184 : Détourner l'attaque du chef gobelin (son jeu a ses tests avec l'attaque d'arme). */
+let detourLu: { fait: string; cible: { id: string; label: string; ac: number; hp_current: number } } | null = null;
 vi.mock("@/src/server/services/opportunite", async (orig) => ({
   ...(await orig<typeof import("@/src/server/services/opportunite")>()),
   sanctuaireContreLePj: async () => sanctuaireLu,
+  detournerLAttaque: async () => detourLu,
 }));
 /** V4-195 (Murmures dissonants) : la Réaction de la cible est-elle encore libre ? */
 let reactionLibre = true;
@@ -264,6 +267,7 @@ beforeEach(() => {
   lignesDuCombat = LIGNES_DE_BASE.map((l) => ({ ...l }));
   zoneSurLePlan = null;
   sanctuaireLu = null;
+  detourLu = null;
   appels.length = 0;
   poussees = [];
   teleports = [];
@@ -330,6 +334,18 @@ describe("ce que le sort fait", () => {
     expect(appels).toEqual(["castSpell:0:sans-degats"]);
     expect(r.facts).toContain(sanctuaireLu.fait);
     expect(r.detail.sanctuary).toEqual({ target: "participant:g1", lost: true });
+  });
+
+  it("V4-184 : touché, le chef gobelin détourne le sort sur un allié ; le jet relu contre sa CA, les dégâts pour lui", async () => {
+    combatEnCours = { id: "combat-1", status: "running", round: 2 };
+    detourLu = { fait: "Le chef gobelin réagit (Redirect Attack) : Gobelin 2 prend sa place et devient la cible de l'attaque.", cible: { id: "g2", label: "Gobelin 2", ac: 15, hp_current: 7 } };
+    const r = await lancer("fire-bolt", gobelin, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(r.facts).toContain(detourLu.fait);
+    expect(r.detail.redirected_target).toEqual({ id: "participant:g2", label: "Gobelin 2" });
+    expect(r.detail.ac).toBe(15);
+    expect(r.detail.verdict).toBe("hit");
+    expect(r.facts.join(" ")).toContain("Dégâts sur Gobelin 2 : 7.");
   });
 
   it("une attaque ratée dépense le sort sans lancer de dégâts", async () => {
