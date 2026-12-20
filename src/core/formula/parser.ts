@@ -106,6 +106,16 @@ class Parser {
   private parseFactor(depth: number): FormulaNode {
     const t = this.peek();
 
+    // V4-63 : un nombre négatif (« -2 »), tel que `formatFormulaNode` l'écrit : relu par l'éditeur de fiche.
+    if (t.type === "-") {
+      this.advance();
+      const n = this.peek();
+      if (n.type !== "number") throw new FormulaParseError("Un signe moins seul ne precede qu'un nombre");
+      this.advance();
+      this.countNode();
+      return { op: "num", value: -n.value };
+    }
+
     if (t.type === "number") {
       this.advance();
       this.countNode();

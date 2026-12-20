@@ -1,0 +1,13 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`effets d'un sort dans le brouillon de briques > garde à l'identique les sorts du SRD qui ont des briques 1`] = `
+{
+  "differents": [
+    "resistance",
+    "sorcerous-burst",
+    "enlarge-reduce",
+    "true-strike",
+  ],
+  "total": 84,
+}
+`;

@@ -1,0 +1,167 @@
+import type { RuleEntryDetail } from "@/src/server/services/rules";
+import type { BlocDeFiche } from "@/src/core/rules/editeurDeFiche";
+import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
+import { isBlockType, type BlockType, type EntryType, type ScalingBlockData, type EffectsBlockData } from "@/src/core/schemas/rule-blocks";
+import { REQUIRED_BLOCKS } from "@/src/core/schemas/rule-blocks/entry-types";
+import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { COVERAGE_ENTRY_TYPES, coverageSummary } from "@/src/core/rules/activationEditor";
+import { generateScalingTable, resolveScalingTarget } from "@/src/core/rules/scaling";
+import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
+
+/**
+ * V4-63 — ce que la coquille de l'éditeur de fiche calcule sans réseau : les
+ * blocs qu'un type de fiche peut porter, une fiche vide pour « Créer », et
+ * l'aperçu (la fiche du wiki appliquée au brouillon, `specs/editeur-de-fiche.md`
+ * §4.1, point 3).
+ */
+
+/** Les blocs qu'on saisit dans l'éditeur, par type de fiche, dans l'ordre de la fiche. Une famille se branche en s'ajoutant ici (§5). */
+export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
+  spell: ["spell_casting", "effects", "scaling", "description"],
+};
+
+/** Les types de fiche que l'éditeur sait créer et modifier aujourd'hui. */
+export function typeBranche(entryType: string): entryType is EntryType {
+  return Object.prototype.hasOwnProperty.call(BLOCS_SAISIS, entryType);
+}
+
+/** Les blocs requis d'un type, déjà ouverts à la création. */
+export function blocsRequis(entryType: EntryType): readonly string[] {
+  return REQUIRED_BLOCKS[entryType] ?? [];
+}
+
+export const INCANTATION_PAR_DEFAUT: SpellCastingBlockData = {
+  level: 1,
+  school: "Evocation",
+  classes: [],
+  casting_time: { unit: "action", amount: 1 },
+  range: { kind: "distance", value: 18, unit: "m" },
+  duration: { unit: "instantaneous" },
+  concentration: false,
+  components: ["V", "S"],
+  ritual: false,
+};
+
+/** La donnée d'un bloc qu'on vient d'ajouter. `null` : le bloc a son propre brouillon vide (effets). */
+export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[]): unknown {
+  switch (blockType) {
+    case "spell_casting":
+      return INCANTATION_PAR_DEFAUT;
+    case "description":
+      return { segments: [{ text: "" }] };
+    case "scaling": {
+      const sc = blocs.find((b) => b.block_type === "spell_casting")?.data as SpellCastingBlockData | undefined;
+      const mineur = (sc?.level ?? 1) === 0;
+      return { axis: mineur ? "character_level" : "slot_level", base: mineur ? 1 : (sc?.level ?? 1), rule: null, table: {} } satisfies ScalingBlockData;
+    }
+    default:
+      return null;
+  }
+}
+
+export function ficheVide(entryType: EntryType): BlocDeFiche[] {
+  const blocs: BlocDeFiche[] = [];
+  for (const t of blocsRequis(entryType)) if (isBlockType(t)) blocs.push({ block_type: t, data: donneeNeuve(t, blocs) });
+  if (entryType === "spell") blocs.push({ block_type: "description", data: donneeNeuve("description", blocs) });
+  return blocs;
+}
+
+function texteDescription(blocks: readonly { blockType: string; data: unknown }[]): string {
+  const d = blocks.find((b) => b.blockType === "description")?.data as { segments?: { text: string }[] } | undefined;
+  return (d?.segments ?? []).map((s) => s.text).join("\n");
+}
+
+const SLOT_LEVEL_MAX = 9;
+const CHARACTER_LEVEL_MAX = 20;
+
+/**
+ * La fiche telle que le wiki l'affichera, pour `RuleEntryView` : mêmes blocs,
+ * mêmes gabarits, la table de montée en puissance déroulée comme le fait le
+ * serveur, l'état jouable calculé par la même fonction (`coverageSummary`).
+ * Ce que seul le serveur sait (renvois, créatures convoquées, traduction)
+ * n'y est pas : l'aperçu montre le brouillon, pas la base.
+ */
+export function apercuDeFiche(p: { entryKey: string; entryType: EntryType; name: string; blocks: readonly BlocDeFiche[] }): RuleEntryDetail {
+  const valides = p.blocks.filter((b): b is { block_type: BlockType; data: unknown } => isBlockType(b.block_type) && b.data !== null && b.data !== undefined);
+  const effets = valides.find((b) => b.block_type === "effects")?.data as EffectsBlockData | undefined;
+  const blocks = valides.map((b, i) => {
+    let data = b.data;
+    if (b.block_type === "scaling") {
+      const sc = b.data as ScalingBlockData;
+      const base = sc.rule ? resolveScalingTarget(sc.rule.target, effets) : undefined;
+      data = { ...sc, table: generateScalingTable(sc, sc.axis === "slot_level" ? SLOT_LEVEL_MAX : CHARACTER_LEVEL_MAX, base) };
+    }
+    return { id: `apercu:${b.block_type}`, blockType: b.block_type, display: { ...DEFAULT_BLOCK_DISPLAY[b.block_type] }, data, displayOrder: (i + 1) * 100 };
+  });
+  const couverture = (COVERAGE_ENTRY_TYPES as readonly string[]).includes(p.entryType) ? coverageSummary(blocks.map((b) => ({ blockType: b.blockType, data: b.data }))) : null;
+  return {
+    id: p.entryKey || "apercu",
+    entryKey: p.entryKey,
+    entryType: p.entryType,
+    name: p.name.trim() || "…",
+    sourceAttribution: null,
+    blocks,
+    missingBlocks: missingRequiredBlocks(p.entryType, blocks.map((b) => b.blockType), { descriptionText: texteDescription(blocks) }),
+    outgoingRefs: [],
+    incomingRefs: [],
+    modifiedBlockTypes: [],
+    personalReference: false,
+    isHomebrew: true,
+    houseVersion: false,
+    isOfficialBase: false,
+    tableRule: false,
+    coverage: couverture,
+  };
+}
+
+// --- Les primitives Portée, Zone, Durée (esquisse B) ------------------------
+
+/** Les distances qui reviennent dans le livre, en mètres : une pastille chacune, « autre… » pour le reste. */
+export const DISTANCES_COURANTES = [1.5, 3, 9, 18, 27, 36, 45, 90, 150, 300] as const;
+
+export const GENRES_PORTEE = ["self", "touch", "distance", "sight", "unlimited", "special"] as const;
+export const UNITES_DUREE_SORT = ["instantaneous", "round", "minute", "hour", "day", "until_dispelled", "special"] as const;
+export const UNITES_INCANTATION = ["action", "bonus_action", "reaction", "minute", "hour"] as const;
+
+/** Les mesures que demande une forme de zone, en mètres. */
+export function mesuresDeZone(forme: EffectArea["shape"]): ("rayon" | "cote" | "longueur" | "largeur" | "hauteur")[] {
+  switch (forme) {
+    case "sphere":
+    case "emanation":
+      return ["rayon"];
+    case "cylinder":
+      return ["rayon", "hauteur"];
+    case "cube":
+      return ["cote"];
+    case "line":
+      return ["longueur", "largeur"];
+    case "cone":
+      return ["longueur"];
+  }
+}
+
+/** Une zone neuve de cette forme, en gardant la taille et l'origine d'avant. Une émanation part toujours de soi. */
+export function zoneDeForme(avant: EffectArea | undefined, forme: EffectArea["shape"]): EffectArea {
+  const size = avant?.size ?? (forme === "line" ? 18 : 6);
+  const origin = forme === "emanation" || forme === "cone" || forme === "line" ? "self" : (avant?.origin ?? "point");
+  return {
+    shape: forme,
+    size,
+    ...(forme === "line" ? { width: avant?.width ?? 1.5 } : {}),
+    ...(forme === "cylinder" ? { height: avant?.height ?? 6 } : {}),
+    origin,
+    ...(avant?.chosen ? { chosen: true as const } : {}),
+  };
+}
+
+/** Un nombre de mètres lu d'un champ (virgule ou point) ; `null` s'il n'est pas positif. */
+export function metresLus(texte: string): number | null {
+  const n = Number(texte.trim().replace(",", "."));
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
+/** « 4,5 » : une distance écrite à la française. */
+export function metresEcrits(n: number): string {
+  return String(n).replace(".", ",");
+}

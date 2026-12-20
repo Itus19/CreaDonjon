@@ -9,7 +9,7 @@ import { SAVE_ABILITIES, SPELL_DAMAGE_TYPES } from "@/src/core/rules/homebrewSpe
 import { MODIFIER_TARGET_OPTIONS, modifierOpNeedsValue } from "@/src/core/rules/modifierTargets";
 import { isRollTarget } from "@/src/core/schemas/rule-blocks/primitives";
 import { BUDGET_KINDS } from "@/src/core/rules/actionBudget";
-import { TRIGGER_EVENTS, TRIGGER_ZONES } from "@/src/core/rules/triggers";
+import { ATTACK_REACHES, ATTACK_SOURCES, TRIGGER_EVENTS, TRIGGER_ZONES } from "@/src/core/rules/triggers";
 import { DAMAGE_TYPE_LABELS_FR, MODIFIER_OP_LABELS_FR, modifierTargetLabel } from "@/src/i18n/fr";
 import {
   ENTREES_AJOUT,
@@ -26,6 +26,7 @@ import {
 } from "@/lib/ui/briquesRegle";
 import ChampFormule from "@/components/rules/briques/ChampFormule";
 import ConditionEquipement from "@/components/rules/briques/ConditionEquipement";
+import PaletteBriques from "@/components/rules/briques/PaletteBriques";
 import { BoutonPetit, CarteBrique, ChampListe, ChampTexte, Citation, useContexteBriques } from "@/components/rules/briques/ContexteBriques";
 
 const UNITES_DUREE = ["round", "minute", "hour", "day", "until_turn_end", "until_rest", "permanent"] as const;
@@ -57,17 +58,7 @@ export function ListeEffets({
           sauvegardeParente={sauvegardeParente}
         />
       ))}
-      <div className="w-fit">
-        <Dropdown
-          value=""
-          options={[{ value: "", label: t("ajouterBrique") }, ...ENTREES_AJOUT.map((k) => ({ value: k, label: t(`ajout.${k}`) }))]}
-          onChange={(v) => {
-            const entree = ENTREES_AJOUT.find((k) => k === v);
-            if (entree) onChange([...effets, creerEffet(entree)]);
-          }}
-          aria-label={t("ajouterBrique")}
-        />
-      </div>
+      <PaletteBriques onAjouter={(entree) => onChange([...effets, creerEffet(entree)])} />
     </div>
   );
 }
@@ -126,6 +117,14 @@ function BriqueEffet({
           <ListeEffets effets={effet.reussite} onChange={(reussite) => onChange({ ...effet, reussite })} sauvegardeParente={{ ability: effet.ability, dc: effet.dc }} />
         </div>
       )}
+      {effet.type === "attack" && (
+        <div className="flex flex-col gap-3 border-l-2 border-dashed border-edge pl-3">
+          <span className="text-xs font-medium text-ink-soft">{t("siTouche")}</span>
+          <ListeEffets effets={effet.touche} onChange={(touche) => onChange({ ...effet, touche })} />
+          <span className="text-xs font-medium text-ink-soft">{t("siRate")}</span>
+          <ListeEffets effets={effet.rate} onChange={(rate) => onChange({ ...effet, rate })} />
+        </div>
+      )}
       {effet.type !== "opaque" && <Citation passage={effet.passage} onChange={(passage) => maj({ passage })} />}
     </CarteBrique>
   );
@@ -139,6 +138,24 @@ function ChampsEffet({ effet, maj, sauvegardeParente }: { effet: BrouillonEffet;
   const options = etats.length === 0 ? [{ value: "", label: t("aucunEtat") }] : [{ value: "", label: t("choisirEtat") }, ...etats];
 
   switch (effet.type) {
+    case "attack":
+      return (
+        <>
+          <ChampListe
+            libelle={t("attaque.portee")}
+            valeur={effet.portee}
+            options={ATTACK_REACHES.map((r) => ({ value: r, label: t(`attaque.portees.${r}`) }))}
+            onChange={(v) => maj({ portee: ATTACK_REACHES.find((r) => r === v) ?? effet.portee })}
+          />
+          <ChampListe
+            libelle={t("attaque.source")}
+            valeur={effet.source}
+            options={ATTACK_SOURCES.map((r) => ({ value: r, label: t(`attaque.sources.${r}`) }))}
+            onChange={(v) => maj({ source: ATTACK_SOURCES.find((r) => r === v) ?? effet.source })}
+          />
+          <ChampFormule libelle={t("attaque.bonus")} valeur={effet.bonus} onChange={(bonus) => maj({ bonus })} />
+        </>
+      );
     case "saving_throw":
       return (
         <>

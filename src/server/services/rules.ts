@@ -2312,44 +2312,9 @@ export async function createHomebrewWeapon(
   return { entryKey, rulesetId: rulesetIdAfterBlock };
 }
 
-/** Gabarit label/mise en page par defaut (retour utilisateur, import JSON) — meme table que `scripts/ingest-srd.ts`, pour qu'un fichier ecrit a la main n'ait pas a connaitre les six mises en page (specs/regles-blocs.md §4) juste pour un premier import. Toujours ecrasable par un `display` explicite dans le fichier. */
-export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: string }> = {
-  description: { label: "Description", layout: "prose" },
-  spell_casting: { label: "Incantation", layout: "key_values" },
-  effects: { label: "Effets", layout: "formula_list" },
-  scaling: { label: "Montée en puissance", layout: "progression_table" },
-  class_progression: { label: "Progression", layout: "progression_table" },
-  custom_table: { label: "Table", layout: "table" },
-  weapon: { label: "Arme", layout: "key_values" },
-  armor: { label: "Armure", layout: "key_values" },
-  item_properties: { label: "Propriétés", layout: "key_values" },
-  charges: { label: "Charges", layout: "key_values" },
-  stat_block: { label: "Caractéristiques", layout: "key_values" },
-  traits: { label: "Aptitudes spéciales", layout: "key_values" },
-  actions: { label: "Actions", layout: "key_values" },
-  legendary_actions: { label: "Actions légendaires", layout: "key_values" },
-  prerequisites: { label: "Prérequis", layout: "chips" },
-  feat: { label: "Don", layout: "chips" },
-  class_basics: { label: "Bases de classe", layout: "key_values" },
-  spellcasting_progression: { label: "Incantation", layout: "key_values" },
-  subclass_slot: { label: "Sous-classe", layout: "key_values" },
-  background: { label: "Historique", layout: "key_values" },
-  condition_effects: { label: "Effets", layout: "key_values" },
-  subclass_features: { label: "Aptitudes", layout: "progression_table" },
-  granted_spells: { label: "Sorts toujours préparés", layout: "table" },
-  subclass_spellcasting: { label: "Incantation", layout: "key_values" },
-  forced_save_failures: { label: "Échecs automatiques", layout: "key_values" },
-  species_traits: { label: "Traits", layout: "key_values" },
-  class_equipment: { label: "Équipement de départ", layout: "key_values" },
-  modifiers: { label: "Effets chiffrés", layout: "key_values" },
-  triggers: { label: "Déclencheurs", layout: "key_values" },
-  character_rules: { label: "Règles de personnage", layout: "key_values" },
-  choices: { label: "Choix", layout: "key_values" },
-  resources: { label: "Ressources", layout: "key_values" },
-  activation: { label: "Activations", layout: "key_values" },
-  coverage: { label: "Couverture", layout: "key_values" },
-  currency_system: { label: "Système monétaire", layout: "key_values" },
-};
+/** V4-63 : la table vit dans le noyau, l'aperçu de l'éditeur de fiche la lit aussi côté client. */
+export { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
+import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
 
 export interface ImportRulesetEntryInput {
   entry_key?: string;
@@ -2562,6 +2527,8 @@ export async function replaceHomebrewEntry(
   const existing = await getHomebrewEntryForEdit(supabase, { rulesetId: params.rulesetId, entryKey: params.entryKey });
   if (!existing) return { ok: false, reason: "not_found" };
   if (existing.entryType !== params.entry.entry_type) return { ok: false, reason: "type_mismatch" };
+  // V4-63 : l'éditeur de fiche unique n'envoie pas la classe parente ; elle se garde.
+  if (params.entry.parent_class_key === undefined && existing.parentClassKey) params = { ...params, entry: { ...params.entry, parent_class_key: existing.parentClassKey } };
 
   // V3.1-94 : une version maison se réécrit d'un seul tenant (une nouvelle copie `replace_entry`).
   if (existing.houseVersion) {

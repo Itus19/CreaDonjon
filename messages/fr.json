@@ -423,6 +423,10 @@
       "enCours": "Ouverture…"
     },
     "briques": {
+      "palette": {"ajouter": "Ajouter ▸", "titre": "Briques à ajouter", "annuler": "Annuler", "familles": {"jets": "Jets", "degatsSoins": "Dégâts et soins", "etats": "États et durées", "deplacement": "Déplacement", "sortsCreatures": "Sorts et créatures", "ressourcesRecit": "Ressources et récit"}, "aide": {"attack": "un jet contre la CA, avec ce qui arrive si elle touche ou rate", "saving_throw": "la cible résiste, avec un échec et une réussite", "roll": "un tirage nommé, lu par la suite", "advantage": "sur un jet précis, pour une durée", "deal_damage": "une formule et un type", "heal": "rend des points de vie", "temp_hp": "des points de vie temporaires", "apply_state": "À terre, Empoisonné… pour une durée", "remove_condition": "met fin à un état", "apply_modifier": "un bonus ou un malus qui dure", "move": "pousser, tirer, rapprocher", "cast_spell": "lance un sort par sa fiche", "transform": "prendre la forme d'une créature", "summon": "faire venir une créature", "grant_budget": "une action ou un déplacement de plus", "restore_resource": "regagner des usages", "grant_token": "autorise une autre utilisation tant qu'il dure", "narrate_hint": "une indication pour le récit, sans effet de jeu"}},
+      "attaque": {"portee": "Portée", "portees": {"melee": "Au contact", "ranged": "À distance"}, "source": "Attaque de", "sources": {"weapon": "arme", "spell": "sort"}, "bonus": "Bonus d'attaque"},
+      "siTouche": "Si elle touche",
+      "siRate": "Si elle rate",
       "echecs": {"ajouter": "+ Sauvegarde contre vos sorts", "titre": "Sauvegardes contre vos sorts", "aide": "Ce que vos règles font à la sauvegarde d'une cible contre votre sort : un échec d'office (Mante de majesté) ou le désavantage (Embuscade magique), selon un état de la cible ou le vôtre.", "brique": "Sauvegarde contre vos sorts", "retirer": "Retirer", "contre": "Contre", "retirerSort": "Retirer ce sort", "siLaCibleEst": "Si la cible est", "parVous": "… par vous (l'état vient de votre effet)", "ajouterAutre": "+ Une autre règle de sauvegarde", "resultat": "Résultat", "echecDOffice": "Échec d'office", "desavantage": "Désavantage", "si": "Si", "laCible": "la cible", "vous": "vous", "estDansLEtat": "est dans l'état", "etesDansLEtat": "êtes dans l'état", "tousVosSorts": "tous vos sorts", "cesSorts": "ces sorts…"},
       "reaction": {
         "declenchement": "Déclenchement",
@@ -510,6 +514,7 @@
       "retirerCitation": "Retirer la citation",
       "ajouterBrique": "+ Ajouter une brique",
       "ajout": {
+        "attack": "Attaque",
         "saving_throw": "Jet de sauvegarde",
         "deal_damage": "Dégâts",
         "heal": "Soins",
@@ -529,6 +534,7 @@
         "grant_token": "Accorder une utilisation"
       },
       "effet": {
+        "attack": "Attaque",
         "saving_throw": "Jet de sauvegarde",
         "deal_damage": "Dégâts",
         "heal": "Soins",

@@ -26,24 +26,7 @@ import { effectsV1ToV2, parseCastingTime, parseDuration, parseMaterial, parseRan
  *   jamais un pas constant a deviner.
  */
 
-export const SPELL_SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"] as const;
-export type SpellSchool = (typeof SPELL_SCHOOLS)[number];
-export const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
-export const SPELL_DAMAGE_TYPES = [
-  "acid",
-  "bludgeoning",
-  "cold",
-  "fire",
-  "force",
-  "lightning",
-  "necrotic",
-  "piercing",
-  "poison",
-  "psychic",
-  "radiant",
-  "slashing",
-  "thunder",
-] as const;
+export { SPELL_SCHOOLS, SAVE_ABILITIES, SPELL_DAMAGE_TYPES, type SpellSchool } from "../schemas/rule-blocks/spellBlocks";
 
 export interface HomebrewSpellEffectInput {
   kind: "save" | "attack" | "none";

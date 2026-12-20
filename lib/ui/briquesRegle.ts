@@ -10,13 +10,14 @@
  * Aucun effet ici : pas de réseau, pas de React.
  */
 import { containsDice, formatFormulaNode, FormulaError, parseFormula, type FormulaNode } from "@/src/core/formula";
+import { appliedEffectIds } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { pruneOrphanDurableEffects } from "@/src/core/rules/activationEditor";
 import { OPS_BY_TARGET_CATEGORY, modifierOpNeedsValue, modifierTargetOption } from "@/src/core/rules/modifierTargets";
 import type { ModifierOp } from "@/src/core/rules/sheet";
 import { isRollTarget, type Aura, type EquipmentCondition, type Modifier, type Patch } from "@/src/core/schemas/rule-blocks/primitives";
 import { zModifiersBlockData, type ModifiersBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { BudgetKind } from "@/src/core/rules/actionBudget";
-import type { ConditionNode, EffectNode, TriggerZone } from "@/src/core/rules/triggers";
+import type { AttackReach, AttackSource, ConditionNode, EffectNode, TriggerZone } from "@/src/core/rules/triggers";
 import {
   REACTION_MOMENTS,
   REACTION_ROLLS,
@@ -219,7 +220,10 @@ export interface BrouillonModificateur {
 }
 
 export type CorpsEffet =
-  | { type: "saving_throw"; ability: string; dc: string; echec: BrouillonEffet[]; reussite: BrouillonEffet[] }
+  /** `conserve` : les champs que le formulaire ne saisit pas (éclaboussure de Couteau de glace…), gardés tels quels (V4-63). */
+  | { type: "saving_throw"; ability: string; dc: string; echec: BrouillonEffet[]; reussite: BrouillonEffet[]; conserve?: Record<string, unknown> }
+  /** V4-63 : une attaque (de sort ou d'arme), son bonus en formule, ce qui se passe si elle touche ou rate. */
+  | { type: "attack"; portee: AttackReach; source: AttackSource; bonus: string; touche: BrouillonEffet[]; rate: BrouillonEffet[] }
   | { type: "deal_damage"; montant: string; typeDegats: string }
   | { type: "heal"; montant: string }
   /** ADR 0095 (V3.1-204). */
@@ -266,6 +270,13 @@ export type CorpsEffet =
   | { type: "opaque"; effet: EffectNode };
 
 export type BrouillonEffet = { uid: string; who: string; passage: string | null } & CorpsEffet;
+
+/** Les listes d'effets imbriquées d'une brique (échec et réussite d'une sauvegarde, touché et raté d'une attaque). */
+export function branchesDe(e: BrouillonEffet): BrouillonEffet[][] {
+  if (e.type === "saving_throw") return [e.echec, e.reussite];
+  if (e.type === "attack") return [e.touche, e.rate];
+  return [];
+}
 
 // --- Les réactions à un jet (V3.1-161, ADR 0075) ----------------------------
 
@@ -580,10 +591,7 @@ export function accordeesParJeton(b: Brouillon): Map<string, string> {
   const parcourir = (liste: readonly BrouillonEffet[]) => {
     for (const e of liste) {
       if (e.type === "grant_token" && e.accorde !== "") sortie.set(e.accorde, e.nom.trim() || e.effectId);
-      if (e.type === "saving_throw") {
-        parcourir(e.echec);
-        parcourir(e.reussite);
-      }
+      for (const branche of branchesDe(e)) parcourir(branche);
     }
   };
   for (const a of b.activations) {
@@ -737,6 +745,7 @@ export function avecApresSort(a: BrouillonActivation, changement: Partial<Brouil
 
 /** Ce que la liste « Ajouter une brique » propose (« Avantage / désavantage » et « Modificateur temporaire » écrivent le même effet). */
 export const ENTREES_AJOUT = [
+  "attack",
   "saving_throw",
   "deal_damage",
   "heal",
@@ -757,16 +766,23 @@ export const ENTREES_AJOUT = [
 ] as const;
 export type EntreeAjout = (typeof ENTREES_AJOUT)[number];
 
+/** V4-63 (esquisse B choisie par l'auteur le 20 décembre 2026) : la palette « Ajouter ▸ », en six familles. Chaque brique y est une fois. */
+export const FAMILLES_BRIQUES: readonly { cle: string; briques: readonly EntreeAjout[] }[] = [
+  { cle: "jets", briques: ["attack", "saving_throw", "roll", "advantage"] },
+  { cle: "degatsSoins", briques: ["deal_damage", "heal", "temp_hp"] },
+  { cle: "etats", briques: ["apply_state", "remove_condition", "apply_modifier"] },
+  { cle: "deplacement", briques: ["move"] },
+  { cle: "sortsCreatures", briques: ["cast_spell", "transform", "summon"] },
+  { cle: "ressourcesRecit", briques: ["grant_budget", "restore_resource", "grant_token", "narrate_hint"] },
+];
+
 /** Tous les identifiants d'effets qui durent déjà posés ou conservés dans le brouillon. */
 export function idsEffetsPris(b: Brouillon): Set<string> {
   const pris = new Set(b.durablesConserves.map((d) => d.id));
   const parcourir = (liste: readonly BrouillonEffet[]) => {
     for (const e of liste) {
       if (e.type === "apply_state" || e.type === "apply_boost" || e.type === "grant_token" || e.type === "existing_durable") pris.add(e.effectId);
-      if (e.type === "saving_throw") {
-        parcourir(e.echec);
-        parcourir(e.reussite);
-      }
+      for (const branche of branchesDe(e)) parcourir(branche);
     }
   };
   for (const a of b.activations) {
@@ -800,6 +816,8 @@ export function nouvelEffet(entree: EntreeAjout, b: Brouillon): BrouillonEffet {
   switch (entree) {
     case "saving_throw":
       return { ...base, who: "target", type: "saving_throw", ability: "wis", dc: "{spell_save_dc}", echec: [], reussite: [] };
+    case "attack":
+      return { ...base, who: "target", type: "attack", portee: "ranged", source: "spell", bonus: "{spell_attack_bonus}", touche: [], rate: [] };
     case "deal_damage":
       return { ...base, who: "target", type: "deal_damage", montant: "1d6", typeDegats: "" };
     case "heal":
@@ -1000,11 +1018,28 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
   }
 }
 
+/**
+ * V4-63 : une brique gardée telle quelle (seuil de PV du Mot de pouvoir…) garde
+ * aussi les effets qui durent qu'elle pose, sinon le bloc réécrit les perdrait.
+ */
 function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): BrouillonEffet {
+  const b = effetVersBrouillonBrut(e, chemin, ctx);
+  if (b.type === "opaque") {
+    for (const id of appliedEffectIds([e])) {
+      const d = ctx.durables.get(id);
+      if (d) ctx.conserves.set(id, d);
+    }
+  }
+  return b;
+}
+
+function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture): BrouillonEffet {
   const base = { uid: nouvelUid(), passage: ctx.passages?.[chemin] ?? null };
   const liste = (effets: readonly EffectNode[] | undefined, prefixe: string) => (effets ?? []).map((x, i) => effetVersBrouillon(x, `${prefixe}.${i}`, ctx));
   switch (e.action) {
-    case "saving_throw":
+    case "saving_throw": {
+      const { action: _a, who: _w, ability: _ab, dc: _dc, on_fail: _f, on_pass: _p, ...reste } = e;
+      void [_a, _w, _ab, _dc, _f, _p];
       return {
         ...base,
         who: e.who,
@@ -1013,7 +1048,9 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
         dc: formatFormulaNode(e.dc),
         echec: liste(e.on_fail, `${chemin}.on_fail`),
         reussite: liste(e.on_pass, `${chemin}.on_pass`),
+        ...(Object.keys(reste).length > 0 ? { conserve: reste } : {}),
       };
+    }
     case "deal_damage":
       return { ...base, who: e.who, type: "deal_damage", montant: formatFormulaNode(e.amount), typeDegats: e.damage_type ?? "" };
     case "heal":
@@ -1123,10 +1160,20 @@ function effetVersBrouillon(e: EffectNode, chemin: string, ctx: CtxLecture): Bro
       ctx.conserves.set(d.id, d);
       return { ...base, who: e.who, type: "existing_durable", effectId: d.id };
     }
+    // V4-63 : le jet d'attaque se saisit (brique « Attaque »).
+    case "attack":
+      return {
+        ...base,
+        who: e.who,
+        type: "attack",
+        portee: e.reach,
+        source: e.source,
+        bonus: formatFormulaNode(e.bonus),
+        touche: liste(e.on_hit, `${chemin}.on_hit`),
+        rate: liste(e.on_miss, `${chemin}.on_miss`),
+      };
     case "spend_resource":
     case "grant_inspiration":
-    // V4-104 : le jet d'attaque ne se saisit pas encore dans le formulaire (V4-63) ; il est conservé tel quel.
-    case "attack":
     case "reveal":
     // V4-112 (C17, C20) : relever un mort, mettre fin à un effet, conservés tels quels (V4-63).
     case "raise_dead":
@@ -1483,6 +1530,20 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
         dc: formule(e.dc, `${ou}, DD`, ctx),
         ...(echec.length > 0 ? { on_fail: echec } : {}),
         ...(reussite.length > 0 ? { on_pass: reussite } : {}),
+        ...(e.conserve ?? {}),
+      } as EffectNode;
+    }
+    case "attack": {
+      const touche = e.touche.map((x, i) => effetEcrit(x, `${ou}, si touché ${i + 1}`, activationId, ctx));
+      const rate = e.rate.map((x, i) => effetEcrit(x, `${ou}, si raté ${i + 1}`, activationId, ctx));
+      return {
+        action: "attack",
+        who: e.who,
+        reach: e.portee,
+        source: e.source,
+        bonus: formule(e.bonus, `${ou}, bonus d'attaque`, ctx),
+        ...(touche.length > 0 ? { on_hit: touche } : {}),
+        ...(rate.length > 0 ? { on_miss: rate } : {}),
       };
     }
     case "deal_damage":
@@ -1584,6 +1645,11 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
         ? { action: "restore_resource", who: e.who, key: e.cle.trim() || "?", all: true }
         : { action: "restore_resource", who: e.who, key: e.cle.trim() || "?", amount: formule(e.quantite, `${ou}, quantité`, ctx) };
     case "opaque":
+      // V4-63 : les effets qui durent qu'elle pose repartent avec elle.
+      for (const id of appliedEffectIds([e.effet])) {
+        const d = ctx.conserves.get(id);
+        if (d && !ctx.durables.some((x) => x.id === d.id)) ctx.durables.push(d);
+      }
       return e.effet;
   }
 }
@@ -1596,6 +1662,10 @@ function passagesEffets(prefixe: string, liste: readonly BrouillonEffet[], sorti
     if (e.type === "saving_throw") {
       passagesEffets(`${p}.on_fail`, e.echec, sortie);
       passagesEffets(`${p}.on_pass`, e.reussite, sortie);
+    }
+    if (e.type === "attack") {
+      passagesEffets(`${p}.on_hit`, e.touche, sortie);
+      passagesEffets(`${p}.on_miss`, e.rate, sortie);
     }
   });
 }
@@ -1815,10 +1885,7 @@ export function surlignagesDuBrouillon(b: Brouillon): Surlignage[] {
   const effets = (liste: readonly BrouillonEffet[]) => {
     for (const e of liste) {
       ajouter(e.uid, e.passage, famille(e));
-      if (e.type === "saving_throw") {
-        effets(e.echec);
-        effets(e.reussite);
-      }
+      for (const branche of branchesDe(e)) effets(branche);
     }
   };
   for (const r of b.ressources) ajouter(r.uid, r.passage, "cout");
@@ -1890,7 +1957,9 @@ export interface ApercuBouton {
 }
 
 function sauvegardesDe(liste: readonly BrouillonEffet[]): { ability: string; dc: string }[] {
-  return liste.flatMap((e) => (e.type === "saving_throw" ? [{ ability: e.ability, dc: e.dc }, ...sauvegardesDe(e.echec), ...sauvegardesDe(e.reussite)] : []));
+  return liste.flatMap((e) =>
+    e.type === "saving_throw" ? [{ ability: e.ability, dc: e.dc }, ...sauvegardesDe(e.echec), ...sauvegardesDe(e.reussite)] : branchesDe(e).flatMap(sauvegardesDe)
+  );
 }
 
 export function apercuBouton(a: BrouillonActivation): ApercuBouton {
@@ -1929,10 +1998,7 @@ export function numeroterEffets(listes: readonly (readonly BrouillonEffet[])[]):
     for (const e of liste) {
       n += 1;
       numeros.set(e.uid, n);
-      if (e.type === "saving_throw") {
-        parcourir(e.echec);
-        parcourir(e.reussite);
-      }
+      for (const branche of branchesDe(e)) parcourir(branche);
     }
   };
   listes.forEach(parcourir);
