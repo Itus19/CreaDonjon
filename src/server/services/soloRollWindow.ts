@@ -370,6 +370,8 @@ export async function fenetreSurDegatsDePnj(
     typeDeDegats?: string | null;
     /** V4-138 : les dégâts frappent le familier du personnage (son entité) : seules les réactions sur son familier s'offrent (Engagement du maître des chaînes). */
     familier?: string;
+    /** V4-197 (Champ protecteur) : les dégâts frappent un compagnon (`participant:<id>`) ; seules les réactions aux dégâts d'un allié s'offrent. */
+    allie?: string;
   },
 ): Promise<{ kind: "window"; windowId: string } | { kind: "continue"; degats: number; names: string | null }> {
   const sansReaction = { kind: "continue" as const, degats: params.degats, names: null };
@@ -383,7 +385,7 @@ export async function fenetreSurDegatsDePnj(
   const roll: PendingRoll = {
     kind: "damage",
     roller: `participant:${params.pnjParticipantId}`,
-    target: params.familier ?? params.pc.entityId,
+    target: params.familier ?? params.allie ?? params.pc.entityId,
     natural: null,
     total: params.degats,
     critRange: 20,

@@ -195,7 +195,7 @@ import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type Zones
 import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, vaPrudemment, type AutreSurLePlan } from "@/src/core/rules/deplacement";
 import type { TerrainDuPlan } from "@/src/core/rules/planPaths";
 import { walkPath } from "@/src/core/rules/planPaths";
-import { EMPTY_TURN_USAGE, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, protegeSesAllies, turnUsageOf, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { coverAcBonus, coverBetween } from "@/src/core/rules/planCover";
 import { defensesSousLEau, lireSelle, marquesDeSelle, MARQUE_SOUS_L_EAU, monterEnSelle, montureControlee, montureDressee } from "@/src/core/rules/combatsParticuliers";
 import { trancherLesSelles } from "@/src/server/services/selleSolo";
@@ -2526,10 +2526,14 @@ async function jouerTourDesPnjSansSelles(
       const fenetreLegendaire = sansFenetre && contexteLegendaire !== null && pausePossible() && i === attaques.length - 1;
       // V4-138 : son familier touché, le personnage peut lui donner la Résistance (Engagement du maître des chaînes, sa Réaction).
       const familierDuPj = cible.id !== pj.id && cible.entity_id !== null && pj.entity_id !== null && maitreDuFamilier.get(cible.entity_id) === pj.entity_id;
-      if ((!sansFenetre || fenetreLegendaire) && (cible.id === pj.id || familierDuPj) && jet.touche && degats > 0 && pj.entity_id) {
+      // V4-197 (Champ protecteur) : un compagnon touché, le personnage qui protège ses alliés peut réduire les dégâts.
+      const compagnonTouche = cible.id !== pj.id && !familierDuPj && cible.is_ally === pj.is_ally && pj.entity_id !== null;
+      if (compagnonTouche && ficheDuPj === undefined && jet.touche && degats > 0) ficheDuPj = await resolveCharacterActionContext(supabase, pj.entity_id!, params.campaignId, params.locale ?? "fr");
+      const allieProtege = compagnonTouche && ficheDuPj !== undefined && ficheDuPj !== null && protegeSesAllies(ficheDuPj.sheet.features);
+      if ((!sansFenetre || fenetreLegendaire) && (cible.id === pj.id || familierDuPj || allieProtege) && jet.touche && degats > 0 && pj.entity_id) {
         ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
         const fenetre = ficheDuPj
-          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null, ...(familierDuPj && cible.entity_id ? { familier: cible.entity_id } : {}) })
+          ? await fenetreSurDegatsDePnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, locale: params.locale ?? "fr", pc: ficheDuPj, pnjParticipantId: pnj.id, label: `${pnj.label} blesse ${cible.label} : ${degats} dégâts`, degats, typeDeDegats: jet.typesPortes[0] ?? null, ...(familierDuPj && cible.entity_id ? { familier: cible.entity_id } : allieProtege ? { allie: `participant:${cible.id}` } : {}) })
           : null;
         if (fenetre?.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);

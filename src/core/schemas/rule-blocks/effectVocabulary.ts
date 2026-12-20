@@ -147,6 +147,8 @@ export const zEndsOn = z.union([
   z.object({ event: z.literal("dismissed") }),
   /** V4-195 — une créature à son contact y consacre une action (Motif hypnotique : « tirer de son hébétude ») : le geste « je secoue ». */
   z.object({ event: z.literal("shaken") }),
+  /** V4-197 (Rempart de force) : l'effet tombe quand celui qui l'a posé devient Neutralisé (ou pire). */
+  z.object({ event: z.literal("source_incapacitated") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
 
@@ -557,7 +559,8 @@ export const zDurableEffect = z.object({
    * V4-197 (Jeu de jambes défensif) : des ajouts lancés UNE fois à la pose, avec les nombres de la source (un dé à la CA
    * jusqu'au début du tour suivant), puis gardés comme un nombre parmi les modificateurs de l'instance.
    */
-  frozen_modifiers: z.array(z.object({ target: z.string().min(1).max(60), op: z.literal("add"), value: zFormulaNode })).min(1).max(4).optional(),
+  // V4-197 (Bond psi) : `max` aussi, un plancher figé (« une Vitesse de vol égale au double de votre Vitesse »).
+  frozen_modifiers: z.array(z.object({ target: z.string().min(1).max(60), op: z.enum(["add", "max"]), value: zFormulaNode })).min(1).max(4).optional(),
   duration: zEffectDuration,
   /** Lié à la concentration de la source : la rompre retire l'effet. */
   concentration: z.boolean(),

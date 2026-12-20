@@ -23,6 +23,8 @@ export interface CoutDuGeste {
   sortDAction?: true;
   /** V4-197 (Frappes agiles) : une frappe à mains nues, offerte si une Inspiration vient de se dépenser ce tour. */
   frappeAgile?: true;
+  /** V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque d'arme se paie par l'action Bonus une fois l'action épuisée. */
+  pendantLaConcentration?: true;
   /**
    * V4-173 : une attaque d'arme contre cette cible (`participant:<id>`), retenue comme cible initiale du tour. Avec
    * Briseur de hordes (`aLOption`), l'attaque qui dépasse le compte se joue gratuitement contre une autre créature à

@@ -412,4 +412,13 @@ describe("V4-197 — appliquerMecanique", () => {
     });
     expect(() => appliquerMecanique(sousClasse(), { "voie-inventee": { subclass_columns: { columns: [], rows: [{ level: 3, values: { autre: 1 } }] } } })).toThrow(/voie-inventee/);
   });
+
+  it("reprend en entier les sorts accordés d'une aptitude (lancer gratuit, caractéristique) ; une caractéristique inconnue est refusée", () => {
+    const entries = sousClasse();
+    const sorts = { spells: [{ key: "sort-invente", at_level: 18, always_prepared: true, ability: "int", free_cast: { uses: 1, refresh: "long_rest" } }] };
+    appliquerMecanique(entries, { "voie-inventee-coup-invente": { granted_spells: sorts } });
+    const blocs = entries.find((e) => e.entry_key === "voie-inventee-coup-invente")!.blocks.filter((b) => b.block_type === "granted_spells");
+    expect(blocs.map((b) => [b.data, b.display_order])).toEqual([[sorts, 140]]);
+    expect(() => appliquerMecanique(sousClasse(), { "voie-inventee-coup-invente": { granted_spells: { spells: [{ key: "x", ability: "luck" }] } } })).toThrow(/voie-inventee-coup-invente/);
+  });
 });

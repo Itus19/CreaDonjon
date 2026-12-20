@@ -249,6 +249,8 @@ function subjectMatches(trigger: RollTrigger, roll: PendingRoll, actorId: string
       return roll.kind === "damage" && roll.target === actorId;
     case "damage_against_familiar":
       return roll.kind === "damage" && roll.targetFamiliarOf === actorId;
+    case "damage_against_ally":
+      return roll.kind === "damage" && roll.target !== null && (roll.target === actorId || (mine !== undefined && teams[roll.target] === mine));
     case "ally":
       return roll.roller !== actorId && mine !== undefined && mine === theirs;
     case "enemy":
@@ -376,6 +378,8 @@ export function eligibleReactions(p: {
     if (t.target_wounded && p.roll.targetWounded === false) continue;
     // V4-197 (Fente) : seulement après un élan que le jet a vérifié.
     if (t.last_move_into_contact && p.roll.elan !== true) continue;
+    // V4-197 (Frappe psionique) : seulement les dégâts d'une arme ; un jet sans arme connue (un sort) n'en ouvre pas.
+    if (t.weapon_only && p.roll.weaponProperties === undefined) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
@@ -391,7 +395,9 @@ export function eligibleReactions(p: {
     if (c.activation.when?.wielding !== undefined && !wieldingAllows(c.activation.when.wielding, p.roll.weaponProperties)) continue;
     // Relancer les dés de l'arme n'a de sens que si le jet les connaît : sinon, ni proposée ni comptée (Sauvagerie martiale sur un sort).
     if ((c.activation.roll_operations ?? []).some((o) => o.op === "reroll_weapon_dice") && !p.roll.damage?.weaponDice) continue;
-    if (t.range && !withinRange(p.positions?.[c.actorId], p.positions?.[p.roll.roller], t.range.value)) continue;
+    // V4-197 (Champ protecteur, Frappe psionique) : des dégâts contre un allié, ou `range_to_target`, se mesurent jusqu'à la cible.
+    const mesure = t.subject === "damage_against_ally" || t.range_to_target ? p.roll.target : p.roll.roller;
+    if (t.range && !withinRange(p.positions?.[c.actorId], mesure !== null ? p.positions?.[mesure] : undefined, t.range.value)) continue;
     const numbers = p.ctx.actors[c.actorId]?.numbers ?? {};
     if (!requirementMet(c.activation, p.ctx, c.actorId, p.rng)) continue;
     const reaction = c.activation.cost.action === "reaction";
@@ -688,4 +694,9 @@ export function attaquesEnRetour(roll: PendingRoll, jouees: readonly { actorId: 
   return jouees.flatMap((c) =>
     c.operations.flatMap((o) => (o.op === "weapon_attack" && (!o.if_missed || rate) && c.actorId !== roll.roller ? [{ actorId: c.actorId, cible: roll.roller, melee: o.reach === "melee" }] : [])),
   );
+}
+
+/** V4-197 (Champ protecteur) : une fiche qui réagit aux dégâts d'un allié ; sans elle, le solo n'ouvre pas de fenêtre sur un compagnon touché. */
+export function protegeSesAllies(features: readonly { activation?: { activations: readonly { trigger?: { on: string; subject?: string } }[] } }[]): boolean {
+  return features.some((f) => (f.activation?.activations ?? []).some((a) => a.trigger?.on === "roll" && a.trigger.subject === "damage_against_ally"));
 }
