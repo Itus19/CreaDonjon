@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import spellEffects from "@/data/srd/spell-effects-2024.json";
 import { zEffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
-import { brouillonVersEffetsDeSort, effetsDeSortVersBrouillon } from "./effetsDeSort";
+import { brouillonVersEffetsDeSort, effetsDeSortDepuisProposition, effetsDeSortVersBrouillon } from "./effetsDeSort";
 import { memeDonnee } from "@/src/core/rules/editeurDeFiche";
 
 const NOMS: Record<string, string> = { poisoned: "Empoisonné", prone: "À terre", frightened: "Effrayé", charmed: "Charmé", restrained: "Entravé", blinded: "Aveuglé" };
@@ -52,5 +52,29 @@ describe("effets d'un sort dans le brouillon de briques", () => {
     // en texte), Agrandissement (sauvegarde d'une cible non consentante) et Frappe sûre (une liste vide). L'éditeur
     // ne réécrit le bloc que si l'on touche à ses briques : une fiche ouverte puis enregistrée reste intacte.
     expect({ total: entrees.length, differents }).toMatchSnapshot();
+  });
+});
+
+describe("V4-63 : « Proposer depuis le texte » pour un sort", () => {
+  it("garde la charge de la première activation proposée comme effets du sort", () => {
+    const activation = {
+      activations: [
+        {
+          id: "souffle",
+          label: { fr: "Souffle" },
+          cost: { action: "action", resources: [] },
+          targets: { kind: "creature" },
+          effects: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 2, faces: 6 }, damage_type: "fire" }],
+          variants: [],
+        },
+      ],
+      durable_effects: [],
+    };
+    const effets = effetsDeSortDepuisProposition([{ blockType: "activation", data: activation }], NOMS);
+    expect(effets?.effects[0]).toMatchObject({ action: "deal_damage", damage_type: "fire" });
+    expect(zEffectsBlockData.safeParse(effets).success).toBe(true);
+  });
+  it("rien de saisissable : pas de bloc", () => {
+    expect(effetsDeSortDepuisProposition([{ blockType: "resources", data: { resources: [] } }], NOMS)).toBeNull();
   });
 });

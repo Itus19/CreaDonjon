@@ -1,18 +1,16 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import Dropdown from "@/components/shared/Dropdown";
 import Checkbox from "@/components/shared/Checkbox";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import type { Ability } from "@/src/core/rules/sheet";
-import { SAVE_ABILITIES, SPELL_DAMAGE_TYPES } from "@/src/core/rules/homebrewSpell";
+import { SAVE_ABILITIES, SPELL_DAMAGE_TYPES } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { MODIFIER_TARGET_OPTIONS, modifierOpNeedsValue } from "@/src/core/rules/modifierTargets";
 import { isRollTarget } from "@/src/core/schemas/rule-blocks/primitives";
 import { BUDGET_KINDS } from "@/src/core/rules/actionBudget";
 import { ATTACK_REACHES, ATTACK_SOURCES, TRIGGER_EVENTS, TRIGGER_ZONES } from "@/src/core/rules/triggers";
 import { DAMAGE_TYPE_LABELS_FR, MODIFIER_OP_LABELS_FR, modifierTargetLabel } from "@/src/i18n/fr";
 import {
-  ENTREES_AJOUT,
   deplacerA,
   nouveauModificateur,
   opsPourCible,
@@ -42,7 +40,6 @@ export function ListeEffets({
   /** V3.1-197 : le JS dont cette liste est une branche (le JS répété le reprend par défaut). */
   sauvegardeParente?: SauvegardeParente;
 }) {
-  const t = useTranslations("regles.briques");
   const { creerEffet } = useContexteBriques();
   return (
     <div className="flex flex-col gap-2">

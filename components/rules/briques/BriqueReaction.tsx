@@ -4,7 +4,7 @@ import { useTranslations } from "next-intl";
 import Checkbox from "@/components/shared/Checkbox";
 import Dropdown from "@/components/shared/Dropdown";
 import { REACTION_ROLLS, REACTION_SUBJECTS } from "@/src/core/schemas/rule-blocks/playable";
-import { SPELL_SCHOOLS } from "@/src/core/rules/homebrewSpell";
+import { SPELL_SCHOOLS } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import {
   avecApresSort,
   avecDeclencheur,

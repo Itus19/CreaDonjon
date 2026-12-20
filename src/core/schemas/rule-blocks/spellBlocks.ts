@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zLocalized } from "./primitives";
-import { zEffectArea, zEffectPayload, appliedEffectIds } from "./effectVocabulary";
+import { zEffectArea, zEffectPayload, zPassage, appliedEffectIds, effectBrickPaths } from "./effectVocabulary";
 import type { EffectNode } from "../../rules/triggers";
 
 /**
@@ -145,11 +145,15 @@ export const zEffectsBlockData = zEffectPayload
        * (`effects.0`, `effects.0.on_fail.1`), comme `activation.passages`. Lu par
        * l'éditeur de fiche seulement ; le moteur ne le lit jamais.
        */
-      passages: z.record(z.string().max(200), z.string().min(1).max(600)).optional(),
+      passages: z.record(z.string().max(200), zPassage).optional(),
     })
   )
   .superRefine((d, ctx) => {
     if (d.targets.range !== undefined) ctx.addIssue({ code: "custom", message: "La portée d'un sort vit dans `spell_casting`, pas dans `targets`." });
     if (d.targets.area !== undefined || d.targets.kind === "area") ctx.addIssue({ code: "custom", message: "La zone d'un sort vit dans `spell_casting`, pas dans `targets`." });
+    const chemins = new Set(["targets", ...effectBrickPaths("effects", d.effects), ...(d.variants ?? []).flatMap((v, k) => effectBrickPaths(`variants.${k}.effects`, v.effects))]);
+    for (const cle of Object.keys(d.passages ?? {})) {
+      if (!chemins.has(cle)) ctx.addIssue({ code: "custom", message: `Le passage « ${cle} » ne désigne aucune brique.` });
+    }
   });
 export type EffectsBlockData = z.infer<typeof zEffectsBlockData>;

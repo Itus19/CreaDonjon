@@ -24,6 +24,20 @@ import { TAILLES } from "../../rules/tailles";
 /** V3.1-132 : une citation du texte de la règle, attachée à une brique. Facultative. */
 export const zPassage = z.string().trim().min(1).max(2000);
 
+/**
+ * V3.1-132 — les chemins des briques d'une liste d'effets, dans l'ordre de
+ * l'éditeur, branches comprises (sauvegarde : `on_fail`/`on_pass` ; V4-63,
+ * attaque : `on_hit`/`on_miss`). Une citation (`passages`) s'attache à l'un d'eux.
+ */
+export function effectBrickPaths(prefix: string, effects: readonly EffectNode[]): string[] {
+  return effects.flatMap((e, i) => {
+    const p = `${prefix}.${i}`;
+    if (e.action === "saving_throw") return [p, ...effectBrickPaths(`${p}.on_fail`, e.on_fail ?? []), ...effectBrickPaths(`${p}.on_pass`, e.on_pass ?? [])];
+    if (e.action === "attack") return [p, ...effectBrickPaths(`${p}.on_hit`, e.on_hit ?? []), ...effectBrickPaths(`${p}.on_miss`, e.on_miss ?? [])];
+    return [p];
+  });
+}
+
 // --- qui est visé ------------------------------------------------------------
 
 export const EFFECT_TARGET_KINDS = ["self", "creature", "ally", "enemy", "point", "area"] as const;

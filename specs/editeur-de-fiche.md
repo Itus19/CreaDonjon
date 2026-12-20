@@ -118,6 +118,8 @@ Changer la forme d'un bloc touche quatre endroits. Chaque ticket de famille les 
 
 ### 4.1 Sa forme : une coquille et trois registres
 
+**État (V4-63, 20 décembre 2026, ADR 0181)** : la coquille, la route et le registre existent (`components/rules/editeur/`, `src/core/rules/editeurDeFiche.ts`, `/api/worlds/[slug]/rules/sheet`) ; le sort est branché, les autres familles suivent une à une.
+
 L'éditeur est **une coquille** qui ne connaît aucune famille, et **un registre d'éditeurs de bloc**. Il rejoint les deux registres qui existent déjà et partage leurs clés :
 
 | Registre | Clé | Existe |

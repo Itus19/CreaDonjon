@@ -20,6 +20,7 @@ export default function BlocDescription({ data, onChange }: PropsEditeurDeBloc) 
         <textarea
           value={texte}
           rows={6}
+          data-texte-regle=""
           onChange={(e) => onChange({ ...d, segments: e.target.value.split(/\n\s*\n/).map((x) => ({ text: x })) })}
           className="w-full rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm leading-relaxed text-ink outline-none"
         />

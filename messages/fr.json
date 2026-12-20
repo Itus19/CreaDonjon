@@ -422,6 +422,130 @@
       "modifierBriques": "Modifier les briques",
       "enCours": "Ouverture…"
     },
+    "editeur": {
+      "nom": "Nom de la fiche",
+      "heritee": "Fiche héritée : chaque bloc changé s'enregistre comme une surcharge dans ta variante, la règle d'origine reste intacte. Son nom ne change pas ici.",
+      "ecrire": "Écrire",
+      "apercu": "Aperçu",
+      "onglets": "Écrire ou voir l'aperçu",
+      "lecture": "Lecture de la fiche…",
+      "lectureImpossible": "Impossible de relire cette fiche.",
+      "retirerBloc": "Retirer",
+      "garde": "Ce bloc n'a pas encore d'éditeur : il se garde tel quel.",
+      "ajouterBloc": "Ajouter un bloc :",
+      "proposer": "Proposer depuis le texte",
+      "propositionEnCours": "Lecture du texte…",
+      "propositionARelire": "Proposition du modèle : relis-la, corrige-la, puis enregistre. Rien n'est écrit avant.",
+      "enregistrer": "Enregistrer",
+      "enregistrementEnCours": "Enregistrement…",
+      "enregistrementImpossible": "Impossible d'enregistrer cette fiche.",
+      "annuler": "Annuler",
+      "corrigerAvant": "Corrige les erreurs signalées avant d'enregistrer.",
+      "portee": {
+        "titre": "Portée",
+        "genres": {
+          "self": "Personnelle",
+          "touch": "Contact",
+          "distance": "Distance",
+          "sight": "À vue",
+          "unlimited": "Illimitée",
+          "special": "Spéciale"
+        },
+        "autre": "autre…",
+        "metres": "mètres"
+      },
+      "duree": {
+        "titre": "Durée",
+        "unites": {
+          "instantaneous": "Instantanée",
+          "round": "Round",
+          "minute": "Minute",
+          "hour": "Heure",
+          "day": "Jour",
+          "until_dispelled": "Jusqu'à dissipation",
+          "special": "Spéciale"
+        },
+        "nombre": "Combien",
+        "ouDeclenche": "ou jusqu'à déclenchement",
+        "concentration": "Concentration"
+      },
+      "zone": {
+        "titre": "Zone",
+        "aucune": "Aucune",
+        "formes": {
+          "cone": "Cône",
+          "line": "Ligne",
+          "sphere": "Sphère",
+          "cube": "Cube",
+          "cylinder": "Cylindre",
+          "emanation": "Émanation"
+        },
+        "mesures": {
+          "rayon": "Rayon",
+          "cote": "Côté",
+          "longueur": "Longueur",
+          "largeur": "Largeur",
+          "hauteur": "Hauteur"
+        },
+        "depuis": "Depuis",
+        "origines": {
+          "self": "la personne qui lance",
+          "point": "un point choisi"
+        },
+        "auChoix": "Taille au choix de la personne qui lance",
+        "dessin": "Dessin de la zone, à l'échelle",
+        "etalon": "1 case = 1,5 m",
+        "hauteurDe": "hauteur"
+      },
+      "incantation": {
+        "niveau": "Niveau",
+        "tourDeMagie": "Tour de magie",
+        "ecole": "École",
+        "classes": "Classes qui l'apprennent",
+        "temps": "Temps d'incantation",
+        "unites": {
+          "action": "Action",
+          "bonus_action": "Action bonus",
+          "reaction": "Réaction",
+          "minute": "Minute",
+          "hour": "Heure"
+        },
+        "combien": "Combien",
+        "composantes": "Composantes",
+        "composante": {
+          "V": "Verbale",
+          "S": "Somatique",
+          "M": "Matérielle"
+        },
+        "rituel": "Rituel",
+        "materiel": "Composante matérielle",
+        "prix": "Prix",
+        "consume": "Consommée"
+      },
+      "effets": {
+        "porteeAilleurs": "La portée et la zone se règlent dans l'incantation.",
+        "variantes": "Variantes",
+        "variantesAide": "Un sort aux formes au choix (Tempête de grêle, Lumières dansantes) : une variante par forme."
+      },
+      "description": {
+        "texte": "Texte de la règle (un paragraphe par ligne vide ; sélectionne un passage pour le citer dans une brique)",
+        "page": "Référence de page",
+        "pageExemple": "Manuel du joueur, p. 245"
+      },
+      "montee": {
+        "axe": "Monte avec",
+        "axes": {
+          "slot_level": "le niveau d'emplacement",
+          "character_level": "le niveau du personnage"
+        },
+        "base": "Niveau de base",
+        "regleGardee": "Règle de calcul gardée telle quelle ; les paliers ci-dessous s'y ajoutent.",
+        "palier": "Niveau",
+        "formule": "Formule",
+        "retirer": "Retirer",
+        "ajouterPalier": "Ajouter un palier"
+      }
+    },
     "briques": {
       "palette": {"ajouter": "Ajouter ▸", "titre": "Briques à ajouter", "annuler": "Annuler", "familles": {"jets": "Jets", "degatsSoins": "Dégâts et soins", "etats": "États et durées", "deplacement": "Déplacement", "sortsCreatures": "Sorts et créatures", "ressourcesRecit": "Ressources et récit"}, "aide": {"attack": "un jet contre la CA, avec ce qui arrive si elle touche ou rate", "saving_throw": "la cible résiste, avec un échec et une réussite", "roll": "un tirage nommé, lu par la suite", "advantage": "sur un jet précis, pour une durée", "deal_damage": "une formule et un type", "heal": "rend des points de vie", "temp_hp": "des points de vie temporaires", "apply_state": "À terre, Empoisonné… pour une durée", "remove_condition": "met fin à un état", "apply_modifier": "un bonus ou un malus qui dure", "move": "pousser, tirer, rapprocher", "cast_spell": "lance un sort par sa fiche", "transform": "prendre la forme d'une créature", "summon": "faire venir une créature", "grant_budget": "une action ou un déplacement de plus", "restore_resource": "regagner des usages", "grant_token": "autorise une autre utilisation tant qu'il dure", "narrate_hint": "une indication pour le récit, sans effet de jeu"}},
       "attaque": {"portee": "Portée", "portees": {"melee": "Au contact", "ranged": "À distance"}, "source": "Attaque de", "sources": {"weapon": "arme", "spell": "sort"}, "bonus": "Bonus d'attaque"},

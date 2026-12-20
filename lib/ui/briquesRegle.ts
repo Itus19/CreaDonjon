@@ -38,7 +38,7 @@ import {
   type RuleResourcesBlockData,
   type ResourceRegain,
 } from "@/src/core/schemas/rule-blocks/playable";
-import type { SpellSchool } from "@/src/core/rules/homebrewSpell";
+import type { SpellSchool } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { zForcedSaveFailuresBlockData, type ForcedSaveFailuresBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 
 export type Localise = Record<string, string>;

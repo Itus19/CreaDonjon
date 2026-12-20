@@ -4,7 +4,7 @@ import { dataSchemaForBlockType, isBlockType, type BlockType } from "../schemas/
 /**
  * V4-63 — le constructeur pur de l'éditeur de fiche unique
  * (`specs/editeur-de-fiche.md` §4.3, ligne 3). Il remplace les
- * constructeurs par famille (`homebrewSpell.ts`…) : l'éditeur envoie déjà
+ * constructeurs par famille (l’ancien `homebrewSpell.ts`, retiré avec son formulaire) : l'éditeur envoie déjà
  * les blocs dans leur forme de base, il n'y a plus de texte à relire, donc
  * plus rien à construire par famille. Il reste à vérifier, une fois, pour
  * toutes les familles : le type, le nom, les blocs requis, chaque bloc contre

@@ -87,17 +87,17 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (415 Ko, 34 sections)
+## OutilsMJ.dc.html (425 Ko, 35 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `initiative` | Initiative | InitiativeTracker.tsx · initiative/ · combat/CombatJoueur.tsx · combat/InvitationInitiative.tsx · sauvegarde/BandeauSauvegarde.tsx · sauvegarde/ListeSauvegardesMj.tsx · lib/ui/initiative.ts · lib/ui/combatJoueur.ts | 17 |
 | `offre-opportunite` | Attaque d'opportunité offerte à la table | components/shell/combat/OffreOpportunite.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · V4-65 (esquisse A) | 3 |
-| `offre-reaction` | Réaction offerte à la table (V4-197 : la danse, places du barde et de l'allié, rangée « Frapper d'abord », `CarteDeDanse.tsx`) | components/shell/combat/OffreReaction.tsx · CarteDeDanse.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · lib/ui/offresReaction.ts · V4-109 (esquisse A) | 3 |
+| `offre-reaction` | Réaction offerte à la table | components/shell/combat/OffreReaction.tsx · InitiativeTracker.tsx · CombatJoueur.tsx · lib/ui/offresReaction.ts · V4-109 (esquisse A) | 3 |
 | `lancer-monstre` | Un monstre lance par le moteur | components/shell/initiative/RangeesLancer.tsx · initiative/ActionsParticipant.tsx · lib/ui/initiative.ts (lancablesDeMonstre) · lib/ui/monstreLancerApi.ts · V4-127 (esquisse A) · RangeeDegager.tsx · lib/ui/degagementApi.ts · V4-156 (esquisse A) | 5 |
 | `actions-legendaires` | Créature légendaire à la table | components/shell/initiative/RangeesLegendaires.tsx · initiative/LigneParticipant.tsx · initiative/ActionsParticipant.tsx (legendairesDesDetails) · lib/ui/legendairesALaTable.ts · V4-115 (esquisse A ; antre, esquisse A) | 3 |
 | `se-tenir-pret` | Se tenir prêt à la table | components/shell/combat/SeTenirPret.tsx · combat/RappelPret.tsx · InitiativeTracker.tsx · initiative/LigneParticipant.tsx · CombatJoueur.tsx · lib/ui/pretsTable.ts · V4-67 (esquisse A) | 3 |
-| `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 19 |
+| `plan-combat` | Plan du combat | combat/PlanCombat.tsx · blocks/PoseZone.tsx · blocks/PoseTeleportation.tsx · lib/ui/planCombat.ts | 20 |
 | `ecran-de-bataille` | Écran de bataille (V4-158) | combat/EcranDeBataille.tsx · combat/OrdreDuTourCompact.tsx · combat/ZoneAOnglets.tsx · shared/PoigneeVerticale.tsx · shared/Tabs.tsx · initiative/AnneauPv.tsx | 14 |
 | `selecteur-allure` | Allure du jeton (V4-182) | combat/SelecteurDAllure.tsx · lib/ui/allureDuTour.ts · combat/VoletDeCombat.tsx · combat/FenetreDeChute.tsx | 8 |
 | `bandeau-reaction` | Bandeau de réaction (V3.1-161) | components/shell/reaction/BandeauReaction.tsx · lib/ui/reactions.ts | 10 |
@@ -123,6 +123,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `publication` | Publication | PublicationPanel.tsx · ApercuVisiteur.tsx · ShareLinkPanel.tsx · lib/ui/publication.ts | 3 |
 | `regles-actives` | Règles actives | ReglesActivesPanel.tsx · RulesetSelector.tsx · Interrupteur.tsx · lib/ui/reglesActives.ts | 11 |
 | `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 32 |
+| `editeur-de-fiche` | Éditeur de fiche unique | components/rules/editeur/ (EditeurDeFiche.tsx · CreerUneFiche.tsx · registre.tsx · Pastilles.tsx · ChampPortee.tsx · ChampZone.tsx · ChampDuree.tsx · Bloc*.tsx) · briques/PaletteBriques.tsx · lib/ui/editeurDeFiche.ts · lib/ui/effetsDeSort.ts | 10 |
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 

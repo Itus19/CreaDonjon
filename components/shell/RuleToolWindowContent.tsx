@@ -2,9 +2,9 @@
 
 import CreateHomebrewBackgroundForm from "@/components/rules/CreateHomebrewBackgroundForm";
 import CreateHomebrewFeatureForm from "@/components/rules/CreateHomebrewFeatureForm";
-import CreateHomebrewSpellForm from "@/components/rules/CreateHomebrewSpellForm";
 import CreateHomebrewSubclassForm from "@/components/rules/CreateHomebrewSubclassForm";
 import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
+import CreerUneFiche from "@/components/rules/editeur/CreerUneFiche";
 import FormulaSandbox from "@/components/rules/FormulaSandbox";
 import TriggerSandbox from "@/components/rules/TriggerSandbox";
 import { useDesktopWindowsState } from "@/components/shell/DesktopWindowsProvider";
@@ -26,7 +26,7 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
   if (toolKey === "nouveau-don") return <CreateHomebrewFeatureForm worldSlug={worldSlug} onDone={onDone} />;
   if (toolKey === "nouvelle-arme") return <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} />;
   if (toolKey === "nouvelle-sous-classe") return <CreateHomebrewSubclassForm worldSlug={worldSlug} onDone={onDone} />;
-  if (toolKey === "nouveau-sort") return <CreateHomebrewSpellForm worldSlug={worldSlug} onDone={onDone} />;
+  if (toolKey === "nouveau-sort") return <CreerUneFiche worldSlug={worldSlug} entryType="spell" onDone={onDone} />;
   if (toolKey === "bac-a-sable-declencheurs") return <TriggerSandbox />;
   return <FormulaSandbox />;
 }

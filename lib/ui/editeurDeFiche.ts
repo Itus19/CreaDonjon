@@ -63,7 +63,8 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
 export function ficheVide(entryType: EntryType): BlocDeFiche[] {
   const blocs: BlocDeFiche[] = [];
   for (const t of blocsRequis(entryType)) if (isBlockType(t)) blocs.push({ block_type: t, data: donneeNeuve(t, blocs) });
-  if (entryType === "spell") blocs.push({ block_type: "description", data: donneeNeuve("description", blocs) });
+  // Un sort neuf ouvre d'emblée ses effets (vides : rien ne s'écrit tant qu'aucune brique n'est posée) et son texte.
+  if (entryType === "spell") blocs.push({ block_type: "effects", data: null }, { block_type: "description", data: donneeNeuve("description", blocs) });
   return blocs;
 }
 

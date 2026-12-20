@@ -2,11 +2,10 @@
 
 import CreateHomebrewBackgroundForm from "@/components/rules/CreateHomebrewBackgroundForm";
 import CreateHomebrewFeatureForm from "@/components/rules/CreateHomebrewFeatureForm";
-import CreateHomebrewSpellForm from "@/components/rules/CreateHomebrewSpellForm";
 import CreateHomebrewSubclassForm from "@/components/rules/CreateHomebrewSubclassForm";
 import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
 
-/** Les cinq types qui ont un formulaire « Créer un/une… » — les seuls qu'on rouvre pour les modifier (V3.1-2) ; une seule liste, partagée avec la version maison (V3.1-94). */
+/** Les types qui ont (V4-63 : le sort est passé à l'éditeur de fiche unique) un formulaire « Créer un/une… » — les seuls qu'on rouvre pour les modifier (V3.1-2) ; une seule liste, partagée avec la version maison (V3.1-94). */
 export { isEditableHomebrewType } from "@/src/core/rules/houseVersion";
 
 /**
@@ -31,7 +30,6 @@ export default function HomebrewEditForm({
   const edit = { entryKey, onCancel };
   return (
     <section className="rounded-2xl border border-accent/40 bg-panel-sunken p-4">
-      {entryType === "spell" && <CreateHomebrewSpellForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "subclass" && <CreateHomebrewSubclassForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "feature" && <CreateHomebrewFeatureForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "background" && <CreateHomebrewBackgroundForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}

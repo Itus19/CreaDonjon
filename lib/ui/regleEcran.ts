@@ -21,17 +21,19 @@ export interface DrapeauxRegle {
   typeJouable?: boolean;
   /** V3.1-220 (ADR 0102) : la fiche porte le système monétaire (« Pièces de monnaie ») — son formulaire existe pour elle. */
   aSystemeMonetaire?: boolean;
+  /** V4-63 : le type est branché sur l'éditeur de fiche unique : « Modifier » vaut pour toute fiche de la variante (maison ou héritée, surchargée bloc par bloc), et ses effets s'y saisissent (plus d'entrée « briques » à part). */
+  editeurUnique?: boolean;
 }
 
 /** Les entrées du ⋮, dans l'ordre d'affichage. Vide pour le joueur. */
 export function entreesMenuRegle(d: DrapeauxRegle): EntreeMenuRegle[] {
   if (d.playerRestricted) return [];
   const entrees: EntreeMenuRegle[] = ["epingler", "copierLien"];
-  if (!d.isOfficialBase && !d.isHomebrew && !d.houseVersion && d.typeModifiable) entrees.push("versionMaison");
+  if (!d.isOfficialBase && !d.isHomebrew && !d.houseVersion && d.typeModifiable && !d.editeurUnique) entrees.push("versionMaison");
   // Sur une base officielle, la fiche n'est jamais modifiable : l'entrée n'existe pas.
-  if (!d.isOfficialBase && (d.isHomebrew || d.houseVersion) && d.typeModifiable) entrees.push("modifier");
+  if (!d.isOfficialBase && (d.editeurUnique || ((d.isHomebrew || d.houseVersion) && d.typeModifiable))) entrees.push("modifier");
   // Même sur une base officielle : l'éditeur s'ouvre et explique qu'il faut d'abord choisir une variante.
-  if (d.typeJouable) entrees.push("briques");
+  if (d.typeJouable && !d.editeurUnique) entrees.push("briques");
   // Même règle que les briques : le formulaire s'ouvre sur une base officielle et dit d'abord choisir une variante.
   if (d.aSystemeMonetaire) entrees.push("monnaie");
   if (d.isHomebrew) entrees.push("supprimer");

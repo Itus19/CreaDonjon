@@ -1,5 +1,6 @@
 import { zEffectsBlockData, type EffectsBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import { appliedEffectIds } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import type { EffectNode } from "@/src/core/rules/triggers";
 import { blocsVersBrouillon, brouillonVersBlocs, nouvelleActivation, brouillonVide, type Brouillon, type BrouillonActivation } from "@/lib/ui/briquesRegle";
 
@@ -64,6 +65,8 @@ export function brouillonVersEffetsDeSort(
   const { range: _portee, area: _zone, ...targets } = a.targets;
   void _portee;
   void _zone;
+  // Un sort n'a pas de coût ici (il vit dans `spell_casting`) : une citation du coût n'a pas de brique où s'attacher.
+  const passages = Object.fromEntries(Object.entries(a.passages ?? {}).filter(([k]) => k !== "cost"));
   const variants = a.variants ? a.variants.map((v) => ({ id: v.id, label: v.label, effects: v.effects })) : null;
   const lu = zEffectsBlockData.safeParse({
     targets: { ...(targets.kind === "area" ? { ...targets, kind: "creature" } : targets), ...(conserve.filtre && !targets.filter ? { filter: conserve.filtre } : {}) },
@@ -71,7 +74,7 @@ export function brouillonVersEffetsDeSort(
     durable_effects: durablesGardes(r.activation?.durable_effects ?? [], [a.effects, ...(variants ?? []).map((v) => v.effects)], conserve.durables ?? []),
     variants,
     ...(conserve.leap ? { leap: conserve.leap } : {}),
-    ...(a.passages && Object.keys(a.passages).length > 0 ? { passages: a.passages } : {}),
+    ...(Object.keys(passages).length > 0 ? { passages } : {}),
   });
   if (!lu.success) return { ok: false, erreurs: lu.error.issues.map((i) => i.message) };
   return { ok: true, data: lu.data };
@@ -113,4 +116,24 @@ function durablesGardes(ecrits: readonly Durable[], listes: readonly (readonly E
   // L'ordre d'avant, puis les nouveaux : une fiche relue sans changement se réécrit pareil.
   const rang = new Map(avant.map((d, i) => [d.id, i]));
   return sortie.sort((a, b) => (rang.get(a.id) ?? avant.length) - (rang.get(b.id) ?? avant.length));
+}
+
+/**
+ * V3.2-270 pour un sort : la proposition du modèle est écrite en activation
+ * (le format des aptitudes) ; on garde la charge de la première, comme effets
+ * du sort. `null` : la proposition ne fait rien qu'on sache saisir.
+ */
+export function effetsDeSortDepuisProposition(
+  blocsProposes: readonly { blockType: string; data: unknown }[],
+  nomsEtats: Readonly<Record<string, string>>
+): EffectsBlockData | null {
+  // La proposition est déjà validée côté serveur ; on la relit par le schéma pour ses valeurs par défaut.
+  const lue = zActivationBlockData.safeParse(blocsProposes.find((x) => x.blockType === "activation")?.data);
+  if (!lue.success) return null;
+  const b = blocsVersBrouillon([{ blockType: "activation", data: lue.data }]);
+  const a = b.activations[0];
+  if (!a) return null;
+  const activation = { ...a, id: ID };
+  const r = brouillonVersEffetsDeSort({ ...b, activations: [activation] }, activation, {}, nomsEtats);
+  return r.ok ? r.data : null;
 }

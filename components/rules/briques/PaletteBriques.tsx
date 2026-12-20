@@ -50,7 +50,7 @@ export default function PaletteBriques({ onAjouter, sans = [] }: { onAjouter: (e
                   className="flex min-w-[8rem] max-w-[14rem] flex-col items-start rounded-md border border-edge px-2 py-1 text-left transition-colors hover:border-accent hover:bg-panel-raised"
                 >
                   <span className="text-xs font-medium text-ink">{t(`ajout.${b}`)}</span>
-                  <span className="text-[11px] leading-snug text-ink-muted">{t(`palette.aide.${b}`)}</span>
+                  <span className="text-xs leading-snug text-ink-muted">{t(`palette.aide.${b}`)}</span>
                 </button>
               ))}
             </div>

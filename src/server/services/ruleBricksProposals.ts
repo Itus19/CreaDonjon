@@ -121,6 +121,22 @@ export async function applyRuleBricksProposal(
   return { ok: true };
 }
 
+/**
+ * V4-63 — la proposition relue dans l'éditeur de fiche (un sort) : la fiche
+ * s'est écrite par la route de l'éditeur ; ici la proposition passe
+ * `applied`, avec ce qui a réellement été écrit (`ecrit`).
+ */
+export async function marquerPropositionAppliquee(
+  supabase: TypedClient,
+  params: { proposalId: string; worldId: string; userId: string; entryKey: string; ecrit: Record<string, unknown> }
+): Promise<ResolveRuleBricksResult> {
+  const found = await pendingProposal(supabase, params);
+  if (!found.ok) return found;
+  await updateAiProposalPayload(supabase, { id: found.proposal.id, payload: { ...found.payload, applied: params.ecrit } as unknown as Json });
+  await updateAiProposalStatus(supabase, { id: found.proposal.id, status: "applied", reviewedBy: params.userId, appliedAt: new Date().toISOString() });
+  return { ok: true };
+}
+
 /** « Rejeter » : rien n'est écrit, la proposition passe `rejected` (sa ligne reste). */
 export async function rejectRuleBricksProposal(
   supabase: TypedClient,

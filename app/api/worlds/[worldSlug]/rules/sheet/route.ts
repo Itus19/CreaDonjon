@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { enregistrerFiche, lireFichePourEditeur } from "@/src/server/services/editeurDeFiche";
+import { marquerPropositionAppliquee } from "@/src/server/services/ruleBricksProposals";
 import { ENTRY_TYPES } from "@/src/core/schemas/rule-blocks/entry-types";
 
 /**
@@ -24,6 +25,8 @@ const zCorps = z
     entryType: z.enum(ENTRY_TYPES),
     name: z.string().max(200),
     blocks: z.array(z.object({ block_type: z.string().min(1).max(60), data: z.unknown() }).strict()).max(40),
+    /** V3.2-270 : la proposition du modèle relue dans l'éditeur ; elle passe « appliquée » avec ce qui est écrit. */
+    proposalId: z.string().uuid().optional(),
   })
   .strict();
 
@@ -40,7 +43,7 @@ async function autoriser(worldSlugBrut: string) {
   if (!world || !(await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) {
     return { erreur: NextResponse.json({ error: "Réservé au MJ de ce monde." }, { status: 403 }) } as const;
   }
-  return { supabase, worldId: world.id } as const;
+  return { supabase, worldId: world.id, userId: user.id } as const;
 }
 
 const STATUTS = { no_variant: 409, not_found: 404, invalid: 400, type_mismatch: 400 } as const;
@@ -67,7 +70,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   if (!corps.success) return NextResponse.json({ error: corps.error.issues[0]?.message ?? "Corps invalide." }, { status: 400 });
   const a = await autoriser(worldSlug);
   if ("erreur" in a) return a.erreur;
-  const r = await enregistrerFiche(a.supabase, { worldId: a.worldId, ...corps.data });
+  const { proposalId, ...fiche } = corps.data;
+  const r = await enregistrerFiche(a.supabase, { worldId: a.worldId, ...fiche });
   if (!r.ok) return NextResponse.json({ error: r.message, reason: r.reason, erreurs: r.erreurs }, { status: STATUTS[r.reason] });
+  if (proposalId && fiche.entryKey) {
+    const effets = fiche.blocks.find((b) => b.block_type === "effects")?.data ?? null;
+    const p = await marquerPropositionAppliquee(a.supabase, { proposalId, worldId: a.worldId, userId: a.userId, entryKey: fiche.entryKey, ecrit: { effects: effets } });
+    // La fiche est écrite : une proposition déjà classée ailleurs ne fait pas échouer l'enregistrement.
+    if (!p.ok) console.error("proposition d'effets non marquée appliquée", p.reason);
+  }
   return NextResponse.json(r, { status: corps.data.entryKey ? 200 : 201 });
 }

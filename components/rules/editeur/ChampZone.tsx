@@ -83,7 +83,7 @@ export function DessinDeZone({ zone }: { zone: EffectArea }) {
         )}
         <rect x={LARGEUR - case15 - 4} y={HAUTEUR - case15 - 4} width={case15} height={case15} fill="none" stroke="var(--ink-muted)" strokeWidth={1} />
       </svg>
-      <figcaption className="text-[10px] text-ink-muted">
+      <figcaption className="text-xs text-ink-muted">
         {t("etalon")}
         {zone.shape === "cylinder" && zone.height ? ` · ${t("hauteurDe", { m: metresEcrits(zone.height) })}` : ""}
       </figcaption>

@@ -36,6 +36,13 @@ describe("entreesMenuRegle", () => {
     expect(entreesMenuRegle({ ...base, typeJouable: true, isOfficialBase: true })).toContain("briques");
     expect(entreesMenuRegle({ ...base, typeJouable: true, playerRestricted: true })).toEqual([]);
   });
+  it("V4-63 : un type branché sur l'éditeur unique se modifie, maison ou hérité, et n'a plus d'entrée « briques » à part", () => {
+    const sort = { ...base, typeModifiable: true, typeJouable: true, editeurUnique: true };
+    expect(entreesMenuRegle(sort)).toContain("modifier");
+    expect(entreesMenuRegle(sort)).not.toContain("briques");
+    expect(entreesMenuRegle(sort)).not.toContain("versionMaison");
+    expect(entreesMenuRegle({ ...sort, isOfficialBase: true })).not.toContain("modifier");
+  });
   it("ne donne rien au joueur", () => {
     expect(entreesMenuRegle({ ...base, playerRestricted: true, isHomebrew: true })).toEqual([]);
   });
