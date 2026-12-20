@@ -18190,18 +18190,6 @@
       ]
     }
   },
-  "blur": {
-    "_regle": "V4-194 — Flou : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Un assaillant qui vous perçoit par la Vision aveugle ou la Vision lucide est immunisé contre cet effet.",
-          "missing": "Le Désavantage vaut contre tout assaillant ; Vision aveugle et Vision lucide s'en défont à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "calm-emotions": {
     "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
     "coverage": {
@@ -18286,23 +18274,6 @@
         {
           "text": "une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques",
           "missing": "Les 2d8 psychiques, quand la cible est dans l'illusion ou à 1,50 m, se lancent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "warding-bond": {
-    "_regle": "V4-194 — Lien de protection : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Tant que la cible se trouve dans un rayon de 18 m de vous",
-          "missing": "La distance de 18 m se joue à la main (V4-195).",
-          "brick": "other"
-        },
-        {
-          "text": "chaque fois qu’elle subit des dégâts, vous en subissez autant",
-          "missing": "À la table, un dégât écrit par une personne qui joue (écriture signée) n’est pas reporté sur le lanceur : le MJ le reporte à la main (V4-195).",
           "brick": "other"
         }
       ]

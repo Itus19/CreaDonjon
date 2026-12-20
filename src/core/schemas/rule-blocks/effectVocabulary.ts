@@ -201,6 +201,8 @@ export const zRollsBrick = z
           range: z.enum(ATTACK_RANGES),
           /** V4-192 : seulement les attaques de ces types de créature, clés du SRD (Protection contre le mal et le bien). */
           from_creature_types: z.array(z.string().min(1)).min(1).optional(),
+          /** V4-195 (Flou) : sans effet contre un assaillant doté de l'un de ces sens. */
+          unless_attacker_senses: z.array(z.enum(["blindsight", "truesight", "tremorsense", "darkvision"])).min(1).optional(),
         }),
       )
       .optional(),
@@ -650,6 +652,11 @@ export const zDurableEffect = z.object({
    * Un assaillant Aveuglé, ou doté de vision aveugle ou de vision véritable, n'est pas trompé (`imageMiroir.ts`).
    */
   duplicates: z.number().int().min(1).max(5).optional(),
+  /**
+   * V4-195 (Lien de protection) : l'effet tombe quand son porteur et sa source sont à plus de ces mètres l'un de l'autre
+   * (lus sur le plan ; sans positions, il tient). `separation.ts`.
+   */
+  ends_beyond_m: z.number().positive().max(1000).optional(),
   /**
    * V4-195 (Clignotement) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il passe sur le Plan
    * Éthéré jusqu'au début de son tour suivant : les créatures de l'autre plan ne le perçoivent ni ne l'affectent
