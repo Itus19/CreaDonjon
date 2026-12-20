@@ -1237,6 +1237,8 @@ async function jouerTourDesPnjSansSelles(
   };
   /** V4-107 (B5) : les effets du combat, lus une fois, seulement si un compagnon a une règle qui lit les marques de sa cible. */
   let effetsDuCombatLus: Awaited<ReturnType<typeof effetsDuCombat>> | undefined;
+  /** V4-195 (Malédiction) : les PNJ qui ont raté le JS du début de leur tour : ils perdent leur action ce tour. */
+  const actionsPerdues = new Set<string>();
   /**
    * V4-177 — l'attaque d'un compagnon contre cette cible, refaite avec les faits du jet quand sa fiche a une règle qui
    * les lit (Marque du chasseur : 1d6 de force contre la proie qu'il a marquée). Sinon, l'attaque telle quelle.
@@ -2793,7 +2795,11 @@ async function jouerTourDesPnjSansSelles(
     }
     if ((pv.get(pnj.id) ?? 0) > 0 && effetsDuCombatLus.some((e) => e.bearer === cle && e.repeatSave?.on === "turn_start")) {
       const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: pnj, actorUserId: params.callerId, quand: "turn_start" });
-      for (const j of jets) dits.push(j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+      for (const j of jets) {
+        // V4-195 (Malédiction) : un JS qui ne finit rien ; raté, le PNJ perd son action ce tour.
+        if (j.retenu) actionsPerdues.add(pnj.id);
+        dits.push(j.suite && !j.suite.includes("l'effet prend fin") ? `${pnj.label} (${j.label}) : sauvegarde ${j.suite}.` : j.passed ? `${pnj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pnj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+      }
     }
     return dits;
   };
@@ -5241,7 +5247,7 @@ async function jouerTourDesPnjSansSelles(
     const convoque = convoques.find((x) => x.participantId === pnj.id);
     if (convoque) {
       if (!auCombat(pnj)) continue;
-      const empecheC = empecheDAgir(etatsDe(pnj), [], definitions);
+      const empecheC = empecheDAgir(etatsDe(pnj), [], definitions) ?? (actionsPerdues.has(pnj.id) ? "son action perdue ce tour" : null);
       if (empecheC) {
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
@@ -5294,7 +5300,7 @@ async function jouerTourDesPnjSansSelles(
     if (estRalentiParSouffle(etatsDe(pnj))) bonusJoues.add(pnj.id);
     // V3.2-118 : paralysé, étourdi, inconscient… il ne fait rien de son tour (ni moral, ni attaque). V4-184 : réveillé
     // plus tôt dans ce passage (un allié l'a secoué), il joue.
-    const empeche = empecheDAgir(etatsActuels(pnj), [], definitions);
+    const empeche = empecheDAgir(etatsActuels(pnj), [], definitions) ?? (actionsPerdues.has(pnj.id) ? "son action perdue ce tour" : null);
     if (empeche) {
       // V4-171 : renvoyé, il s'éloigne du personnage autant qu'il peut (sa Vitesse), sans rien faire d'autre.
       if (renvoyes.has(pnj.id) && (pv.get(pnj.id) ?? 0) > 0 && !interditParEtats(profilDe(pnj), "movement", EMPTY_TURN_BUDGET)) {
@@ -7363,7 +7369,7 @@ async function periodiquesDuPjEnSolo(
     const apres = (await listCombatParticipants(supabase, p.combatId)).find((l) => l.id === pj.id) ?? pj;
     if ((apres.hp_current ?? 1) > 0) {
       const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combatId, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
-      for (const j of jets) faits.push(j.passed ? `${pj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
+      for (const j of jets) faits.push(j.suite && !j.suite.includes("l'effet prend fin") ? `${pj.label} (${j.label}) : sauvegarde ${j.suite}.` : j.passed ? `${pj.label} se libère de ${j.label} (sauvegarde réussie).` : `${pj.label} reste sous l'effet de ${j.label} (sauvegarde ratée).`);
     }
   }
   return faits;

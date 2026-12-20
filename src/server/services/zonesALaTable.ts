@@ -522,7 +522,9 @@ export async function zonesALaBascule(
   const aDesPeriodiques = scene.effets.some((e) => (e.periodic ?? []).length > 0);
   // V4-149 : une zone d'aura sans jeton peut encore frapper qui le MJ a dit dans l'aura de son porteur.
   const aDesAurasDites = scene.effets.some((e) => e.zone?.aura === true) && p.lignes.some((l) => Array.isArray(l.in_aura_of) && l.in_aura_of.length > 0);
-  if (scene.zones.length === 0 && !aDesPeriodiques && !aDesAurasDites) return [];
+  // V4-195 (Malédiction) : un JS au début du tour, sans effet de chaque tour (l'action perdue sur un échec).
+  const aDesJetsDeDebut = scene.effets.some((e) => e.repeatSave?.on === "turn_start");
+  if (scene.zones.length === 0 && !aDesPeriodiques && !aDesAurasDites && !aDesJetsDeDebut) return [];
   const phrases: string[] = [];
   const moments: { ligne: CombatParticipantRow | undefined; moment: "turn_end" | "turn_start"; stamp: string }[] = [
     { ligne: p.sortant, moment: "turn_end", stamp: turnStamp(p.combat.round, p.combat.turn_index) },
@@ -572,7 +574,7 @@ export async function zonesALaBascule(
       const { rollRepeatSavesAtTurnEnd } = await import("@/src/server/services/repeatSaves");
       const apres = (await listCombatParticipants(supabase, p.combat.id)).find((l) => l.id === ligne.id) ?? ligne;
       if ((apres.hp_current ?? 1) > 0) {
-        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combat.id, ending: apres, actorUserId: p.callerId, quand: "turn_start" });
+        const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: p.campaignId, combatId: p.combat.id, ending: apres, actorUserId: p.callerId, quand: "turn_start", acteurDuTour: `participant:${ligne.id}` });
         for (const j of jets) phrases.push(`${ligne.label} (${j.label}) : sauvegarde ${j.suite ?? (j.passed ? "réussie, l'effet prend fin" : "ratée")}`);
       }
     }

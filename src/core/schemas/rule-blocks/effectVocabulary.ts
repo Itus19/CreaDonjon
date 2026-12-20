@@ -586,6 +586,13 @@ export const zDurableEffect = z.object({
       dc: zFormulaNode,
       on: z.enum(["damage_taken", "turn_start"]).optional(),
       also_on_damage: z.object({ advantage: z.literal(true).optional() }).optional(),
+      /**
+       * V4-195 (Malédiction) : le JS ne finit pas l'effet ; raté, il pose ces interdits jusqu'à la fin du tour en cours
+       * (« au début de chacun de ses tours … ou perd son action ce tour-là »).
+       */
+      hold_on_fail: z.object({ restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).min(1).max(8) }).optional(),
+      /** V4-195 (Terreur) : refait seulement quand le porteur ne voit pas la source (« d'où elle ne vous a plus dans son champ de vision »). */
+      only_if_source_unseen: z.literal(true).optional(),
     })
     .optional(),
   /** V3.1-132 : le passage dont vient l'effet. */
