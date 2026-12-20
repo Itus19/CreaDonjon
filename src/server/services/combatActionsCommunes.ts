@@ -8,7 +8,7 @@ import { getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
 import { checkCombatAccess, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
-import { jouerActionCommunePour } from "@/src/server/services/turnBudgetWrite";
+import { actionEnPlusDuMonstre, jouerActionCommunePour } from "@/src/server/services/turnBudgetWrite";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -78,13 +78,15 @@ export async function playCommonAction(
     attacksPerAction: ctx?.sheet.attacksPerAction ?? 1,
     callerIsGm,
     callerId: params.userId,
+    // V4-195 (Hâte) : Foncer et Se désengager entrent dans l'action en plus (la fiche d'un PJ, les effets d'un monstre).
+    ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : (params.action === "dash" || params.action === "disengage") && (await actionEnPlusDuMonstre(supabase, { campaignId: params.campaignId, participantId: row.id, callerIsGm }))) ? { actionLimitee: true } : {}),
   });
   const interdit = joue?.interdit ?? null;
 
   // Les marques : sur sa ligne (Esquiver), sur celle de l'allié (Aider).
   const marque = interdit ? null : params.action === "dodge" ? { cible: row, key: DODGE_MARKER } : params.action === "help" && allie ? { cible: allie, key: aideMarker(row.id) } : null;
   const enBonus = joue?.enBonus === true;
-  const note = `${row.label} prend l'action ${NOM_FR[params.action]}${enBonus ? " en action bonus" : ""}${allie ? ` (aide ${allie.label})` : ""}${interdit ? ` : impossible (${interdit})` : joue?.over ? " (hors budget)" : ""}${params.action === "dash" && !ctx ? " : déplacement doublé ce tour-ci" : ""}`;
+  const note = `${row.label} prend l'action ${NOM_FR[params.action]}${enBonus ? " en action bonus" : ""}${allie ? ` (aide ${allie.label})` : ""}${interdit ? ` : impossible (${interdit})` : joue?.over ? " (hors budget)" : joue?.actionLimitee ? " avec l'action en plus de Hâte" : ""}${params.action === "dash" && !ctx ? " : déplacement doublé ce tour-ci" : ""}`;
   if (marque && !etatsDe(marque.cible).includes(marque.key)) {
     const avec = [...etatsDe(marque.cible), marque.key];
     if (callerIsGm) {

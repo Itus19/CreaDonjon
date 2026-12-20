@@ -27,7 +27,7 @@ import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
-import { interagirPour, reecrireLesUsagesDuTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionEnPlusDuMonstre, interagirPour, reecrireLesUsagesDuTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_ORDRE_DES_EFFETS, type PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { serverRng } from "@/src/server/services/rng";
@@ -204,10 +204,14 @@ export async function jouerActionRestante(
     journalCombatEvent(supabase, combat, { target: "participant", targetId: row.id, before: row, after: row, note, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
 
   if (action.kind === "interaction") {
-    const r = await interagirPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId });
+    // V4-195 (Hâte) : Utiliser un objet entre dans l'action en plus (la fiche d'un PJ, les effets d'un monstre).
+    const hate = ctx ? ctx.sheet.actionEnPlusLimitee === true : await actionEnPlusDuMonstre(supabase, { campaignId: params.campaignId, participantId: row.id, callerIsGm });
+    const r = await interagirPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, gratuitesParTour: ACTIONS_SRD.interaction.gratuitesParTour, callerIsGm, callerId: params.userId, ...(hate ? { actionLimitee: true } : {}) });
     const texte = r?.interdit
       ? `${qui} ne peut pas interagir avec un objet (${r.interdit}).`
-      : r?.payee === "action"
+      : r?.actionLimitee
+        ? `${qui} interagit encore avec un objet, avec l'action en plus de Hâte.`
+        : r?.payee === "action"
         ? `${qui} interagit encore avec un objet : l'interaction gratuite est prise, celle-ci coûte l'action${r.over ? " (déjà dépensée)" : ""}.`
         : `${qui} interagit avec un objet (interaction gratuite du tour).`;
     await journal(texte);

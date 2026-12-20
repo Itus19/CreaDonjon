@@ -120,6 +120,8 @@ export type ActivateFeatureFailure =
   | "target_out_of_area"
   /** V3.1-181 (ADR 0078) : « une créature que vous voyez », et le lanceur ne la voit pas. */
   | "target_unseen"
+  /** V4-195 (Sanctuaire) : toutes les cibles visées sont gardées et le JS de celui qui active est raté ; rien n'est dépensé. */
+  | "target_warded"
   /** V3.1-183 : le consommable demandé n'est pas dans l'inventaire. */
   | "item_not_held"
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
@@ -487,7 +489,9 @@ export async function activateFeature(
   if (combatId !== null && !deZone && cibles.length > 0 && (faitUneAttaque(effectNodes) || JSON.stringify(effectNodes).includes('"action":"deal_damage"'))) {
     const effetsGardes = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm });
     const retenues = new Set<string>();
-    for (const id of cibles) {
+    // Couteau de glace : les cibles après la première ne sont prises que par l'explosion (une zone), pas visées.
+    const explose = effectNodes.some((e) => e.action === "saving_throw" && e.splash_m !== undefined);
+    for (const id of explose ? cibles.slice(0, 1) : cibles) {
       const cible = participants.find((p) => p.id === id);
       if (!cible || cible.id === lanceur?.id) continue;
       const porteurVise = porteurDeLaLigne(cible, pcEntityIds);
@@ -499,10 +503,13 @@ export async function activateFeature(
       if (jet.reussi) avertissements.push(`${ctx.entityName} passe outre ${protection.label} de ${cible.label} (${lu}).`);
       else {
         retenues.add(id);
-        avertissements.push(`${ctx.entityName} ne peut se résoudre à viser ${cible.label} (${protection.label}, ${lu}) : cette cible sort de l'activation.`);
+        avertissements.push(`${ctx.entityName} ne peut se résoudre à viser ${cible.label} (${protection.label}, ${lu}).`);
       }
     }
-    if (retenues.size > 0) cibles = cibles.filter((id) => !retenues.has(id));
+    // Sa cible retenue, l'explosion de Couteau de glace ne part pas non plus : ses voisines ne deviennent pas la cible.
+    if (retenues.size > 0) cibles = explose ? [] : cibles.filter((id) => !retenues.has(id));
+    // Plus aucune cible : refusé sans rien dépenser ; la règle laisse choisir une autre cible (sinon l'attaque ou le sort est perdu).
+    if (cibles.length === 0) return { ok: false, reason: "target_warded", detail: avertissements.filter((a) => a.includes("ne peut se résoudre")).join(" ") };
   }
 
   // Les nombres de celui qui active : ce que ses formules lisent.
