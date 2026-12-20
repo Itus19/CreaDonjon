@@ -92,14 +92,29 @@ export function immunitesDEtatRecues(p: Parameters<typeof aurasCovering>[0]): st
 export const NIVEAU_DE_L_AURA_DU_PALADIN = 6;
 
 export function porteUneAura(data: unknown): boolean {
-  if (!data || typeof data !== "object") return false;
+  return rayonDeLAuraDuPaladin(data) !== null;
+}
+
+/** V4-166 : le niveau de paladin où l'aura s'étend (Expansion de l'aura, 9 m). */
+export const NIVEAU_DE_L_AURA_ETENDUE = 18;
+
+/**
+ * V4-166 (maquette validée de l'écran de bataille) — le rayon de l'Aura de protection, pour la dessiner sur le
+ * plan : 3 m dès le niveau 6 de paladin, 9 m au niveau 18 ; `null` sans aura. Lu sur le bloc de personnage, sans
+ * calculer la fiche ; le moteur, lui, lit le rayon sur la fiche calculée (retouches comprises).
+ */
+export function rayonDeLAuraDuPaladin(data: unknown): number | null {
+  if (!data || typeof data !== "object") return null;
   const classes = (data as { classes?: unknown }).classes;
-  if (!Array.isArray(classes)) return false;
-  return classes.some((c: unknown) => {
-    if (!c || typeof c !== "object") return false;
+  if (!Array.isArray(classes)) return null;
+  let niveau = 0;
+  for (const c of classes as unknown[]) {
+    if (!c || typeof c !== "object") continue;
     const { class: classe, level } = c as { class?: { kind?: unknown; key?: unknown }; level?: unknown };
-    return classe?.kind === "rule" && classe.key === "paladin" && typeof level === "number" && level >= NIVEAU_DE_L_AURA_DU_PALADIN;
-  });
+    if (classe?.kind === "rule" && classe.key === "paladin" && typeof level === "number") niveau = Math.max(niveau, level);
+  }
+  if (niveau >= NIVEAU_DE_L_AURA_ETENDUE) return 9;
+  return niveau >= NIVEAU_DE_L_AURA_DU_PALADIN ? 3 : null;
 }
 
 /**

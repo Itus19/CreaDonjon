@@ -440,6 +440,8 @@ export default function Fil({
               return <CarteReaction key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
             case "ready_offer":
               return <CartePret key={filRowKey(item)} item={item} campaignId={reponseQuete?.campaignId ?? null} onRepondu={() => onQueteRepondue(null)} />;
+            // V4-166 : la note d'un combat ne vit que dans le journal de l'écran de bataille.
+            case "combat_note":
             case "other":
               return null;
           }

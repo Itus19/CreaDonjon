@@ -84,7 +84,12 @@ export type SaveRequestView = Pick<
   | "natural_roll"
   | "total"
   | "created_at"
-> & { /** V4-182 : un test de compétence (l'effet figé le dit), pour le titre de la fenêtre. */ skill: string | null };
+> & {
+  /** V4-182 : un test de compétence (l'effet figé le dit), pour le titre de la fenêtre. */
+  skill: string | null;
+  /** V4-166 : une sauvegarde de concentration, titrée par son seul libellé. */
+  concentration: boolean;
+};
 
 export async function listMyPendingSaveRequests(supabase: TypedClient, campaignId: string): Promise<SaveRequestView[]> {
   const rows = await listPendingSaveRequests(supabase, campaignId);
@@ -103,6 +108,7 @@ export async function listMyPendingSaveRequests(supabase: TypedClient, campaignI
     total: row.total,
     created_at: row.created_at,
     skill: zSaveRequestEffect.safeParse(row.effect).data?.skill ?? null,
+    concentration: zSaveRequestEffect.safeParse(row.effect).data?.concentration !== undefined,
   }));
 }
 

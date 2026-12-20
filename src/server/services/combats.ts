@@ -37,7 +37,7 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { fireTriggersForCombatTurn } from "@/src/server/services/combatTriggers";
 import { getEntityById } from "@/src/server/repos/entities";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { porteUneAura } from "@/src/core/rules/auras";
+import { rayonDeLAuraDuPaladin } from "@/src/core/rules/auras";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { putRuntimeState } from "@/src/server/repos/runtimeState";
 import { nextEventSeq, insertSessionEvent } from "@/src/server/repos/sessions";
@@ -1158,6 +1158,12 @@ export async function listConditionNames(supabase: TypedClient, rulesetId: strin
   return conditions.map((e) => translationByEntryId.get(e.id) ?? entryNameFrom(e)).sort((a, b) => a.localeCompare(b, "fr"));
 }
 
+/** V4-166 : une aura à dessiner sur le plan, autour de son porteur (une ligne du combat). */
+export interface AuraDuPlan {
+  porteurId: string;
+  rayonM: number;
+}
+
 export interface CombatDetail {
   combat: CombatRow;
   participants: CombatParticipantRow[];
@@ -1168,6 +1174,8 @@ export interface CombatDetail {
    * « Dans l'aura de… » se montre alors aussi sur les lignes d'ennemis.
    */
   porteursDAuraContreLesEnnemis: string[];
+  /** V4-166 (maquette validée) : le rayon de l'aura de chaque porteur, pour la dessiner sur le plan (lu sur les mêmes blocs). */
+  aurasDuPlan: AuraDuPlan[];
   /** V4-126 : au round 1, le second tour de chaque Voleur (index dans `participants`, rang, ouvert) ; vide ensuite. */
   secondsTours: SecondTourDansLOrdre[];
 }
@@ -1181,8 +1189,12 @@ export async function getCombatDetail(supabase: TypedClient, combatId: string): 
   if (!combat) return null;
   const participants = orderParticipants(await listCombatParticipants(supabase, combatId));
   const entites = [...new Set(participants.filter((p) => p.source_kind === "entity" && p.entity_id !== null).map((p) => p.entity_id!))];
-  const porteuses = new Set((await listBlocksByTypeForEntities(supabase, entites, "character")).filter((b) => porteUneAura(b.data)).map((b) => b.entity_id));
-  const porteursDAura = participants.filter((p) => p.entity_id !== null && porteuses.has(p.entity_id)).map((p) => p.id);
+  const rayons = new Map((await listBlocksByTypeForEntities(supabase, entites, "character")).flatMap((b) => {
+    const rayon = rayonDeLAuraDuPaladin(b.data);
+    return rayon === null ? [] : [[b.entity_id, rayon] as const];
+  }));
+  const porteursDAura = participants.filter((p) => p.entity_id !== null && rayons.has(p.entity_id)).map((p) => p.id);
+  const aurasDuPlan = participants.flatMap((p) => (p.entity_id !== null && rayons.has(p.entity_id) ? [{ porteurId: p.id, rayonM: rayons.get(p.entity_id)! }] : []));
   // V4-149 : leurs effets, lus seulement s'il y a un porteur d'aura (une requête de plus) : une zone d'aura contre les ennemis.
   const lignesPorteuses = participants.filter((p) => porteursDAura.includes(p.id));
   const effetsDesPorteurs = lignesPorteuses.length > 0 ? await listFeatureEffectsForBearers(supabase, { campaignId: combat.campaign_id, entityIds: lignesPorteuses.map((p) => p.entity_id!), participantIds: [] }) : [];
@@ -1195,7 +1207,7 @@ export async function getCombatDetail(supabase: TypedClient, combatId: string): 
     )
     .map((p) => p.id);
   // V4-126 (esquisse A) : au round 1, les seconds tours des Voleurs, lus sur les comptes de tour (aucune lecture de plus).
-  return { combat, participants: await avecLesMorts(supabase, combat, participants), porteursDAura, porteursDAuraContreLesEnnemis, secondsTours: secondsToursDuRound(participants, combat.round) };
+  return { combat, participants: await avecLesMorts(supabase, combat, participants), porteursDAura, porteursDAuraContreLesEnnemis, aurasDuPlan, secondsTours: secondsToursDuRound(participants, combat.round) };
 }
 
 /**

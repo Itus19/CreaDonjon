@@ -104,7 +104,7 @@ function ZonesEtEffets({ lignes }: { lignes: readonly LigneEffet[] }) {
           <li key={l.id} className="flex items-baseline gap-2 border-b border-edge/40 px-1 py-1 text-xs last:border-b-0">
             <span className="shrink-0 rounded-full border border-edge px-1.5 text-ink-muted">{t(l.genre)}</span>
             <b className="min-w-0 truncate text-ink">{l.titre}</b>
-            <span className="min-w-0 flex-1 truncate text-ink-muted">{l.genre === "aura" ? t("auraPortee") : l.detail}</span>
+            <span className="min-w-0 flex-1 truncate text-ink-muted">{l.genre === "aura" ? (l.detail !== "" ? t("auraPorteeRayon", { rayon: l.detail }) : t("auraPortee")) : l.detail}</span>
             {l.duree.length > 0 && <span className="shrink-0 text-ink">{l.duree.map((d) => texteDeDuree(d, t)).join(" · ")}</span>}
           </li>
         ))}

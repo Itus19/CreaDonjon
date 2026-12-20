@@ -1744,12 +1744,21 @@ export async function listRuleEntryBlocksByKeys(
     ]);
 
     const translationByEntryId = new Map(translations.map((t) => [t.entry_id, (t.blocks ?? {}) as Record<string, unknown>]));
-    const blocksByEntryId = new Map<string, RawRuleEntryBlock[]>();
+    const rowsByEntryId = new Map<string, typeof blockRows>();
     for (const row of blockRows) {
       const overrides = translationByEntryId.get(row.entry_id) ?? {};
-      const list = blocksByEntryId.get(row.entry_id) ?? [];
-      list.push({ blockType: row.block_type, data: translatedBlockData(row.block_type, overrides, row.data) });
-      blocksByEntryId.set(row.entry_id, list);
+      const list = rowsByEntryId.get(row.entry_id) ?? [];
+      list.push({ ...row, data: translatedBlockData(row.block_type, overrides, row.data) as typeof row.data });
+      rowsByEntryId.set(row.entry_id, list);
+    }
+    // V4-166 : relus jusqu'à leur version courante, comme la page de la fiche (`getRuleEntryForWorld`).
+    // Sans cela, la traduction française d'un sort (forme 1, en texte) arrivait telle quelle à l'onglet
+    // Magie, qui lit la forme 2 : l'écran entier tombait (« formatDuration »).
+    const blocksByEntryId = new Map<string, RawRuleEntryBlock[]>();
+    for (const [entryId, rows] of rowsByEntryId) {
+      const { rows: relues, rejected } = upgradeBlockRows(rows);
+      for (const r of rejected) console.error(`Bloc de règle illisible (${entryId}) : ${r.reason}`);
+      blocksByEntryId.set(entryId, relues.map((row) => ({ blockType: row.block_type, data: row.data })));
     }
 
     for (const entry of entries) {

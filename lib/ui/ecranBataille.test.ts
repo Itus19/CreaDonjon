@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FilItem } from "@/lib/solo/types";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { avecSecondsToursCompacts, entreesDuJournal, estGrandEcran, lignesCompactes, partiesDeDuree, zonesEtEffets } from "./ecranBataille";
+import { aurasNommees, avecSecondsToursCompacts, entreesDuJournal, estGrandEcran, lignesCompactes, partiesDeDuree, zonesEtEffets } from "./ecranBataille";
 
 const base = { seq: 1, createdAt: "2026-12-12T10:00:00.000Z" };
 function ligne(p: Partial<CombatParticipantRow>): CombatParticipantRow {
@@ -60,6 +60,13 @@ describe("entreesDuJournal", () => {
     const e = entreesDuJournal([jet, mort], "2026-12-12T09:00:00.000Z", []);
     expect(e.map((x) => [x.id, x.marque, x.texte])).toEqual([["j", "jet", "Lyra attaque : touche"], ["m", "effet", "Jet contre la mort : 15"]]);
   });
+
+  it("V4-166 : une note du combat est un effet, une correction à la main garde sa marque", () => {
+    const note: FilItem = { ...base, id: "c", seq: 5, createdAt: "2026-12-12T10:03:00.000Z", kind: "combat_note", note: "Mage commence à lancer Boule de feu", byHand: false };
+    const main: FilItem = { ...base, id: "h", seq: 6, createdAt: "2026-12-12T10:04:00.000Z", kind: "combat_note", note: "Gobelin 1 : PV -5", byHand: true };
+    const e = entreesDuJournal([note, main], "2026-12-12T09:00:00.000Z", []);
+    expect(e.map((x) => [x.id, x.marque])).toEqual([["c", "effet"], ["h", "main"]]);
+  });
 });
 
 describe("zonesEtEffets", () => {
@@ -113,5 +120,16 @@ describe("V4-188 (esquisse 1A) : la monture contrôlée dans l'ordre compact", (
       { id: "pj", conditions: ["en_selle_sur:cheval:9"] },
     ] as unknown as Parameters<typeof monturesEnRetrait>[1];
     expect(monturesEnRetrait([l("cheval"), l("pj")], participants).map((x) => [x.id, x.enRetrait ?? false])).toEqual([["pj", false], ["cheval", true]]);
+  });
+});
+
+describe("aurasNommees (V4-166)", () => {
+  it("nomme chaque aura par son porteur et oublie celle d'une ligne disparue", () => {
+    expect(aurasNommees([{ porteurId: "a", rayonM: 3 }, { porteurId: "x", rayonM: 9 }], [ligne({ id: "a", label: "Bruna" })])).toEqual([{ porteurId: "a", rayonM: 3, nom: "Bruna" }]);
+  });
+
+  it("zonesEtEffets dit le rayon d'une aura connue", () => {
+    const l = zonesEtEffets({ zones: [], participants: [ligne({ id: "a", label: "Bruna" })], porteursDAura: ["a"], aurasDuPlan: [{ porteurId: "a", rayonM: 3 }] });
+    expect(l).toEqual([{ id: "a:a", genre: "aura", titre: "Bruna", detail: "3 m", duree: [] }]);
   });
 });

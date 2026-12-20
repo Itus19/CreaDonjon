@@ -25,6 +25,8 @@ export interface InfosCombatJoueur {
   planVisible?: boolean;
   /** V4-170 (ADR 0177) : la table permet de finir son tour depuis son écran, et une demande attend l'écran du MJ. Absent : pas de bouton. */
   finDeTour?: { permis: boolean; demandee: boolean };
+  /** V4-166 (maquette validée) : les auras portées par les PJ posés (Aura de protection), dessinées sur le plan. Absent : aucune. */
+  auras?: { porteurId: string; rayonM: number }[];
 }
 
 export type VueCombatJoueur =

@@ -31,9 +31,7 @@ import Tabs, { TabPanel } from "@/components/shared/Tabs";
 import { SKILL_LABELS_FR } from "@/src/i18n/fr";
 import CharacterSheetHeader from "./CharacterSheetHeader";
 import ActionsTab, { type PreparedSpellView } from "./ActionsTab";
-import type { ActivationsPanelProps } from "./ActivationsPanel";
-import { sortsJouables } from "@/lib/ui/lancerSort";
-import { nombresDeLaFiche } from "@/lib/ui/activationFiche";
+import { activationsDeLaFiche } from "./activationsDeLaFiche";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import InventoryTab from "./InventoryTab";
@@ -479,47 +477,12 @@ export default function PlayableCharacterSheet({
 
   const totalLevel = Math.max(1, character.classes.reduce((sum, c) => sum + c.level, 0));
   // V3.1-131 : ressources calculées, capacités jouables et effets viennent de la fiche calculée par le serveur (déjà chargée) ; rien de plus à l'ouverture.
-  const fiche = remote?.sheet;
   /** Le nom d'un sort pour sa carte : celui du sort connu, sinon l'aptitude qui l'accorde, sinon sa clé. */
   const nomDuSort = (cle: string): string =>
     sortedKnownSpells.find((k) => k.known.ref.kind === "rule" && k.known.ref.key === cle)?.label ??
     sheet.grantedSpells.find((g) => g.key === cle)?.label ??
     cle;
-  const activations: ActivationsPanelProps | null = fiche
-    ? {
-        entityId,
-        campaignId,
-        estMj: isWorldAdmin,
-        ressources: fiche.resources ?? [],
-        features: fiche.features,
-        utilises: runtimeState?.resources ?? {},
-        nombres: nombresDeLaFiche({
-          niveau: totalLevel,
-          bonusMaitrise: fiche.proficiencyBonus,
-          modificateurs: {
-            str: fiche.abilities.str.mod,
-            dex: fiche.abilities.dex.mod,
-            con: fiche.abilities.con.mod,
-            int: fiche.abilities.int.mod,
-            wis: fiche.abilities.wis.mod,
-            cha: fiche.abilities.cha.mod,
-          },
-          ddDeSort: fiche.spellcasting?.saveDc ?? null,
-          porteeSortMineur: fiche.cantripRangeBonusM,
-        }),
-        effets: remote?.effects ?? [],
-        sorts: sortsJouables(remote?.spellActivations, nomDuSort),
-        emplacements: {
-          totaux: fiche.spellcasting?.slots ?? {},
-          depenses: runtimeState?.spell_slots_used ?? {},
-          pacte: fiche.spellcasting?.pactSlots ?? null,
-          pacteDepense: runtimeState?.pact_slots_used ?? 0,
-        },
-        actionsBonus: fiche.bonusActionOptions,
-        apresActivation: reloadRemote,
-        busy,
-      }
-    : null;
+  const activations = activationsDeLaFiche({ remote, entityId, campaignId, estMj: isWorldAdmin, niveauTotal: totalLevel, nomDuSort, apresActivation: reloadRemote, busy });
   const xpCurrent = runtimeState?.xp ?? 0;
   const canLevelUp = hasReachedNextLevel(totalLevel, xpCurrent);
   const resume = resumerCompetences(
@@ -878,6 +841,7 @@ export default function PlayableCharacterSheet({
                 preparedSpells={preparedSpells}
                 spellSlots={sheet.spellcasting?.slots ?? {}}
                 spellSlotsUsed={runtimeState?.spell_slots_used ?? {}}
+                niveauDuPersonnage={sheet.prerequisiteFacts.level}
                 spellAttackBonus={sheet.spellcasting?.attackBonus ?? 0}
                 spellSaveDc={sheet.spellcasting?.saveDc ?? 0}
                 spellAbilityLabel={sheet.spellcasting ? ABILITY_LABELS[sheet.spellcasting.ability] : ""}

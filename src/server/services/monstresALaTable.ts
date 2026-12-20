@@ -896,14 +896,13 @@ export async function repondreContresortDuPj(
   const faits: string[] = [];
   if (p.contrer && contreVraiment && ctx && contre) {
     const fiche = await ficheDe(supabase, p.lanceur, p.campaignId, p.locale, !p.callerIsGm);
-    const nomDuSort = lu.quoi.kind === "sort" ? lu.quoi.cle : lu.quoi.nom;
     // V4-197 (Voleur de sorts) : le sort à voler (son niveau) et la caractéristique d'incantation du lanceur.
     const incantation = fiche ? incantationDuPnj(fiche.actions) : null;
     const cleLancee = lu.quoi.kind === "sort" ? lu.quoi.cle : null;
     const sortLance = cleLancee ? incantation?.sorts.find((x) => x.key === cleLancee) : undefined;
-    // Sa fiche de sort (son niveau, son nom) n'est lue que si la réaction peut le voler.
-    const vole = (contre.activation.event_operations ?? []).some((o) => o.op === "cancel" && o.steal_spell !== undefined);
-    const ficheDuSort = vole && sortLance && incantation ? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key) : undefined;
+    // Sa fiche de sort (son niveau, son nom traduit) : V4-166, lue aussi pour nommer le sort contré au journal (« Boule de feu », pas « fireball »).
+    const ficheDuSort = sortLance && incantation ? (await chargerSortsDesPnj(supabase, { campaignId: p.campaignId, incantations: [{ ...incantation, sorts: [sortLance] }], locale: p.locale })).get(sortLance.key) : undefined;
+    const nomDuSort = lu.quoi.kind === "sort" ? (ficheDuSort?.nom ?? sortLance?.nom ?? lu.quoi.cle) : lu.quoi.nom;
     const niveauLance = sortLance?.niveauLance ?? ficheDuSort?.niveau;
     const issue = await contrerLeSortDUnPnj(supabase, {
       ctx,
