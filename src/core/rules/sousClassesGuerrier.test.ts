@@ -257,3 +257,36 @@ describe("V4-197 — le dernier pas compte (Fente)", () => {
     expect(zRollTrigger.safeParse({ ...trig, roll: "save" }).success).toBe(false);
   });
 });
+
+describe("V4-197 — l'arme de l'attaque tombe (Désarmement)", () => {
+  const gobelin = [{ name: "Multiattack" }, { name: "Scimitar", attack_bonus: 4 }, { name: "Shortbow", attack_bonus: 4 }];
+  const loup = [{ name: "Bite", attack_bonus: 4 }];
+  const ours = [{ name: "Griffes", attack_bonus: 5 }, { name: "Morsure", attack_bonus: 5 }];
+  const orc = [{ name: "Hache à deux mains", attack_bonus: 5 }];
+
+  it("reconnaît les attaques naturelles, en anglais et en français", async () => {
+    const { estAttaqueNaturelle } = await import("./desarmement");
+    expect(["Bite", "Claws", "Coup de corne", "Griffes (forme hybride)", "Slam", "Tentacule"].every(estAttaqueNaturelle)).toBe(true);
+    expect(["Scimitar", "Épée longue", "Arc court", "Hache à deux mains", "Javelin"].some(estAttaqueNaturelle)).toBe(false);
+  });
+
+  it("fait perdre l'attaque de l'arme, et seulement elle", async () => {
+    const { attaqueDesarmee, attaquesGardees, attaqueRefuseeParLeDesarmement, MARQUE_DESARME } = await import("./desarmement");
+    expect(attaqueDesarmee(gobelin)).toBe("Scimitar");
+    expect(attaqueDesarmee(loup)).toBeNull();
+    expect(attaqueDesarmee(ours)).toBeNull();
+    expect(attaquesGardees(gobelin, [MARQUE_DESARME])).toEqual(["Shortbow"]);
+    expect(attaquesGardees(gobelin, [])).toEqual(["Scimitar", "Shortbow"]);
+    expect(attaquesGardees(orc, [MARQUE_DESARME])).toEqual([]);
+    expect(attaqueRefuseeParLeDesarmement(gobelin, [MARQUE_DESARME], "Scimitar")).toBe(true);
+    expect(attaqueRefuseeParLeDesarmement(gobelin, [MARQUE_DESARME], "Shortbow")).toBe(false);
+    expect(attaqueRefuseeParLeDesarmement(gobelin, [], "Scimitar")).toBe(false);
+  });
+
+  it("l'arme tenue d'un PJ est la première arme équipée", async () => {
+    const { armeTenueDuSac } = await import("./desarmement");
+    const sac = [{ id: "a", equipped: true, arme: false }, { id: "b", equipped: false, arme: true }, { id: "c", equipped: true, arme: true }];
+    expect(armeTenueDuSac(sac, (i) => i.arme)?.id).toBe("c");
+    expect(armeTenueDuSac(sac.slice(0, 2), (i) => i.arme)).toBeNull();
+  });
+});

@@ -1,6 +1,8 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
+import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
+import { attaqueRefuseeParLeDesarmement } from "@/src/core/rules/desarmement";
 import { turnStamp } from "@/src/core/rules/rollWindow";
 import { PROPRIETE_MAINS_NUES } from "@/src/core/rules/moine";
 import { defensesAvecLesZones, estUnProjectile } from "@/src/core/rules/zones";
@@ -362,6 +364,16 @@ export async function applyResolvedEffects(
   const pcEntityIds = participants.some((p) => p.entity_id)
     ? new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id))
     : new Set<string>();
+  // V4-197 (Désarmement, esquisse A) : l'arme qui tombe, tranchée avant tout (rien à lâcher, ou le sac d'un PJ).
+  const desarmements = await trancherLesDesarmements(supabase, {
+    effects: params.effects,
+    participants,
+    pcEntityIds,
+    campaignId: params.campaignId,
+    callerId: params.callerId,
+    ...(params.signedWrites ? { ownEntityIds: params.signedWrites.ownEntityIds } : {}),
+  });
+  params = { ...params, effects: desarmements.effects };
 
   const actors: Record<string, TurnActor> = {};
   const names: Record<string, string> = {};
@@ -769,6 +781,7 @@ export async function applyResolvedEffects(
   const hints = [
     ...applied.changes.filter((c): c is Extract<TurnChange, { kind: "hint" }> => c.kind === "hint").map((c) => c.text),
     ...hintsRompues,
+    ...desarmements.hints,
   ];
 
   let applicationEventId: string | null = null;
@@ -843,6 +856,8 @@ export function journalPayloads(p: { joueur: boolean; secret: boolean; publique:
 // ---------------------------------------------------------------------------
 
 export type TargetedRollErrorReason =
+  /** V4-197 (Désarmement) : l'arme de cette attaque est au sol ; une action pour la ramasser. */
+  | "weapon_dropped"
   | "not_running"
   | "target_not_found"
   | "actor_not_found"
@@ -1445,6 +1460,10 @@ export async function resolveTargetedRoll(
 
   const action = input.action;
   const monsterAction = action.kind === "monster_action" ? (monster?.actions.find((a) => a.name === action.name) ?? null) : null;
+  // V4-197 (Désarmement, esquisse A) : l'attaque de l'arme tombée ne se joue plus, jusqu'à ce qu'elle soit ramassée.
+  if (input.kind === "attack" && monsterAction && monster && actorParticipant && attaqueRefuseeParLeDesarmement(monster.actions, (Array.isArray(actorParticipant.conditions) ? actorParticipant.conditions.filter((c): c is string => typeof c === "string") : []), monsterAction.name)) {
+    return { ok: false, reason: "weapon_dropped" };
+  }
 
   // V3.1-169 (ADR 0077) : l'arme du jet, pour `when.wielding` et les étiquettes `weapon:` / `property:` des événements.
   const armeDuJet = (() => {

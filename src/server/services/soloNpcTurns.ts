@@ -1,4 +1,5 @@
 import "server-only";
+import { attaqueDesarmee, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { rendreLesMunitionsTirees } from "@/src/server/services/tirDuPj";
@@ -2038,6 +2039,9 @@ async function jouerTourDesPnjSansSelles(
   const etatFr = (cle: string) => MARQUES_DE_SOUFFLE_FR[cle] ?? (CONDITION_LABELS_FR[cle.charAt(0).toUpperCase() + cle.slice(1)] ?? cle).toLowerCase();
 
   /** V4-104 (F2) : les attaques qu'il enchaîne ce tour — sa multiattaque dans le mode de l'attaque choisie, sinon elle seule. */
+  /** V4-197 (Désarmement, esquisse A) : l'attaque de l'arme tombée (marque `desarme`), qu'il ne joue plus ; `null` : aucune. */
+  const armeTombee = (pnj: CombatParticipantRow): string | null =>
+    pnj.entity_id && etatsActuels(pnj).includes(MARQUE_DESARME) ? attaqueDesarmee(actionsDesFiches.get(pnj.entity_id) ?? []) : null;
   const sequenceDuTour = (pnj: CombatParticipantRow, choisie: NpcAttack, zone: ZoneCombat): NpcAttack[] => {
     // V4-184 : l'hydre mord autant de fois qu'elle a de têtes vivantes.
     const tetes = pnj.entity_id ? tetesDesFiches.get(pnj.entity_id) : undefined;
@@ -2050,7 +2054,8 @@ async function jouerTourDesPnjSansSelles(
     const auContact = zone !== "far" && choisie.melee;
     // V4-184 : dans la forme qu'il tient (la Morsure du loup-garou, pas en forme humaine).
     const forme = dansSaForme(pnj);
-    const seq = sequenceDeMultiattaque(multi, fiches.get(pnj.entity_id) ?? [], (a) => (auContact ? a.melee : a.ranged) && forme(a));
+    const tombee = armeTombee(pnj);
+    const seq = sequenceDeMultiattaque(multi, fiches.get(pnj.entity_id) ?? [], (a) => (auContact ? a.melee : a.ranged) && forme(a) && a.name !== tombee);
     return seq.length > 0 ? seq : [choisie];
   };
 
@@ -5753,7 +5758,14 @@ async function jouerTourDesPnjSansSelles(
       if (!dejaHybride) faits.push(`${pnj.label} prend sa forme ${FORMES_DE_LYCANTHROPE_FR[FORME_HYBRIDE]} (${abilityName(lycan.nom)}${lycan.bonus ? ", action bonus" : ""}) : taille ${TAILLES_FR[lycan.hybride].toLowerCase()}.`);
     }
     // V4-184 : seulement les attaques de la forme qu'il tient.
-    const attaques = toutesSesAttaques.filter(dansSaForme(pnj));
+    // V4-197 (Désarmement, esquisse A) : sans l'attaque de l'arme tombée ; sans autre attaque, il la ramasse (son action).
+    const tombee = armeTombee(pnj);
+    const attaques = toutesSesAttaques.filter(dansSaForme(pnj)).filter((a) => a.name !== tombee);
+    if (tombee && attaques.length === 0 && toutesSesAttaques.length > 0) {
+      retirerMarque(pnj, MARQUE_DESARME);
+      faits.push(`${pnj.label} ramasse son arme (${tombee}) : son action y passe.`);
+      continue;
+    }
     let action = tactiqueDuPnj({ zone, attaques, ennemis, ...(esprit ? { but: esprit.but } : {}) });
     const ficheDuPnj = statblocks.get(pnj.entity_id);
     // V4-193 (Frappe piégeuse) : tenu par un effet dont on se libère par une action (des plantes qui l'Entravent), il
