@@ -108,3 +108,30 @@ export function placesDuDemiDeplacement(p: {
     .flatMap((e) => bouge(`ennemi:${e.id}`, `Aller vers ${e.label}`, moveToward(p.plan, at, p.pjId, e.id, p.metres, p.terrain)));
   return [rester, ...ecarter, ...allies, ...ennemis].slice(0, 6);
 }
+
+type Zone = "engaged" | "near" | "far";
+export type PlaceParZones = { cle: string; label: string; zones: { entityId: string; zone: Zone }[] };
+
+/**
+ * V4-197 (Vengeur implacable, esquisse A) — sans plan, le combat se joue par zones autour du personnage : le
+ * demi-déplacement le fait rester, s'éloigner (qui est au contact passe à proche), ou rejoindre un allié ou un autre
+ * ennemi PROCHE (il passe au contact, ceux qui l'étaient passent à proche). Au loin, la moitié de sa Vitesse ne suffit
+ * pas. Un familier suit son maître : sa zone ne change pas. Chaque place dit les zones qui changent.
+ */
+export function placesParZones(p: {
+  present: readonly { entityId: string; zone: Zone; disposition?: string }[];
+  arrete: string;
+  ennemis: readonly { entityId: string; label: string }[];
+  allies: readonly { entityId: string; label: string }[];
+}): PlaceParZones[] {
+  const zone = new Map(p.present.map((x) => [x.entityId, x] as const));
+  const auContact = p.present.filter((x) => x.zone === "engaged" && x.disposition !== "familier").map((x) => x.entityId);
+  const versProche = (id: string) => [...auContact.filter((c) => c !== id).map((c) => ({ entityId: c, zone: "near" as const })), { entityId: id, zone: "engaged" as const }];
+  const proche = (id: string) => zone.get(id)?.zone === "near";
+  return [
+    { cle: "rester", label: "Rester au contact", zones: [] },
+    ...(auContact.length > 0 ? [{ cle: "ecarter", label: "S'écarter des ennemis", zones: auContact.map((c) => ({ entityId: c, zone: "near" as const })) }] : []),
+    ...p.allies.filter((a) => proche(a.entityId)).map((a) => ({ cle: `allie:${a.entityId}`, label: `Rejoindre ${a.label}`, zones: versProche(a.entityId) })),
+    ...p.ennemis.filter((e) => e.entityId !== p.arrete && proche(e.entityId)).map((e) => ({ cle: `ennemi:${e.entityId}`, label: `Aller vers ${e.label}`, zones: versProche(e.entityId) })),
+  ].slice(0, 6);
+}

@@ -7,7 +7,7 @@ import { optionEnBonusDuSolo } from "./sortsRapides";
 import { aurasDeLaLanceuseSur, saveRuleOutcome } from "./forcedSaveFailure";
 import { figerZone } from "./zones";
 import { runEffectList } from "./effectList";
-import { demiDeplacementRestant, pasSurLeDemiDeplacement, placesDuDemiDeplacement, poserDemiDeplacement, suiteDeLOpportunite } from "./vengeurImplacable";
+import { demiDeplacementRestant, pasSurLeDemiDeplacement, placesDuDemiDeplacement, placesParZones, poserDemiDeplacement, suiteDeLOpportunite } from "./vengeurImplacable";
 import { distance } from "./geometry";
 import type { SpacePlan } from "../worldgen/spacePlan";
 import type { ResolvedFeature } from "./sheet";
@@ -305,5 +305,38 @@ describe("V4-197 — Vengeur implacable : les places du demi-déplacement en sol
   it("l'ennemi arrêté n'est pas une destination, et sans mètres rien que Rester", () => {
     expect(places.some((p) => p.cle === "ennemi:orc")).toBe(false);
     expect(placesDuDemiDeplacement({ plan: salle, at, pjId: "pj", metres: 0, arrete: "orc", ennemis: [], allies: [] }).map((p) => p.cle)).toEqual(["rester"]);
+  });
+});
+
+describe("V4-197 — Vengeur implacable : les places sans plan, par zones", () => {
+  const present = [
+    { entityId: "orc", zone: "engaged" as const },
+    { entityId: "gob", zone: "near" as const },
+    { entityId: "lyra", zone: "near" as const },
+    { entityId: "loin", zone: "far" as const },
+    { entityId: "chat", zone: "engaged" as const, disposition: "familier" },
+  ];
+  const places = placesParZones({
+    present,
+    arrete: "orc",
+    ennemis: [{ entityId: "orc", label: "l'orc" }, { entityId: "gob", label: "le gobelin" }, { entityId: "loin", label: "l'archer" }],
+    allies: [{ entityId: "lyra", label: "Lyra" }],
+  });
+
+  it("rester, s'éloigner du contact, rejoindre un allié proche, aller vers un autre ennemi proche ; pas au loin", () => {
+    expect(places.map((p) => p.cle)).toEqual(["rester", "ecarter", "allie:lyra", "ennemi:gob"]);
+  });
+
+  it("chaque place dit les zones qui changent ; le familier suit", () => {
+    expect(places.find((p) => p.cle === "ecarter")!.zones).toEqual([{ entityId: "orc", zone: "near" }]);
+    expect(places.find((p) => p.cle === "allie:lyra")!.zones).toEqual([
+      { entityId: "orc", zone: "near" },
+      { entityId: "lyra", zone: "engaged" },
+    ]);
+    expect(places[0]!.zones).toEqual([]);
+  });
+
+  it("personne au contact : pas de place pour s'éloigner", () => {
+    expect(placesParZones({ present: [{ entityId: "gob", zone: "near" }], arrete: "orc", ennemis: [{ entityId: "gob", label: "le gobelin" }], allies: [] }).map((p) => p.cle)).toEqual(["rester", "ennemi:gob"]);
   });
 });

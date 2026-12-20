@@ -18,12 +18,15 @@ const degats: unknown[] = [];
 const reactions: string[] = [];
 const armesLancees: string[] = [];
 const positions: unknown[] = [];
+const scenesEcrites: unknown[] = [];
 
 vi.mock("@/src/server/repos/campaigns", () => ({
   getCampaignById: async () => campagne,
   listCampaignCharacters: async () => [{ entity_id: "pj", is_pc: true }],
 }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ activeCombatId: "c1", present: [], ...(pause ? { npcEnPause: pause } : {}) }), putSceneState: async () => undefined }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => ({ activeCombatId: "c1", present: [], ...(pause ? { npcEnPause: pause } : {}) }), putSceneState: async (_s: unknown, p: { state: unknown }) => {
+    scenesEcrites.push(p.state);
+  } }));
 vi.mock("@/src/server/services/scenePlan", () => ({ planDeLaPiece: async () => null }));
 vi.mock("@/src/server/repos/combats", () => ({
   updateCombatParticipant: async (_s: unknown, id: string, patch: unknown) => {
@@ -84,6 +87,7 @@ beforeEach(() => {
   reactions.length = 0;
   armesLancees.length = 0;
   positions.length = 0;
+  scenesEcrites.length = 0;
 });
 
 describe("V4-65 — répondre à l'attaque d'opportunité", () => {
@@ -151,5 +155,22 @@ describe("V4-197 — Vengeur implacable : la place du demi-déplacement (esquiss
     expect(await repondre(false)).toEqual({ ok: true, faits: ["suite"] });
     expect(positions).toEqual([]);
     expect(await repondreOpportunite(supabase, { campaignId: "camp", callerId: "u", pnjParticipantId: "l-b", frapper: true, place: "ailleurs", locale: "fr" })).toEqual({ ok: false, reason: "plus_en_attente" });
+  });
+});
+
+describe("V4-197 — Vengeur implacable : sans plan, la place par zones", () => {
+  it("la place choisie change les zones de la scène, puis le tour des PNJ reprend", async () => {
+    pause = {
+      combatId: "c1",
+      pnjParticipantId: "l-b",
+      opportunite: true,
+      demiDeplacement: { faits: ["coup"], places: [{ cle: "rester", label: "Rester au contact", metres: 0, zones: [] }, { cle: "ecarter", label: "S'écarter des ennemis", metres: 0, zones: [{ entityId: "brigand", zone: "near" }] }] },
+    };
+    expect(await repondreOpportunite(supabase, { campaignId: "camp", callerId: "u", pnjParticipantId: "l-b", frapper: true, place: "ecarter", locale: "fr" })).toEqual({ ok: true, faits: ["suite"] });
+    expect(positions).toEqual([]);
+    expect(scenesEcrites).toHaveLength(1);
+    expect(reprises).toEqual([
+      { pnjParticipantId: "l-b", touche: false, bonusCaPj: 0, opportunite: { frappe: true, faits: ["coup", "Ysolde se déplace de la moitié de sa Vitesse sans provoquer d'attaque d'Opportunité (s'écarter des ennemis)."] } },
+    ]);
   });
 });

@@ -1,5 +1,5 @@
 import "server-only";
-import { placesDuDemiDeplacement, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
+import { placesDuDemiDeplacement, placesParZones, suiteDeLOpportunite } from "@/src/core/rules/vengeurImplacable";
 import type { Point } from "@/src/core/rules/geometry";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -69,9 +69,15 @@ export async function repondreOpportunite(
     const choisie = enCours.places.find((pl) => pl.cle === (params.place ?? "rester"));
     if (!choisie) return { ok: false, reason: "plus_en_attente" };
     faits = [...enCours.faits];
-    if (choisie.metres > 0) {
+    if (choisie.x !== undefined && choisie.y !== undefined && choisie.metres > 0) {
       await updateCombatParticipant(supabase, pj.id, { position: { x: choisie.x, y: choisie.y } });
       faits.push(`${pj.label} se déplace de ${String(choisie.metres).replace(".", ",")} m sans provoquer d'attaque d'Opportunité (${choisie.label.toLowerCase()}).`);
+    } else if (choisie.zones && choisie.zones.length > 0) {
+      // Sans plan : les zones autour du personnage changent ; la pause reste, le tour des PNJ la reprend.
+      const zones = new Map(choisie.zones.map((z) => [z.entityId, z.zone] as const));
+      const present = scene.present.map((x) => (zones.has(x.entityId) ? { ...x, zone: zones.get(x.entityId)! } : x));
+      await putSceneState(supabase, { campaignId: params.campaignId, state: { ...scene, present }, updatedBy: params.callerId });
+      faits.push(`${pj.label} se déplace de la moitié de sa Vitesse sans provoquer d'attaque d'Opportunité (${choisie.label.toLowerCase()}).`);
     }
     frappe = true;
   } else if (params.frapper) {
@@ -103,8 +109,8 @@ async function frapperAuPassage(
   const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
   // V4-197 (Vengeur implacable) : le PNJ touché s'arrête là (marque Vitesse 0, lue par son déplacement), au contact du PJ.
-  // Le demi-déplacement ne se dit que sur le plan, où la carte propose ses places (esquisse A).
-  const demi = coup.surLaTouche?.moveHalf && p.pj.pos_x !== null && p.pj.pos_y !== null ? Math.floor((coup.surLaTouche.vitesseMetres / 2) * 10) / 10 : 0;
+  // Le demi-déplacement : la carte en propose les places, sur le plan ou par zones (esquisse A).
+  const demi = coup.surLaTouche?.moveHalf ? Math.floor((coup.surLaTouche.vitesseMetres / 2) * 10) / 10 : 0;
   const surLaTouche = coup.surLaTouche ? { ...coup.surLaTouche, moveHalf: demi > 0 } : undefined;
   const suite = suiteDeLOpportunite({ surLaTouche, assaillant: p.pj.label, cible: p.pnj.label });
   if (suite.phrase) faits.push(suite.phrase);
@@ -130,7 +136,7 @@ async function frapperAuPassage(
   return { faits, demi, taille: coup.surLaTouche?.taille ?? null };
 }
 
-export type PlaceOfferte = { cle: string; label: string; x: number; y: number; metres: number };
+export type PlaceOfferte = NonNullable<NonNullable<SceneState["npcEnPause"]>["demiDeplacement"]>["places"][number];
 
 /**
  * V4-197 (Vengeur implacable, esquisse A) — les places du demi-déplacement, sur le plan de la pièce : rester,
@@ -143,9 +149,8 @@ async function placesOffertes(
 ): Promise<PlaceOfferte[]> {
   const at: Record<string, Point> = {};
   for (const l of p.lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
-  if (!at[p.pj.id]) return [];
-  const lu = await planDeLaPiece(supabase, p.scene);
-  if (!lu?.plan) return [];
+  const lu = at[p.pj.id] ? await planDeLaPiece(supabase, p.scene) : null;
+  if (!lu?.plan) return placesSansPlan(p);
   // Le terrain de son pas, comme un pas du tour : le sol du lieu, les zones, l'espace des autres (barré ou difficile).
   const partie = await getCampaignById(supabase, p.campaignId);
   const lieuDifficile = partie ? await solDifficileDuLieu(supabase, { scene: p.scene, exposure: lu.exposure, worldId: partie.world_id, campaignId: p.campaignId }) : false;
@@ -170,4 +175,16 @@ async function placesOffertes(
     allies: debout.filter((l) => l.is_ally === p.pj.is_ally).map((l) => ({ id: l.id, label: l.label })),
     terrain,
   }).map((pl) => ({ cle: pl.cle, label: pl.label, x: pl.point.x, y: pl.point.y, metres: pl.metres }));
+}
+
+/** Sans plan : les places par zones autour du personnage (rester, s'éloigner, rejoindre un allié ou un autre ennemi proche). */
+function placesSansPlan(p: { scene: SceneState; lignes: CombatParticipantRow[]; pj: CombatParticipantRow; pnj: CombatParticipantRow }): PlaceOfferte[] {
+  const debout = p.lignes.filter((l) => l.id !== p.pj.id && l.entity_id !== null && !l.hidden_from_players && (l.hp_current === null || l.hp_current > 0));
+  const de = (l: CombatParticipantRow) => ({ entityId: l.entity_id!, label: l.label });
+  return placesParZones({
+    present: p.scene.present,
+    arrete: p.pnj.entity_id ?? p.pnj.id,
+    ennemis: debout.filter((l) => l.is_ally !== p.pj.is_ally).map(de),
+    allies: debout.filter((l) => l.is_ally === p.pj.is_ally).map(de),
+  }).map((pl) => ({ cle: pl.cle, label: pl.label, metres: 0, zones: pl.zones }));
 }
