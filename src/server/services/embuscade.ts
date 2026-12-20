@@ -7,6 +7,7 @@ import { abilityModifier, rollInitiative } from "@/src/core/rules/combat";
 import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
 import type { EspritDeCombat } from "@/src/core/rules/combatMinds";
+import type { Point } from "@/src/core/rules/geometry";
 import { enterScene } from "@/src/core/rules/scene";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
@@ -156,7 +157,18 @@ export async function ficheDuSrd(supabase: TypedClient, worldId: string, key: st
  */
 export async function ouvrirLeCombat(
   supabase: TypedClient,
-  p: { campaignId: string; callerId: string; pcEntityId: string; locale: Locale; creatures: string[]; noms: string[]; but: EspritDeCombat["but"]; surpris: boolean }
+  p: {
+    campaignId: string;
+    callerId: string;
+    pcEntityId: string;
+    locale: Locale;
+    creatures: string[];
+    noms: string[];
+    but: EspritDeCombat["but"];
+    surpris: boolean;
+    /** V4-198 : où chacun entre au combat sur le plan de la pièce (par entité) ; sans place, le combat se joue par zones. */
+    places?: Record<string, Point>;
+  }
 ): Promise<{ faits: string[]; combat: boolean; combatId?: string; round?: number | null; lignes?: Record<string, string> }> {
   if (p.creatures.length === 0) return { faits: [], combat: false };
   const combats = await listCombatsForCampaign(supabase, p.campaignId);
@@ -174,7 +186,8 @@ export async function ouvrirLeCombat(
     lignes[id] = ligne.id;
     const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale, auSoleil);
     const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
-    await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage) });
+    const place = p.places?.[id];
+    await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage), ...(place ? { position: place } : {}) });
     // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
     if (id === p.pcEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: p.campaignId, callerId: p.callerId, callerIsGm: true, locale: p.locale })));
   }

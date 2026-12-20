@@ -7,7 +7,11 @@ import { modificateurJetPnj, NPC_CHECK_ACTIONS, resoudreJetPnj } from "@/src/cor
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { embuscadeAuContact } from "@/src/core/rules/scenePositions";
+import type { Point } from "@/src/core/rules/geometry";
+import { getSceneState } from "@/src/server/repos/sceneStates";
 import { ouvrirLeCombat } from "@/src/server/services/embuscade";
+import { planDeLaPiece, positionDuPj } from "@/src/server/services/scenePlan";
 import { serverRng } from "@/src/server/services/rng";
 
 type TypedClient = SupabaseClient<Database>;
@@ -18,7 +22,10 @@ type TypedClient = SupabaseClient<Database>;
  * passive du personnage : au-dessus, le personnage est surpris (désavantage à l'Initiative, ADR 0121).
  * Le combat s'ouvre ; rien si un combat tourne déjà.
  *
- * Coût (docs/QUOTAS.md), seulement quand un appât est suivi : sa fiche et sa page, puis l'ouverture du combat.
+ * Sur le plan de la pièce, il surgit au contact du personnage, de derrière un meuble (`embuscadeAuContact`).
+ *
+ * Coût (docs/QUOTAS.md), seulement quand un appât est suivi : sa fiche et sa page, la scène et le plan, puis
+ * l'ouverture du combat.
  */
 export async function lAppatSeReferme(
   supabase: TypedClient,
@@ -29,7 +36,14 @@ export async function lAppatSeReferme(
   const mod = fiche.success ? modificateurJetPnj(fiche.data, NPC_CHECK_ACTIONS.se_cacher) : 0;
   const surpris = resoudreJetPnj(mod, ddDeLEmbuscade(p.perceptionPassive), serverRng).reussi;
   const nom = page?.name ?? "Un PNJ";
-  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: [p.lanceurId], noms: [nom], but: "vaincre", surpris });
-  const fait = surpris ? `${nom} surgit de sa cachette : la voix était un piège.` : `Le personnage repère ${nom}, qui l'attendait à couvert : la voix était un piège.`;
+  // Sur le plan de la pièce, s'il y en a un et que le personnage y est posé : il surgit au contact, de derrière un meuble.
+  const scene = await getSceneState(supabase, p.campaignId);
+  const pc = scene ? positionDuPj(scene, p.pcEntityId) : null;
+  const lu = scene && pc ? await planDeLaPiece(supabase, scene) : null;
+  const surgit = scene?.positions && lu ? embuscadeAuContact(lu.plan, scene.positions.at, p.pcEntityId, p.lanceurId) : null;
+  const places: Record<string, Point> | undefined = pc && surgit ? { [p.pcEntityId]: pc, [p.lanceurId]: surgit.point } : undefined;
+  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: [p.lanceurId], noms: [nom], but: "vaincre", surpris, ...(places ? { places } : {}) });
+  const derriere = surgit?.obstacle ? ` de derrière ${surgit.obstacle}` : "";
+  const fait = surpris ? `${nom} surgit${derriere || " de sa cachette"} : la voix était un piège.` : `Le personnage repère ${nom}, qui l'attendait à couvert${derriere ? `${derriere.replace(" de derrière", " derrière")}` : ""} : la voix était un piège.`;
   return { faits: ouvert.combat ? [fait, ...ouvert.faits] : [], combat: ouvert.combat };
 }

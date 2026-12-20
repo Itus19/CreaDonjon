@@ -176,6 +176,28 @@ export function approach(
 }
 
 /**
+ * V4-198 — l'embuscade de l'appât : celui qui attendait caché surgit au contact du personnage, de derrière
+ * un meuble (la place libre au contact la plus collée à un meuble, et ce meuble) ; sans meuble à portée, une
+ * place libre au contact. `null` : le personnage n'est pas posé, ou aucune place n'est libre à son contact.
+ */
+export function embuscadeAuContact(plan: SpacePlan, at: Record<string, Point>, pcId: string, actorId: string): { point: Point; obstacle: string | null } | null {
+  const pc = at[pcId];
+  if (!pc) return null;
+  const others = Object.entries(at).filter(([id]) => id !== actorId).map(([, p]) => p);
+  const contact = candidates(plan).filter((p) => freeOf(p, others) && distance(p, pc) <= CONTACT_METRES);
+  let best: { point: Point; obstacle: string | null; d: number } | null = null;
+  for (const p of contact) {
+    for (const f of plan.furniture) {
+      const d = distanceToRect(p, f);
+      if (d <= BESIDE && (!best || d < best.d)) best = { point: p, obstacle: f.landmark, d };
+    }
+  }
+  if (best) return { point: best.point, obstacle: best.obstacle };
+  const p = nearest(contact, pc);
+  return p ? { point: p, obstacle: null } : null;
+}
+
+/**
  * V3.2-140 — le personnage `actorId` va vers un point du plan (un toucher, une
  * flèche du clavier) : la place libre la plus proche de ce point, hors des
  * meubles et à un demi-mètre des autres. `null` hors du plan, ou si l'acteur

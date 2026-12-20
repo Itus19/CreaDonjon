@@ -4,14 +4,24 @@ import type { Database } from "@/src/types/database";
 
 vi.mock("server-only", () => ({}));
 let de = 10;
-const ouvertures: { surpris: boolean; creatures: string[] }[] = [];
+const ouvertures: { surpris: boolean; creatures: string[]; places?: Record<string, { x: number; y: number }> }[] = [];
+let scene: unknown = null;
+const salle = {
+  width: 10, depth: 8, exits: [], unplaced: [],
+  furniture: [{ id: "t", landmark: "une pile de tonneaux", x: 4, y: 4, w: 1.5, d: 1, blocksSight: true, cover: "half", glyph: { char: "o", ink: "#000", ground: "#fff" } }],
+};
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+vi.mock("@/src/server/services/scenePlan", () => ({
+  positionDuPj: (s: { positions?: { at: Record<string, { x: number; y: number }> } }, id: string) => s.positions?.at[id] ?? null,
+  planDeLaPiece: async () => ({ plan: salle }),
+}));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de - 1 } }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async () => [{ entity_id: "mage", data: { __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 9 }, speed: "9 m", abilities: { str: 9, dex: 14, con: 11, int: 17, wis: 12, cha: 11 }, skills: { Stealth: 4 }, traits: [], actions: [], reactions: [], legendary_actions: [] } }],
 }));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async () => [{ id: "mage", name: "La mage" }] }));
 vi.mock("@/src/server/services/embuscade", () => ({
-  ouvrirLeCombat: async (_s: unknown, p: { surpris: boolean; creatures: string[] }) => {
+  ouvrirLeCombat: async (_s: unknown, p: { surpris: boolean; creatures: string[]; places?: Record<string, { x: number; y: number }> }) => {
     ouvertures.push(p);
     return { faits: ["Le combat commence."], combat: true };
   },
@@ -34,5 +44,18 @@ describe("V4-198 — l'appât se referme sur le personnage", () => {
     const r = await lAppatSeReferme(supabase, params);
     expect(ouvertures.at(-1)).toMatchObject({ surpris: false });
     expect(r.faits[0]).toBe("Le personnage repère La mage, qui l'attendait à couvert : la voix était un piège.");
+  });
+
+  it("sur le plan, il surgit au contact du personnage, de derrière un meuble", async () => {
+    de = 10;
+    scene = { positions: { locationId: "l", room: null, at: { pj: { x: 4.75, y: 3.25 }, mage: { x: 9, y: 7 } } } };
+    const r = await lAppatSeReferme(supabase, params);
+    const places = ouvertures.at(-1)!.places!;
+    expect(places.pj).toEqual({ x: 4.75, y: 3.25 });
+    expect(Math.hypot(places.mage!.x - 4.75, places.mage!.y - 3.25)).toBeLessThanOrEqual(1.5);
+    expect(r.faits[0]).toBe("La mage surgit de derrière une pile de tonneaux : la voix était un piège.");
+    de = 9;
+    expect((await lAppatSeReferme(supabase, params)).faits[0]).toBe("Le personnage repère La mage, qui l'attendait à couvert derrière une pile de tonneaux : la voix était un piège.");
+    scene = null;
   });
 });
