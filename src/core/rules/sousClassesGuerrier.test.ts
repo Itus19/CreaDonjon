@@ -5,6 +5,8 @@ import { zChoicesBlockData } from "../schemas/rule-blocks/choices";
 import { zActivation, zRollTrigger, type Activation } from "../schemas/rule-blocks/playable";
 import { EMPTY_TURN_USAGE, eligibleReactions, type PendingRoll } from "./rollWindow";
 import type { TriggerActorState } from "./triggers";
+import { runEffectList } from "./effectList";
+import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 
 // V4-197 — les sous-classes du guerrier du Manuel. Données inventées : aucune règle hors SRD dans le dépôt
 // (specs/ruleset-personnel.md §3.4) ; seules les briques que le moteur lit y figurent.
@@ -83,5 +85,34 @@ describe("V4-197 — une réaction contre une cible qui porte l'effet posé par 
     expect(offresPour(activation, degats, ogre([{ effect: "feinte-test", source: "aldric" }]))).toBe(0);
     expect(offresPour(activation, degats, ogre([]))).toBe(0);
     expect(offresPour(activation, { ...degats, target: null }, ogre([{ effect: "feinte-test", source: "brann" }]))).toBe(0);
+  });
+});
+
+describe("V4-197 — un dé lancé une fois à la pose de l'effet", () => {
+  const garde = zDurableEffect.parse({
+    id: "garde-test",
+    label: { fr: "Garde" },
+    conditions: [],
+    modifiers: [],
+    frozen_modifiers: [{ target: "ac", op: "add", value: { op: "dice", count: { op: "num", value: 1 }, faces: { op: "ref", name: "column.de" } } }],
+    duration: { unit: "round", amount: 1 },
+    concentration: false,
+    ends_on: [],
+    token: null,
+  });
+
+  it("le dé (d8 de la colonne) est lancé à la pose, et l'instance garde le nombre", () => {
+    const r = runEffectList({
+      actorId: "brann",
+      ctx: { actors: { brann: { conditions: [], features: [], numbers: { "column.de": 8 } } } },
+      originId: "garde",
+      round: 1,
+      currentTurn: "brann",
+      effects: [{ action: "apply_effect", who: "self", effect: "garde-test" }],
+      durableEffects: [garde],
+      targetIds: ["brann"],
+      rng: { nextInt: (max: number) => (max === 8 ? 5 : 0) },
+    });
+    expect(r.ok && r.applied[0]?.modifiers).toEqual([{ target: "ac", op: "add", value: 6 }]);
   });
 });

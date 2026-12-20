@@ -245,6 +245,8 @@ export function runEffectList(p: {
       // V4-195 : et celui de la garde (Sanctuaire : le DD du sort).
       const wardDc = def.ward ? nombre(def.ward.dc, refs, p.rng) : undefined;
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
+      // V4-197 (Jeu de jambes défensif) : les ajouts lancés une fois à la pose.
+      const frozen = def.frozen_modifiers?.map((m) => nombre(m.value, refs, p.rng));
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
       // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
       let zone: ReturnType<typeof figerZone> | undefined;
@@ -274,6 +276,7 @@ export function runEffectList(p: {
           ...(escapeDc !== undefined ? { escapeDc } : {}),
           ...(wardDc !== undefined ? { wardDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
+          ...(frozen ? { frozen } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
           // V4-112 (C20) : un effet posé avec un emplacement est un sort de ce niveau (Dissipation de la magie).
           ...(refs["slot.level"] !== undefined && refs["slot.level"] > 0 ? { spellLevel: refs["slot.level"] } : {}),

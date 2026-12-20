@@ -267,6 +267,8 @@ export function instantiateDurableEffect(
     form?: string;
     /** V4-112 (C20) : le niveau du sort lancé (l'emplacement), pour Dissipation de la magie. */
     spellLevel?: number;
+    /** V4-197 : les ajouts `frozen_modifiers`, déjà lancés avec les nombres de la source, dans l'ordre de la définition. */
+    frozen?: number[];
   },
 ): ActiveDurableEffect {
   const d = def.duration;
@@ -288,7 +290,11 @@ export function instantiateDurableEffect(
     bearer: at.bearer,
     source: at.source,
     conditions: [...def.conditions],
-    modifiers: at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : [...def.modifiers],
+    modifiers: [
+      ...(at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : def.modifiers),
+      // V4-197 : un dé lancé à la pose reste ce nombre tant que l'effet dure.
+      ...(def.frozen_modifiers ?? []).flatMap((m, i) => (at.frozen?.[i] !== undefined ? [{ target: m.target, op: "add" as const, value: at.frozen[i]! }] : [])),
+    ],
     // V4-195 (Malédiction) : lancé assez haut, l'effet ne demande plus de Concentration.
     concentration: def.concentration && !(def.no_concentration_from_slot !== undefined && at.slotLevel !== undefined && at.slotLevel >= def.no_concentration_from_slot),
     endsOn: [...def.ends_on],
