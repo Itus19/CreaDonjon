@@ -22,6 +22,7 @@ import {
   listPendingSaveRequests,
   setOwnParticipantVitals,
   type SaveRequestRow,
+  listSaveRequestTargetsOfOrigin,
 } from "@/src/server/repos/saveRequests";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, listPlayerCombatViewRows, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -40,7 +41,7 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { applyResolvedEffects, targetDamageDefenses, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { poserTenues } from "@/src/server/services/tenirEtatsALaTable";
 import { selleApresLaSauvegarde } from "@/src/server/services/selleALaTable";
-import { withReceivedAuras } from "@/src/server/services/combatAuras";
+import { esquivesDesAurasPour, withReceivedAuras } from "@/src/server/services/combatAuras";
 import { serverRng } from "@/src/server/services/rng";
 import { defensesAvecReductions } from "@/src/core/rules/turn";
 import { reductionsALaTable } from "@/src/server/services/reductionsALaTable";
@@ -533,8 +534,34 @@ export async function answerSaveRequest(
   // V4-125 : la Esquive totale d'un personnage visé, lue sur sa fiche quand elle est chargée.
   const etatsCible = Array.isArray(cibleParticipant?.conditions) ? cibleParticipant.conditions.filter((c): c is string => typeof c === "string") : [];
   // V4-173 : les dégâts réduits par une réaction aux dégâts subis du PJ dont le MJ a saisi la réponse.
+  // V4-197 (Esquive cavalière) : une créature sans fiche (PNJ allié) reçoit l'Esquive totale des auras des PJ posés près
+  // d'elle. Lu seulement pour une sauvegarde « pour moitié » en combat (les lignes et les PJ de la campagne, puis les porteurs).
+  const esquiveDAura =
+    !ctx && cibleParticipant && request.combat_id && effect.data.on_success.damage > 0
+      ? await (async () => {
+          const lignes = await listCombatParticipants(supabase, request.combat_id!);
+          // « La même sauvegarde » : les autres cibles des demandes nées du même jet.
+          const soeurs = request.origin_roll_id ? await listSaveRequestTargetsOfOrigin(supabase, request.origin_roll_id) : [];
+          const memeEffet = new Set(lignes.filter((l) => soeurs.some((r) => (r.target_kind === "participant" ? r.target_id === l.id : r.target_entity_id !== null && r.target_entity_id === l.entity_id))).map((l) => l.id));
+          if (memeEffet.size === 0) return [];
+          const lu = await esquivesDesAurasPour(supabase, {
+            campaignId: request.campaign_id,
+            lignes,
+            pcEntityIds: new Set((await listCampaignCharacters(supabase, request.campaign_id)).filter((c) => c.is_pc).map((c) => c.entity_id)),
+            cibles: [cibleParticipant],
+            locale: params.locale,
+            memeEffet,
+          });
+          return lu.get(cibleParticipant.id) ?? [];
+        })()
+      : [];
   const effetsMj = multiplierLesDegats(
-    effectsForSaveOutcome(effect.data, passed, `participant:${request.target_id}`, ctx ? { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: etatsCible } : undefined),
+    effectsForSaveOutcome(
+      effect.data,
+      passed,
+      `participant:${request.target_id}`,
+      ctx ? { ability: request.ability, evasion: ctx.sheet.evasionAbilities, conditions: etatsCible } : esquiveDAura.length > 0 ? { ability: request.ability, evasion: esquiveDAura, conditions: etatsCible } : undefined,
+    ),
     params.preset?.degatsMultiplies ?? 1,
   );
   const defensesCible =

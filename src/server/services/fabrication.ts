@@ -19,6 +19,8 @@ import {
   abandonnerLOuvrage,
   bonusEcrit,
   conditionsDuJour,
+  maitriseQuiManque,
+  libelleDOutil,
   type ConditionsDuJour,
   coutDuDepart,
   jourDeTravail,
@@ -35,6 +37,7 @@ import {
   type Artisan,
   type FicheAFabriquer,
   type FicheDObjet,
+  type GenreDOuvrage,
   type Ouvrage,
   type PersoArtisan,
   type PlanDOuvrage,
@@ -48,13 +51,13 @@ import { presentsIci } from "@/src/core/rules/scenePresence";
 import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
-import { listRulesetEntries, listRulesetEntriesByKeys } from "@/src/server/repos/rules";
+import { listRulesetEntries, listRulesetEntriesByKeys, listTranslationsForEntries } from "@/src/server/repos/rules";
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
-import { isCampaignGm } from "@/src/server/repos/campaigns";
+import { isCampaignGm, listCampaignCharacters } from "@/src/server/repos/campaigns";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -130,28 +133,28 @@ export async function planDeLaDemande(supabase: TypedClient, params: { rulesetId
   const blocs = await resolveEntryBlocksInRulesetBatch(supabase, params.rulesetId, cles);
   const fiche = blocs.get(d.cle);
   if (!fiche) return { ok: false, raison: `${d.nom} n'est pas dans les règles de cette partie.` };
-  let aFabriquer: FicheAFabriquer;
-  if (fiche.entryType === "magic_item") {
-    const props = proprietes(fiche);
-    const act = zActivationBlockData.safeParse(fiche.blocksByType.get("activation"));
-    const lancers = act.success ? lancersDeLObjet(act.data, { itemKey: d.cle }) : [];
-    const recoit = props?.receives === "weapon" || props?.receives === "armor" ? props.receives : null;
-    aFabriquer = {
-      genre: "magique",
-      cle: d.cle,
-      nom: d.nom,
-      rarete: props?.rarity ?? null,
-      categorie: props?.category ?? null,
-      // Un consommable : une potion, ou un objet que son propre usage consume.
-      consommable: /potion/i.test(props?.category ?? "") || lancers.some((l) => l.consomme),
-      sorts: lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell),
-      recoit,
-      base: d.base ? ficheDObjet(d.base.cle, d.base.nom, blocs.get(d.base.cle), blocs) : null,
-    };
-  } else {
-    aFabriquer = ficheDObjet(d.cle, d.nom, fiche, blocs);
-  }
-  return planDOuvrage(aFabriquer);
+  return planDOuvrage(ficheAFabriquer({ cle: d.cle, nom: d.nom, fiche, base: d.base ? { cle: d.base.cle, nom: d.base.nom, blocs: blocs.get(d.base.cle) } : null, blocsDesOutils: blocs }));
+}
+
+/** La fiche à fabriquer, lue dans les blocs de l'objet (et de sa base, pour un objet magique posé sur une arme ou une armure). */
+export function ficheAFabriquer(p: { cle: string; nom: string; fiche: ResolvedEntryBlocks; base: { cle: string; nom: string; blocs: ResolvedEntryBlocks | undefined } | null; blocsDesOutils: ReadonlyMap<string, ResolvedEntryBlocks> }): FicheAFabriquer {
+  if (p.fiche.entryType !== "magic_item") return ficheDObjet(p.cle, p.nom, p.fiche, p.blocsDesOutils);
+  const props = proprietes(p.fiche);
+  const act = zActivationBlockData.safeParse(p.fiche.blocksByType.get("activation"));
+  const lancers = act.success ? lancersDeLObjet(act.data, { itemKey: p.cle }) : [];
+  const recoit = props?.receives === "weapon" || props?.receives === "armor" ? props.receives : null;
+  return {
+    genre: "magique",
+    cle: p.cle,
+    nom: p.nom,
+    rarete: props?.rarity ?? null,
+    categorie: props?.category ?? null,
+    // Un consommable : une potion, ou un objet que son propre usage consume.
+    consommable: /potion/i.test(props?.category ?? "") || lancers.some((l) => l.consomme),
+    sorts: lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell),
+    recoit,
+    base: p.base ? ficheDObjet(p.base.cle, p.base.nom, p.base.blocs, p.blocsDesOutils) : null,
+  };
 }
 
 /** Le personnage, tel que la fabrication le lit dans sa fiche calculée et son sac. */
@@ -411,6 +414,14 @@ export async function tourDeFabrication(
 export const zGesteDeFabrication = z.discriminatedUnion("kind", [
   /** Lire les ouvrages en cours, sans rien écrire (à l'ouverture de l'écran, jamais en sondage). */
   z.object({ kind: z.literal("voir") }).strict(),
+  /** V4-212 : l'écran de l'atelier à l'ouverture : les ouvrages, ce que permettent les outils du sac, le droit de corriger. */
+  z.object({ kind: z.literal("atelier") }).strict(),
+  /** V4-212 : les objets magiques et les parchemins, lus seulement quand on déplie ce groupe (lecture plus lourde). */
+  z.object({ kind: z.literal("magiques") }).strict(),
+  /** V4-212 : les aides possibles d'un ouvrage, lues quand on déplie « Travailler ». */
+  /** V4-212 (esquisse A) : les armes ou armures du jeu hors du sac, pour poser un objet +N sur une autre base. */
+  z.object({ kind: z.literal("bases"), itemKey: z.string().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal("aides"), workId: z.string().min(1).max(64) }).strict(),
   /** Déclarer un ouvrage : un objet (et sa base pour un objet magique posé sur une arme ou une armure), ou un sort à recopier. */
   z.object({ kind: z.literal("declarer"), itemKey: z.string().min(1).max(120).optional(), baseKey: z.string().min(1).max(120).optional(), spellKey: z.string().min(1).max(120).optional() }).strict(),
   /** Ajouter des journées de travail, entre deux séances ou pendant un temps mort, avec des aides de la table. */
@@ -495,6 +506,7 @@ export async function jouerUnGesteDeFabrication(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string | null; userId: string; locale: Locale; geste: GesteDeFabrication }
 ): Promise<{ faits: string[]; ouvrages: OuvrageVu[] } | { error: RefusDeGeste } | { refus: string }> {
+  if (params.geste.kind === "atelier" || params.geste.kind === "magiques" || params.geste.kind === "bases" || params.geste.kind === "aides") return { error: "invalid" };
   if (params.geste.kind === "voir") {
     const vus = await ouvragesDeLaFiche(supabase, params);
     return vus === "not_found" ? { error: "not_found" } : { faits: [], ouvrages: vus };
@@ -580,4 +592,261 @@ export async function jouerUnGesteDeFabrication(
   const apres = { ...ctx, inventoryData: inventaire };
   const vus = await Promise.all((inventaire.crafting?.works ?? []).map((o) => ouvrageVu(supabase, apres, o)));
   return { faits, ouvrages: vus.filter((v): v is OuvrageVu => v !== null) };
+}
+
+// --- L'écran de l'atelier (V4-212) -------------------------------------------
+
+/** Une ligne de la liste « Fabriquer » : ce que l'objet coûte, combien de jours, et pourquoi il est refusé aujourd'hui. */
+export interface LigneAFabriquer {
+  cle: string;
+  nom: string;
+  genre: GenreDOuvrage;
+  /** Les matières à payer au départ, en cuivre. */
+  prixCp: number;
+  jours: number;
+  quantite: number;
+  /** Les raisons en mots ; vide : la ligne est jouable. */
+  refus: string[];
+  rarete?: string | null;
+  /** L'objet de base (arme ou armure du sac) d'un objet magique posé dessus. */
+  baseCle?: string;
+  sortCle?: string;
+  /** La phrase que le solo envoie au tour pour commencer cet ouvrage. */
+  phrase: string;
+  /** Une arme ou une armure +N : ce qu'elle reçoit. Ses `variantes` sont les bases du sac ; d'autres se lisent à la demande (geste `bases`). */
+  recoit?: "weapon" | "armor";
+  variantes?: LigneAFabriquer[];
+  /** Une variante : le nom de sa base, et si elle est déjà dans le sac (sinon son prix s'ajoute aux matières). */
+  baseNom?: string;
+  dansLeSac?: boolean;
+}
+
+export interface GroupeAFabriquer {
+  id: string;
+  titre: string;
+  lignes: LigneAFabriquer[];
+}
+
+export interface AideVue {
+  id: string;
+  nom: string;
+  ok: boolean;
+  raison: string | null;
+}
+
+export interface AtelierVu {
+  ouvrages: OuvrageVu[];
+  /** Le MJ de la campagne corrige les ouvrages. */
+  mj: boolean;
+  /** Les outils du SRD, pour que le MJ en impose un à un objet hors liste. */
+  outilsSrd: { cle: string; nom: string }[];
+  groupes: GroupeAFabriquer[];
+}
+
+function ligneDuPlan(plan: PlanDOuvrage, perso: PersoArtisan, extra: { phrase: string; rarete?: string | null; baseCle?: string; baseNom?: string; dansLeSac?: boolean; sortCle?: string }): LigneAFabriquer {
+  const c = conditionsDuJour({ plan, perso });
+  return {
+    cle: plan.cle,
+    nom: plan.nom,
+    genre: plan.genre,
+    // Ce que coûte le départ : les matières, plus la base d'un objet +N si elle n'est pas dans le sac.
+    prixCp: coutDuDepart(plan, extra.dansLeSac ?? false),
+    jours: plan.jours,
+    quantite: plan.quantite,
+    refus: c.ok ? [] : c.raisons,
+    ...(extra.rarete !== undefined ? { rarete: extra.rarete } : {}),
+    ...(extra.baseCle ? { baseCle: extra.baseCle } : {}),
+    ...(extra.baseNom ? { baseNom: extra.baseNom } : {}),
+    ...(extra.dansLeSac !== undefined ? { dansLeSac: extra.dansLeSac } : {}),
+    ...(extra.sortCle ? { sortCle: extra.sortCle } : {}),
+    phrase: extra.phrase,
+  };
+}
+
+/** Une arme ou une armure +N posée sur chacune de ces bases : une variante par base, avec son coût et ses refus. */
+function variantesSurBases(p: {
+  cle: string;
+  nom: string;
+  fiche: ResolvedEntryBlocks;
+  rarete: string | null;
+  bases: readonly string[];
+  blocs: ReadonlyMap<string, ResolvedEntryBlocks>;
+  nomDe: (cle: string) => string;
+  perso: PersoArtisan;
+  dansLeSac: boolean;
+}): LigneAFabriquer[] {
+  const bonus = /^(?:weapon|armor)-([123])$/.exec(p.cle)?.[1];
+  const variantes: LigneAFabriquer[] = [];
+  for (const b of p.bases) {
+    const issue = planDOuvrage(ficheAFabriquer({ cle: p.cle, nom: p.nom, fiche: p.fiche, base: { cle: b, nom: p.nomDe(b), blocs: p.blocs.get(b) }, blocsDesOutils: p.blocs }));
+    if (issue.ok) variantes.push(ligneDuPlan(issue.plan, p.perso, { phrase: bonus ? `Je fabrique ${p.nomDe(b)} +${bonus} pendant 1 jour.` : "", rarete: p.rarete, baseCle: b, baseNom: p.nomDe(b), dansLeSac: p.dansLeSac }));
+  }
+  return variantes;
+}
+
+/** Les noms français des objets d'après leurs clés, sinon les noms anglais de la fiche. */
+async function nomsFrancais(supabase: TypedClient, rulesetId: string, cles: string[]): Promise<Map<string, string>> {
+  const noms = new Map<string, string>();
+  for (const link of await walkRulesetChain(supabase, rulesetId)) {
+    const restantes = cles.filter((c) => !noms.has(c));
+    if (restantes.length === 0) break;
+    const lignes = await listRulesetEntriesByKeys(supabase, link.rulesetId, restantes);
+    const traductions = new Map((await listTranslationsForEntries(supabase, lignes.map((l) => l.id), "fr")).map((t) => [t.entry_id, t.name]));
+    for (const e of lignes) {
+      const en = (e.source_raw as { name?: unknown } | null)?.name;
+      const nom = traductions.get(e.id) ?? (typeof en === "string" ? en : null);
+      if (nom) noms.set(e.entry_key, nom);
+    }
+  }
+  return noms;
+}
+
+/**
+ * V4-212 — L'écran de l'atelier, à l'ouverture : les ouvrages en cours et, par outil du sac, ce que sa liste
+ * « Artisanat » permet de fabriquer, avec le coût, les jours et la raison d'un refus. Coût (docs/QUOTAS.md) :
+ * la fiche et le sac, trois lectures par ouvrage, puis (si le sac porte un outil) les fiches des outils, celles de
+ * leurs objets et leurs noms français. Lu à l'ouverture de l'onglet seulement, jamais en sondage.
+ */
+export async function atelierDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; userId: string; locale: Locale }): Promise<AtelierVu | "not_found"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const perso = persoArtisan(ctx, ctx.inventoryData);
+  const [vus, mj] = await Promise.all([
+    Promise.all((ctx.inventoryData?.crafting?.works ?? []).map((o) => ouvrageVu(supabase, ctx, o))),
+    params.campaignId ? isCampaignGm(supabase, { campaignId: params.campaignId, userId: params.userId }) : Promise.resolve(false),
+  ]);
+  const groupes: GroupeAFabriquer[] = [];
+  const outilsDuSac = OUTILS.filter((o) => perso.outilsPossedes.includes(o));
+  if (outilsDuSac.length > 0) {
+    const blocsDesOutils = await resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, OUTILS);
+    const cles = [...new Set(outilsDuSac.flatMap((o) => proprietes(blocsDesOutils.get(o))?.crafts ?? []))];
+    if (cles.length > 0) {
+      const [blocs, noms] = await Promise.all([resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, cles), nomsFrancais(supabase, ctx.rulesetId, cles)]);
+      for (const o of outilsDuSac) {
+        const lignes: LigneAFabriquer[] = [];
+        for (const cle of proprietes(blocsDesOutils.get(o))?.crafts ?? []) {
+          const fiche = blocs.get(cle);
+          if (!fiche) continue;
+          const nom = noms.get(cle) ?? cle;
+          const issue = planDOuvrage(ficheAFabriquer({ cle, nom, fiche, base: null, blocsDesOutils }));
+          if (issue.ok) lignes.push(ligneDuPlan(issue.plan, perso, { phrase: `Je fabrique ${issue.plan.nom} pendant 1 jour.` }));
+        }
+        if (lignes.length > 0) groupes.push({ id: o, titre: libelleDOutil(o), lignes });
+      }
+    }
+  }
+  return { ouvrages: vus.filter((v): v is OuvrageVu => v !== null), mj, outilsSrd: ACTIONS_SRD.outils.map((o) => ({ cle: o.cle, nom: libelleDOutil(o.cle) })), groupes };
+}
+
+/**
+ * V4-212 — Les parchemins (un par sort connu) et les objets magiques du ruleset, lus quand on déplie ce groupe :
+ * la liste des objets magiques puis leurs fiches par paquets (de l'ordre de la centaine de lectures groupées).
+ */
+export async function magiquesDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; locale: Locale }): Promise<GroupeAFabriquer[] | "not_found"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const perso = persoArtisan(ctx, ctx.inventoryData);
+  const items = ctx.inventoryData?.items ?? [];
+  const cleDuSac = (i: InventoryItem) => ("ref" in i && i.ref.kind === "rule" ? i.ref.key : null);
+  const clesDuSac = [...new Set(items.filter((i) => i.qty > 0).flatMap((i) => (cleDuSac(i) ? [cleDuSac(i)!] : [])))];
+  const sortsConnus = [...new Set([...(ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])), ...ctx.sheet.grantedSpells.map((g) => g.key)])];
+
+  const catalogue: { cle: string; nom: string }[] = [];
+  for (const link of await walkRulesetChain(supabase, ctx.rulesetId)) {
+    for (const e of await listRulesetEntries(supabase, link.rulesetId, { entryTypes: ["magic_item"], locale: "fr" })) {
+      if (catalogue.some((c) => c.cle === e.entry_key) || e.entry_key === FABRICATION_SRD.parchemin.cle) continue;
+      const en = (e.source_raw as { name?: unknown } | null)?.name;
+      catalogue.push({ cle: e.entry_key, nom: e.translated_name ?? (typeof en === "string" ? en : e.entry_key) });
+    }
+  }
+  const blocs = await resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, [...catalogue.map((c) => c.cle), ...sortsConnus, ...clesDuSac, ...OUTILS]);
+  const groupes: GroupeAFabriquer[] = [];
+
+  const parchemins: LigneAFabriquer[] = [];
+  for (const cle of sortsConnus) {
+    const casting = zSpellCastingBlockData.safeParse(blocs.get(cle)?.blocksByType.get("spell_casting"));
+    if (!casting.success) continue;
+    const nom = ctx.ruleNameByKey[cle] ?? cle;
+    const issue = planDOuvrage({ genre: "parchemin", sort: { cle, nom, niveau: casting.data.level, ...(casting.data.material ? { materiel: casting.data.material } : {}) } });
+    if (issue.ok) parchemins.push(ligneDuPlan(issue.plan, perso, { phrase: `Je recopie ${nom} sur un parchemin pendant 1 jour.`, sortCle: cle }));
+  }
+  parchemins.sort((a, b) => a.jours - b.jours || a.nom.localeCompare(b.nom, "fr"));
+  if (parchemins.length > 0) groupes.push({ id: "parchemins", titre: "Parchemins de sort", lignes: parchemins });
+
+  const nomsDuSac = (cle: string) => ctx.ruleNameByKey[cle] ?? cle;
+  const basesDuSac = (genre: "weapon" | "armor") => clesDuSac.filter((c) => (genre === "weapon" ? zWeaponBlockData : zArmorBlockData).safeParse(blocs.get(c)?.blocksByType.get(genre)).success);
+  const magiques: LigneAFabriquer[] = [];
+  for (const { cle, nom } of catalogue) {
+    const fiche = blocs.get(cle);
+    if (!fiche) continue;
+    const brute = ficheAFabriquer({ cle, nom, fiche, base: null, blocsDesOutils: blocs });
+    const recoit = brute.genre === "magique" ? brute.recoit : null;
+    const rarete = proprietes(fiche)?.rarity ?? null;
+    if (!recoit) {
+      const issue = planDOuvrage(brute);
+      if (issue.ok) magiques.push(ligneDuPlan(issue.plan, perso, { phrase: `Je fabrique ${nom} pendant 1 jour.`, rarete }));
+      continue;
+    }
+    // Une arme ou une armure +N : la ligne porte les bases du sac ; une autre base se lit à la demande (geste `bases`).
+    const variantes = variantesSurBases({ cle, nom, fiche, rarete, bases: basesDuSac(recoit), blocs, nomDe: nomsDuSac, perso, dansLeSac: true });
+    magiques.push({ cle, nom, genre: "magique", prixCp: variantes[0]?.prixCp ?? 0, jours: variantes[0]?.jours ?? 0, quantite: 1, refus: [], rarete, phrase: "", recoit, variantes });
+  }
+  magiques.sort((a, b) => (a.recoit ? 1 : 0) - (b.recoit ? 1 : 0) || a.prixCp - b.prixCp || a.nom.localeCompare(b.nom, "fr"));
+  if (magiques.length > 0) groupes.push({ id: "magiques", titre: "Objets magiques", lignes: magiques });
+  return groupes;
+}
+
+/**
+ * V4-212 — Qui peut aider à cet ouvrage : les autres personnages de la campagne, chacun avec ses maîtrises (une
+ * fiche calculée par personne, lue quand on déplie « Travailler » seulement). Les aides de la fiche sont aussi
+ * jugées au moment de travailler : cette liste ne fait que les griser d'avance.
+ */
+export async function aidesPossiblesDeLOuvrage(supabase: TypedClient, params: { entityId: string; campaignId: string | null; workId: string; locale: Locale }): Promise<AideVue[] | "not_found" | "work_not_found"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const o = (ctx.inventoryData?.crafting?.works ?? []).find((w) => w.id === params.workId);
+  if (!o) return "work_not_found";
+  if (!params.campaignId) return [];
+  const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande: demandeDeLOuvrage(ctx, o) });
+  if (!lu.ok) return [];
+  const c = conditionsDuJour({ plan: lu.plan, perso: persoArtisan(ctx, ctx.inventoryData), ...(o.tool ? { outilImpose: o.tool } : {}) });
+  const outil = c.ok ? c.outil : (o.tool ?? lu.plan.outils[0] ?? null);
+  const autres = (await listCampaignCharacters(supabase, params.campaignId)).map((l) => l.entity_id).filter((id) => id !== ctx.entityId).slice(0, 8);
+  const aides: AideVue[] = [];
+  for (const id of autres) {
+    const a = await resolveCharacterActionContext(supabase, id, params.campaignId, params.locale);
+    if (!a || a.worldId !== ctx.worldId) continue;
+    const manque = maitriseQuiManque(lu.plan, persoArtisan(a, a.inventoryData), outil);
+    aides.push({ id: a.entityId, nom: a.entityName, ok: manque === null, raison: manque ? `il lui manque ${manque}` : null });
+  }
+  return aides;
+}
+
+/**
+ * V4-212 (esquisse A) — Les autres bases d'un objet +N : les armes (ou armures) ordinaires du jeu qui ne sont pas
+ * dans le sac, chacune avec le coût total (la base s'achète au départ avec les matières). Lu quand on choisit
+ * « Une autre arme… » : la liste des objets puis leurs fiches par paquets (lecture plus lourde, jamais en sondage).
+ */
+export async function autresBasesDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; itemKey: string; locale: Locale }): Promise<LigneAFabriquer[] | "not_found" | "invalid"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const perso = persoArtisan(ctx, ctx.inventoryData);
+  const clesDuSac = new Set((ctx.inventoryData?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "rule" && i.qty > 0 ? [i.ref.key] : [])));
+  const catalogue = new Map<string, string>();
+  for (const link of await walkRulesetChain(supabase, ctx.rulesetId)) {
+    for (const e of await listRulesetEntries(supabase, link.rulesetId, { entryTypes: ["item"], locale: "fr" })) {
+      if (catalogue.has(e.entry_key) || clesDuSac.has(e.entry_key)) continue;
+      const en = (e.source_raw as { name?: unknown } | null)?.name;
+      catalogue.set(e.entry_key, e.translated_name ?? (typeof en === "string" ? en : e.entry_key));
+    }
+  }
+  const blocs = await resolveEntryBlocksInRulesetBatch(supabase, ctx.rulesetId, [params.itemKey, ...catalogue.keys(), ...OUTILS]);
+  const fiche = blocs.get(params.itemKey);
+  const props = proprietes(fiche);
+  const recoit = props?.receives === "weapon" || props?.receives === "armor" ? props.receives : null;
+  if (!fiche || !recoit) return "invalid";
+  const bases = [...catalogue.keys()].filter((c) => (recoit === "weapon" ? zWeaponBlockData : zArmorBlockData).safeParse(blocs.get(c)?.blocksByType.get(recoit)).success);
+  const nom = ctx.ruleNameByKey[params.itemKey] ?? [...(await nomsFrancais(supabase, ctx.rulesetId, [params.itemKey])).values()][0] ?? params.itemKey;
+  const variantes = variantesSurBases({ cle: params.itemKey, nom, fiche, rarete: props?.rarity ?? null, bases, blocs, nomDe: (c) => catalogue.get(c) ?? c, perso, dansLeSac: false });
+  return variantes.sort((a, b) => a.prixCp - b.prixCp || (a.baseNom ?? "").localeCompare(b.baseNom ?? "", "fr"));
 }

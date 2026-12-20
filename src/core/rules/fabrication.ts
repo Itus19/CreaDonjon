@@ -282,7 +282,7 @@ export type ConditionsDuJour =
   | { ok: false; raisons: string[] };
 
 /** La maîtrise qui manque à cet artisan ; `outil` : l'outil du jour (null : on ne juge que la compétence). */
-function maitriseQuiManque(plan: PlanDOuvrage, a: Artisan, outil: string | null): string | null {
+export function maitriseQuiManque(plan: PlanDOuvrage, a: Artisan, outil: string | null): string | null {
   if (plan.auChoix) {
     if (a.competences.includes(plan.auChoix.competence) || a.outilsMaitrises.includes(plan.auChoix.outil)) return null;
     return `la maîtrise d'${SKILL_LABELS_FR[plan.auChoix.competence]} ou ${nomDOutil(plan.auChoix.outil)}`;

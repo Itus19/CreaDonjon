@@ -40,6 +40,7 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
+import { esquivesDesAurasPour } from "@/src/server/services/combatAuras";
 import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -223,6 +224,9 @@ async function jouer(
   const persos = await listCampaignCharacters(supabase, p.campaignId);
   const pcs = new Set(persos.filter((c) => c.is_pc).map((c) => c.entity_id));
   const estPj = (l: CombatParticipantRow) => l.entity_id !== null && pcs.has(l.entity_id);
+  /** V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux cibles dont le serveur lance la sauvegarde. */
+  const esquivesDesCibles = (lancees: readonly CombatParticipantRow[]) =>
+    lancees.length > 0 ? esquivesDesAurasPour(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: pcs, cibles: lancees, locale: p.locale, memeEffet: new Set(cibles.map((c) => c.id)) }) : Promise.resolve(new Map<string, string[]>());
   /** V4-154 : la personne qui joue ce PJ ; `null` (le MJ le joue) : le serveur lance sa sauvegarde, comme avant. */
   const joueuseDe = (l: CombatParticipantRow): string | null => (l.entity_id ? (persos.find((c) => c.is_pc && c.entity_id === l.entity_id)?.user_id ?? null) : null);
   /**
@@ -413,12 +417,14 @@ async function jouer(
     const ressource = creatureResourcesFrom(fiche.actions).find((r) => r.key === abilityKey(cap.name));
     if (ressource && usagesRestants(utilises, ressource) <= 0) return { ok: false, reason: "plus_d_usage" };
     const aux = cibles.filter((c) => aDemander(c, cap.ability));
+    const esquives = cap.halfOnSuccess ? await esquivesDesCibles(cibles.filter((c) => !aux.includes(c))) : new Map<string, string[]>();
     const avecBonus = await Promise.all(
       cibles.filter((c) => !aux.includes(c)).map(async (c) => ({
         id: c.id,
         sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [], ...typesDeLaSource }) },
         // V4-106 (E6) : l'avantage de l'Esquive et celui de ses règles contre l'état imposé ; un désavantage les annule.
         avantage: combinerTous(sauvegardesAvecAvantage(etatsDe(c)).includes(cap.ability) ? "advantage" : "normal", situationDe(c, cap.ability)) === "advantage" ? [cap.ability] : [],
+        ...(esquives.has(c.id) ? { evasion: esquives.get(c.id)!, conditions: etatsDe(c) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -677,6 +683,8 @@ async function jouer(
   const eclatsDuSortLu = mecanique.genre === "attack" && mecanique.effets ? eclatsDuSort(mecanique.effets) : null;
   const caracDesEclats = eclatsDuSortLu ? (eclatsDuSortLu.effet.ability as Ability) : null;
   const ciblesDuSort: CibleDeSort[] = [];
+  const caracDeLEsquive = mecanique.sauvegarde?.surReussite === "half" ? mecanique.sauvegarde.caracteristique : undefined;
+  const esquivesDuSort = caracDeLEsquive ? await esquivesDesCibles(cibles.filter((c) => !aDemander(c, caracDeLEsquive as Ability))) : new Map<string, string[]>();
   for (const c of cibles) {
     const caracteristique = mecanique.sauvegarde?.caracteristique ?? caracDesEclats ?? undefined;
     // V4-106 (E6) : un sort, et les états qu'il impose.
@@ -697,6 +705,8 @@ async function jouer(
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
       ...((mecanique.genre === "save" || caracDesEclats !== null) && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
+      // V4-197 (Esquive cavalière) : l'Esquive totale reçue d'une aura de PJ.
+      ...(esquivesDuSort.has(c.id) ? { derobade: { conditions: etatsDe(c), evasion: esquivesDuSort.get(c.id)! } } : {}),
       // V4-151 : ses PV, que lit un mot de pouvoir.
       ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });

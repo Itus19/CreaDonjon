@@ -1,4 +1,5 @@
 import "server-only";
+import { offrirLesDansesDeFinDeTour } from "@/src/server/services/deplacementExaltantTable";
 import { afflictionsAuDebutDuTour, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { tirerLaConduiteALaBascule } from "@/src/server/services/conduiteALaBascule";
@@ -195,6 +196,21 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       }
     } catch (err) {
       console.error("Zones et effets de chaque tour à la bascule impossibles", combat.id, err);
+    }
+  }
+  // V4-197 (Déplacement exaltant) : un ennemi finit son tour au contact d'un personnage qui peut danser loin de lui :
+  // l'offre se pose sous la ligne du personnage. Rien n'est lu sans personnage posé à 1,50 m ; une panne n'emporte pas la bascule.
+  if (avant && avant.status === "running" && sortantAvant && combat.status === "running") {
+    try {
+      const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+      const sortant = participants.find((l) => l.id === sortantAvant.id);
+      const phrases = sortant ? await offrirLesDansesDeFinDeTour(supabase, { campaignId: combat.campaign_id, combat, lignes: participants, sortant, pcEntityIds, locale: "fr" }) : [];
+      if (phrases.length > 0) {
+        await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrases.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
+    } catch (err) {
+      console.error("Offre de Déplacement exaltant impossible", combat.id, err);
     }
   }
   // V4-195 (Clignotement) : au début de son tour, l'entrant revient du Plan Éthéré (la table place son jeton, à 3 m au plus).

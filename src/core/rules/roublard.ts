@@ -70,6 +70,21 @@ export function caracteristiquesDEsquive(e: Esquive | undefined): readonly strin
   return Array.isArray(e) ? e : [];
 }
 
+/**
+ * V4-197 (Esquive cavalière) — les caractéristiques d'Esquive totale que donnent des modificateurs reçus d'une aura :
+ * `evasion` vaut la Dextérité, `evasion.<car>` la caractéristique nommée ; une valeur nulle n'en donne aucune.
+ */
+export function esquiveDesModificateurs(mods: readonly { target: string; op: string; value?: number }[]): string[] {
+  const out: string[] = [];
+  for (const m of mods) {
+    const r = /^evasion(?:\.(str|dex|con|int|wis|cha))?$/.exec(m.target);
+    if (!r || m.op !== "set" || !m.value) continue;
+    const car = r[1] ?? "dex";
+    if (!out.includes(car)) out.push(car);
+  }
+  return out;
+}
+
 /** Une sauvegarde « pour moitié » d'une caractéristique d'Esquive (la Dextérité par défaut) : sa réussite inflige encore des dégâts. */
 export function derobadeSApplique(effect: SauvegardeNode, caracs: readonly string[] = ["dex"]): boolean {
   return caracs.includes(effect.ability) && (effect.on_pass ?? []).some((e) => e.action === "deal_damage");
