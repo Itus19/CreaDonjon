@@ -3,7 +3,7 @@ import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitions
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { SKILL_ABILITIES, type Skill } from "@/src/core/rules/abilities";
-import { combinerTous, testSelonEtats } from "@/src/core/rules/etats";
+import { combinerTous, immunitesDEtat, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
 import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
 import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
@@ -132,7 +132,11 @@ export async function seLibererDeLaZone(
     const soleil = litLeSoleil(traits, ["check"])
       ? testAuSoleil(traits, await ligneEnPleinSoleil(supabase, { campaignId: params.campaignId, lighting: combat.lighting ?? null, lignes, pcEntityIds, ligne, callerIsGm })).avantage
       : "normal";
-    const issue = combinerTous(testSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)), { ability: liberation.ability }).avantage, soleil);
+    // V4-195 (Apaisement des émotions) : l'immunité qu'un effet donne au monstre réprime aussi l'état déjà posé ; ses effets sont déjà lus.
+    const immunitesDuMonstre = immunitesDEtat(effetsDuCombatLus.filter((e) => e.bearer === porteurDeLaLigne(ligne, pcEntityIds)).flatMap((e) => e.modifiers));
+    const etatsDuMonstre = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+    const profilDuMonstre = profilDEtats({ conditions: etatsDuMonstre.map((key) => ({ key, sourceId: null })), immunites: immunitesDuMonstre, definitions: await definitionsDEtatsDeLaCampagne(supabase, params.campaignId) });
+    const issue = combinerTous(testSelonEtats(profilDuMonstre, { ability: liberation.ability }).avantage, soleil);
     const jet = resoudreJetPnj(mod, liberation.dc, serverRng, issue, ligne.conditions as readonly unknown[] | null);
     reussi = jet.reussi;
     const auSoleil = soleil === "disadvantage" ? " en plein soleil (désavantage)" : "";

@@ -18166,27 +18166,10 @@
       ]
     }
   },
-  "sanctuary": {
-    "_regle": "V4-194 — Sanctuaire : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse",
-          "missing": "En solo, le PNJ qui vise le personnage protégé fait ce JS (raté : une autre cible, ou il renonce) ; à la table, l'attaque d'un monstre lancée par le MJ et son sort nuisible qui vise (hors zone) le font aussi (raté : l'attaque ne part pas, la cible sort du sort). Un compagnon protégé en solo, et un PJ qui vise le porteur, se jouent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "calm-emotions": {
     "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
     "coverage": {
       "gaps": [
-        {
-          "text": "Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.",
-          "missing": "Chez un PJ, chez un PNJ en solo, et chez un monstre qui attaque à la table, l'immunité réprime aussi l'état déjà posé ; à la table, ses tests et sauvegardes gardent l'état (V4-195).",
-          "brick": "other"
-        },
         {
           "text": "celle-ci devient indifférente à leur égard",
           "missing": "L'indifférence envers des créatures choisies se joue au récit (V4-195).",

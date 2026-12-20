@@ -1,4 +1,5 @@
 import "server-only";
+import { sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -754,6 +755,15 @@ export async function castSoloSpell(
     ...(objet ? { item: objet.sort.itemLabel } : {}),
   };
 
+  // V4-195 (Sanctuaire) : un sort d'attaque ou de dégâts sur le seul porteur de la garde (posée par un PNJ) : le JS de Sagesse du
+  // personnage d'abord ; raté, le sort part sans l'atteindre (l'emplacement est dépensé). Une zone n'est pas concernée.
+  const degatsVises = spell.genre === "attack" || spell.genre === "damage" || spell.genre === "threshold" || (spell.genre === "save" && mechanics?.hasFormula === true);
+  const sanctuaire =
+    params.campaignId && !murVise && degatsVises && !spell.area && target && cibles.length === 1
+      ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: ctx.sheet.savingThrows.wis.mod })
+      : null;
+  if (sanctuaire) facts.push(sanctuaire.perdue ? sanctuaire.fait.replace("l'attaque est perdue", `${spell.label} ne l'atteint pas`) : sanctuaire.fait);
+
   let cast: Awaited<ReturnType<typeof castSpell>>;
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
   // V4-113 : les zones changées sans plan (poussée, téléportation), que la boucle de tour reporte dans la scène.
@@ -764,6 +774,11 @@ export async function castSoloSpell(
     if ("error" in cast) return { error: spellError(cast.error) };
     facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
     detail.wall = { target: target?.id ?? null };
+  } else if (sanctuaire?.perdue) {
+    // V4-195 (Sanctuaire) : ni jet ni dégâts ; le sort est lancé (et payé) sans atteindre sa cible.
+    cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
+    if ("error" in cast) return { error: spellError(cast.error) };
+    detail.sanctuaire = { target: target?.id ?? null };
   } else if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;

@@ -1634,6 +1634,23 @@ export async function resolveTargetedRoll(
             return e ? [e] : [];
           })
       : [];
+    // V4-195 (Sanctuaire) : le PJ qui vise le porteur d'une garde (posée par un monstre ou un autre PJ) fait d'abord son JS
+    // (sa fiche, d20 du serveur, DD figé à la pose) ; raté, l'attaque ne part pas et rien n'est écrit. Ses effets sont déjà lus.
+    if (ctx && attaquant && attaquant.entity_id === ctx.entityId && attaquant.id !== target.id && !params.preset) {
+      const porteurVise = porteurDeLaLigne(target, pcEntityIds);
+      const protection = [...effetsSansFiche, ...effetsDuPjVise].find((e) => e.bearer === porteurVise && e.garde);
+      if (protection?.garde) {
+        const g = protection.garde;
+        const jet = resoudreJetPnj(ctx.sheet.savingThrows[g.ability].mod, g.dc, serverRng);
+        const carac = ABILITY_LABELS[g.ability];
+        const lu = `sauvegarde de ${carac} : ${jet.total} (dé : ${jet.naturel}) contre DD ${g.dc}`;
+        if (!jet.reussi) {
+          fait(`${actorName} ne peut se résoudre à viser ${target.label} (${protection.label}, ${lu}) : l'attaque ne part pas ; choisis une autre cible, ou elle est perdue.`);
+          return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
+        }
+        fait(`${actorName} passe outre ${protection.label} (${lu}).`);
+      }
+    }
     const etatsBruts = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
     // V4-195 (Épine mentale) : la cible révélée à l'assaillant (sa source) n'est pour lui ni Invisible ni Cachée ; ses effets sont
     // déjà lus (`effetsSansFiche` sans fiche de PJ, `effetsDuPjVise` pour un PJ).
