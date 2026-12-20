@@ -85,6 +85,11 @@ export function traverseLeVide(obstacles: readonly Obstacle[], avant: Point, apr
   return surLaCase(obstacles, apres, "void") || metresSurLesCases(obstacles, avant, apres, "void") > 0;
 }
 
+/** V4-224 — le point est-il sur une case d'eau peinte ? (Lu pour la Métamorphose du vampire : toute eau peinte compte comme courante.) */
+export function surDeLEau(obstacles: readonly Obstacle[], p: Point): boolean {
+  return surLaCase(obstacles, p, "water");
+}
+
 /** V4-182 — le point est-il au-dessus du vide ? (Un saut ne peut pas y retomber.) */
 export function auDessusDuVide(obstacles: readonly Obstacle[], p: Point): boolean {
   return surLaCase(obstacles, p, "void");

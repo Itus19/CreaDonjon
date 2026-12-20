@@ -75,6 +75,7 @@ import { CONTACT_METRES, distance, feetToPlanMetres, zoneFromDistance, type Poin
 import { pnjSeTientPret, poserPreparation, preparationDe, preparationDeclenchee, retirerPreparation, type Declencheur } from "@/src/core/rules/actionPreparee";
 import { placeDeRecul, reactionDeCa, reactionLibreCeRound, sortDeLAllongeSurLeTrajet } from "@/src/core/rules/opportunite";
 import { paradeContreUnPnj } from "@/src/core/rules/reactionsEntrePnj";
+import { surDeLEau, zObstacles } from "@/src/core/rules/obstaclesDuCombat";
 import {
   MARQUE_ENTRAVE_PAR_PRISE,
   MARQUE_PV_ENGLOUTISSEMENT,
@@ -6808,11 +6809,15 @@ async function jouerTourDesPnjSansSelles(
   for (const l of lignes) {
     const fuite = l.entity_id ? fuitesBrumeuses.get(l.entity_id) : undefined;
     if (!fuite || (pv.get(l.id) ?? 0) > 0 || formeTenue(etatsActuels(l)) === "mist" || etatsActuels(l).includes("dead")) continue;
-    // V4-224 : en plein soleil, il ne peut pas se métamorphoser (« If the vampire isn't in sunlight or running water ») :
-    // sans Métamorphose, la Fuite brumeuse le laisse détruit.
-    if ((await enPleinSoleil()) || (await auSoleilDUneZone(l))) {
+    // V4-224 : en plein soleil ou dans l'eau, il ne peut pas se métamorphoser (« If the vampire isn't in sunlight or running
+    // water ») : sans Métamorphose, la Fuite brumeuse le laisse détruit. L'eau : un combat sous l'eau, sa marque, ou une
+    // case d'eau peinte sous lui (toute eau compte comme courante).
+    const obstacles = zObstacles.safeParse(combat.obstacles);
+    const dansLEau = Object.keys(scene.sousLEau ?? {}).length > 0 || etatsActuels(l).includes(MARQUE_SOUS_L_EAU) || (obstacles.success && at[l.id] !== undefined && surDeLEau(obstacles.data, at[l.id]!));
+    const auSoleil = !dansLEau && ((await enPleinSoleil()) || (await auSoleilDUneZone(l)));
+    if (dansLEau || auSoleil) {
       effets.push({ action: "apply_condition", who: `participant:${l.id}`, key: "dead" });
-      faits.push(`${l.label} tombe à 0 point de vie en plein soleil : il ne peut pas se dissoudre en brume (${abilityName(fuite.nom)}), et il est détruit.`);
+      faits.push(`${l.label} tombe à 0 point de vie ${dansLEau ? "dans l'eau" : "en plein soleil"} : il ne peut pas se dissoudre en brume (${abilityName(fuite.nom)}), et il est détruit.`);
       continue;
     }
     const tailleTenue = etatsActuels(l).find((c) => c.startsWith("taille:"));

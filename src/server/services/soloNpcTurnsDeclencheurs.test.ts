@@ -1461,6 +1461,14 @@ describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampi
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "dead" });
     expect(effetsAppliques).not.toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "forme:mist" });
   });
+
+  it("V4-224 : dans l'eau (sa marque), pas de Métamorphose non plus : détruit", async () => {
+    const { MARQUE_SOUS_L_EAU } = await import("@/src/core/rules/combatsParticuliers");
+    const vamp: Ligne = { id: "p-vamp", entity_id: "vampireBrume", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 0, hp_max: 195, ac: 16, conditions: [MARQUE_SOUS_L_EAU], pos_x: null, pos_y: null };
+    lignes = [pj(), vamp];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le vampire tombe à 0 point de vie dans l'eau : il ne peut pas se dissoudre en brume (Misty Escape), et il est détruit.");
+  });
 });
 
 vi.mock("@/src/server/repos/campaigns", async (orig) => ({ ...(await orig<object>()), getCampaignById: async () => ({ id: "camp", ruleset_id: "rs" }) }));
