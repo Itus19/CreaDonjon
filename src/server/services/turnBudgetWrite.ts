@@ -1,5 +1,8 @@
 import { mouvementEnSelle } from "@/src/core/rules/combatsParticuliers";
 import "server-only";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -85,15 +88,21 @@ export async function spendTurnBudgetFor(
     sortDAction?: boolean;
     /** V4-197 (Frappes agiles) : une frappe à mains nues, gratuite si une Inspiration bardique l'a offerte ce tour. */
     frappeAgile?: boolean;
+    /**
+     * V4-195 (Hâte) : le porteur a une action en plus limitée à chaque tour (une attaque, Foncer, Se désengager, Se
+     * cacher, Utiliser) ; une fois l'action dépensée, une attaque ou une action la prend, une fois par tour (datée).
+     */
+    actionLimitee?: boolean;
   },
-): Promise<({ over: boolean; budget: TurnBudget; hordeBreaker?: boolean } & Interdit) | null> {
+): Promise<({ over: boolean; budget: TurnBudget; hordeBreaker?: boolean; /** V4-195 : l'action en plus de Hâte a payé ce geste. */ actionLimitee?: true } & Interdit) | null> {
   const aDater = [
     ...(params.once ?? []),
     ...(params.kind === "attack" || params.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []),
     ...(params.kind === "magic" ? [ONCE_MAGIE] : []),
     ...(params.sortDAction ? [ONCE_SORT_D_ACTION] : []),
   ];
-  return updateTurnBudgetFor(
+  let parLaHate = false;
+  const r = await updateTurnBudgetFor(
     supabase,
     params,
     (initial, ctx) => {
@@ -113,16 +122,23 @@ export async function spendTurnBudgetFor(
       // V4-197 (Magie de guerre) : l'attaque d'arme se paie par l'action Bonus après un sort d'une action.
       const kind = params.kind === "attack" && params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp) ? "bonus" : params.kind;
       const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      // V4-195 (Hâte) : l'action épuisée, l'action en plus limitée paie une seule attaque ou une action (pas la Magie).
+      if (r.over && params.actionLimitee && params.light === undefined && (kind === "attack" || kind === "action") && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp) {
+        parLaHate = true;
+        return { budget: { ...budget, attacks: 0, ...(h ? { derniereCible: h.cible } : {}) }, over: false };
+      }
       return h ? { ...r, budget: { ...r.budget, derniereCible: h.cible }, ...(h.demande ? { hordeBreaker: false } : {}) } : r;
     },
     params.limitKey,
-    aDater.length > 0 || params.frappeAgile
+    aDater.length > 0 || params.frappeAgile || params.actionLimitee
       ? (once, stampDeSonTour) => {
-          const datee = aDater.length > 0 ? daterDuTour(once, aDater, stampDeSonTour) : once;
+          const aDaterIci = [...aDater, ...(parLaHate ? [ONCE_ACTION_LIMITEE] : [])];
+          const datee = aDaterIci.length > 0 ? daterDuTour(once, aDaterIci, stampDeSonTour) : once;
           return params.frappeAgile ? frappeAgileJouee(datee, stampDeSonTour) : datee;
         }
       : undefined,
   );
+  return r && parLaHate ? { ...r, actionLimitee: true as const } : r;
 }
 
 /**
@@ -133,17 +149,25 @@ export async function spendTurnBudgetFor(
  */
 export async function jouerActionCommunePour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; action: ActionCommune; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean; callerId?: string },
-): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean } & Interdit) | null> {
+  params: { campaignId: string; actor: { participantId: string }; action: ActionCommune; vitesseMetres: number; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean; callerId?: string; /** V4-195 (Hâte) : Foncer et Se désengager entrent dans son action en plus, une fois par tour. */ actionLimitee?: boolean },
+): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean; actionLimitee?: true } & Interdit) | null> {
   let enBonus = false;
-  const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
-    enBonus = enActionBonus(initial, params.action, params.enBonusPermis);
-    const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
-    if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
-    const joue = jouerActionCommune(initial, params.action, { ...params, compterGeste: false });
-    return { budget: joue.budget, over: joue.over };
-  });
-  return r ? { ...r, enBonus } : null;
+  let parLaHate = false;
+  const r = await updateTurnBudgetFor(
+    supabase,
+    params,
+    (initial, ctx) => {
+      enBonus = enActionBonus(initial, params.action, params.enBonusPermis);
+      const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+      const joue = jouerActionCommune(initial, params.action, { ...params, compterGeste: false, actionLimitee: params.actionLimitee === true && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp });
+      parLaHate = joue.actionLimitee === true;
+      return { budget: joue.budget, over: joue.over };
+    },
+    undefined,
+    params.actionLimitee ? (once, stamp) => (parLaHate ? daterDuTour(once, [ONCE_ACTION_LIMITEE], stamp) : once) : undefined,
+  );
+  return r ? { ...r, enBonus, ...(parLaHate ? { actionLimitee: true as const } : {}) } : null;
 }
 
 /**
@@ -152,17 +176,25 @@ export async function jouerActionCommunePour(
  */
 export async function seCacherPour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean; callerId?: string },
-): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean } & Interdit) | null> {
+  params: { campaignId: string; actor: { participantId: string }; enBonusPermis: readonly string[]; attacksPerAction: number; callerIsGm: boolean; callerId?: string; /** V4-195 (Hâte) : Se cacher entre dans son action en plus, une fois par tour. */ actionLimitee?: boolean },
+): Promise<({ over: boolean; budget: TurnBudget; enBonus: boolean; actionLimitee?: true } & Interdit) | null> {
   let enBonus = false;
-  const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
-    enBonus = enActionBonus(initial, "hide", params.enBonusPermis);
-    const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
-    if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
-    const paye = payerSeCacher(initial, params);
-    return { budget: paye.budget, over: paye.over };
-  });
-  return r ? { ...r, enBonus } : null;
+  let parLaHate = false;
+  const r = await updateTurnBudgetFor(
+    supabase,
+    params,
+    (initial, ctx) => {
+      enBonus = enActionBonus(initial, "hide", params.enBonusPermis);
+      const interdit = interditParEtats(ctx.profil, enBonus ? "bonus" : "action", initial);
+      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+      const paye = payerSeCacher(initial, { ...params, actionLimitee: params.actionLimitee === true && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp });
+      parLaHate = paye.actionLimitee === true;
+      return { budget: paye.budget, over: paye.over };
+    },
+    undefined,
+    params.actionLimitee ? (once, stamp) => (parLaHate ? daterDuTour(once, [ONCE_ACTION_LIMITEE], stamp) : once) : undefined,
+  );
+  return r ? { ...r, enBonus, ...(parLaHate ? { actionLimitee: true as const } : {}) } : null;
 }
 
 /**
@@ -172,20 +204,32 @@ export async function seCacherPour(
  */
 export async function interagirPour(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string } | { entityId: string }; gratuitesParTour: number; callerIsGm: boolean; callerId?: string; /** V4-183 : ne rien compter hors de son tour (une arme changée depuis la fiche). */ seulementSonTour?: boolean },
-): Promise<({ over: boolean; budget: TurnBudget; payee: "gratuite" | "action" } & Interdit) | null> {
+  params: { campaignId: string; actor: { participantId: string } | { entityId: string }; gratuitesParTour: number; callerIsGm: boolean; callerId?: string; /** V4-183 : ne rien compter hors de son tour (une arme changée depuis la fiche). */ seulementSonTour?: boolean; /** V4-195 (Hâte) : Utiliser un objet entre dans son action en plus, une fois par tour. */ actionLimitee?: boolean },
+): Promise<({ over: boolean; budget: TurnBudget; payee: "gratuite" | "action"; actionLimitee?: true } & Interdit) | null> {
   let payee: "gratuite" | "action" = "gratuite";
-  const r = await updateTurnBudgetFor(supabase, params, (initial, ctx) => {
-    if (params.seulementSonTour && !ctx.ownTurn) return null;
-    const x = interagirAvecUnObjet(initial, { gratuitesParTour: params.gratuitesParTour });
-    payee = x.payee;
-    if (x.payee === "action") {
-      const interdit = interditParEtats(ctx.profil, "action", initial);
-      if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
-    }
-    return { budget: x.budget, over: x.over };
-  });
-  return r ? { ...r, payee } : null;
+  let parLaHate = false;
+  const r = await updateTurnBudgetFor(
+    supabase,
+    params,
+    (initial, ctx) => {
+      if (params.seulementSonTour && !ctx.ownTurn) return null;
+      const x = interagirAvecUnObjet(initial, { gratuitesParTour: params.gratuitesParTour });
+      payee = x.payee;
+      if (x.payee === "action") {
+        const interdit = interditParEtats(ctx.profil, "action", initial);
+        if (interdit) return { budget: initial, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+        // V4-195 (Hâte) : l'action épuisée, l'action en plus limitée paie l'objet utilisé.
+        if (x.over && params.actionLimitee && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp) {
+          parLaHate = true;
+          return { budget: initial, over: false };
+        }
+      }
+      return { budget: x.budget, over: x.over };
+    },
+    undefined,
+    params.actionLimitee ? (once, stamp) => (parLaHate ? daterDuTour(once, [ONCE_ACTION_LIMITEE], stamp) : once) : undefined,
+  );
+  return r ? { ...r, payee, ...(parLaHate ? { actionLimitee: true as const } : {}) } : null;
 }
 
 /**
@@ -616,4 +660,18 @@ export async function depenserReactionPour(supabase: TypedClient, params: { camp
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });
   else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: row.id, turn_usage: next }] });
   return true;
+}
+
+/**
+ * V4-195 (Hâte) — un monstre (sans fiche de PJ) a-t-il l'action en plus limitée par ses effets qui durent ? Lu pour le MJ
+ * seulement (les effets d'un monstre lui sont réservés). Coût (QUOTAS) : une lecture de ses effets, par action commune.
+ */
+export async function actionEnPlusDuMonstre(supabase: TypedClient, params: { campaignId: string; participantId: string; callerIsGm: boolean }): Promise<boolean> {
+  if (!params.callerIsGm) return false;
+  const cle = `participant:${params.participantId}`;
+  const effets = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: [params.participantId] })).flatMap((r) => {
+    const e = effectFromRow(r, cle);
+    return e ? [e] : [];
+  });
+  return effets.length > 0 && ceQueDonnentSesEffets(effets, cle).actionEnPlusLimitee;
 }

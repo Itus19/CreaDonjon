@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { resolveCheckRoll } from "@/src/core/rules/action";
-import { seCacherPour } from "@/src/server/services/turnBudgetWrite";
+import { actionEnPlusDuMonstre, seCacherPour } from "@/src/server/services/turnBudgetWrite";
 import { abilityModifier } from "@/src/core/rules/combat";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
@@ -90,7 +90,10 @@ export async function hideParticipant(
   if (!condition.ok) return { ok: false, reason: "no_cover", message: raisonSansAbri(ctx?.entityName ?? row.label, condition.vuPar) };
 
   // V4-183 : se cacher est l'action du tour (l'action bonus par la Ruse), payée avant le dé.
-  const paye = await seCacherPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, enBonusPermis: ctx?.sheet.bonusActionOptions ?? [], attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId });
+  const paye = await seCacherPour(supabase, { campaignId: params.campaignId, actor: { participantId: row.id }, enBonusPermis: ctx?.sheet.bonusActionOptions ?? [], attacksPerAction: ctx?.sheet.attacksPerAction ?? 1, callerIsGm, callerId: params.userId,
+    // V4-195 (Hâte) : Se cacher entre dans l'action en plus (la fiche d'un PJ, les effets d'un monstre).
+    ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : await actionEnPlusDuMonstre(supabase, { campaignId: params.campaignId, participantId: row.id, callerIsGm })) ? { actionLimitee: true } : {}),
+  });
   if (paye?.interdit) return { ok: false, reason: "interdit", message: `${ctx?.entityName ?? row.label} ne peut pas se cacher (${paye.interdit}).` };
 
   let modificateur = 0;

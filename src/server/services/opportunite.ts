@@ -2,6 +2,8 @@ import "server-only";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { cauchemarDeLaHorde } from "@/src/server/services/rodeurEnCombat";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
+import { detournementPossible, echangerPourLeDetournement } from "@/src/server/services/detournerLAttaque";
+export { detournementPossible, echangerPourLeDetournement } from "@/src/server/services/detournerLAttaque";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -39,9 +41,10 @@ type TypedClient = SupabaseClient<Database>;
 // V4-109 : la réaction d'un participant vit dans `reactionDuParticipant.ts` (sans cycle d'import) ; ré-exportée ici.
 export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
+import { depenserUneTeteReactive, etatDesTetes, reactionDOpportunite, tetesMultiplesDe, tetesReactivesDe } from "@/src/core/rules/tetesMultiples";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
-import { allieDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
+import { deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee } from "@/src/core/rules/declencheursDeMonstre";
 import { arriveeDansLaPiece, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { creatureResourcesFrom, depenserUsage, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { rollDice } from "@/src/core/dice/roll";
@@ -83,6 +86,20 @@ export type DepartDuPj =
  * puis, par attaque portée, une écriture de la ligne de l'attaquant, et les
  * écritures des PV par le cœur commun.
  */
+/**
+ * V4-184 (Têtes réactives de l'hydre) : la réaction qui porte une attaque d'opportunité, la sienne ou une de plus
+ * par tête vivante au-delà de la première ; `null` : plus aucune ce round.
+ */
+function reactionPourLOpportunite(p: CombatParticipantRow, fiche: StatblockBlockData, round: number): "ordinaire" | "parTete" | null {
+  const usage = usageDe(p);
+  const libre = reactionLibreCeRound(usage, round);
+  if (libre || !tetesReactivesDe(fiche.traits)) return libre ? "ordinaire" : null;
+  const profil = tetesMultiplesDe(fiche.traits);
+  const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+  const vivantes = profil ? etatDesTetes(etats, profil, p.hp_max ?? 0).vivantes : 1;
+  return reactionDOpportunite({ reactionLibre: false, once: usage.once, round, vivantes });
+}
+
 export async function opportunitesContreLePj(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; combatId: string; pcEntityId: string; depart: DepartDuPj; locale: Locale; scene?: SceneState | null }
@@ -122,7 +139,7 @@ export async function opportunitesContreLePj(
     menaces: ennemis.flatMap((p) => {
       const fiche = fiches.get(p.entity_id!);
       if (!fiche) return [];
-      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionLibreCeRound(usageDe(p), combat.round), peutAgir: peutFrapperEnOpportunite(p, scene, definitions), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
+      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionPourLOpportunite(p, fiche, combat.round) !== null, peutAgir: peutFrapperEnOpportunite(p, scene, definitions), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
     }),
   });
   if (ids.length === 0) return [];
@@ -319,11 +336,19 @@ async function porterLesCoups(
     const p = lignes.find((l) => l.id === id);
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
-    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
+    const reaction = p && fiche ? (ctx.preparee ? (reactionLibreCeRound(usageDe(p), combat.round) ? "ordinaire" : null) : reactionPourLOpportunite(p, fiche, combat.round)) : null;
+    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || reaction === null) continue;
     // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
     const epuise = malusDEpuisement(epuisementDesEtats(p.conditions as readonly unknown[] | null));
     const jet = resoudreAttaquePnj(epuise !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + epuise } : attaque, pj.ac, serverRng, {}, desavantage ? "disadvantage" : "normal");
-    await depenserReaction(supabase, p, combat, base.callerId);
+    if (reaction === "ordinaire") await depenserReaction(supabase, p, combat, base.callerId);
+    else {
+      const usage = usageDe(p);
+      const apres = { ...usage, once: depenserUneTeteReactive(usage.once, combat.round) };
+      await updateCombatParticipant(supabase, p.id, { turnUsage: apres as unknown as Json });
+      p.turn_usage = apres as unknown as CombatParticipantRow["turn_usage"];
+      faits.push(`${p.label} frappe d'une autre tête (Têtes réactives).`);
+    }
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = ctx.preparee
       ? `${pj.label} arrive à la portée de ${p.label}, qui tenait une attaque prête : coup avec ${attaque.name}${pourquoi}, ${jet.total} (dé : ${jet.naturel})`
@@ -495,46 +520,11 @@ export async function detournerLAttaque(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; targetId: string }
 ): Promise<{ fait: string; cible: CombatParticipantRow } | null> {
-  const scene = await getSceneState(supabase, params.campaignId);
-  if (!scene?.activeCombatId) return null;
-  const [combat, lignes] = await Promise.all([getCombatById(supabase, scene.activeCombatId), listCombatParticipants(supabase, scene.activeCombatId)]);
-  if (!combat || combat.status !== "running") return null;
-  const gobelin = params.targetId.startsWith("participant:")
-    ? lignes.find((p) => p.id === params.targetId.slice("participant:".length))
-    : lignes.find((p) => p.entity_id !== null && `entity:${p.entity_id}` === params.targetId);
-  if (!gobelin?.entity_id) return null;
-  const allies = lignes.filter((l) => l.id !== gobelin.id && l.is_ally === gobelin.is_ally && (l.hp_current ?? 0) > 0 && l.entity_id !== null);
-  if (allies.length === 0) return null;
-  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set([gobelin.entity_id, ...allies.map((a) => a.entity_id!)])], "statblock");
-  const fiches = new Map(blocs.flatMap((b) => {
-    const f = zStatblockBlockData.safeParse(b.data);
-    return f.success ? [[b.entity_id, f.data] as const] : [];
-  }));
-  const profil = detournementDe(fiches.get(gobelin.entity_id)?.reactions ?? []);
-  if (!profil) return null;
-  if (!peutReagir(gobelin, scene, await definitionsDEtatsDeLaCampagne(supabase, params.campaignId)) || !reactionLibreCeRound(usageDe(gobelin), combat.round)) return null;
-  const etatsDe = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
-  const place = (l: CombatParticipantRow): Point | null => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
-  const zoneDe = (l: CombatParticipantRow) => scene.present?.find((x) => x.entityId === l.entity_id)?.zone ?? null;
-  const ici = place(gobelin);
-  const allie = allieDuDetournement(
-    profil,
-    allies.flatMap((l): { id: string; taille: ReturnType<typeof tailleDeLaLigne>; pv: number; distance: number | null }[] => {
-      const la = place(l);
-      // Sans plan : seulement un allié dans la même zone que lui (au contact du personnage comme lui).
-      if (!ici || !la) return zoneDe(l) !== null && zoneDe(l) === zoneDe(gobelin) ? [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: null }] : [];
-      return [{ id: l.id, taille: tailleDeLaLigne(etatsDe(l), fiches.get(l.entity_id!)?.size), pv: l.hp_current ?? 0, distance: distance(ici, la) }];
-    })
-  );
-  const cible = allie ? lignes.find((l) => l.id === allie.id) : undefined;
-  if (!cible) return null;
-  await depenserReaction(supabase, gobelin, combat, params.callerId);
-  const la = place(cible);
-  if (ici && la) {
-    await updateCombatParticipant(supabase, gobelin.id, { position: la });
-    await updateCombatParticipant(supabase, cible.id, { position: ici });
-  }
-  return { fait: `${gobelin.label} réagit (${profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
+  const lu = await detournementPossible(supabase, params);
+  const cible = lu?.allies[0];
+  if (!lu || !cible) return null;
+  await echangerPourLeDetournement(supabase, { gobelin: lu.gobelin, cible, combat: lu.combat, callerId: params.callerId });
+  return { fait: `${lu.gobelin.label} réagit (${lu.profil.nom}) : ${cible.label} prend sa place et devient la cible de l'attaque.`, cible };
 }
 
 /**
@@ -545,7 +535,7 @@ export async function detournerLAttaque(
  */
 export async function sanctuaireContreLePj(
   supabase: TypedClient,
-  params: { campaignId: string; targetId: string; actorName: string; saveBonus: number }
+  params: { campaignId: string; targetId: string; actorName: string; /** Lu seulement sous Sanctuaire. */ saveBonus: number | (() => number); /** V4-184 : ce qui est perdu (un sort). */ perte?: string }
 ): Promise<{ fait: string; perdue: boolean } | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene?.activeCombatId) return null;
@@ -557,9 +547,9 @@ export async function sanctuaireContreLePj(
   const sanctuaire = sanctuaireDe(etats);
   if (!cible || !sanctuaire) return null;
   const naturel = serverRng.nextInt(20) + 1;
-  const total = naturel + params.saveBonus;
+  const total = naturel + (typeof params.saveBonus === "function" ? params.saveBonus() : params.saveBonus);
   const lu = `sauvegarde de Sagesse : ${total} (dé : ${naturel}) contre DD ${sanctuaire.dd}`;
   return total >= sanctuaire.dd
     ? { fait: `Le Sanctuaire ${deNom(cible.label)} ne retient pas ${params.actorName} (${lu}).`, perdue: false }
-    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : l'attaque est perdue.`, perdue: true };
+    : { fait: `Le Sanctuaire ${deNom(cible.label)} retient ${params.actorName} (${lu}) : ${params.perte ?? "l'attaque est perdue"}.`, perdue: true };
 }

@@ -22,6 +22,7 @@ import { BLOCS_DU_PLAN, indicesAPortee, motsDeLaPiece, planDepuisBlocs, presDe }
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getCombatById, getCombatParticipantById } from "@/src/server/repos/combats";
 import { nameInventoryItems, revealFacets } from "@/src/server/services/facetDiscoveries";
+import { deguisementDe, FACETTE_NATURE, natureEnMots } from "@/src/core/rules/deguisements";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { sortAReconnaitreChez } from "@/src/server/services/npcSpellCasting";
 import { facetteSortReconnu } from "@/src/core/rules/npcSpells";
@@ -264,6 +265,8 @@ export async function revealCluesFromCheck(
   const persData = pers?.success ? pers.data : null;
   const visionData = vision?.success ? vision.data : null;
   const lisPsyche = kind.kind === "skill" && kind.key === "insight" && (persData !== null || visionData !== null);
+  // V4-184 (choix de l'auteur) : la Perspicacité perce aussi un métamorphe sous sa forme d'emprunt, contre 10 + sa Tromperie.
+  const deguise = kind.kind === "skill" && kind.key === "insight" && sheetData ? deguisementDe(sheetData) : null;
   const nameOf = async () => (await listEntitiesByIds(supabase, [entityId]))[0]?.name ?? "ce personnage";
   // Retour de l'auteur (27 novembre) : un jet raté et une fouille vide disent la même chose,
   // pour que la personne qui joue ne sache pas s'il n'y avait rien ou si son jet était trop faible.
@@ -291,6 +294,7 @@ export async function revealCluesFromCheck(
     }),
     // V3.2-63 : la Perspicacité lit aussi sa psyché ; une aspiration cachée ne se découvre que comme ça (ou par un aveu, plus tard).
     ...(lisPsyche ? psycheRevealedByInsight({ margin: check.total - check.dc, personality: persData, worldview: visionData, known }) : []),
+    ...(deguise && !known.has(FACETTE_NATURE) && check.total - decalage >= deguise.dd ? [FACETTE_NATURE] : []),
     // V4-96 : ce que la fouille remarque des pièges de la pièce, au DD de leur fiche (Chercher ou Étudier, le moteur fouille avec l'une ou l'autre).
     ...(kind.kind === "skill"
       ? pieges.flatMap((i) => remarquer(i.piege, { competence: kind.key, total: check.total - decalage, fouille: true }).map((d) => facetteDuPiege(i.instance.id, d)))
@@ -327,6 +331,8 @@ export async function revealCluesFromCheck(
       parts.push(`bourse : ${formatCpFr(c.pp * 1000 + c.gp * 100 + c.ep * 50 + c.sp * 10 + c.cp)}`);
     }
   }
+  // V4-184 : sa vraie nature, percée.
+  if (fresh.has(FACETTE_NATURE)) parts.push(`nature : ${natureEnMots(sheetData?.creature_type ?? null)}`);
   // V3.2-63 : ce que la Perspicacité a perçu de sa psyché, en mots.
   if (persData) {
     for (const pole of persData.poles) if (fresh.has(`pole:${pole.key}`)) parts.push(`tempérament : ${poleBandLabel(PERSONALITY_POLES_FR[pole.key], pole.value)}`);

@@ -152,7 +152,7 @@ import { expireFeatureEffects, expirerApresGeste } from "@/src/server/services/e
 import { afflictionsAuxDegats, ficheDesAfflictions, type MoteurDesAfflictions, type PorteurDAffliction } from "@/src/server/services/afflictionsEnBase";
 import type { TriggerEvent } from "@/src/core/rules/triggers";
 import { parseFormula } from "@/src/core/formula/parser";
-import { exigencesDuJet, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
+import { exigencesDuJet, outcomeOf, partsDesDegats, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { ARME_SACREE } from "@/src/core/rules/armeSacree";
 import type { ActiverArmeSacree } from "@/src/server/services/armeSacree";
 
@@ -162,7 +162,8 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
   weapon_not_held: "il faut une arme de corps à corps tenue",
   feature_not_owned: "sa fiche ne le permet pas",
 };
-import { gatherReactors, interveneOnRoll, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
+import { gatherReactors, interveneOnRoll, lignesDeDetour, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
+import { detournementPossible } from "@/src/server/services/detournerLAttaque";
 import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -1900,7 +1901,10 @@ export async function resolveTargetedRoll(
         kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         // V4-137 : Lame assoiffée / dévorante, avec l'arme de pacte seulement.
-        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
+        // V4-195 (Lenteur) : un monstre ralenti n'a qu'une attaque par action Attaque (ses effets, déjà lus).
+        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : effetsDeLAttaquant?.uneSeuleAttaque ? 1 : monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1,
+        // V4-195 (Hâte) : l'action en plus limitée paie une attaque de plus, une fois par tour.
+        ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : effetsDeLAttaquant?.actionEnPlusLimitee === true) ? { actionLimitee: true } : {}),
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
@@ -1925,6 +1929,7 @@ export async function resolveTargetedRoll(
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
+      if (budget?.actionLimitee) hintsBefore.push(`${actorName} attaque avec l'action en plus de Hâte (une seule attaque).`);
       if (budget?.hordeBreaker === true) hintsBefore.push(`Briseur de hordes : cette attaque contre ${target.label} ne coûte rien au tour.`);
       else if (budget?.hordeBreaker === false) hintsBefore.push(`Briseur de hordes refusé (une fois par tour, après une attaque d'arme, contre une autre créature à 1,5 m de la première) : l'attaque se paie comme une autre. Le MJ tranche.`);
       if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);
@@ -1966,7 +1971,12 @@ export async function resolveTargetedRoll(
         }
         roll.rollerSaves = bonus;
       }
+      // V4-184 (esquisse A) : un PNJ touché par l'attaque d'un PJ, qui peut Détourner l'attaque (chef gobelin) : une ligne
+      // par allié qui peut prendre sa place, offerte au MJ. Lu seulement sur une touche (quatre lectures : scène, combat, lignes, fiches).
+      const touche = outcomeOf(roll) === "hit";
+      const detour = touche && ctx && !targetIsPc ? await detournementPossible(supabase, { campaignId: params.campaignId, targetId: `participant:${target.id}` }) : null;
       const r = await interveneOnRoll(supabase, {
+        ...(detour ? { pnjSiTouche: lignesDeDetour({ pnj: { id: detour.gobelin.id, label: detour.gobelin.label }, nom: "Détourner l'attaque", allies: detour.allies.map((a) => ({ id: a.id, label: a.label })) }) } : {}),
         callerIsGm: params.callerIsGm ?? true,
         campaignId: params.campaignId,
         combat,
