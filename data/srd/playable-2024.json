@@ -18196,12 +18196,108 @@
     }
   },
   "detect-thoughts": {
-    "_regle": "V4-194 — Détection des pensées : ce que l'effet décrit ne joue pas.",
+    "_regle": "V4-195 — Détection des pensées : action Magie, concentration 1 minute ; l'effet sur le lanceur lui accorde, à chacun de ses tours, l'action Magie « Sonder un esprit » : la créature visée fait un JS de Sagesse ; ratée, le lanceur saisit son raisonnement et ce qui l'anime (au récit) ; réussie, le sort prend fin (étiquette `thought_reading`). Percevoir les esprits et lire les pensées de surface se jouent au récit.",
+    "activation": {
+      "activations": [
+        {
+          "id": "detect-thoughts",
+          "label": {
+            "fr": "Détection des pensées",
+            "en": "Detect Thoughts"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": [],
+            "slot": {
+              "level": 2
+            }
+          },
+          "targets": {
+            "kind": "self"
+          },
+          "effects": [
+            {
+              "action": "apply_effect",
+              "who": "self",
+              "effect": "detect-thoughts"
+            }
+          ],
+          "variants": []
+        },
+        {
+          "id": "detect-thoughts-probe",
+          "label": {
+            "fr": "Sonder un esprit",
+            "en": "Probe a mind"
+          },
+          "cost": {
+            "action": "magic",
+            "resources": []
+          },
+          "targets": {
+            "kind": "creature"
+          },
+          "effects": [
+            {
+              "action": "saving_throw",
+              "who": "target",
+              "ability": "wis",
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
+              },
+              "on_fail": [
+                {
+                  "action": "narrate_hint",
+                  "text": "Le lanceur saisit le raisonnement de la cible, ses émotions et ce qui l'anime."
+                }
+              ],
+              "on_pass": [
+                {
+                  "action": "end_effect",
+                  "who": "self",
+                  "tags": [
+                    "thought_reading"
+                  ],
+                  "which": "all"
+                }
+              ]
+            }
+          ],
+          "variants": []
+        }
+      ],
+      "durable_effects": [
+        {
+          "id": "detect-thoughts",
+          "label": {
+            "fr": "Détection des pensées",
+            "en": "Detect Thoughts"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": {
+            "uses": 1,
+            "unlimited": true,
+            "grants": "detect-thoughts-probe"
+          },
+          "tags": [
+            "thought_reading"
+          ]
+        }
+      ]
+    },
     "coverage": {
       "gaps": [
         {
           "text": "la cible effectue un jet de sauvegarde de Sagesse",
-          "missing": "La sauvegarde pour sonder l'esprit, et le test d'Arcanes qui y met fin, se jouent à la main (V4-195).",
+          "missing": "Sonder se joue (action Magie accordée par l'effet ; réussite : le sort prend fin) ; la cible qui le sait et y met fin par un test d'Intelligence (Arcanes) se joue à la main (V4-195).",
           "brick": "other"
         }
       ]
