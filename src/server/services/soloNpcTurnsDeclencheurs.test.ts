@@ -1393,6 +1393,21 @@ describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampi
     expect(faits).toContain("perforants et nécrotiques");
     expect(faits).toMatch(/le vampire regagne \d+ PV\./);
   });
+
+  it("Fuite brumeuse : le vampire tombé à 0 PV se fait brume et quitte le combat, une seule fois", async () => {
+    FICHES.vampireBrume = {
+      ...(FICHES.vampire as object),
+      traits: [{ name: "Misty Escape", text: "If the vampire drops to 0 Hit Points outside its resting place, the vampire uses Shape-Shift to become mist (no action required). If it can't use ShapeShift, it is destroyed." }],
+      actions: [...(FICHES.vampire as { actions: object[] }).actions, { name: "Shape-Shift", text: "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft. [hover]), or it returns to its vampire form.", play: { cost: "bonus" } }],
+    };
+    const vamp: Ligne = { id: "p-vamp", entity_id: "vampireBrume", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 0, hp_max: 195, ac: 16, conditions: [], pos_x: null, pos_y: null };
+    lignes = [pj(), vamp];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("le vampire tombe à 0 point de vie, mais se dissout en brume (Misty Escape) et s'échappe vers son lieu de repos : il quitte le combat.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-vamp", key: "forme:mist" });
+    lignes = [pj(), { ...vamp, conditions: ["forme:mist", "taille:medium"] }];
+    expect((await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ")).not.toContain("brume");
+  });
 });
 
 vi.mock("@/src/server/repos/campaigns", async (orig) => ({ ...(await orig<object>()), getCampaignById: async () => ({ id: "camp", ruleset_id: "rs" }) }));

@@ -38,7 +38,7 @@ import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
-import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
+import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -538,6 +538,8 @@ async function jouerTourDesPnjSansSelles(
   const consumeurs = new Map<string, ProfilDeConsumerLaVie>();
   const disparitions = new Map<string, { nom: string }>();
   const fouleesEtherees = new Map<string, { nom: string }>();
+  /** V4-184 : Fuite brumeuse (vampire), par entité. */
+  const fuitesBrumeuses = new Map<string, { nom: string }>();
   /** V4-184 : la Métamorphose (diablotin, quasit, succube, guenaude nocturne), son coût et les vitesses de la fiche. */
   const metamorphoses = new Map<string, { profil: ProfilDeMetamorphose; bonus: boolean; speed: string }>();
   /** V4-184 : la vraie forme d'une créature dont des actions ne se jouent que dans certaines formes (lycanthropes, vampire), et la lycanthropie. */
@@ -597,6 +599,8 @@ async function jouerTourDesPnjSansSelles(
     }
     const vraie = vraieFormeDe(parsed.data.actions);
     if (vraie) vraiesFormes.set(b.entity_id, vraie);
+    const fuite = fuiteBrumeuseDe(parsed.data.traits, parsed.data.actions);
+    if (fuite) fuitesBrumeuses.set(b.entity_id, fuite);
     const levee = leveeDe(parsed.data.actions);
     if (levee) leveesDesFiches.set(b.entity_id, levee);
     const lycan = lycanthropieDe(parsed.data.actions);
@@ -6398,6 +6402,18 @@ async function jouerTourDesPnjSansSelles(
   // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).
   if (pause === null && !avantLePjSeulement) await regardsAvantLeTourDuPj();
 
+  // V4-184 : le vampire tombé à 0 PV se fait brume (Fuite brumeuse, sans action) et s'échappe vers son lieu de repos.
+  for (const l of lignes) {
+    const fuite = l.entity_id ? fuitesBrumeuses.get(l.entity_id) : undefined;
+    if (!fuite || (pv.get(l.id) ?? 0) > 0 || formeTenue(etatsActuels(l)) === "mist") continue;
+    const tailleTenue = etatsActuels(l).find((c) => c.startsWith("taille:"));
+    if (tailleTenue) retirerMarque(l, tailleTenue);
+    const tenue = formeTenue(etatsActuels(l));
+    if (tenue) retirerMarque(l, `${PREFIXE_FORME}${tenue}`);
+    for (const key of [`${PREFIXE_FORME}mist`, marqueDeTaille("medium")]) effets.push({ action: "apply_condition", who: `participant:${l.id}`, key });
+    faits.push(`${l.label} tombe à 0 point de vie, mais se dissout en brume (${abilityName(fuite.nom)}) et s'échappe vers son lieu de repos : il quitte le combat.`);
+    present = present.filter((p) => p.entityId !== l.entity_id);
+  }
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;
   for (const l of lignes) {

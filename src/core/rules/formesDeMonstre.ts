@@ -84,3 +84,14 @@ export const FORMES_DE_LYCANTHROPE_FR: Record<string, string> = {
   boar: "sanglier",
   tiger: "tigre",
 };
+
+/**
+ * V4-184 — Fuite brumeuse du vampire (« If the vampire drops to 0 Hit Points outside its resting place, the vampire
+ * uses Shape-Shift to become mist (no action required) ») : le nom du trait, s'il a aussi l'action de métamorphose qui
+ * donne la brume ; sans elle, il est détruit et rien ne se joue. `null` : pas de fuite brumeuse.
+ */
+export function fuiteBrumeuseDe(traits: readonly { name: string; text: string }[], actions: readonly { name: string; text: string }[]): { nom: string } | null {
+  const trait = traits.find((t) => /drops to 0 Hit Points[\s\S]*?uses Shape-?\s?Shift to become mist/i.test(t.text));
+  if (!trait) return null;
+  return actions.some((a) => /^Shape-?\s?Shift/i.test(a.name) && /\bmist\b/i.test(a.text)) ? { nom: trait.name } : null;
+}

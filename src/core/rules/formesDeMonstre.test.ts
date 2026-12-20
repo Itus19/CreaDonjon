@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formesPermises, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe } from "./formesDeMonstre";
+import { formesPermises, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe } from "./formesDeMonstre";
 import { multiattaqueDesActions, sequenceDeMultiattaque } from "./multiattaque";
 import { npcAttacks } from "./npcRolls";
 
@@ -61,5 +61,17 @@ describe("V4-184 — les formes d'une créature qui change de forme", () => {
       { name: "Bite (Bat or Vampire Form Only)", text: "Constitution Saving Throw: DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition." },
     ];
     expect(multiattaqueDesActions(vampire)).toEqual({ options: [{ steps: [{ attacks: ["Grave Strike (Vampire Form Only)"], count: 2 }] }], uses: ["Bite"] });
+  });
+});
+
+describe("fuiteBrumeuseDe (V4-184)", () => {
+  const FUITE = { name: "Misty Escape", text: "If the vampire drops to 0 Hit Points outside its resting place, the vampire uses Shape-Shift to become mist (no action required). If it can't use ShapeShift, it is destroyed." };
+  const FORME = { name: "Shape-Shift", text: "If the vampire isn't in sunlight or running water, it shape-shifts into a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 30 ft. [hover]), or it returns to its vampire form." };
+  it("le trait et la métamorphose en brume", () => {
+    expect(fuiteBrumeuseDe([FUITE], [FORME])).toEqual({ nom: "Misty Escape" });
+  });
+  it("sans métamorphose, ou sans le trait : rien", () => {
+    expect(fuiteBrumeuseDe([FUITE], [])).toBeNull();
+    expect(fuiteBrumeuseDe([], [FORME])).toBeNull();
   });
 });
