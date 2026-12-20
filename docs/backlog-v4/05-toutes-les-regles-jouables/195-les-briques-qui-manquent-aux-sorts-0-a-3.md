@@ -79,3 +79,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - **Crosse des druides** : deux variantes au lancement, « Dégâts de force » et « Dégâts de l'arme » (choisies sur la carte à la table, nommées dans la phrase en solo). La force pose la cible `spell_weapon.force` ; la fiche la porte dans `armeDeSort.damageType` et `sousLaCrosse` donne ce type au gourdin ou au bâton. Reste à la main : changer de type d'un coup à l'autre, et la fin du sort quand l'arme est lâchée.
 - Non fait : Terreur (lâcher ce qu'elle tient : le moteur ne pose rien des objets tenus d'un PNJ ; le JS hors de vue attend un modèle de vue), Souffle du dragon donné à une autre créature (l'exhalaison est une activation du lanceur), Fou rire à la table (pas de geste « se relever » à la table).
+
+## Fait, onzième lot (nouvelle PR, 20 décembre)
+
+- **Épine mentale** : fiche en charge v2 (JS de Sagesse, 3d8 psychiques plus 1d8 par niveau au-delà du 2e, moitié sur une réussite). Sur un échec, l'effet `mind-spike` (concentration, 1 heure) porte le lien à la source `revealed_to_source` : `etatsVusPar` (`src/core/rules/reveleALaSource.ts`) retire Invisible et Caché de la cible pour sa seule source. Lu en solo quand le personnage attaque la cible (une lecture des effets de la cible, seulement si elle est Invisible ou Cachée) et à la table pour la perception et l'attaque contre une cible sans fiche de PJ (effets déjà lus). Reste à la main : un PNJ lanceur en solo, un PJ visé à la table.

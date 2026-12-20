@@ -1,4 +1,5 @@
 import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
@@ -288,6 +289,20 @@ async function etatsPourLAttaque(
       if (type) typesDesSources.set(l.id, type);
     }
   }
+  // V4-195 (Épine mentale) : une cible Invisible ou Cachée que le personnage a révélée (sa source) ne l'est pas pour lui ;
+  // ses effets ne se lisent que dans ce cas (une lecture de plus).
+  const porteurCible = `participant:${ligneCible.id}`;
+  const etatsDeLaCible = cles(ligneCible).some((c) => ["invisible", "hidden"].includes(c.toLowerCase().split(":")[0]!)) && params.ctx.campaignId
+    ? etatsVusPar(
+        cles(ligneCible),
+        (await listFeatureEffectsForBearers(supabase, { campaignId: params.ctx.campaignId, entityIds: [], participantIds: [ligneCible.id] })).flatMap((r) => {
+          const e = effectFromRow(r, porteurCible);
+          return e ? [e] : [];
+        }),
+        porteurCible,
+        [params.entityId],
+      )
+    : cles(ligneCible);
   const tenue = armeDuPersonnage(params.ctx, params.itemId);
   const arme = "error" in tenue ? null : tenue.weapon;
   const parSesEtats = situationDAttaque({
@@ -299,7 +314,7 @@ async function etatsPourLAttaque(
       definitions,
       ...(protections.length > 0 ? { effets: protections, typeDeLaSource: (id: string) => typesDesSources.get(id) ?? null } : {}),
     }),
-    cible: profilDEtats({ conditions: cles(ligneCible).map((key) => ({ key, sourceId: null })), definitions }),
+    cible: profilDEtats({ conditions: etatsDeLaCible.map((key) => ({ key, sourceId: null })), definitions }),
     cibleIds: [`participant:${ligneCible.id}`, ligneCible.id, ...(ligneCible.entity_id ? [ligneCible.entity_id] : [])],
     auContact: estAuContact({ corpsACorps: !arme?.isRanged }),
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
