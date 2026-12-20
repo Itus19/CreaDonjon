@@ -139,6 +139,16 @@ function plusHautEmplacement(ctx: CharacterActionContext): number {
   return Math.max(0, ...niveaux, sc.pactSlots?.slotLevel ?? 0);
 }
 
+/**
+ * V4-89 : un parchemin écrit par un personnage garde le DD et l'attaque de qui l'a écrit ; ils remplacent le
+ * tableau de la fiche « Parchemin de sort ». Un parchemin trouvé n'en a pas : le tableau s'applique.
+ */
+function valeursEcrites(item: { scroll?: { dc?: number; attack_bonus?: number } } | undefined): { dc?: number; attackBonus?: number } {
+  const s = item?.scroll;
+  if (!s) return {};
+  return { ...(s.dc !== undefined ? { dc: s.dc } : {}), ...(s.attack_bonus !== undefined ? { attackBonus: s.attack_bonus } : {}) };
+}
+
 /** Refuse avant tout dé, sans rien dépenser. `amount` : les charges de plus (une par niveau). */
 export async function preparerLancerDObjet(
   supabase: TypedClient,
@@ -172,7 +182,7 @@ export async function preparerLancerDObjet(
   const niveau = niveauDuLancer(sort.lancer, casting.data.level, amount);
   return {
     ok: true,
-    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), testTropHaut: ddDuTestTropHaut(sort.lancer, casting.data.level, plusHautEmplacement(ctx)) },
+    prepare: { sort, niveau, amount, ...nombresFixes(sort.lancer, niveau), ...valeursEcrites(item), testTropHaut: ddDuTestTropHaut(sort.lancer, casting.data.level, plusHautEmplacement(ctx)) },
   };
 }
 

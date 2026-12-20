@@ -1,6 +1,7 @@
 import type { CheckTier } from "./checkDifficulty";
 import { lectureSure, type IntentCatalog } from "./intent";
 import { sommeilDemande } from "./sleepRest";
+import { lireFabrication } from "./fabrication";
 
 /**
  * V3.2-272 (ADR 0145) — faut-il demander au modèle de classer ce tour ?
@@ -23,11 +24,13 @@ export type DecisionClassement =
   | { kind: "modele" }
   /** Un sommeil : le moteur applique déjà le repos long, aucun jet. */
   | { kind: "sommeil" }
+  /** V4-89 : une fabrication — le moteur vérifie outil, maîtrises et matières, sans aucun jet. */
+  | { kind: "fabrication" }
   /** Le test que la barre envoie est celui que la phrase désigne sans doute : le moteur pose le palier. */
   | { kind: "test"; tier: CheckTier };
 
 export function decideClassement(p: { text: string; choice: ChoixAClasser; catalog: IntentCatalog }): DecisionClassement {
-  if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : { kind: "modele" };
+  if (p.choice.kind === "free") return sommeilDemande(p.text) ? { kind: "sommeil" } : lireFabrication(p.text) ? { kind: "fabrication" } : { kind: "modele" };
   const lue = lectureSure(p.text, p.catalog);
   // Le test envoyé doit être celui de la phrase : un choix venu d'ailleurs (barre changée sans être marquée corrigée) repasse par le modèle.
   if (lue && lue.kind === p.choice.kind && lue.id === p.choice.actionId) return { kind: "test", tier: PALIER_SANS_MODELE };
