@@ -326,6 +326,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "force_hit" }
   /** V4-172 (Déviation d'assaut) : les dégâts diminuent de la formule, jamais sous 0. */
   | { op: "reduce_damage"; formule: string }
+  /** V4-197 (Défense glorieuse) : une attaque en retour contre l'auteur du jet, si son attaque rate quand `siRate`. */
+  | { op: "weapon_attack"; siRate: boolean; auContact: boolean }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -408,6 +410,8 @@ export interface BrouillonEchec {
   resultat: "fail" | "disadvantage";
   /** Contre tous vos sorts (`sorts` ignorés), ou seulement ceux nommés. */
   tous: boolean;
+  /** V4-197 : les conditions que l'éditeur ne montre pas (effet de la lanceuse, son aura, le Conduit divin), gardées telles quelles. */
+  conserve?: { caster_effect?: string; within_own_aura?: string; channel_divinity?: true };
 }
 
 /** V3.1-170 (ADR 0077) : une aura — des modificateurs pour ceux que couvre son rayon (en mètres), tant que sa source n'a aucun des états qui l'éteignent. */
@@ -646,6 +650,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
   { op: "reduce_damage", formula: { op: "num", value: 1 } },
+  { op: "weapon_attack", against: "roller" },
 ];
 
 /** Les opérations qui ont un sens sur le jet visé (le noyau en décide : `rollOperationProblems`). */
@@ -693,6 +698,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, botte: "sap" };
     case "reduce_damage":
       return { ...base, op, formule: "1d10" };
+    case "weapon_attack":
+      return { ...base, op, siRate: false, auContact: false };
   }
 }
 
@@ -988,6 +995,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "force_hit" };
     case "reduce_damage":
       return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
+    case "weapon_attack":
+      return { ...base, op: "weapon_attack", siRate: o.if_missed === true, auContact: o.reach === "melee" };
   }
 }
 
@@ -1156,6 +1165,9 @@ export function blocsVersBrouillon(blocs: readonly { blockType: string; data: un
         porteur: f.target_condition === undefined && f.caster_condition !== undefined ? "lanceuse" : "cible",
         resultat: f.outcome ?? "fail",
         tous: f.spells === undefined,
+        ...(f.caster_effect || f.within_own_aura || f.channel_divinity
+          ? { conserve: { ...(f.caster_effect ? { caster_effect: f.caster_effect } : {}), ...(f.within_own_aura ? { within_own_aura: f.within_own_aura } : {}), ...(f.channel_divinity ? { channel_divinity: true as const } : {}) } }
+          : {}),
       }));
   }
   if (mod) {
@@ -1453,6 +1465,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "force_hit" };
     case "reduce_damage":
       return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
+    case "weapon_attack":
+      return { op: "weapon_attack", against: "roller", ...(o.siRate ? { if_missed: true as const } : {}), ...(o.auContact ? { reach: "melee" as const } : {}) };
   }
 }
 
@@ -1688,13 +1702,14 @@ export function brouillonVersBlocs(b: Brouillon, nomsEtats: Readonly<Record<stri
   });
 
   const echecs = b.echecs.map((e, i) => {
-    if (e.etat.trim() === "") ctx.erreurs.push(`Sauvegarde contre vos sorts ${i + 1} : l'état est requis`);
+    if (e.etat.trim() === "" && !e.conserve) ctx.erreurs.push(`Sauvegarde contre vos sorts ${i + 1} : l'état est requis`);
     if (!e.tous && e.sorts.length === 0) ctx.erreurs.push(`Sauvegarde contre vos sorts ${i + 1} : choisis au moins un sort, ou « tous vos sorts »`);
     return {
       ...(!e.tous && e.sorts.length > 0 ? { spells: e.sorts } : {}),
-      ...(e.porteur === "lanceuse" ? { caster_condition: e.etat.trim() } : { target_condition: e.etat.trim() }),
+      ...(e.etat.trim() === "" ? {} : e.porteur === "lanceuse" ? { caster_condition: e.etat.trim() } : { target_condition: e.etat.trim() }),
       imposed_by_caster: e.porteur === "cible" && e.parMoi,
       ...(e.resultat === "disadvantage" ? { outcome: "disadvantage" as const } : {}),
+      ...(e.conserve ?? {}),
     };
   });
   const auras = b.auras.map((a, i) => auraEcrite(a, `Aura ${i + 1}`, ctx));

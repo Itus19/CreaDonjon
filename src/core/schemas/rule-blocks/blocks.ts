@@ -627,8 +627,16 @@ export const zForcedSaveFailuresBlockData = z.object({
         imposed_by_caster: z.boolean(),
         /** V4-105 : la même forme que les sauvegardes changées d'office d'un état (brique D9, `SAVE_OUTCOMES`). */
         outcome: z.enum(SAVE_OUTCOMES).optional(),
+        /** V4-197 (Adversité diminuée) : la lanceuse porte cet effet qui dure (son `id` : une forme prise par action). */
+        caster_effect: z.string().min(1).optional(),
+        /** V4-197 : la cible, une adversaire, se tient dans l'aura de cette règle de la lanceuse (retouches comprises). */
+        within_own_aura: z.string().min(1).optional(),
+        /** V4-197 : vaut aussi contre les options de Conduit divin (une activation qui dépense `channel-divinity`). */
+        channel_divinity: z.literal(true).optional(),
       })
-      .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined, { message: "Une condition est requise : un état de la cible ou de la lanceuse." })
+      .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined || r.caster_effect !== undefined || r.within_own_aura !== undefined, {
+        message: "Une condition est requise : un état de la cible ou de la lanceuse, un effet de la lanceuse ou son aura.",
+      })
   ),
 });
 export type ForcedSaveFailuresBlockData = z.infer<typeof zForcedSaveFailuresBlockData>;

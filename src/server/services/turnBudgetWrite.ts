@@ -15,6 +15,8 @@ import { distance } from "@/src/core/rules/geometry";
 import { briseurDeHordesPermis, depenserBriseurDeHordes } from "@/src/core/rules/rodeur";
 import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "@/src/core/rules/etats";
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
+import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
+import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
@@ -220,6 +222,25 @@ export async function actionBonusPriseCeTour(supabase: TypedClient, params: { ca
 }
 
 /**
+ * V4-197 (Vœu d'hostilité) — « lorsque vous entreprenez l'action Attaque » : l'action Attaque est prise ce tour
+ * (une première attaque faite) ou peut encore l'être (l'action n'est pas dépensée). Faux quand l'action est partie
+ * ailleurs (Magie, Foncer) sans attaque. `null` hors combat. Coût : le combat et ses lignes (deux lectures).
+ */
+export async function actionAttaqueCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<boolean | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
+  return usage.once[ONCE_PREMIERE_ATTAQUE] === stamp || budgetForTurn(usage.budget, stamp).action >= 1;
+}
+
+/**
  * V4-125 (Visée appliquée) — les mètres parcourus pendant le tour en cours du
  * participant, lus sur son compte de tour ; 0 hors combat ou sans compte.
  * Coût : le combat et ses lignes (deux lectures).
@@ -256,6 +277,31 @@ export async function faitCeTour(supabase: TypedClient, params: { campaignId: st
   return params.cles.some((cle) => once[cle] === stamp);
 }
 
+/**
+ * V4-197 (Châtiment d'exaltation) — un total tiré gardé sur le compte de tour du personnage (`cle` → `<son tour>|<total>`),
+ * pour le répartir au geste suivant sans relancer : lu (`null` s'il n'est pas de son dernier tour), ou posé.
+ * Coût : le combat et ses lignes ; une écriture pour poser.
+ */
+export async function totalGardeCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cle: string; callerIsGm: boolean }): Promise<number | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  const valeur = (lu.success ? lu.data : EMPTY_TURN_USAGE).once[params.cle];
+  const [quand, total] = (valeur ?? "").split("|");
+  return quand === stamp && total !== undefined && /^\d+$/.test(total) ? Number(total) : null;
+}
+
+export async function garderUnTotalCeTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; cle: string; total: number; callerIsGm: boolean }): Promise<boolean> {
+  const r = await updateTurnBudgetFor(supabase, params, (initial) => ({ budget: initial, over: false }), undefined, (once, stamp) => ({ ...once, [params.cle]: `${stamp}|${Math.max(0, Math.floor(params.total))}` }));
+  return r !== null;
+}
+
 async function readTurnUsage(
   supabase: TypedClient,
   params: { campaignId: string; actor: { entityId: string } | { participantId: string }; callerIsGm: boolean },
@@ -278,23 +324,54 @@ async function readTurnUsage(
  */
 export async function spendMovementFor(
   supabase: TypedClient,
-  params: { campaignId: string; actor: { participantId: string }; metres: number; speedMetres: number; callerIsGm: boolean },
-): Promise<({ over: boolean; moved: number; budget: TurnBudget } & Interdit) | null> {
+  params: {
+    campaignId: string;
+    actor: { participantId: string };
+    metres: number;
+    speedMetres: number;
+    callerIsGm: boolean;
+    /**
+     * V4-197 (Aura d'entrain) : le bonus de Vitesse des auras (pieds) là où le pas part et là où il arrive, et la
+     * Vitesse en mètres pour un bonus donné. Le bonus gagné se garde jusqu'à la fin de son tour suivant.
+     */
+    aura?: { depart: number; arrivee: number; vitessePour: (piedsEnPlus: number) => number };
+  },
+): Promise<({ over: boolean; moved: number; budget: TurnBudget; speedMetres: number } & Interdit) | null> {
   let moved = 0;
-  const r = await updateTurnBudgetFor(supabase, params, (budget, ctx) => {
-    if (!ctx.ownTurn) return null;
-    // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
-    const interdit = interditParEtats(ctx.profil, "movement", budget);
-    if (interdit) {
-      const spent = spendMovement(budget, params.metres, 0);
+  let vitesse = params.speedMetres;
+  let demi: { stamp: string; reste: number } | null = null;
+  const a = params.aura;
+  const r = await updateTurnBudgetFor(
+    supabase,
+    params,
+    (budget, ctx) => {
+      if (!ctx.ownTurn) {
+        // V4-197 (Vengeur implacable) : hors de son tour, seul le demi-déplacement d'après le coup se compte.
+        const pas = pasSurLeDemiDeplacement(ctx.once, ctx.stamp, params.metres);
+        if (!pas) return null;
+        moved = pas.moved;
+        demi = { stamp: ctx.stamp, reste: pas.reste };
+        return { budget, over: pas.over };
+      }
+      if (a) vitesse = a.vitessePour(Math.max(a.depart, vitesseDAuraGardee(ctx.once, ctx.ownStamp)));
+      // V4-105 (D8) : Vitesse 0 (Empoigné, Entravé, Paralysé…) : tout déplacement dépasse.
+      const interdit = interditParEtats(ctx.profil, "movement", budget);
+      if (interdit) {
+        const spent = spendMovement(budget, params.metres, 0);
+        moved = spent.moved;
+        return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
+      }
+      const spent = spendMovement(budget, params.metres, vitesse);
       moved = spent.moved;
-      return { budget: spent.budget, over: true, interdit: nomDeLInterdit(interdit, ctx.profil.definitions) };
-    }
-    const spent = spendMovement(budget, params.metres, params.speedMetres);
-    moved = spent.moved;
-    return spent;
-  });
-  return r ? { ...r, moved } : null;
+      return spent;
+    },
+    undefined,
+    (once, stamp) => {
+      if (demi) return poserDemiDeplacement(once, demi.stamp, demi.reste);
+      return a && Math.max(a.depart, a.arrivee) > 0 ? garderLaVitesseDAura(once, Math.max(a.depart, a.arrivee), stamp) : once;
+    },
+  );
+  return r ? { ...r, moved, speedMetres: vitesse } : null;
 }
 
 /**
@@ -343,7 +420,15 @@ export async function updateTurnBudgetFor(
   },
   transform: (
     budget: TurnBudget,
-    ctx: { ownTurn: boolean; profil: ReturnType<typeof profilDEtats>; /** V4-107 */ row: CombatParticipantRow; once: TurnUsage["once"]; ownStamp: string },
+    ctx: {
+      ownTurn: boolean;
+      profil: ReturnType<typeof profilDEtats>;
+      /** V4-107 */ row: CombatParticipantRow;
+      once: TurnUsage["once"];
+      ownStamp: string;
+      /** V4-197 : la date du tour EN COURS (celui d'un autre, hors de son tour). */
+      stamp: string;
+    },
   ) => ({ budget: TurnBudget; over: boolean } & Interdit) | null,
   limitKey?: string,
   /** V4-67 : réécrire les usages « une fois » avec ce geste (Se tenir prêt y pose sa préparation). */
@@ -366,9 +451,9 @@ export async function updateTurnBudgetFor(
   // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture (la table comme le solo).
   const budget = mouvementEnSelle(budgetForTurn(usage.budget, ownStamp), etatsDe(row), usage.budget?.at !== ownStamp);
   const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
-  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp });
-  if (!spent) return null;
   const stamp = turnStamp(combat.round, combat.turn_index);
+  const spent = transform(budget, { ownTurn: combat.turn_index === ownIndex, profil: etatsDeLaLigne(row, params.effets, definitions), row, once: usage.once, ownStamp, stamp });
+  if (!spent) return null;
   const avecLimite = limitKey ? { ...usage.once, [limitKey]: stamp } : usage.once;
   const next = { ...usage, budget: spent.budget, once: onceTransform && !spent.interdit ? onceTransform(avecLimite, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, ownIndex)) : avecLimite };
   if (params.callerIsGm) await updateCombatParticipant(supabase, row.id, { turnUsage: next as unknown as Json });

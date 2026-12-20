@@ -842,7 +842,9 @@ export function tenueDuCoup(du: CoupDue, conditions: readonly string[], porteur:
     conditions: [...conditions],
     modifiers: [],
     concentration: false,
-    endsOn: [],
+    // V4-197 (Ange vengeur) : « ou jusqu'à ce qu'elle subisse des dégâts ».
+    endsOn: h.ends_on_damage ? [{ event: "damage_taken", subject: "bearer" }] : [],
+    ...(h.attacks_against && h.attacks_against.length > 0 ? { rolls: { attacks_against: h.attacks_against.map((a) => ({ ...a })) } } : {}),
     remainingRounds: h.rounds ?? null,
     // V4-181 : « jusqu'à la fin du tour en cours » (Nuage nauséabond) : le tour de qui le subit.
     untilTurnEnd: h.until_turn_end ? { actor: ligneId ? `participant:${ligneId}` : porteur, left: 1 } : null,

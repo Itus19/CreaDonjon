@@ -29,6 +29,7 @@ import {
   type Epargnable,
 } from "@/lib/ui/activationFiche";
 import { activerRegle, type ReponseActivation } from "@/lib/ui/activationApi";
+import { RepartirLesPv } from "@/components/blocks/RepartirLesPv";
 import { emplacementsOfferts, optionsDeLancement, type SortJouable } from "@/lib/ui/lancerSort";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche } from "@/lib/ui/ficheDesApi";
 import { PACTE_DE_LA_LAME } from "@/src/core/rules/pacteDeLaLame";
@@ -247,6 +248,9 @@ function CarteCapacite(
   const [cibles, setCibles] = useState<CibleDeJet[] | "aucunCombat" | "lecture" | null>(null);
   const [choisies, setChoisies] = useState<string[]>([]);
   const [resultat, setResultat] = useState<ReponseActivation | null>(null);
+  // V4-197 (Châtiment d'exaltation, esquisse A) : le total tiré, à répartir entre ces cibles (leurs noms gardés du choix).
+  const [aRepartir, setARepartir] = useState<{ total: number; parts: Record<string, number>; noms: Record<string, string> } | null>(null);
+  const partageChoisi = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).some((e) => e.action === "temp_hp" && e.split === true && e.chosen === true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.
@@ -261,7 +265,7 @@ function CarteCapacite(
   // V3.1-166 : un sort se lance avec un emplacement (niveau de base ou plus) et, au choix, une option de lancement d'une aptitude.
   const niveauDeBase = activation.cost.slot?.level ?? 0;
   const offerts = p.sort && p.emplacements ? emplacementsOfferts({ base: niveauDeBase, ...p.emplacements }) : [];
-  const options = p.sort ? optionsDeLancement(p.features) : [];
+  const options = p.sort ? optionsDeLancement(p.features, activation.cost.action, p.effets) : [];
   const [niveauChoisi, setNiveauChoisi] = useState<number | null>(null);
   const [optionChoisie, setOptionChoisie] = useState<string | null>(null);
   const niveauEffectif = offerts.some((o) => o.niveau === niveauChoisi) ? niveauChoisi : (offerts[0]?.niveau ?? null);
@@ -347,10 +351,12 @@ function CarteCapacite(
     ? apercuDeReserve(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects, nombres, choisies.flatMap((id) => cibles.filter((c) => c.id === id)))
     : null;
 
-  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[]) {
+  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[], parts?: Record<string, number>) {
     if (campaignId === null) return;
     setEnvoi(true);
     setErreur(null);
+    // Les noms des cibles cochées, pour le compteur du partage (la liste se ferme au résultat).
+    const noms = Object.fromEntries((Array.isArray(cibles) ? cibles : []).filter((c) => ciblesVisees.includes(c.id)).map((c) => [c.id, c.label]));
     try {
       const reponse = await activerRegle(
         p.entityId,
@@ -364,6 +370,7 @@ function CarteCapacite(
           ...(geste && activation.amount ? { amount: quantiteEffective } : {}),
           ...(geste && retraits.length > 0 ? { retraits } : {}),
           ...(epargnees ? { sparedParticipantIds: epargnees } : {}),
+          ...(partageChoisi && ciblesVisees.length > 0 ? { partage: parts ? { parts } : {} } : {}),
           ...(p.sort
             ? {
                 spell: {
@@ -375,6 +382,13 @@ function CarteCapacite(
         },
         t("erreur")
       );
+      // V4-197 (esquisse A) : le jet seul — le compteur s'ouvre sous la rangée ; rien n'est dépensé avant « Répartir ».
+      if (reponse.partage) {
+        setARepartir({ total: reponse.partage.total, parts: reponse.partage.parts, noms: { ...(aRepartir?.noms ?? {}), ...noms } });
+        setCibles(null);
+        return;
+      }
+      setARepartir(null);
       setResultat(reponse);
       setAnnonces(reponse.annonces && reponse.annonces.length > 0 ? reponse.annonces : null);
       setCibles(null);
@@ -803,6 +817,17 @@ function CarteCapacite(
           entiteId={p.entityId}
           chargerJetons={chargerJetons}
           onFermer={() => setAnnonces(null)}
+        />
+      )}
+
+      {aRepartir !== null && (
+        <RepartirLesPv
+          key={`${aRepartir.total}:${Object.keys(aRepartir.parts).join(",")}`}
+          total={aRepartir.total}
+          partsInitiales={aRepartir.parts}
+          noms={aRepartir.noms}
+          busy={envoi}
+          onRepartir={(parts) => void jouer(Object.keys(aRepartir.parts), undefined, undefined, undefined, parts)}
         />
       )}
 

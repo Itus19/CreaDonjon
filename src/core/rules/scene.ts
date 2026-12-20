@@ -334,6 +334,16 @@ export interface SceneState {
     /** V4-65 : ce PNJ fuit l'allonge du personnage ; le tour attend sa réponse (« Frapper au passage » ou « Le laisser partir »). */
     opportunite?: true;
     /**
+     * V4-197 (Vengeur implacable, esquisse A) : le coup au passage a touché et arrêté le PNJ ; la carte attend la
+     * place où le personnage fait son demi-déplacement. `faits` : ce que le coup a déjà joué (dégâts appliqués),
+     * repris à la reprise du tour des PNJ ; `places` : celles que le moteur a calculées sur le plan.
+     */
+    demiDeplacement?: {
+      faits: string[];
+      /** Sur le plan : la place (`x`, `y`) ; sans plan : les zones qui changent autour du personnage (`zones`). */
+      places: { cle: string; label: string; x?: number; y?: number; metres: number; zones?: { entityId: string; zone: TriggerZone }[] }[];
+    };
+    /**
      * V4-65 : sans fuir, il quitte l'allonge du personnage en se déplaçant sur le plan (un tireur qui gagne un abri,
      * un PNJ qui change de cible). La reprise le pose à `vers`, puis il joue contre `cibleId` les attaques de `suite`
      * (rien si `suite` est vide : `phrase` dit alors son déplacement ; sinon `phrase` ouvre celle de l'attaque).
@@ -675,6 +685,23 @@ export const zSceneState = z.object({
         })
         .optional(),
       opportunite: z.literal(true).optional(),
+      demiDeplacement: z
+        .object({
+          faits: z.array(z.string().max(600)).max(12),
+          places: z
+            .array(
+              z.object({
+                cle: z.string().min(1).max(80),
+                label: z.string().min(1).max(140),
+                x: z.number().optional(),
+                y: z.number().optional(),
+                metres: z.number().min(0),
+                zones: z.array(z.object({ entityId: z.string().min(1), zone: z.enum(TRIGGER_ZONES) })).max(40).optional(),
+              }),
+            )
+            .max(6),
+        })
+        .optional(),
       vers: z.object({ x: z.number(), y: z.number() }).optional(),
       cibleId: z.string().min(1).optional(),
       etats: z.array(z.string().min(1).max(40)).max(8).optional(),

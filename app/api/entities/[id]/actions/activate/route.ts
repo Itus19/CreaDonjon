@@ -79,6 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.retraits !== undefined ? { retraits: body.retraits } : {}),
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
     ...(body.sparedParticipantIds ? { sparedParticipantIds: body.sparedParticipantIds } : {}),
+    ...(body.partage ? { partage: body.partage.parts ? { parts: body.partage.parts } : {} } : {}),
   });
   if (!result.ok) {
     const message = MESSAGES[result.reason];

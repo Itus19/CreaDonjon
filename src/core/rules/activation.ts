@@ -180,6 +180,8 @@ export function planActivation(p: {
   retraits?: readonly string[];
   /** V4-108 : les créatures que la zone posée épargne (Esprits gardiens), désignées au lancement. */
   spared?: readonly string[];
+  /** V4-197 (Châtiment d'exaltation) : le total déjà tiré et les parts choisies d'un partage de PV temporaires. */
+  partage?: { total?: number; parts?: Readonly<Record<string, number>> };
   /** V4-171 (Guérison suprême) : les dés des soins de l'activation valent leur maximum. */
   maxHealDice?: boolean;
   /** V4-167 : la cible `{choice:…}` d'un modificateur de zone, selon les choix du lanceur. */
@@ -306,6 +308,7 @@ export function planActivation(p: {
       ...(p.spared ? { spared: p.spared } : {}),
       ...(p.resoudreCible ? { resoudreCible: p.resoudreCible } : {}),
       ...(p.profiles ? { profiles: p.profiles } : {}),
+      ...(p.partage ? { partage: p.partage } : {}),
       ...(p.repartition ? { repartition: p.repartition } : {}),
     });
     if (!run.ok) throw new Refus(run.reason, run.detail);
@@ -362,4 +365,12 @@ export type CoverageState = "playable" | "partial" | "unevaluated";
 export function coverageState(p: { blockTypes: readonly string[]; gaps: readonly unknown[] }): CoverageState {
   if (p.gaps.length > 0) return "partial";
   return p.blockTypes.some((t) => (MECHANICAL_BLOCK_TYPES as readonly string[]).includes(t)) ? "playable" : "unevaluated";
+}
+
+/** V4-197 — la clé d'usage du tour qui date une règle jouée, pour une activation qui la suit (`after_rule`). */
+export const onceApresLaRegle = (ruleKey: string): string => `apres:${ruleKey}`;
+
+/** V4-197 — les clés à dater quand on joue `ruleKey` : seulement si l'une des règles du personnage dit la suivre. */
+export function onceAJouer(ruleKey: string, features: readonly { activation?: { activations: readonly { after_rule?: readonly string[] }[] } }[]): string[] {
+  return features.some((f) => (f.activation?.activations ?? []).some((a) => a.after_rule?.includes(ruleKey))) ? [onceApresLaRegle(ruleKey)] : [];
 }

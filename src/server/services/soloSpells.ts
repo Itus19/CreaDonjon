@@ -39,6 +39,8 @@ import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
+import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
@@ -441,9 +443,19 @@ async function issuesImposeesEnSolo(
   });
   const surLanceur = effets.filter((e) => e.entity_id === params.ctx.entityId || (lanceur !== undefined && e.combat_participant_id === lanceur.id));
   const casterConditions = etatsDeLaLanceuse(conditionsWithSource(etats(lanceur), surLanceur).map((c) => c.key));
+  // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
+  const casterEffects = params.ctx.activeEffects.map((e) => e.effectId);
+  const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles, ctx: params.ctx, lanceuse: lanceur, cibles: visees.map((v) => v.ligne) });
   for (const v of visees) {
     const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === v.ligne.entity_id) || e.combat_participant_id === v.ligne.id);
-    const issue = saveRuleOutcome(regles, { spellKey: params.spellKey, casterId: params.ctx.entityId, targetConditions: conditionsWithSource(etats(v.ligne), surCible), casterConditions });
+    const issue = saveRuleOutcome(regles, {
+      spellKey: params.spellKey,
+      casterId: params.ctx.entityId,
+      targetConditions: conditionsWithSource(etats(v.ligne), surCible),
+      casterConditions,
+      casterEffects,
+      withinAurasOf: dansLAura.get(v.ligne.id) ?? [],
+    });
     if (issue) issues.set(v.id, issue);
   }
   return issues;
@@ -1388,6 +1400,14 @@ export async function castSoloSpell(
   facts.push(...faitsDeMetamagie(cast.metamagie, spell.label, subtil));
   // V4-134 (Sort accéléré) : le sort ne prend plus que l'action Bonus du tour.
   if (cast.metamagie?.ids.includes("quickened")) (detail.spell as Record<string, unknown>).cost = "bonus";
+  // V4-197 (Sorts rapides) : un sort d'une action lancé en action Bonus, quand une règle le permet et que la phrase le demande.
+  else {
+    const rapide = optionEnBonusDuSolo({ features: ctx.sheet.features, effetsPortes: ctx.activeEffects.map((e) => e.effectId), coutDuSort: spell.cost, phrase: params.text ?? "" });
+    if (rapide) {
+      (detail.spell as Record<string, unknown>).cost = "bonus";
+      facts.push(`${rapide} : ${spell.label} ne prend que l'action Bonus de ${who}.`);
+    }
+  }
   if (cast.interventionDivine) {
     // Rien de plus à dire : l'emplacement n'a pas été dépensé.
   } else if (cast.freeCast) facts.push(`${who} lance ${spell.label} sans dépenser d'emplacement (aptitude).`);

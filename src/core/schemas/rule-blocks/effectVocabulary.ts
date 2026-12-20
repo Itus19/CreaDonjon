@@ -302,6 +302,10 @@ export const zZoneHit = z
         until_turn_end: z.boolean().optional(),
         /** V4-181 : ce que l'état interdit en plus (Nuage nauséabond : ni action ni action Bonus). */
         restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).max(8).optional(),
+        /** V4-197 (Ange vengeur) : l'état tombe aussi quand la créature subit des dégâts (« ou jusqu'à ce qu'elle subisse des dégâts »). */
+        ends_on_damage: z.literal(true).optional(),
+        /** V4-197 (Ange vengeur) : tant qu'il tient, les attaques contre la créature ont l'Avantage (la brique D9 de l'effet). */
+        attacks_against: z.array(z.object({ roll: z.enum(["advantage", "disadvantage"]), range: z.enum(ATTACK_RANGES) })).max(2).optional(),
         repeat_save: z
           .object({
             ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
@@ -462,6 +466,8 @@ export const zZoneBrick = z
   .object({
     area: zEffectArea,
     anchor: z.enum(["bearer", "spell_object"]),
+    /** V4-197 : la taille de la zone suit le rayon de l'aura de cette règle du porteur, retouches comprises (Ange vengeur : l'Aura de protection). */
+    size_of: z.string().min(1).optional(),
     affects: z.enum(["all", "enemies", "allies"]),
     /** Le porteur lui-même (le lanceur au centre des Esprits gardiens) n'est jamais touché, sauf `self`. */
     self: z.boolean().optional(),
@@ -581,6 +587,8 @@ export const zDurableEffect = z.object({
   passage: zPassage.optional(),
   /** V3.1-168 (ADR 0077) : tant qu'il dure, son porteur étend cette aura. */
   aura: zAura.optional(),
+  /** V4-197 (Vœu d'hostilité) : une seule instance par source ; reposé sur une autre créature, il tombe de la précédente. */
+  unique_per_source: z.literal(true).optional(),
   /** V4-105 (D8) : ce que le porteur ne peut plus faire tant qu'il dure. */
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   /** V4-105 (D9) : les jets contre le porteur, ses sauvegardes changées d'office. */

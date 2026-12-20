@@ -56,6 +56,7 @@ export type ModifierTargetCategory =
   | "cover"
   /** V4-125 (Monte-en-l'air) : le saut calculé avec la Dextérité. */
   | "jump"
+  | "jump_bonus"
   /** V4-125 (Utilisation d'objets magiques) : le nombre d'objets harmonisés à la fois. */
   | "attunement"
   /** V4-130 (Savoir primal) : une compétence tentée avec la Force. */
@@ -170,6 +171,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "cover.ignore.spell_attack", category: "defense_trait" },
   // V4-197 (Omniprésence) : un Croc-en-jambe de Frappe malicieuse vise aussi une seconde créature (lu par le moteur).
   { target: "cunning_strike.trip_second_target", category: "defense_trait" },
+  // V4-197 (Vengeur implacable) : l'attaque d'Opportunité qui touche arrête la cible, puis le porteur bouge.
+  { target: "opportunity_hit.speed_zero", category: "defense_trait" },
+  { target: "opportunity_hit.move_half", category: "defense_trait" },
+  // V4-197 (Ange vengeur) : un vol stationnaire, qui ne fait pas tomber (lu par le moteur).
+  { target: "fly.hover", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.
@@ -199,6 +205,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   ...(["bludgeoning", "piercing", "slashing"] as const).map((t): ModifierTargetOption => ({ target: `natural_weapon.${t}`, category: "spell_weapon" })),
   { target: "empowered_strikes", category: "defense_trait" },
   { target: "jump.double", category: "jump" },
+  // V4-197 (Athlète d'exception) : des pieds de plus aux sauts en longueur et en hauteur.
+  { target: "jump.bonus", category: "jump_bonus" },
   { target: "speed_halved", category: "defense_trait" },
   // V4-195 (Hâte) : la Vitesse doublée.
   { target: "speed_doubled", category: "defense_trait" },
@@ -234,6 +242,7 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   defense_trait: ["set"],
   cover: ["max"],
   jump: ["set"],
+  jump_bonus: ["add"],
   attunement: ["set", "max"],
   skill_str: ["set"],
   condition_immunity: ["set"],

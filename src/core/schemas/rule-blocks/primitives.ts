@@ -277,6 +277,8 @@ export const zAura = z.object({
   unless_conditions: z.array(z.string().min(1)).optional(),
   /** V4-152 : l'aura ne s'allume que tant que sa source porte l'un de ces états (Châtiment de protection : sa marque). */
   while_conditions: z.array(z.string().min(1)).optional(),
+  /** V4-197 : le rayon suit celui de l'aura de cette autre règle du personnage, retouches comprises (l'Aura de protection). */
+  radius_of: z.string().min(1).optional(),
   modifiers: z.array(zModifier),
 });
 export type Aura = z.infer<typeof zAura>;

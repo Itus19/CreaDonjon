@@ -335,6 +335,8 @@ export const activateFeatureSchema = z.object({
   targetParticipantIds: z.array(z.string().uuid()).max(20).default([]),
   /** V4-108 : les participants qu'une zone épargne (Esprits gardiens), désignés au lancement ; le serveur les vérifie contre le combat. */
   sparedParticipantIds: z.array(z.string().uuid()).max(50).optional(),
+  /** V4-197 (Châtiment d'exaltation, esquisse A) : le partage choisi après le jet, par participant visé ; absent ou vide, le jet seul. */
+  partage: z.object({ parts: z.record(z.string().uuid(), z.number().int().min(0).max(1000)).optional() }).strict().optional(),
   /** V3.1-165 (ADR 0076) : `ruleKey` est un sort ; l'emplacement dépensé, et l'option de lancement d'une aptitude. */
   spell: z
     .object({

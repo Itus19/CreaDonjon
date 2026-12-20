@@ -281,7 +281,9 @@ export async function gatherReactors(
     }
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
-    const actor: TriggerActorState = { conditions: [...state.conditions], features: clesDesAptitudes(ctx.sheet.features), numbers: numbersByRule[premiere] ?? {} };
+    // V4-197 : ses effets qui durent, avec leur source (Légende vivante : `requires bears_effect`), déjà lus ci-dessus.
+    const marques = effetsDe(pc.entity_id).map((e) => ({ effect: e.effectId, source: e.source }));
+    const actor: TriggerActorState = { conditions: [...state.conditions], features: clesDesAptitudes(ctx.sheet.features), numbers: numbersByRule[premiere] ?? {}, ...(marques.length > 0 ? { marks: marques } : {}) };
     pool.ctx = { actors: { ...pool.ctx.actors, [pc.entity_id]: actor } };
   }
   // V4-125 : les états des autres participants (un monstre Invisible ou Caché), pour qu'une réaction qui exige de voir
@@ -291,6 +293,18 @@ export async function gatherReactors(
     if (pool.ctx.actors[key]) continue;
     const conditions = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
     pool.ctx = { actors: { ...pool.ctx.actors, [key]: { conditions, features: [], numbers: {} } } };
+  }
+  // V4-197 (Esprit de la vengeance) : les effets que portent les autres participants (le Vœu d'hostilité), lus
+  // seulement quand une réaction du lot en dépend : une lecture de plus, pas à chaque jet.
+  if (pool.candidates.some((c) => c.activation.trigger?.on === "roll" && c.activation.trigger.roller_bears_effect)) {
+    const autres = params.participants.filter((p) => !pool.meta[p.entity_id ?? ""]);
+    const lignes = autres.length > 0 ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: autres.map((p) => p.id) }) : [];
+    for (const p of autres) {
+      const key = `participant:${p.id}`;
+      const marques = lignes.flatMap((row) => (row.combat_participant_id === p.id ? [effectFromRow(row, key)] : [])).flatMap((e) => (e ? [{ effect: e.effectId, source: e.source }] : []));
+      const actuel = pool.ctx.actors[key];
+      if (actuel && marques.length > 0) pool.ctx = { actors: { ...pool.ctx.actors, [key]: { ...actuel, marks: marques } } };
+    }
   }
   return pool;
 }

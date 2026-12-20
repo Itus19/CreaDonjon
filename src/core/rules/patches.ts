@@ -35,9 +35,44 @@ const zReplaceVariants = z.object({
 /** V4-197 : des opérations ajoutées au jet d'une activation à déclencheur ; une opération identique n'est pas doublée. */
 const zAppendRollOperations = z.object({ append: z.array(zRollOperation).min(1).max(8) });
 
-export function applyPatches(
-  features: readonly ResolvedFeature[],
-): ResolvedFeature[] {
+export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeature[] {
+  return suivreLesRayons(retoucher(features));
+}
+
+/**
+ * V4-197 — une aura (`radius_of`) ou la zone d'un effet qui dure (`size_of`) qui prend le rayon de l'aura d'une
+ * autre règle du personnage, retouches comprises : Aura de garde, Aura d'entrain, Champion des anciens et Ange
+ * vengeur suivent l'Aura de protection (3 m, 9 m avec Aura étendue). La règle suivie absente : le rayon écrit.
+ */
+function suivreLesRayons(features: ResolvedFeature[]): ResolvedFeature[] {
+  const rayons = new Map<string, number>();
+  for (const f of features) if (f.auras?.[0]) rayons.set(f.key, f.auras[0].radius);
+  const suivi = (cle: string | undefined, actuel: number) => (cle !== undefined ? (rayons.get(cle) ?? actuel) : actuel);
+  return features.map((f) => {
+    const auras = f.auras?.some((a) => a.radius_of) ? f.auras.map((a) => ({ ...a, radius: suivi(a.radius_of, a.radius) })) : f.auras;
+    const effets = f.activation?.durable_effects;
+    const aSuivre = effets?.some((d) => d.aura?.radius_of || d.zone?.size_of);
+    if (auras === f.auras && !aSuivre) return f;
+    return {
+      ...f,
+      ...(auras ? { auras } : {}),
+      ...(f.activation && aSuivre
+        ? {
+            activation: {
+              ...f.activation,
+              durable_effects: f.activation.durable_effects.map((d) => ({
+                ...d,
+                ...(d.aura?.radius_of ? { aura: { ...d.aura, radius: suivi(d.aura.radius_of, d.aura.radius) } } : {}),
+                ...(d.zone?.size_of ? { zone: { ...d.zone, area: { ...d.zone.area, size: suivi(d.zone.size_of, d.zone.area.size) } } } : {}),
+              })),
+            },
+          }
+        : {}),
+    };
+  });
+}
+
+function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
   const patches = features.flatMap((f) => f.patches ?? []);
   if (patches.length === 0) return [...features];
   return features.map((f) => {
