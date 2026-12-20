@@ -39,6 +39,7 @@ type TypedClient = SupabaseClient<Database>;
 // V4-109 : la réaction d'un participant vit dans `reactionDuParticipant.ts` (sans cycle d'import) ; ré-exportée ici.
 export { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
 import { depenserReaction, peutReagir, usageDe } from "@/src/server/services/reactionDuParticipant";
+import { depenserUneTeteReactive, etatDesTetes, reactionDOpportunite, tetesMultiplesDe, tetesReactivesDe } from "@/src/core/rules/tetesMultiples";
 import type { DefinitionsDEtats } from "@/src/core/rules/etats";
 import { opportuniteInterdite } from "@/src/core/rules/barbare";
 import { allieDuDetournement, detournementDe, deviationDe, deviationDeclenchee, lancerLesDegats, poursuiteDe, poursuiteDeclenchee, tailleDeLaLigne } from "@/src/core/rules/declencheursDeMonstre";
@@ -83,6 +84,20 @@ export type DepartDuPj =
  * puis, par attaque portée, une écriture de la ligne de l'attaquant, et les
  * écritures des PV par le cœur commun.
  */
+/**
+ * V4-184 (Têtes réactives de l'hydre) : la réaction qui porte une attaque d'opportunité, la sienne ou une de plus
+ * par tête vivante au-delà de la première ; `null` : plus aucune ce round.
+ */
+function reactionPourLOpportunite(p: CombatParticipantRow, fiche: StatblockBlockData, round: number): "ordinaire" | "parTete" | null {
+  const usage = usageDe(p);
+  const libre = reactionLibreCeRound(usage, round);
+  if (libre || !tetesReactivesDe(fiche.traits)) return libre ? "ordinaire" : null;
+  const profil = tetesMultiplesDe(fiche.traits);
+  const etats = Array.isArray(p.conditions) ? p.conditions.filter((c): c is string => typeof c === "string") : [];
+  const vivantes = profil ? etatDesTetes(etats, profil, p.hp_max ?? 0).vivantes : 1;
+  return reactionDOpportunite({ reactionLibre: false, once: usage.once, round, vivantes });
+}
+
 export async function opportunitesContreLePj(
   supabase: TypedClient,
   params: { campaignId: string; callerId: string; combatId: string; pcEntityId: string; depart: DepartDuPj; locale: Locale; scene?: SceneState | null }
@@ -122,7 +137,7 @@ export async function opportunitesContreLePj(
     menaces: ennemis.flatMap((p) => {
       const fiche = fiches.get(p.entity_id!);
       if (!fiche) return [];
-      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionLibreCeRound(usageDe(p), combat.round), peutAgir: peutFrapperEnOpportunite(p, scene, definitions), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
+      return [{ id: p.id, sortDeSonAllonge: quitte(p, fiche), reactionLibre: reactionPourLOpportunite(p, fiche, combat.round) !== null, peutAgir: peutFrapperEnOpportunite(p, scene, definitions), aUneAttaqueAuContact: meilleureAuContact(fiche) !== null }];
     }),
   });
   if (ids.length === 0) return [];
@@ -319,11 +334,19 @@ async function porterLesCoups(
     const p = lignes.find((l) => l.id === id);
     const fiche = p?.entity_id ? ctx.fiches.get(p.entity_id) : undefined;
     const attaque = fiche ? meilleureAuContact(fiche) : null;
-    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || !reactionLibreCeRound(usageDe(p), combat.round)) continue;
+    const reaction = p && fiche ? (ctx.preparee ? (reactionLibreCeRound(usageDe(p), combat.round) ? "ordinaire" : null) : reactionPourLOpportunite(p, fiche, combat.round)) : null;
+    if (!p || !attaque || !peutFrapperEnOpportunite(p, scene, definitions) || reaction === null) continue;
     // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau.
     const epuise = malusDEpuisement(epuisementDesEtats(p.conditions as readonly unknown[] | null));
     const jet = resoudreAttaquePnj(epuise !== 0 ? { ...attaque, attackBonus: attaque.attackBonus + epuise } : attaque, pj.ac, serverRng, {}, desavantage ? "disadvantage" : "normal");
-    await depenserReaction(supabase, p, combat, base.callerId);
+    if (reaction === "ordinaire") await depenserReaction(supabase, p, combat, base.callerId);
+    else {
+      const usage = usageDe(p);
+      const apres = { ...usage, once: depenserUneTeteReactive(usage.once, combat.round) };
+      await updateCombatParticipant(supabase, p.id, { turnUsage: apres as unknown as Json });
+      p.turn_usage = apres as unknown as CombatParticipantRow["turn_usage"];
+      faits.push(`${p.label} frappe d'une autre tête (Têtes réactives).`);
+    }
     const types = [...new Set(attaque.damage.map((d) => DAMAGE_TYPE_LABELS_FR[d.type] ?? d.type))].join(" et ");
     const phrase = ctx.preparee
       ? `${pj.label} arrive à la portée de ${p.label}, qui tenait une attaque prête : coup avec ${attaque.name}${pourquoi}, ${jet.total} (dé : ${jet.naturel})`

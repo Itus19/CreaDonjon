@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, morsuresParTete, tetesMultiplesDe } from "./tetesMultiples";
+import { apresUnTour, depenserUneTeteReactive, etatDesTetes, finDeSonTour, marqueDesTetes, morsuresParTete, reactionDOpportunite, tetesMultiplesDe, tetesReactivesDe } from "./tetesMultiples";
 
 const traits = [
   {
@@ -43,5 +43,23 @@ describe("V4-184 — les têtes de l'hydre", () => {
     expect(finDeSonTour({ vivantes: 5, mortes: 0, repere: 160 }, profil, { feu: false, pv: 160, pvMax: 172 })).toEqual({ etat: { vivantes: 5, mortes: 0, repere: 160 }, poussees: 0, soin: 0 });
     // Le soin ne dépasse pas le maximum.
     expect(finDeSonTour({ vivantes: 3, mortes: 2, repere: 165 }, profil, { feu: false, pv: 165, pvMax: 172 })).toEqual({ etat: { vivantes: 7, mortes: 0, repere: 172 }, poussees: 4, soin: 7 });
+  });
+});
+
+describe("Têtes réactives (V4-184)", () => {
+  it("le trait se lit", () => {
+    expect(tetesReactivesDe([{ name: "Reactive Heads", text: "For each head the hydra has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks." }])).toBe(true);
+    expect(tetesReactivesDe([])).toBe(false);
+  });
+  it("une réaction de plus par tête au-delà de la première, chaque round", () => {
+    expect(reactionDOpportunite({ reactionLibre: true, once: {}, round: 2, vivantes: 5 })).toBe("ordinaire");
+    let once: Record<string, string> = {};
+    for (let i = 0; i < 4; i++) {
+      expect(reactionDOpportunite({ reactionLibre: false, once, round: 2, vivantes: 5 })).toBe("parTete");
+      once = depenserUneTeteReactive(once, 2);
+    }
+    expect(reactionDOpportunite({ reactionLibre: false, once, round: 2, vivantes: 5 })).toBeNull();
+    expect(reactionDOpportunite({ reactionLibre: false, once, round: 3, vivantes: 5 })).toBe("parTete");
+    expect(reactionDOpportunite({ reactionLibre: false, once: {}, round: 2, vivantes: 1 })).toBeNull();
   });
 });

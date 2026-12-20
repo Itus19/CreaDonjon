@@ -103,3 +103,37 @@ export function finDeSonTour(e: EtatDesTetes, p: ProfilDeTetes, x: { feu: boolea
   const soin = pousse ? Math.max(0, Math.min(p.soin, x.pvMax - x.pv)) : 0;
   return { etat: { vivantes: e.vivantes + poussees, mortes: 0, repere: x.pv + soin }, poussees, soin };
 }
+
+// ---------------------------------------------------------------------------
+// V4-184 : Têtes réactives (« For each head the hydra has beyond one, it gets an extra Reaction that can be used only
+// for Opportunity Attacks »)
+// ---------------------------------------------------------------------------
+
+/** La clé, dans `turn_usage.once`, des réactions de plus dépensées : sa valeur `"<round>:<nombre>"`. */
+export const CLE_TETES_REACTIVES = "tetes_reactives";
+
+export function tetesReactivesDe(traits: readonly { name: string; text: string }[]): boolean {
+  return traits.some((t) => /For each head the [\w' -]+ has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks/i.test(t.text));
+}
+
+/** Les réactions de plus déjà dépensées ce round. */
+function dejaDepensees(once: Readonly<Record<string, string>>, round: number): number {
+  const v = once[CLE_TETES_REACTIVES];
+  if (!v) return 0;
+  const [r, n] = v.split(":");
+  return r === String(round) ? Number(n) || 0 : 0;
+}
+
+/**
+ * Une attaque d'opportunité possible ce round : sa réaction ordinaire (`ordinaire`), sinon une réaction de plus par
+ * tête vivante au-delà de la première (`parTete`) ; `null` : plus rien.
+ */
+export function reactionDOpportunite(p: { reactionLibre: boolean; once: Readonly<Record<string, string>>; round: number; vivantes: number }): "ordinaire" | "parTete" | null {
+  if (p.reactionLibre) return "ordinaire";
+  return dejaDepensees(p.once, p.round) < Math.max(0, p.vivantes - 1) ? "parTete" : null;
+}
+
+/** `once` après une réaction de plus dépensée. */
+export function depenserUneTeteReactive(once: Readonly<Record<string, string>>, round: number): Record<string, string> {
+  return { ...once, [CLE_TETES_REACTIVES]: `${round}:${dejaDepensees(once, round) + 1}` };
+}
