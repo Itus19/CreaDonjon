@@ -159,6 +159,7 @@ export async function ouvrirCombatSolo(
   // V4-190 : la Sensibilité au soleil pèse sur l'initiative (un test de Dextérité) ; la météo n'est lue qu'une fois, et seulement pour une créature sensible.
   let soleilLu: Promise<boolean> | null = null;
   const auSoleil = () => (soleilLu ??= sceneEnPleinSoleil(supabase, { campaignId: params.campaignId, scene }));
+  let pjALInitiative = false;
   for (const [id, allie] of [...camps.agresseurs.map((i) => [i, true] as const), ...camps.defenseurs.map((i) => [i, false] as const)]) {
     const ligne = await addEntityParticipant(supabase, { combatId: combat.id, entityId: id, campaignId: params.campaignId, locale: params.locale, isAlly: allie });
     if (!ligne) continue;
@@ -174,9 +175,11 @@ export async function ouvrirCombatSolo(
       continue;
     }
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage), ...(pos ? { position: pos } : {}) });
-    // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
-    if (id === params.actorEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: params.locale })));
+    if (id === params.actorEntityId) pjALInitiative = true;
   }
+  // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office ; après les jets
+  // de tous (V4-197 : Pirouettes coordonnées ajoute son dé à l'Initiative des alliés déjà tirée).
+  if (pjALInitiative) auJet.push(...(await jouerALInitiative(supabase, { entityId: params.actorEntityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: params.locale })));
 
   // V4-187 (esquisse A) : dans la pénombre ou le noir, un PNJ qui a une lumière dans son inventaire l'allume.
   const allumees = await allumerLesLumieresDesPnj(supabase, { scene, entres: entres.filter((e) => e.id !== params.actorEntityId) });
