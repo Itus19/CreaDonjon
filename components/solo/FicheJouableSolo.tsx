@@ -38,6 +38,7 @@ import { relireBlocIncantation } from "@/lib/ui/preparerSortsApi";
 import { MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from "@/src/core/rules/spellbook";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import MagicTab, { type KnownSpellView } from "@/components/blocks/MagicTab";
+import AtelierTab from "@/components/blocks/AtelierTab";
 import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
 import { ABILITY_LABELS } from "@/components/blocks/sheetLabels";
@@ -204,7 +205,7 @@ export default function FicheJouableSolo({
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
   useAmorcerFicheAvecPage({ worldSlug, entityId, campaignId, blocks: blocsDeLaFiche, promesse: ficheAvecPage });
   const [remote, setRemote] = useState<SheetApiResponse | null>(null);
-  const [tab, setTab] = useState<"actions" | "inventaire" | "magie" | "traits" | "maitrise">("actions");
+  const [tab, setTab] = useState<"actions" | "inventaire" | "atelier" | "magie" | "traits" | "maitrise">("actions");
   const [advantage, setAdvantage] = useState<AdvantageState>("normal");
   const [pendingCrit, setPendingCrit] = useState<Record<string, boolean>>({});
   /** Combat à deux armes : la dernière attaque de cette arme était l'attaque en plus d'une arme Légère ; ses dégâts le savent. */
@@ -215,7 +216,7 @@ export default function FicheJouableSolo({
   const worldCalendar = useWorldCalendarContext();
   const { rollAbility, rollSkill, rollSave } = useDiceRoll();
   // V3.1-36 : repliée (ordinateur), la fiche devient une bande de jauges ; sur téléphone, le Jeu relit les mêmes jauges.
-  const { replie, publier, definirDemande, inscrireRecharge, relireFil } = useSoloContexte();
+  const { replie, publier, definirDemande, inscrireRecharge, relireFil, envoyerAuJeu, repereFil } = useSoloContexte();
 
   useEffect(() => {
     let cancelled = false;
@@ -771,11 +772,12 @@ export default function FicheJouableSolo({
           aria-label="Sections de la fiche"
           value={tab}
           onChange={setTab}
-          items={(["actions", "inventaire", "magie", "traits", "maitrise"] as const)
-            .filter((t) => t !== "magie" || spellcasting)
+          items={(["actions", "inventaire", "atelier", "magie", "traits", "maitrise"] as const)
+            // V4-212 : l'atelier n'a pas sa place dans le volet de combat (la fabrication y est refusée).
+            .filter((t) => (t !== "magie" || spellcasting) && (t !== "atelier" || !jetsALaTable))
             .map((t) => ({
               value: t,
-              label: { actions: "Actions", inventaire: "Sac", magie: "Magie", traits: "Traits", maitrise: "Maîtrises" }[t],
+              label: { actions: "Actions", inventaire: "Sac", atelier: "Atelier", magie: "Magie", traits: "Traits", maitrise: "Maîtrises" }[t],
             }))}
         />
         <TabPanel idPrefix="fiche-solo" value={tab} className="mt-2 min-h-0 flex-1 overflow-y-auto rounded-lg border border-edge bg-panel p-3">
@@ -829,6 +831,10 @@ export default function FicheJouableSolo({
 
           {tab === "inventaire" && (
             <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
+          )}
+
+          {tab === "atelier" && !jetsALaTable && (
+            <AtelierTab entityId={entityId} campaignId={campaignId} apres={() => void reloadRemote()} {...(envoyerAuJeu ? { envoyerAuJeu, relireQuand: repereFil } : {})} />
           )}
 
           {tab === "magie" && spellcasting && (
