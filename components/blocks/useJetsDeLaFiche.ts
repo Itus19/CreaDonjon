@@ -320,17 +320,45 @@ export function useJetsDeLaFiche(params: {
     };
   }
 
+  /**
+   * V4-166 — l'attaque de sort ciblée, d'un seul tenant : `targeted-roll` en `spell_attack` dépense l'emplacement,
+   * tire l'attaque et applique les dégâts d'un coup (comme la ligne de l'initiative, `ActionsParticipant`). L'écran
+   * de bataille n'a plus de ligne d'initiative pour le PJ : sans ce chemin, la joueuse ne pouvait plus viser une
+   * créature avec Trait de feu. Les deux boutons du sort (« Attaquer », « Dégâts ») ouvrent ce même jet en combat :
+   * l'emplacement ne part qu'une fois. Hors combat, le simple jet d'avant.
+   */
+  function attaqueDeSortCiblee(sort: SortFiche, advantage: AdvantageState) {
+    const reste = {
+      titre: t("titreAttaque", { nom: sort.nom }),
+      titreDegats: t("titreDegats", { nom: sort.nom }),
+      kind: "spell_attack" as const,
+      action: { kind: "spell" as const, spellKey: sort.spellKey, slotLevel: sort.niveauLance },
+      formule: null,
+      touche: true,
+      modifier: sort.modificateurAttaque,
+      avantageInitial: advantage,
+      ...(ensorceleur ? { pastilles: ensorceleur.pour("spell_attack") } : {}),
+      ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
+    };
+    return {
+      mj: (combat: CombatEnCours, campagne: string) => ciblee(combat, campagne, sort.nom, reste),
+      joueuse: (combat: CombatEnCoursJoueur, campagne: string) => cibleeJoueur(combat, campagne, sort.nom, reste),
+    };
+  }
+
   function attaquerSort(sort: SortFiche, advantage: AdvantageState) {
-    // Jamais ciblée depuis la fiche (relu par Opus) : `targeted-roll` en
-    // `spell_attack` dépense l'emplacement et applique les dégâts d'un coup,
-    // et le bouton « Dégâts » du même sort le relancerait — emplacement
-    // dépensé deux fois. Le simple jet n'en dépense aucun ; sa suite
-    // « Lancer les dégâts » lance le sort une seule fois. Un sort ciblé se
-    // lance depuis la ligne de l'initiative, d'un seul tenant.
-    void ouvrir(() => attaqueSortSimple(sort, advantage), null);
+    // Hors combat, le simple jet n'en dépense aucun ; sa suite « Lancer les dégâts » lance le sort une seule fois.
+    const cible = attaqueDeSortCiblee(sort, advantage);
+    void ouvrir(() => attaqueSortSimple(sort, advantage), cible.mj, cible.joueuse);
   }
 
   function lancerSort(sort: SortFiche) {
+    // V4-166 : en combat, les dégâts d'un sort d'attaque se jouent avec son attaque, ciblée (voir `attaqueDeSortCiblee`).
+    if (sort.genre === "spell_attack") {
+      const cible = attaqueDeSortCiblee(sort, "normal");
+      void ouvrir(() => lancerSortSimple(sort, { critique: false }), cible.mj, cible.joueuse);
+      return;
+    }
     const genre = genreCiblableDuLancer(sort.genre);
     // Le lancer ciblé de la fiche : un sort à sauvegarde ou un soin (l'attaque de sort ciblée se joue depuis l'initiative).
     const metamagie = genre !== null && ensorceleur ? { pastilles: ensorceleur.pour(genre) } : {};

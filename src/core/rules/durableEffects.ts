@@ -157,6 +157,10 @@ export interface RepeatSave {
   on?: "damage_taken" | "source_turn_start" | "turn_start";
   /** V4-195 (Fou rire) : refait aussi aux dégâts, en plus de `on` ; `advantage` : avec l'Avantage à ce jet-là. */
   alsoOnDamage?: { advantage?: true };
+  /** V4-195 (Malédiction) : le JS ne finit pas l'effet ; raté, ces interdits tiennent jusqu'à la fin du tour en cours. */
+  holdOnFail?: { restrictions: ActionRestriction[] };
+  /** V4-195 (Terreur) : refait seulement quand le porteur ne voit pas la source. */
+  siLaSourceNeSeVoitPas?: true;
   /**
    * V4-181 — un compte (couche indigo : trois réussites libèrent, trois échecs pétrifient) : `needed` d'un côté
    * ou de l'autre finit l'effet ; les échecs posent `on_fail_limit` et, avec `leaves_plan`, la créature quitte le plan.
@@ -202,12 +206,43 @@ export function reveilleParUneAction(e: Pick<ActiveDurableEffect, "conditions" |
 
 /** V4-181 — ce qu'un JS répété fait de son effet : fini (réussi ou raté au compte), ou continué avec le compte à jour. */
 export function apresLeJetRepete(rs: RepeatSave, passed: boolean): { fin: "passed" | "failed" | null; repeatSave: RepeatSave; poser: string[]; quitteLePlan: boolean } {
+  // V4-195 (Malédiction) : un JS qui ne fait que retenir le tour ne finit jamais l'effet.
+  if (rs.holdOnFail) return { fin: null, repeatSave: rs, poser: [], quitteLePlan: false };
   if (!rs.tally) return { fin: passed ? "passed" : null, repeatSave: rs, poser: [], quitteLePlan: false };
   const t = { ...rs.tally, passed: rs.tally.passed + (passed ? 1 : 0), failed: rs.tally.failed + (passed ? 0 : 1) };
   const suite = { ...rs, tally: t };
   if (t.passed >= t.needed) return { fin: "passed", repeatSave: suite, poser: [], quitteLePlan: false };
   if (t.failed >= t.needed) return { fin: "failed", repeatSave: suite, poser: [...(t.on_fail_limit ?? [])], quitteLePlan: t.leaves_plan === true };
   return { fin: null, repeatSave: suite, poser: [], quitteLePlan: false };
+}
+
+/**
+ * V4-195 (Malédiction) — le JS du début de tour raté : un effet qui pose les interdits de `holdOnFail` jusqu'à la fin
+ * du tour en cours du porteur (puis tombe à sa bascule de fin de tour, datée par `acteurDuTour`). `null` : l'effet ne retient rien.
+ */
+export function retenueDuJetRate(e: ActiveDurableEffect, acteurDuTour: string = e.bearer): ActiveDurableEffect | null {
+  const tenue = e.repeatSave?.holdOnFail;
+  if (!tenue) return null;
+  return {
+    instanceId: `${e.instanceId}:retenue`,
+    effectId: `${e.effectId}:retenue`,
+    activationId: e.activationId,
+    label: `${e.label} (ce tour)`,
+    bearer: e.bearer,
+    source: e.source,
+    conditions: [],
+    modifiers: [],
+    concentration: false,
+    endsOn: [],
+    remainingRounds: null,
+    // La table date la fin d'un tour par la ligne (`participant:<id>`, même pour un PJ) ; le solo, par la clé du porteur.
+    untilTurnEnd: { actor: acteurDuTour, left: 1 },
+    untilRest: false,
+    tokenGrants: null,
+    tokenUsesLeft: 0,
+    startedRound: e.startedRound,
+    restrictions: [...tenue.restrictions],
+  };
 }
 
 /** Le libellé dans la langue demandée, sinon le français, sinon le premier venu. */
@@ -306,7 +341,7 @@ export function instantiateDurableEffect(
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     ...(def.token?.grants_also?.length ? { tokenGrantsAlso: def.token.grants_also.map((g) => ({ ruleKey: g.rule, activationId: g.activation })) } : {}),
     startedRound: at.round,
-    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}), ...(def.repeat_save.also_on_damage ? { alsoOnDamage: def.repeat_save.also_on_damage } : {}) } } : {}),
+    ...(def.repeat_save && at.repeatSaveDc !== undefined ? { repeatSave: { ability: def.repeat_save.ability, dc: at.repeatSaveDc, ...(def.repeat_save.on ? { on: def.repeat_save.on } : {}), ...(def.repeat_save.also_on_damage ? { alsoOnDamage: def.repeat_save.also_on_damage } : {}), ...(def.repeat_save.hold_on_fail ? { holdOnFail: { restrictions: [...def.repeat_save.hold_on_fail.restrictions] } } : {}), ...(def.repeat_save.only_if_source_unseen ? { siLaSourceNeSeVoitPas: true as const } : {}) } } : {}),
     ...(def.token && at.tokenValues && Object.keys(at.tokenValues).length > 0 ? { tokenValues: { ...at.tokenValues } } : {}),
     ...(def.restrictions && def.restrictions.length > 0 ? { restrictions: [...def.restrictions] } : {}),
     ...(def.rolls ? { rolls: def.rolls } : {}),
@@ -659,6 +694,9 @@ export const zStoredEffectPayload = z.object({
       on: z.enum(["damage_taken", "source_turn_start", "turn_start"]).optional(),
       /** V4-195 : absent des lignes antérieures. */
       alsoOnDamage: z.object({ advantage: z.literal(true).optional() }).optional(),
+      /** V4-195 : absent des lignes antérieures. */
+      holdOnFail: z.object({ restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).min(1).max(8) }).optional(),
+      siLaSourceNeSeVoitPas: z.literal(true).optional(),
       /** V4-184 : absent des lignes antérieures. */
       escalate: z.object({ conditions: z.array(z.string().min(1)).min(1), repeat: z.boolean(), rounds: z.number().int().positive().nullable(), endsOnDamage: z.boolean() }).optional(),
       /** V4-181 : absent des lignes antérieures. */

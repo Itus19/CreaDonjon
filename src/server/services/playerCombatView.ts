@@ -9,6 +9,8 @@ import type { Database, Json } from "@/src/types/database";
 import { demandeEnCours } from "@/src/core/rules/finDeTour";
 import { getActiveCombatForCampaign, getTurnEndRequest, listPlayerCombatViewRows, type PlayerCombatViewRow } from "@/src/server/repos/combats";
 import { getCampaignById } from "@/src/server/repos/campaigns";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { rayonDeLAuraDuPaladin } from "@/src/core/rules/auras";
 import { vueVigilantDeLaJoueuse, type VueVigilant } from "@/src/server/services/vigilantTable";
 import { parseTableSettings, planVisibleAuxJoueuses } from "@/src/core/campaigns/tableSettings";
 import {
@@ -25,7 +27,7 @@ export type PlayerCombatViewResult =
   | { kind: "none" }
   | {
       kind: "ok";
-      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean; finDeTour: { permis: boolean; demandee: boolean } };
+      combat: { id: string; name: string | null; status: string; round: number; turnIndex: number; updatedAt: string; createdAt: string; lighting: string; obstacles: Json; planVisible: boolean; finDeTour: { permis: boolean; demandee: boolean }; auras: { porteurId: string; rayonM: number }[] };
       participants: PlayerCombatParticipant[];
       /** V4-191 : la fenêtre de Vigilant de cette joueuse (avant le premier tour seulement) ; absent sinon. */
       vigilant?: VueVigilant;
@@ -88,6 +90,21 @@ function toRow(row: PlayerCombatViewRow, stamp: string, round: number): PlayerCo
 }
 
 /**
+ * V4-166 (maquette validée de l'écran de bataille) — l'Aura de protection des PJ alliés posés sur le plan, avec
+ * son rayon, lue sur leurs blocs de personnage (publics, sous la RLS de la joueuse : un bloc illisible ne dessine
+ * rien). Coût (QUOTAS) : une lecture, seulement s'il y a un PJ allié posé.
+ */
+async function aurasDesAllies(supabase: TypedClient, rows: readonly PlayerCombatViewRow[]): Promise<{ porteurId: string; rayonM: number }[]> {
+  const poses = rows.filter((r) => r.side === "ally" && r.entity_id !== null && r.pos_x !== null && r.pos_y !== null);
+  if (poses.length === 0) return [];
+  const blocs = await listBlocksByTypeForEntities(supabase, [...new Set(poses.map((r) => r.entity_id!))], "character");
+  return poses.flatMap((r) => {
+    const rayon = rayonDeLAuraDuPaladin(blocs.find((b) => b.entity_id === r.entity_id)?.data);
+    return rayon === null ? [] : [{ porteurId: r.id, rayonM: rayon }];
+  });
+}
+
+/**
  * V3.1-102 (ADR 0040) — le combat en cours d'une campagne, tel qu'une joueuse
  * a le droit de le voir. Les colonnes viennent filtrées de la base
  * (`public.combat_player_view`) : ce service ne reçoit jamais de PV ni de CA
@@ -116,6 +133,7 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
     combat.status === "running" && reglages.player_can_end_turn ? getTurnEndRequest(supabase, combat.id) : Promise.resolve(null),
   ]);
   if (rows === null) return { kind: "forbidden" };
+  const auras = planVisible ? await aurasDesAllies(supabase, rows) : [];
 
   return {
     kind: "ok",
@@ -136,6 +154,8 @@ export async function getPlayerCombatView(supabase: TypedClient, campaignId: str
       planVisible,
       // V4-170 (ADR 0177) : « Finir mon tour » se montre si la table le permet ; « Fin demandée… » tant que l'écran du MJ ne l'a pas passé.
       finDeTour: { permis: reglages.player_can_end_turn, demandee: demandeEnCours(demande, { round: combat.round, turnIndex: combat.turn_index }) },
+      // V4-166 : les auras des PJ posés, pour le plan ; plan caché, aucune (elles diraient où sont les porteurs).
+      auras,
     },
     // V4-174, règle 5 : plan caché, aucune position ne quitte le serveur.
     participants: orderPlayerCombatView(rows.map((r) => toRow(planVisible ? r : { ...r, pos_x: null, pos_y: null }, turnStamp(combat.round, combat.turn_index), combat.round)), { status: combat.status, turnIndex: combat.turn_index }),

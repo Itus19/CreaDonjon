@@ -2832,6 +2832,7 @@
       "aura": "Aura",
       "etat": "Condition",
       "auraPortee": "carried by this character",
+      "auraPorteeRayon": "carried by this character · {rayon} radius",
       "note": "The remaining duration is only given for zones; conditions and auras have none in the reading.",
       "duree": {
         "tours": "{nombre, plural, one {# round} other {# rounds}}",
@@ -2855,6 +2856,10 @@
     }
   },
   "planCombat": {
+    "auras": {
+      "legende": "Auras on the map",
+      "protection": "Aura of Protection · {nom} · {n} m"
+    },
     "elan": "3 m run-up",
     "elanSansPlace": "no room for a run-up",
     "badgeHauteur": "↑{m}",

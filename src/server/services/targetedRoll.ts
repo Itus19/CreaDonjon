@@ -11,6 +11,7 @@ import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { briquesDeLEffet, effectFromRow, evenementsDesAuteurs } from "@/src/core/rules/durableEffects";
+import { demandeDeMalediction, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
@@ -106,6 +107,7 @@ import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastere
 import { lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
 import { patchCombatParticipant } from "@/src/server/services/combats";
+import { lycanthropesALaTable } from "@/src/server/services/lycanthropieALaTable";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { getCombatById, getCombatParticipantById, listCombatParticipants, updateCombat, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -645,6 +647,19 @@ export async function applyResolvedEffects(
         }
       }
     }
+    // V4-195 (Fou rire) : des dégâts qu'une personne qui joue écrit elle-même : le JS refait par la voie signée ; le
+    // total et le DD d'un monstre ne lui sont pas rendus (le fait dit seulement l'issue).
+    if (params.combatId && params.signedWrites) {
+      const touchees = participants.filter((p) => Array.isArray(p.conditions) && p.conditions.length > 0 && blesses.some((b) => b.who === `participant:${p.id}` || (p.entity_id !== null && b.who === p.entity_id)));
+      if (touchees.length > 0) {
+        const { jetsRepetesAuxDegatsSignes } = await import("@/src/server/services/repeatSaves");
+        try {
+          hintsRompues.push(...(await jetsRepetesAuxDegatsSignes(supabase, { campaignId: params.campaignId, combatId: params.combatId, lignes: touchees, pcEntityIds, callerId: params.callerId })));
+        } catch (err) {
+          console.error("JS répété aux dégâts (voie signée) impossible", err);
+        }
+      }
+    }
   }
 
   // V4-94 : des dégâts réveillent le dormeur d'un poison et déclenchent la crise de la Fièvre rieuse (au MJ ou en solo).
@@ -756,6 +771,13 @@ export async function applyResolvedEffects(
     }
   }
 
+  // V4-224 : un PJ maudit par un lycanthrope tombé à 0 PV se relève lycanthrope sous la coupe du MJ (sa fiche stabilisée).
+  if (params.combatId) {
+    const tombesPj = [...new Set(applied.changes.flatMap((c) => (c.kind === "hp" && c.from.current > 0 && c.to.current <= 0 ? [c.who] : [])))]
+      .map((who) => participants.find((x) => `participant:${x.id}` === who || (x.entity_id !== null && x.entity_id === who)))
+      .filter((l): l is CombatParticipantRow => l !== undefined && l.entity_id !== null && pcEntityIds.has(l.entity_id));
+    if (tombesPj.length > 0) hintsRompues.push(...(await lycanthropesALaTable(supabase, { campaignId: params.campaignId, combatId: params.combatId, tombes: tombesPj, callerIsGm: !params.signedWrites })));
+  }
   const nameOf = (id: string) => names[id] ?? id;
   // V3.1-107 (ADR 0069) : un joueur ne lit jamais les PV d'un adversaire, ni ici ni dans le journal.
   const pourJoueur = (who: string) => {
@@ -2262,6 +2284,28 @@ export async function resolveTargetedRoll(
           effect: zSaveRequestEffect.parse({ on_fail: issueLancee(sauvegarde.echec), on_success: issueLancee(sauvegarde.reussite), ...(etatsImposes.length > 0 ? { source: { conditions: etatsImposes } } : {}) }),
         });
         fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[sauvegarde.ability]} DD ${sauvegarde.dc} demandée (${monsterAction.name})${engagement?.dd != null ? `, au DD de ${engagement.maitre} (Engagement du maître des chaînes)` : ""}.`);
+      }
+      // V4-224 : la Morsure d'un lycanthrope sur un Humanoïde : la sauvegarde de Constitution est demandée à la cible ;
+      // ratée, la malédiction se pose à la réponse, réussie, l'immunité contre ce lycanthrope. Rien si elle est déjà maudite.
+      const texteDeLAction = !sauvegarde && actorParticipant ? actionDeFiche(monsterAction).text : "";
+      if (actorParticipant && maledictionALaTouche(texteDeLAction)) {
+        const porteur = target.entity_id ?? `participant:${target.id}`;
+        const humanoide = targetIsPc || (await etiquettesDeLaCible(supabase, { target, isPc: false, worldId: campaign.worldId, locale: params.locale })).includes("humanoid");
+        // Un PJ joué par une personne ne lit pas les effets d'une autre fiche : la réponse ne pose qu'un effet par sorte.
+        const effetsDeLaCible =
+          humanoide && !joueur ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: target.entity_id ? [target.entity_id] : [], participantIds: target.entity_id ? [] : [target.id] }) : [];
+        const demande = demandeDeMalediction({
+          texte: texteDeLAction,
+          humanoide,
+          effets: effetsDeLaCible.flatMap((r) => effectFromRow(r, porteur) ?? []),
+          porteur,
+          etats: Array.isArray(target.conditions) ? target.conditions.filter((c): c is string => typeof c === "string") : [],
+          mordeur: { id: actorParticipant.id, label: actorParticipant.label },
+        });
+        if (demande) {
+          demandesDeZone.push({ cible: target, label: `${monsterAction.name} · JS ${ABILITY_LABELS[demande.ability]} DD ${demande.dc} (malédiction)`, ability: demande.ability, dc: demande.dc, effect: zSaveRequestEffect.parse(demande.effect) });
+          fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[demande.ability]} DD ${demande.dc} demandée contre la malédiction (${monsterAction.name}).`);
+        }
       }
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;

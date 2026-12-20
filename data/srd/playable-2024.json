@@ -17381,7 +17381,7 @@
       "gaps": [
         {
           "text": "doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous",
-          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, et pour le personnage visé par un PNJ, la fuite se joue à la main (V4-195).",
+          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, la Réaction de la cible qui rate est dépensée et sa fuite annoncée (sa Vitesse, loin du lanceur), que le MJ ou la personne qui la joue place sur le plan, comme tout déplacement forcé de la table (V4-195).",
           "brick": "other"
         }
       ]
@@ -18143,12 +18143,12 @@
       "gaps": [
         {
           "text": "chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS",
-          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et pour les dégâts écrits par le MJ ; des dégâts qu'une personne qui joue écrit elle-même à la table ne le déclenchent pas (V4-195).",
+          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et à la table, que les dégâts soient écrits par le MJ ou par une personne qui joue (voie signée, dé du serveur) (V4-195).",
           "brick": "other"
         },
         {
           "text": "ne peut se relever d’elle-même",
-          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, se relever n'est pas encore refusé : la table l'interdit (V4-195).",
+          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, un monstre mené par le moteur ne se relève pas ; le MJ qui retire À terre à la main reste libre (V4-195).",
           "brick": "other"
         }
       ]
@@ -18208,7 +18208,7 @@
       "gaps": [
         {
           "text": "monte verticalement d’un maximum de 6 m et y reste, en suspension",
-          "missing": "L'altitude n'est pas sur le plan ; la hauteur et la sauvegarde d'une cible non consentante se jouent à la main (V4-195).",
+          "missing": "La sauvegarde de Constitution d'une cible non consentante se joue (comme Agrandissement) ; l'altitude n'est pas sur le plan : la hauteur et le déplacement en prenant appui se jouent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18232,7 +18232,7 @@
       "gaps": [
         {
           "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
-          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour, qui fait perdre l'action sur un échec, se joue à la main (V4-195).",
+          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour aussi (variante « Action perdue ») : un échec interdit l'action jusqu'à la fin du tour, en solo comme à la table (V4-195).",
           "brick": "other"
         },
         {
@@ -18259,7 +18259,7 @@
         },
         {
           "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Le JS refait hors de vue du lanceur se joue à la main (V4-195).",
+          "missing": "Le JS refait à la fin d'un tour hors de vue du lanceur se joue en solo et à la table, selon la vue du moteur (lumière, sens, états, zones de vue) ; un mur d'un plan de table n'est pas lu, le MJ tranche (V4-195).",
           "brick": "other"
         }
       ]
@@ -18271,7 +18271,7 @@
       "gaps": [
         {
           "text": "Chaque créature prise dans la zone, si elle voit le motif",
-          "missing": "Le Cube de 9 m n'est pas sur la fiche du sort : chaque créature visée se nomme ; qui ne voit pas le motif s'en défait à la main (V4-195).",
+          "missing": "Le Cube de 9 m est posé sur la fiche à l'import (la source du SRD ne le donne pas) ; qui ne voit pas le motif (Aveuglée) s'en défait à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18382,7 +18382,7 @@
       "gaps": [
         {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) ne les lance pas encore (V4-195).",
+          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) les lance aussi : la réaction est perdue et le sort ne joue pas (V4-195).",
           "brick": "other"
         }
       ]
@@ -19225,7 +19225,7 @@
       "gaps": [
         {
           "text": "Lancez 1d6 à la fin de chacun de vos tours",
-          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; le retour à 3 m au plus de l'espace quitté se place à la main, comme l'action contre une créature éthérée (V4-195).",
+          "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; au retour, à la table, sa place prise entre-temps, le jeton passe à l'espace libre le plus proche ; choisir une autre place à 3 m se fait à la main, comme l'action contre une créature éthérée (V4-195).",
           "brick": "other"
         }
       ]

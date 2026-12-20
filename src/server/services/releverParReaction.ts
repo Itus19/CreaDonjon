@@ -7,6 +7,8 @@ import { releverParSaReaction } from "@/src/core/rules/motsDePouvoir";
 import { updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { orderParticipants } from "@/src/server/services/combatOrder";
 import { applySignedEngineChange } from "@/src/server/services/engineSigning";
+import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -55,6 +57,19 @@ export async function trancherLesRelevers(
     if (issue === "reste") {
       faits.push(`${ligne.label} reste à terre : sa Réaction est déjà dépensée.`);
       continue;
+    }
+    // V4-195 (Fou rire) : un effet qui interdit de se relever par ses propres moyens (`no_stand_up`) : elle reste à terre.
+    // Coût (QUOTAS) : une lecture des effets de la ligne, seulement pour une créature à terre qui se relèverait.
+    if (e.key === "prone") {
+      const lus = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: ligne.entity_id ? [ligne.entity_id] : [], participantIds: [ligne.id] });
+      const tenue = lus.find((r) => {
+        const x = effectFromRow(r, r.entity_id ?? `participant:${ligne.id}`);
+        return x?.restrictions?.includes("no_stand_up");
+      });
+      if (tenue) {
+        faits.push(`${ligne.label} reste à terre : ${tenue.label} l'empêche de se relever par ses propres moyens.`);
+        continue;
+      }
     }
     effets.push(sansReaction);
     const suite = recordUse(usage, { key: null, reaction: true, stamp });

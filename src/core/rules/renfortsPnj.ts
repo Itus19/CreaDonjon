@@ -157,12 +157,12 @@ export const PORTEE_DISSIPATION = 36;
  * L'allié (ou lui-même) sous les effets de sorts du camp adverse qui imposent le plus d'états, à 36 m : les effets à
  * dissiper. `null` : rien qui gêne un allié.
  */
-export function cibleDeDissipation(candidats: readonly { id: string; distance: number | null; effets: readonly { instanceId: string; label: string; conditions: readonly string[] }[] }[]): { id: string; effets: { instanceId: string; label: string }[] } | null {
+export function cibleDeDissipation<E extends { instanceId: string; label: string; conditions: readonly string[] }>(candidats: readonly { id: string; distance: number | null; effets: readonly E[] }[]): { id: string; effets: E[] } | null {
   const genants = candidats
     .filter((c) => c.distance === null || c.distance <= PORTEE_DISSIPATION + 0.01)
     .map((c) => ({ id: c.id, effets: c.effets.filter((e) => e.conditions.length > 0) }))
     .filter((c) => c.effets.length > 0)
     .sort((a, b) => b.effets.reduce((s, e) => s + e.conditions.length, 0) - a.effets.reduce((s, e) => s + e.conditions.length, 0));
   const c = genants[0];
-  return c ? { id: c.id, effets: c.effets.map((e) => ({ instanceId: e.instanceId, label: e.label })) } : null;
+  return c ? { id: c.id, effets: c.effets } : null;
 }

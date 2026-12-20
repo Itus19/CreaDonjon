@@ -72,7 +72,18 @@ export function resolveScaledFormulaText(
 ): string {
   const target = scalingData.rule?.target ? resolveScalingTarget(scalingData.rule.target, effectsData) : baseFormula;
   const table = generateScalingTable(scalingData, level, target ?? baseFormula);
-  return table[String(level)] ?? formatFormulaNode(baseFormula);
+  // V4-166 : une table à paliers (sort mineur : 1, 5, 11, 17) vaut jusqu'au palier suivant ; on lit le plus haut atteint.
+  const atteint = Object.keys(table).map(Number).filter((n) => Number.isFinite(n) && n <= level).sort((a, b) => b - a)[0];
+  return atteint !== undefined ? table[String(atteint)]! : formatFormulaNode(baseFormula);
+}
+
+/**
+ * V4-166 — le niveau qui fait monter un sort : celui du personnage pour un
+ * bloc sur l'axe `character_level` (un sort mineur, lancé « au niveau 0 »),
+ * sinon celui du lancer (l'emplacement).
+ */
+export function niveauDeMontee(scalingData: Pick<ScalingBlockData, "axis"> | undefined, niveauDuLancer: number, niveauDuPersonnage: number): number {
+  return scalingData?.axis === "character_level" ? niveauDuPersonnage : niveauDuLancer;
 }
 
 /**

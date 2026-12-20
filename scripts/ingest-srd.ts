@@ -24,6 +24,7 @@ import { parseFormula } from "../src/core/formula";
 import { effectsV1ToV2, spellCastingV1ToV2, zEffectsV1, zSpellCastingV1 } from "../src/core/rules/spellForm";
 import { carteDuSort } from "../src/core/rules/carteDuSort";
 import { zEffectsBlockData, zSpellCastingBlockData } from "../src/core/schemas/rule-blocks/spellBlocks";
+import { zEffectArea } from "../src/core/schemas/rule-blocks/effectVocabulary";
 import { FEAT_CATEGORIES, parsePrerequisiteText, type Prerequisite } from "../src/core/schemas/rule-blocks/featBlocks";
 import { ABILITIES, type Ability } from "../src/core/rules/abilities";
 import { attunementByFromSrd } from "../src/core/rules/objetQuiLance";
@@ -1400,7 +1401,7 @@ function mergeSpellTargets(category: string, item: SrdRecord, baseSystem: string
  * du bloc `effects` (cree s'il manque), `scaling` la montee en puissance.
  * Propre au SRD 2024. Un sort saisi mais jamais rencontre arrete l'import.
  */
-const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; payload?: unknown; scaling?: Record<string, string>; scaling_axis?: "slot_level" | "character_level" }> = JSON.parse(
+const SRD_SPELL_EFFECTS: Record<string, { effect?: Record<string, unknown>; payload?: unknown; scaling?: Record<string, string>; scaling_axis?: "slot_level" | "character_level"; area?: unknown }> = JSON.parse(
   readFileSync(resolve(process.cwd(), "data/srd/spell-effects-2024.json"), "utf-8")
 );
 const mergedSpellEffects = new Set<string>();
@@ -1421,6 +1422,12 @@ function poserLaMonteeSaisie(authored: { scaling?: Record<string, string>; scali
 function mergeSpellEffects(category: string, entryIndex: string, baseSystem: string, blocks: EntryBlock[]): void {
   if (category !== "Spells" || baseSystem !== "dnd_srd_52" || entryIndex.startsWith("_")) return;
   const authored = SRD_SPELL_EFFECTS[entryIndex];
+  // V4-195 (Motif hypnotique) : la zone que la source du SRD ne donne pas (`area`, en mètres) va dans `spell_casting`.
+  if (authored?.area !== undefined) {
+    const casting = blocks.find((b) => b.block_type === "spell_casting");
+    if (!casting) throw new Error(`spell-effects-2024.json : ${entryIndex} a une zone saisie mais pas de bloc spell_casting`);
+    casting.data = { ...(casting.data as Record<string, unknown>), area: zEffectArea.parse(authored.area) };
+  }
   // V4-151 : une charge entière déjà dans la forme 2 (le seuil de points de vie des mots de pouvoir), que la forme 1 ne sait pas dire.
   // Elle remplace tout le bloc `effects` ; la relecture v1 → v2 la laisse telle quelle.
   if (authored?.payload !== undefined) {

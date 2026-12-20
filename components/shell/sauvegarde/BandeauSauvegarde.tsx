@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useSauvegardes } from "@/components/shell/SauvegardesProvider";
 import { DECOMPTE_VALIDATION_S } from "@/lib/ui/combatJoueur";
-import { issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde, estUnTest } from "@/lib/ui/sauvegardes";
+import { issueDepuisReponse, type DemandeSauvegarde, type IssueSauvegarde, estUnTest, estDeConcentration } from "@/lib/ui/sauvegardes";
 import { repondreSauvegarde, type ReponseSauvegarde } from "@/lib/ui/sauvegardesApi";
 import FenetreDeplacement from "@/components/shell/combat/FenetreDeplacement";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -111,7 +111,7 @@ function Reponse({
       <div>
         <p className="text-xs uppercase tracking-wider text-ink-muted">{t(estUnTest(demande) ? "titreTest" : "titreBandeau")}</p>
         <h2 id={idTitre} className="font-chrome text-base font-semibold text-ink">
-          {estUnTest(demande) ? demande.label : t("resiste", { label: demande.label })}
+          {estUnTest(demande) || estDeConcentration(demande) ? demande.label : t("resiste", { label: demande.label })}
         </h2>
       </div>
 

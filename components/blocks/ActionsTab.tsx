@@ -8,7 +8,7 @@ import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { AdvantageState } from "@/src/core/rules/action";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { formatFormulaNode } from "@/src/core/formula/format";
-import { resolveScaledFormulaText } from "@/src/core/rules/scaling";
+import { niveauDeMontee, resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
 import { itemLabel, itemRef } from "./inventoryItem";
 import { munitionsDuSac } from "@/lib/ui/armeDuJet";
@@ -99,6 +99,7 @@ function PreparedSpellCard({
   onCast,
   onCastAttack,
   rollModifiers,
+  niveauDuPersonnage,
 }: {
   worldSlug: string;
   spell: PreparedSpellView;
@@ -113,6 +114,8 @@ function PreparedSpellCard({
   onCastAttack: (spellKey: string, sort: SortFiche) => void;
   /** V3.1-157 : `sheet.rollModifiers` (bonus, dés et plage de critique que les règles ajoutent à l'attaque et aux dégâts du sort). */
   rollModifiers: readonly Modifier[];
+  /** V4-166 : le niveau du personnage, qui fait monter un sort mineur (axe `character_level`). */
+  niveauDuPersonnage: number;
 }) {
   const tv = useTranslations("valeursCalculees");
   const { ref, label, level } = spell;
@@ -134,7 +137,7 @@ function PreparedSpellCard({
   const hasSave = resume.save !== null;
   const resolvedDamage = resume.formula
     ? scalingData
-      ? resolveScaledFormulaText(scalingData, castLevel, effectsData ?? undefined, resume.formula)
+      ? resolveScaledFormulaText(scalingData, niveauDeMontee(scalingData, castLevel, niveauDuPersonnage), effectsData ?? undefined, resume.formula)
       : formatFormulaNode(resume.formula)
     : null;
 
@@ -256,6 +259,7 @@ export default function ActionsTab({
   dexMod,
   proficiencyBonus,
   rollModifiers = [],
+  niveauDuPersonnage = 1,
   isMonk,
   onAttack,
   onDamage,
@@ -303,6 +307,8 @@ export default function ActionsTab({
   proficiencyBonus: number;
   /** V3.1-157 : `sheet.rollModifiers`, pour montrer bonus, dés de bonus et plage de critique sur les attaques. Absent : rien de plus qu'avant. */
   rollModifiers?: readonly Modifier[];
+  /** V4-166 : le niveau du personnage (toutes classes), qui fait monter les sorts mineurs. */
+  niveauDuPersonnage?: number;
   isMonk: boolean;
   /** `arme` : la description pour l'outil de dés (V3.1-106) ; l'écran du solo, qui a son propre circuit, l'ignore. */
   onAttack: (item: InventoryItem, arme: ArmeFiche) => void;
@@ -522,6 +528,7 @@ export default function ActionsTab({
                   onCast={onCast}
                   onCastAttack={onCastAttack}
                   rollModifiers={rollModifiers}
+                  niveauDuPersonnage={niveauDuPersonnage}
                 />
               ))}
             </div>
@@ -544,6 +551,7 @@ export default function ActionsTab({
                   onCast={onCast}
                   onCastAttack={onCastAttack}
                   rollModifiers={rollModifiers}
+                  niveauDuPersonnage={niveauDuPersonnage}
                 />
               ))}
             </div>

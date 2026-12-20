@@ -4,7 +4,8 @@ import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
-import { areaTargets, rangeCheck } from "@/src/core/rules/geometry";
+import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
+import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
@@ -64,17 +65,22 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { empecheDAgir } from "@/src/core/rules/etats";
+import { metresDe, vitessesDe } from "@/src/core/rules/vitessesCreature";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
-import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
+
+/** V4-195 : Murmures dissonants, dont la cible qui rate fuit aussitôt par sa Réaction. */
+const MURMURES_DISSONANTS = "dissonant-whispers";
 
 /** V4-136 : la clé réservée d'un effet `restore_resource` qui rend des emplacements de pacte. */
 const PACT_SLOTS_KEY = "pact_slots";
@@ -155,6 +161,8 @@ export interface ActivateFeatureSuccess {
   illusions?: { apparence: string; dd: number }[];
   /** V3.1-165 (ADR 0076) : le budget du tour est dépassé (en combat) ; signalé, jamais bloquant (ADR 0029). */
   overBudget: boolean;
+  /** V4-195 (Lenteur) : le sort a échoué sur le d100 ; une réaction jouée par sa fenêtre est perdue, ses opérations ne jouent pas. */
+  sortEchoue?: true;
   /**
    * V3.1-131 : le résultat par cible, pour la carte de l'onglet Actions. Une
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
@@ -365,15 +373,17 @@ export async function activateFeature(
   // V4-195 (Lenteur) : un sort à composante somatique d'un lanceur ralenti échoue sur un d100 du serveur (25 %) : l'action
   // (son coût du tour) est perdue, pas l'emplacement ; rien d'autre ne se joue. Le compte du tour le note : relancer
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
-  const echecGestuel = params.spell && !params.skipBudget ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
+  // Un sort de réaction joué par sa fenêtre (`skipBudget`) le lance aussi : la réaction, déjà comptée par la fenêtre, est perdue.
+  const echecGestuel = params.spell && !params.enchainee ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
   const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
   if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
-    const perdu = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
+    const perdu = params.skipBudget ? null : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
     return {
       ok: true,
+      sortEchoue: true,
       targets: [],
       changes: [
-        `${ctx.entityName} lance ${activation.label.fr ?? params.ruleKey}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances) : l'action est perdue, pas l'emplacement.`,
+        `${ctx.entityName} lance ${activation.label.fr ?? params.ruleKey}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances) : ${params.skipBudget ? "la réaction" : "l'action"} est perdue, pas l'emplacement.`,
         ...(perdu?.interdit ? [`Interdit par son état (${perdu.interdit}) : le MJ tranche.`] : perdu?.over ? ["Budget du tour dépassé : le MJ tranche."] : []),
       ],
       applied: [],
@@ -1061,6 +1071,30 @@ export async function activateFeature(
     }
   }
 
+  // V4-195 (Murmures dissonants) : à la table, la cible qui rate, encore debout et libre d'agir, dépense aussitôt sa
+  // Réaction pour s'éloigner du lanceur de toute sa Vitesse, au plus court : annoncée (rien ne bouge d'office, V4-147).
+  // Coût (QUOTAS) : par cible ratée, sa ligne relue et sa Réaction écrite ; le bloc de stats d'un monstre.
+  if (params.ruleKey === MURMURES_DISSONANTS && campaign.mode !== "solo" && combatId !== null) {
+    const ratees = plan.plan.effects.flatMap((e) => (e.action === "saving_throw" && !e.passed && e.who.startsWith("participant:") ? [e.who.slice("participant:".length)] : []));
+    const degats = (id: string) => plan.plan.effects.reduce((t, e) => t + (e.action === "deal_damage" && e.who === `participant:${id}` ? e.amount : 0), 0);
+    for (const id of ratees) {
+      const ligne = participants.find((x) => x.id === id);
+      if (!ligne) continue;
+      const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
+      if ((ligne.hp_current ?? 1) - degats(id) <= 0 || empecheDAgir(etats) !== null) continue;
+      if (!(await depenserReactionPour(supabase, { campaignId: params.campaignId, participantId: ligne.id, callerIsGm: params.callerIsGm }))) {
+        phrasesTeleport.push(`${ligne.label} n'a plus de Réaction : pas de fuite.`);
+        continue;
+      }
+      const estPj = ligne.entity_id !== null && pcEntityIds.has(ligne.entity_id);
+      const ficheDuPj = estPj && ligne.entity_id ? await resolveCharacterActionContext(supabase, ligne.entity_id, params.campaignId, params.locale) : null;
+      const monstre = !estPj && ligne.rule_key ? await loadMonsterBlocks(supabase, { worldId: campaign.worldId, ruleKey: ligne.rule_key, locale: params.locale }) : null;
+      const metres = ficheDuPj ? feetToPlanMetres(ficheDuPj.sheet.speed.value) : monstre?.statBlock ? metresDe(vitessesDe(monstre.statBlock.speed)) : 0;
+      annonces.push({ cause: label, cible: ligne.label, metres, sens: "eloigner", source: ctx.entityName, note: "par sa Réaction, au plus court loin du lanceur" });
+      phrasesTeleport.push(`${ligne.label} fuit ${ctx.entityName} par sa Réaction${metres > 0 ? ` (${metres} m au plus)` : ""} : le MJ pose le jeton.`);
+    }
+  }
+
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle
   // concentration rompt la précédente et retire ses effets chez toutes leurs
   // cibles (V3.1-24) — même quand elle porte le même nom, sinon relancer
@@ -1210,7 +1244,9 @@ export async function activateFeature(
       if (sienne) {
         const lu = zTurnUsage.safeParse(sienne.turn_usage);
         const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
-        const suite = { ...usage, once: { ...usage.once, zone_posee: `${zonePosee.instanceId}@${new Date().toISOString()}` } };
+        // V4-166 : un geste daté court (≤ 40 signes, la limite d'un changement signé) ; l'identifiant entier et
+        // l'heure ISO en faisaient 61, et la zone d'une joueuse échouait après avoir dépensé l'emplacement.
+        const suite = { ...usage, once: { ...usage.once, zone_posee: marqueDeZonePosee(zonePosee.instanceId, Date.now()) } };
         if (params.callerIsGm) await updateCombatParticipant(supabase, sienne.id, { turnUsage: suite as unknown as Json });
         else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: sienne.id, turn_usage: suite }] });
       }
@@ -1447,4 +1483,9 @@ async function castSpellWithoutActivation(
     lignes.push(...(r.ok ? [...r.facts, ...r.changes] : [`Le sort « ${p.spellKey} » n'a pas pu être lancé (${r.reason}).`]));
   }
   return lignes;
+}
+
+/** V4-166 — la marque datée d'une zone posée sur la ligne de son lanceur : le début de son identifiant et l'instant en base 36 (≤ 40 signes). */
+export function marqueDeZonePosee(instanceId: string, maintenant: number): string {
+  return `${instanceId.slice(0, 8)}@${maintenant.toString(36)}`;
 }

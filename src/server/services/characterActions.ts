@@ -132,6 +132,7 @@ import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spell
 import { activationLimitAllows, daterPourLeTour } from "./turnBudgetWrite";
 import { spellSummary, type SpellSummary } from "@/src/core/rules/spellCast";
 import { chargeDuSort, sansEclats } from "@/src/core/rules/chargeDuSort";
+import { niveauDeMontee } from "@/src/core/rules/scaling";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { runEffectList, type Repartition, type ReserveDeDegats, type SharedDiceInfo } from "@/src/core/rules/effectList";
 import type { FormulaNode } from "@/src/core/formula/ast";
@@ -1020,6 +1021,11 @@ export async function castSpell(
   // Un sort gratuit (V3.1-196) se traite comme un sort mineur pour l'emplacement : rien n'est dépensé.
   // V3.1-199 : la fiche résolue, version maison comprise (concentration, dégâts, montée en puissance).
   const resolved = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
+  // V4-166 : le nom dans la langue de l'écran (« Foulée brumeuse »), pour le journal, la concentration et
+  // l'annonce de téléportation : `resolved.name` est le nom source anglais d'une fiche du SRD. Coût (QUOTAS) :
+  // la résolution d'une puce, seulement hors de l'anglais.
+  const nomTraduit = params.locale === "en" ? null : ((await resolveRuleNames(supabase, ctx.rulesetId, params.locale, [params.spellKey])).get(params.spellKey) ?? null);
+  const nomAffiche = nomTraduit ?? resolved?.name ?? params.spellKey;
   const casting = resolved ? zSpellCastingBlockData.safeParse(resolved.blocksByType.get("spell_casting")) : null;
   const niveauDuSort = casting?.success ? casting.data.level : params.slotLevel;
   // V4-171 — Intervention divine : vérifiée avant tout dé et toute dépense ; le sort part à son niveau, sans emplacement.
@@ -1108,7 +1114,7 @@ export async function castSpell(
     const effetsDuSort = (resolved.blocksByType.get("effects") as EffectsBlockData | undefined)?.durable_effects ?? [];
     const sansConcentrationAuNiveau = effetsDuSort.some((d) => d.concentration) && effetsDuSort.every((d) => !d.concentration || (d.no_concentration_from_slot !== undefined && params.slotLevel >= d.no_concentration_from_slot));
     if (casting?.success && casting.data.concentration && !libre && !sansConcentrationAuNiveau) {
-      concentrationToStart = { spell_key: params.spellKey, label: resolved.name ?? params.spellKey };
+      concentrationToStart = { spell_key: params.spellKey, label: nomAffiche };
     }
     const scalingData = resolved.blocksByType.get("scaling");
     const effectsData = resolved.blocksByType.get("effects") as EffectsBlockData | undefined;
@@ -1117,7 +1123,7 @@ export async function castSpell(
     const baseFormula = summary.formula ?? undefined;
     // V4-120 : la charge montée au niveau du lancer, l'énergie choisie ou transmutée (V4-134), puis l'exécuteur unique.
     const transmute = metamagie?.damageType ?? params.damageType ?? params.variant;
-    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: params.slotLevel, damageType: transmute ?? null }) : null;
+    const charge = effectsData ? chargeDuSort({ effects: params.sansEclats ? sansEclats(effectsData) : effectsData, scaling: scalingData === undefined ? undefined : (scalingData as unknown as ScalingBlockData), level: niveauDeMontee(scalingData as unknown as ScalingBlockData | undefined, params.slotLevel, ctx.sheet.prerequisiteFacts.level), damageType: transmute ?? null }) : null;
     const estAttaque = charge?.effects[0]?.action === "attack";
     // V4-151 : un sort sans formule (Mot de pouvoir étourdissant) passe aussi par l'exécuteur quand l'appelant joue ses cibles.
     if (charge && (baseFormula || params.jeu) && (params.rollDamage !== false || params.jeu)) {
@@ -1134,7 +1140,7 @@ export async function castSpell(
         const etat = runtimeAvant ?? (await getEntityRuntimeState(supabase, params.entityId, params.campaignId));
         surcharge = { usagesAvant: etat.resources[OVERCHANNEL_RESOURCE] ?? 0 };
       }
-      const nomDuSort = `Sort — ${resolved.name ?? params.spellKey}`;
+      const nomDuSort = `Sort — ${nomAffiche}`;
       const aEnregistrer: { roll: DamageRollResult; bonus: number }[] = [];
       let desAPart: readonly BonusDie[] = [];
       // Le lanceur de dés de l'exécuteur : la formule principale (rang 0) prend les bonus de la fiche, la Surcharge
@@ -1236,7 +1242,7 @@ export async function castSpell(
         pool === "pact"
           ? { pact_slots_used: state.pact_slots_used + 1 }
           : { spell_slots_used: { ...state.spell_slots_used, [String(params.slotLevel)]: used + 1 } },
-      note: `Sort ${params.spellKey} lance (${pool === "pact" ? "emplacement de pacte" : "emplacement"} niveau ${params.slotLevel})`,
+      note: `Sort ${nomAffiche} lancé (${pool === "pact" ? "emplacement de pacte" : "emplacement"} niveau ${params.slotLevel})`,
       sessionId,
       actor: "player",
       actorUserId: params.actorUserId,
@@ -1260,8 +1266,8 @@ export async function castSpell(
       campaignId: params.campaignId,
       patch: { resources },
       note: [
-        gratuit.ressource ? `Sort ${params.spellKey} lancé sans emplacement` : null,
-        intervention ? `Intervention divine : ${params.spellKey}${intervention.souhait ? " (Souhait : plusieurs repos longs avant la prochaine)" : ""}` : null,
+        gratuit.ressource ? `Sort ${nomAffiche} lancé sans emplacement` : null,
+        intervention ? `Intervention divine : ${nomAffiche}${intervention.souhait ? " (Souhait : plusieurs repos longs avant la prochaine)" : ""}` : null,
         surcharge ? `Surcharge magique (${surcharge.usagesAvant + 1}e depuis le repos long)` : null,
         pointsMetamagie > 0 ? `Métamagie (${metamagie?.ids.join(", ")}) : ${pointsMetamagie} point(s) de sorcellerie` : null,
       ]
@@ -1313,7 +1319,7 @@ export async function castSpell(
   // V4-147 : un sort de téléportation (Foulée brumeuse) le dit à l'appelant ; la route de la table l'annonce (`annonceDeTeleportation`).
   const tp = resolved ? spellSummary(resolved.blocksByType.get("effects") as EffectsBlockData | undefined).teleport : null;
   return {
-    ...(tp ? { teleport: { ...tp, nom: resolved?.name ?? params.spellKey, lanceur: ctx.entityName } } : {}),
+    ...(tp ? { teleport: { ...tp, nom: nomAffiche, lanceur: ctx.entityName } } : {}),
     slotLevelConsumed: params.slotLevel,
     remainingSlots,
     damage,

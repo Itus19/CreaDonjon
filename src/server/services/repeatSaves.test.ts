@@ -13,6 +13,7 @@ let lignesDEffets: { id: string; label: string; source_key: string; modifiers: u
 const majEffets: { id: string; patch: { duration?: unknown; payload?: unknown } }[] = [];
 const majLignes: { id: string; patch: Record<string, unknown> }[] = [];
 const expirations: unknown[] = [];
+const poses: unknown[] = [];
 let de = 5;
 
 vi.mock("server-only", () => ({}));
@@ -23,12 +24,20 @@ vi.mock("@/src/server/repos/activeEffects", () => ({
   updateFeatureEffect: async (_s: unknown, id: string, patch: { duration?: unknown; payload?: unknown }) => {
     majEffets.push({ id, patch });
   },
+  insertFeatureEffect: async (_s: unknown, e: unknown) => {
+    poses.push(e);
+    return { id: "r1" };
+  },
 }));
 vi.mock("@/src/server/repos/combats", () => ({
   updateCombatParticipant: async (_s: unknown, id: string, patch: Record<string, unknown>) => {
     majLignes.push({ id, patch });
   },
+  getCombatById: async () => ({ id: "c", lighting: "bright" }),
+  listCombatParticipants: async () => [{ id: "lpj", entity_id: "pj", label: "Ysolde", conditions: [] }],
 }));
+let vueDeLaSource: "clear" | "unseen" = "clear";
+vi.mock("@/src/server/services/combatPerception", () => ({ attackSightFor: async () => ({ sight: "normal", attackerSees: vueDeLaSource, targetSees: "clear" }) }));
 vi.mock("@/src/server/repos/sessions", () => ({ insertSessionEvent: async () => ({ id: "ev" }), nextEventSeq: async () => 1 }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s1" }));
 vi.mock("@/src/server/services/effectExpiry", () => ({
@@ -89,5 +98,54 @@ describe("V4-184 — la sauvegarde refaite qui aggrave l'état", () => {
     await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: ligne, actorUserId: "u" });
     expect(majEffets).toEqual([]);
     expect(expirations).toEqual([{ kind: "save_passed", effectInstanceId: "e1" }]);
+  });
+});
+
+describe("V4-195 — Malédiction : le JS du début de tour qui fait perdre l'action", () => {
+  const maudit: ActiveDurableEffect = { ...sommeil, instanceId: "m1", effectId: "bestow-curse-action", label: "Malédiction (action perdue)", conditions: [], repeatSave: { ability: "wis", dc: 14, on: "turn_start", holdOnFail: { restrictions: ["no_action"] } } };
+  const gobelin = { id: "lg", entity_id: "g", label: "Gobelin", conditions: [] } as unknown as CombatParticipantRow;
+
+  it("raté : l'action interdite jusqu'à la fin du tour, datée par la ligne ; la malédiction reste", async () => {
+    lignesDEffets = [{ id: "m1", ...effectToRow({ ...maudit, bearer: "participant:lg" }, "bestow-curse") }];
+    poses.length = 0;
+    de = 5;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: gobelin, actorUserId: "u", quand: "turn_start", acteurDuTour: "participant:lg" });
+    expect(jets[0]).toMatchObject({ passed: false, retenu: true });
+    expect(expirations).toHaveLength(0);
+    expect(majEffets).toHaveLength(0);
+    expect(poses).toHaveLength(1);
+    expect(poses[0]).toMatchObject({ bearer: { participantId: "lg" }, duration: { untilTurnEnd: { actor: "participant:lg", left: 1 } }, payload: { restrictions: ["no_action"] } });
+  });
+
+  it("réussi : rien n'est posé ni retiré", async () => {
+    lignesDEffets = [{ id: "m1", ...effectToRow({ ...maudit, bearer: "participant:lg" }, "bestow-curse") }];
+    poses.length = 0;
+    de = 18;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: gobelin, actorUserId: "u", quand: "turn_start" });
+    expect(jets[0]?.passed).toBe(true);
+    expect(jets[0]?.retenu).toBeUndefined();
+    expect(poses).toHaveLength(0);
+    expect(expirations).toHaveLength(0);
+  });
+});
+
+describe("V4-195 — Terreur : le JS refait seulement hors de vue du lanceur", () => {
+  const terreur: ActiveDurableEffect = { ...sommeil, instanceId: "t1", effectId: "fear", label: "Terreur", bearer: "participant:lg", source: "pj", conditions: ["frightened"], repeatSave: { ability: "wis", dc: 14, siLaSourceNeSeVoitPas: true } };
+  const gobelin = { id: "lg", entity_id: "g", label: "Gobelin", conditions: ["frightened"] } as unknown as CombatParticipantRow;
+
+  it("le lanceur en vue : aucun jet", async () => {
+    lignesDEffets = [{ id: "t1", ...effectToRow(terreur, "fear") }];
+    vueDeLaSource = "clear";
+    de = 18;
+    expect(await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: gobelin, actorUserId: "u" })).toEqual([]);
+  });
+
+  it("hors de vue : le jet, et une réussite finit la Terreur", async () => {
+    lignesDEffets = [{ id: "t1", ...effectToRow(terreur, "fear") }];
+    vueDeLaSource = "unseen";
+    de = 18;
+    const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: "camp", combatId: "c", ending: gobelin, actorUserId: "u" });
+    expect(jets[0]?.passed).toBe(true);
+    expect(expirations).toEqual([{ kind: "save_passed", effectInstanceId: "t1" }]);
   });
 });

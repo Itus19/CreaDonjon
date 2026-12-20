@@ -6,6 +6,9 @@ import { defensesEnSituation } from "@/src/core/rules/situation";
 import { lightingOf, lumiereEnPlace } from "@/src/server/services/combatPerception";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
+import { effectToRow } from "@/src/core/rules/durableEffects";
+import { cleDeMalediction, effetDeMalediction } from "@/src/core/rules/maledictionDuLycanthrope";
+import { insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import type { Locale } from "@/src/i18n/request";
 import { resolveCheckRoll } from "@/src/core/rules/action";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, saveTotal, sourceDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
@@ -85,7 +88,12 @@ export type SaveRequestView = Pick<
   | "natural_roll"
   | "total"
   | "created_at"
-> & { /** V4-182 : un test de compétence (l'effet figé le dit), pour le titre de la fenêtre. */ skill: string | null };
+> & {
+  /** V4-182 : un test de compétence (l'effet figé le dit), pour le titre de la fenêtre. */
+  skill: string | null;
+  /** V4-166 : une sauvegarde de concentration, titrée par son seul libellé. */
+  concentration: boolean;
+};
 
 export async function listMyPendingSaveRequests(supabase: TypedClient, campaignId: string): Promise<SaveRequestView[]> {
   const rows = await listPendingSaveRequests(supabase, campaignId);
@@ -104,6 +112,7 @@ export async function listMyPendingSaveRequests(supabase: TypedClient, campaignI
     total: row.total,
     created_at: row.created_at,
     skill: zSaveRequestEffect.safeParse(row.effect).data?.skill ?? null,
+    concentration: zSaveRequestEffect.safeParse(row.effect).data?.concentration !== undefined,
   }));
 }
 
@@ -393,6 +402,23 @@ export async function answerSaveRequest(
     if (passed || !effect.data.hold || request.target_kind !== "participant") return;
     await poserTenues(supabase, { campaignId: request.campaign_id, callerIsGm, tenues: [{ participantId: request.target_id, tenue: effect.data.hold }] });
   };
+  // V4-224 : la Morsure d'un lycanthrope, ratée : la malédiction se pose sur la cible (son entité, sinon sa ligne).
+  const maudire = async (callerIsGm: boolean): Promise<string[]> => {
+    const m = effect.data.malediction;
+    if (passed || !m || request.target_kind !== "participant") return [];
+    const porteur = request.target_entity_id ?? `participant:${request.target_id}`;
+    const row = effectToRow(effetDeMalediction({ devient: m.devient, nom: m.nom, porteur, source: m.source, round: null }), cleDeMalediction(m.devient));
+    const surEntite = request.target_entity_id !== null;
+    if (callerIsGm) {
+      await insertFeatureEffect(supabase, { campaignId: request.campaign_id, bearer: surEntite ? { entityId: request.target_entity_id! } : { participantId: request.target_id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    } else {
+      await applySignedEngineChange(supabase, {
+        campaignId: request.campaign_id,
+        changes: [{ kind: "effect_add", id: surEntite ? request.target_entity_id! : request.target_id, bearer: surEntite ? "entity" : "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } }],
+      });
+    }
+    return [`${m.nom} : seule Délivrance des malédictions peut la lever.`];
+  };
   // V4-182 (esquisse A) : un saut raté par-dessus un obstacle bas : le jeton revient devant l'obstacle (son propre pas, défait).
   const revenir = async (callerIsGm: boolean) => {
     const retour = effect.data.retour;
@@ -507,6 +533,7 @@ export async function answerSaveRequest(
       }
     }
     await tenir(false);
+    hints.push(...(await maudire(false)));
     await revenir(false);
     hints.push(...(await selle(false)));
     hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsPj, changes: outcome.changes, callerIsGm: false })));
@@ -598,6 +625,7 @@ export async function answerSaveRequest(
     gmJournal: true,
   });
   await tenir(true);
+  hints.push(...(await maudire(true)));
   await revenir(true);
   hints.push(...(await selle(true)));
   hints.push(...(await vitaliteApresReponse(supabase, { campaignId: request.campaign_id, effect: effect.data, effets: effetsMj, changes: outcome.changes, callerIsGm: true })));

@@ -1,4 +1,5 @@
 import type { Rng } from "../dice/rng";
+import { CONTACT_METRES, distance, type Point } from "./geometry";
 import type { ActiveDurableEffect } from "./durableEffects";
 
 /**
@@ -41,4 +42,26 @@ export function phraseDuClignotement(f: FinDeTourQuiClignote, porteur: string): 
   return f.ethere
     ? `${f.effet.label} : ${f.de} — ${porteur} disparaît sur le Plan Éthéré jusqu'au début de son prochain tour ; personne ici ne peut l'atteindre.`
     : `${f.effet.label} : ${f.de} — ${porteur} reste sur ce plan.`;
+}
+
+/**
+ * V4-195 — « vous réapparaissez dans un espace inoccupé de votre choix, visible et à 3 m au plus de celui que vous
+ * avez quitté ; s'il n'y en a pas, dans l'espace inoccupé le plus proche ». Le jeton n'a pas bougé pendant qu'il était
+ * sur le Plan Éthéré : libre (aucune autre créature à moins de 1,5 m), il reste où il est (`null`) ; pris, l'espace
+ * libre le plus proche, case par case (1,5 m). Choisir une autre place à 3 m reste au geste de la table.
+ */
+export function placeDuRetour(quitte: Point, autres: readonly Point[], pas = CONTACT_METRES): Point | null {
+  const libre = (p: Point) => autres.every((o) => distance(o, p) >= pas - 1e-9);
+  if (libre(quitte)) return null;
+  for (let anneau = 1; anneau <= 40; anneau += 1) {
+    const candidats: Point[] = [];
+    for (let i = -anneau; i <= anneau; i += 1)
+      for (let j = -anneau; j <= anneau; j += 1) {
+        if (Math.max(Math.abs(i), Math.abs(j)) !== anneau) continue;
+        candidats.push({ x: quitte.x + i * pas, y: quitte.y + j * pas });
+      }
+    const libres = candidats.filter(libre).sort((a, b) => distance(a, quitte) - distance(b, quitte));
+    if (libres[0]) return libres[0];
+  }
+  return null;
 }

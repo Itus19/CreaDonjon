@@ -259,9 +259,22 @@ export function mapSessionEventToFilItem(row: SessionEventRow): FilItem {
   }
 }
 
-export async function buildFilForSession(supabase: TypedClient, sessionId: string, maintenant: GameTime | null = null, replier = true): Promise<FilItem[]> {
+export async function buildFilForSession(supabase: TypedClient, sessionId: string, maintenant: GameTime | null = null, replier = true, notesDeCombat = false): Promise<FilItem[]> {
   const events = await listSessionEvents(supabase, sessionId);
-  return withTurnSummaries(visibleInFil(events), maintenant, replier);
+  return withTurnSummaries(visibleInFil(events), maintenant, replier, notesDeCombat);
+}
+
+/**
+ * V4-166 — la ligne d'une modification de combat pour le journal du MJ, ou `null` quand elle n'apporte rien :
+ * sans note, ou la note des effets d'un jet ciblé (« Cibler — … »), que le jet et son application disent déjà.
+ * Une note sur un participant qui ne le nomme pas (« PV −5 ») prend son nom devant.
+ */
+export function noteDeCombat(payload: Record<string, unknown>): { note: string; byHand: boolean } | null {
+  const note = typeof payload.note === "string" ? payload.note.trim() : "";
+  if (note === "" || note.startsWith("Cibler — ")) return null;
+  const apres = payload.after as { label?: unknown } | null | undefined;
+  const nom = payload.target === "participant" && typeof apres?.label === "string" ? apres.label : null;
+  return { note: nom && !note.includes(nom) ? `${nom} : ${note}` : note, byHand: payload.by_hand === true };
 }
 
 /**
@@ -281,12 +294,13 @@ export async function buildFilApres(
   sessionId: string,
   apres: number,
   maintenant: GameTime | null = null,
-  replier = true
+  replier = true,
+  notesDeCombat = false
 ): Promise<{ items: FilItem[]; depuis: number }> {
   const debut = await debutDeTourJusqua(supabase, sessionId, apres);
-  if (debut === null) return { items: await buildFilForSession(supabase, sessionId, maintenant, replier), depuis: 0 };
+  if (debut === null) return { items: await buildFilForSession(supabase, sessionId, maintenant, replier, notesDeCombat), depuis: 0 };
   const events = await listSessionEventsDepuis(supabase, sessionId, debut);
-  return { items: withTurnSummaries(visibleInFil(events), maintenant, replier), depuis: debut };
+  return { items: withTurnSummaries(visibleInFil(events), maintenant, replier, notesDeCombat), depuis: debut };
 }
 
 const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} });
@@ -302,8 +316,10 @@ const versJournal = (e: SessionEventRow): JournalEvent => ({ id: e.id, seq: e.se
  * d'une action de joueuse à la suivante et peut couvrir plusieurs combats : sa ligne mêlait alors à un jet
  * du combat en cours des effets d'un combat fini, datés de son dernier événement. Déplié, chaque effet
  * garde sa propre heure, et le journal ne prend que ceux du combat.
+ * V4-166 : `notesDeCombat`, le journal du MJ seulement (la route le vérifie) : les notes des modifications de
+ * combat (`noteDeCombat`). Jamais pour une joueuse : ces lignes portent les PV et les gestes des adversaires.
  */
-export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null, replier = true): FilItem[] {
+export function withTurnSummaries(events: readonly SessionEventRow[], maintenant: GameTime | null, replier = true, notesDeCombat = false): FilItem[] {
   const journal = events.map(versJournal);
   const resumes = replier ? summarizeTurns(journal, maintenant) : [];
   // V3.2-94 : l'état de chaque carte d'offre, lu une fois pour tout le fil.
@@ -329,7 +345,10 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     if (offre) items.push(offre);
     // L'ouverture précède toute action : jamais repliée dans un tour.
     else if (ouverture) items.push(ouverture);
-    else if (!replie) items.push(mapSessionEventToFilItem(e));
+    else if (notesDeCombat && e.kind === "combat") {
+      const n = noteDeCombat((e.payload as Record<string, unknown> | null) ?? {});
+      if (n) items.push({ ...base, kind: "combat_note", note: n.note, byHand: n.byHand });
+    } else if (!replie) items.push(mapSessionEventToFilItem(e));
     // V4-65 : sous le tour des PNJ, l'attaque d'opportunité offerte ; elle reste visible, même dans un tour : on y répond.
     const opportunite = e.kind === "rule_application" ? mapOpportunite(base, (e.payload as Record<string, unknown> | null) ?? {}, reprises) : null;
     if (opportunite) items.push(opportunite);

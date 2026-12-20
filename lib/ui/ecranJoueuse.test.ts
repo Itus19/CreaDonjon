@@ -149,6 +149,12 @@ describe("zonesEtEffetsJoueuse", () => {
     expect(l[1]).toMatchObject({ titre: "Paladin" });
     expect(l[2]).toMatchObject({ titre: "Empoigné", detail: "Lyra" });
   });
+
+  it("V4-166 : une aura posée sur le plan se liste avec son rayon, même sans « dans l'aura de » dit par le MJ", () => {
+    const liste = [p({ id: "moi" }), p({ id: "pal", label: "Paladin", entityId: "e2" })];
+    const l = zonesEtEffetsJoueuse({ zones: [], participants: liste, auras: [{ porteurId: "pal", rayonM: 3 }] });
+    expect(l).toEqual([{ id: "a:pal", genre: "aura", titre: "Paladin", detail: "3 m", duree: [] }]);
+  });
 });
 
 describe("etatsDuRuleset", () => {

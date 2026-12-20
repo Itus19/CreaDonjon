@@ -41,6 +41,7 @@ import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
 import FenetreDeChute from "./FenetreDeChute";
 import { chuteALaTable } from "@/src/core/rules/enVol";
 import PlanCombat from "./PlanCombat";
+import { aurasNommees } from "@/lib/ui/ecranBataille";
 import { usePlanReplie } from "@/components/shared/usePlanReplie";
 import ResumeDeMonPerso from "./ResumeDeMonPerso";
 import VoletDeCombat from "./VoletDeCombat";
@@ -155,7 +156,7 @@ export default function EcranDeCombatJoueuse({
   const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
-  const effets = zonesEtEffetsJoueuse({ zones, participants });
+  const effets = zonesEtEffetsJoueuse({ zones, participants, auras: combat.auras ?? [] });
   // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.
   const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
   // V4-138 (esquisse 3A) : le lien de la Perception transférée, relu quand le round ou le tour change.
@@ -216,6 +217,7 @@ export default function EcranDeCombatJoueuse({
       selectionId={selectionId}
       onSelection={setSelectionId}
       cleDuTour={cleDuTour(combat)}
+      auras={aurasNommees(combat.auras ?? [], participants)}
     />
   );
 

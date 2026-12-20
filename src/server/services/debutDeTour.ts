@@ -16,14 +16,15 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { fireTriggersForCharacter } from "@/src/server/services/triggerRuntime";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { advanceCombatTurn, journalCombatEvent, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
-import { getCombatById, listCombatParticipants, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
+import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
-import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement } from "@/src/core/rules/clignotement";
+import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour } from "@/src/core/rules/clignotement";
 import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { serverRng } from "@/src/server/services/rng";
@@ -221,7 +222,19 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   if (entrantEthere && Array.isArray(entrantEthere.conditions) && entrantEthere.conditions.includes(MARQUE_ETHERE)) {
     try {
       const reste = entrantEthere.conditions.filter((c): c is string => typeof c === "string" && c !== MARQUE_ETHERE);
-      await patchCombatParticipant(supabase, { participantId: entrantEthere.id, patch: { conditions: reste }, actorUserId: params.actorUserId, note: `${entrantEthere.label} revient du Plan Éthéré, dans un espace libre à 3 m au plus de celui qu'il a quitté.` });
+      // Son jeton n'a pas bougé : sa place prise entre-temps, l'espace libre le plus proche (le choix d'une autre place à 3 m reste au geste).
+      const ici = entrantEthere.pos_x !== null && entrantEthere.pos_y !== null ? { x: Number(entrantEthere.pos_x), y: Number(entrantEthere.pos_y) } : null;
+      const autres = participants.flatMap((l) => (l.id !== entrantEthere.id && !estObjetDeSort(l) && l.pos_x !== null && l.pos_y !== null ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }] : []));
+      const place = ici ? placeDuRetour(ici, autres) : null;
+      if (place) await updateCombatParticipant(supabase, entrantEthere.id, { position: place });
+      await patchCombatParticipant(supabase, {
+        participantId: entrantEthere.id,
+        patch: { conditions: reste },
+        actorUserId: params.actorUserId,
+        note: place
+          ? `${entrantEthere.label} revient du Plan Éthéré : sa place est prise, il réapparaît dans l'espace libre le plus proche.`
+          : `${entrantEthere.label} revient du Plan Éthéré, à sa place (un autre espace libre à 3 m au plus se place à la main).`,
+      });
       participants = await listCombatParticipants(supabase, combat.id);
     } catch (err) {
       console.error("Retour du Plan Éthéré impossible", entrantEthere.id, err);

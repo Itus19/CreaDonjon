@@ -343,7 +343,8 @@ function CarteCapacite(
   const reaction = activation.trigger?.on === "roll";
   if (activation.limit) morceaux.push(t(activation.limit.per === "turn" ? "limiteTour" : "limiteRound"));
 
-  const nomCapacite = localized(activation.label, locale);
+  // V4-166 : sans libellé dans la langue de l'écran (« Bless » sans `fr`), le nom de la fiche, déjà traduit, plutôt que l'anglais.
+  const nomCapacite = activation.label[locale] ?? (p.nomRegle !== "" ? p.nomRegle : localized(activation.label, locale));
   const visePersonne = activation.targets.kind !== "self";
   const max = resume.cibles?.max ?? null;
   // V4-171 (Survivance, esquisse 1A) : une réserve de soins se répartit dans l'ordre coché ; l'aperçu montre la part de chacune.
