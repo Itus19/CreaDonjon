@@ -18,9 +18,9 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Classes | 12 | 0 | 0 | 12 | 100 % |
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
-| Monstres | 124 | 210 | 0 | 334 | 37 % |
+| Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 752 | 273 | 465 | 1490 | 50 % |
+| **Ensemble** | 756 | 269 | 465 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -38,7 +38,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `area_damage` (Dégâts de zone) | 5 |
 | `equipment_condition` (Condition d'équipement) | 0 |
 | `ending_event` (Événement de fin) | 0 |
-| `monster_action` (Action de monstre) | 11 |
+| `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
 | `other` (Autre) | 47 |
 
@@ -60,19 +60,9 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Souffle : Foudre (`draconic-breath-weapon-lightning`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 - Souffle : Poison (`draconic-breath-weapon-poison`) : En cas de réussite, elle ne subit que la moitié de ces dégâts.
 
-### `monster_action` (Action de monstre) — 11
+### `monster_action` (Action de monstre) — 1
 
-- Esprit draconique (`draconic-spirit`) : Multiattack
-- Hydre (`hydra`) : Multiattack
 - Mimique (`mimic`) : Shape-Shift
-- Vampire (`vampire`) : Multiattack (Vampire Form Only)
-- Vampire (`vampire`) : Shape-Shift
-- Ours-garou (`werebear`) : Multiattack
-- Sanglier-garou (`wereboar`) : Multiattack
-- Rat-garou (`wererat`) : Multiattack
-- Tigre-garou (`weretiger`) : Multiattack
-- Loup-garou (`werewolf`) : Multiattack
-- Âme-en-peine (`wraith`) : Create Specter
 
 ### `monster_trait` (Trait de monstre) — 339
 

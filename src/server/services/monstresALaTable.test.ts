@@ -24,6 +24,8 @@ const DRAGONNE = {
   abilities: { str: 19, dex: 10, con: 17, int: 14, wis: 11, cha: 15 }, speed: "40 ft.",
   actions: [
     { name: "Fire Breath (Recharge 5–6)", text: "Dexterity Saving Throw: DC 17, each creature in a 30-foot Cone. Failure: 56 (16d6) Fire damage. Success: Half damage." },
+    { name: "Scare (1/Day)", text: "Wisdom Saving Throw: DC 30, one creature within 20 feet. Failure: The target has the Frightened condition. At the end of each of its turns, the target repeats the save, ending the effect on itself on a success. After 1 minute, it succeeds automatically." },
+    { name: "Dreadful Glare", text: "Wisdom Saving Throw: DC 1, one creature the mummy can see within 60 feet. Failure: The target has the Frightened condition until the end of the mummy's next turn. Success: The target is immune to this mummy's Dreadful Glare for 24 hours." },
     { name: "Spellcasting", text: "The dragon casts one of the following spells, using Charisma as the spellcasting ability (spell save DC 15): 1/Day Each: Fireball" },
   ],
 };
@@ -444,5 +446,34 @@ describe("V4-195 — Lenteur : le sort somatique d'un monstre ralenti peut écho
     expect(r.faits.join(" ")).toContain("gestes trop lents");
     expect(effets.flat()).toEqual([]);
     expect(patchs[0]?.patch).toEqual({ resourcesUsed: { "spell:fireball": 1 } });
+  });
+});
+
+describe("V4-184 — à la table, l'état qui dure d'une capacité de monstre", () => {
+  it("Effroi raté (DD 30) : l'état et l'effet qui le tient, sauvegarde refaite en fin de tour, une minute au plus", async () => {
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Scare (1/Day)" }, cibleIds: ["garde"] });
+    expect(r.ok).toBe(true);
+    expect(effets.flat()).toContainEqual({ action: "apply_condition", who: "participant:garde", key: "frightened" });
+    expect(effetsDurables).toHaveLength(1);
+    expect(effetsDurables[0]).toMatchObject({ bearer: { participantId: "garde" } });
+    expect(JSON.stringify(effetsDurables[0])).toContain("\"dc\":30");
+  });
+
+  it("Effroi demandé à un PJ joué par une personne : la demande porte l'effet qui le tient", async () => {
+    joueuse = "u-kaelis";
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Scare (1/Day)" }, cibleIds: ["pj"] });
+    expect(r.ok).toBe(true);
+    expect(demandes[0]!.effect).toMatchObject({ on_fail: { conditions: ["frightened"] }, hold: { label: "Scare" } });
+    expect(effetsDurables).toEqual([]);
+  });
+
+  it("Regard effroyable réussi (DD 1) : la cible en est immunisée, puis n'est plus visée", async () => {
+    const r = await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Dreadful Glare" }, cibleIds: ["garde"] });
+    expect(r.ok).toBe(true);
+    const marque = effets.flat().find((e) => e.action === "apply_condition");
+    expect(marque).toEqual({ action: "apply_condition", who: "participant:garde", key: "immunise:dreadful-glare:dragonne" });
+    expect(effetsDurables).toEqual([]);
+    lignes[2] = { ...lignes[2]!, conditions: ["immunise:dreadful-glare:dragonne"] };
+    expect(await lancerPourUnMonstre(supabase, { ...base, quoi: { kind: "sauvegarde", nom: "Dreadful Glare" }, cibleIds: ["garde"] })).toEqual({ ok: false, reason: "sans_cible" });
   });
 });

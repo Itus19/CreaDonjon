@@ -91,6 +91,17 @@ const GEANT = {
   ],
 };
 
+/** V4-184 : l'hydre et ses Têtes réactives. */
+const HYDRE = {
+  ...BANDIT,
+  size: "Huge",
+  reactions: [],
+  traits: [
+    { name: "Multiple Heads", text: "The hydra has five heads. Whenever the hydra takes 25 damage or more on a single turn, one of its heads dies. The hydra dies if all its heads are dead. At the end of each of its turns when it has at least one living head, the hydra grows two heads for each of its heads that died since its last turn, unless it has taken Fire damage since its last turn. The hydra regains 20 Hit Points when it grows new heads." },
+    { name: "Reactive Heads", text: "For each head the hydra has beyond one, it gets an extra Reaction that can be used only for Opportunity Attacks." },
+  ],
+};
+
 let lignes: CombatParticipantRow[] = [];
 let naturels: number[] = [];
 const ecritures: { id: string; turnUsage?: unknown }[] = [];
@@ -115,7 +126,7 @@ vi.mock("@/src/server/repos/combats", () => ({
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
-    ids.map((entity_id) => ({ entity_id, data: entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "geant" ? GEANT : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
+    ids.map((entity_id) => ({ entity_id, data: entity_id === "hydre" ? HYDRE : entity_id === "chef" ? CHEF : entity_id === "nalf" ? NALFESHNIE : entity_id === "geant" ? GEANT : entity_id === "ogre" ? { ...BANDIT, size: "Large" } : { ...BANDIT, saving_throws: { con: 1 } } })),
 }));
 const journalCombat: { targetId: string; restoreTurnUsage?: boolean }[] = [];
 vi.mock("@/src/server/services/combats", () => ({
@@ -207,6 +218,18 @@ describe("V4-65 — le personnage recule sans se désengager", () => {
     expect(await reculer("near")).toEqual([]);
     lignes = [pj(), bandit({ turn_usage: { reaction_at: "2:0", once: {} } })];
     expect(await reculer("engaged")).toEqual([]);
+  });
+
+  it("V4-184 : l'hydre qui a déjà réagi frappe d'une autre tête ; ses deux têtes n'en donnent qu'une de plus", async () => {
+    lignes = [pj(), ligne({ id: "lh", entity_id: "hydre", label: "l'hydre", hp_max: 184, hp_current: 184, conditions: ["tetes:2:0:184"], turn_usage: { reaction_at: "2:0", once: {} } })];
+    const depart = { kind: "zones" as const, avant: new Map([["hydre", "engaged" as const]]), apres: new Map([["hydre", "near" as const]]) };
+    const lancer = () => opportunitesContreLePj(supabase, { campaignId: "camp", callerId: "u", combatId: "c", pcEntityId: "pj", locale: "fr", depart });
+    naturels = [15, 4];
+    const coup = await lancer();
+    expect(coup).toContain("l'hydre frappe d'une autre tête (Têtes réactives).");
+    expect(ecritures).toEqual([{ id: "lh", turnUsage: { reaction_at: "2:0", once: { tetes_reactives: "2:1" } } }]);
+    lignes = [pj(), { ...lignes[1]!, turn_usage: { reaction_at: "2:0", once: { tetes_reactives: "2:1" } } }];
+    expect(await lancer()).toEqual([]);
   });
 
   it("un PNJ qui s'est rendu ne frappe pas", async () => {

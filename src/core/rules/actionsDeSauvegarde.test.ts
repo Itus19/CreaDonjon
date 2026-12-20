@@ -122,3 +122,14 @@ describe("V4-184 — les Tentacules paralysants du chtuul", () => {
     expect(issueDeSauvegardeRefaite(cap, 0, false).etats).toEqual(["poisoned", "paralyzed"]);
   });
 });
+
+describe("V4-184 — la Morsure du vampire : deux dégâts typés, une proie tenue par ses états", () => {
+  const MORSURE =
+    "Constitution Saving Throw: DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition. Failure: 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage. The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.";
+  it("lit les dégâts perforants et nécrotiques, et la proie empoignée, neutralisée ou entravée", () => {
+    const cap = npcSaveActionFromText({ name: "Bite (Bat or Vampire Form Only)", text: MORSURE })!;
+    expect(cap).toMatchObject({ ability: "con", dc: 17, failDamage: { count: 1, faces: 4, bonus: 4, type: "piercing" }, failDamagePlus: { count: 3, faces: 8, bonus: 0, type: "necrotic" }, proies: { etats: ["grappled", "incapacitated", "restrained"], portee: 1.5, quiconque: true } });
+    const [jet] = effetsDeSauvegarde(cap, 8, 14);
+    expect(jet).toMatchObject({ on_fail: [{ action: "deal_damage", amount: { op: "num", value: 8 }, damage_type: "piercing" }, { action: "deal_damage", amount: { op: "num", value: 14 }, damage_type: "necrotic" }] });
+  });
+});

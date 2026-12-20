@@ -66,6 +66,13 @@ vi.mock("@/src/server/services/lieuxAlentour", () => ({
   }),
 }));
 vi.mock("@/src/server/services/voyage", () => ({ pageDeLaVille: async (_s: unknown, p: { siteId: string }) => `page-${p.siteId}` }));
+let facettes: { entityId: string; facets: string[] }[] = [];
+vi.mock("@/src/server/services/facetDiscoveries", () => ({
+  revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => {
+    facettes.push(p);
+    return { revealed: p.facets };
+  },
+}));
 let faces: number[] = [];
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max - 1, (faces.shift() ?? 1) - 1) } }));
 
@@ -369,3 +376,34 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
 
 // V4-198 : le repos long des PNJ lit leur agenda complet.
 vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
+
+describe("V4-184 — les déguisements percés par les passifs, en solo", () => {
+  it("la Perception passive perce la mimique du lieu sans qu'on la touche", async () => {
+    const { jouerSurLaMagieDuLieu } = await import("@/src/core/rules/magieDuLieu");
+    const { DEFAULT_WORLD_MAGIC_BLOCK_DATA } = await import("@/src/core/schemas/blocks/worldMagic");
+    const r = jouerSurLaMagieDuLieu(DEFAULT_WORLD_MAGIC_BLOCK_DATA, "geole", { kind: "mimique_poser", apparence: "un coffre cerclé de fer", piece: null, id: "m" });
+    if ("erreur" in r) throw new Error(r.erreur);
+    magies = { geole: r.data };
+    const trompe = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1, passives: { perception: 14, insight: 10, callerId: "u" } });
+    expect(trompe.faits.join(" ")).not.toContain("mimique");
+    const vu = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je regarde autour", jetDInvestigation: () => 1, passives: { perception: 15, insight: 10, callerId: "u" } });
+    expect(vu.faits).toContain("Sans chercher, le personnage remarque que un coffre cerclé de fer n'est pas ce qu'il paraît : c'est une mimique, qui attend qu'on la touche.");
+    expect(vu.scene.illusions?.[0]?.percee).toEqual(["pj"]);
+  });
+
+  it("l'Intuition passive perce un métamorphe de la pièce (DD 10 + Tromperie), une fois", async () => {
+    facettes = [];
+    statblocks = {
+      garde: { __v: 1, size: "Medium", creature_type: "Fiend", ac: { value: 15 }, hp: { value: 71 }, speed: "30 ft.", abilities: { str: 8, dex: 17, con: 13, int: 15, wis: 12, cha: 20 }, skills: { Deception: 9 }, traits: [], actions: [{ name: "Shape-Shift", text: "The succubus shape-shifts into a Medium or Small Humanoid, or it returns to its true form." }], reactions: [], legendary_actions: [] },
+    };
+    const ici: SceneState = { ...scene, present: [...scene.present, { entityId: "garde", zone: "near" }] };
+    const rate = await mondeDuTour(supabase, { scene: ici, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1, passives: { perception: 10, insight: 18, callerId: "u" } });
+    expect(rate.faits.join(" ")).not.toContain("forme d'emprunt");
+    expect(facettes).toEqual([]);
+    const perce = await mondeDuTour(supabase, { scene: ici, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1, passives: { perception: 10, insight: 19, callerId: "u" } });
+    expect(perce.faits).toContain("Sans chercher, le personnage sent que Le garde n'est pas ce qu'il paraît : un fiélon sous une forme d'emprunt.");
+    expect(facettes).toEqual([{ entityId: "garde", facets: ["nature"], userId: "u", campaignId: "c" }]);
+    const encore = await mondeDuTour(supabase, { scene: perce.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1, passives: { perception: 10, insight: 19, callerId: "u" } });
+    expect(encore.faits.join(" ")).not.toContain("forme d'emprunt");
+  });
+});
