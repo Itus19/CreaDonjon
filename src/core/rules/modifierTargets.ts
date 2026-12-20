@@ -1,5 +1,5 @@
 import { ABILITIES, BONUS_ACTION_OPTIONS, PASSIVE_SKILLS, SENSES, SKILLS, SPECIAL_SPEEDS, type Ability, type ModifierOp, type Sense, type Skill, type SpecialSpeed } from "./sheet";
-import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "./homebrewSpell";
+import { SPELL_DAMAGE_TYPES, SPELL_SCHOOLS } from "../schemas/rule-blocks/spellBlocks";
 import { SRD_CONDITION_KEYS } from "./etats";
 import { WORLD_CAPABILITIES } from "./capacitesDeMonde";
 

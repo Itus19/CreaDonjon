@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FormulaLimitError, FormulaParseError } from "./errors";
 import { parseFormula } from "./parser";
+import { formatFormulaNode } from "./format";
 
 describe("parseFormula", () => {
   it("parse un nombre", () => {
@@ -118,5 +119,16 @@ describe("parseFormula", () => {
   it("refuse un nombre de noeuds excessif", () => {
     const long = Array.from({ length: 600 }, () => "1").join("+");
     expect(() => parseFormula(long)).toThrow(FormulaLimitError);
+  });
+});
+
+describe("V4-63 : nombre négatif", () => {
+  it("relit « -2 » comme le formateur l'écrit", () => {
+    expect(parseFormula("-2")).toEqual({ op: "num", value: -2 });
+    expect(parseFormula("{level} + -1")).toEqual({ op: "add", args: [{ op: "ref", name: "level" }, { op: "num", value: -1 }] });
+    expect(parseFormula(formatFormulaNode({ op: "num", value: -3 }))).toEqual({ op: "num", value: -3 });
+  });
+  it("refuse un moins devant autre chose qu'un nombre", () => {
+    expect(() => parseFormula("-{level}")).toThrow();
   });
 });

@@ -422,7 +422,135 @@
       "modifierBriques": "Edit bricks",
       "enCours": "Opening…"
     },
+    "editeur": {
+      "nom": "Sheet name",
+      "heritee": "Inherited sheet: each changed block is saved as an override in your variant; the original rule stays intact. Its name does not change here.",
+      "ecrire": "Write",
+      "apercu": "Preview",
+      "onglets": "Write or preview",
+      "lecture": "Reading the sheet…",
+      "lectureImpossible": "Could not read this sheet.",
+      "retirerBloc": "Remove",
+      "garde": "This block has no editor yet: it is kept as is.",
+      "ajouterBloc": "Add a block:",
+      "proposer": "Propose from the text",
+      "propositionEnCours": "Reading the text…",
+      "propositionARelire": "Model proposal: review it, fix it, then save. Nothing is written before.",
+      "enregistrer": "Save",
+      "enregistrementEnCours": "Saving…",
+      "enregistrementImpossible": "Could not save this sheet.",
+      "annuler": "Cancel",
+      "corrigerAvant": "Fix the errors shown before saving.",
+      "portee": {
+        "titre": "Range",
+        "genres": {
+          "self": "Self",
+          "touch": "Touch",
+          "distance": "Distance",
+          "sight": "Sight",
+          "unlimited": "Unlimited",
+          "special": "Special"
+        },
+        "autre": "other…",
+        "metres": "metres"
+      },
+      "duree": {
+        "titre": "Duration",
+        "unites": {
+          "instantaneous": "Instantaneous",
+          "round": "Round",
+          "minute": "Minute",
+          "hour": "Hour",
+          "day": "Day",
+          "until_dispelled": "Until dispelled",
+          "special": "Special"
+        },
+        "nombre": "How many",
+        "ouDeclenche": "or until triggered",
+        "concentration": "Concentration"
+      },
+      "zone": {
+        "titre": "Area",
+        "aucune": "None",
+        "formes": {
+          "cone": "Cone",
+          "line": "Line",
+          "sphere": "Sphere",
+          "cube": "Cube",
+          "cylinder": "Cylinder",
+          "emanation": "Emanation"
+        },
+        "mesures": {
+          "rayon": "Radius",
+          "cote": "Side",
+          "longueur": "Length",
+          "largeur": "Width",
+          "hauteur": "Height"
+        },
+        "depuis": "From",
+        "origines": {
+          "self": "the caster",
+          "point": "a chosen point"
+        },
+        "auChoix": "Size chosen by the caster",
+        "dessin": "Area drawing, to scale",
+        "etalon": "1 square = 1.5 m",
+        "hauteurDe": "height"
+      },
+      "incantation": {
+        "niveau": "Level",
+        "tourDeMagie": "Cantrip",
+        "ecole": "School",
+        "classes": "Classes that learn it",
+        "temps": "Casting time",
+        "unites": {
+          "action": "Action",
+          "bonus_action": "Bonus action",
+          "reaction": "Reaction",
+          "minute": "Minute",
+          "hour": "Hour"
+        },
+        "combien": "How many",
+        "composantes": "Components",
+        "composante": {
+          "V": "Verbal",
+          "S": "Somatic",
+          "M": "Material"
+        },
+        "rituel": "Ritual",
+        "materiel": "Material component",
+        "prix": "Cost",
+        "consume": "Consumed"
+      },
+      "effets": {
+        "porteeAilleurs": "Range and area are set in the casting block.",
+        "variantes": "Variants",
+        "variantesAide": "A spell with forms to choose from (Ice Storm, Dancing Lights): one variant per form."
+      },
+      "description": {
+        "texte": "Rule text (one paragraph per blank line; select a passage to cite it in a brick)",
+        "page": "Page reference",
+        "pageExemple": "Player's Handbook, p. 245"
+      },
+      "montee": {
+        "axe": "Scales with",
+        "axes": {
+          "slot_level": "the slot level",
+          "character_level": "the character level"
+        },
+        "base": "Base level",
+        "regleGardee": "Calculation rule kept as is; the tiers below add to it.",
+        "palier": "Level",
+        "formule": "Formula",
+        "retirer": "Remove",
+        "ajouterPalier": "Add a tier"
+      }
+    },
     "briques": {
+      "palette": {"ajouter": "Add ▸", "titre": "Bricks to add", "annuler": "Cancel", "familles": {"jets": "Rolls", "degatsSoins": "Damage and healing", "etats": "Conditions and durations", "deplacement": "Movement", "sortsCreatures": "Spells and creatures", "ressourcesRecit": "Resources and story"}, "aide": {"attack": "a roll against AC, with what happens on a hit or a miss", "saving_throw": "the target resists, with a failure and a success", "roll": "a named roll, read later", "advantage": "on one roll, for a duration", "deal_damage": "a formula and a type", "heal": "restores hit points", "temp_hp": "temporary hit points", "apply_state": "Prone, Poisoned… for a duration", "remove_condition": "ends a condition", "apply_modifier": "a lasting bonus or penalty", "move": "push, pull, draw closer", "cast_spell": "casts a spell by its sheet", "transform": "take a creature's form", "summon": "bring a creature", "grant_budget": "one more action or movement", "restore_resource": "regain uses", "grant_token": "allows another use while it lasts", "narrate_hint": "a hint for the story, no game effect"}},
+      "attaque": {"portee": "Reach", "portees": {"melee": "Melee", "ranged": "Ranged"}, "source": "Attack with", "sources": {"weapon": "weapon", "spell": "spell"}, "bonus": "Attack bonus"},
+      "siTouche": "On a hit",
+      "siRate": "On a miss",
       "echecs": {"ajouter": "+ Saving throw against your spells", "titre": "Saving throws against your spells", "aide": "What your rules do to a target's saving throw against your spell: an automatic failure (Mantle of Majesty) or disadvantage (Magical Ambush), depending on a condition of the target or yours.", "brique": "Saving throw against your spells", "retirer": "Remove", "contre": "Against", "retirerSort": "Remove this spell", "siLaCibleEst": "If the target is", "parVous": "… by you (the condition comes from your effect)", "ajouterAutre": "+ Another saving throw rule", "resultat": "Result", "echecDOffice": "Automatic failure", "desavantage": "Disadvantage", "si": "If", "laCible": "the target", "vous": "you", "estDansLEtat": "has the condition", "etesDansLEtat": "have the condition", "tousVosSorts": "all your spells", "cesSorts": "these spells…"},
       "reaction": {
         "declenchement": "Trigger mode",
@@ -510,6 +638,7 @@
       "retirerCitation": "Remove the quote",
       "ajouterBrique": "+ Add a brick",
       "ajout": {
+        "attack": "Attack",
         "saving_throw": "Saving throw",
         "deal_damage": "Damage",
         "heal": "Healing",
@@ -529,6 +658,7 @@
         "grant_token": "Grant a use"
       },
       "effet": {
+        "attack": "Attack",
         "saving_throw": "Saving throw",
         "deal_damage": "Damage",
         "heal": "Healing",

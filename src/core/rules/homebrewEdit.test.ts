@@ -1,11 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { buildHomebrewSpellEntry, type HomebrewSpellInput } from "./homebrewSpell";
 import { buildHomebrewSubclassEntry } from "./homebrewSubclass";
 import {
   backgroundFormValues,
   blockTypesToRemove,
   featureFormValues,
-  spellFormValues,
   subclassFormValues,
   weaponFormValues,
 } from "./homebrewEdit";
@@ -23,81 +21,6 @@ describe("blockTypesToRemove (V3.1-2)", () => {
 
   it("ne rend chaque type qu'une fois", () => {
     expect(blockTypesToRemove(["effects", "effects"], [])).toEqual(["effects"]);
-  });
-});
-
-describe("spellFormValues (V3.1-2)", () => {
-  const input: HomebrewSpellInput = {
-    name: "Trait de braise",
-    level: 1,
-    school: "Evocation",
-    castingTime: "1 action",
-    range: "36 m",
-    components: ["V", "S", "M"],
-    material: "un charbon",
-    duration: "Instantanée",
-    concentration: false,
-    ritual: false,
-    description: "Une gerbe d'étincelles.",
-    pageRef: "MdJ p. 12",
-    effect: { kind: "save", ability: "dex", attackRange: "ranged", formula: "3d6", damageType: "fire", onSuccess: "half" },
-    scaling: [{ level: 3, formula: "5d6" }],
-    classes: [{ key: "wizard", name: "Magicien" }],
-  };
-
-  it("V3.1-198 : une école stockée en français (import FR) revient en clé du schéma, sinon la version maison est refusée", () => {
-    const blocs = asBlocks(buildHomebrewSpellEntry(input).blocks).map((b) =>
-      b.blockType === "spell_casting" ? { ...b, data: { ...(b.data as object), school: "Enchantement" } } : b
-    );
-    expect(spellFormValues(blocs).school).toBe("Enchantment");
-  });
-
-  it("vérification V3.1-2 (17 nov.) : un type de dégâts stocké avec une majuscule (« Psychic ») revient en clé du schéma ; un type inconnu reste tel quel", () => {
-    const avec = (type: string) =>
-      asBlocks(buildHomebrewSpellEntry(input).blocks).map((b) =>
-        // V4-55 : une fiche maison écrite en v1 (avant la fiche standard) se rouvre aussi ; la relecture met le type en minuscules.
-        b.blockType === "effects" ? { ...b, data: { effects: [{ id: "e1", formula: { op: "dice", count: 3, faces: 6 }, save: { ability: "dex", effect_on_success: "half" }, damage_type: type }] } } : b
-      );
-    expect(spellFormValues(avec("Psychic")).effect?.damageType).toBe("psychic");
-    expect(spellFormValues(avec("Ombre")).effect?.damageType).toBe("ombre");
-  });
-
-  it("relit exactement ce que le formulaire avait ecrit", () => {
-    const values = spellFormValues(asBlocks(buildHomebrewSpellEntry(input).blocks));
-    expect(values).toEqual({
-      level: 1,
-      school: "Evocation",
-      castingTime: "Action",
-      range: "36 m",
-      components: ["V", "S", "M"],
-      material: "un charbon",
-      duration: "Instantanée",
-      concentration: false,
-      ritual: false,
-      description: "Une gerbe d'étincelles.",
-      pageRef: "MdJ p. 12",
-      effect: { kind: "save", ability: "dex", attackRange: "ranged", formula: "3d6", damageType: "fire", onSuccess: "half" },
-      scaling: [{ level: 3, formula: "5d6" }],
-      classKeys: ["wizard"],
-    });
-  });
-
-  it("relit un sort sans effet chiffre ni description", () => {
-    const values = spellFormValues(
-      asBlocks(buildHomebrewSpellEntry({ ...input, description: "", pageRef: "", effect: null, scaling: [], material: "", components: ["V"] }).blocks)
-    );
-    expect(values.effect).toBeNull();
-    expect(values.description).toBe("");
-    expect(values.pageRef).toBe("");
-    expect(values.scaling).toEqual([]);
-    expect(values.material).toBe("");
-  });
-
-  it("relit une attaque de sort", () => {
-    const values = spellFormValues(
-      asBlocks(buildHomebrewSpellEntry({ ...input, effect: { ...input.effect!, kind: "attack", attackRange: "melee" }, scaling: [] }).blocks)
-    );
-    expect(values.effect).toMatchObject({ kind: "attack", attackRange: "melee", formula: "3d6" });
   });
 });
 

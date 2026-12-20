@@ -1,7 +1,7 @@
 import type { ActionRestriction, DurableEffect, RollsBrick, SaveOutcome, SourceLinkBrick } from "../schemas/rule-blocks/effectVocabulary";
 import type { Modifier as DeclaredModifier } from "../schemas/rule-blocks/primitives";
 import { ABILITIES, type Ability } from "./abilities";
-import { SPELL_DAMAGE_TYPES } from "./homebrewSpell";
+import { SPELL_DAMAGE_TYPES } from "../schemas/rule-blocks/spellBlocks";
 import type { TurnBudget, TurnSpend } from "./turnBudget";
 import { distance, type Point } from "./geometry";
 import { lireMarqueDeCoupBrutal } from "./barbare";

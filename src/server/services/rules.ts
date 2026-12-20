@@ -40,7 +40,6 @@ import { computeProgressionRows } from "@/src/core/rules/progression";
 import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
 import { nextSlugCandidate, slugify } from "@/src/core/slug/slug";
 import { buildHomebrewSubclassEntry, subclassSlotWrite, type HomebrewSubclassFeatureEntry, type HomebrewSubclassInput } from "@/src/core/rules/homebrewSubclass";
-import { buildHomebrewSpellEntry, HomebrewSpellError, type HomebrewSpellInput } from "@/src/core/rules/homebrewSpell";
 import { blockTypesToRemove } from "@/src/core/rules/homebrewEdit";
 import { ruleEntryForPlayer } from "@/src/core/rules/ruleForReader";
 import { COVERAGE_ENTRY_TYPES, coverageSummary, type CoverageSummary } from "@/src/core/rules/activationEditor";
@@ -2312,44 +2311,9 @@ export async function createHomebrewWeapon(
   return { entryKey, rulesetId: rulesetIdAfterBlock };
 }
 
-/** Gabarit label/mise en page par defaut (retour utilisateur, import JSON) — meme table que `scripts/ingest-srd.ts`, pour qu'un fichier ecrit a la main n'ait pas a connaitre les six mises en page (specs/regles-blocs.md §4) juste pour un premier import. Toujours ecrasable par un `display` explicite dans le fichier. */
-export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: string }> = {
-  description: { label: "Description", layout: "prose" },
-  spell_casting: { label: "Incantation", layout: "key_values" },
-  effects: { label: "Effets", layout: "formula_list" },
-  scaling: { label: "Montée en puissance", layout: "progression_table" },
-  class_progression: { label: "Progression", layout: "progression_table" },
-  custom_table: { label: "Table", layout: "table" },
-  weapon: { label: "Arme", layout: "key_values" },
-  armor: { label: "Armure", layout: "key_values" },
-  item_properties: { label: "Propriétés", layout: "key_values" },
-  charges: { label: "Charges", layout: "key_values" },
-  stat_block: { label: "Caractéristiques", layout: "key_values" },
-  traits: { label: "Aptitudes spéciales", layout: "key_values" },
-  actions: { label: "Actions", layout: "key_values" },
-  legendary_actions: { label: "Actions légendaires", layout: "key_values" },
-  prerequisites: { label: "Prérequis", layout: "chips" },
-  feat: { label: "Don", layout: "chips" },
-  class_basics: { label: "Bases de classe", layout: "key_values" },
-  spellcasting_progression: { label: "Incantation", layout: "key_values" },
-  subclass_slot: { label: "Sous-classe", layout: "key_values" },
-  background: { label: "Historique", layout: "key_values" },
-  condition_effects: { label: "Effets", layout: "key_values" },
-  subclass_features: { label: "Aptitudes", layout: "progression_table" },
-  granted_spells: { label: "Sorts toujours préparés", layout: "table" },
-  subclass_spellcasting: { label: "Incantation", layout: "key_values" },
-  forced_save_failures: { label: "Échecs automatiques", layout: "key_values" },
-  species_traits: { label: "Traits", layout: "key_values" },
-  class_equipment: { label: "Équipement de départ", layout: "key_values" },
-  modifiers: { label: "Effets chiffrés", layout: "key_values" },
-  triggers: { label: "Déclencheurs", layout: "key_values" },
-  character_rules: { label: "Règles de personnage", layout: "key_values" },
-  choices: { label: "Choix", layout: "key_values" },
-  resources: { label: "Ressources", layout: "key_values" },
-  activation: { label: "Activations", layout: "key_values" },
-  coverage: { label: "Couverture", layout: "key_values" },
-  currency_system: { label: "Système monétaire", layout: "key_values" },
-};
+/** V4-63 : la table vit dans le noyau, l'aperçu de l'éditeur de fiche la lit aussi côté client. */
+export { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
+import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
 
 export interface ImportRulesetEntryInput {
   entry_key?: string;
@@ -2562,6 +2526,8 @@ export async function replaceHomebrewEntry(
   const existing = await getHomebrewEntryForEdit(supabase, { rulesetId: params.rulesetId, entryKey: params.entryKey });
   if (!existing) return { ok: false, reason: "not_found" };
   if (existing.entryType !== params.entry.entry_type) return { ok: false, reason: "type_mismatch" };
+  // V4-63 : l'éditeur de fiche unique n'envoie pas la classe parente ; elle se garde.
+  if (params.entry.parent_class_key === undefined && existing.parentClassKey) params = { ...params, entry: { ...params.entry, parent_class_key: existing.parentClassKey } };
 
   // V3.1-94 : une version maison se réécrit d'un seul tenant (une nouvelle copie `replace_entry`).
   if (existing.houseVersion) {
@@ -2836,51 +2802,6 @@ export async function createHomebrewSubclass(
   });
 
   return { ok: true, entryKey, rulesetId, slotUpdated: true };
-}
-
-export type CreateHomebrewSpellResult =
-  | { ok: true; entryKey: string; rulesetId: string }
-  | { ok: false; reason: "unknown_class" | "invalid" | "not_found"; message?: string };
-
-/**
- * Cree un sort maison (V2-N2) dans la variante active `rulesetId` — meme
- * decision que `createHomebrewSubclass` : la variante active, son origine
- * affichee par le formulaire. La fiche est construite par
- * `buildHomebrewSpellEntry` (forme exacte de l'import SRD) et ecrite par
- * `importRulesetEntries`, le seul chemin d'ecriture des fiches maison.
- *
- * Les classes autorisees arrivent en CLES seulement : chacune doit etre une
- * classe de la chaine, et son nom est relu ici — jamais pris du client.
- */
-export async function createHomebrewSpell(
-  supabase: TypedClient,
-  params: { rulesetId: string; spell: Omit<HomebrewSpellInput, "classes"> & { classKeys: string[]; entryKey?: string } }
-): Promise<CreateHomebrewSpellResult> {
-  const { classKeys, entryKey: editKey, ...spell } = params.spell;
-  const classesInChain = new Map(
-    (await listEntriesInRulesetChain(supabase, params.rulesetId, "fr")).filter((e) => e.entryType === "class").map((e) => [e.key, e.name])
-  );
-  if (classKeys.some((key) => !classesInChain.has(key))) return { ok: false, reason: "unknown_class" };
-
-  let entry;
-  try {
-    entry = buildHomebrewSpellEntry({ ...spell, classes: classKeys.map((key) => ({ key, name: classesInChain.get(key) ?? key })) });
-  } catch (error) {
-    if (error instanceof HomebrewSpellError) return { ok: false, reason: "invalid", message: error.message };
-    throw error;
-  }
-
-  // V3.1-2 : modifier la fiche existante, meme cle.
-  if (editKey) {
-    const replaced = await replaceHomebrewEntry(supabase, { rulesetId: params.rulesetId, entryKey: editKey, entry });
-    return replaced.ok ? replaced : { ok: false, reason: replaced.reason === "not_found" ? "not_found" : "invalid", message: replaced.message };
-  }
-
-  const imported = await importRulesetEntries(supabase, { rulesetId: params.rulesetId, entries: [entry] });
-  if (imported.errors.length > 0 || imported.imported.length === 0) {
-    return { ok: false, reason: "invalid", message: imported.errors[0]?.message };
-  }
-  return { ok: true, entryKey: imported.imported[0].entryKey, rulesetId: imported.rulesetId };
 }
 
 export type CreateHouseVersionResult =

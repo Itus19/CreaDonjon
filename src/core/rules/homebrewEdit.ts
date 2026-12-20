@@ -1,12 +1,8 @@
-import { canonicalSchool } from "./afterSpell";
 import {
   zBackgroundBlockData,
   zDescriptionBlockData,
-  zEffectsBlockData,
   zModifiersBlockData,
   zPrerequisitesBlockData,
-  zScalingBlockData,
-  zSpellCastingBlockData,
   zGrantedSpellsBlockData,
   zSubclassFeaturesBlockData,
   zSubclassSpellcastingBlockData,
@@ -17,10 +13,6 @@ import type { Trigger } from "./triggers";
 import { formatFormulaNode } from "../formula/format";
 import { prerequisitesV1ToV2 } from "../schemas/rule-blocks/featBlocks";
 import { describePrerequisite } from "./prerequisites";
-import { readUnversionedSpellBlock } from "./spellForm";
-import { spellSummary } from "./spellCast";
-import { formatCastingTime, formatDuration, formatRange } from "./spellText";
-import { SPELL_DAMAGE_TYPES, type HomebrewSpellEffectInput } from "./homebrewSpell";
 import type { HomebrewSubclassFeatureInput, HomebrewSubclassSpellcastingInput } from "./homebrewSubclass";
 
 /**
@@ -63,81 +55,6 @@ function descriptionOf(blocks: readonly EditableBlock[]): { description: string;
   return { description: parsed.data.segments.map((s) => s.text).join("\n\n"), pageRef: parsed.data.page_ref ?? "" };
 }
 
-export interface SpellFormValues {
-  level: number;
-  school: string;
-  castingTime: string;
-  range: string;
-  components: ("V" | "S" | "M")[];
-  material: string;
-  duration: string;
-  concentration: boolean;
-  ritual: boolean;
-  description: string;
-  pageRef: string;
-  effect: HomebrewSpellEffectInput | null;
-  scaling: { level: number; formula: string }[];
-  classKeys: string[];
-}
-
-/**
- * Vérification de V3.1-2 (17 novembre) : une fiche maison écrite avant la liste
- * fermée des types de dégâts peut porter « Psychic » ; le formulaire, puis sa
- * route, n'acceptent que la clé (`psychic`) — la fiche ne se modifiait plus. Un
- * type connu revient en clé ; un type inconnu reste tel quel, et le formulaire
- * le signale plutôt que d'en deviner un.
- */
-function damageTypeKey(stored: string): string {
-  const key = stored.trim().toLowerCase();
-  return (SPELL_DAMAGE_TYPES as readonly string[]).includes(key) ? key : stored;
-}
-
-export function spellFormValues(blocks: readonly EditableBlock[]): SpellFormValues {
-  // V4-55 : une fiche maison écrite avant la v2 se rouvre quand même (relecture sans numéro de version).
-  const siblings = new Map(blocks.map((b) => [b.blockType, b.data] as const));
-  const casting = zSpellCastingBlockData.safeParse(readUnversionedSpellBlock("spell_casting", dataOf(blocks, "spell_casting"), siblings));
-  const c = casting.success ? casting.data : null;
-  const effects = zEffectsBlockData.safeParse(readUnversionedSpellBlock("effects", dataOf(blocks, "effects"), siblings));
-  const summary = effects.success ? spellSummary(effects.data) : null;
-
-  let effect: HomebrewSpellEffectInput | null = null;
-  if (summary && (summary.genre === "save" || summary.genre === "attack" || summary.formula)) {
-    effect = {
-      kind: summary.genre === "save" ? "save" : summary.genre === "attack" ? "attack" : "none",
-      ability: summary.save?.ability ?? "dex",
-      attackRange: summary.attackRange ?? "ranged",
-      formula: summary.formula ? formatFormulaNode(summary.formula) : "",
-      damageType: damageTypeKey(summary.damageType ?? "fire"),
-      onSuccess: summary.save ? (summary.save.half ? "half" : "none") : "half",
-    };
-  }
-
-  const scalingData = zScalingBlockData.safeParse(dataOf(blocks, "scaling"));
-  const scaling =
-    scalingData.success && scalingData.data.table
-      ? Object.entries(scalingData.data.table)
-          .map(([level, formula]) => ({ level: Number(level), formula: String(formula) }))
-          .filter((row) => row.level !== scalingData.data.base)
-          .sort((a, b) => a.level - b.level)
-      : [];
-
-  return {
-    level: c?.level ?? 1,
-    // V3.1-198 : l'import FR stocke « Enchantement » ; le formulaire et son schéma parlent en clés.
-    school: canonicalSchool(c?.school ?? null) ?? "Evocation",
-    castingTime: c ? formatCastingTime(c.casting_time) : "",
-    range: c ? formatRange(c.range) : "",
-    components: c?.components ?? [],
-    material: c?.material?.text ?? "",
-    duration: c ? formatDuration(c.duration) : "",
-    concentration: c?.concentration ?? false,
-    ritual: c?.ritual ?? false,
-    ...descriptionOf(blocks),
-    effect,
-    scaling,
-    classKeys: c?.classes ?? [],
-  };
-}
 
 export interface SubclassFormValues {
   description: string;

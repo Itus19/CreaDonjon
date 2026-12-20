@@ -21,7 +21,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : reporter les libellés dans `messages/` ; mettre à jour les planches du catalogue ; vérifier qu'aucun texte hors SRD n'entre dans Git.
 
 **Critères d'acceptation**
-- [ ] L'auteur a choisi les esquisses.
+- [x] L'auteur a choisi les esquisses.
 - [ ] L'éditeur crée, sans JSON, un sort jouable avec au moins deux briques différentes, un don avec un prérequis, une sous-classe dont les aptitudes apparaissent au bon niveau à la création de personnage, un objet magique à charges qui lance un sort, et une créature avec une action.
 - [ ] Il modifie une fiche du SRD en surcharge dans la variante du monde ; l'officielle est intacte, et le serveur refuse d'y écrire.
 - [ ] L'aperçu est le vrai rendu de la fiche.
@@ -31,4 +31,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dépend de.** V4-55 à V4-60 (toutes les fiches restructurées) et V4-61.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+*Esquisses* (`/mnt/project-files/editeur-de-fiche/esquisses.html`, hors dépôt) : l'auteur a choisi le 20 décembre 2026 la coquille A (deux colonnes, aperçu réel à droite, onglets « Écrire » / « Aperçu » au téléphone), l'ajout B (« Ajouter ▸ » déplie une palette en six familles, une ligne d'aide par brique) et la saisie B (pastilles, distances courantes, petit dessin de zone à l'échelle).
+
+*PR 1, la coquille et les sorts* :
+- Noyau : `src/core/rules/editeurDeFiche.ts` (tests d'abord) — `construireFiche` valide nom, type, blocs (schéma de chaque type, doublons, blocs requis) ; `planDeSurcharge` calcule les surcharges bloc par bloc d'une fiche héritée (`add_block`, `replace_block`, `remove_block`, rien pour un bloc identique). `DEFAULT_BLOCK_DISPLAY` passe dans le noyau (`blockDisplay.ts`).
+- Une route : `GET` et `PUT /api/worlds/[slug]/rules/sheet` (Zod strict, MJ du monde seulement, variante active seulement : 409 sur une base officielle, règle 18) et son service `src/server/services/editeurDeFiche.ts` (créer par `importRulesetEntries`, modifier une fiche maison par `replaceHomebrewEntry`, surcharger une fiche héritée par `upsert_ruleset_override`). Coût : relire ≈ 6 requêtes au clic « Modifier », enregistrer ≈ 8 à 12, aucun sondage.
+- Écran : `components/rules/editeur/` (coquille, registre des éditeurs de bloc, pastilles de portée, de zone avec dessin, de durée ; éditeurs des blocs Incantation, Effets, Montée en puissance, Description), `briques/PaletteBriques.tsx`, et la brique « Attaque » (portée, source, bonus, « Si elle touche » / « Si elle rate »). L'aperçu est `RuleEntryView` en mode `apercu`, appliqué au brouillon.
+- Les effets d'un sort se relisent comme une activation du brouillon de briques et se réécrivent par le même code (`lib/ui/effetsDeSort.ts`) ; contrôle sur les 84 sorts du SRD qui ont des briques : 80 se réécrivent à l'identique, 4 gardent un champ que l'éditeur ne saisit pas encore (instantané de test). Le bloc n'est réécrit que si l'on touche à ses briques. Les citations des briques d'un sort vivent dans `effects.passages`, validées contre les chemins des briques (`effectBrickPaths`, qui suit aussi les branches d'une attaque).
+- « Proposer depuis le texte » marche pour un sort : la proposition du modèle remplit les effets en brouillon, l'enregistrement la marque appliquée, « Annuler » la classe.
+- Branché : « Créer un sort… » (page et fenêtre) et « Modifier » d'un sort, maison ou hérité (surcharge dans la variante). Supprimés : `CreateHomebrewSpellForm.tsx`, `POST /api/rulesets/[id]/spells`, `homebrewSpell.ts`, `createHomebrewSpell`, `createHomebrewSpellSchema`, `spellFormValues`. Le parseur de formules accepte un nombre négatif (`-1`).
+- Catalogue : section `editeur-de-fiche` (OutilsMJ), ligne de la planche 9 dans `CHARTE-UI.md` §9.
+
+Reste pour les PR suivantes : dons, aptitudes et états ; sous-classes ; espèces et historiques ; objets ; créatures ; la classe entière.

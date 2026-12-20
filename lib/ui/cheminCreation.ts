@@ -1,7 +1,7 @@
 import { ABILITIES, SKILLS } from "@/src/core/rules/abilities";
 import { localizedLabel, type ChoiceSource, type FeatChoiceData, type OpenChoice } from "@/src/core/rules/choices";
 import { ASI_FEAT_KEY, isValidAsiChoice, parseAsiChoice } from "@/src/core/rules/abilityScoreImprovement";
-import { SPELL_DAMAGE_TYPES } from "@/src/core/rules/homebrewSpell";
+import { SPELL_DAMAGE_TYPES } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import type { ChoiceFrom } from "@/src/core/schemas/rule-blocks/choices";
 import type { RemainingChoiceView } from "@/components/blocks/useResolvedRuleset";
 

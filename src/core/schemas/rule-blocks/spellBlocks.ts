@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zLocalized } from "./primitives";
-import { zEffectArea, zEffectPayload, appliedEffectIds } from "./effectVocabulary";
+import { zEffectArea, zEffectPayload, zPassage, appliedEffectIds, effectBrickPaths } from "./effectVocabulary";
 import type { EffectNode } from "../../rules/triggers";
 
 /**
@@ -17,6 +17,26 @@ import type { EffectNode } from "../../rules/triggers";
  *
  * Les anciennes formes (version 1) se relisent par `spellForm.ts`.
  */
+
+/** Les écoles, caractéristiques de sauvegarde et types de dégâts qu'on choisit dans l'éditeur de fiche (V2-N2, déplacés ici par V4-63). */
+export const SPELL_SCHOOLS = ["Abjuration", "Conjuration", "Divination", "Enchantment", "Evocation", "Illusion", "Necromancy", "Transmutation"] as const;
+export type SpellSchool = (typeof SPELL_SCHOOLS)[number];
+export const SAVE_ABILITIES = ["str", "dex", "con", "int", "wis", "cha"] as const;
+export const SPELL_DAMAGE_TYPES = [
+  "acid",
+  "bludgeoning",
+  "cold",
+  "fire",
+  "force",
+  "lightning",
+  "necrotic",
+  "piercing",
+  "poison",
+  "psychic",
+  "radiant",
+  "slashing",
+  "thunder",
+] as const;
 
 // --- spell_casting v2 -------------------------------------------------------
 
@@ -117,9 +137,23 @@ export function imposedConditions(
  * la zone ne se répètent pas dans `targets` (`range` et `area` absents).
  */
 export const zEffectsBlockData = zEffectPayload
-  .and(z.object({ leap: zSpellLeap.optional() }))
+  .and(
+    z.object({
+      leap: zSpellLeap.optional(),
+      /**
+       * V4-63 : le passage du texte dont vient chaque brique (V3.1-132), par chemin
+       * (`effects.0`, `effects.0.on_fail.1`), comme `activation.passages`. Lu par
+       * l'éditeur de fiche seulement ; le moteur ne le lit jamais.
+       */
+      passages: z.record(z.string().max(200), zPassage).optional(),
+    })
+  )
   .superRefine((d, ctx) => {
     if (d.targets.range !== undefined) ctx.addIssue({ code: "custom", message: "La portée d'un sort vit dans `spell_casting`, pas dans `targets`." });
     if (d.targets.area !== undefined || d.targets.kind === "area") ctx.addIssue({ code: "custom", message: "La zone d'un sort vit dans `spell_casting`, pas dans `targets`." });
+    const chemins = new Set(["targets", ...effectBrickPaths("effects", d.effects), ...(d.variants ?? []).flatMap((v, k) => effectBrickPaths(`variants.${k}.effects`, v.effects))]);
+    for (const cle of Object.keys(d.passages ?? {})) {
+      if (!chemins.has(cle)) ctx.addIssue({ code: "custom", message: `Le passage « ${cle} » ne désigne aucune brique.` });
+    }
   });
 export type EffectsBlockData = z.infer<typeof zEffectsBlockData>;

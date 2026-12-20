@@ -1,0 +1,139 @@
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
+
+vi.mock("server-only", () => ({}));
+const { enregistrerFiche, lireFichePourEditeur } = await import("./editeurDeFiche");
+const { createRulesetVariant } = await import("./rules");
+
+/**
+ * V4-63 (ADR 0181) — l'éditeur de fiche unique écrit dans la VARIANTE du monde,
+ * jamais dans l'officielle (règle 18) : un sort créé sans JSON avec deux
+ * briques, une fiche du SRD surchargée bloc par bloc (l'officielle intacte),
+ * puis rendue à l'identique. Monde et variante jetables, comptes réutilisés
+ * (docs/TESTS.md). Coût : une trentaine de requêtes.
+ */
+const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const hasCreds = Boolean(SUPABASE_URL && SERVICE_ROLE_KEY);
+
+const SRD = "fire-bolt";
+const SORT = [
+  {
+    block_type: "spell_casting",
+    data: {
+      level: 0,
+      school: "Evocation",
+      classes: [],
+      casting_time: { unit: "action", amount: 1 },
+      range: { kind: "distance", value: 18, unit: "m" },
+      duration: { unit: "instantaneous" },
+      concentration: false,
+      components: ["V", "S"],
+      ritual: false,
+    },
+  },
+  {
+    block_type: "effects",
+    data: {
+      targets: { kind: "creature" },
+      effects: [
+        {
+          action: "attack",
+          who: "target",
+          reach: "ranged",
+          source: "spell",
+          bonus: { op: "ref", name: "spell_attack_bonus" },
+          on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 8 }, damage_type: "cold" }],
+        },
+      ],
+      durable_effects: [],
+      variants: null,
+    },
+  },
+  { block_type: "description", data: { segments: [{ text: "Un trait de givre." }] } },
+];
+
+describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base reelle)", () => {
+  let admin: SupabaseClient<Database>;
+  let gm: ReusableAccount;
+  let worldId: string;
+  let officialId: string;
+  let variantId: string;
+  const client = () => gm.client as unknown as SupabaseClient<Database>;
+
+  beforeAll(async () => {
+    admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+    gm = await getReusableTestAccount(admin, "gm");
+    const { data: official } = await admin.from("rulesets").select("id").eq("base_system", "dnd_srd_52").eq("is_official_base", true).limit(1).single();
+    officialId = official!.id;
+    const { data: world, error } = await admin
+      .from("worlds")
+      .insert({ name: "Monde de test éditeur", slug: `integration-test-editeur-${Date.now()}`, owner_id: gm.id, default_ruleset_id: officialId })
+      .select("id")
+      .single();
+    if (error || !world) throw new Error(error?.message ?? "monde");
+    worldId = world.id;
+  });
+
+  afterAll(async () => {
+    if (worldId) await admin.from("worlds").delete().eq("id", worldId);
+    if (variantId) await admin.from("rulesets").delete().eq("id", variantId);
+  });
+
+  it("sur une base officielle : refusé (règle 18)", async () => {
+    expect(await enregistrerFiche(client(), { worldId, entryType: "spell", name: "Trait de givre", blocks: SORT })).toMatchObject({ ok: false, reason: "no_variant" });
+    expect(await lireFichePourEditeur(client(), { worldId, entryKey: SRD })).toEqual({ ok: false, reason: "no_variant" });
+  });
+
+  it("dans une variante : crée un sort à deux briques, le modifie en place", async () => {
+    const variante = await createRulesetVariant(client(), { name: "Variante de test éditeur", parentRulesetId: officialId });
+    variantId = variante!.id;
+    await admin.from("worlds").update({ default_ruleset_id: variantId }).eq("id", worldId);
+
+    const cree = await enregistrerFiche(client(), { worldId, entryType: "spell", name: "Trait de givre", blocks: SORT });
+    if (!cree.ok) throw new Error(cree.message);
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: cree.entryKey });
+    expect(lue).toMatchObject({ ok: true, fiche: { origine: "maison", entryType: "spell", name: "Trait de givre" } });
+    if (!lue.ok) return;
+    expect(lue.fiche.blocks.map((b) => b.block_type).sort()).toEqual(["description", "effects", "spell_casting"]);
+
+    const renomme = await enregistrerFiche(client(), { worldId, entryKey: cree.entryKey, entryType: "spell", name: "Trait de givre amélioré", blocks: SORT.filter((b) => b.block_type !== "description") });
+    expect(renomme).toMatchObject({ ok: true, entryKey: cree.entryKey });
+    const relue = await lireFichePourEditeur(client(), { worldId, entryKey: cree.entryKey });
+    expect(relue).toMatchObject({ ok: true, fiche: { name: "Trait de givre amélioré" } });
+    if (relue.ok) expect(relue.fiche.blocks.some((b) => b.block_type === "description")).toBe(false);
+  });
+
+  it("refuse un bloc invalide, bloc par bloc", async () => {
+    const r = await enregistrerFiche(client(), { worldId, entryType: "spell", name: "Cassé", blocks: [{ block_type: "spell_casting", data: { level: 12 } }] });
+    expect(r).toMatchObject({ ok: false, reason: "invalid" });
+    if (!r.ok) expect(r.erreurs.some((e) => e.bloc === "spell_casting")).toBe(true);
+  });
+
+  it("surcharge une fiche du SRD bloc par bloc ; l'officielle reste intacte ; revenir à l'origine réécrit la surcharge à l'identique de la base", async () => {
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: SRD });
+    if (!lue.ok) throw new Error(lue.reason);
+    expect(lue.fiche.origine).toBe("heritee");
+    const originaux = lue.fiche.blocks;
+    const incantation = originaux.find((b) => b.block_type === "spell_casting")!;
+    const portee45 = originaux.map((b) =>
+      b.block_type === "spell_casting" ? { ...b, data: { ...(incantation.data as object), range: { kind: "distance", value: 45, unit: "m" } } } : b,
+    );
+    const ecrit = await enregistrerFiche(client(), { worldId, entryKey: SRD, entryType: "spell", name: lue.fiche.name, blocks: portee45 });
+    expect(ecrit).toMatchObject({ ok: true });
+
+    const { data: surcharges } = await admin.from("ruleset_overrides").select("action, block_type").eq("ruleset_id", variantId).eq("entry_key", SRD);
+    expect(surcharges).toEqual([{ action: "replace_block", block_type: "spell_casting" }]);
+    const { count } = await admin.from("ruleset_overrides").select("id", { count: "exact", head: true }).eq("ruleset_id", officialId).eq("entry_key", SRD);
+    expect(count).toBe(0);
+    const apres = await lireFichePourEditeur(client(), { worldId, entryKey: SRD });
+    if (apres.ok) expect((apres.fiche.blocks.find((b) => b.block_type === "spell_casting")?.data as { range: { value: number } }).range.value).toBe(45);
+
+    // Revenir à la portée d'origine (36 m) : la surcharge propre se réécrit à l'identique de la base.
+    expect(await enregistrerFiche(client(), { worldId, entryKey: SRD, entryType: "spell", name: lue.fiche.name, blocks: originaux })).toMatchObject({ ok: true });
+    const retour = await lireFichePourEditeur(client(), { worldId, entryKey: SRD });
+    if (retour.ok) expect((retour.fiche.blocks.find((b) => b.block_type === "spell_casting")?.data as { range: { value: number } }).range.value).toBe(36);
+  });
+});

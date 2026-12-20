@@ -15,6 +15,8 @@ import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { clearWorldRuleEntriesCache } from "@/components/blocks/useWorldRuleEntries";
 import HomebrewEditForm, { isEditableHomebrewType } from "@/components/rules/HomebrewEditForm";
 import PlayableBricksEditor from "@/components/rules/PlayableBricksEditor";
+import EditeurDeFiche from "@/components/rules/editeur/EditeurDeFiche";
+import { typeBranche } from "@/lib/ui/editeurDeFiche";
 import CurrencySystemEditor from "@/components/rules/CurrencySystemEditor";
 import BadgeCouverture from "@/components/rules/BadgeCouverture";
 import PucesIdentite, { BLOCS_EN_PUCES } from "@/components/rules/PucesIdentite";
@@ -55,11 +57,14 @@ export default function RuleEntryView({
   entry,
   worldSlug,
   playerRestricted,
+  apercu,
 }: {
   entry: RuleEntryDetail;
   worldSlug: string;
   /** Coquille joueur : ni ⋮, ni bascule, ni données brutes ; badge « Règle de la table ». */
   playerRestricted?: boolean;
+  /** V4-63 : l'aperçu de l'éditeur de fiche ; la fiche telle qu'elle sera, sans ⋮ ni bascule. */
+  apercu?: boolean;
 }) {
   const t = useTranslations("regles");
   const router = useRouter();
@@ -82,8 +87,11 @@ export default function RuleEntryView({
   const typeModifiable = isEditableHomebrewType(entry.entryType);
   const modifieeDansVariante = estModifieeDansVariante(entry.modifiedBlockTypes, entry.houseVersion);
 
+  // V4-63 : une famille branchée sur l'éditeur de fiche unique s'y modifie toute, fiche maison comme fiche héritée.
+  const editeurUnique = typeBranche(entry.entryType);
   const entrees = entreesMenuRegle({
-    playerRestricted: !!playerRestricted,
+    playerRestricted: !!playerRestricted || !!apercu,
+    editeurUnique,
     isHomebrew: entry.isHomebrew,
     houseVersion: entry.houseVersion,
     isOfficialBase: entry.isOfficialBase,
@@ -210,7 +218,22 @@ export default function RuleEntryView({
         {deleteError && <p className="mt-0.5 text-xs text-danger">{deleteError}</p>}
       </div>
 
-      {editing && (
+      {editing && editeurUnique && (
+        <EditeurDeFiche
+          worldSlug={worldSlug}
+          entryType={entry.entryType}
+          entryKey={entry.entryKey}
+          apercu={(e) => <RuleEntryView entry={e} worldSlug={worldSlug} apercu />}
+          onDone={(cle) => {
+            setEditing(false);
+            if (cle !== entry.entryKey) router.push(`/m/${worldSlug}/regles/${cle}`);
+            else relireFiche();
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      )}
+
+      {editing && !editeurUnique && (
         <HomebrewEditForm
           worldSlug={worldSlug}
           entryType={entry.entryType}
@@ -247,6 +270,9 @@ export default function RuleEntryView({
         />
       )}
 
+      {/* V4-63 : pendant la saisie, l'aperçu de l'éditeur montre la fiche ; la page ne la montre pas deux fois. */}
+      {!(editing && editeurUnique) && (
+      <>
       <MissingBlocksBanner missingBlocks={entry.missingBlocks} />
 
       <div className="flex flex-col">
@@ -279,7 +305,7 @@ export default function RuleEntryView({
               // V4-59 (esquisse A) : un objet qui lance des sorts les montre en tableau soigné, pas en briques.
               <CeQuIlLance key={block.id} vue={entry.itemCasts} worldSlug={worldSlug} />
             ) : (
-              <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted} />
+              <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted || apercu} />
             )
           )}
         {/* V4-117 (esquisse A) : la carte de chaque créature que la fiche convoque. */}
@@ -298,9 +324,11 @@ export default function RuleEntryView({
           entry.blocks
             .filter((block) => block.blockType === "custom_table")
             .map((block) => (
-              <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted} />
+              <RuleBlockRenderer key={block.id} block={block} worldSlug={worldSlug} outgoingRefs={entry.outgoingRefs} sansBascule={playerRestricted || apercu} />
             ))}
       </div>
+      </>
+      )}
 
       <ConfirmDialog
         open={confirmingDelete}

@@ -1,5 +1,5 @@
 import type { ActivationBlockData, SpellCastTrigger } from "../schemas/rule-blocks/playable";
-import { SPELL_SCHOOLS, type SpellSchool } from "./homebrewSpell";
+import { SPELL_SCHOOLS, type SpellSchool } from "../schemas/rule-blocks/spellBlocks";
 
 /**
  * V3.1-205 — les utilisations qu'une fiche propose juste après un sort lancé

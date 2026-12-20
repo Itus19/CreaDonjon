@@ -1,11 +1,11 @@
 import { z } from "zod";
 import { zEquipmentCondition, zFormulaNode, zLocalized } from "./primitives";
-import { zCondition, type EffectNode } from "../../rules/triggers";
-import { appliedEffectIds, EFFECT_TARGET_KINDS, zDurableEffect, zEffectList, zEffectTargets, zEffectVariant, zPassage } from "./effectVocabulary";
+import { zCondition } from "../../rules/triggers";
+import { appliedEffectIds, effectBrickPaths, EFFECT_TARGET_KINDS, zDurableEffect, zEffectList, zEffectTargets, zEffectVariant, zPassage } from "./effectVocabulary";
 
 // V4-61 (ADR 0152) : le vocabulaire commun vit dans `effectVocabulary.ts` ; ces noms restent pour les appelants.
 export { zPassage, zEndsOn, zDurableEffect, type DurableEffect, type DurableEffectDuration, type DurableEffectEnd } from "./effectVocabulary";
-import { SPELL_SCHOOLS } from "../../rules/homebrewSpell";
+import { SPELL_SCHOOLS } from "./spellBlocks";
 
 /**
  * V3.1-129 (ADR 0060) — les trois blocs de règle de la fondation des règles
@@ -505,14 +505,6 @@ export const zActivation = z.object({
 });
 export type Activation = z.infer<typeof zActivation>;
 
-function effectPaths(prefix: string, effects: readonly EffectNode[]): string[] {
-  return effects.flatMap((e, i) => {
-    const p = `${prefix}.${i}`;
-    if (e.action !== "saving_throw") return [p];
-    return [p, ...effectPaths(`${p}.on_fail`, e.on_fail ?? []), ...effectPaths(`${p}.on_pass`, e.on_pass ?? [])];
-  });
-}
-
 /**
  * V3.1-132 — les chemins des briques d'une activation, dans l'ordre de
  * l'éditeur : coût, cibles, effets (branches de sauvegarde comprises), puis
@@ -522,8 +514,8 @@ export function brickPaths(a: Pick<Activation, "effects" | "variants">): string[
   return [
     "cost",
     "targets",
-    ...effectPaths("effects", a.effects),
-    ...(a.variants ?? []).flatMap((v, k) => effectPaths(`variants.${k}.effects`, v.effects)),
+    ...effectBrickPaths("effects", a.effects),
+    ...(a.variants ?? []).flatMap((v, k) => effectBrickPaths(`variants.${k}.effects`, v.effects)),
   ];
 }
 
