@@ -1321,3 +1321,46 @@ describe("V4-184 — les têtes de l'hydre", () => {
     expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-hyd", key: "tetes:4:0:100" });
   });
 });
+
+FICHES.ame = {
+  __v: 1, size: "Medium", creature_type: "Undead", ac: { value: 13 }, hp: { value: 67 }, speed: "5 ft., Fly 60 ft. (hover)",
+  abilities: { str: 6, dex: 16, con: 16, int: 12, wis: 14, cha: 15 }, traits: [],
+  actions: [{ name: "Life Drain", text: "Melee Attack Roll: +6, reach 5 ft. Hit: 21 (4d8 + 3) Necrotic damage. If the target is a creature, its Hit Point maximum decreases by an amount equal to the damage taken." }],
+  reactions: [], legendary_actions: [],
+};
+FICHES.vampire = {
+  __v: 1, size: "Medium or Small", creature_type: "Undead", ac: { value: 16 }, hp: { value: 195 }, speed: "40 ft., Climb 40 ft.",
+  abilities: { str: 18, dex: 18, con: 18, int: 17, wis: 15, cha: 18 }, traits: [],
+  actions: [
+    { name: "Multiattack (Vampire Form Only)", text: "The vampire makes two Grave Strike attacks and uses Bite." },
+    { name: "Grave Strike (Vampire Form Only)", text: "Melee Attack Roll: +9, reach 5 ft. Hit: 8 (1d8 + 4) Bludgeoning damage plus 7 (2d6) Necrotic damage. If the target is a Large or smaller creature, it has the Grappled condition (escape DC 14) from one of two hands." },
+    {
+      name: "Bite (Bat or Vampire Form Only)",
+      text: "Constitution Saving Throw: DC 17, one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition. Failure: 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage. The target's Hit Point maximum decreases by an amount equal to the Necrotic damage taken, and the vampire regains Hit Points equal to that amount.",
+    },
+  ],
+  reactions: [], legendary_actions: [],
+};
+
+describe("V4-184 — le maximum de PV qui baisse (Drain de vie, Morsure du vampire)", () => {
+  it("le Drain de vie de l'âme-en-peine baisse le maximum du personnage d'autant que les dégâts, jusqu'au repos long", async () => {
+    lignes = [pj(), { id: "p-ame", entity_id: "ame", label: "l'âme-en-peine", is_ally: false, initiative: 10, display_order: 1, hp_current: 67, hp_max: 67, ac: 13, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    const m = /Le maximum de points de vie d'Ysolde baisse de (\d+) \(Life Drain\) : (\d+), jusqu'à son prochain repos long\./.exec(faits);
+    expect(m).not.toBeNull();
+    expect(Number(m![1]) + Number(m![2])).toBe(60);
+    const pose = effetsPoses.find((e) => JSON.stringify(e).includes("hp.max"));
+    expect(pose?.bearer).toEqual({ entityId: "pj" });
+    expect(ecrits).toContainEqual({ id: "p-pj", patch: { hpMax: Number(m![2]) } });
+  });
+  it("le vampire empoigne de ses Frappes, puis mord sa proie : le nécrotique baisse le maximum et le soigne", async () => {
+    lignes = [{ ...pj(), hp_current: 200, hp_max: 200 }, { id: "p-vamp", entity_id: "vampire", label: "le vampire", is_ally: false, initiative: 10, display_order: 1, hp_current: 150, hp_max: 195, ac: 16, conditions: [], pos_x: null, pos_y: null }];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Grave Strike");
+    expect(faits).toContain("Bite");
+    expect(faits).toMatch(/Le maximum de points de vie d'Ysolde baisse de \d+ \(Bite\)/);
+    expect(faits).toContain("le vampire utilise Bite (dégâts :");
+    expect(faits).toContain("perforants et nécrotiques");
+    expect(faits).toMatch(/le vampire regagne \d+ PV\./);
+  });
+});

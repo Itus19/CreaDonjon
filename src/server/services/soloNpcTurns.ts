@@ -32,8 +32,9 @@ import { barrieresALaTeleportation, coupsDuMoment, effetDuPeriodique, periodique
 import type { DamageDefenses } from "@/src/core/rules/sheet";
 import { cacheBonus, changementDeFormeBonus, choisirDeplacementBonus, deplacementsBonus, deplacementsParPreference, desengagementBonus, phraseDeDeplacement, type DeplacementBonus, type MilieuDuPnj } from "@/src/core/rules/actionBonusPnj";
 import { multiattaqueDesActions, sequenceDeMultiattaque, type Multiattack } from "@/src/core/rules/multiattaque";
+import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
-import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
+import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -2347,6 +2348,8 @@ async function jouerTourDesPnjSansSelles(
       if (jet.touche && pnj.entity_id && moulinets.has(pnj.entity_id) && moulinetDeclenche({ pvAvant: pvAvantLeCoup, pvMax: cible.hp_max ?? 0, degats })) moulinetsOuverts.add(pnj.id);
       // V4-142 : la touche qui empoigne sous condition de taille (Morsure du ver pourpre), avec sa source et son entrave.
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
+      // V4-184 : le Drain de vie (âme-en-peine, spectre, golem d'argile) : le maximum de PV baisse d'autant que les dégâts subis.
+      if (jet.touche) await drainerLeMaximum(pnj, cible, attaque.name, Math.max(0, pvAvantLeCoup - (pv.get(cible.id) ?? 0)), jet.parts);
       // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
       if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
@@ -2799,8 +2802,9 @@ async function jouerTourDesPnjSansSelles(
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
     const carac = ABILITY_LABELS[cap.ability];
-    const type = cap.failDamage ? (DAMAGE_TYPE_LABELS_FR[cap.failDamage.type] ?? cap.failDamage.type) : "";
-    faits.push(`${pnj.label} utilise ${abilityName(cap.name)}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
+    // V4-184 : deux types (Morsure du vampire : « perforants et nécrotiques ») ; le nom sans sa mention de forme.
+    const type = r.parts.map((x) => DAMAGE_TYPE_LABELS_FR[x.type] ?? x.type).join(" et ");
+    faits.push(`${pnj.label} utilise ${nomSansForme(abilityName(cap.name))}${cap.failDamage ? ` (dégâts : ${r.degatsLances} ${type})` : ""}.`);
     let enPause = false;
     // V4-173 : les dégâts du personnage en dernier, après la zone entière (une réaction aux dégâts subis peut les changer).
     let degatsDuPjCap: number | undefined;
@@ -2878,11 +2882,18 @@ async function jouerTourDesPnjSansSelles(
         degatsDuPjCap = issue.degats;
         continue;
       }
-      await toucher(p, issue.degats, issue.etats, cap.failDamage ? [cap.failDamage.type] : []);
+      const pvAvant = pv.get(p.id) ?? 0;
+      // V4-184 : deux dégâts typés (Morsure du vampire) suivent chacun sa défense, au prorata de ce qui touche.
+      const partsDuCoup = r.parts.length > 1 && r.degatsLances > 0 ? r.parts.map((x) => ({ type: x.type, amount: Math.round((x.amount * issue.degats) / r.degatsLances) })) : undefined;
+      await toucher(p, issue.degats, issue.etats, r.parts.map((x) => x.type), partsDuCoup);
       await tenirSiRepetee(cap, p, issue.etats, pnj);
+      // V4-184 : le maximum de PV qui baisse des dégâts subis (Drain de vie de la nécrophage, Morsure du vampire).
+      if (issue.degats > 0) await drainerLeMaximum(pnj, p, cap.name, Math.max(0, pvAvant - (pv.get(p.id) ?? 0)), r.parts);
     }
     if (enPause) return "pause";
+    const pvDuPjAvant = pv.get(pj.id) ?? 0;
     if (degatsDuPjCap !== undefined && (await degatsSansAttaqueSurLePj(pnj, degatsDuPjCap, cap.failDamage?.type ?? null, `${abilityName(cap.name)} de ${pnj.label} atteint ${pj.label}`))) return "fini";
+    if (degatsDuPjCap !== undefined && degatsDuPjCap > 0) await drainerLeMaximum(pnj, pj, cap.name, Math.max(0, pvDuPjAvant - (pv.get(pj.id) ?? 0)), r.parts);
     return "suite";
   };
   /** V4-176 : l'état d'une capacité à sauvegarde refaite (Effroi, Visage troublant), tenu par un effet qui dure sur qui l'a raté. */
@@ -2954,10 +2965,13 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : Dévorer les souvenirs (aboleth) : une créature qu'il tient, Charmée par lui ou empoignée, même de son camp.
     if (cap.proies) {
       const { etats, portee } = cap.proies;
+      // V4-184 : la Morsure du vampire : une créature Empoignée, Neutralisée ou Entravée, d'où que vienne l'état ; un ennemi.
       const tenue = (l: CombatParticipantRow) =>
-        (etats.includes("grappled") && prises.some((x) => x.cibleId === l.id && x.sourceId === pnj.id)) || (etats.includes("charmed") && charmesPar.has(`${l.id}:${pnj.id}`));
+        cap.proies!.quiconque
+          ? campDe(l) !== camp && etats.some((e) => clesDEtats(l).includes(e))
+          : (etats.includes("grappled") && prises.some((x) => x.cibleId === l.id && x.sourceId === pnj.id)) || (etats.includes("charmed") && charmesPar.has(`${l.id}:${pnj.id}`));
       const proie = lignes
-        .filter((l) => l.id !== pnj.id && auCombat(l) && !estObjetDeSort(l) && tenue(l) && (loin(l) ?? 0) <= portee + 0.01)
+        .filter((l) => l.id !== pnj.id && auCombat(l) && !estObjetDeSort(l) && tenue(l) && (loin(l) ?? (cap.proies!.quiconque && contactEntre(pnj, l) === false ? Number.POSITIVE_INFINITY : 0)) <= portee + 0.01)
         .sort((a, b) => Number(b.id === pj.id) - Number(a.id === pj.id))[0];
       return proie ? [proie.id] : [];
     }
@@ -3555,6 +3569,50 @@ async function jouerTourDesPnjSansSelles(
    * s'en dégager et pour être engloutie), et l'entrave tombe avec elle (marque `entrave_par_prise`).
    */
   /** V4-184 — la sauvegarde de la touche qui pétrifie, sur une cible debout pas encore entravée ni pétrifiée. Rend `true` si le tour s'arrête. */
+  /**
+   * V4-184 — la baisse du maximum de PV que porte une action (« its Hit Point maximum decreases by an amount equal to
+   * the damage taken ») : la ligne de combat perd autant de PV maximum ; le personnage porte en plus un effet qui dure
+   * jusqu'à son repos long (`effetDeDrain`, lu par sa fiche). Un maximum ramené à 0 tue. Coût : une écriture de ligne,
+   * et pour le personnage une insertion d'effet (et son état de jeu s'il en meurt).
+   */
+  const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
+    const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
+    const drain = action ? drainDuMaximum(action.text) : null;
+    if (!drain || cible.hp_max === null) return;
+    const montant = Math.min(cible.hp_max, montantDuDrain(drain, { subis, parts }));
+    if (montant <= 0) return;
+    const maxApres = cible.hp_max - montant;
+    if (cible.id === pj.id && pj.entity_id) {
+      const effet = effetDeDrain({ cle: abilityKey(nomDeLAction), nom: abilityName(nomDeLAction), montant, porteur: pj.entity_id, sourceId: source.id, round: combat.round });
+      const row = effectToRow(effet, effet.effectId);
+      await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: pj.entity_id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+    }
+    await updateCombatParticipant(supabase, cible.id, { hpMax: maxApres });
+    cible.hp_max = maxApres;
+    faits.push(`Le maximum de points de vie ${deNom(cible.label)} baisse de ${montant} (${nomSansForme(abilityName(nomDeLAction))}) : ${maxApres}${cible.id === pj.id ? ", jusqu'à son prochain repos long" : ""}.`);
+    if (maxApres === 0) {
+      faits.push(`${cible.label} meurt, son maximum de points de vie ramené à 0.`);
+      if (cible.id === pj.id && pj.entity_id) {
+        const etat = await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId);
+        if (etat && etat.death_saves.fail < 3) {
+          const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+          await applyRuntimeStateChange(supabase, { entityId: pj.entity_id, campaignId: params.campaignId, patch: { death_saves: { success: etat.death_saves.success, fail: 3 } }, note: `Maximum de PV ramené à 0 par ${source.label}`, sessionId, actor: "system", actorUserId: null });
+          if (etatPj) etatPj.death_saves = { ...etatPj.death_saves, fail: 3 };
+          pjMourant = false;
+        }
+      }
+    }
+    // « and the vampire regains Hit Points equal to that amount » : la source regagne autant de PV.
+    if (drain.soigneLaSource) {
+      const avant = pv.get(source.id) ?? 0;
+      const apres = Math.min(source.hp_max ?? avant + montant, avant + montant);
+      if (apres > avant) {
+        pv.set(source.id, apres);
+        effets.push({ action: "heal", who: `participant:${source.id}`, amount: apres - avant });
+        faits.push(`${source.label} regagne ${apres - avant} PV.`);
+      }
+    }
+  };
   const petrificationApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<boolean> => {
     const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
     const cap = action ? petrificationALaTouche(action) : null;
