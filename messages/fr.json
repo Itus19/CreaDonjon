@@ -1941,7 +1941,8 @@
       "frappe": "Frappé au passage",
       "laisse": "Laissé partir",
       "erreur": "La réponse n'a pas pu être envoyée.",
-      "aria": "Attaque d'opportunité sur {nom}"
+      "aria": "Attaque d'opportunité sur {nom}",
+      "place": "Où te places-tu ?"
     },
     "pretOffre": {
       "question": "{nom} déclenche ton action prête. Qui vises-tu ?",

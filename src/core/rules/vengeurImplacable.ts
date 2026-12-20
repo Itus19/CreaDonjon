@@ -1,4 +1,7 @@
 import { MARQUE_IMMOBILISE } from "./objetsJetes";
+import { distance, type Point } from "./geometry";
+import { moveToward, stepToward } from "./npcPlanMoves";
+import type { SpacePlan } from "../worldgen/spacePlan";
 
 /**
  * V4-197 (Vengeur implacable) — ce qu'une attaque d'Opportunité qui touche fait de plus quand la fiche de
@@ -56,4 +59,48 @@ export function pasSurLeDemiDeplacement(once: Readonly<Record<string, string>>, 
   if (restant === null) return null;
   const moved = Math.max(0, metres);
   return { reste: Math.max(0, restant - moved), over: moved > restant + 1e-6, moved };
+}
+
+export type PlaceDuDemiDeplacement = { cle: string; label: string; point: Point; metres: number };
+
+/**
+ * V4-197 (Vengeur implacable, esquisse A) — en solo, les places que la carte d'opportunité propose après le coup,
+ * calculées sur le plan dans la moitié de la Vitesse : rester (d'abord), s'écarter des ennemis, rejoindre chaque
+ * allié, aller vers chaque autre ennemi (pas celui qu'il vient d'arrêter). Les murs et le mobilier comptent ;
+ * une place qui ne bouge pas (déjà au contact) n'est pas proposée deux fois.
+ */
+export function placesDuDemiDeplacement(p: {
+  plan: SpacePlan;
+  at: Readonly<Record<string, Point>>;
+  pjId: string;
+  metres: number;
+  arrete: string;
+  ennemis: readonly { id: string; label: string }[];
+  allies: readonly { id: string; label: string }[];
+}): PlaceDuDemiDeplacement[] {
+  const depart = p.at[p.pjId];
+  if (!depart) return [];
+  const rester: PlaceDuDemiDeplacement = { cle: "rester", label: "Rester au contact", point: depart, metres: 0 };
+  if (p.metres <= 0) return [rester];
+  const at = { ...p.at };
+  const bouge = (cle: string, label: string, m: { point: Point } | null): PlaceDuDemiDeplacement[] => {
+    if (!m) return [];
+    const metres = Math.round(distance(depart, m.point) * 10) / 10;
+    return metres >= 0.5 ? [{ cle, label, point: m.point, metres }] : [];
+  };
+  // S'écarter : à l'opposé du barycentre des ennemis présents sur le plan.
+  const poses = p.ennemis.flatMap((e) => (at[e.id] ? [at[e.id]!] : []));
+  let ecarter: PlaceDuDemiDeplacement[] = [];
+  if (poses.length > 0) {
+    const c = { x: poses.reduce((t, q) => t + q.x, 0) / poses.length, y: poses.reduce((t, q) => t + q.y, 0) / poses.length };
+    const d = distance(depart, c) || 1;
+    const loin = { x: depart.x + ((depart.x - c.x) / d) * p.metres, y: depart.y + ((depart.y - c.y) / d) * p.metres };
+    const vise = { x: Math.min(Math.max(loin.x, 0.5), p.plan.width - 0.5), y: Math.min(Math.max(loin.y, 0.5), p.plan.depth - 0.5) };
+    ecarter = bouge("ecarter", "S'écarter des ennemis", stepToward(p.plan, at, p.pjId, vise, p.metres));
+  }
+  const allies = p.allies.filter((a) => at[a.id]).flatMap((a) => bouge(`allie:${a.id}`, `Rejoindre ${a.label}`, moveToward(p.plan, at, p.pjId, a.id, p.metres)));
+  const ennemis = p.ennemis
+    .filter((e) => e.id !== p.arrete && at[e.id])
+    .flatMap((e) => bouge(`ennemi:${e.id}`, `Aller vers ${e.label}`, moveToward(p.plan, at, p.pjId, e.id, p.metres)));
+  return [rester, ...ecarter, ...allies, ...ennemis].slice(0, 6);
 }

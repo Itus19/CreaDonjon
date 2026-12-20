@@ -1667,6 +1667,9 @@ async function jouerTourDesPnjSansSelles(
     !enAttente && (scene.npcEnPause?.opportunite || scene.npcEnPause?.pret?.declencheur === "sortie") && scene.npcEnPause.combatId === combat.id
       ? lignes.find((l) => l.id === scene.npcEnPause!.pnjParticipantId)
       : undefined;
+  // V4-197 (Vengeur implacable) : le coup au passage était déjà joué, la place restait à choisir : il reste sur place.
+  const coupDejaJoue = oubliee && scene.npcEnPause?.demiDeplacement ? scene.npcEnPause.demiDeplacement.faits : null;
+  if (coupDejaJoue) faits.push(...coupDejaJoue);
   // V4-67 : une action prête offerte et restée sans réponse (une autre phrase) : « Pas encore ».
   const pretOublie = !enAttente && scene.npcEnPause?.pret && scene.npcEnPause.combatId === combat.id ? scene.npcEnPause.pnjParticipantId : null;
   // Celui qui ne faisait que se déplacer (`vers`) rejouera son tour normalement : rien à achever.
@@ -6332,7 +6335,7 @@ async function jouerTourDesPnjSansSelles(
       ...(reactionOubliee ? { reprise_reaction: { pnj_participant_id: reactionOubliee.pnjParticipantId, reagi: false } } : {}),
       ...(pause?.opportunite ? { opportunite: { pnj_participant_id: pause.pnjParticipantId, pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "" } } : {}),
       ...(reponseOpportunite && enAttente ? { reprise_opportunite: { pnj_participant_id: enAttente.pnjParticipantId, frappe: reponseOpportunite.frappe } } : {}),
-      ...(oubliee && scene.npcEnPause?.opportunite ? { reprise_opportunite: { pnj_participant_id: oubliee.id, frappe: false } } : {}),
+      ...(oubliee && scene.npcEnPause?.opportunite ? { reprise_opportunite: { pnj_participant_id: oubliee.id, frappe: coupDejaJoue !== null } } : {}),
       // V4-67 (esquisse B) : l'action prête offerte (la carte du fil et ses cibles), puis la réponse.
       ...(pause?.pret
         ? {

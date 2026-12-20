@@ -7,7 +7,9 @@ import { optionEnBonusDuSolo } from "./sortsRapides";
 import { aurasDeLaLanceuseSur, saveRuleOutcome } from "./forcedSaveFailure";
 import { figerZone } from "./zones";
 import { runEffectList } from "./effectList";
-import { demiDeplacementRestant, pasSurLeDemiDeplacement, poserDemiDeplacement, suiteDeLOpportunite } from "./vengeurImplacable";
+import { demiDeplacementRestant, pasSurLeDemiDeplacement, placesDuDemiDeplacement, poserDemiDeplacement, suiteDeLOpportunite } from "./vengeurImplacable";
+import { distance } from "./geometry";
+import type { SpacePlan } from "../worldgen/spacePlan";
 import type { ResolvedFeature } from "./sheet";
 import { applyRollOperations, attaquesEnRetour, EMPTY_TURN_USAGE, eligibleReactions, outcomeOf, type PendingRoll } from "./rollWindow";
 import type { Activation } from "../schemas/rule-blocks/playable";
@@ -256,5 +258,36 @@ describe("V4-197 — Vengeur implacable : le demi-déplacement se compte", () =>
     expect(pas).toEqual({ reste: 1.5, over: false, moved: 3 });
     expect(pasSurLeDemiDeplacement(poserDemiDeplacement(once, "r2t1", pas!.reste), "r2t1", 3)?.over).toBe(true);
     expect(pasSurLeDemiDeplacement({}, "r2t1", 3)).toBeNull();
+  });
+});
+
+describe("V4-197 — Vengeur implacable : les places du demi-déplacement en solo (esquisse A)", () => {
+  const salle: SpacePlan = { width: 20, depth: 12, exits: [], furniture: [], unplaced: [] };
+  const at = { pj: { x: 5, y: 5 }, orc: { x: 6, y: 5 }, gobelin: { x: 13, y: 5 }, lyra: { x: 5, y: 11 } };
+  const places = placesDuDemiDeplacement({
+    plan: salle,
+    at,
+    pjId: "pj",
+    metres: 4.5,
+    arrete: "orc",
+    ennemis: [{ id: "orc", label: "l'orc" }, { id: "gobelin", label: "le gobelin" }],
+    allies: [{ id: "lyra", label: "Lyra" }],
+  });
+
+  it("propose Rester d'abord, puis s'écarter, rejoindre un allié, aller vers un autre ennemi", () => {
+    expect(places.map((p) => p.cle)).toEqual(["rester", "ecarter", "allie:lyra", "ennemi:gobelin"]);
+    expect(places[0]!.point).toEqual({ x: 5, y: 5 });
+  });
+
+  it("chaque place tient dans le demi-déplacement, et s'écarter éloigne des ennemis", () => {
+    for (const p of places) expect(distance(at.pj, p.point)).toBeLessThanOrEqual(4.5 + 1e-6);
+    const ecart = places.find((p) => p.cle === "ecarter")!;
+    expect(distance(ecart.point, at.orc)).toBeGreaterThan(distance(at.pj, at.orc));
+    expect(places.find((p) => p.cle === "ennemi:gobelin")!.label).toBe("Aller vers le gobelin");
+  });
+
+  it("l'ennemi arrêté n'est pas une destination, et sans mètres rien que Rester", () => {
+    expect(places.some((p) => p.cle === "ennemi:orc")).toBe(false);
+    expect(placesDuDemiDeplacement({ plan: salle, at, pjId: "pj", metres: 0, arrete: "orc", ennemis: [], allies: [] }).map((p) => p.cle)).toEqual(["rester"]);
   });
 });

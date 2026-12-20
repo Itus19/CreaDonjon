@@ -1940,7 +1940,8 @@
       "frappe": "Struck as they went",
       "laisse": "Let go",
       "erreur": "The answer could not be sent.",
-      "aria": "Opportunity attack on {nom}"
+      "aria": "Opportunity attack on {nom}",
+      "place": "Where do you move?"
     },
     "pretOffre": {
       "question": "{nom} triggers your readied action. Who do you target?",
