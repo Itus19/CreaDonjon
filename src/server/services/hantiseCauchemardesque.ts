@@ -5,7 +5,8 @@ import type { SceneState } from "@/src/core/rules/scene";
 import { rollDice } from "@/src/core/dice/roll";
 import type { Rng } from "@/src/core/dice/rng";
 import { DES_DU_REVE, issueDeLaHantise } from "@/src/core/rules/declencheursDeMonstre";
-import { effectFromRow } from "@/src/core/rules/durableEffects";
+import { effectFromRow, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
+import { effetDeDrain } from "@/src/core/rules/drainDuMaximum";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -18,8 +19,11 @@ export interface HantiseDeLaNuit {
   scene: SceneState;
   /** Ce que le personnage a vu en rêve, dit au réveil. */
   phrase: string;
-  /** Ratée : pas de bénéfice du repos, et ces dégâts psychiques au réveil. */
-  tourmente: { degats: number } | null;
+  /**
+   * Ratée : pas de bénéfice du repos, et ces dégâts psychiques au réveil ; le maximum de PV baisse d'autant (« the
+   * target's Hit Point maximum decreases by an amount equal to that damage »), jusqu'à un vrai repos long.
+   */
+  tourmente: { degats: number; drain: ActiveDurableEffect } | null;
 }
 
 /**
@@ -59,7 +63,7 @@ export async function hantiseDeLaNuit(
   }
   return {
     scene,
-    phrase: `Dans la nuit, ${qui} hante ton rêve (Hantise cauchemardesque) ; tu ne t'en défais pas (Sagesse ${total} contre DD ${guenaude.dc}). Tu te réveilles sans le bénéfice du repos et subis ${issue.degats} dégâts psychiques.`,
-    tourmente: { degats: issue.degats },
+    phrase: `Dans la nuit, ${qui} hante ton rêve (Hantise cauchemardesque) ; tu ne t'en défais pas (Sagesse ${total} contre DD ${guenaude.dc}). Tu te réveilles sans le bénéfice du repos et subis ${issue.degats} dégâts psychiques ; ton maximum de points de vie baisse d'autant jusqu'à ton prochain repos long.`,
+    tourmente: { degats: issue.degats, drain: effetDeDrain({ cle: "nightmare-haunting", nom: "Hantise cauchemardesque", montant: issue.degats, porteur: p.entityId, sourceId: guenaude.entityId, round: null, source: guenaude.entityId }) },
   };
 }

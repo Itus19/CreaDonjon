@@ -28,7 +28,7 @@ describe("hantiseDeLaNuit (V4-184)", () => {
   it("sauvegarde ratée : le repos perdu, 3d6 dégâts psychiques, la guenaude marquée pour ce jour", async () => {
     effets = [];
     const h = await hantiseDeLaNuit(supabase, { scene: hantee(), entityId: "pj", campaignId: "c", jour: 3, modSagesse: 1, rng: de(4) });
-    expect(h?.tourmente).toEqual({ degats: 12 });
+    expect(h?.tourmente).toMatchObject({ degats: 12, drain: { bearer: "pj", source: "guenaude", modifiers: [{ target: "hp.max", op: "add", value: -12 }], untilRest: "long" } });
     expect(h?.phrase).toContain("Sagesse 5 contre DD 14");
     expect(h?.scene.hantises?.pj).toEqual([{ entityId: "guenaude", nom: "la guenaude", dc: 14, dernierJour: 3 }]);
   });

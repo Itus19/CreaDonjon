@@ -44,14 +44,14 @@ export function montantDuDrain(p: ProfilDeDrain, x: { subis: number; parts: read
 }
 
 /** L'effet qui tient la baisse sur le personnage : −n à `hp.max`, jusqu'à son prochain repos long. */
-export function effetDeDrain(p: { cle: string; nom: string; montant: number; porteur: string; sourceId: string; round: number | null }): ActiveDurableEffect {
+export function effetDeDrain(p: { cle: string; nom: string; montant: number; porteur: string; sourceId: string; round: number | null; /** Hors combat : la source telle quelle (l'entité de la guenaude). */ source?: string }): ActiveDurableEffect {
   return {
     instanceId: `drain:${p.cle}:${p.porteur}`,
     effectId: p.cle,
     activationId: `drain:${p.cle}`,
     label: p.nom,
     bearer: p.porteur,
-    source: `participant:${p.sourceId}`,
+    source: p.source ?? `participant:${p.sourceId}`,
     conditions: [],
     modifiers: [{ target: "hp.max", op: "add", value: -p.montant }],
     concentration: false,
