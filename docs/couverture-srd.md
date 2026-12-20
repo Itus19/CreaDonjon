@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 210 | 32 | 97 | 339 | 62 % |
+| Sorts | 211 | 31 | 97 | 339 | 62 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 124 | 210 | 0 | 334 | 37 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 749 | 276 | 465 | 1490 | 50 % |
+| **Ensemble** | 750 | 275 | 465 | 1490 | 50 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 11 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 52 |
+| `other` (Autre) | 50 |
 
 ## Règles concernées, par brique
 
@@ -416,14 +416,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 52
+### `other` (Autre) — 50
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
 - Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
-- Apaisement des émotions (`calm-emotions`) : Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.
 - Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
@@ -452,7 +451,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
-- Sanctuaire (`sanctuary`) : toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse
 - Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
 - Lenteur (`slow`) : elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque
@@ -476,7 +474,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 31
+### Sorts non jouables, niveaux 0 à 3 — 30
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -501,7 +499,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
-- niveau 1 : Sanctuaire (`sanctuary`), partielle
 - niveau 0 : Crosse des druides (`shillelagh`), partielle
 - niveau 3 : Tempête de neige (`sleet-storm`), partielle
 - niveau 3 : Lenteur (`slow`), partielle
@@ -572,7 +569,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 73 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 67 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 68 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -592,7 +589,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 67 jouable(s) sur 107
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 6 | 7 | 86 % |
-| 1 | 14 | 15 | 93 % |
+| 1 | 15 | 15 | 100 % |
 | 2 | 15 | 17 | 88 % |
 | 3 | 14 | 19 | 74 % |
 | 4 | 2 | 9 | 22 % |

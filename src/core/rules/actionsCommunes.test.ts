@@ -8,6 +8,7 @@ import {
   issuesAvecEsquive,
   jouerActionCommune,
   lireActionCommune,
+  payerSeCacher,
   lireTournerLeVent,
   nomAideDans,
   sauvegardesAvecAvantage,
@@ -164,5 +165,24 @@ describe("V4-187 — « je tourne le vent » (Bourrasque) en solo", () => {
   it("ignore une hypothèse et une phrase sans vent", () => {
     expect(lireTournerLeVent("si je tourne le vent, il tombera", TOURNER_LE_VENT_FR)).toBeNull();
     expect(lireTournerLeVent("je tourne la tête", TOURNER_LE_VENT_FR)).toBeNull();
+  });
+});
+
+describe("V4-195 — Hâte à la table : l'action en plus limitée", () => {
+  const epuise = { at: "1:0", action: 0, bonus: 1, attacks: 0, extraNotMagic: 0 };
+  it("Foncer, l'action épuisée : l'action en plus le paie, sans dépassement, et double la vitesse", () => {
+    const r = jouerActionCommune(epuise, "dash", { vitesseMetres: 9, enBonusPermis: [], attacksPerAction: 1, compterGeste: false, actionLimitee: true });
+    expect(r).toMatchObject({ over: false, actionLimitee: true });
+    expect(r.budget.action).toBe(0);
+    expect(r.budget.extraMovement).toBe(9);
+  });
+  it("sans Hâte : hors budget", () => {
+    expect(jouerActionCommune(epuise, "dash", { vitesseMetres: 9, enBonusPermis: [], attacksPerAction: 1, compterGeste: false }).over).toBe(true);
+  });
+  it("Esquiver n'entre pas dans l'action en plus", () => {
+    expect(jouerActionCommune(epuise, "dodge", { vitesseMetres: 9, enBonusPermis: [], attacksPerAction: 1, compterGeste: false, actionLimitee: true }).over).toBe(true);
+  });
+  it("Se cacher, l'action épuisée : l'action en plus le paie", () => {
+    expect(payerSeCacher(epuise, { enBonusPermis: [], attacksPerAction: 1, actionLimitee: true })).toMatchObject({ over: false, actionLimitee: true });
   });
 });

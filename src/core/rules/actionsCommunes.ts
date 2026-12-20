@@ -131,7 +131,7 @@ export function jouerActionCommune(
 ): { budget: TurnBudget; over: boolean; enBonus: boolean; /** V4-195 : l'action en plus de Hâte l'a payée (l'appelant la date). */ actionLimitee?: true } {
   const enBonus = enActionBonus(budget, action, p.enBonusPermis);
   const cout = { kind: enBonus ? ("bonus" as const) : ("action" as const), ...(p.actionLimitee && (action === "dash" || action === "disengage") ? { actionLimitee: true } : {}) };
-  const r: { budget: TurnBudget; over: boolean; actionLimitee?: true } = p.compterGeste === false ? spendTurnBudget(budget, cout.kind, p.attacksPerAction) : depenserGeste(budget, cout, p.attacksPerAction);
+  const r: { budget: TurnBudget; over: boolean; actionLimitee?: true } = p.compterGeste === false ? aLaTable(budget, cout, p.attacksPerAction) : depenserGeste(budget, cout, p.attacksPerAction);
   let suite = r.budget;
   if (action === "disengage") suite = { ...suite, disengaged: true };
   if (action === "dash") suite = grantTurnBudget(suite, { kind: "movement", amount: p.vitesseMetres });
@@ -148,11 +148,20 @@ export function enActionBonus(budget: TurnBudget, action: ActionCommune | "hide"
  * l'action est prise) : payée sur le budget du tour, jamais bloquante
  * (hors budget signalé, ADR 0029). `compterGeste` : le solo compte le geste (V4-64).
  */
-export function payerSeCacher(budget: TurnBudget, p: { enBonusPermis: readonly string[]; attacksPerAction: number; compterGeste?: boolean }): { budget: TurnBudget; over: boolean; enBonus: boolean } {
+export function payerSeCacher(budget: TurnBudget, p: { enBonusPermis: readonly string[]; attacksPerAction: number; compterGeste?: boolean; /** V4-195 (Hâte) : Se cacher entre dans son action en plus (à la table ; le solo la passe par `depenserGeste`). */ actionLimitee?: boolean }): { budget: TurnBudget; over: boolean; enBonus: boolean; actionLimitee?: true } {
   const enBonus = enActionBonus(budget, "hide", p.enBonusPermis);
   const kind = enBonus ? ("bonus" as const) : ("action" as const);
-  const r = p.compterGeste ? depenserGeste(budget, { kind }, p.attacksPerAction) : spendTurnBudget(budget, kind, p.attacksPerAction);
-  return { budget: r.budget, over: r.over, enBonus };
+  const r: { budget: TurnBudget; over: boolean; actionLimitee?: true } = p.compterGeste ? depenserGeste(budget, { kind }, p.attacksPerAction) : aLaTable(budget, { kind, ...(p.actionLimitee ? { actionLimitee: true } : {}) }, p.attacksPerAction);
+  return { budget: r.budget, over: r.over, enBonus, ...(r.actionLimitee ? { actionLimitee: true as const } : {}) };
+}
+
+/**
+ * La dépense de la table (aucun geste compté) ; V4-195 (Hâte) : l'action épuisée, l'action en plus limitée la paie.
+ * L'appelant ne la propose que si elle n'est pas encore datée ce tour, et la date.
+ */
+function aLaTable(budget: TurnBudget, cout: { kind: "action" | "bonus"; actionLimitee?: boolean }, attacksPerAction: number): { budget: TurnBudget; over: boolean; actionLimitee?: true } {
+  const r = spendTurnBudget(budget, cout.kind, attacksPerAction);
+  return r.over && cout.actionLimitee && cout.kind === "action" ? { budget, over: false, actionLimitee: true } : r;
 }
 
 /** L'esquive vaut-elle ? La marque, et rien qui la fasse perdre. */

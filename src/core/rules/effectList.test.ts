@@ -255,3 +255,36 @@ describe("V4-113 — pousser, attirer, téléporter dans la liste d'effets (exem
     expect(r.ok && r.effects).toEqual([{ action: "teleport", who: "moine", range_m: 9, swap_with: "allie" }]);
   });
 });
+
+describe("V4-195 — Couteau de glace : les cibles après la première sont les voisines de l'explosion", () => {
+  const COUTEAU = zEffectPayload.parse({
+    targets: { kind: "creature" },
+    effects: [
+      { action: "attack", who: "target", reach: "ranged", source: "spell", bonus: { op: "num", value: 5 }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, damage_type: "piercing" }] },
+      { action: "saving_throw", who: "target", ability: "dex", dc: { op: "num", value: 13 }, splash_m: 1.5, on_fail: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 6 }, damage_type: "cold" }] },
+    ],
+    durable_effects: [],
+  });
+  const scene: TriggerContext = {
+    actors: {
+      mage: { conditions: [], features: [], numbers: {} },
+      b1: { conditions: [], features: [], numbers: { ac: 10, "save.dex": 0 } },
+      b2: { conditions: [], features: [], numbers: { ac: 10, "save.dex": 0 } },
+    },
+  };
+
+  it("la première est attaquée et sauvegarde ; la voisine ne fait que la sauvegarde", () => {
+    // d20 d'attaque 15 (touche), JS de b1 5 (raté), JS de b2 5 (raté).
+    const r = runEffectList({ ...base, ctx: scene, originId: "ice-knife", effects: COUTEAU.effects, durableEffects: [], targetIds: ["b1", "b2"], rng: faces(15, 5, 5) });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const attaques = r.effects.filter((e) => e.action === "attack");
+    expect(attaques.map((a) => a.who)).toEqual(["b1"]);
+    expect(r.effects.filter((e) => e.action === "saving_throw").map((s) => s.who)).toEqual(["b1", "b2"]);
+    expect(r.effects.filter((e) => e.action === "deal_damage").map((d) => (d.action === "deal_damage" ? [d.who, d.damage_type] : null))).toEqual([
+      ["b1", "piercing"],
+      ["b1", "cold"],
+      ["b2", "cold"],
+    ]);
+  });
+});

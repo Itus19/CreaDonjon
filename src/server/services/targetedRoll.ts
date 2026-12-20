@@ -1900,7 +1900,10 @@ export async function resolveTargetedRoll(
         kind: frappeDuMoine ? "bonus" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         // V4-137 : Lame assoiffée / dévorante, avec l'arme de pacte seulement.
-        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : (monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1),
+        // V4-195 (Lenteur) : un monstre ralenti n'a qu'une attaque par action Attaque (ses effets, déjà lus).
+        attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : effetsDeLAttaquant?.uneSeuleAttaque ? 1 : monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1,
+        // V4-195 (Hâte) : l'action en plus limitée paie une attaque de plus, une fois par tour.
+        ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : effetsDeLAttaquant?.actionEnPlusLimitee === true) ? { actionLimitee: true } : {}),
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
@@ -1925,6 +1928,7 @@ export async function resolveTargetedRoll(
         callerIsGm: !joueur,
         callerId: params.callerId,
       });
+      if (budget?.actionLimitee) hintsBefore.push(`${actorName} attaque avec l'action en plus de Hâte (une seule attaque).`);
       if (budget?.hordeBreaker === true) hintsBefore.push(`Briseur de hordes : cette attaque contre ${target.label} ne coûte rien au tour.`);
       else if (budget?.hordeBreaker === false) hintsBefore.push(`Briseur de hordes refusé (une fois par tour, après une attaque d'arme, contre une autre créature à 1,5 m de la première) : l'attaque se paie comme une autre. Le MJ tranche.`);
       if (budget?.interdit) hintsBefore.push(`${actorName} ne peut pas attaquer (${budget.interdit}) : le MJ tranche.`);

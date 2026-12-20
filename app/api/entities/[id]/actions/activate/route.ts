@@ -41,6 +41,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   teleport_occupied: "Ce point est déjà occupé : choisis un espace libre.",
   teleport_unseen: "Tu ne vois pas ce point : la téléportation exige un espace que tu vois.",
   target_unseen: "Le lanceur ne voit pas cette cible.",
+  target_warded: "Sanctuaire : la sauvegarde de Sagesse est ratée. Choisis une autre cible, ou l'attaque est perdue.",
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
   removal_not_allowed: "Cet état ne peut pas être retiré par ce geste.",
   weapon_not_held: "Il faut tenir une arme de corps à corps pour l'imprégner.",
