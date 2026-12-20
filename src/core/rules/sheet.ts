@@ -556,7 +556,7 @@ export interface DerivedSheet {
    * V4-195 (Crosse des druides, cibles `spell_weapon.die` et `spell_weapon.count`) : le gourdin ou le bâton tenu
    * frappe avec ce dé, par la caractéristique d'incantation. Absent : pas de sort sur l'arme.
    */
-  armeDeSort?: { count: number; faces: number; label: string };
+  armeDeSort?: { count: number; faces: number; label: string; damageType?: string };
   /**
    * V4-195 (Modification d'apparence, cibles `natural_weapon.<type>`) : la frappe à mains nues inflige ce dé, de ce
    * type, par la caractéristique d'incantation (`frappeAvecArmeNaturelle`). Absent : la frappe ordinaire.
@@ -1366,7 +1366,7 @@ export function characterSheet(
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
   const armeDeSort = facesDeSort.length > 0
-    ? { faces: Math.max(...facesDeSort.map((m) => m.value!)), count: Math.max(1, ...allModifiers.filter((m) => m.target === "spell_weapon.count" && (m.value ?? 0) > 0).map((m) => m.value!)), label: facesDeSort[0]!.label }
+    ? { faces: Math.max(...facesDeSort.map((m) => m.value!)), count: Math.max(1, ...allModifiers.filter((m) => m.target === "spell_weapon.count" && (m.value ?? 0) > 0).map((m) => m.value!)), label: facesDeSort[0]!.label, ...(drapeau("spell_weapon.force") ? { damageType: "force" } : {}) }
     : undefined;
   // V4-195 (Modification d'apparence) : l'arme naturelle posée, le plus grand dé l'emporte.
   const naturelles = allModifiers.filter((m) => m.target.startsWith("natural_weapon.") && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max")).sort((a, b) => b.value! - a.value!);

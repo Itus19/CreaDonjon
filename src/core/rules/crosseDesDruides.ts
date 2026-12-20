@@ -19,7 +19,7 @@ export function proprieteDeCaracteristique(a: Ability): string {
 }
 
 /** L'arme telle qu'elle frappe sous le sort : un gourdin ou un bâton prend le dé du sort et la caractéristique d'incantation ; une autre reste telle quelle. */
-export function sousLaCrosse(weapon: WeaponData, cleDeLArme: string, crosse: { count: number; faces: number } | undefined, caracDIncantation: Ability | undefined): WeaponData {
+export function sousLaCrosse(weapon: WeaponData, cleDeLArme: string, crosse: { count: number; faces: number; damageType?: string } | undefined, caracDIncantation: Ability | undefined): WeaponData {
   if (!crosse || !caracDIncantation || !ARMES_DE_LA_CROSSE.includes(cleDeLArme)) return weapon;
   const de = `${crosse.count}d${crosse.faces}`;
   return {
@@ -28,5 +28,7 @@ export function sousLaCrosse(weapon: WeaponData, cleDeLArme: string, crosse: { c
     // « Le dé de dégâts de l'arme passe à d8 » : à deux mains aussi.
     versatileDamageDice: weapon.versatileDamageDice === null ? null : de,
     properties: [...weapon.properties, proprieteDeCaracteristique(caracDIncantation)],
+    // Posé avec la variante « dégâts de force » (`spell_weapon.force`), le coup est de force.
+    ...(crosse.damageType ? { damageType: crosse.damageType } : {}),
   };
 }

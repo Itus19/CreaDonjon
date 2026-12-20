@@ -88,6 +88,8 @@ export interface ZoneFigee {
   level?: number;
   /** V4-167 : ce que la zone donne à qui elle touche, figé (cibles résolues, valeurs en nombres). */
   modifiers?: ModificateurDeZone[];
+  /** V4-195 (Invocation d'animaux) : ce que la zone donne à son lanceur seul, à `within_m` mètres au plus de son centre. */
+  source_modifiers?: { within_m: number; modifiers: ModificateurDeZone[] };
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls?: NonNullable<ZoneBrick["rolls"]>;
   condition_immunity_vs?: NonNullable<ZoneBrick["condition_immunity_vs"]>;
@@ -187,6 +189,12 @@ export const zZoneFigee = z.object({
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
     .optional(),
+  source_modifiers: z
+    .object({
+      within_m: z.number().positive().max(30),
+      modifiers: z.array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() })).min(1).max(20),
+    })
+    .optional(),
   /** V4-193 (Cercle magique) : les jets subis et l'immunité selon la source de qui s'y trouve. */
   rolls: zRollsBrick.optional(),
   condition_immunity_vs: zImmuniteSelonLaSource.optional(),
@@ -236,13 +244,15 @@ export function figerZone(
   /** V4-143 : l'orientation d'un mur sur le plan, en degrés (0 : vers +x) ; absent, 0. Le MJ la règle ensuite sur le plan. */
   angle = 0,
 ): ZoneFigee {
-  const modifiers = (zone.modifiers ?? []).flatMap((m): ModificateurDeZone[] => {
+  const figer = (m: NonNullable<ZoneBrick["modifiers"]>[number]): ModificateurDeZone[] => {
     const target = resoudreCible ? resoudreCible(m.target) : m.target;
     if (target === null || target.includes("{choice:")) return [];
     if (m.op !== "add" && m.op !== "set" && m.op !== "min" && m.op !== "max" && m.op !== "advantage" && m.op !== "disadvantage") return [];
     const value = m.value === undefined ? undefined : typeof m.value === "number" ? m.value : evaluate(m.value, refs, SANS_DE, "roll").value;
     return [{ target, op: m.op, ...(value !== undefined ? { value } : {}) }];
-  });
+  };
+  const modifiers = (zone.modifiers ?? []).flatMap(figer);
+  const duLanceur = (zone.source_modifiers?.modifiers ?? []).flatMap(figer);
   const taille = zone.area_size ? evaluate(zone.area_size, refs, SANS_DE, "roll").value : null;
   return {
     area: taille !== null && taille > 0 ? { ...zone.area, size: taille } : zone.area,
@@ -306,6 +316,7 @@ export function figerZone(
     ...(zone.dispels ? { dispels: { ...zone.dispels } } : {}),
     ...(refs["slot.level"] !== undefined ? { level: refs["slot.level"] } : {}),
     ...(modifiers.length > 0 ? { modifiers } : {}),
+    ...(zone.source_modifiers && duLanceur.length > 0 ? { source_modifiers: { within_m: zone.source_modifiers.within_m, modifiers: duLanceur } } : {}),
     ...(zone.rolls ? { rolls: zone.rolls } : {}),
     ...(zone.condition_immunity_vs ? { condition_immunity_vs: zone.condition_immunity_vs } : {}),
     ...(zone.barrier ? { barrier: { creature_types: [...zone.barrier.creature_types], blocks: zone.barrier.blocks, ...(zone.barrier.teleport_save_dc ? { teleport_dc: evaluate(zone.barrier.teleport_save_dc, refs, SANS_DE, "roll").value } : {}) } } : {}),
@@ -351,9 +362,16 @@ export function modificateursDesZones(
 ): { key: string; label: string; modifiers: ModificateurDeZone[] }[] {
   if (!creature.pos) return [];
   const pos = creature.pos;
-  return zones
+  const recus = zones
     .filter((z) => (z.zone.modifiers ?? []).length > 0 && dansLaZone(z, pos) && toucheParLaZone(z, creature, campDe))
     .map((z) => ({ key: `zone:${z.instanceId}`, label: z.label, modifiers: z.zone.modifiers ?? [] }));
+  // V4-195 (Invocation d'animaux) : le lanceur seul, à portée du centre de sa zone (la meute), quel que soit son camp.
+  const duLanceur = zones.flatMap((z) => {
+    const s = z.zone.source_modifiers;
+    if (!s || z.source !== creature.id || Math.hypot(pos.x - z.centre.x, pos.y - z.centre.y) > s.within_m + 1e-9) return [];
+    return [{ key: `zone:${z.instanceId}:lanceur`, label: z.label, modifiers: s.modifiers }];
+  });
+  return [...recus, ...duLanceur];
 }
 
 /**

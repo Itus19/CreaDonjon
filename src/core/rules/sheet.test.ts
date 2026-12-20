@@ -360,6 +360,9 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
       { target: "spell_weapon.count", op: "set", formula: parseFormula("1 + floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },
     ] };
     expect(characterSheet(build, ruleset, [], [crosse]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides" });
+    // Variante « Dégâts de force » : la fiche dit le type.
+    const deForce: ActiveEffect = { ...crosse, modifiers: [...crosse.modifiers, { target: "spell_weapon.force", op: "set", value: 1, layer: 7, source: "effect:shillelagh-force", label: "Crosse des druides" }] };
+    expect(characterSheet(build, ruleset, [], [deForce]).armeDeSort).toEqual({ count: 1, faces: 8, label: "Crosse des druides", damageType: "force" });
     // Lueur d'espoir : les soins reçus valent leur maximum.
     const lueur: ActiveEffect = { key: "beacon", label: "Lueur d'espoir", modifiers: [{ target: "heal.received_max", op: "set", value: 1, layer: 7, source: "effect:beacon-of-hope", label: "Lueur d'espoir" }] };
     expect(characterSheet(build, ruleset, [], []).healing.receivedMax).toBeUndefined();
