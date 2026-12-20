@@ -39,8 +39,21 @@ export function desDeBenediction(conditions: readonly string[]): { count: number
   return conditions.some((c) => c.startsWith(PREFIXE_BENEDICTION)) ? [{ count: 1, faces: 4, label: "Bénédiction" }] : [];
 }
 
-export function marqueDeSanctuaire(lanceurId: string, dd: number): string {
-  return `${PREFIXE_SANCTUAIRE}${lanceurId}:${dd}`;
+/** V4-184 : avec le round de pose, la marque dure une minute (10 rounds, `sanctuairesEchus`). */
+export function marqueDeSanctuaire(lanceurId: string, dd: number, round?: number): string {
+  return `${PREFIXE_SANCTUAIRE}${lanceurId}:${dd}${round !== undefined ? `:${round}` : ""}`;
+}
+
+/** Les rounds d'une minute. */
+const UNE_MINUTE = 10;
+
+/** V4-184 : les marques de Sanctuaire dont la minute est passée à ce round (une marque sans round tient). */
+export function sanctuairesEchus(conditions: readonly string[], round: number): string[] {
+  return conditions.filter((c) => {
+    if (!c.startsWith(PREFIXE_SANCTUAIRE)) return false;
+    const pose = c.slice(PREFIXE_SANCTUAIRE.length).split(":")[2];
+    return pose !== undefined && Number.isInteger(Number(pose)) && round - Number(pose) >= UNE_MINUTE;
+  });
 }
 
 /** Le Sanctuaire qui protège cette ligne ; `null` : aucun. */

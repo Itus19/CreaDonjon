@@ -24,6 +24,8 @@ type Ligne = { id: string; entity_id: string; label: string; is_ally: boolean; i
 let lignes: Ligne[] = [];
 /** V4-184 : l'identifiant du combat (une date de mort `zero_hp_at` le veut en UUID). */
 let idDuCombat = "c1";
+/** V4-184 : le round du combat lu, quand un test le fixe. */
+let roundDuCombat: number | null = null;
 let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 /** V4-184 : les déclencheurs de moral déjà testés, et l'état de jeu du personnage (ses jets contre la mort). */
@@ -60,7 +62,7 @@ vi.mock("@/src/server/services/soloRollWindow", () => ({
 /** V4-184 : la réponse forcée de la fenêtre de sauvegarde du personnage (une réaction possible, ou jouée d'office). */
 let fenetreDeSauvegarde: { kind: "window" } | { kind: "continue"; reussi: boolean; names: string } | null = null;
 vi.mock("@/src/server/repos/combats", () => ({
-  getCombatById: async () => ({ id: idDuCombat, status: "running", round: idDuCombat === "c1" ? 1 : 3 }),
+  getCombatById: async () => ({ id: idDuCombat, status: "running", round: roundDuCombat ?? (idDuCombat === "c1" ? 1 : 3) }),
   listCombatParticipants: async () => lignes,
   updateCombat: async () => undefined,
   updateCombatParticipant: async (_s: unknown, id: string, patch: Record<string, unknown>) => {
@@ -532,6 +534,7 @@ const pouding = (p: Partial<Ligne> = {}): Ligne => ({ id: "p-pouding", entity_id
 
 beforeEach(() => {
   idDuCombat = "c1";
+  roundDuCombat = null;
   zone = "engaged";
   but = "vaincre";
   effetsEnBase = [];
@@ -659,7 +662,15 @@ describe("V4-176 — les renforts du prêtre (Aide divine, action bonus)", () =>
     lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ hp_current: 10, initiative: 5 })];
     const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
     expect(faits).toContain("le prêtre lance Sanctuaire (action bonus) sur le gnoll");
-    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13" });
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13:1" });
+  });
+
+  it("V4-184 : posé au round 1, le Sanctuaire tombe au round 11 (une minute)", async () => {
+    roundDuCombat = 11;
+    lignes = [pj(), pretre({ concentration: { label: "Autre" } } as Partial<Ligne>), gnoll({ hp_current: 10, initiative: 5, conditions: ["sanctuaire:p-pretre:13:1"] })];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Le Sanctuaire du gnoll prend fin (une minute écoulée).");
+    expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-gnoll", key: "sanctuaire:p-pretre:13:1" });
   });
 });
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "./renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, marqueDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "./renfortsPnj";
 
 /** V4-176 — les sorts de renfort qu'un PNJ lance en action bonus (Aide divine) : Bénédiction et Sanctuaire, en marques. */
 
@@ -22,6 +22,14 @@ describe("Bénédiction", () => {
 });
 
 describe("Sanctuaire", () => {
+  it("V4-184 : posé au round 3, il dure une minute (10 rounds) ; sans round (marques d'avant), il tient", () => {
+    const m = marqueDeSanctuaire("p1", 13, 3);
+    expect(sanctuaireDe([m])).toEqual({ lanceurId: "p1", dd: 13, marque: "sanctuaire:p1:13:3" });
+    expect(sanctuairesEchus([m, "prone"], 12)).toEqual([]);
+    expect(sanctuairesEchus([m, "prone"], 13)).toEqual([m]);
+    expect(sanctuairesEchus([marqueDeSanctuaire("p1", 13)], 99)).toEqual([]);
+  });
+
   it("la marque garde le lanceur et le DD", () => {
     expect(sanctuaireDe(["prone", marqueDeSanctuaire("p1", 13)])).toEqual({ lanceurId: "p1", dd: 13, marque: "sanctuaire:p1:13" });
     expect(sanctuaireDe(["prone"])).toBeNull();

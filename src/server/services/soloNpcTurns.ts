@@ -39,7 +39,7 @@ import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
-import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
+import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
 import { ABILITY_LABELS, SKILL_ABILITIES, type Ability, type Skill } from "@/src/core/rules/abilities";
@@ -1434,6 +1434,12 @@ async function jouerTourDesPnjSansSelles(
     for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (fini(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
     pjSousConduite = effetsDuPj.some((e) => e.conduct);
   }
+  // V4-184 : le Sanctuaire d'un PNJ tombe au bout d'une minute (10 rounds depuis sa pose).
+  for (const l of lignes)
+    for (const m of sanctuairesEchus(clesDEtats(l), combat.round)) {
+      retirerMarque(l, m);
+      faits.push(`Le Sanctuaire ${deNom(l.label)} prend fin (une minute écoulée).`);
+    }
   // V4-195 (Lien de protection) : porteur et source trop loin l'un de l'autre sur le plan (après le pas du personnage) :
   // l'effet tombe. Sans positions, il tient. Effets déjà lus.
   const ligneDeLaCle = (cle: string) => lignes.find((l) => `participant:${l.id}` === cle || (l.entity_id !== null && l.entity_id === cle));
@@ -3776,7 +3782,7 @@ async function jouerTourDesPnjSansSelles(
       .filter((l) => l.id === pnj.id || (aPortee(l) ?? 0) <= 9.01)
       .sort((a, b) => (pv.get(a.id) ?? 0) / (a.hp_max ?? 1) - (pv.get(b.id) ?? 0) / (b.hp_max ?? 1))[0];
     if (!protege) return;
-    await toucher(protege, 0, [marqueDeSanctuaire(pnj.id, incantation.dd!)]);
+    await toucher(protege, 0, [marqueDeSanctuaire(pnj.id, incantation.dd!, combat.round)]);
     depenser(sanctuaire);
     faits.push(`${pnj.label} lance Sanctuaire (action bonus) sur ${protege.id === pnj.id ? "lui-même" : protege.label} : qui veut le frapper doit d'abord réussir une sauvegarde de Sagesse (DD ${incantation.dd}).`);
   };
