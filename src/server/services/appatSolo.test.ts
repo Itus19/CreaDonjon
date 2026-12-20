@@ -4,7 +4,7 @@ import type { Database } from "@/src/types/database";
 
 vi.mock("server-only", () => ({}));
 let de = 10;
-const ouvertures: { surpris: boolean; creatures: string[]; places?: Record<string, { x: number; y: number }> }[] = [];
+const ouvertures: { surpris: boolean; creaturesSurprises?: boolean; creatures: string[]; places?: Record<string, { x: number; y: number }> }[] = [];
 let scene: unknown = null;
 const salle = {
   width: 10, depth: 8, exits: [], unplaced: [],
@@ -86,6 +86,15 @@ describe("V4-198 — l'appât se referme sur le personnage", () => {
     r = await lAppatSeReferme(supabase, { ...params, complices: ["brute"] });
     expect(ouvertures.at(-1)).toMatchObject({ surpris: false });
     expect(r.faits[0]).toContain("Le personnage repère La mage, La brute, qui l'attendaient à couvert");
+    scene = null;
+  });
+
+  it("le piège déjoué : aucun jet, le personnage n'est pas surpris, ce sont eux qui le sont", async () => {
+    de = 20;
+    scene = { positions: { locationId: "l", room: null, at: { pj: { x: 4.75, y: 3.25 } } } };
+    const r = await lAppatSeReferme(supabase, { ...params, complices: ["brute"], dejoue: true });
+    expect(ouvertures.at(-1)).toMatchObject({ surpris: false, creaturesSurprises: true, creatures: ["mage", "brute"] });
+    expect(r.faits[0]).toBe("La mage, La brute, à couvert derrière une pile de tonneaux, n'ont pas le temps de réagir : le personnage savait le piège.");
     scene = null;
   });
 });

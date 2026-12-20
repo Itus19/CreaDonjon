@@ -166,6 +166,8 @@ export async function ouvrirLeCombat(
     noms: string[];
     but: EspritDeCombat["but"];
     surpris: boolean;
+    /** V4-198 : les créatures sont prises de court (désavantage à leur Initiative) : le personnage a déjoué leur embuscade. */
+    creaturesSurprises?: boolean;
     /** V4-198 : où chacun entre au combat sur le plan de la pièce (par entité) ; sans place, le combat se joue par zones. */
     places?: Record<string, Point>;
   }
@@ -185,7 +187,7 @@ export async function ouvrirLeCombat(
     if (!ligne) continue;
     lignes[id] = ligne.id;
     const init = await initiativeForParticipant(supabase, ligne, p.campaignId, p.locale, auSoleil);
-    const avantage = id === p.pcEntityId && p.surpris ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
+    const avantage = (id === p.pcEntityId ? p.surpris : p.creaturesSurprises === true) ? combineAdvantage("disadvantage", init.advantage) : init.advantage;
     const place = p.places?.[id];
     await updateCombatParticipant(supabase, ligne.id, { initiative: rollInitiative(init.mod, serverRng, avantage), ...(place ? { position: place } : {}) });
     // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
@@ -201,5 +203,5 @@ export async function ouvrirLeCombat(
       updatedBy: p.callerId,
     });
   }
-  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}`, ...auJet], combat: true, combatId: combat.id, round: combat.round, lignes };
+  return { faits: [`Le combat commence : ${p.noms.join(", ")} contre le personnage.${p.surpris ? " Pris par surprise : le personnage." : ""}${p.creaturesSurprises ? ` Pris par surprise : ${p.noms.join(", ")}.` : ""}`, ...auJet], combat: true, combatId: combat.id, round: combat.round, lignes };
 }

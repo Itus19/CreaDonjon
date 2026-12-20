@@ -44,7 +44,7 @@ import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listLatestCombatLinesForEntities } from "@/src/server/repos/combats";
-import { appatSuivi, illusionDAppat, illusionDAppatEnImage, illusionDePiege, imageTenueParLePnj, pieceDeLAppat } from "@/src/core/rules/illusionsDePnj";
+import { appatDejoue, appatSuivi, illusionDAppat, illusionDAppatEnImage, illusionDePiege, imageTenueParLePnj, pieceDeLAppat } from "@/src/core/rules/illusionsDePnj";
 import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
 import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { cleDUsage, incantationDuPnj } from "@/src/core/rules/npcSpells";
@@ -462,7 +462,7 @@ export async function mondeDuTour(
     /** Le total d'un test d'Intelligence (Investigation) du personnage, lancé par le serveur (règle 8). */
     jetDInvestigation: () => number;
   }
-): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string; complices: string[] } }> {
+): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string; complices: string[]; dejoue: boolean } }> {
   let scene = p.scene;
   const faits: string[] = [];
   const lance = p.record.detail.world as MondeDuLancer | undefined;
@@ -527,21 +527,24 @@ export async function mondeDuTour(
     faits.push(r.percee ? phraseDIllusionPourLeJoueur(r.illusion, p.pcId) : `Le personnage examine ${visee.apparence} et n'y trouve rien d'étrange.`);
   }
   // V4-198 : le personnage, trompé, suit le bruit d'un PNJ hostile ; la voix se tait, son lanceur l'attend caché (`lAppatSeReferme`, une fois la scène écrite).
-  let appat: { lanceurId: string; complices: string[] } | undefined;
-  const suivi = !visee && !scene.activeCombatId ? appatSuivi(ici, p.pcId, p.text) : null;
+  // L'ayant percé, il le suit en sachant le piège : il entre prêt, c'est lui qui les prend de court (`dejoue`).
+  let appat: { lanceurId: string; complices: string[]; dejoue: boolean } | undefined;
+  const trompeLe = !visee && !scene.activeCombatId ? appatSuivi(ici, p.pcId, p.text) : null;
+  const suivi = trompeLe ?? (!visee && !scene.activeCombatId ? appatDejoue(ici, p.pcId, p.text) : null);
   if (suivi) {
+    const dejoue = trompeLe === null;
     tiennent = tiennent.filter((i) => i.id !== suivi.id);
     const vers = suivi.appat?.vers ?? null;
     if (vers) {
       // Il passe dans la pièce voisine d'où venait la voix, où son lanceur l'attend.
       scene = { ...changerDePiece(scene, { avant: pieceCourante(scene), apres: vers.name, suivent: [p.pcId] }), room: { locationId: scene.locationId, name: vers.name, description: vers.description, anchored: true } };
-      faits.push(`Le personnage suit la voix qui appelait à l'aide jusqu'à « ${vers.name} » ; elle se tait.`);
+      faits.push(dejoue ? `Le personnage, qui sait la voix fausse, entre prêt dans « ${vers.name} ».` : `Le personnage suit la voix qui appelait à l'aide jusqu'à « ${vers.name} » ; elle se tait.`);
       ici = tiennent.filter(dansLaPiece);
-    } else faits.push("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
+    } else faits.push(dejoue ? "Le personnage, qui sait la voix fausse, s'avance prêt vers l'endroit d'où elle venait." : "Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
     if (scene.present.some((x) => x.entityId === suivi.lanceurId)) {
       // Dans la pièce voisine, les PNJ hostiles qui l'y ont suivi se joignent à l'embuscade.
       const complices = vers ? scene.present.filter((x) => x.entityId !== p.pcId && x.entityId !== suivi.lanceurId && /hostil/i.test(x.disposition ?? "") && x.room === vers.name).map((x) => x.entityId) : [];
-      appat = { lanceurId: suivi.lanceurId, complices };
+      appat = { lanceurId: suivi.lanceurId, complices, dejoue };
     }
   }
 

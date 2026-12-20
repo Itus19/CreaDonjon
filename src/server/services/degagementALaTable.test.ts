@@ -29,6 +29,9 @@ const OGRE = {
 /** V4-190 — le kobold : Dextérité 15 (+2), Sensibilité au soleil. */
 const KOBOLD = { ...OGRE, size: "Small", creature_type: "dragon", abilities: { str: 7, dex: 15, con: 9, int: 8, wis: 7, cha: 8 }, skills: {}, traits: [{ name: "Sunlight Sensitivity", text: "" }] };
 
+/** V4-198 — la mimique : Force 17 (+3), FP 2 → DD de lutte 13 ; son Adhérence impose le désavantage. */
+const MIMIQUE = { ...OGRE, size: "Medium", creature_type: "monstrosity", challenge_rating: "2", abilities: { str: 17, dex: 12, con: 15, int: 5, wis: 13, cha: 8 }, skills: {}, traits: [{ name: "Adhesive", text: "The mimic adheres to anything that touches it. A Huge or smaller creature adhered to the mimic has the Grappled condition (escape DC 13). Ability checks made to escape this grapple have Disadvantage." }] };
+
 let lignes: CombatParticipantRow[] = [];
 const combat = { id: "c", campaign_id: "camp", status: "running", round: 2, turn_index: 1, session_id: null } as unknown as CombatRow;
 let prises: { cibleId: string; sourceId: string; effetId: string }[] = [];
@@ -40,7 +43,7 @@ const jets: PendingRoll[] = [];
 
 vi.mock("@/src/server/repos/combats", () => ({ getCombatById: async () => combat, listCombatParticipants: async () => lignes }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ogre") ? [{ entity_id: "ogre", data: OGRE }] : ids.includes("kobold") ? [{ entity_id: "kobold", data: KOBOLD }] : []),
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) => (ids.includes("ogre") ? [{ entity_id: "ogre", data: OGRE }] : ids.includes("kobold") ? [{ entity_id: "kobold", data: KOBOLD }] : ids.includes("mimique") ? [{ entity_id: "mimique", data: MIMIQUE }] : []),
 }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "ysolde", is_pc: true, user_id: "u-y" }, { entity_id: "lyra", is_pc: true, user_id: "u-l" }] }));
 vi.mock("@/src/server/repos/activeEffects", () => ({
@@ -167,5 +170,19 @@ describe("V4-190 — la Sensibilité au soleil sur le test de dégagement", () =
     desSuite = [17, 2];
     const r = await seDegagerALaTable(supabase, kobold);
     expect(r.ok && r.faits[0]).toBe("le kobold tente de se dégager (prise de Ysolde) : Acrobaties : 20 contre DD 13 — le kobold se dégage : Ysolde ne le tient plus.");
+  });
+});
+
+describe("V4-198 — la prise d'une mimique impose le désavantage au dégagement", () => {
+  beforeEach(() => {
+    lignes = [ligne({ id: "p-kobold", entity_id: "kobold", label: "le kobold", conditions: ["grappled"] }), ligne({ id: "p-mimique", entity_id: "mimique", label: "la mimique" })];
+    prises = [{ cibleId: "p-kobold", sourceId: "p-mimique", effetId: "00000000-0000-4000-8000-000000000003" }];
+  });
+
+  it("le kobold garde le pire dé : 3 + 2 contre DD 13, raté, et la prise tient", async () => {
+    desSuite = [17, 2];
+    const r = await seDegagerALaTable(supabase, { ...base, participantId: "p-kobold" });
+    expect(r.ok && r.faits[0]).toBe("le kobold tente de se dégager (prise de la mimique) : Acrobaties contre une prise qui colle (désavantage) : 5 contre DD 13 — raté.");
+    expect(patchs).toHaveLength(0);
   });
 });

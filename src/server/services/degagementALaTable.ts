@@ -7,6 +7,7 @@ import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core
 import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
 import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { ddDeLaFiche, ddDeLutte, meilleurJet } from "@/src/core/rules/lutte";
+import { evasionAuDesavantage } from "@/src/core/rules/declencheursDeMonstre";
 import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { outcomeOf, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -92,7 +93,7 @@ export interface ApercuDegagement {
 async function preparer(
   supabase: TypedClient,
   p: { campaignId: string; locale: Locale; lignes: CombatParticipantRow[]; pnj: CombatParticipantRow; /** V4-146 : la pastille « Plein soleil » du combat. */ lighting: string | null },
-): Promise<{ ok: true; apercu: ApercuDegagement; issue: "fail" | "advantage" | "disadvantage" | "normal" | null; auSoleil: boolean; effetId: string; agrippeur: CombatParticipantRow } | { ok: false; reason: RefusDegagement }> {
+): Promise<{ ok: true; apercu: ApercuDegagement; issue: "fail" | "advantage" | "disadvantage" | "normal" | null; auSoleil: boolean; parLaPrise: boolean; effetId: string; agrippeur: CombatParticipantRow } | { ok: false; reason: RefusDegagement }> {
   if (!etatsDe(p.pnj).some((c) => cleDEtat(c) === "grappled")) return { ok: false, reason: "pas_empoigne" };
   const prise = (await empoignadesTenues(supabase, { campaignId: p.campaignId, lignes: [p.pnj] })).find((x) => x.cibleId === p.pnj.id);
   const agrippeur = prise ? p.lignes.find((l) => l.id === prise.sourceId) : undefined;
@@ -109,10 +110,13 @@ async function preparer(
   const soleil = litLeSoleil(traits, ["check"])
     ? testAuSoleil(traits, await ligneEnPleinSoleil(supabase, { campaignId: p.campaignId, lighting: p.lighting, lignes: p.lignes, pcEntityIds: pcs, ligne: p.pnj, callerIsGm: true })).avantage
     : "normal";
+  // V4-198 : l'agrippeur dont la fiche le dit (la Mimique : « s'extraire […] subissent le Désavantage ») impose le désavantage.
+  const ficheAgrippeur = agrippeur.entity_id && !pcs.has(agrippeur.entity_id) ? zStatblockBlockData.safeParse((await listBlocksByTypeForEntities(supabase, [agrippeur.entity_id], "statblock"))[0]?.data) : null;
+  const parLAgrippeur = ficheAgrippeur?.success && evasionAuDesavantage([...ficheAgrippeur.data.traits, ...ficheAgrippeur.data.actions]) ? "disadvantage" : "normal";
   const choix = meilleurJet(
-    (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, soleil) })),
+    (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, soleil, parLAgrippeur) })),
   );
-  return { ok: true, apercu: { competence: choix.cle, bonus: choix.bonus, dd, agrippeur: agrippeur.label }, issue: choix.issue, auSoleil: soleil === "disadvantage", effetId: prise.effetId, agrippeur };
+  return { ok: true, apercu: { competence: choix.cle, bonus: choix.bonus, dd, agrippeur: agrippeur.label }, issue: choix.issue, auSoleil: soleil === "disadvantage", parLaPrise: parLAgrippeur === "disadvantage", effetId: prise.effetId, agrippeur };
 }
 
 const COMPETENCE_FR = { athletics: "Athlétisme", acrobatics: "Acrobaties" } as const;
@@ -157,7 +161,7 @@ export async function seDegagerALaTable(
   if (!prep.ok) return prep;
   const { apercu, agrippeur } = prep;
   const jet = resoudreJetPnj(apercu.bonus, apercu.dd, serverRng, prep.issue, pnj.conditions as readonly unknown[] | null);
-  const lu = `${COMPETENCE_FR[apercu.competence]}${prep.auSoleil ? " en plein soleil (désavantage)" : ""} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
+  const lu = `${COMPETENCE_FR[apercu.competence]}${prep.auSoleil ? " en plein soleil (désavantage)" : prep.parLaPrise ? " contre une prise qui colle (désavantage)" : ""} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${apercu.dd}`}`;
   const phrase = `${pnj.label} tente de se dégager (prise de ${agrippeur.label}) : ${lu}`;
   let reussi = jet.reussi;
   const faits: string[] = [];

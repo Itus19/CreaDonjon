@@ -73,4 +73,6 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Dix-neuvième tour** (Gab, « Compléter d'abord », 20 décembre) : les autres PNJ hostiles de la pièce suivent le lanceur dans la pièce voisine et se joignent à l'embuscade (fiche de V4-198).
 
-**Limites.** Un PNJ ne pose hors combat que le mur qui ferme la sortie ; un jour de jeu qui change rend ses usages (l'aube approchée par le jour) ; à la table, le MJ pose celles des PNJ dans « Magie du lieu » ; une table sans scène ne bouge pas à la Téléportation ; l'arrivée sur un plan est la page elle-même, sans pièce tirée ; le désavantage d'évasion ne vaut que pour le personnage en solo.
+**Vingtième tour** (Gab, « Compléter d'abord », 20 décembre) : un appât percé à jour (Étude réussie) laisse le personnage entrer prêt dans la pièce voisine, et ce sont les PNJ cachés qui sont surpris ; avec la règle des limites comblées d'office, le désavantage d'évasion vaut aussi pour un PNJ que tient une mimique, en solo comme à la table (fiche de V4-198).
+
+**Limites.** Aucune qui demande l'avis de l'auteur. Choix tenus : à la table, le MJ pose lui-même les illusions des PNJ dans « Magie du lieu » ; une table sans scène n'a rien à déplacer à la Téléportation ; l'arrivée sur un plan, comme toute arrivée, se fait sur la page du lieu, la pièce venant ensuite du récit.

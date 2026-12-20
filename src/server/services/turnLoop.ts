@@ -1106,7 +1106,7 @@ async function applyResolvedTurn(
   /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
   let lieuLointain: string | null = null;
   let mimiqueTouchee: { apparence: string } | null = null;
-  let appatSuivi: { lanceurId: string; complices: string[] } | null = null;
+  let appatSuivi: { lanceurId: string; complices: string[]; dejoue: boolean } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
   let faitsDeLaNuit: string[] = [];
@@ -1544,7 +1544,7 @@ async function applyResolvedTurn(
     // V4-198 — le personnage a suivi le bruit trompeur d'un PNJ hostile : il l'attendait caché, le combat s'ouvre.
     if (appatSuivi) {
       try {
-        const r = await lAppatSeReferme(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, lanceurId: appatSuivi.lanceurId, complices: appatSuivi.complices, perceptionPassive: ctx.sheet.passives.perception.value });
+        const r = await lAppatSeReferme(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, lanceurId: appatSuivi.lanceurId, complices: appatSuivi.complices, dejoue: appatSuivi.dejoue, perceptionPassive: ctx.sheet.passives.perception.value });
         faitsDuPlan = [...faitsDuPlan, ...r.faits];
         embuscade = embuscade || r.combat;
         scene = (await getSceneState(supabase, params.campaignId)) ?? scene;

@@ -49,6 +49,8 @@ vi.mock("@/src/server/repos/combats", () => ({
   updateCombat: async () => undefined,
   updateCombatParticipant: async () => ({}),
 }));
+/** V4-198 — l'Adhérence de la mimique : le dégagement subit le désavantage. */
+const ADHERENCE = { name: "Adhérence", text: "Les tests de caractéristique visant à s'extraire de cette prise subissent le Désavantage." };
 const epee = { name: "Épée", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 5 (1d6 + 2) slashing damage." };
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
@@ -56,7 +58,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
       entity_id: id,
       data: {
         __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
-        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: [], actions: [epee], reactions: [], legendary_actions: [],
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits: id === "mimique" ? [ADHERENCE] : [], actions: [epee], reactions: [], legendary_actions: [],
       },
     })),
   updateBlockWithVersionCheck: async () => true,
@@ -100,7 +102,8 @@ vi.mock("@/src/server/services/effectExpiry", () => ({ expireFeatureEffects: asy
 vi.mock("@/src/server/services/repeatSaves", () => ({ rollRepeatSavesAtTurnEnd: async () => [] }));
 vi.mock("@/src/server/services/concentrationDesPnj", () => ({ jetsDeConcentration: async () => [] }));
 /** Un dé qui fait toujours 10. */
-vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+let desSuite: number[] = [];
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => (desSuite.length > 0 ? desSuite.shift()! : 9) } }));
 
 const { jouerTourDesPnj } = await import("./soloNpcTurns");
 const supabase = {} as SupabaseClient<Database>;
@@ -120,6 +123,7 @@ function prise(cible: string, source: string) {
 }
 
 beforeEach(() => {
+  desSuite = [];
   zone = "engaged";
   but = "arreter";
   effetsEnBase = [];
@@ -167,6 +171,18 @@ describe("V4-68 — la lutte au tour des PNJ", () => {
     expect(faits.join(" ")).toContain("le garde se dégage (Athlétisme : 11 contre DD 10) : Ysolde ne le tient plus.");
     expect(effetsAppliques).toContainEqual({ action: "remove_condition", who: "participant:p-garde", key: "grappled" });
     expect(effetsRetires).toEqual(["eff-p-garde"]);
+  });
+
+  it("V4-198 — empoigné par la mimique compagne, il garde le pire dé et la prise tient", async () => {
+    but = "survivre";
+    const mimique: Ligne = { id: "p-mimique", entity_id: "mimique", label: "la mimique", is_ally: true, initiative: 5, display_order: 2, hp_current: 58, hp_max: 58, ac: 12, conditions: [], pos_x: null, pos_y: null };
+    lignes = [pj(), garde(["grappled"]), mimique];
+    effetsEnBase = [prise("p-garde", "p-mimique")];
+    desSuite = [17, 2]; // 18 puis 3 : le pire dé reste.
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    // DD de la mimique : 8 + 1 + 2 = 11 ; le garde : 3 + 1 = 4.
+    expect(faits.join(" ")).toContain("Athlétisme : 4 contre DD 11");
+    expect(effetsRetires).toEqual([]);
   });
 
   it("empoigné par le personnage qu'il veut frapper, au contact : il reste et frappe", async () => {

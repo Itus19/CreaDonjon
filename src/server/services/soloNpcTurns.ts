@@ -169,6 +169,7 @@ import {
   type ProfilDAntennes,
   type ProfilDeProjection,
   type ProfilDeDivision,
+  evasionAuDesavantage,
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
@@ -1621,9 +1622,12 @@ async function jouerTourDesPnjSansSelles(
     const profil = profilDe(pnj);
     // V4-149 : la Sensibilité au soleil pèse sur ses tests en plein soleil (le Nimbe sacré compris).
     const auSoleil = await soleilSurSesTests(pnj);
+    // V4-198 : l'agrippeur dont la fiche le dit (la Mimique) impose le désavantage, au PNJ comme au personnage.
+    const ficheAgrippeur = agrippeur && agrippeur.id !== pj.id && agrippeur.entity_id ? statblocks.get(agrippeur.entity_id) : undefined;
+    const parLAgrippeur = ficheAgrippeur && evasionAuDesavantage([...ficheAgrippeur.traits, ...ficheAgrippeur.actions]) ? "disadvantage" : "normal";
     const choix = meilleurJet(
       // V4-184 : affaibli par un souffle, son Athlétisme (Force) avec le désavantage.
-      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: issueEnForceAffaiblie(combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil), k === "athletics" ? "str" : "dex", etatsActuels(pnj)) }))
+      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: issueEnForceAffaiblie(combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil, parLAgrippeur), k === "athletics" ? "str" : "dex", etatsActuels(pnj)) }))
     );
     const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;

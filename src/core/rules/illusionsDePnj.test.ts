@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { appatSuivi, BRUIT_D_APPAT, BRUIT_D_APPAT_VOISIN, illusionDAppatEnImage, pieceDeLAppat, SILHOUETTE_D_APPAT, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
+import { appatDejoue, appatSuivi, BRUIT_D_APPAT, BRUIT_D_APPAT_VOISIN, illusionDAppatEnImage, pieceDeLAppat, SILHOUETTE_D_APPAT, CACHETTE, ddDeLEmbuscade, illusionDAppat, illusionDeCachette, suitLAppat, illusionDeFuite, illusionDePiege, imageTenueParLePnj, MUR_DU_PIEGE } from "./illusionsDePnj";
 import { incantationDuPnj } from "./npcSpells";
 import { examinerIllusion, phraseDIllusionPourLeJoueur, toucherIllusion, trompe } from "./illusion";
 
@@ -79,6 +79,10 @@ describe("V4-198 — l'appât se referme : qui suit le bruit tombe sur son lance
     expect(appatSuivi([appat], "pj", "je suis la voix")?.id).toBe("i1");
     expect(appatSuivi([appat], "pj", "je reste là")).toBeNull();
     expect(appatSuivi([{ ...appat, percee: ["pj"] }], "pj", "je suis la voix")).toBeNull();
+    // Percé, il le suit en le sachant : déjoué.
+    expect(appatDejoue([{ ...appat, percee: ["pj"] }], "pj", "je suis la voix")?.id).toBe("i1");
+    expect(appatDejoue([appat], "pj", "je suis la voix")).toBeNull();
+    expect(appatDejoue([{ ...appat, percee: ["pj"] }], "pj", "je reste là")).toBeNull();
     expect(appatSuivi([{ ...appat, lanceurId: "pj" }], "pj", "je suis la voix")).toBeNull();
     expect(appatSuivi([{ ...appat, appat: undefined }], "pj", "je suis la voix")).toBeNull();
   });

@@ -301,7 +301,7 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(vu.scene.usagesPnj).toBeUndefined();
     // Le personnage suit la voix : elle se tait, la mage l'attend (le combat s'ouvre une fois la scène écrite).
     const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je suis la voix", jetDInvestigation: () => 1 });
-    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [] });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [], dejoue: false });
     expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide ; elle se tait.");
     expect(suivie.scene.illusions).toBeUndefined();
     statblocks = {};
@@ -321,7 +321,12 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(suivie.faits).toContain("Le personnage suit la voix qui appelait à l'aide jusqu'à « Cellier » ; elle se tait.");
     expect(suivie.scene.room).toEqual({ locationId: "geole", name: "Cellier", description: "Des tonneaux.", anchored: true });
     expect(suivie.scene.present.find((x) => x.entityId === "pj")?.room).toBe("Cellier");
-    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: ["brute"] });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: ["brute"], dejoue: false });
+    // L'ayant percé, il y va quand même : il entre prêt, c'est lui qui les prend de court.
+    const percee = { ...vu.scene, illusions: vu.scene.illusions!.map((i) => ({ ...i, percee: ["pj"] })) };
+    const dejoue = await mondeDuTour(supabase, { scene: percee, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "Je vais voir d'où vient cet appel", jetDInvestigation: () => 1 });
+    expect(dejoue.faits).toContain("Le personnage, qui sait la voix fausse, entre prêt dans « Cellier ».");
+    expect(dejoue.appat).toEqual({ lanceurId: "mage", complices: ["brute"], dejoue: true });
     statblocks = {};
     pieces = {};
   });
@@ -335,7 +340,7 @@ describe("V4-198 — hors combat, un PNJ hostile mure la sortie", () => {
     expect(vu.scene.concentrationsPnj).toEqual({ mage: { sort: "Image majeure" } });
     expect(vu.scene.present.find((x) => x.entityId === "mage")?.room).toBe("Cellier");
     const suivie = await mondeDuTour(supabase, { scene: vu.scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "je cours vers la voix", jetDInvestigation: () => 1 });
-    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [] });
+    expect(suivie.appat).toEqual({ lanceurId: "mage", complices: [], dejoue: false });
     expect(suivie.scene.concentrationsPnj).toBeUndefined();
     pieces = {};
     const sansVoisine = await mondeDuTour(supabase, { scene, record: { detail: {} }, campaignId: "c", pcId: "pj", text: "", jetDInvestigation: () => 1 });

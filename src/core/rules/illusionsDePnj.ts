@@ -152,6 +152,15 @@ export function appatSuivi(illusions: readonly Illusion[], pcId: string, texte: 
 }
 
 /**
+ * L'appât que le personnage a percé (son Étude a réussi) et qu'il suit quand même : il sait le piège et y
+ * entre prêt ; c'est lui qui prend de court ceux qui l'attendent. `null` : aucun.
+ */
+export function appatDejoue(illusions: readonly Illusion[], pcId: string, texte: string): Illusion | null {
+  if (!suitLAppat(texte)) return null;
+  return illusions.find((i) => i.appat !== undefined && i.lanceurId !== pcId && !trompe(i, pcId)) ?? null;
+}
+
+/**
  * Le personnage qui suit l'appât tombe sur son lanceur, caché à l'attendre : il est surpris (désavantage à
  * l'Initiative, règles 2024) si la Discrétion du PNJ dépasse sa Perception passive ; le DD de ce jet.
  */
