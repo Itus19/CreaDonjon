@@ -267,7 +267,8 @@
         "general": "General",
         "fighting-style": "Fighting style",
         "epic-boon": "Epic boon",
-        "eldritch-invocation": "Eldritch invocation"
+        "eldritch-invocation": "Eldritch invocation",
+        "maneuver": "Maneuver"
       },
       "repetable": "Repeatable",
       "inclut": "Includes",
@@ -4731,7 +4732,8 @@
         "general": "General",
         "fighting-style": "Fighting style",
         "epic-boon": "Epic boon",
-        "eldritch-invocation": "Eldritch invocation"
+        "eldritch-invocation": "Eldritch invocation",
+        "maneuver": "Maneuver"
       },
       "repetable": "Repeatable",
       "refuse": "Not for this character: {raisons}",

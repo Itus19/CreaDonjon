@@ -506,6 +506,11 @@ export interface DerivedSheet {
   evasion: boolean;
   /** V4-118 (H1) : les caractéristiques que protège l'Esquive totale (`evasion` : la Dextérité ; `evasion.<car>` : une autre). Vide : aucune. */
   evasionAbilities: Ability[];
+  /**
+   * V4-197 — les colonnes de progression atteintes, toutes classes réunies (`column.<clé>` : dés psioniques, de
+   * Supériorité…), pour les formules des activations ; la première classe l'emporte sur une clé commune.
+   */
+  columns: Record<string, number>;
   /** V4-118 (H3, cible `initiative.swap`) : aussitôt l'Initiative jouée, l'échanger avec un allié volontaire (Vigilant). */
   initiativeSwap: boolean;
   /** V4-118 (H5, cibles `spell_miss.half_damage[.cantrip]`) : un sort raté, ou réussi par la cible, inflige quand même la moitié de ses dégâts (Sort mineur appuyé : les sorts mineurs). */
@@ -1478,7 +1483,7 @@ export function characterSheet(
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
-    evasion, evasionAbilities, initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
+    evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
@@ -1507,6 +1512,13 @@ function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, num
   if (typeof fc.uses !== "object") return { freeCast: { ...fc, uses: fc.uses } };
   const n = colonnes[fc.uses.column] ?? 0;
   return n > 0 ? { freeCast: { ...fc, uses: n } } : {};
+}
+
+/** V4-197 — les colonnes atteintes de chaque classe du personnage, la première classe l'emportant (`DerivedSheet.columns`). */
+function colonnesAtteintes(build: CharacterBuild, ruleset: ResolvedRuleset): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const c of [...build.classes].reverse()) Object.assign(out, progressionAt(ruleset.classes[c.key]?.progression, c.level));
+  return out;
 }
 
 /** La dernière ligne de progression atteinte au niveau `level` (colonnes `column.<clé>`). */

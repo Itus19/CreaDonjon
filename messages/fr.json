@@ -268,7 +268,8 @@
         "general": "Général",
         "fighting-style": "Style de combat",
         "epic-boon": "Faveur épique",
-        "eldritch-invocation": "Manifestation occulte"
+        "eldritch-invocation": "Manifestation occulte",
+        "maneuver": "Manœuvre"
       },
       "repetable": "Répétable",
       "inclut": "Inclut",
@@ -4735,7 +4736,8 @@
         "general": "Général",
         "fighting-style": "Style de combat",
         "epic-boon": "Faveur épique",
-        "eldritch-invocation": "Manifestation occulte"
+        "eldritch-invocation": "Manifestation occulte",
+        "maneuver": "Manœuvre"
       },
       "repetable": "Répétable",
       "refuse": "Pas pour ce personnage : {raisons}",
