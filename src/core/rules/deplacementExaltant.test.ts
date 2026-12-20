@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choixExaltants, deplacementExaltantDOffice } from "./deplacementExaltant";
+import { choixExaltants, deplacementExaltantDOffice, voitLEnnemi } from "./deplacementExaltant";
 
 // V4-197 — données inventées : un barde, un orc au contact, un allié à 6 m, un autre à 12 m.
 const at = { barde: { x: 10, y: 10 }, orc: { x: 11.5, y: 10 }, brann: { x: 4, y: 10 }, loin: { x: 22, y: 10 } };
@@ -34,6 +34,22 @@ describe("V4-197 — Déplacement exaltant", () => {
     const d = deplacementExaltantDOffice(choixExaltants(base));
     expect(d.barde?.cle).toBe("ecarter");
     expect(d.allie?.id).toBe("brann");
+  });
+
+  it("à la table, un mur peint par le MJ barre la place derrière lui", () => {
+    // Un mur de cases à gauche du barde (x 6 à 7,5, toute la hauteur utile).
+    const mur = [5, 6, 7, 8].map((r) => ({ c: 4, r, k: "wall" as const }));
+    const libre = choixExaltants(base).barde.find((q) => q.cle === "ecarter")!;
+    const bloque = choixExaltants({ ...base, obstacles: mur }).barde.find((q) => q.cle === "ecarter");
+    expect(libre.point.x).toBeLessThan(7);
+    expect(bloque === undefined || bloque.point.x >= 7.5 - 1e-9).toBe(true);
+  });
+
+  it("seulement un ennemi que le barde voit", () => {
+    expect(voitLEnnemi([], [])).toBe(true);
+    expect(voitLEnnemi(["Aveuglé"], [])).toBe(false);
+    expect(voitLEnnemi([], ["invisible"])).toBe(false);
+    expect(voitLEnnemi([], ["caché"])).toBe(false);
   });
 
   it("sans position pour le barde, rien", () => {

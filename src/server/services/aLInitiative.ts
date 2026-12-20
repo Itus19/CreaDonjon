@@ -127,10 +127,11 @@ async function partagerLeBonusDInitiative(
       allie: l.is_ally || (l.entity_id !== null && pj.has(l.entity_id)),
       initiative: l.initiative,
       pos: pos(l.pos_x, l.pos_y),
+      etats: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [],
     }));
   } else {
     const vue = (await listPlayerCombatViewRows(supabase, combat.id)) ?? [];
-    lignes = vue.map((l) => ({ id: l.id, label: l.label, porteur: l.entity_id === p.ctx.entityId && l.side === "ally", allie: l.side === "ally", initiative: l.initiative, pos: pos(l.pos_x, l.pos_y) }));
+    lignes = vue.map((l) => ({ id: l.id, label: l.label, porteur: l.entity_id === p.ctx.entityId && l.side === "ally", allie: l.side === "ally", initiative: l.initiative, pos: pos(l.pos_x, l.pos_y), etats: Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : [] }));
   }
   const servies = lignesDuBonusDInitiative(lignes, p.bonus.allies_within_m).flatMap((id) => lignes.filter((l) => l.id === id));
   if (servies.length === 0) return [];

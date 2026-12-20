@@ -1,6 +1,8 @@
 import { distance, type Point } from "./geometry";
+import { perceptionConditions } from "./perception";
 import { placesDuDemiDeplacement, type PlaceDuDemiDeplacement } from "./vengeurImplacable";
-import type { SpacePlan } from "../worldgen/spacePlan";
+import type { PlanFurniture, SpacePlan } from "../worldgen/spacePlan";
+import { CASE_DU_PLAN_M, type Obstacle } from "./obstaclesDuCombat";
 import type { TerrainDuPlan } from "./planPaths";
 
 /**
@@ -14,16 +16,30 @@ export interface ChoixExaltants {
   allies: { id: string; label: string; metres: number; places: PlaceDuDemiDeplacement[] }[];
 }
 
-/** Un plan sans murs qui contient tous les jetons, à `marge` mètres de plus ; les points y sont décalés de `o`. */
-function planOuvert(at: Readonly<Record<string, Point>>, marge: number): { plan: SpacePlan; o: Point; at: Record<string, Point> } {
+/** Les cases peintes qui barrent le pas (mur, paroi, vide, obstacle haut, abri aux trois quarts) ; les autres se traversent en terrain difficile. */
+const BARRENT: ReadonlySet<Obstacle["k"]> = new Set(["wall", "sheer", "void", "high", "three_quarters"]);
+const TRAVERSEES: ReadonlySet<Obstacle["k"]> = new Set(["half", "low", "difficult", "water"]);
+
+/**
+ * La table : un plan qui contient tous les jetons, à `marge` mètres de plus, avec les cases peintes par le MJ comme
+ * meubles d'une case (V4-161) ; les points y sont décalés de `o`.
+ */
+function planOuvert(at: Readonly<Record<string, Point>>, marge: number, obstacles: readonly Obstacle[]): { plan: SpacePlan; o: Point; at: Record<string, Point> } {
   const pts = Object.values(at);
-  const ox = Math.max(0, Math.floor((Math.min(...pts.map((q) => q.x)) - marge) / 0.5) * 0.5);
-  const oy = Math.max(0, Math.floor((Math.min(...pts.map((q) => q.y)) - marge) / 0.5) * 0.5);
+  const ox = Math.floor((Math.min(...pts.map((q) => q.x)) - marge) / 0.5) * 0.5;
+  const oy = Math.floor((Math.min(...pts.map((q) => q.y)) - marge) / 0.5) * 0.5;
   const width = Math.max(...pts.map((q) => q.x)) + marge - ox;
   const depth = Math.max(...pts.map((q) => q.y)) + marge - oy;
   const decale: Record<string, Point> = {};
   for (const [id, q] of Object.entries(at)) decale[id] = { x: q.x - ox, y: q.y - oy };
-  return { plan: { width, depth, exits: [], furniture: [], unplaced: [] }, o: { x: ox, y: oy }, at: decale };
+  const furniture: PlanFurniture[] = obstacles.flatMap((o) => {
+    if (!BARRENT.has(o.k) && !TRAVERSEES.has(o.k)) return [];
+    const x = o.c * CASE_DU_PLAN_M - ox;
+    const y = o.r * CASE_DU_PLAN_M - oy;
+    if (x + CASE_DU_PLAN_M < 0 || y + CASE_DU_PLAN_M < 0 || x > width || y > depth) return [];
+    return [{ id: `case-${o.c}-${o.r}`, landmark: o.k, x, y, w: CASE_DU_PLAN_M, d: CASE_DU_PLAN_M, blocksSight: o.k === "wall", cover: "none", glyph: { char: "#", ink: "#8a7f6e", ground: "#2b2620" }, ...(TRAVERSEES.has(o.k) ? { difficult: true } : {}) }];
+  });
+  return { plan: { width, depth, exits: [], furniture, unplaced: [] }, o: { x: ox, y: oy }, at: decale };
 }
 
 export function choixExaltants(p: {
@@ -38,11 +54,13 @@ export function choixExaltants(p: {
   porteeAllieM: number;
   /** Le plan de la pièce (solo) ; absent, un plan ouvert autour des jetons (la table). */
   plan?: SpacePlan;
+  /** La table : les cases que le MJ a peintes (murs, vide…), qui barrent le pas sur le plan ouvert. */
+  obstacles?: readonly Obstacle[];
   terrain?: TerrainDuPlan;
 }): ChoixExaltants {
   const depart = p.at[p.bardeId];
   if (!depart) return { barde: [], allies: [] };
-  const ouvert = p.plan ? null : planOuvert(p.at, Math.max(p.metresBarde, ...p.allies.map((a) => a.metres), 1.5) + 2);
+  const ouvert = p.plan ? null : planOuvert(p.at, Math.max(p.metresBarde, ...p.allies.map((a) => a.metres), 1.5) + 2, p.obstacles ?? []);
   const plan = p.plan ?? ouvert!.plan;
   const at = ouvert?.at ?? { ...p.at };
   const retour = (places: PlaceDuDemiDeplacement[]) => (ouvert ? places.map((q) => ({ ...q, point: { x: q.point.x + ouvert.o.x, y: q.point.y + ouvert.o.y } })) : places);
@@ -66,4 +84,14 @@ export function deplacementExaltantDOffice(c: ChoixExaltants): { barde: PlaceDuD
     return q ? [{ id: a.id, label: a.label, place: q }] : [];
   })[0];
   return { barde, allie: suit ?? null };
+}
+
+/**
+ * « Un ennemi que vous voyez » : ni le barde Aveuglé, ni l'ennemi Invisible ou caché. Les sens particuliers (vision
+ * aveugle, vision véritable) ne sont pas lus ici : sans eux, la danse ne s'offre pas.
+ */
+export function voitLEnnemi(etatsDuBarde: readonly string[], etatsDeLEnnemi: readonly string[]): boolean {
+  const b = perceptionConditions(etatsDuBarde);
+  const e = perceptionConditions(etatsDeLEnnemi);
+  return !b.includes("blinded") && !e.includes("invisible") && !e.includes("hidden");
 }

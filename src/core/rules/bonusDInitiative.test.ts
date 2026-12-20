@@ -20,6 +20,11 @@ describe("V4-197 — bonus d'Initiative partagé (Pirouettes coordonnées)", () 
     expect(lignesDuBonusDInitiative(lignes, 9)).toEqual(["barde", "mira"]);
   });
 
+  it("un allié Aveuglé et Assourdi ne reçoit rien", () => {
+    const lignes = [ligne("barde", { porteur: true }), ligne("mira", { etats: ["Aveuglé", "Assourdi"] }), ligne("brann", { etats: ["Aveuglé"] })];
+    expect(lignesDuBonusDInitiative(lignes, 9)).toEqual(["barde", "brann"]);
+  });
+
   it("borné comme la base", () => {
     expect(initiativeAvecBonus(35, 10)).toBe(40);
     expect(initiativeAvecBonus(8, 6)).toBe(14);

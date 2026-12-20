@@ -12,13 +12,23 @@ export interface LigneDInitiative {
   porteur: boolean;
   initiative: number | null;
   pos: { x: number; y: number } | null;
+  /** Les états de la ligne : un allié Aveuglé et Assourdi ne voit ni n'entend le porteur. */
+  etats?: readonly string[];
+}
+
+const AVEUGLE = new Set(["blinded", "aveuglé", "aveugle"]);
+const ASSOURDI = new Set(["deafened", "assourdi"]);
+/** « Qui vous voient ou vous entendent » : ni Aveuglé et Assourdi à la fois. */
+export function voitOuEntend(etats: readonly string[]): boolean {
+  const e = etats.map((x) => x.trim().toLowerCase());
+  return !(e.some((x) => AVEUGLE.has(x)) && e.some((x) => ASSOURDI.has(x)));
 }
 
 export function lignesDuBonusDInitiative(lignes: readonly LigneDInitiative[], rayonM: number): string[] {
   const porteur = lignes.find((l) => l.porteur);
   if (!porteur) return [];
   return lignes
-    .filter((l) => l.porteur || (l.allie && l.initiative !== null && (l.pos === null || porteur.pos === null || distance(l.pos, porteur.pos) <= rayonM + 1e-9)))
+    .filter((l) => l.porteur || (l.allie && l.initiative !== null && voitOuEntend(l.etats ?? []) && (l.pos === null || porteur.pos === null || distance(l.pos, porteur.pos) <= rayonM + 1e-9)))
     .filter((l) => l.initiative !== null)
     .map((l) => l.id);
 }

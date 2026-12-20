@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { recordUse, turnStamp } from "@/src/core/rules/rollWindow";
-import { choixExaltants, deplacementExaltantDOffice } from "@/src/core/rules/deplacementExaltant";
+import { choixExaltants, deplacementExaltantDOffice, voitLEnnemi } from "@/src/core/rules/deplacementExaltant";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
 import { declencheurRepond } from "@/src/core/rules/reactionsAuxEvenements";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
@@ -41,11 +41,14 @@ export async function dansePnjFinissant(
     plan: SpacePlan | null;
     present: readonly { entityId: string; zone: Zone; disposition?: string }[];
     demiVitesseDe: (l: CombatParticipantRow) => number;
+    /** Les états du moment (le tour des PNJ les tient en mémoire). */
+    etatsDe: (l: CombatParticipantRow) => readonly string[];
   },
 ): Promise<{ faits: string[]; positions: Record<string, Point>; present: { entityId: string; zone: Zone }[] | null } | null> {
   const surLePlan = p.plan !== null && p.at[p.pj.id] !== undefined && p.at[p.finissant.id] !== undefined;
   const distanceM = surLePlan ? distance(p.at[p.pj.id]!, p.at[p.finissant.id]!) : p.present.find((x) => x.entityId === p.finissant.entity_id)?.zone === "engaged" ? 1.5 : null;
   if (distanceM === null) return null;
+  if (!voitLEnnemi(p.etatsDe(p.pj), p.etatsDe(p.finissant))) return null;
   const f = p.ctx.sheet.features.find((x) => x.activation?.activations.some((a) => a.trigger?.on === "event" && a.cost.action === "reaction" && (a.event_operations ?? []).some((o) => o.op === "half_move") && declencheurRepond(a.trigger, { event: "turn_ended", relation: "enemy", distanceM })));
   const activation = f?.activation?.activations.find((a) => a.trigger?.on === "event" && (a.event_operations ?? []).some((o) => o.op === "half_move"));
   const op = activation?.event_operations?.find((o) => o.op === "half_move");

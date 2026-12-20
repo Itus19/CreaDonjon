@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { distance, feetToPlanMetres, type Point } from "@/src/core/rules/geometry";
-import { choixExaltants, type ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
+import { choixExaltants, voitLEnnemi, type ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 import { cleDOffre, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
@@ -19,10 +19,12 @@ import { prendreOffre } from "@/src/server/services/opportunitesTable";
 import { reactionsDuPj } from "@/src/server/services/reactionsDuPj";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 
 type TypedClient = SupabaseClient<Database>;
 
 const pos = (l: CombatParticipantRow): Point | null => (l.pos_x === null || l.pos_y === null ? null : { x: Number(l.pos_x), y: Number(l.pos_y) });
+const etatsDe = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 const debout = (l: CombatParticipantRow) => (l.hp_current ?? 1) > 0 && !estNeutralise(Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
 /** L'activation de réaction de la fiche qui se déplace (`half_move`) sur la fin du tour d'un ennemi. */
@@ -51,7 +53,7 @@ export async function offrirLesDansesDeFinDeTour(
   const faits: string[] = [];
   for (const l of p.lignes) {
     const ici = pos(l);
-    if (!estPj(l) || !ici || !debout(l) || distance(ici, la) > 1.5 + 1e-9) continue;
+    if (!estPj(l) || !ici || !debout(l) || distance(ici, la) > 1.5 + 1e-9 || !voitLEnnemi(etatsDe(l), etatsDe(p.sortant))) continue;
     const ctx = await resolveCharacterActionContext(supabase, l.entity_id!, p.campaignId, p.locale);
     if (!ctx) continue;
     const offres = (await reactionsDuPj(supabase, { ctx, campaignId: p.campaignId, combat: p.combat, ligne: l, evenement: { event: "turn_ended", relation: "enemy", distanceM: distance(ici, la) } })).filter((o) =>
@@ -82,7 +84,7 @@ async function demiVitesseDeLAllie(supabase: TypedClient, l: CombatParticipantRo
 /**
  * Les places offertes : le barde (moitié de sa Vitesse) et chaque allié à la portée de l'opération, debout, sa
  * réaction encore libre ce round, sur un plan ouvert autour des jetons (la table n'a pas de murs).
- * Coût : les fiches des alliés à portée (une par allié).
+ * Coût : les obstacles du combat (une lecture) et les fiches des alliés à portée (une par allié).
  */
 export async function placesDeLaDanse(
   supabase: TypedClient,
@@ -113,6 +115,8 @@ export async function placesDeLaDanse(
     ennemis: p.lignes.filter((l) => !estDuCamp(l) && pos(l)).map((l) => ({ id: l.id, label: l.label })),
     allies,
     porteeAllieM: op.allies_within_m,
+    // V4-161 : les cases peintes par le MJ (murs, vide…) barrent le pas.
+    obstacles: await lireObstacles(supabase, p.combat.id),
   });
 }
 

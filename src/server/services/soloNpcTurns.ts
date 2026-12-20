@@ -4314,6 +4314,7 @@ async function jouerTourDesPnjSansSelles(
         at,
         plan,
         present,
+        etatsDe: (l) => etatsActuels(l),
         demiVitesseDe: (l) => {
           const v = l.entity_id ? vitessesDesFiches.get(l.entity_id) : undefined;
           return Math.floor(((v ? vitesseDeDeplacement(v) : 9) / 2) * 10) / 10;
