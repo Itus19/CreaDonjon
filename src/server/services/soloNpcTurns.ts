@@ -37,6 +37,7 @@ import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
+import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
 import { arriveeDansLaPiece } from "@/src/core/rules/teleportation";
@@ -828,6 +829,8 @@ async function jouerTourDesPnjSansSelles(
       ...(ficheDuPj ? { loaded: [ficheDuPj] } : {}),
     });
 
+  /** V4-184 : ses PV au début du passage (la malédiction du lycanthrope joue quand il tombe pendant celui-ci). */
+  const pvDuPjAuDebut = pj.hp_current ?? 0;
   // Le personnage à terre : mourant (un allié peut le stabiliser), stabilisé ou mort. Lu seulement s'il est à 0 PV.
   const etatPj = (pj.hp_current ?? 0) <= 0 && pj.entity_id ? await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId) : null;
   let pjMourant = etatPj !== null && isDying({ hp: etatPj.hp, deathSaves: etatPj.death_saves });
@@ -2451,6 +2454,8 @@ async function jouerTourDesPnjSansSelles(
       if (jet.touche) await drainerLeMaximum(pnj, cible, attaque.name, Math.max(0, pvAvantLeCoup - (pv.get(cible.id) ?? 0)), jet.parts);
       // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
       if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
+      // V4-184 : la Morsure du lycanthrope qui maudit le personnage.
+      if (jet.touche) await maledictionApresLaTouche(pnj, cible, attaque.name);
       // V4-119 : la botte de son arme, s'il a le trait Maîtrise des armes (choix de l'auteur), comme le personnage.
       if (jet.touche !== null) faits.push(...(await jouerBotte(pnj, cible, attaque, jet.touche)));
       avant = "";
@@ -3781,6 +3786,34 @@ async function jouerTourDesPnjSansSelles(
         faits.push(`${source.label} regagne ${apres - avant} PV.`);
       }
     }
+  };
+  /**
+   * V4-184 — la Morsure d'un lycanthrope sur le personnage (un Humanoïde) : sa sauvegarde de Constitution (d20 du serveur) ;
+   * ratée, la malédiction le gagne (effet qui dure sur son entité, étiqueté `curse`, levé par Délivrance des malédictions) ;
+   * réussie, il est immunisé contre la malédiction de ce lycanthrope (marque sur sa ligne, le combat dure moins de 24 h).
+   * Une seule malédiction par sorte de lycanthrope. Ce qui arrive à 0 PV attend la décision de l'auteur.
+   */
+  const malediction = new Map<string, { devient: string; pv: number; par: string }>();
+  const maledictionApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<void> => {
+    if (cible.id !== pj.id || !pjEntite || (pv.get(cible.id) ?? 0) <= 0) return;
+    const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
+    const cap = action ? maledictionALaTouche(action.text) : null;
+    if (!cap) return;
+    const cle = cleDeMalediction(cap.devient);
+    if (malediction.has(cle) || estDejaMaudit(effetsDuPj, pjEntite, cap.devient) || estImmunise(clesDEtats(cible), cle, pnj.id)) return;
+    const naturel = serverRng.nextInt(20) + 1;
+    const total = naturel + (await sauvegardeDe(cible, cap.ability));
+    const lu = `sauvegarde de Constitution : ${total} (dé : ${naturel}) contre DD ${cap.dc}`;
+    if (total >= cap.dc) {
+      await toucher(cible, 0, [marqueDImmunite(cle, pnj.id)]);
+      faits.push(`${cible.label} résiste à la malédiction de ${pnj.label} (${lu}) et n'y craint plus rien de sa part pendant 24 heures.`);
+      return;
+    }
+    malediction.set(cle, { devient: cap.devient, pv: cap.pv, par: nomSansForme(pnj.label) });
+    const nom = `Malédiction du lycanthrope (${nomSansForme(pnj.label)})`;
+    const effet = effectToRow(effetDeMalediction({ devient: cap.devient, nom, porteur: pjEntite, source: `participant:${pnj.id}`, round: combat.round ?? null }), cle);
+    await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: pjEntite }, label: effet.label, sourceKey: effet.source_key, modifiers: effet.modifiers as unknown as Json, duration: effet.duration as unknown as Json, payload: effet.payload as unknown as Json });
+    faits.push(`La malédiction de ${pnj.label} gagne ${cible.label} (${lu}) : seule Délivrance des malédictions peut la lever.`);
   };
   const petrificationApresLaTouche = async (pnj: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAttaque: string): Promise<boolean> => {
     const action = pnj.entity_id ? actionsDesFiches.get(pnj.entity_id)?.find((a) => a.name === nomDeLAttaque) : undefined;
@@ -6581,6 +6614,23 @@ async function jouerTourDesPnjSansSelles(
     for (const key of [`${PREFIXE_FORME}mist`, marqueDeTaille("medium")]) effets.push({ action: "apply_condition", who: `participant:${l.id}`, key });
     faits.push(`${l.label} tombe à 0 point de vie, mais se dissout en brume (${abilityName(fuite.nom)}) et s'échappe vers son lieu de repos : il quitte le combat.`);
     present = present.filter((p) => p.entityId !== l.entity_id);
+  }
+  // V4-184 (choix de l'auteur, 20 décembre 2026) : le personnage maudit par un lycanthrope qui tombe à 0 PV ne tombe pas :
+  // il devient ce lycanthrope, à 10 PV, sous la coupe du MJ. En solo, sa partie s'arrête comme après une mort (trois
+  // échecs, ADR 0123), et la relève peut prendre la suite (ADR 0130).
+  if (pause === null && pvDuPjAuDebut > 0 && (pv.get(pj.id) ?? 0) <= 0 && pj.entity_id) {
+    const deja = effetsDuPj.find((e) => e.bearer === pj.entity_id && e.effectId.startsWith("lycanthropie:"));
+    const maudit = [...malediction.values()][0] ?? (deja ? { devient: deja.effectId.slice("lycanthropie:".length), pv: 10, par: /\((.+)\)$/.exec(deja.label)?.[1] ?? deja.label } : null);
+    if (maudit) {
+      const etat = await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId);
+      if (etat && etat.death_saves.fail < 3) {
+        const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
+        await applyRuntimeStateChange(supabase, { entityId: pj.entity_id, campaignId: params.campaignId, patch: { death_saves: { success: etat.death_saves.success, fail: 3 } }, note: `Devenu lycanthrope (malédiction de ${maudit.par})`, sessionId, actor: "system", actorUserId: null });
+      }
+      pjMourant = false;
+      pjMort = true;
+      faits.push(`${pj.label} ne tombe pas : la malédiction de ${maudit.par} l'emporte, et ${pj.label} se relève lycanthrope comme lui, à ${maudit.pv} PV, perdu pour les siens. Sa partie s'arrête là ; la relève peut prendre la suite.`);
+    }
   }
   // V3.2-220 : un familier à 0 PV disparaît ; un nouvel Appel de familier le rappellera.
   let familiers = scene.familiers;

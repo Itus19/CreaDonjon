@@ -1492,3 +1492,49 @@ describe("V4-184 — la Création de spectre de l'âme-en-peine", () => {
 
 // V4-198 : le repos long des PNJ lit leur agenda complet.
 vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
+
+describe("V4-184 — la malédiction du lycanthrope sur le personnage", () => {
+  const morsure = (dd: number) =>
+    `Melee Attack Roll: +7, reach 5 ft. Hit: 17 (2d12 + 4) Piercing damage. If the target is a Humanoid, it is subjected to the following effect. Constitution Saving Throw: DC ${dd}. Failure: The target is cursed. If the cursed target drops to 0 Hit Points, it instead becomes a Werebear under the GM's control and has 10 Hit Points. Success: The target is immune to this werebear's curse for 24 hours.`;
+  const ours = (dd: number) => {
+    FICHES.oursGarou = {
+      __v: 1, size: "Medium", creature_type: "Monstrosity", ac: { value: 15 }, hp: { value: 135 }, speed: "30 ft.",
+      abilities: { str: 19, dex: 10, con: 17, int: 11, wis: 12, cha: 12 }, traits: [],
+      actions: [{ name: "Bite", text: morsure(dd) }],
+      reactions: [], legendary_actions: [],
+    };
+    return { id: "p-ours", entity_id: "oursGarou", label: "l'ours-garou", is_ally: false, initiative: 10, display_order: 1, hp_current: 135, hp_max: 135, ac: 15, conditions: [], pos_x: null, pos_y: null } as Ligne;
+  };
+
+  it("sauvegarde ratée : la malédiction gagne le personnage, un effet qui dure étiqueté curse", async () => {
+    effetsPoses.length = 0;
+    lignes = [pj(), ours(30)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("La malédiction de l'ours-garou gagne Ysolde (sauvegarde de Constitution : 10 (dé : 10) contre DD 30)");
+    expect(effetsPoses).toContainEqual(expect.objectContaining({ bearer: { entityId: "pj" }, payload: expect.objectContaining({ tags: ["curse"] }) }));
+  });
+
+  it("sauvegarde réussie : immunisé contre la malédiction de cet ours-garou", async () => {
+    effetsPoses.length = 0;
+    effetsAppliques = [];
+    lignes = [pj(), ours(5)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Ysolde résiste à la malédiction de l'ours-garou");
+    expect(effetsPoses).toHaveLength(0);
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-pj", key: "immunise:lycanthropie:werebear:p-ours" });
+  });
+
+  it("déjà maudit, il tombe à 0 PV : il devient lycanthrope et sa partie s'arrête (trois échecs)", async () => {
+    effetsPoses.length = 0;
+    changementsDuPj.length = 0;
+    etatDuPj = { concentration: null, hp: 5, death_saves: { success: 0, fail: 0 } };
+    const { effetDeMalediction } = await import("@/src/core/rules/maledictionDuLycanthrope");
+    const maudit = effetDeMalediction({ devient: "Werebear", nom: "Malédiction du lycanthrope (l'ours-garou)", porteur: "pj", source: "participant:p-autre", round: 1 });
+    effetsEnBase = [{ ...effectToRow(maudit, maudit.effectId), id: "e-maudit", entity_id: "pj", combat_participant_id: null } as never];
+    lignes = [{ ...pj(), hp_current: 5 }, ours(30)];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Ysolde ne tombe pas : la malédiction de l'ours-garou l'emporte");
+    expect(changementsDuPj).toContainEqual({ death_saves: { success: 0, fail: 3 } });
+    expect(effetsPoses).toHaveLength(0);
+  });
+});
