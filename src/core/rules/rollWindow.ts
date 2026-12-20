@@ -72,6 +72,8 @@ export interface PendingRoll {
   weaponProperties?: string[];
   /** V3.2-269 : un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire) ; absent : non. */
   proficient?: boolean;
+  /** V4-197 (Présence imposante) : la compétence du test (`persuasion`) ; absent : inconnue, ou un test de caractéristique. */
+  skill?: string;
   /** V4-70 (Botte tactique) : la botte qui remplace celle de l'arme pour cette attaque ; absent : celle de l'arme. */
   masteryOverride?: "push" | "sap" | "slow";
   /**
@@ -362,6 +364,8 @@ export function eligibleReactions(p: {
     if (seen.has(id)) continue;
     if (!rollMatches(t, p.roll.kind) || !subjectMatches(t, p.roll, c.actorId, p.teams) || !momentMatches(t, p.roll)) continue;
     if (t.proficient && p.roll.proficient !== true) continue;
+    // V4-197 : une compétence nommée ; un test dont la compétence est inconnue garde la réaction (le joueur tranche).
+    if (t.skills && p.roll.skill !== undefined && !t.skills.includes(p.roll.skill)) continue;
     // V4-125 : Attaque sournoise ; Esquive instinctive ne vise qu'un assaillant vu.
     if (t.edge && p.roll.edge === false) continue;
     // V4-173 : Pourfendeur de colosses, seulement contre une cible déjà blessée.
@@ -372,6 +376,8 @@ export function eligibleReactions(p: {
     if (t.sees_roller && !voitLAuteur(p.ctx, c.actorId, p.roll.roller)) continue;
     // V4-197 (Esprit de la vengeance) : seulement le jet d'une créature qui porte l'effet posé par celui qui réagit.
     if (t.roller_bears_effect && !portEffet(p.ctx.actors[p.roll.roller] ?? {}, t.roller_bears_effect, c.actorId)) continue;
+    // V4-197 (Attaque feinte) : seulement contre une cible qui porte l'effet posé par celui qui réagit.
+    if (t.target_bears_effect && !(p.roll.target !== null && portEffet(p.ctx.actors[p.roll.target] ?? {}, t.target_bears_effect, c.actorId))) continue;
     // V4-145 : Contre-charme, seulement contre un effet qui charme ou effraie, et quand le jet le sait.
     if (t.against_conditions && !(p.roll.conditions ?? []).some((c) => t.against_conditions!.includes(c))) continue;
     // V4-172 : Déviation d'assaut, seulement contre des dégâts contondants, perforants ou tranchants, quand le jet le sait.

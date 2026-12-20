@@ -87,6 +87,8 @@ const zPendingRoll = z.object({
   weaponProperties: z.array(z.string().max(40)).max(20).optional(),
   /** V3.2-269 : le test emploie une maîtrise (Savoir-faire). */
   proficient: z.boolean().optional(),
+  /** V4-197 : la compétence du test (Présence imposante). */
+  skill: z.string().max(40).optional(),
   /** V4-70 : la Botte tactique choisie. */
   masteryOverride: z.enum(["push", "sap", "slow"]).optional(),
   /** V4-125 : l'avantage ou un allié au contact de la cible (Attaque sournoise). */
@@ -296,7 +298,8 @@ export async function gatherReactors(
   }
   // V4-197 (Esprit de la vengeance) : les effets que portent les autres participants (le Vœu d'hostilité), lus
   // seulement quand une réaction du lot en dépend : une lecture de plus, pas à chaque jet.
-  if (pool.candidates.some((c) => c.activation.trigger?.on === "roll" && c.activation.trigger.roller_bears_effect)) {
+  // V4-197 (Attaque feinte) : de même pour un effet que doit porter la cible du jet.
+  if (pool.candidates.some((c) => c.activation.trigger?.on === "roll" && (c.activation.trigger.roller_bears_effect || c.activation.trigger.target_bears_effect))) {
     const autres = params.participants.filter((p) => !pool.meta[p.entity_id ?? ""]);
     const lignes = autres.length > 0 ? await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [], participantIds: autres.map((p) => p.id) }) : [];
     for (const p of autres) {

@@ -2,6 +2,9 @@ import { describe, expect, it } from "vitest";
 import { characterSheet, type CharacterBuild, type ResolvedRuleset } from "./sheet";
 import { FEAT_CATEGORIES } from "../schemas/rule-blocks/featBlocks";
 import { zChoicesBlockData } from "../schemas/rule-blocks/choices";
+import { zActivation, zRollTrigger, type Activation } from "../schemas/rule-blocks/playable";
+import { EMPTY_TURN_USAGE, eligibleReactions, type PendingRoll } from "./rollWindow";
+import type { TriggerActorState } from "./triggers";
 
 // V4-197 — les sous-classes du guerrier du Manuel. Données inventées : aucune règle hors SRD dans le dépôt
 // (specs/ruleset-personnel.md §3.4) ; seules les briques que le moteur lit y figurent.
@@ -24,5 +27,61 @@ describe("V4-197 — les colonnes atteintes, lues par les formules des activatio
   it("les manœuvres sont une catégorie de don, choisie par case", () => {
     expect(FEAT_CATEGORIES).toContain("maneuver");
     expect(zChoicesBlockData.safeParse({ grants: [{ id: "m1", label: { fr: "Manœuvre" }, from: { kind: "feat", category: "maneuver" } }, { id: "m4", label: { fr: "Manœuvre" }, at_level: 7, from: { kind: "feat", category: "maneuver" } }] }).success).toBe(true);
+  });
+});
+
+const offresPour = (activation: Activation, roll: PendingRoll, acteurs: Record<string, TriggerActorState>) =>
+  eligibleReactions({
+    roll,
+    candidates: [{ actorId: "brann", ruleKey: "regle-test", activation, resources: [], used: {}, usage: EMPTY_TURN_USAGE, ownTurnIndex: 0 }],
+    ctx: { actors: { brann: { conditions: [], features: [], numbers: {} }, ...acteurs } },
+    teams: { brann: "pj", ogre: "mj" },
+    stamp: null,
+    rng: { nextInt: () => 0 },
+  }).choices.length;
+
+describe("V4-197 — une réaction à un test d'une compétence nommée", () => {
+  const activation: Activation = {
+    id: "test-nomme",
+    label: { fr: "Dé au test" },
+    cost: { action: "none", resources: [] },
+    targets: { kind: "self" },
+    effects: [],
+    variants: null,
+    trigger: { on: "roll", roll: "check", subject: "self", when: "rolled", skills: ["persuasion", "intimidation"] },
+    roll_operations: [{ op: "add_die", count: { op: "num", value: 1 }, faces: { op: "num", value: 8 }, sign: 1 }],
+  };
+  const test = (skill?: string): PendingRoll => ({ kind: "check", roller: "brann", target: null, natural: 9, total: 11, critRange: 20, ac: null, dc: 15, acBonus: 0, damage: null, ...(skill ? { skill } : {}) });
+
+  it("la compétence nommée : offerte ; une autre : non", () => {
+    expect(offresPour(activation, test("persuasion"), {})).toBe(1);
+    expect(offresPour(activation, test("athletics"), {})).toBe(0);
+  });
+  it("compétence inconnue (test de caractéristique) : offerte, le joueur tranche", () => expect(offresPour(activation, test(), {})).toBe(1));
+  it("« ces compétences » ne se dit que d'un test", () => {
+    expect(zRollTrigger.safeParse({ on: "roll", roll: "attack", subject: "self", when: "rolled", skills: ["persuasion"] }).success).toBe(false);
+  });
+});
+
+describe("V4-197 — une réaction contre une cible qui porte l'effet posé par celui qui réagit", () => {
+  const activation: Activation = zActivation.parse({
+    id: "degats-feinte",
+    label: { fr: "Dégâts de feinte" },
+    cost: { action: "none", resources: [] },
+    targets: { kind: "self" },
+    effects: [],
+    variants: null,
+    limit: { per: "turn" },
+    trigger: { on: "roll", roll: "damage", subject: "self", when: "rolled", target_bears_effect: "feinte-test" },
+    roll_operations: [{ op: "add_damage", formula: { op: "num", value: 4 } }],
+  });
+  const degats: PendingRoll = { kind: "damage", roller: "brann", target: "ogre", natural: null, total: 9, critRange: 20, ac: null, dc: null, acBonus: 0, damage: { base: 9, multiplier: 1 } };
+  const ogre = (marks: { effect: string; source: string }[]): Record<string, TriggerActorState> => ({ ogre: { conditions: [], features: [], numbers: {}, marks } });
+
+  it("la cible porte l'effet du guerrier : offerte", () => expect(offresPour(activation, degats, ogre([{ effect: "feinte-test", source: "brann" }]))).toBe(1));
+  it("posé par un autre, absent, ou sans cible : non", () => {
+    expect(offresPour(activation, degats, ogre([{ effect: "feinte-test", source: "aldric" }]))).toBe(0);
+    expect(offresPour(activation, degats, ogre([]))).toBe(0);
+    expect(offresPour(activation, { ...degats, target: null }, ogre([{ effect: "feinte-test", source: "brann" }]))).toBe(0);
   });
 });

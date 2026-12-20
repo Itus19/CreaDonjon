@@ -213,6 +213,8 @@ export async function soloRollWindow(
           }
         : null,
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
+    // V4-197 : la compétence du test, pour une réaction qui la filtre (Présence imposante).
+    ...(params.pending.kind === "skill_check" ? { skill: params.pending.action_id } : {}),
     // V4-167 : les propriétés de l'arme du jet, pour `when.wielding` (Attaques primitives, Attaque sournoise), comme à la table.
     ...proprietesDeLArme(params.ctx, params.pending),
     ...(kind === "damage" && params.pending.sneak_edge !== undefined ? { edge: params.pending.sneak_edge } : {}),

@@ -146,6 +146,11 @@ export const zRollTrigger = z
     natural_at_most: z.number().int().min(1).max(19).optional(),
     /** V3.2-269 : seulement un test qui emploie une maîtrise de compétence ou d'outil (Savoir-faire). */
     proficient: z.literal(true).optional(),
+    /**
+     * V4-197 (Présence imposante, Évaluation tactique) : seulement un test de l'une de ces compétences (clés du moteur :
+     * `persuasion`, `history`…). Le jet le dit (`PendingRoll.skill`) ; ne le disant pas, la réaction reste proposée.
+     */
+    skills: z.array(z.string().min(1)).min(1).max(18).optional(),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     /** Sans fenêtre : s'applique d'office (Chance). */
     automatic: z.boolean().optional(),
@@ -177,11 +182,17 @@ export const zRollTrigger = z
      * (le Vœu d'hostilité). Les marques des acteurs le disent (`TriggerActorState.marks`) ; ne le disant pas, non.
      */
     roller_bears_effect: z.string().min(1).optional(),
+    /**
+     * V4-197 (Attaque feinte) : la cible du jet porte cet effet qui dure (son `id`), posé par celui qui réagit.
+     * Les marques des acteurs le disent ; ne le disant pas (aucune cible, ou marques non lues), non.
+     */
+    target_bears_effect: z.string().min(1).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
     if (t.when === "natural" ? valeurs !== 1 : valeurs !== 0)
       ctx.addIssue({ code: "custom", message: "Le moment « natural » prend une valeur exacte ou un seuil (« au plus »), jamais les deux ; un autre moment n'en prend aucun." });
+    if (t.skills && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« un test de ces compétences » ne se dit que d'un test." });
     if (t.proficient && t.roll !== "check") ctx.addIssue({ code: "custom", message: "« avec une maîtrise » ne se dit que d'un test." });
     if (t.when === "hit" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« touché » ne se dit que d'une attaque." });
     if (t.when === "critical" && t.roll !== "attack") ctx.addIssue({ code: "custom", message: "« coup critique » ne se dit que d'une attaque." });
