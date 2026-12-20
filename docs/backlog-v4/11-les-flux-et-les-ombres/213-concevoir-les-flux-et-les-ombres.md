@@ -12,7 +12,7 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
   - `specs/vie-du-monde.md` : la condition matérielle d'une personne et le tamis du présent.
 - Un ADR : **les flux restent des agrégats par lien et par année, matérialisés près du personnage** ; **ce qui se passe en jeu revient dans la simulation par une liste fermée de faits** ; une seule source pour chaque mesure partagée entre l'histoire (richesse, stabilité) et la vie du monde (agrégats du régime).
 - Un bloc « Lignes directrices » dans chaque ticket V4-214 à V4-223 (état ajouté, formules, cibles de réglage, budget), comme pour V3.2-187 à 201.
-- La liste des choix de l'auteur à poser par carte (voir l'état des lieux §5) : les substances et leurs effets, les chiffres de la dépendance, les formes de servitude, les commerces du vice.
+- Les choix de l'auteur déjà faits le 20 décembre (état des lieux §9) : la liste des substances (`docs/economie/substances.md`, à relire), la dépendance d'après Pathfinder 1 traduite en 2024 (V4-218), les huit formes de servitude (V4-219), les commerces du vice dans la simulation, qu'un État peut encadrer ou tenir lui-même (V4-217), et l'ordre : ce thème reste après le récit et les règles jouables. Il reste à poser les chiffres de la dépendance et les questions de la liste des substances (§6).
 
 **Sous-tâches Haiku** : rien.
 

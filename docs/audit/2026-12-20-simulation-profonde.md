@@ -71,10 +71,10 @@ Le tout se conçoit d'abord en une fois (V4-213, Fable), pour que ces tickets pa
 
 V4-213 (conception), V4-223 (le banc, pour régler le reste), V4-214, V4-220, V4-216, V4-215, V4-221, V4-222 ; puis V4-217 et V4-218 après l'économie des denrées et le marché noir (V4-84 à 88), et V4-219 après V4-50. Comme les thèmes 07 à 09, ce thème est **hors du chemin critique** (`docs/CAP.md` §4) : après le récit pour un petit modèle et les règles jouables, sauf si l'auteur le demande plus tôt.
 
-## 9. Les choix de l'auteur à poser (dans V4-213)
+## 9. Les choix de l'auteur (20 décembre 2026)
 
-1. La liste des substances, et lesquelles sont magiques.
-2. Les chiffres de la dépendance (le SRD n'en donne pas) : DD, délais, effets du manque.
-3. Les formes de servitude retenues.
-4. ~~Les commerces du vice~~ : oui (l'auteur, 20 décembre), dans V4-217.
-5. L'ordre : ce thème reste-t-il après le récit et les règles jouables ?
+1. **Les substances** : une liste est proposée, `docs/economie/substances.md` (plantes de la flore, plantes et produits animaux à ajouter, préparations, substances magiques) ; à relire.
+2. **La dépendance** : aucune règle officielle en D&D 5e ; on part de celle de Pathfinder 1 (licence ouverte), traduite en 2024, et elle devient la nôtre (V4-218). Les chiffres sont à valider.
+3. **La servitude** : les huit formes proposées sont validées (V4-219).
+4. **Les commerces du vice** : dans la simulation (V4-217), et un État peut les **encadrer ou les tenir lui-même** (comme la prostitution à Amsterdam).
+5. **L'ordre** : ce thème reste après le récit pour un petit modèle et les règles jouables.
