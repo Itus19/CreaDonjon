@@ -18382,7 +18382,7 @@
       "gaps": [
         {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec se lancent en solo pour le personnage (l'action perdue, pas l'emplacement) et pour un PNJ, et à la table pour un sort de monstre ; le sort d'un PJ à la table se lance encore à la main (V4-195).",
+          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) ne les lance pas encore (V4-195).",
           "brick": "other"
         }
       ]

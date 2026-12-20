@@ -356,6 +356,25 @@ export async function activateFeature(
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
+  // V4-195 (Lenteur) : un sort à composante somatique d'un lanceur ralenti échoue sur un d100 du serveur (25 %) : l'action
+  // (son coût du tour) est perdue, pas l'emplacement ; rien d'autre ne se joue. Le compte du tour le note : relancer
+  // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
+  const echecGestuel = params.spell && !params.skipBudget ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
+  const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
+  if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
+    const perdu = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
+    return {
+      ok: true,
+      targets: [],
+      changes: [
+        `${ctx.entityName} lance ${activation.label.fr ?? params.ruleKey}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances) : l'action est perdue, pas l'emplacement.`,
+        ...(perdu?.interdit ? [`Interdit par son état (${perdu.interdit}) : le MJ tranche.`] : perdu?.over ? ["Budget du tour dépassé : le MJ tranche."] : []),
+      ],
+      applied: [],
+      used: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).resources,
+      overBudget: perdu?.over ?? false,
+    };
+  }
   const variantId = params.variantId ?? varianteSelonLesDegats(activation, params.typeDesDegats);
   const variant = variantId ? activation.variants?.find((v) => v.id === variantId) : undefined;
   const effectNodes = variant ? variant.effects : activation.effects;
