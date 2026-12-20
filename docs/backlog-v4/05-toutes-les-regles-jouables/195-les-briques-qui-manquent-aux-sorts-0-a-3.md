@@ -119,3 +119,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Malédiction, variante « Action perdue »** : `repeat_save.hold_on_fail {restrictions}` ; le JS de Sagesse du début de chaque tour ne finit jamais l'effet ; raté, une retenue `no_action` tient jusqu'à la fin du tour en cours (`retenueDuJetRate`, datée par la ligne à la table, par la clé du porteur en solo). Le PNJ du solo perd son action ce tour ; à la table, la bascule lit aussi ces JS sans zone ni effet de chaque tour.
 - **Terreur** : `repeat_save.only_if_source_unseen` ; à la fin d'un tour où le porteur ne voit plus le lanceur (vue du moteur : lumière, sens, états, zones de vue), il refait le JS et une réussite y met fin. Un mur d'un plan de table n'est pas lu.
 - Reste, sans choix de l'auteur : Terreur (lâcher ce qu'on tient : aucun modèle des objets tenus d'un PNJ), Lévitation, Détection des pensées, Motif hypnotique (cube), retour de Clignotement, Glyphe de garde.
+
+## Fait, dix-huitième lot (nouvelle PR, 20 décembre)
+
+- **Clignotement** : au retour du Plan Éthéré, à la table, si une autre créature occupe sa place, le jeton passe à l'espace libre le plus proche (`placeDuRetour`, case par case de 1,5 m) ; choisir une autre place à 3 m reste au geste de la table.
+- **Motif hypnotique** : le Cube de 9 m, absent de la source du SRD, est posé sur `spell_casting` à l'import (clé `area` de `spell-effects-2024.json`, lue par `mergeSpellEffects`).
+- **Lévitation** : charge jouable : une cible non consentante fait d'abord un JS de Constitution (`unwilling_save`) ; l'effet « Lévitation » suit la concentration, 10 minutes. L'altitude reste hors du plan.
+- Reste, sans choix de l'auteur : Détection des pensées (sonder l'esprit), Glyphe de garde (un sort rangé qui se déclenche), Terreur (lâcher ce qu'on tient), Motif hypnotique (qui ne voit pas le motif).
