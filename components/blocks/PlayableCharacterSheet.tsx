@@ -35,6 +35,7 @@ import { activationsDeLaFiche } from "./activationsDeLaFiche";
 import MagicTab, { type KnownSpellView } from "./MagicTab";
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import InventoryTab from "./InventoryTab";
+import AtelierTab from "./AtelierTab";
 import TraitsTab from "./TraitsTab";
 import MasteriesTab from "./MasteriesTab";
 import { toggleChoice } from "./characterChoiceUtils";
@@ -792,8 +793,8 @@ export default function PlayableCharacterSheet({
               value={tab}
               onChange={setTab}
               aria-label="Sections de la fiche"
-              items={(["actions", "inventaire", "magie", "traits", "maitrise"] as Tab[])
-                .filter((t) => t !== "magie" || spellcasting)
+              items={(["actions", "inventaire", "atelier", "magie", "traits", "maitrise"] as Tab[])
+                .filter((t) => (t !== "magie" || spellcasting) && (t !== "atelier" || !apercu))
                 .map((t) => ({ value: t, label: TAB_LABELS[t] }))}
             />
           </div>
@@ -918,6 +919,8 @@ export default function PlayableCharacterSheet({
                 mjDe={isWorldAdmin && !apercu ? (character.given_name?.trim() || tIdentification("cePersonnage")) : undefined}
               />
             )}
+
+            {tab === "atelier" && !apercu && <AtelierTab entityId={entityId} campaignId={campaignId} apres={reloadRemote} />}
 
             {tab === "traits" && (
               <TraitsTab worldSlug={worldSlug} traits={traits} traitChips={traitChips} traitSourceLabel={traitSourceLabel} />

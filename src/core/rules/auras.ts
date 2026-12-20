@@ -90,9 +90,18 @@ export function immunitesDEtatRecues(p: Parameters<typeof aurasCovering>[0]): st
  * sans calculer la fiche : la liste des porteurs reste bon marché.
  */
 export const NIVEAU_DE_L_AURA_DU_PALADIN = 6;
+/** V4-197 (Esquive cavalière, Collège de la Danse) : le barde porte une aura à partir du niveau 14. */
+export const NIVEAU_DE_L_AURA_DU_BARDE = 14;
 
 export function porteUneAura(data: unknown): boolean {
-  return rayonDeLAuraDuPaladin(data) !== null;
+  if (rayonDeLAuraDuPaladin(data) !== null) return true;
+  const classes = data && typeof data === "object" ? (data as { classes?: unknown }).classes : null;
+  if (!Array.isArray(classes)) return false;
+  return classes.some((c: unknown) => {
+    if (!c || typeof c !== "object") return false;
+    const { class: classe, level } = c as { class?: { kind?: unknown; key?: unknown }; level?: unknown };
+    return classe?.kind === "rule" && classe.key === "bard" && typeof level === "number" && level >= NIVEAU_DE_L_AURA_DU_BARDE;
+  });
 }
 
 /** V4-166 : le niveau de paladin où l'aura s'étend (Expansion de l'aura, 9 m). */

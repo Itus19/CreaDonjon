@@ -1,9 +1,10 @@
 import "server-only";
+import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
 import { ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { aLaCapacite } from "@/src/core/rules/capacitesDeMonde";
 import { attaquesSelonChargement, IGNORE_CHARGEMENT } from "@/src/core/rules/armesEtArmures";
 import { donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
-import { briquesDeLEffet } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectToRow } from "@/src/core/rules/durableEffects";
 import { rageSolo } from "@/src/server/services/barbareSolo";
 import { teleportationSolo } from "@/src/server/services/teleportationSolo";
 import { tournerLeVentSolo } from "@/src/server/services/dirigerLeVent";
@@ -18,6 +19,7 @@ import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
+import { coutDuSortMineur } from "@/src/core/rules/collegesDuBarde";
 import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -90,7 +92,7 @@ import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo
 import type { RefusVigilant } from "@/src/core/rules/vigilant";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { conduiteDuTourDuPj, gesteImposeDuPj } from "@/src/server/services/conduiteALaBascule";
-import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, insertFeatureEffect } from "@/src/server/repos/activeEffects";
 import { jouerActionCommuneSolo } from "@/src/server/services/actionsCommunesSolo";
 import { interactionSolo } from "@/src/server/services/interactionSolo";
 import { reveilSolo } from "@/src/server/services/reveilSolo";
@@ -217,11 +219,18 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
       const horde = typeof cible === "string" ? { horde: { aLOption: clesDesAptitudes(ctx.sheet.features).includes(BRISEUR_DE_HORDES), cible, distanceM: null } } : {};
       // V4-195 (Hâte) : une attaque entre dans l'action en plus limitée (une seule attaque).
       const hate = ctx.sheet.actionEnPlusLimitee ? { actionLimitee: true } : {};
-      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate } : { kind: "attack", ...horde, ...hate };
+      // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque se paie par l'action Bonus.
+      const apresUnSort = ctx.sheet.bonusAttackAfterSpell ? { apresUnSort: true } : {};
+      // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour.
+      const agile = ctx.sheet.agileStrikes && intent?.action_id === UNARMED_ACTION_ID ? { frappeAgile: true as const } : {};
+      return legere ? { kind: "attack", light: "weapon", ...horde, ...hate, ...apresUnSort, ...agile } : { kind: "attack", ...horde, ...hate, ...apresUnSort, ...agile };
     }
     case "cast_spell": {
       const c = spellCost(detail);
-      return { kind: c === "bonus" ? "bonus" : c === "reaction" ? "reaction" : "magic" };
+      // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action à la place d'une attaque.
+      const mineur = (detail.spell as { level?: unknown } | undefined)?.level === 0;
+      if (coutDuSortMineur(ctx.sheet, { cantrip: mineur, cost: c }) === "attack") return { kind: "attack", sortDAction: true };
+      return c === "bonus" ? { kind: "bonus" } : c === "reaction" ? { kind: "reaction" } : { kind: "magic", sortDAction: true };
     }
     case "skill_check": {
       // V4-125 : Ruse (Se cacher) et Mains lestes (Escamotage) permettent ces tests en action bonus.
@@ -1509,6 +1518,7 @@ async function applyResolvedTurn(
         pcId: params.entityId,
         text: params.text,
         jetDInvestigation: () => serverRng.nextInt(20) + 1 + ctx.sheet.skills.investigation.mod,
+        passives: { perception: ctx.sheet.passives.perception.value, insight: ctx.sheet.passives.insight.value, callerId: params.callerId },
       });
       scene = monde.scene;
       faitsDuPlan = [...faitsDuPlan, ...monde.faits];
@@ -1725,6 +1735,9 @@ async function applyResolvedTurn(
       combatId: null,
     });
     changes.push(...blessure.changes);
+    // V4-184 : le maximum de PV baisse des dégâts du Rêve (un effet qui dure, lu par `characterSheet()`, règle 16).
+    const drain = effectToRow(hantise.tourmente.drain, hantise.tourmente.drain.effectId);
+    await insertFeatureEffect(supabase, { campaignId: params.campaignId, bearer: { entityId: params.entityId }, label: drain.label, sourceKey: drain.source_key, modifiers: drain.modifiers as unknown as Json, duration: drain.duration as unknown as Json, payload: drain.payload as unknown as Json });
   } else if (sommeil?.repos === "applique") {
     const retireEpuisement = survie ? reposRetireEpuisement(survie.etat) : true;
     const repos = await takeLongRest(supabase, {

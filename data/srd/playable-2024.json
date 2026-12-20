@@ -18154,18 +18154,6 @@
       ]
     }
   },
-  "ice-knife": {
-    "_regle": "V4-194 — Couteau de glace : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "toutes les créatures situées dans un rayon de 1,50 m d’elle doivent réussir un jet de sauvegarde de Dextérité",
-          "missing": "Joué en solo (la cible et ses voisines lues sur le plan) et pour un monstre à la table (les cibles que le MJ ajoute après la première sont ses voisines) ; quand une personne lance le sort à la table, seule la cible sauvegarde, les voisines à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "calm-emotions": {
     "_regle": "V4-194 — Apaisement des émotions : ce que la charge ne joue pas.",
     "coverage": {
@@ -18272,18 +18260,6 @@
         {
           "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
           "missing": "Le JS refait hors de vue du lanceur se joue à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "haste": {
-    "_regle": "V4-194 — Hâte : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "bénéficie d’une action supplémentaire à chacun de ses tours",
-          "missing": "En solo, le personnage a son action en plus (une attaque, Foncer, Se désengager, Se cacher) et un PNJ hâté porte une attaque de plus à son tour ; Utiliser un objet, et l'action en plus à la table, se donnent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -18405,13 +18381,8 @@
     "coverage": {
       "gaps": [
         {
-          "text": "elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque",
-          "missing": "Un PJ n'a plus qu'une attaque par action Attaque ; en solo, la multiattaque d'un PNJ ralenti se réduit à un coup ; à la table, elle se réduit à la main (V4-195).",
-          "brick": "other"
-        },
-        {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec se lancent en solo pour le personnage (l'action perdue, pas l'emplacement) et pour un PNJ, et à la table pour un sort de monstre ; le sort d'un PJ à la table se lance encore à la main (V4-195).",
+          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) ne les lance pas encore (V4-195).",
           "brick": "other"
         }
       ]

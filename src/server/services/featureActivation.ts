@@ -65,6 +65,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
@@ -120,6 +121,8 @@ export type ActivateFeatureFailure =
   | "target_out_of_area"
   /** V3.1-181 (ADR 0078) : « une créature que vous voyez », et le lanceur ne la voit pas. */
   | "target_unseen"
+  /** V4-195 (Sanctuaire) : toutes les cibles visées sont gardées et le JS de celui qui active est raté ; rien n'est dépensé. */
+  | "target_warded"
   /** V3.1-183 : le consommable demandé n'est pas dans l'inventaire. */
   | "item_not_held"
   /** Fougue : une activation « une fois par tour » déjà jouée ce tour-ci (compté en combat seulement). */
@@ -323,7 +326,8 @@ export async function activateFeature(
   if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
   // seulement tant qu'un effet actif de cette règle en porte le jeton. La fiche la cache ; le serveur tranche.
-  const accordeeParJeton = block.durable_effects.some((d) => d.token?.grants === found.id);
+  // V4-197 (Inspiration martiale) : `token_only`, accordée par le jeton d'une autre règle (`token.grants_also`).
+  const accordeeParJeton = found.token_only === true || block.durable_effects.some((d) => d.token?.grants === found.id);
   if (accordeeParJeton) {
     if (jetons === null) await lireJetons();
     if (!activationUnlocked(block, found.id, effetsDuPorteur, params.ruleKey)) return { ok: false, reason: "token_required" };
@@ -353,6 +357,25 @@ export async function activateFeature(
   if (cleLimite && activation.limit) {
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
+  }
+  // V4-195 (Lenteur) : un sort à composante somatique d'un lanceur ralenti échoue sur un d100 du serveur (25 %) : l'action
+  // (son coût du tour) est perdue, pas l'emplacement ; rien d'autre ne se joue. Le compte du tour le note : relancer
+  // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
+  const echecGestuel = params.spell && !params.skipBudget ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
+  const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
+  if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
+    const perdu = await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
+    return {
+      ok: true,
+      targets: [],
+      changes: [
+        `${ctx.entityName} lance ${activation.label.fr ?? params.ruleKey}, mais ses gestes trop lents le font échouer (${echecGestuel} % de chances) : l'action est perdue, pas l'emplacement.`,
+        ...(perdu?.interdit ? [`Interdit par son état (${perdu.interdit}) : le MJ tranche.`] : perdu?.over ? ["Budget du tour dépassé : le MJ tranche."] : []),
+      ],
+      applied: [],
+      used: (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).resources,
+      overBudget: perdu?.over ?? false,
+    };
   }
   const variantId = params.variantId ?? varianteSelonLesDegats(activation, params.typeDesDegats);
   const variant = variantId ? activation.variants?.find((v) => v.id === variantId) : undefined;
@@ -487,7 +510,9 @@ export async function activateFeature(
   if (combatId !== null && !deZone && cibles.length > 0 && (faitUneAttaque(effectNodes) || JSON.stringify(effectNodes).includes('"action":"deal_damage"'))) {
     const effetsGardes = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm });
     const retenues = new Set<string>();
-    for (const id of cibles) {
+    // Couteau de glace : les cibles après la première ne sont prises que par l'explosion (une zone), pas visées.
+    const explose = effectNodes.some((e) => e.action === "saving_throw" && e.splash_m !== undefined);
+    for (const id of explose ? cibles.slice(0, 1) : cibles) {
       const cible = participants.find((p) => p.id === id);
       if (!cible || cible.id === lanceur?.id) continue;
       const porteurVise = porteurDeLaLigne(cible, pcEntityIds);
@@ -499,10 +524,13 @@ export async function activateFeature(
       if (jet.reussi) avertissements.push(`${ctx.entityName} passe outre ${protection.label} de ${cible.label} (${lu}).`);
       else {
         retenues.add(id);
-        avertissements.push(`${ctx.entityName} ne peut se résoudre à viser ${cible.label} (${protection.label}, ${lu}) : cette cible sort de l'activation.`);
+        avertissements.push(`${ctx.entityName} ne peut se résoudre à viser ${cible.label} (${protection.label}, ${lu}).`);
       }
     }
-    if (retenues.size > 0) cibles = cibles.filter((id) => !retenues.has(id));
+    // Sa cible retenue, l'explosion de Couteau de glace ne part pas non plus : ses voisines ne deviennent pas la cible.
+    if (retenues.size > 0) cibles = explose ? [] : cibles.filter((id) => !retenues.has(id));
+    // Plus aucune cible : refusé sans rien dépenser ; la règle laisse choisir une autre cible (sinon l'attaque ou le sort est perdu).
+    if (cibles.length === 0) return { ok: false, reason: "target_warded", detail: avertissements.filter((a) => a.includes("ne peut se résoudre")).join(" ") };
   }
 
   // Les nombres de celui qui active : ce que ses formules lisent.
@@ -1249,13 +1277,17 @@ export async function activateFeature(
     : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: { entityId: params.entityId },
-        kind: activation.cost.action,
+        // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action se paie comme une attaque.
+        kind: coutDuSortMineur(sheet, { cantrip: params.spell !== undefined && !activation.cost.slot, cost: activation.cost.action }),
+        // V4-197 (Magie de guerre) : un sort d'une action lancé ce tour, daté.
+        sortDAction: params.spell !== undefined && (activation.cost.action === "action" || activation.cost.action === "magic"),
         attacksPerAction: sheet.attacksPerAction,
         grants: accorde,
         ...(cleLimite ? { limitKey: cleLimite } : {}),
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
-        once: [...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
+        // V4-197 (Frappes agiles) : l'Inspiration dépensée par l'action ou l'action Bonus offre une frappe à mains nues ce tour.
+        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,

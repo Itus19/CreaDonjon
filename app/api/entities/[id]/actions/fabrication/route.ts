@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { getLocale } from "next-intl/server";
 import { guardSheetActionRoute } from "@/lib/characterActions/routeGuard";
-import { jouerUnGesteDeFabrication, zGesteDeFabrication } from "@/src/server/services/fabrication";
+import { aidesPossiblesDeLOuvrage, atelierDeLaFiche, autresBasesDeLaFiche, jouerUnGesteDeFabrication, magiquesDeLaFiche, zGesteDeFabrication } from "@/src/server/services/fabrication";
 import type { Locale } from "@/src/i18n/request";
 
 const zCorps = z.object({ campaignId: z.string().uuid().nullable(), geste: zGesteDeFabrication }).strict();
@@ -27,6 +27,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!guard.ok) return guard.response;
   const { supabase, userId, entityId, body } = guard;
   const locale = (await getLocale()) as Locale;
+  // V4-212 : les trois lectures de l'écran de l'atelier (rien n'est écrit).
+  const geste = body.geste;
+  if (geste.kind === "atelier" || geste.kind === "magiques" || geste.kind === "bases" || geste.kind === "aides") {
+    const lu =
+      geste.kind === "atelier"
+        ? await atelierDeLaFiche(supabase, { entityId, campaignId: body.campaignId, userId, locale })
+        : geste.kind === "magiques"
+          ? await magiquesDeLaFiche(supabase, { entityId, campaignId: body.campaignId, locale })
+          : geste.kind === "bases"
+            ? await autresBasesDeLaFiche(supabase, { entityId, campaignId: body.campaignId, itemKey: geste.itemKey, locale })
+            : await aidesPossiblesDeLOuvrage(supabase, { entityId, campaignId: body.campaignId, workId: geste.workId, locale });
+    if (lu === "invalid") return NextResponse.json({ error: ERREURS.invalid.message }, { status: 400 });
+    if (lu === "not_found" || lu === "work_not_found") return NextResponse.json({ error: ERREURS[lu].message }, { status: 404 });
+    return NextResponse.json(geste.kind === "atelier" ? { atelier: lu } : geste.kind === "magiques" ? { groupes: lu } : geste.kind === "bases" ? { variantes: lu } : { aides: lu }, { status: 200 });
+  }
   const r = await jouerUnGesteDeFabrication(supabase, { entityId, campaignId: body.campaignId, userId, locale, geste: body.geste });
   if ("error" in r) {
     const { message, status } = ERREURS[r.error];

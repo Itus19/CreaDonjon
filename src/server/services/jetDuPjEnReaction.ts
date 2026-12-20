@@ -35,6 +35,8 @@ export async function jetAuPassageDuPj(
      * l'allonge des armes tenues, une arme à distance seulement ; `contactSeulement` (Esprit de la vengeance) : aucune.
      */
     retour?: { distanceM: number | null; contactSeulement: boolean };
+    /** V4-197 (Frappes agiles) : une frappe à mains nues donnée par l'Inspiration dépensée (Déplacement exaltant). */
+    frappeAgile?: true;
   }
 ): Promise<{ phrase: string; degats: number; sansArme?: true; surLaTouche?: { speedZero: boolean; moveHalf: boolean; vitesseMetres: number; taille: string } }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
@@ -48,7 +50,7 @@ export async function jetAuPassageDuPj(
     const arme = ref?.kind === "rule" ? ctx.weaponByKey[ref.key] : null;
     return arme !== null && arme !== undefined && arme.isRanged === aDistance;
   };
-  const arme = items.find((i) => auContact(i) && tenuEnMain(i)) ?? items.find((i) => auContact(i) && i.equipped === true);
+  const arme = p.frappeAgile ? undefined : (items.find((i) => auContact(i) && tenuEnMain(i)) ?? items.find((i) => auContact(i) && i.equipped === true));
   // V4-67 : hors d'allonge, sans arme à distance, l'action préparée ne peut rien.
   if (!arme && aDistance) return { phrase: `${p.label} n'a aucune arme à distance pour atteindre ${p.cible.label}.`, degats: 0, sansArme: true };
 
@@ -90,11 +92,11 @@ export async function jetAuPassageDuPj(
   const touche = verdict !== "miss" && degats > 0;
   return {
     phrase:
-      `${p.label} ${p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (attaque en retour)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
+      `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (attaque en retour)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
-    ...(touche && ctx.sheet.opportunityHit && !p.retour ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value), taille: ctx.sheet.size.value } } : {}),
+    ...(touche && ctx.sheet.opportunityHit && !p.retour && !p.frappeAgile ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value), taille: ctx.sheet.size.value } } : {}),
   };
 }
 

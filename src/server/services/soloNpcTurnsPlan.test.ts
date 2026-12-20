@@ -164,6 +164,15 @@ describe("le tour des PNJ sur le plan (V3.2-127)", () => {
     expect(faits[0]).toMatch(/^garde s'approche \(.+ m\) et attaque Ysolde avec Épée : 14 \(dé : 10\) contre CA 13 — touché/);
   });
 
+  it("V4-184 : un téléport en action bonus saute en ligne droite par-dessus une grille qu'on ne traverse pas à pied", async () => {
+    plan = { ...cour, furniture: [{ id: "grille-1", landmark: "une grille", x: 14, y: 0, w: 0.5, d: 10, blocksSight: false, cover: "none" as never, glyph }] };
+    lignes = [pj(17, 5), pnj("mage", 11, 5)];
+    actions = { mage: [epee, { name: "Teleport", text: "The mage teleports up to 30 feet to an unoccupied space it can see.", play: { cost: "bonus", moves: { metres: 9, teleport: true } } } as never] };
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("mage utilise Teleport (action bonus) : il se téléporte");
+    expect(faits).toContain("attaque Ysolde avec Épée");
+  });
+
   it("un tireur à découvert gagne un abri, puis tire", async () => {
     lignes = [pj(2, 5), pnj("archer", 18, 9.5)];
     actions = { archer: [arc] };

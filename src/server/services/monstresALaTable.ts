@@ -25,6 +25,8 @@ import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { horsDAtteinteEthere } from "@/src/core/rules/clignotement";
 import { sensesFromStatBlock, type Perceiver } from "@/src/core/rules/perception";
 import { cleDUsage, effetDEtatsDuSort, incantationDuPnj } from "@/src/core/rules/npcSpells";
+import { tenueDeLaCapacite } from "@/src/core/rules/tenueDeSauvegarde";
+import { estImmunise, marqueDImmunite } from "@/src/core/rules/declencheursDeMonstre";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { CONTRESORT, offresDeReaction, poserOffreDeReaction, retirerOffreDeReaction } from "@/src/core/rules/reactionsAuxEvenements";
 import { turnStamp, turnUsageOf } from "@/src/core/rules/rollWindow";
@@ -38,6 +40,7 @@ import { getCombatById, listCombatParticipants, updateCombatParticipant, type Co
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { checkCombatAccess, getParticipantCharacteristics, journalCombatEvent, patchCombatParticipant } from "@/src/server/services/combats";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
+import { esquivesDesAurasPour } from "@/src/server/services/combatAuras";
 import { chargerSortsDesPnj, lancerUnSoinTotal, resoudreSortDePnj, type CibleDeSort } from "@/src/server/services/npcSpellCasting";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -221,6 +224,9 @@ async function jouer(
   const persos = await listCampaignCharacters(supabase, p.campaignId);
   const pcs = new Set(persos.filter((c) => c.is_pc).map((c) => c.entity_id));
   const estPj = (l: CombatParticipantRow) => l.entity_id !== null && pcs.has(l.entity_id);
+  /** V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux cibles dont le serveur lance la sauvegarde. */
+  const esquivesDesCibles = (lancees: readonly CombatParticipantRow[]) =>
+    lancees.length > 0 ? esquivesDesAurasPour(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: pcs, cibles: lancees, locale: p.locale, memeEffet: new Set(cibles.map((c) => c.id)) }) : Promise.resolve(new Map<string, string[]>());
   /** V4-154 : la personne qui joue ce PJ ; `null` (le MJ le joue) : le serveur lance sa sauvegarde, comme avant. */
   const joueuseDe = (l: CombatParticipantRow): string | null => (l.entity_id ? (persos.find((c) => c.is_pc && c.entity_id === l.entity_id)?.user_id ?? null) : null);
   /**
@@ -390,18 +396,35 @@ async function jouer(
   if (p.quoi.kind === "sauvegarde") {
     const nom = p.quoi.nom;
     const action = fiche.actions.find((a) => a.name === nom);
-    const cap = action ? npcSaveActionFromAction(action) : null;
+    // V4-184 : l'état qui se secoue en fin de tour, ou qui tient jusqu'au prochain tour du monstre, se lit aussi à la table.
+    const cap = action ? npcSaveActionFromAction(action, { repetee: true, tours: true }) : null;
     if (!cap) return { ok: false, reason: "action_inconnue" };
+    // V4-184 : qui a réussi avant est immunisé contre cette capacité de ce monstre (24 heures, donc le combat).
+    const cleCap = abilityKey(cap.name);
+    if (cap.immunite) {
+      const immunises = cibles.filter((c) => estImmunise(etatsDe(c), cleCap, acteur.id));
+      if (immunises.length > 0) faits.push(`${immunises.map((c) => c.label).join(", ")} ${immunises.length > 1 ? "sont immunisés" : "est immunisé"} contre ${abilityName(cap.name)} de ${acteur.label} (sauvegarde déjà réussie).`);
+      cibles = cibles.filter((c) => !immunises.includes(c));
+      if (cibles.length === 0) return { ok: false, reason: "sans_cible" };
+    }
+    const marqueImmunite = cap.immunite ? [marqueDImmunite(cleCap, acteur.id)] : [];
+    const etatsDeLEchec = cap.failCondition ? [cap.failCondition, ...(cap.etatsLies ?? [])] : [];
+    const tenueDe = (id: string, etats: readonly string[]) => {
+      const t = tenueDeLaCapacite(cap, { porteur: `participant:${id}`, lanceurId: acteur.id, round: p.combat.round, etats });
+      return t ? effectToRow(t, cleCap) : null;
+    };
     // Une recharge (5–6) ou des usages par jour : décomptés ; sans mention, l'action se répète à volonté.
     const ressource = creatureResourcesFrom(fiche.actions).find((r) => r.key === abilityKey(cap.name));
     if (ressource && usagesRestants(utilises, ressource) <= 0) return { ok: false, reason: "plus_d_usage" };
     const aux = cibles.filter((c) => aDemander(c, cap.ability));
+    const esquives = cap.halfOnSuccess ? await esquivesDesCibles(cibles.filter((c) => !aux.includes(c))) : new Map<string, string[]>();
     const avecBonus = await Promise.all(
       cibles.filter((c) => !aux.includes(c)).map(async (c) => ({
         id: c.id,
         sauvegardes: { [cap.ability]: await bonusDe(c, cap.ability, { etats: cap.failCondition ? [cap.failCondition] : [], ...typesDeLaSource }) },
         // V4-106 (E6) : l'avantage de l'Esquive et celui de ses règles contre l'état imposé ; un désavantage les annule.
         avantage: combinerTous(sauvegardesAvecAvantage(etatsDe(c)).includes(cap.ability) ? "advantage" : "normal", situationDe(c, cap.ability)) === "advantage" ? [cap.ability] : [],
+        ...(esquives.has(c.id) ? { evasion: esquives.get(c.id)!, conditions: etatsDe(c) } : {}),
       })),
     );
     const r = resoudreSauvegardePnj(cap, avecBonus, serverRng);
@@ -414,27 +437,39 @@ async function jouer(
     for (const c of aux) {
       const mode = modeDemande(c, cap.ability);
       const typeDegats = cap.failDamage ? { damage_type: cap.failDamage.type } : {};
+      const tenue = tenueDe(c.id, etatsDeLEchec);
       await demanderAuPj(c, {
         label: `${abilityName(cap.name)} · JS ${carac} DD ${cap.dc}${mode === "disadvantage" ? " · désavantage" : mode === "advantage" ? " · avantage" : ""}`,
         ability: cap.ability,
         dc: cap.dc,
         effect: zSaveRequestEffect.parse({
-          on_fail: { damage: r.degatsLances, ...typeDegats, conditions: cap.failCondition ? [cap.failCondition] : [] },
-          on_success: { damage: surReussite, ...typeDegats, conditions: [] },
+          on_fail: { damage: r.degatsLances, ...typeDegats, conditions: etatsDeLEchec },
+          on_success: { damage: surReussite, ...typeDegats, conditions: marqueImmunite },
           ...(cap.failCondition || typesDeLaSource.typesDeCreature ? { source: { ...(cap.failCondition ? { conditions: [cap.failCondition] } : {}), ...(typesDeLaSource.typesDeCreature ? { creature_types: typesDeLaSource.typesDeCreature.slice(0, 4) } : {}) } } : {}),
           ...(mode ? { roll_mode: mode } : {}),
+          ...(tenue ? { hold: { label: tenue.label, source_key: tenue.source_key, modifiers: tenue.modifiers, duration: tenue.duration, payload: tenue.payload } } : {}),
         }),
       });
     }
     if (demandees.length > 0) faits.push(`Sauvegarde de ${carac} DD ${cap.dc} demandée à ${demandees.join(", ")}.`);
     const effets: ResolvedEffect[] = [];
+    const tenues: { id: string; row: ReturnType<typeof effectToRow> }[] = [];
     for (const issue of r.issues) {
       const c = cibles.find((x) => x.id === issue.id)!;
+      const tenue = issue.passed ? null : tenueDe(c.id, issue.etats);
+      if (tenue) tenues.push({ id: c.id, row: tenue });
+      if (issue.passed && cap.immunite) effets.push({ action: "apply_condition", who: `participant:${c.id}`, key: marqueImmunite[0]! });
       faits.push(
         `${c.label} ${issue.passed ? "réussit" : "rate"} sa sauvegarde de ${carac} (${issue.total} contre DD ${cap.dc})` +
           `${issue.degats > 0 ? ` : ${issue.degats} dégâts ${type}` : ""}${issue.etats.length > 0 ? `${issue.degats > 0 ? " et" : " :"} ${issue.etats.map(etatFr).join(", ")}` : ""}.`,
       );
-      if (issue.degats > 0)
+      // V4-184 : deux dégâts typés (Morsure du vampire) se partagent au prorata, chacun contre sa défense.
+      if (issue.degats > 0 && r.parts.length > 1 && r.degatsLances > 0)
+        for (const part of r.parts) {
+          const montant = Math.round((part.amount * issue.degats) / r.degatsLances);
+          if (montant > 0) effets.push({ action: "deal_damage", who: `participant:${c.id}`, amount: montant, damage_type: part.type });
+        }
+      else if (issue.degats > 0)
         effets.push({
           action: "deal_damage",
           who: `participant:${c.id}`,
@@ -458,7 +493,14 @@ async function jouer(
         ),
       )),
     );
-    await ecrireLanceur(ressource ? { resourcesUsed: depenserUsage(utilises, ressource.key) } : {});
+    await ecrireLanceur({ ...(ressource ? { resourcesUsed: depenserUsage(utilises, ressource.key) } : {}), ...(cap.concentration ? { concentration: { label: abilityName(cap.name) } } : {}) });
+    // V4-184 : l'état tenu par un effet qui dure (sauvegarde refaite à la bascule de tour, fin du prochain tour du monstre).
+    const signes: EngineChangeLine[] = [];
+    for (const { id, row } of tenues) {
+      if (p.callerIsGm) await insertFeatureEffect(supabase, { campaignId: p.campaignId, bearer: { participantId: id }, label: row.label, sourceKey: row.source_key, modifiers: row.modifiers as unknown as Json, duration: row.duration as unknown as Json, payload: row.payload as unknown as Json });
+      else signes.push({ kind: "effect_add", id, bearer: "participant", effect: { label: row.label, source_key: row.source_key, modifiers: row.modifiers, duration: row.duration, payload: row.payload } });
+    }
+    if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: p.campaignId, changes: signes });
     return { ok: true, faits, enAttente: false };
   }
 
@@ -641,6 +683,8 @@ async function jouer(
   const eclatsDuSortLu = mecanique.genre === "attack" && mecanique.effets ? eclatsDuSort(mecanique.effets) : null;
   const caracDesEclats = eclatsDuSortLu ? (eclatsDuSortLu.effet.ability as Ability) : null;
   const ciblesDuSort: CibleDeSort[] = [];
+  const caracDeLEsquive = mecanique.sauvegarde?.surReussite === "half" ? mecanique.sauvegarde.caracteristique : undefined;
+  const esquivesDuSort = caracDeLEsquive ? await esquivesDesCibles(cibles.filter((c) => !aDemander(c, caracDeLEsquive as Ability))) : new Map<string, string[]>();
   for (const c of cibles) {
     const caracteristique = mecanique.sauvegarde?.caracteristique ?? caracDesEclats ?? undefined;
     // V4-106 (E6) : un sort, et les états qu'il impose.
@@ -661,6 +705,8 @@ async function jouer(
       selonEtats: (a) => issueAvecSituation(sauvegardeSelonEtats(profil, a) ?? (esquive.includes(a) ? "advantage" : null), situationDe(c, a)),
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
       ...((mecanique.genre === "save" || caracDesEclats !== null) && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
+      // V4-197 (Esquive cavalière) : l'Esquive totale reçue d'une aura de PJ.
+      ...(esquivesDuSort.has(c.id) ? { derobade: { conditions: etatsDe(c), evasion: esquivesDuSort.get(c.id)! } } : {}),
       // V4-151 : ses PV, que lit un mot de pouvoir.
       ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });

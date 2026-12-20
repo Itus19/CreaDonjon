@@ -1207,7 +1207,9 @@ export async function executeIntent(
       text: params.text,
     });
     if ("error" in cast) return cast;
-    const payload = { intent, facts: cast.facts, ...cast.detail };
+    // V4-184 (Détourner l'attaque) : l'allié qui a pris la place devient la cible des dégâts.
+    const detourne = cast.detail.redirected_target as { id: string; label: string } | undefined;
+    const payload = { intent: detourne ? { ...intent, target_id: detourne.id, target_label: detourne.label } : intent, facts: cast.facts, ...cast.detail };
     const eventId = await journalTurn(supabase, {
       campaignId: params.campaignId,
       callerId: params.callerId,
@@ -2635,14 +2637,18 @@ async function resoudreInitiative(
   const ligne = lignes.find((l) => l.entity_id === params.entityId);
   const enCours = combat !== null && combat.status === "running" && ligne !== undefined;
   if (enCours) await updateCombatParticipant(supabase, ligne.id, { initiative: j.total });
+  // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office. V4-197 : avant l'ordre, qu'un
+  // bonus d'Initiative partagé (Pirouettes coordonnées) change ; les lignes sont alors relues.
+  const auJet = enCours ? await jouerALInitiative(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: "fr" }) : [];
+  const lignesDeLOrdre = enCours && auJet.length > 0 && combatId ? await listCombatParticipants(supabase, combatId) : lignes;
 
   const rangs = enCours
     ? carteDInitiative(
-        lignes.map((l) => ({
+        lignesDeLOrdre.map((l) => ({
           id: l.id,
           label: l.label,
           entityId: l.entity_id,
-          initiative: l.id === ligne.id ? j.total : l.initiative,
+          initiative: l.id === ligne.id && lignesDeLOrdre === lignes ? j.total : l.initiative,
           displayOrder: l.display_order,
           hpCurrent: l.hp_current,
           hpMax: l.hp_max,
@@ -2654,8 +2660,6 @@ async function resoudreInitiative(
         params.entityId
       )
     : [];
-  // V4-109 (A13) : ce qui revient au jet d'Initiative (Rage persistante), d'office.
-  const auJet = enCours ? await jouerALInitiative(supabase, { entityId: params.entityId, campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, locale: "fr" }) : [];
   const facts = [
     ...(enCours && pending.combat_opened ? [pending.combat_opened] : []),
     `${pending.actor_name} — Initiative : ${j.total} (dé : ${j.natural}).`,

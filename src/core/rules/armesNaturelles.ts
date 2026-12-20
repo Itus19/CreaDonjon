@@ -17,12 +17,13 @@ import type { WeaponData } from "./srdMapping";
 /** Les types qu'une arme naturelle peut infliger. */
 export const TYPES_D_ARME_NATURELLE = ["bludgeoning", "piercing", "slashing"] as const;
 
-export function frappeAvecArmeNaturelle(arme: { faces: number; damageType: string }, caracDIncantation: Ability | undefined): WeaponData {
+export function frappeAvecArmeNaturelle(arme: { faces: number; damageType: string; finesse?: true }, caracDIncantation: Ability | undefined): WeaponData {
+  // V4-197 (Dégâts bardiques) : une frappe « de finesse » se joue par la Dextérité, jamais par la caractéristique d'incantation.
   return {
     damageDice: `1d${arme.faces}`,
     damageType: arme.damageType,
     versatileDamageDice: null,
-    properties: [PROPRIETE_MAINS_NUES, ...(caracDIncantation ? [proprieteDeCaracteristique(caracDIncantation)] : [])],
+    properties: [PROPRIETE_MAINS_NUES, ...(arme.finesse ? ["finesse"] : caracDIncantation ? [proprieteDeCaracteristique(caracDIncantation)] : [])],
     isRanged: false,
     masteryKey: null,
   };

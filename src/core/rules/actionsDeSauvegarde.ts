@@ -34,6 +34,8 @@ export interface NpcSaveAction {
   zone: ZoneDeSort | null;
   /** Les dégâts d'un échec ; `null` : aucun. */
   failDamage: NpcDamage | null;
+  /** V4-184 : des dégâts d'un autre type en plus (« 6 (1d4 + 4) Piercing damage plus 13 (3d8) Necrotic damage » : Morsure du vampire). */
+  failDamagePlus?: NpcDamage;
   /** L'état d'un échec (clé SRD), sans durée en tours ; `null` : aucun. */
   failCondition: string | null;
   /** « Success: Half damage ». */
@@ -66,7 +68,7 @@ export interface NpcSaveAction {
    * V4-184 : la cible est une créature qu'elle tient par ces états, à cette portée en mètres (« one creature within 30
    * feet that is Charmed or Grappled by the aboleth » : Dévorer les souvenirs).
    */
-  proies?: { etats: string[]; portee: number };
+  proies?: { etats: string[]; portee: number; /** V4-184 : l'état, d'où qu'il vienne (« that has the Grappled … condition » : vampire). */ quiconque?: true };
   /** V4-184 : l'état tient tant que dure la concentration de la créature (Chant envoûtant de la harpie). */
   concentration?: true;
   /** V4-184 : seulement ses ennemis (« each enemy in a 500-foot Emanation ») : ses alliés dans la zone ne sont pas pris. */
@@ -242,6 +244,8 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const d = DEGATS.exec(echec);
   const signe = d && (d[3] === "-" || d[3] === "−") ? -1 : 1;
   const failDamage: NpcDamage | null = d ? { count: Number(d[1]), faces: Number(d[2]), bonus: d[4] ? signe * Number(d[4]) : 0, type: d[5]!.toLowerCase() } : null;
+  const plus = d ? /^\s*plus\s+\d+\s+\((\d+)d(\d+)(?:\s*([+\-−])\s*(\d+))?\)\s+([A-Za-z]+) damage/i.exec(echec.slice(d[0].length)) : null;
+  const failDamagePlus: NpcDamage | null = plus ? { count: Number(plus[1]), faces: Number(plus[2]), bonus: plus[4] ? (plus[3] === "-" || plus[3] === "−" ? -1 : 1) * Number(plus[4]) : 0, type: plus[5]!.toLowerCase() } : null;
   // V4-184 : « The target is pushed up to 60 feet straight away from the dragon and has the Prone condition. »
   const pousse = options.poussee === true ? /^The target is pushed up to (\d+) feet straight away from the [\w' -]+?(?: and has the (\w+) condition)?\.?$/i.exec(echec.trim()) : null;
   const etat = pousse ? null : ETAT.exec(echec);
@@ -257,6 +261,8 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
   const uneMinute = repetee && /After 1 minute, it succeeds automatically/i.test(echec);
   const surSaProie = repetee && /^one creature Grappled by the [\w' -]+$/i.test(m[3]!.trim());
   const proies = /^one creature within (\d+) feet that is (\w+(?: or \w+)*) by the [\w' -]+$/i.exec(m[3]!.trim());
+  // V4-184 : « one creature within 5 feet that is willing or that has the Grappled, Incapacitated, or Restrained condition » (vampire) ; « willing » n'est pas joué.
+  const tenue = proies ? null : /^one creature within (\d+) feet that is willing or that has the ((?:\w+, )*\w+,? or \w+) condition$/i.exec(m[3]!.trim());
   return {
     name: action.name,
     ability: ABILITY_BY_NAME[m[1]!.toLowerCase()]!,
@@ -270,6 +276,8 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
     ...(uneMinute ? { rounds: 10 } : {}),
     ...(surSaProie ? { surSaProie: true as const } : {}),
     ...(proies ? { proies: { etats: proies[2]!.toLowerCase().split(/ or /), portee: feetToMeters(Number(proies[1])) } } : {}),
+    ...(tenue ? { proies: { etats: tenue[2]!.toLowerCase().split(/,? or |, /), portee: feetToMeters(Number(tenue[1])), quiconque: true as const } } : {}),
+    ...(failDamagePlus ? { failDamagePlus } : {}),
     ...(/^each enemy\b/i.test(m[3]!.trim()) ? { ennemisSeulement: true as const } : {}),
     ...(jusquAuProchainTour ? { jusquAuProchainTour: true as const } : {}),
     ...(jusquAuProchainTour && /^The target is immune to this/i.test((m[5] ?? "").trim()) ? { immunite: true as const } : {}),
@@ -279,21 +287,23 @@ export function npcSaveActionFromText(action: { name: string; text: string }, op
 
 /** Les dégâts moyens d'un échec, pour la tactique (0 sans dégâts). */
 export function moyenneSauvegarde(a: NpcSaveAction): number {
-  const d = a.failDamage;
-  return d ? (d.count * (d.faces + 1)) / 2 + d.bonus : 0;
+  const moy = (d: NpcDamage | null | undefined) => (d ? (d.count * (d.faces + 1)) / 2 + d.bonus : 0);
+  return moy(a.failDamage) + moy(a.failDamagePlus);
 }
 
 /** La charge d'effets de l'action, dégâts déjà lancés (`degats`) : une sauvegarde, ses deux branches. */
-export function effetsDeSauvegarde(a: NpcSaveAction, degats: number): EffectNode[] {
-  const dommage = (n: number): EffectNode[] => (a.failDamage && n > 0 ? [{ action: "deal_damage", who: "target", amount: { op: "num", value: n }, damage_type: a.failDamage.type }] : []);
+export function effetsDeSauvegarde(a: NpcSaveAction, degats: number, degatsPlus = 0): EffectNode[] {
+  const de = (d: NpcDamage | null | undefined, n: number): EffectNode[] => (d && n > 0 ? [{ action: "deal_damage", who: "target", amount: { op: "num", value: n }, damage_type: d.type }] : []);
+  // V4-184 : les dégâts en plus (`failDamagePlus`), lancés à part, suivent leur propre type.
+  const dommage = (n: number, m = 0): EffectNode[] => [...de(a.failDamage, n), ...de(a.failDamagePlus, m)];
   return [
     {
       action: "saving_throw",
       who: "target",
       ability: a.ability,
       dc: { op: "num", value: a.dc },
-      on_fail: [...dommage(degats), ...(a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])].map((key) => ({ action: "apply_condition" as const, who: "target", key })) : [])],
-      on_pass: a.halfOnSuccess ? dommage(Math.floor(degats / 2)) : [],
+      on_fail: [...dommage(degats, degatsPlus), ...(a.failCondition ? [a.failCondition, ...(a.etatsLies ?? [])].map((key) => ({ action: "apply_condition" as const, who: "target", key })) : [])],
+      on_pass: a.halfOnSuccess ? dommage(Math.floor(degats / 2), Math.floor(degatsPlus / 2)) : [],
     },
   ];
 }
@@ -333,8 +343,10 @@ export function resoudreSauvegardePnj(
     conditions?: readonly string[];
   }[],
   rng: Rng,
-): { degatsLances: number; issues: IssueDeSauvegarde[] } {
-  const degatsLances = a.failDamage ? Math.max(0, evaluate(formuleDeDegats(a.failDamage), {}, rng, "roll").value) : 0;
+): { degatsLances: number; /** V4-184 : les dégâts lancés par type (deux avec `failDamagePlus`). */ parts: { type: string; amount: number }[]; issues: IssueDeSauvegarde[] } {
+  const base = a.failDamage ? Math.max(0, evaluate(formuleDeDegats(a.failDamage), {}, rng, "roll").value) : 0;
+  const plus = a.failDamagePlus ? Math.max(0, evaluate(formuleDeDegats(a.failDamagePlus), {}, rng, "roll").value) : 0;
+  const degatsLances = base + plus;
   const actors = Object.fromEntries(
     cibles.map((c) => [
       c.id,
@@ -348,7 +360,7 @@ export function resoudreSauvegardePnj(
     ]),
   );
   const r = runEffectList({
-    effects: effetsDeSauvegarde(a, degatsLances),
+    effects: effetsDeSauvegarde(a, base, plus),
     durableEffects: [],
     actorId: "pnj",
     targetIds: cibles.map((c) => c.id),
@@ -371,7 +383,8 @@ export function resoudreSauvegardePnj(
       etats: r.effects.flatMap((e) => (e.action === "apply_condition" && e.who === c.id ? [e.key] : [])),
     };
   });
-  return { degatsLances, issues };
+  const parts = [...(a.failDamage ? [{ type: a.failDamage.type, amount: base }] : []), ...(a.failDamagePlus ? [{ type: a.failDamagePlus.type, amount: plus }] : [])];
+  return { degatsLances, parts, issues };
 }
 
 /**

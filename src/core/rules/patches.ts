@@ -34,6 +34,7 @@ const zReplaceVariants = z.object({
 });
 /** V4-197 : des opérations ajoutées au jet d'une activation à déclencheur ; une opération identique n'est pas doublée. */
 const zAppendRollOperations = z.object({ append: z.array(zRollOperation).min(1).max(8) });
+const zAppendTokenGrants = z.object({ append: z.array(z.object({ rule: z.string().min(1), activation: z.string().min(1) })).min(1).max(4) });
 
 export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeature[] {
   return suivreLesRayons(retoucher(features));
@@ -131,6 +132,20 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
             durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] && d.zone ? { ...d, zone: { ...d.zone, area: { ...d.zone.area, size: taille } } } : d)),
           },
         };
+      } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "token_grants" && out.activation) {
+        // V4-197 (Inspiration martiale) : le jeton de la règle accorde aussi des activations d'une autre (`token.grants_also`).
+        const lu = zAppendTokenGrants.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              durable_effects: out.activation.durable_effects.map((d) =>
+                d.id === rest[0] && d.token ? { ...d, token: { ...d.token, grants_also: [...(d.token.grants_also ?? []), ...lu.data.append].slice(0, 4) } } : d,
+              ),
+            },
+          };
+        }
       } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "modifiers" && out.activation) {
         const lu = zAppendModifiers.safeParse(p.value);
         if (lu.success) {

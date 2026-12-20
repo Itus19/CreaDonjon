@@ -227,7 +227,8 @@ export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
  * `automatic` : sans fenêtre, d'office (une ressource qui revient, rester à 1 PV).
  * `targets_self` (V4-197, Voleur de sorts) : seulement un sort qui vise celui qui réagit ou l'inclut dans sa zone.
  */
-export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative"] as const;
+/** V4-197 (Déplacement exaltant) : `turn_ended`, une autre créature finit son tour (à `range` de celui qui réagit). */
+export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended"] as const;
 export type ReactionEvent = (typeof REACTION_EVENTS)[number];
 export const EVENT_SUBJECTS = ["self", "ally", "enemy", "any"] as const;
 export type EventSubject = (typeof EVENT_SUBJECTS)[number];
@@ -284,6 +285,12 @@ export const zEventOperation = z.discriminatedUnion("op", [
     unless: z.object({ damage_types: z.array(z.string().min(1)).optional(), critical: z.literal(true).optional() }).optional(),
   }),
   z.object({ op: z.literal("weapon_attack"), reach: z.literal("melee") }),
+  /**
+   * V4-197 (Déplacement exaltant) : celui qui réagit se déplace de la moitié de sa Vitesse, puis un allié à
+   * `allies_within_m` mètres peut, par sa propre réaction, se déplacer de la moitié de la sienne ; ni l'un ni
+   * l'autre ne provoque d'attaque d'Opportunité.
+   */
+  z.object({ op: z.literal("half_move"), allies_within_m: z.number().positive().max(36) }).strict(),
 ]);
 export type EventOperation = z.infer<typeof zEventOperation>;
 
@@ -292,6 +299,7 @@ const OPERATION_EVENTS: Record<EventOperation["op"], readonly ReactionEvent[]> =
   cancel: ["spell_cast"],
   stay_at_1: ["drops_to_zero"],
   weapon_attack: ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged"],
+  half_move: ["turn_ended"],
 };
 
 /** V4-109 : le refus d'une opération qui n'a pas de sens sur l'événement visé (rester à 1 PV quand un sort est lancé). */
@@ -425,6 +433,16 @@ export const zActivation = z.object({
    * de cible (« TG ou moins ») peut la refuser : la réaction reste jouée.
    */
   follow_up: z.string().min(1).optional(),
+  /**
+   * V4-197 (Inspiration martiale) : ne se joue que par le jeton d'une autre règle qui l'accorde (`token.grants_also`) ;
+   * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
+   */
+  token_only: z.literal(true).optional(),
+  /**
+   * V4-197 (Pirouettes coordonnées) : jouée au jet d'Initiative, elle tire `formula` (le dé d'Inspiration bardique) et
+   * l'ajoute à l'Initiative du personnage et de ses alliés à `allies_within_m` mètres au plus (sans plan : tous).
+   */
+  initiative_bonus: z.object({ formula: zFormulaNode, allies_within_m: z.number().positive().max(36) }).strict().optional(),
   /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.

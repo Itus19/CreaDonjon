@@ -567,6 +567,11 @@ export const zDurableEffect = z.object({
        */
       unlimited: z.boolean().optional(),
       grants: z.string().min(1),
+      /**
+       * V4-197 (Inspiration martiale) : d'autres activations que le jeton accorde aussi, d'une autre règle (celle de
+       * la source : le dé du barde vaillant sert aussi aux dégâts et à la CA). Un usage de l'une engage le jeton.
+       */
+      grants_also: z.array(z.object({ rule: z.string().min(1), activation: z.string().min(1) })).max(4).optional(),
       /** V3.1-163 (ADR 0101) : des valeurs figées à la pose avec les nombres de la source (le dé du barde), lues `token.<nom>`. */
       values: z.record(z.string().regex(/^[a-z][a-z0-9_]*$/), zFormulaNode).optional(),
     })

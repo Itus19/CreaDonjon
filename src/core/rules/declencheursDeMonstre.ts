@@ -4,6 +4,9 @@ import { rollDice } from "../dice/roll";
 import { typeDeDegatsFr, type ActionDeFiche, type NpcDamage } from "./npcRolls";
 import { TAILLES, tailleDe, type Taille } from "./tailles";
 import { abilityKey, abilityName } from "./creatureRecharge";
+import { lycanthropieDe, nomSansForme } from "./formesDeMonstre";
+import { morsuresParTete } from "./tetesMultiples";
+import { leveeDe } from "./creationDeSpectre";
 import { npcSaveActionFromText, petrificationALaTouche, type NpcSaveAction } from "./actionsDeSauvegarde";
 import type { ZoneFigee } from "./zones";
 import type { ActiveDurableEffect } from "./durableEffects";
@@ -468,11 +471,12 @@ export function detournementDe(reactions: readonly ActionDeFiche[]): ProfilDeDet
  * au contact comme lui). Le plus de PV d'abord (celui qui encaisse le mieux) ; une taille inconnue passe.
  */
 export function allieDuDetournement<T extends { id: string; taille: Taille | null; pv: number; distance: number | null }>(p: ProfilDeDetournement, allies: readonly T[]): T | null {
-  return (
-    allies
-      .filter((a) => a.pv > 0 && (a.taille === null || p.tailles.includes(a.taille)) && (a.distance === null || a.distance <= p.metres + 0.01))
-      .sort((a, b) => b.pv - a.pv)[0] ?? null
-  );
+  return alliesDuDetournement(p, allies)[0] ?? null;
+}
+
+/** V4-184 (à la table, esquisse A) : tous les alliés qui peuvent prendre sa place, le plus de PV d'abord ; le MJ choisit. */
+export function alliesDuDetournement<T extends { id: string; taille: Taille | null; pv: number; distance: number | null }>(p: ProfilDeDetournement, allies: readonly T[]): T[] {
+  return allies.filter((a) => a.pv > 0 && (a.taille === null || p.tailles.includes(a.taille)) && (a.distance === null || a.distance <= p.metres + 0.01)).sort((a, b) => b.pv - a.pv);
 }
 
 // ---------------------------------------------------------------------------
@@ -538,7 +542,8 @@ export function actionsUtiliseesParLaMultiattaque(texte: string, noms: readonly 
   for (const m of texte.matchAll(/\band (?:it )?uses ([^.;]+)/gi)) {
     // V4-184 : « uses either Consume Memories or Dominate Mind if available » : chacune des deux.
     for (const morceau of m[1]!.trim().replace(/^either\s+/i, "").split(/\s+or\s+/i)) {
-      const nom = noms.find((n) => morceau.toLowerCase().startsWith(abilityName(n).toLowerCase()));
+      // V4-184 : « uses Bite » cite « Bite (Bat or Vampire Form Only) ».
+      const nom = noms.find((n) => morceau.toLowerCase().startsWith(nomSansForme(abilityName(n)).toLowerCase()));
       if (nom && !out.includes(nom)) out.push(nom);
     }
   }
@@ -1339,6 +1344,14 @@ export function actionADeclencheur(a: ActionDeFiche): boolean {
     destructionDeMetalDe([a]) !== null ||
     dominationDeLEspritDe([a]) !== null ||
     metamorphoseDe([a]) !== null ||
+    // V4-184 : la forme hybride des lycanthropes, prise en solo au premier tour.
+    lycanthropieDe([a]) !== null ||
+    // V4-184 : l'hydre mord autant de fois qu'elle a de têtes (`tetesMultiples.ts`).
+    morsuresParTete(a.text) !== null ||
+    // V4-184 : la Création de spectre de l'âme-en-peine (`creationDeSpectre.ts`).
+    leveeDe([a]) !== null ||
+    // V4-184 : la multiattaque d'un esprit convoqué, comptée par son profil en formules (`multiattack_count`, V4-117).
+    /makes a number of [\w' -]+? attacks equal to half (?:the|this) spell's level/i.test(a.text) ||
     hantiseDe([a]) !== null ||
     // V4-184 : le Regard fiélon et le Contact guérisseur de la monture d'outre-monde (Appel de destrier), joués en solo.
     actionBonusDeMonture({ name: a.name, description: a.text }, { "slot.level": 2 }, 10)?.action != null ||
@@ -1749,6 +1762,8 @@ export function finissentALaMortDe(effets: readonly Pick<ActiveDurableEffect, "s
 export interface FormeDeMetamorphose {
   nom: string;
   speed: string;
+  /** V4-184 : la taille de la forme, quand la fiche la dit (« a Tiny bat » du vampire). */
+  taille?: Taille;
 }
 
 /** V4-184 — la Métamorphose (diablotin, quasit, succube, guenaude nocturne) : ses formes animales, ou une forme humanoïde. */
@@ -1762,7 +1777,8 @@ export interface ProfilDeMetamorphose {
   volEnVraieFormeSeulement: boolean;
 }
 
-const FORME_EN = /an? ([a-z]+) \(((?:Speed )?\d+ ft\.(?:, (?:Fly|Climb|Swim|Burrow) \d+ ft\.)*)\)/gi;
+// V4-184 : « a Tiny bat (Speed 5 ft., Fly Speed 30 ft.) or a Medium cloud of mist (Speed 5 ft., Fly Speed 20 ft. [hover]) » (vampire).
+const FORME_EN = /an? (?:(Tiny|Small|Medium|Large|Huge) )?(?:cloud of )?([a-z]+) \(((?:Speed )?\d+ ft\.(?:, (?:Fly|Climb|Swim|Burrow)(?: Speed)? \d+ ft\.(?: \[hover\])?)*)\)/gi;
 
 /**
  * « The imp shape-shifts to resemble a rat (Speed 20 ft.), a raven (20 ft., Fly 60 ft.), or a spider (20 ft., Climb 20 ft.),
@@ -1771,8 +1787,12 @@ const FORME_EN = /an? ([a-z]+) \(((?:Speed )?\d+ ft\.(?:, (?:Fly|Climb|Swim|Burr
 export function metamorphoseDe(actions: readonly ActionDeFiche[]): ProfilDeMetamorphose | null {
   for (const a of actions) {
     const t = a.text.replace(/\s+/g, " ").trim();
-    if (!/shape-shifts (?:to resemble|into)/i.test(t) || !/returns to its true form/i.test(t)) continue;
-    const formes = [...t.matchAll(FORME_EN)].map((m) => ({ nom: m[1]!.toLowerCase(), speed: m[2]!.replace(/^Speed /i, "") }));
+    if (!/shape-shifts (?:to resemble|into)/i.test(t) || !/returns to its (?:true|vampire) form/i.test(t)) continue;
+    const formes = [...t.matchAll(FORME_EN)].map((m) => {
+      const taille = m[1] ? tailleDe(m[1]) : null;
+      const speed = m[3]!.replace(/^Speed /i, "").replace(/ Speed (\d)/g, " $1").replace(/ \[hover\]/gi, "");
+      return { nom: m[2]!.toLowerCase(), speed, ...(taille ? { taille } : {}) };
+    });
     const humanoide = /shape-shifts into an? (?:Small|Medium)(?: or (?:Small|Medium))? Humanoid/i.test(t);
     if (formes.length === 0 && !humanoide) continue;
     return { nom: a.name, formes, humanoide, volEnVraieFormeSeulement: /Fly Speed is available only in its true form/i.test(t) };
@@ -1826,6 +1846,7 @@ export const FORMES_FR: Record<string, string> = {
   bat: "chauve-souris",
   centipede: "mille-pattes",
   toad: "crapaud",
+  mist: "brume",
   humanoide: "humanoïde",
 };
 

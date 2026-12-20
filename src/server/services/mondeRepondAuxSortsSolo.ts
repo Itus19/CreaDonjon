@@ -52,6 +52,8 @@ import { seedFromId } from "@/src/core/rules/priceList";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { pageDeLaVille } from "@/src/server/services/voyage";
 import { serverRng } from "@/src/server/services/rng";
+import { deguisementDe, FACETTE_NATURE, mimiquesPerceesSansChercher, percePassivement, phraseDeMimiquePercee, phraseDeNaturePercee } from "@/src/core/rules/deguisements";
+import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 
 type TypedClient = SupabaseClient<Database>;
@@ -461,6 +463,8 @@ export async function mondeDuTour(
     text: string;
     /** Le total d'un test d'Intelligence (Investigation) du personnage, lancé par le serveur (règle 8). */
     jetDInvestigation: () => number;
+    /** V4-184 : ses valeurs passives (Perception contre une mimique, Intuition contre un métamorphe déguisé), et qui joue. */
+    passives?: { perception: number; insight: number; callerId: string };
   }
 ): Promise<{ scene: SceneState; faits: string[]; lieu: string | null; mimique?: { apparence: string }; appat?: { lanceurId: string; complices: string[]; dejoue: boolean } }> {
   let scene = p.scene;
@@ -490,6 +494,13 @@ export async function mondeDuTour(
   // V4-198 : hors combat, un PNJ hostile de la pièce où arrive le personnage mure la sortie d'une image.
   if (scene.locationId && !scene.activeCombatId) scene = await pieger(supabase, scene, p.pcId, p.campaignId);
 
+  // V4-184 (choix de l'auteur) : un métamorphe de la pièce sous sa forme d'emprunt ; l'Intuition passive le perce.
+  if (p.passives && scene.locationId && !scene.activeCombatId) {
+    const r = await percerLesMetamorphes(supabase, scene, { campaignId: p.campaignId, pcId: p.pcId, insight: p.passives.insight, callerId: p.passives.callerId });
+    scene = r.scene;
+    faits.push(...r.faits);
+  }
+
   const toutes = scene.illusions ?? [];
   if (toutes.length === 0) return { scene, faits, lieu: lance?.lieu ?? null };
   const maintenant = minutesAbsolues(scene.time);
@@ -511,6 +522,15 @@ export async function mondeDuTour(
   }
   const dansLaPiece = (i: Illusion) => i.locationId === scene.locationId && (i.piece ?? null) === (pieceCourante(scene) ?? null);
   let ici = tiennent.filter(dansLaPiece);
+  // V4-184 (choix de l'auteur) : sans chercher, la Perception passive perce une mimique de la pièce (contre son DD).
+  if (p.passives && !scene.activeCombatId) {
+    const percees = mimiquesPerceesSansChercher(ici, p.pcId, p.passives.perception);
+    if (percees.length > 0) {
+      tiennent = tiennent.map((i) => (percees.some((x) => x.id === i.id) ? { ...i, percee: [...i.percee, p.pcId] } : i));
+      ici = tiennent.filter(dansLaPiece);
+      faits.push(...percees.map((i) => phraseDeMimiquePercee(i.apparence)));
+    }
+  }
 
   // Le geste du personnage sur une illusion qu'il ne sait pas en être une (pas au tour même de son lancer).
   const geste = lance?.illusions ? null : gesteSurIllusion(p.text);
@@ -592,6 +612,38 @@ export async function mondeDuTour(
     else delete suite.concentrationsPnj;
   }
   return { scene: suite, faits, lieu: lance?.lieu ?? null, ...(mimique ? { mimique } : {}), ...(appat ? { appat } : {}) };
+}
+
+/**
+ * V4-184 (choix de l'auteur, 20 décembre 2026) — les métamorphes de la pièce (doppelganger, guenaude nocturne, oni,
+ * succube, incube), hors combat sous leur forme d'emprunt : les Présents et le wiki montrent ce qu'on voit d'eux.
+ * L'Intuition passive du personnage contre leur DD (10 + Tromperie) perce leur vraie nature (facette `nature`).
+ * Chaque présent n'est lu qu'une fois par pièce (`mimiquesTirees` garde les tirages du moteur) : une lecture des fiches
+ * pour les présents nouveaux, une écriture par nature percée.
+ */
+async function percerLesMetamorphes(supabase: TypedClient, scene: SceneState, p: { campaignId: string; pcId: string; insight: number; callerId: string }): Promise<{ scene: SceneState; faits: string[] }> {
+  const piece = pieceCourante(scene);
+  const deja = new Set(scene.mimiquesTirees ?? []);
+  const cleDe = (id: string) => `deguise:${seedFromId(`${scene.locationId}|${piece ?? ""}|${id}`).toString(36)}`;
+  const nouveaux = scene.present.filter((x) => x.entityId !== p.pcId && (x.room ?? piece ?? null) === (piece ?? null) && !deja.has(cleDe(x.entityId)));
+  if (nouveaux.length === 0) return { scene, faits: [] };
+  const suite: SceneState = { ...scene, mimiquesTirees: [...(scene.mimiquesTirees ?? []), ...nouveaux.map((x) => cleDe(x.entityId))].slice(-MAGIE_LUE_MAX) };
+  const blocs = await listBlocksByTypeForEntities(supabase, nouveaux.map((x) => x.entityId), "statblock");
+  const perces: { id: string; type: string | null }[] = [];
+  for (const x of nouveaux) {
+    const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.entity_id === x.entityId)?.data);
+    const deguisement = fiche.success ? deguisementDe(fiche.data) : null;
+    if (deguisement && percePassivement(p.insight, deguisement)) perces.push({ id: x.entityId, type: fiche.success ? fiche.data.creature_type : null });
+  }
+  if (perces.length === 0) return { scene: suite, faits: [] };
+  const pages = await listEntitiesByIds(supabase, perces.map((x) => x.id));
+  const faits: string[] = [];
+  for (const x of perces) {
+    const { revealed } = await revealFacets(supabase, { campaignId: p.campaignId, entityId: x.id, facets: [FACETTE_NATURE], userId: p.callerId });
+    if (revealed.length === 0) continue;
+    faits.push(phraseDeNaturePercee(pages.find((e) => e.id === x.id)?.name ?? "quelqu'un", x.type));
+  }
+  return { scene: suite, faits };
 }
 
 /**

@@ -115,6 +115,11 @@ function nombre(node: FormulaNode, refs: Readonly<Record<string, number>>, rng: 
   }
 }
 
+/** V4-195 : la sauvegarde d'une explosion autour de la cible (`splash_m`, Couteau de glace). */
+function estUnEclat(e: EffectNode): boolean {
+  return e.action === "saving_throw" && e.splash_m !== undefined;
+}
+
 export function runEffectList(p: {
   effects: readonly EffectNode[];
   /** Les effets qui durent que la fiche décrit (`durable_effects`) : `apply_effect` les cite par leur `id`. */
@@ -192,6 +197,7 @@ export function runEffectList(p: {
       const total = Math.max(0, Math.floor(p.partage?.total ?? nombre(e.amount, refs, p.rng)));
       partages.set(i, partagerLesPv(total, p.targetIds, p.partage?.parts));
     });
+    const aDesEclats = liste.some(estUnEclat);
     for (const [k, cible] of p.targetIds.entries()) {
       const puisee =
         reserves.size === 0 && parts.size === 0 && partages.size === 0
@@ -210,7 +216,10 @@ export function runEffectList(p: {
               }
               return e;
             });
-      const lies = bindActors(sansDegatsEpargnes(puisee, p.profiles?.[cible]), { self: p.actorId, target: cible });
+      // V4-195 (Couteau de glace) : une liste qui explose (`splash_m`) vise d'abord sa cible ; les cibles suivantes sont ses
+      // voisines, qui ne font que la sauvegarde de l'explosion (ni l'attaque ni ce qu'elle impose).
+      const pourCible = k > 0 && aDesEclats ? puisee.filter(estUnEclat) : puisee;
+      const lies = bindActors(sansDegatsEpargnes(pourCible, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {
         effects.push(...resolveEffectList(lies, p.ctx, fired, p.rng));

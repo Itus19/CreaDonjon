@@ -1,5 +1,4 @@
 import "server-only";
-import { sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -14,6 +13,7 @@ import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { contresortDesPnj } from "@/src/server/services/contresortPnj";
+import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/opportunite";
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { issueSiCombattue } from "@/src/core/rules/spellCast";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
@@ -709,6 +709,11 @@ export async function castSoloSpell(
       runtimeBefore,
     };
   }
+  // V4-184 : Sanctuaire posé par un PNJ sur sa cible : un sort de dégâts qui la vise (pas une zone) demande d'abord
+  // une sauvegarde de Sagesse au personnage ; ratée, le sort est perdu (l'emplacement dépensé, comme l'attaque perdue).
+  const degatsVises = hostile && !spell.area && !murVise && (spell.genre !== "save" || mechanics?.hasFormula === true);
+  const sanctuaire = degatsVises && target && cibles.length === 1 && params.campaignId ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: () => ctx.sheet.savingThrows.wis.mod, perte: `le sort (${spell.label}) est perdu, et son emplacement avec` }) : null;
+  if (sanctuaire) facts.push(sanctuaire.fait);
   const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
   const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
   const ac = acBase === null ? null : acBase + bonusAbri;
@@ -755,15 +760,6 @@ export async function castSoloSpell(
     ...(objet ? { item: objet.sort.itemLabel } : {}),
   };
 
-  // V4-195 (Sanctuaire) : un sort d'attaque ou de dégâts sur le seul porteur de la garde (posée par un PNJ) : le JS de Sagesse du
-  // personnage d'abord ; raté, le sort part sans l'atteindre (l'emplacement est dépensé). Une zone n'est pas concernée.
-  const degatsVises = spell.genre === "attack" || spell.genre === "damage" || spell.genre === "threshold" || (spell.genre === "save" && mechanics?.hasFormula === true);
-  const sanctuaire =
-    params.campaignId && !murVise && degatsVises && !spell.area && target && cibles.length === 1
-      ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: ctx.sheet.savingThrows.wis.mod })
-      : null;
-  if (sanctuaire) facts.push(sanctuaire.perdue ? sanctuaire.fait.replace("l'attaque est perdue", `${spell.label} ne l'atteint pas`) : sanctuaire.fait);
-
   let cast: Awaited<ReturnType<typeof castSpell>>;
   let zoneForcee: CastSoloSpellResult["zoneForcee"];
   // V4-113 : les zones changées sans plan (poussée, téléportation), que la boucle de tour reporte dans la scène.
@@ -778,7 +774,7 @@ export async function castSoloSpell(
     // V4-195 (Sanctuaire) : ni jet ni dégâts ; le sort est lancé (et payé) sans atteindre sa cible.
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
-    detail.sanctuaire = { target: target?.id ?? null };
+    detail.sanctuary = { target: target?.id ?? null, lost: true };
   } else if (spell.genre === "attack") {
     // V3.2-213 : l'énergie se choisit au lancer (Orbe chromatique) — nommée par le joueur, sinon choisie au mieux par le moteur.
     const choix = premierEffet?.summary.damageTypeChoices;
@@ -801,25 +797,38 @@ export async function castSoloSpell(
       verdict = attackVerdict(attack, ac);
       castBase.metamagie = { ids: [...(castBase.metamagie?.ids ?? []), "seeking"], transmuteEn: castBase.metamagie?.transmuteEn, souple: true };
     }
+    // V4-184 : Détourner l'attaque (chef gobelin) : touché, il fait passer un allié à sa place ; le jet est relu contre sa CA.
+    let visee = target;
+    let acVise = ac;
+    if (verdict === "hit" && target && params.campaignId && combatDuSort && !spell.area) {
+      const detour = await detournerLAttaque(supabase, { campaignId: params.campaignId, callerId: params.callerId, targetId: target.id });
+      if (detour) {
+        facts.push(detour.fait);
+        visee = { id: `participant:${detour.cible.id}`, label: detour.cible.label, ac: detour.cible.ac, hpCurrent: detour.cible.hp_current, source: "combat" };
+        acVise = detour.cible.ac;
+        verdict = attackVerdict(attack, acVise);
+        detail.redirected_target = { id: visee.id, label: visee.label };
+      }
+    }
     // V4-129 (Sort mineur appuyé) : un sort mineur raté inflige la moitié de ses dégâts ; ils se lancent donc aussi.
     // V4-120 : sur une touche, la cible passe par l'exécuteur — ce que la fiche impose à la touche (un état, un effet qui dure,
     // une sauvegarde) s'applique avec les dégâts. Sa CA, et ses sauvegardes si la touche en demande.
     let cibleTouchee: { id: string; etat: TriggerActorState } | null = null;
     let elansTouche: Awaited<ReturnType<typeof elansPourLesCibles>> = null;
-    if (verdict === "hit" && target) {
-      const numbers: Record<string, number> = ac !== null ? { ac } : {};
+    if (verdict === "hit" && visee) {
+      const numbers: Record<string, number> = acVise !== null ? { ac: acVise } : {};
       const saveOutcomes: Partial<Record<string, "fail" | "advantage" | "disadvantage">> = {};
       let legendaire: number | undefined;
       for (const a of premierEffet?.savesOnHit ?? []) {
-        const lu = await saveBonusOf(supabase, { target, ability: a, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: premierEffet?.summary.conditions ?? [] } });
+        const lu = await saveBonusOf(supabase, { target: visee, ability: a, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: premierEffet?.summary.conditions ?? [] } });
         numbers[`save.${a}`] = lu.bonus;
         if (lu.selonEtats) saveOutcomes[a] = lu.selonEtats;
         legendaire ??= lu.legendaire;
       }
       // V4-184 : l'Élan d'ingéniosité d'un sphinx proche de son camp, seulement si la touche demande une sauvegarde.
-      elansTouche = (premierEffet?.savesOnHit ?? []).length > 0 ? await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: [target.id] }) : null;
-      const elan = elansTouche?.parCible.get(target.id);
-      cibleTouchee = { id: target.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}), ...(elan ? { ingenuity: elan } : {}) } };
+      elansTouche = (premierEffet?.savesOnHit ?? []).length > 0 ? await elansPourLesCibles(supabase, { campaignId: params.campaignId, cibles: [visee.id] }) : null;
+      const elan = elansTouche?.parCible.get(visee.id);
+      cibleTouchee = { id: visee.id, etat: { conditions: [], features: [], numbers, ...(Object.keys(saveOutcomes).length > 0 ? { saveOutcomes } : {}), ...(legendaire !== undefined ? { legendaryResistance: legendaire } : {}), ...(elan ? { ingenuity: elan } : {}) } };
     }
     cast = await castSpell(supabase, {
       ...castBase,
@@ -830,59 +839,59 @@ export async function castSoloSpell(
       ...(cibleTouchee ? { jeu: { casterId: ctx.entityId, ...(saveDc !== undefined ? { saveDc } : {}), cibles: [cibleTouchee] } } : {}),
     });
     if ("error" in cast) return { error: spellError(cast.error) };
-    if (cibleTouchee && target) {
+    if (cibleTouchee && visee) {
       // Les dégâts partent par `detail.damage`, comme une arme ; le reste de la touche part ici.
       const resolus = cast.jeu?.effects ?? [];
-      const etats = [...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === target.id ? [e.key] : [])), ...(cast.jeu?.applied ?? []).filter((a) => a.bearer === target.id).flatMap((a) => a.conditions)];
-      for (const jet of resolus) if (jet.action === "saving_throw" && !jet.legendary_resistance) facts.push(`${target.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
+      const etats = [...resolus.flatMap((e) => (e.action === "apply_condition" && e.who === visee.id ? [e.key] : [])), ...(cast.jeu?.applied ?? []).filter((a) => a.bearer === visee.id).flatMap((a) => a.conditions)];
+      for (const jet of resolus) if (jet.action === "saving_throw" && !jet.legendary_resistance) facts.push(`${visee.label} : sauvegarde de ${ABILITY_LABELS[abilityKey(jet.ability) ?? "con"]} ${jet.automatic ? "ratée d'office (ses états)" : jet.passed ? "réussie" : "ratée"}.`);
       // V4-115 (F3) : la Résistance légendaire employée, décomptée sur sa ligne (le personnage solo administre son monde).
       facts.push(...(await decompterResistancesLegendaires(supabase, { resolus, ecrire: ecrireUsages(supabase, params.callerId), peutEcrire: true, note: spell.label })));
-      facts.push(...(await depenserLesElans(supabase, { elans: elansTouche, resolus, ecrire: ecrireUsages(supabase, params.callerId), callerId: params.callerId, labels: new Map([[target.id, target.label]]) })));
-      for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: target.id, key });
+      facts.push(...(await depenserLesElans(supabase, { elans: elansTouche, resolus, ecrire: ecrireUsages(supabase, params.callerId), callerId: params.callerId, labels: new Map([[visee.id, visee.label]]) })));
+      for (const key of new Set(etats)) effects.push({ action: "apply_condition", who: visee.id, key });
       if (etats.length > 0) {
         const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
-        facts.push(`${target.label} : ${[...new Set(etats)].map((k) => nomDEtat(k, definitions)).join(", ")} (${spell.label}).`);
+        facts.push(`${visee.label} : ${[...new Set(etats)].map((k) => nomDEtat(k, definitions)).join(", ")} (${spell.label}).`);
       }
       const repete = (cast.jeu?.applied ?? []).find((a) => a.repeatSave)?.repeatSave;
       if (spell.concentration && etats.length > 0 && params.campaignId) {
-        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [...new Set(etats)], bearers: [target.id], round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? "con", dc: repete.dc } : null });
+        await holdByConcentration(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, spell, conditions: [...new Set(etats)], bearers: [visee.id], round: running?.round ?? null, repeatSave: repete ? { ability: abilityKey(repete.ability) ?? "con", dc: repete.dc } : null });
       }
     }
     const crit = attack.isCritical ? " — critique" : attack.isCriticalFail ? " — échec critique" : "";
     facts.push(
       `${who} lance ${spell.label}${sur} : ${attack.total} (dé : ${attack.trace[0]?.value ?? attack.total})${advantageLabel(choice.advantage)}` +
-        (ac === null ? "" : ` contre CA ${ac}${abriLu} — ${verdict === "hit" ? "touché" : "raté"}`) +
+        (acVise === null ? "" : ` contre CA ${acVise}${abriLu} — ${verdict === "hit" ? "touché" : "raté"}`) +
         `${crit}.`
     );
     detail.attack = { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace };
-    detail.ac = ac;
+    detail.ac = acVise;
     detail.verdict = verdict;
     // V4-195 (Couteau de glace) : touché ou raté, l'éclat explose ; la cible et ses voisines lues sur le plan sauvegardent.
-    if (premierEffet?.eclats && target && saveDc !== undefined) {
-      const eclats = await eclatsDuSortSolo(supabase, { ctx, who, spellKey: spell.key, spellLabel: spell.label, eclats: premierEffet.eclats, target, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, presents: params.presents ?? [], saveDc, slotLevel });
+    if (premierEffet?.eclats && visee && saveDc !== undefined) {
+      const eclats = await eclatsDuSortSolo(supabase, { ctx, who, spellKey: spell.key, spellLabel: spell.label, eclats: premierEffet.eclats, target: visee, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, presents: params.presents ?? [], saveDc, slotLevel });
       facts.push(...eclats.facts);
       effects.push(...eclats.effects);
       detail.splash = eclats.detail;
     }
     const moitie = verdict === "miss" && cast.damage ? degatsSortMineurAppuye({ actif: appuye, niveauDuSort: spell.level, degats: cast.damage.total }) : null;
     if (moitie !== null && cast.damage) {
-      facts.push(`Sort mineur appuyé : ${target?.label ?? "la cible"} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
+      facts.push(`Sort mineur appuyé : ${visee?.label ?? "la cible"} subit quand même ${moitie} dégâts (la moitié), sans autre effet.`);
       detail.damage = { expression: cast.damage.expression, total: moitie, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
     }
     if (verdict === "hit" && cast.damage) {
-      facts.push(`Dégâts sur ${target?.label ?? "la cible"} : ${cast.damage.total}.`);
+      facts.push(`Dégâts sur ${visee?.label ?? "la cible"} : ${cast.damage.total}.`);
       // V3.2-213 : le type part avec les dégâts — résistances et immunités de la cible s'appliquent (`adjustDamage`).
       detail.damage = { expression: cast.damage.expression, total: cast.damage.total, trace: cast.damage.trace, ...(typeDegats ? { damage_type: typeDegats } : {}) };
       // V4-136 (Décharge répulsive) : le sort désigné repousse de 3 m une cible de taille G ou moins (taille vérifiée par `pousser`).
-      if (target?.source === "combat" && params.campaignId && repousseParDecharge(ctx.characterData?.choices ?? {}, spell.key, undefined) > 0) {
+      if (visee?.source === "combat" && params.campaignId && repousseParDecharge(ctx.characterData?.choices ?? {}, spell.key, undefined) > 0) {
         const tour = await lireTourDuPj(supabase, { campaignId: params.campaignId, entityId: ctx.entityId });
         if (tour) {
-          const poussee = await pousser(supabase, { campaignId: params.campaignId, attaquantId: tour.ligne.id, cibleId: target.id, metres: 3 });
+          const poussee = await pousser(supabase, { campaignId: params.campaignId, attaquantId: tour.ligne.id, cibleId: visee.id, metres: 3 });
           facts.push(...poussee.facts.map((f) => f.replace(/^Poussée/, "Décharge répulsive")));
           if (poussee.zone) zoneForcee = poussee.zone;
         }
       }
-      if (premierEffet?.leap && target) {
+      if (premierEffet?.leap && visee) {
         const rebonds = await leapSpell(supabase, {
           ctx,
           spell,
@@ -891,9 +900,9 @@ export async function castSoloSpell(
           castBase,
           advantage: choice.advantage,
           firstDamageTrace: cast.damage.trace,
-          firstTarget: target,
+          firstTarget: visee,
           named: cibles.slice(1),
-          extraNamed: (params.targets ?? []).filter((t) => t.id !== target.id),
+          extraNamed: (params.targets ?? []).filter((t) => t.id !== visee.id),
           damageType: typeDegats,
           rangeM: premierEffet.leap.range_m,
         });

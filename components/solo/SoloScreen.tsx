@@ -144,7 +144,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, sceneOuverte, basculerScene } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -395,6 +395,12 @@ export default function SoloScreen({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [campaignId, entityId]);
+
+  // V4-212 : la fiche (onglet Atelier) joue une phrase par la barre, comme une action libre.
+  useEffect(() => {
+    definirEnvoiAuJeu((phrase) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: phrase })));
+    return () => definirEnvoiAuJeu(null);
+  }, [definirEnvoiAuJeu]);
 
   /**
    * ADR 0108 — les fournisseurs du compte, lus UNE fois à l'ouverture de
