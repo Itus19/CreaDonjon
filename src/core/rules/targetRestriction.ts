@@ -45,7 +45,9 @@ export type TargetRefusal =
   /** V4-171 */
   | "not_bloodied"
   | "no_head"
-  | "condition_missing";
+  | "condition_missing"
+  /** V4-195 */
+  | "condition_excluded";
 
 export type TargetCheck = { ok: true } | { ok: false; reason: TargetRefusal; detail: string };
 
@@ -137,7 +139,24 @@ export function filtreDeCible(filtre: TargetRestriction, target: TargetProfile):
     const portes = target.conditions.map(cleDEtat);
     if (!filtre.conditions.some((c) => portes.includes(cleDEtat(c)))) return { ok: false, reason: "condition_missing", detail: filtre.conditions.join(", ") };
   }
+  if (filtre.exclude_conditions && target.conditions) {
+    const exclu = etatExclu(filtre.exclude_conditions, target.conditions);
+    if (exclu) return { ok: false, reason: "condition_excluded", detail: exclu };
+  }
   return { ok: true };
+}
+
+function etatExclu(exclus: readonly string[], portes: readonly string[]): string | null {
+  const cles = portes.map(cleDEtat);
+  return exclus.map(cleDEtat).find((c) => cles.includes(c)) ?? null;
+}
+
+/**
+ * V4-195 (Motif hypnotique) — la créature porte-t-elle un état que le filtre exclut ?
+ * Pour l'appelant qui connaît les états d'une ligne sans en bâtir le profil (une zone en solo, le choix d'un PNJ).
+ */
+export function exclueParSesEtats(filtre: TargetFilter | null | undefined, etats: readonly string[]): boolean {
+  return filtre?.exclude_conditions ? etatExclu(filtre.exclude_conditions, etats) !== null : false;
 }
 
 /** V3.1-110 : la restriction d'un sort (`mechanics.target`) ; depuis V4-107, le filtre commun. */

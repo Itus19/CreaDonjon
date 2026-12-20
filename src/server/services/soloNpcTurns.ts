@@ -55,7 +55,7 @@ import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
-import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { etiquettesDeCreature, exclueParSesEtats, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
 import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries";
@@ -6148,7 +6148,12 @@ async function jouerTourDesPnjSansSelles(
           const zone = zoneDuSort(m);
           const prises = viseeDAbord(horsDeLEthere(areaTargetsInScene({ zone, lanceur: { id: pnj.id, pos: plan ? (at[pnj.id] ?? null) : null }, cible: { id: visee.id, pos: plan ? (at[visee.id] ?? null) : null }, autres, ...(zone !== m.zone ? { lanceurDedans: true } : {}) })), visee.id);
           const epargnes = epargnerAllies({ cibles: prises, allies: sesAllies, sculpte, ecole: m.ecole ?? null, niveau });
-          return { cibles: prises.filter((id) => !epargnes.includes(id)), epargnes };
+          // V4-195 (Motif hypnotique) : qui ne voit pas le motif (Aveuglé) n'est pas pris dans la zone.
+          const horsDuFiltre = (id: string) => {
+            const ligne = lignes.find((l) => l.id === id);
+            return ligne !== undefined && exclueParSesEtats(m.effets?.targets.filter, etatsActuels(ligne));
+          };
+          return { cibles: prises.filter((id) => !epargnes.includes(id) && !horsDuFiltre(id)), epargnes };
         };
         // V3.2-222 : bâillonné, les mains prises, ou sans sa composante coûteuse, un sort ne part pas.
         // V4-139 : son action lance les sorts de son incantation ; ceux de ses actions bonus et réactions ont leur propre coût.
@@ -6161,7 +6166,7 @@ async function jouerTourDesPnjSansSelles(
             const m = mecaniques.get(s.key);
             // V4-184 : déjà concentré sur un sort lancé ce tour (Arme spirituelle, Bénédiction), il n'en lance pas un second.
             if (m?.concentration && concentrationsApres.has(pnj.id)) return false;
-            return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee)));
+            return !s.cout && (!m || (composantesDuPnj(pnj, m, incantation).ok && sortPermisSurLaCible(m.effets?.targets.filter, typeDeLaVisee, etatsActuels(visee))));
           }),
         };
         // V4-187 — Bourrasque (`viseeDeBourrasque`) : souffler la flamme nue du personnage, chasser un gaz de l'autre camp

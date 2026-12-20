@@ -18378,18 +18378,6 @@
       ]
     }
   },
-  "hypnotic-pattern": {
-    "_regle": "V4-194 — Motif hypnotique : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque créature prise dans la zone, si elle voit le motif",
-          "missing": "Le Cube de 9 m est posé sur la fiche à l'import (la source du SRD ne le donne pas) ; qui ne voit pas le motif (Aveuglée) s'en défait à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "sleet-storm": {
     "_regle": "V4-194 — Tempête de neige (sort, niveau 3, concentration 1 minute) : un Cylindre de 6 m de rayon et 12 m de haut en un point à 45 m ; Visibilité nulle, Terrain difficile ; qui y entre pour la première fois d'un tour ou y commence son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108).",
     "activation": {

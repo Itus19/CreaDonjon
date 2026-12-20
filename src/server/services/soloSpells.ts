@@ -45,7 +45,8 @@ import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "@/src/core/rules/motsDePouvoir";
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import type { DurableEffect } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import type { DurableEffect, TargetFilter } from "@/src/core/schemas/rule-blocks/effectVocabulary";
+import { exclueParSesEtats } from "@/src/core/rules/targetRestriction";
 import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
 import { listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
@@ -285,6 +286,26 @@ export interface CastSoloSpellResult {
   zoneForcee?: { entityId: string; zone: "engaged" | "near" | "far" };
   /** V4-113 : sans plan, les zones vis-à-vis du personnage après une poussée ou une téléportation ; la boucle de tour les écrit dans la scène. */
   zonesForcees?: Record<string, ZoneDeCombat>;
+}
+
+/**
+ * V4-195 (Motif hypnotique) — les cibles qu'un filtre de sort écarte par leurs états (`exclude_conditions`) :
+ * le lanceur d'après ses états, une ligne de combat d'après les siens. Un présent hors combat n'a pas d'états suivis :
+ * il reste pris. Une lecture des lignes, seulement si le filtre exclut un état.
+ */
+async function ciblesHorsDuFiltre(
+  supabase: TypedClient,
+  p: { filtre: TargetFilter | null; cibles: readonly IntentTargetDetail[]; casterEntityId: string; etatsDuLanceur: readonly string[]; combatId: string | null }
+): Promise<Set<string>> {
+  const hors = new Set<string>();
+  if (!p.filtre?.exclude_conditions) return hors;
+  const lignes = p.combatId && p.cibles.some((c) => c.id.startsWith("participant:")) ? await listCombatParticipants(supabase, p.combatId) : [];
+  for (const c of p.cibles) {
+    const ligne = lignes.find((l) => `participant:${l.id}` === c.id);
+    const etats = c.id === p.casterEntityId ? p.etatsDuLanceur : ligne && Array.isArray(ligne.conditions) ? ligne.conditions.filter((x): x is string => typeof x === "string") : [];
+    if (exclueParSesEtats(p.filtre, etats)) hors.add(c.id);
+  }
+  return hors;
 }
 
 /** Le bonus de sauvegarde de la cible : sa fiche allégée (PNJ), sinon la fiche ou le bloc de stats du participant. Le chiffre ne quitte jamais le serveur. */
@@ -925,11 +946,14 @@ export async function castSoloSpell(
     // V4-134 (Sort prudent) : les créatures nommées que l'option protégerait, si `castSpell` la paie.
     const prudentsVoulus = !(castBase.metamagie?.ids ?? []).includes("careful") ? [] : protegesPrudent(epargnesDansLaPhrase(params.text ?? "", cibles.map((c) => c.label)).flatMap((nom) => cibles.filter((c) => c.label === nom).map((c) => c.id)).filter((id) => !epargnes.has(id)), ctx.sheet.abilities.cha.mod);
     const conditionsDuSort = mechanics?.target?.immune_conditions_block ?? [];
+    // V4-195 (Motif hypnotique, « si elle voit le motif ») : qui porte un état que le sort exclut (Aveuglé) n'est pas pris.
+    const horsDuSort = await ciblesHorsDuFiltre(supabase, { filtre: mechanics?.target ?? null, cibles, casterEntityId: ctx.entityId, etatsDuLanceur: [...etatsDe(runtimeBefore), ...ctx.activeEffects.flatMap((e) => e.conditions)], combatId: running?.id ?? null });
+    if (horsDuSort.size > 0) facts.push(`${spell.label} ne prend pas ${listeFr(cibles.filter((c) => horsDuSort.has(c.id)).map((c) => c.label))} : ${horsDuSort.size > 1 ? "ces créatures ne peuvent" : "elle ne peut"} pas le voir.`);
     // V4-120 : chaque cible avec ses nombres (sa sauvegarde, l'abri) et ce que ses états font à son jet ; l'exécuteur lance le reste.
     const indices = new Map<string, string | null>();
     const lues: { id: string; bonus: number; selonEtats: "fail" | "advantage" | "disadvantage" | null; legendaire?: number }[] = [];
     for (const cible of cibles) {
-      if (epargnes.has(cible.id)) continue;
+      if (epargnes.has(cible.id) || horsDuSort.has(cible.id)) continue;
       const lu =
         cible.id === ctx.entityId
           ? { bonus: ctx.sheet.savingThrows[saveAbility].mod, hint: null, selonEtats: null }
