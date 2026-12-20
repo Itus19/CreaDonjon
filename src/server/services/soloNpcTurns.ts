@@ -39,6 +39,7 @@ import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
 import { FORME_HYBRIDE, FORMES_DE_LYCANTHROPE_FR, fuiteBrumeuseDe, lycanthropieDe, nomSansForme, utilisableDansLaForme, vraieFormeDe, type ProfilDeLycanthropie } from "@/src/core/rules/formesDeMonstre";
+import { arriveeDansLaPiece } from "@/src/core/rules/teleportation";
 import { aSonArmeSpirituelle, attaqueDArmeSpirituelle, cibleDArmeSpirituelle, ciblesDeBenediction, desDeBenediction, marqueDArmeSpirituelle, marqueDeBenediction, marqueDeSanctuaire, sanctuaireDe, sanctuairesEchus, sansSanctuaire, cibleDeDissipation, cibleDeRestauration, modificateursDeBenediction } from "@/src/core/rules/renfortsPnj";
 import { abilityKey, abilityName, creatureResourcesFrom, depenserUsage, rechargerAuDebutDuTour, usagesRestants } from "@/src/core/rules/creatureRecharge";
 import { issueDeSauvegardeRefaite, moyenneSauvegarde, npcSaveActionFromAction, petrificationALaTouche, resoudreSauvegardePnj, type NpcSaveAction } from "@/src/core/rules/actionsDeSauvegarde";
@@ -1306,6 +1307,15 @@ async function jouerTourDesPnjSansSelles(
     if (!m || !arret) return m;
     const cible = places[cibleId];
     return { point: arret.point, metres: arret.metres, contact: cible !== undefined && distance(arret.point, cible) <= CONTACT_METRES + 1e-9 };
+  };
+  /** V4-184 : après son pas à pied (`pas`, ou sur place), le saut d'un téléport de `porteeM` vers la place libre vue la plus proche de la cible. */
+  const sauterVers = (pas: { point: Point; metres: number } | null | undefined, pnj: CombatParticipantRow, cible: CombatParticipantRow, porteeM: number) => {
+    const depart = pas?.point ?? at[pnj.id];
+    const vise = at[cible.id];
+    if (!plan || !depart || !vise) return null;
+    const point = arriveeDansLaPiece({ plan, at: { ...at, [pnj.id]: depart }, moiId: pnj.id, porteeM, vise: { pres: vise } });
+    if (!point) return null;
+    return { point, metres: (pas?.metres ?? 0) + distance(depart, point), contact: distance(point, vise) <= CONTACT_METRES + 1e-9 };
   };
   /** V4-132 : les zones posées sur le plan (chausse-trappes, billes, Toile), lues au premier pas, et celles déjà frappées dans ce tour des PNJ. */
   let zonesDuPlan: { scene: ScèneDesZones; worldId: string } | null | undefined;
@@ -6370,7 +6380,9 @@ async function jouerTourDesPnjSansSelles(
         if (!m?.contact) {
           let bond: DeplacementBonus | null = null;
           for (const o of deplacementsParPreference(deplacementsBonus(actionsDesFiches.get(pnj.entity_id) ?? [], vitesse, milieuDe(pnj)), usageDisponible(pnj))) {
-            const plus = allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain, o.genre === "teleport");
+            // V4-184 : un téléport ne suit pas le chemin à pied : il marche sa Vitesse, puis saute en ligne droite (portée
+            // du téléport) vers une place libre qu'il voit, au plus près de sa cible (`arriveeDansLaPiece`).
+            const plus = o.genre === "teleport" ? sauterVers(m, pnj, cible, o.metres) : allerVers(plan!, at, pnj.id, cible.id, vitesse + o.metres, undefined, terrain);
             if (!plus?.contact) continue;
             // V4-193 (Cercle magique) : se téléporter à travers une barrière par type demande une sauvegarde de Charisme.
             const franchi = o.genre === "teleport" && at[pnj.id] ? await franchirParTeleport(pnj, at[pnj.id]!, plus.point) : null;
