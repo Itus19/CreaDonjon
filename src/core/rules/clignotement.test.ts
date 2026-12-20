@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clignoteALaFinDuTour, horsDAtteinteEthere, MARQUE_ETHERE, phraseDuClignotement } from "./clignotement";
+import { clignoteALaFinDuTour, horsDAtteinteEthere, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour } from "./clignotement";
 import { conditionLabel } from "./weaponMastery";
 import { effectFromRow, effectToRow, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -34,5 +34,24 @@ describe("Clignotement : le d6 de fin de tour (V4-195)", () => {
     expect(horsDAtteinteEthere(cible, "l1")).toBe(false);
     expect(horsDAtteinteEthere({ id: "l1", conditions: [] }, "l2")).toBe(false);
     expect(conditionLabel(MARQUE_ETHERE)).toBe("Sur le Plan Éthéré");
+  });
+});
+
+describe("V4-195 — Clignotement : le retour du Plan Éthéré", () => {
+  it("sa place est libre : il y revient (rien ne bouge)", () => {
+    expect(placeDuRetour({ x: 3, y: 3 }, [{ x: 6, y: 3 }])).toBeNull();
+  });
+
+  it("sa place est prise : l'espace libre le plus proche, à 1,5 m", () => {
+    const p = placeDuRetour({ x: 3, y: 3 }, [{ x: 3, y: 3 }]);
+    expect(p).not.toBeNull();
+    expect(Math.hypot(p!.x - 3, p!.y - 3)).toBeCloseTo(1.5);
+  });
+
+  it("tout est pris à 3 m : l'espace libre le plus proche, plus loin", () => {
+    const pris = [];
+    for (let dx = -3; dx <= 3; dx += 1.5) for (let dy = -3; dy <= 3; dy += 1.5) pris.push({ x: 3 + dx, y: 3 + dy });
+    const p = placeDuRetour({ x: 3, y: 3 }, pris)!;
+    expect(Math.max(Math.abs(p.x - 3), Math.abs(p.y - 3))).toBeCloseTo(4.5);
   });
 });
