@@ -290,3 +290,36 @@ describe("V4-197 — l'arme de l'attaque tombe (Désarmement)", () => {
     expect(armeTenueDuSac(sac.slice(0, 2), (i) => i.arme)).toBeNull();
   });
 });
+
+describe("V4-197 — l'ordre donné à un allié (Instruction, Manœuvre tactique)", () => {
+  it("nomme l'offre de l'allié et en relit le dé", async () => {
+    const { regleDeLOrdre, deDeLOrdre, estUnOrdreDeDeplacement } = await import("./ordreALAllie");
+    expect(regleDeLOrdre({ kind: "attack", faces: 10 })).toBe("ordre-de-frapper-d10");
+    expect(deDeLOrdre("ordre-de-frapper-d10")).toBe(10);
+    expect(deDeLOrdre("ordre-de-frapper")).toBeNull();
+    expect(deDeLOrdre("retaliation")).toBeNull();
+    expect(regleDeLOrdre({ kind: "half_move" })).toBe("ordre-de-deplacement");
+    expect(estUnOrdreDeDeplacement("ordre-de-deplacement")).toBe(true);
+    expect("ordre-de-frapper-d8".includes(":")).toBe(false);
+  });
+
+  it("trie l'allié et l'ennemi parmi les deux cibles", async () => {
+    const { allieEtEnnemi, alliesDuCoup } = await import("./ordreALAllie");
+    const brann = { id: "brann", nom: "Brann", allie: true, pv: 20 };
+    const ysolde = { id: "ysolde", nom: "Ysolde", allie: true, pv: 12 };
+    const orc = { id: "orc", nom: "Orc", allie: false, pv: 15 };
+    const tombe = { id: "tombe", nom: "Tombé", allie: true, pv: 0 };
+    expect(allieEtEnnemi([orc, ysolde], { camp: true, auteur: "brann" })).toEqual({ allie: ysolde, ennemi: orc });
+    expect(allieEtEnnemi([brann, orc], { camp: true, auteur: "brann" })).toBeNull();
+    expect(allieEtEnnemi([ysolde, tombe], { camp: true, auteur: "brann" })).toBeNull();
+    expect(alliesDuCoup([brann, ysolde, orc, tombe], { auteur: "brann", camp: true })).toEqual([{ id: "ysolde", nom: "Ysolde" }]);
+  });
+
+  it("le schéma accepte l'offre à l'allié, et une suite sur un allié", () => {
+    const ordre = { id: "instruction", label: { fr: "Ordre" }, cost: { action: "attack", resources: [] }, targets: { kind: "creature", count: { op: "num", value: 2 } }, effects: [], variants: null, ally_offer: { kind: "attack", damage_die: { op: "num", value: 8 } } };
+    expect(zActivation.safeParse(ordre).success).toBe(true);
+    const base = { id: "manoeuvre", label: { fr: "M" }, cost: { action: "none", resources: [] }, targets: { kind: "self" }, effects: [], variants: null, trigger: { on: "roll", roll: "attack", subject: "self", when: "hit" }, follow_up: "suite", follow_up_other: { allies: true } };
+    const suite = { id: "suite", label: { fr: "S" }, cost: { action: "none", resources: [] }, targets: { kind: "creature", count: { op: "num", value: 2 } }, effects: [], variants: null, ally_offer: { kind: "half_move" } };
+    expect(zActivationBlockData.safeParse({ activations: [base, suite], durable_effects: [] }).success).toBe(true);
+  });
+});

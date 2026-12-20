@@ -66,6 +66,8 @@ import { serverRng } from "@/src/server/services/rng";
 import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
+import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
+import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -1036,6 +1038,27 @@ export async function activateFeature(
     const joues = await jouerDeplacementsForces(supabase, { campaignId: params.campaignId, combat: enCours, lignes: lignesF, effets: forces, acteurEntityId: params.entityId, planDeLaPiece: pieceF, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, solo: campaign.mode === "solo", cause: label });
     phrasesTeleport.push(...joues.phrases);
     annonces.push(...joues.annonces);
+  }
+
+  // V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'ordre à l'allié, parmi les deux cibles ; son offre de réaction.
+  if (activation.ally_offer) {
+    const combatO = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    if (combatO && combatO.status === "running") {
+      const lignesO = combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, combatO.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combatO.id });
+      const deDeLOrdre = activation.ally_offer.kind === "attack" ? activation.ally_offer.damage_die : null;
+      let faces = 0;
+      try {
+        faces = deDeLOrdre ? evaluate(deDeLOrdre, actorNumbers, serverRng, "max").value : 0;
+      } catch (err) {
+        console.error("V4-197 : dé de l'ordre illisible", params.ruleKey, err);
+      }
+      const offre = deDeLOrdre ? { kind: "attack" as const, faces: faces > 0 ? faces : 6 } : { kind: "half_move" as const };
+      phrasesTeleport.push(
+        ...(await donnerLOrdre(supabase, { campaignId: params.campaignId, combat: combatO, lignes: lignesO, acteurEntityId: params.entityId, cibles: params.targetParticipantIds, offre, solo: campaign.mode === "solo", pcEntityIds, callerIsGm: params.callerIsGm, callerId: params.callerId, worldId: campaign.worldId, locale: params.locale }))
+      );
+    } else {
+      phrasesTeleport.push("L'ordre à un allié ne se donne qu'en combat.");
+    }
   }
 
   // 3. La concentration, AVANT de poser les nouveaux effets : une nouvelle

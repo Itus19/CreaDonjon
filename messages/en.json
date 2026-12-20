@@ -2994,7 +2994,13 @@
     "danseLaisser": "Let it pass",
     "danseFrappes": "Unarmed strike:",
     "danseFrapper": "Strike {source} first",
-    "danseSansFrappe": "No strike"
+    "danseSansFrappe": "No strike",
+    "ordreFrapper": "An ally orders you to strike {source}: your reaction, +1d{faces} damage on a hit",
+    "ordreFrapperMj": "{reacteur} is ordered to strike {source} (their reaction, +1d{faces} damage): your call.",
+    "ordreSeReplacer": "An ally orders you to reposition: your reaction, half your Speed, no Opportunity Attack from {source}",
+    "ordreSeReplacerMj": "{reacteur} is ordered to reposition (their reaction, half their Speed, no Opportunity Attack from {source}): you place their token.",
+    "ordreDetail": "An order for this turn · it lapses if not taken",
+    "seReplacer": "Reposition"
   },
   "voletCombat": {
     "sousLEau": "Underwater",
@@ -3337,6 +3343,7 @@
     "jetTestSansVerdict": "{what}: {total}",
     "frappeSecondeCible": "Also near the mage hand:",
     "autreCible": "Also targets:",
+    "allieOrdonne": "Ally who gets the order:",
     "frappeSecondeAucune": "None",
     "frappeTitre": "Cunning Strike (up to {max}):",
     "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",

@@ -39,6 +39,7 @@ import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
 import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
 import { autresCiblesDuCoup } from "@/src/core/rules/autreCibleDuCoup";
+import { alliesDuCoup } from "@/src/core/rules/ordreALAllie";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -140,6 +141,8 @@ const zWindowChoice = z.object({
    * combat, les plus blessées d'abord ; la réponse en choisit une (revérifiée contre cette liste), sinon la première.
    */
   autresCibles: z.array(z.object({ id: z.string().uuid(), nom: z.string() })).min(1).max(12).optional(),
+  /** V4-197 (Manœuvre tactique) : la suite vise aussi la cible du jet, en seconde cible (l'ennemi de l'ordre). */
+  avecLaCible: z.literal(true).optional(),
   /**
    * V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ. Son joueur la joue lui-même,
    * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
@@ -377,6 +380,8 @@ export const zChoixPublic = z.object({
   actor_id: z.string().optional(),
   /** V4-197 (Balayage) : les créatures que la suite peut viser, et la ligne de l'acteur (où le choix s'écrit). */
   autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
+  /** V4-197 (Manœuvre tactique) : ces autres cibles sont des alliés qui reçoivent un ordre. */
+  autres_allies: z.literal(true).optional(),
   participant_id: z.string().nullable().optional(),
 });
 
@@ -487,13 +492,16 @@ export async function interveneOnRoll(
     for (const e of ordered) {
       const suite = activationOf(e)?.follow_up_other;
       if (!suite) continue;
+      const vues = lignes.map((l) => ({ id: l.id, nom: l.label, ca: l.ac, pv: l.hp_current, pvMax: l.hp_max, pos: l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null, allie: params.pool.teams[cleDe(l)] === "pj" }));
+      // V4-197 (Manœuvre tactique) : un allié de l'auteur, qui reçoit l'ordre ; la cible du jet suit en seconde cible.
       const liste =
-        cible && !aDistance
-          ? autresCiblesDuCoup(
-              lignes.map((l) => ({ id: l.id, nom: l.label, ca: l.ac, pv: l.hp_current, pvMax: l.hp_max, pos: l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null, allie: params.pool.teams[cleDe(l)] === "pj" })),
-              { cible: cible.id, auteur: auteur?.id ?? null, rayonM: suite.within_m, allongeM: (roll.weaponProperties ?? []).includes("reach") ? 3 : 1.5, total: roll.total }
-            ).slice(0, 12)
-          : [];
+        "allies" in suite
+          ? cible && auteur
+            ? alliesDuCoup(vues, { auteur: auteur.id, camp: params.pool.teams[cleDe(auteur)] === "pj" }).slice(0, 12)
+            : []
+          : cible && !aDistance
+            ? autresCiblesDuCoup(vues, { cible: cible.id, auteur: auteur?.id ?? null, rayonM: suite.within_m, allongeM: (roll.weaponProperties ?? []).includes("reach") ? 3 : 1.5, total: roll.total }).slice(0, 12)
+            : [];
       autres.set(e, liste);
     }
   }
@@ -516,6 +524,7 @@ export async function interveneOnRoll(
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
+    ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
   }));
   stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {
@@ -554,6 +563,7 @@ export async function interveneOnRoll(
         // V4-125 : la ligne du roublard (où son choix s'écrit) et ses options de Frappe malicieuse ; ni CA ni DD.
         ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
         ...((autres.get(e) ?? []).length > 0 ? { autres_cibles: autres.get(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
+        ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { autres_allies: true } : {}),
       })).concat(allies.map((a) => a.view)),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },

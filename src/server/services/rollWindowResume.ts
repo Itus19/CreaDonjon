@@ -296,7 +296,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         ruleKey: c.ruleKey,
         activationId: c.suite,
         variantId: null,
-        targetParticipantIds: [cibleDuJet],
+        // V4-197 (Manœuvre tactique) : l'allié choisi, puis la cible du jet (l'ennemi de l'ordre).
+        targetParticipantIds: c.avecLaCible && state.roll.target?.startsWith("participant:") ? [cibleDuJet, state.roll.target.slice("participant:".length)] : [cibleDuJet],
         callerId: params.callerId,
         callerIsGm: authorIsGm,
         locale: params.locale,

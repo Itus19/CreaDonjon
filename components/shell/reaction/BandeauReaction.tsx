@@ -179,7 +179,7 @@ function Fenetre({
               )}
               {choix.autres_cibles && choix.autres_cibles.length > 0 && (
                 <label className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-                  {t("autreCible")}
+                  {t(choix.autres_allies ? "allieOrdonne" : "autreCible")}
                   <select
                     value={secondes[index] ?? choix.autres_cibles[0]!.id}
                     disabled={occupe}

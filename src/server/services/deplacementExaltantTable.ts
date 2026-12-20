@@ -1,4 +1,5 @@
 import "server-only";
+import { estUnOrdreDeDeplacement, ORDRE_DE_DEPLACEMENT } from "@/src/core/rules/ordreALAllie";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -34,9 +35,23 @@ const debout = (l: CombatParticipantRow) => (l.hp_current ?? 1) > 0 && !estNeutr
 
 /** L'activation de réaction de la fiche qui se déplace (`half_move`) sur la fin du tour d'un ennemi. */
 export function activationDeDanse(ctx: CharacterActionContext, regle: string): Activation | null {
+  // V4-197 (Manœuvre tactique, esquisse A) : l'ordre de se replacer joue la danse de celui qui le reçoit, seul
+  // (moitié de sa Vitesse, sans attaque d'Opportunité de l'ennemi), sans coût ni règle sur sa fiche.
+  if (estUnOrdreDeDeplacement(regle)) return ORDRE_DE_SE_REPLACER;
   const f = ctx.sheet.features.find((x) => x.key === regle);
   return f?.activation?.activations.find((a) => a.trigger?.on === "event" && a.trigger.event === "turn_ended" && (a.event_operations ?? []).some((o) => o.op === "half_move")) ?? null;
 }
+
+/** V4-197 : la danse d'un ordre de se replacer : personne d'autre ne suit (un rayon de 1 cm). */
+const ORDRE_DE_SE_REPLACER: Activation = {
+  id: ORDRE_DE_DEPLACEMENT,
+  label: { fr: "Se replacer sur ordre", en: "Reposition on command" },
+  cost: { action: "reaction", resources: [] },
+  targets: { kind: "self" },
+  effects: [],
+  variants: null,
+  event_operations: [{ op: "half_move", allies_within_m: 0.01 }],
+};
 
 /**
  * V4-197 (Déplacement exaltant, esquisse B) — à la table, un ennemi vient de finir son tour : chaque personnage à

@@ -457,8 +457,15 @@ export const zActivation = z.object({
    * V4-197 (Balayage, esquisse A) : la suite vise une AUTRE créature, à `within_m` de la cible du jet et à
    * l'allonge de l'attaquant, que le total de l'attaque aurait touchée (`autresCiblesDuCoup`). À la table, elle
    * se choisit dans la fenêtre ; en solo, la plus blessée d'office. Sans créature possible, la réaction n'est pas offerte.
+   * `allies` (Manœuvre tactique) : un allié de l'auteur (`alliesDuCoup`), la cible du jet passée en seconde cible.
    */
-  follow_up_other: z.object({ within_m: z.number().positive().max(9) }).optional(),
+  follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) })]).optional(),
+  /**
+   * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
+   * (`allieEtEnnemi`), et donne à l'allié sa propre offre de réaction : attaquer l'ennemi (le dé `damage_die` en plus
+   * aux dégâts), ou se déplacer de la moitié de sa Vitesse sans attaque d'Opportunité de lui. En solo, un compagnon répond d'office.
+   */
+  ally_offer: z.discriminatedUnion("kind", [z.object({ kind: z.literal("attack"), damage_die: zFormulaNode }), z.object({ kind: z.literal("half_move") })]).optional(),
   /**
    * V4-197 (Inspiration martiale) : ne se joue que par le jeton d'une autre règle qui l'accorde (`token.grants_also`) ;
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
@@ -532,8 +539,10 @@ export const zActivationBlockData = z
       if (a.refund_if_failed && (a.trigger?.on !== "roll" || a.trigger.when !== "failed")) {
         ctx.addIssue({ code: "custom", message: `« ${a.id} » : « coût rendu si le jet rate encore » ne va qu'avec une réaction à un jet raté.` });
       }
-      if (a.follow_up_other && (!a.follow_up || a.trigger?.on !== "roll" || a.trigger.roll !== "attack")) {
-        ctx.addIssue({ code: "custom", message: `« ${a.id} » : une suite sur une autre créature demande une suite et une réaction à un jet d'attaque.` });
+      // Balayage lit le total de l'attaque ; l'ordre à un allié (Manœuvre tactique) suit aussi les dégâts d'une touche.
+      const surLeJet = a.trigger?.on === "roll" && (a.trigger.roll === "attack" || (a.trigger.roll === "damage" && a.follow_up_other !== undefined && "allies" in a.follow_up_other));
+      if (a.follow_up_other && (!a.follow_up || !surLeJet)) {
+        ctx.addIssue({ code: "custom", message: `« ${a.id} » : une suite sur une autre créature demande une suite et une réaction à un jet d'attaque (ou à ses dégâts, pour un allié).` });
       }
       for (const ops of [a.roll_operations ?? [], ...(a.variants ?? []).map((v) => v.roll_operations ?? [])]) {
         for (const message of rollOperationProblems(a.trigger, ops)) ctx.addIssue({ code: "custom", message: `« ${a.id} » : ${message}` });
