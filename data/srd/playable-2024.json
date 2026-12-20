@@ -18137,6 +18137,23 @@
       ]
     }
   },
+  "glyph-of-warding": {
+    "_regle": "V4-195 — Glyphe de garde : ce que la charge ne joue pas.",
+    "coverage": {
+      "gaps": [
+        {
+          "text": "Glyphe à sort. Vous pouvez charger le glyphe d’un sort du 3e niveau ou inférieur",
+          "missing": "Le glyphe à sort rangé n'est pas joué ; seules les runes explosives se posent (V4-195).",
+          "brick": "other"
+        },
+        {
+          "text": "Vous inscrivez un glyphe qui produira ultérieurement des effets magiques.",
+          "missing": "En solo et pour le MJ à la table, le glyphe va dans les pièges du lieu ; lancé par une personne qui joue à la table, le MJ le pose à la main (le bloc « Pièges » lui est réservé), et son interface ne reprend pas encore le DD ni le type du lanceur (V4-195).",
+          "brick": "other"
+        }
+      ]
+    }
+  },
   "hideous-laughter": {
     "_regle": "V4-194 — Fou rire : ce que la charge ne joue pas.",
     "coverage": {

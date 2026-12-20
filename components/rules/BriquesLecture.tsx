@@ -134,6 +134,9 @@ function decrire(e: EffectNode, durables: ReadonlyMap<string, DurableEffect>, t:
       return { titre: t(`lecture.objet_${e.op}`), ...(e.suppress_minutes ? { detail: t("lecture.objetVerrouReprime", { min: e.suppress_minutes }) } : e.max_size_m ? { detail: t("lecture.objetTaille", { m: e.max_size_m }) } : {}) };
     case "create_illusion":
       return { titre: t(`lecture.illusion_${e.sense}`, { m: e.size_m }), detail: t("lecture.illusionDd", { dd: formatFormulaNode(e.dc) }) };
+    // V4-195 (Glyphe de garde) : un piège posé dans le lieu, avec les chiffres du lanceur.
+    case "set_trap":
+      return { titre: t("lecture.poserPiege"), detail: t("lecture.poserPiegeDetail", { dd: formatFormulaNode(e.dc), des: formatFormulaNode(e.dice), type: e.damage_type }) };
     case "travel_far":
       return { titre: t(`lecture.voyage_${e.to}`, { n: e.travelers }), ...(e.familiarity ? { detail: t("lecture.voyageFamiliarite") } : {}) };
     case "transfer_effect":

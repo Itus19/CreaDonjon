@@ -32,6 +32,22 @@ export function palierDuPiege(piege: PiegeSrd, niveau: number): PalierDePiege | 
   return piege.paliers.find((p) => niveau >= p.niveaux[0] && niveau <= p.niveaux[1]) ?? null;
 }
 
+/**
+ * V4-195 (Glyphe de garde) — la fiche telle que l'instance la joue : posée par un sort (`sort`), le DD des sorts du
+ * lanceur remplace celui de chaque détection et de chaque sauvegarde, et ses dégâts deviennent `<des>d8` du type
+ * choisi. Sans `sort`, la fiche du SRD telle quelle. `null` : clé inconnue.
+ */
+export function piegeDeLInstance(instance: Pick<TrapInstance, "cle" | "sort">): PiegeSrd | null {
+  const fiche = piegeSrd(instance.cle);
+  if (!fiche || !instance.sort) return fiche;
+  const s = instance.sort;
+  return {
+    ...fiche,
+    detection: fiche.detection.map((d) => ({ ...d, dd: s.dd })),
+    paliers: fiche.paliers.map((p) => ({ ...p, ...(p.sauvegarde ? { sauvegarde: { ...p.sauvegarde, dd: s.dd } } : {}), degats: [{ formule: `${s.des}d8`, type: s.type }] })),
+  };
+}
+
 /** Les premiers niveaux des tranches que la fiche connaît (ce que le MJ peut choisir). */
 export function paliersPossibles(piege: PiegeSrd): number[] {
   return piege.paliers.map((p) => p.niveaux[0]);
@@ -227,7 +243,7 @@ export interface PiegeConnu {
 export function piegesConnus(bloc: TrapsBlockData, facettes: ReadonlySet<string>): PiegeConnu[] {
   return bloc.traps.flatMap((t): PiegeConnu[] => {
     const connu = connuDuPiege(t.id, facettes);
-    const piege = piegeSrd(t.cle);
+    const piege = piegeDeLInstance(t);
     if (connu.size === 0 || !piege) return [];
     return [
       {
@@ -248,7 +264,7 @@ const memePiece = (a: string | null, b: string | null) => (a === null || b === n
 /** Les pièges d'un lieu dans une pièce (son nom ; `null` : l'espace principal), avec leur fiche. Une fiche inconnue est écartée. */
 export function piegesDeLaPiece(bloc: TrapsBlockData, piece: string | null): { instance: TrapInstance; piege: PiegeSrd }[] {
   return bloc.traps.flatMap((instance) => {
-    const piege = piegeSrd(instance.cle);
+    const piege = piegeDeLInstance(instance);
     return piege && memePiece(instance.piece, piece) ? [{ instance, piege }] : [];
   });
 }

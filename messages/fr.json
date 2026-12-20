@@ -892,6 +892,8 @@
         "illusion_image_sound": "Crée une image et ses sons, dans un cube de {m} m",
         "illusion_image_or_sound": "Crée un son ou l'image d'un objet, dans un cube de {m} m",
         "illusionDd": "une Étude (Investigation) contre DD {dd} la perce ; toucher une image aussi",
+        "poserPiege": "pose un glyphe dans le lieu (piège réservé au MJ)",
+        "poserPiegeDetail": "DD {dd} pour le repérer et pour la sauvegarde ; {des}d8 de type {type}",
         "voyage_known_place": "Transporte jusqu'à {n} voyageurs vers un lieu connu",
         "voyage_plane": "Transporte jusqu'à {n} voyageurs sur un autre plan",
         "voyage_sanctuary": "Transporte jusqu'à {n} voyageurs au sanctuaire désigné",

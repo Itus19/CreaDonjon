@@ -4,14 +4,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { ABILITIES, ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { runEffectList } from "@/src/core/rules/effectList";
-import { apresLeDeclenchement, effetsDuPiege, facetteDuPiege, palierDuPiege, reussitParSaTaille } from "@/src/core/rules/pieges";
+import { apresLeDeclenchement, effetsDuPiege, facetteDuPiege, palierDuPiege, piegeDeLInstance, reussitParSaTaille } from "@/src/core/rules/pieges";
 import type { PiegeSrd } from "@/src/core/rules/piegesSrd";
 import type { ResolvedEffect, TriggerActorState } from "@/src/core/rules/triggers";
 import { consequenceVide } from "@/src/core/rules/afflictions";
-import { zTrapsBlockData, type TrapInstance, type TrapsBlockData } from "@/src/core/schemas/blocks/traps";
+import { DEFAULT_TRAPS_BLOCK_DATA, zTrapsBlockData, type TrapInstance, type TrapsBlockData } from "@/src/core/schemas/blocks/traps";
 import { CONDITION_LABELS_FR, DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { listBlocksByTypesForEntities, type BlockRow } from "@/src/server/repos/blocks";
-import { updateBlockContent } from "@/src/server/services/blocks";
+import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
 import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
@@ -42,6 +42,32 @@ export async function lireLeBlocDesPieges(supabase: TypedClient, locationId: str
   if (!row) return null;
   const lu = zTrapsBlockData.safeParse(row.data);
   return lu.success ? { row, data: lu.data } : null;
+}
+
+/**
+ * V4-195 (Glyphe de garde) — un sort pose un piège dans le lieu (bloc « Pièges », réservé au MJ), avec les chiffres
+ * du lanceur (`sort`). Qui le pose le connaît d'office (ses facettes de détection, à sa personne) : il ne déclenche pas
+ * son propre glyphe. Coût (QUOTAS) : le bloc lu, une écriture, une écriture de facettes. `null` : le lieu a changé
+ * entre-temps (version), ou la fiche est inconnue.
+ */
+export async function poserLePiegeDuSort(
+  supabase: TypedClient,
+  p: { campaignId: string; locationId: string; piece: string | null; objet: string | null; cle: string; sort: NonNullable<TrapInstance["sort"]>; userId: string },
+): Promise<TrapInstance | null> {
+  const bloc = await lireLeBlocDesPieges(supabase, p.locationId);
+  const data = bloc?.data ?? DEFAULT_TRAPS_BLOCK_DATA;
+  let n = 1;
+  while (data.traps.some((t) => t.id === `${p.cle}-${n}`.slice(0, 40))) n += 1;
+  const instance: TrapInstance = { id: `${p.cle}-${n}`.slice(0, 40), cle: p.cle, palier: 1, piece: p.piece, objet: p.objet, etat: "arme", declenchements: 0, sort: p.sort };
+  const fiche = piegeDeLInstance(instance);
+  if (!fiche || data.traps.length >= 40) return null;
+  const suivant: TrapsBlockData = { ...data, traps: [...data.traps, instance] };
+  const ok = bloc
+    ? (await updateBlockContent(supabase, { id: bloc.row.id, expectedVersion: bloc.row.version, display: bloc.row.display, data: suivant, visibilityLevel: "gm", visibilityScopeId: null, changedBy: p.userId })).ok
+    : (await createBlockWithData(supabase, { entityId: p.locationId, blockType: "traps", label: "Pièges", visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.userId, data: suivant })).ok;
+  if (!ok) return null;
+  await revealFacets(supabase, { campaignId: p.campaignId, entityId: p.locationId, facets: fiche.detection.map((d) => facetteDuPiege(instance.id, d.id)), userId: p.userId });
+  return instance;
 }
 
 /** Remplace un piège du bloc par son état d'après. Une écriture (version vérifiée). */

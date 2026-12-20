@@ -42,6 +42,8 @@ import { retenirLaReserve, type ReserveARepartir } from "@/src/server/services/j
 import type { Repartition } from "@/src/core/rules/effectList";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { pieceCourante } from "@/src/core/rules/scene";
+import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
@@ -1400,11 +1402,26 @@ export async function activateFeature(
       : [];
   const illusionsALaTable =
     campaign.mode === "solo" ? [] : plan.plan.effects.flatMap((e) => (e.action === "create_illusion" && e.appearance ? [{ apparence: e.appearance, dd: e.dc }] : []));
+  // V4-195 (Glyphe de garde) : à la table, le MJ qui lance le sort pose le glyphe dans les pièges du lieu de la scène ;
+  // pour une personne qui joue, le bloc « Pièges » lui est fermé (réservé au MJ) : la phrase dit au MJ ses chiffres.
+  const glyphes: string[] = [];
+  for (const e of campaign.mode === "solo" ? [] : plan.plan.effects) {
+    if (e.action !== "set_trap") continue;
+    const chiffres = `${e.dice}d8 ${DAMAGE_TYPE_LABELS_FR[e.damage_type] ?? e.damage_type}, DD ${e.dc}`;
+    const scene = params.callerIsGm ? await getSceneState(supabase, params.campaignId) : null;
+    if (!scene?.locationId) {
+      glyphes.push(`${ctx.entityName} trace un glyphe (${chiffres}) : le MJ le pose dans les pièges du lieu.`);
+      continue;
+    }
+    const { poserLePiegeDuSort } = await import("@/src/server/services/pieges");
+    const pose = await poserLePiegeDuSort(supabase, { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice }, userId: params.callerId });
+    glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${chiffres}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${chiffres}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
+  }
 
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

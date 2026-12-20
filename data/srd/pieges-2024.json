@@ -182,6 +182,26 @@
         { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "6d6", "type": "bludgeoning" }, { "formule": "8d8", "type": "piercing" }], "profondeurMetres": 18 },
         { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": null, "moitieSurReussite": false, "degats": [{ "formule": "12d6", "type": "bludgeoning" }, { "formule": "13d8", "type": "piercing" }], "profondeurMetres": 36 }
       ]
+    },
+    {
+      "cle": "glyph-of-warding",
+      "nom": "Glyphe de garde (runes explosives)",
+      "nomSrd": "Glyphe de garde",
+      "nomEn": "Glyph of Warding",
+      "declencheur": "dalle",
+      "declencheurTexte": "une créature franchit le glyphe, ou touche ou ouvre l'objet qui le porte (sauf qui le lanceur a désigné ou qui dit le mot de passe)",
+      "sur": "sol",
+      "reArme": null,
+      "detection": [{ "id": "glyphe", "action": "chercher", "competence": "perception", "dd": 13, "quoi": "un glyphe pratiquement imperceptible (Sagesse (Perception) contre le DD des sorts du lanceur)" }],
+      "neutralisation": [{ "id": "dissiper", "facon": "sort", "requiert": "glyphe", "sort": "dispel-magic", "texte": "dissiper le glyphe par Dissipation de la magie" }],
+      "evitement": ["être désigné par le lanceur, ou dire le mot de passe qu'il a fixé"],
+      "apres": "Le glyphe s'efface : le sort prend fin.",
+      "paliers": [
+        { "niveaux": [1, 4], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 13 }, "moitieSurReussite": true, "degats": [{ "formule": "5d8", "type": "fire" }], "zone": { "forme": "sphere", "metres": 6 } },
+        { "niveaux": [5, 10], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 14 }, "moitieSurReussite": true, "degats": [{ "formule": "5d8", "type": "fire" }], "zone": { "forme": "sphere", "metres": 6 } },
+        { "niveaux": [11, 16], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 16 }, "moitieSurReussite": true, "degats": [{ "formule": "7d8", "type": "fire" }], "zone": { "forme": "sphere", "metres": 6 } },
+        { "niveaux": [17, 20], "gravite": "meurtrier", "sauvegarde": { "carac": "dex", "dd": 18 }, "moitieSurReussite": true, "degats": [{ "formule": "9d8", "type": "fire" }], "zone": { "forme": "sphere", "metres": 6 } }
+      ]
     }
   ]
 }

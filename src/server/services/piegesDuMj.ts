@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { apresLeDeclenchement, connuDuPiege, facetteDuPiege, palierDuPiege, paliersPossibles, piegesConnus, roulEncore } from "@/src/core/rules/pieges";
+import { apresLeDeclenchement, connuDuPiege, facetteDuPiege, palierDuPiege, paliersPossibles, piegeDeLInstance, piegesConnus, roulEncore } from "@/src/core/rules/pieges";
 import { obstaclesAvecLePiege } from "@/src/core/rules/piegesDuPlan";
 import { PIEGES_SRD, piegeSrd } from "@/src/core/rules/piegesSrd";
 import { DEFAULT_TRAPS_BLOCK_DATA, zCaseDePiege, zTrapsBlockData, MAX_CASES_DE_PIEGE, type CaseDePiege, type TrapInstance, type TrapsBlockData } from "@/src/core/schemas/blocks/traps";
@@ -94,7 +94,7 @@ export async function vueDesPiegesDuMj(supabase: TypedClient, p: { campaignId: s
   return {
     modeles: PIEGES_SRD.map((x) => ({ cle: x.cle, nom: x.nom, paliers: paliersPossibles(x), declencheur: x.declencheurTexte, sur: x.sur })),
     pieges: data.traps.map((t) => {
-      const fiche = piegeSrd(t.cle);
+      const fiche = piegeDeLInstance(t);
       return {
         ...t,
         nom: fiche?.nom ?? t.cle,
@@ -242,7 +242,7 @@ async function jouerLeGeste(
   }
 
   const instance = bloc?.data.traps.find((t) => t.id === g.trapId);
-  const fiche = instance ? piegeSrd(instance.cle) : null;
+  const fiche = instance ? piegeDeLInstance(instance) : null;
   if (!bloc || !instance || !fiche) return "not_found";
   const remplacer = async (traps: TrapInstance[]) =>
     (await updateBlockContent(supabase, { id: bloc.row.id, expectedVersion: bloc.row.version, display: bloc.row.display, data: { ...bloc.data, traps }, visibilityLevel: "gm", visibilityScopeId: null, changedBy: p.userId })).ok;

@@ -126,3 +126,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - **Motif hypnotique** : le Cube de 9 m, absent de la source du SRD, est posé sur `spell_casting` à l'import (clé `area` de `spell-effects-2024.json`, lue par `mergeSpellEffects`).
 - **Lévitation** : charge jouable : une cible non consentante fait d'abord un JS de Constitution (`unwilling_save`) ; l'effet « Lévitation » suit la concentration, 10 minutes. L'altitude reste hors du plan.
 - Reste, sans choix de l'auteur : Détection des pensées (sonder l'esprit), Glyphe de garde (un sort rangé qui se déclenche), Terreur (lâcher ce qu'on tient), Motif hypnotique (qui ne voit pas le motif).
+
+## Fait, dix-neuvième lot : Glyphe de garde (nouvelle PR, 20 décembre, Gab « Oui, une par lot »)
+
+- **Fiche de piège** `glyph-of-warding` (`pieges-2024.json`) : glyphe à remarquer par Sagesse (Perception), dissipé par Dissipation de la magie, sphère de 6 m, Dextérité, la moitié sur une réussite ; paliers pour le glyphe posé par le MJ (DD 13 à 18, 5d8 à 9d8 de feu).
+- **Les chiffres du lanceur sur l'instance** : `TrapInstance.sort {dd, type, des}` ; `piegeDeLInstance` les applique (DD de chaque détection et de chaque sauvegarde, `<des>d8` du type choisi) partout où une instance lit sa fiche.
+- **Effet `set_trap`** (genre `world`) : DD des sorts et `slot.level + 2` d8 résolus par l'exécuteur ; une variante par type (acide, froid, feu, foudre, tonnerre). En solo, `leMondeRepondEnSolo` pose le glyphe dans les pièges du lieu, sur l'objet que la phrase nomme ; à la table, le MJ qui lance le sort le pose dans les pièges du lieu de la scène. `poserLePiegeDuSort` révèle au lanceur ses facettes : il ne déclenche pas son propre glyphe.
+- Reste : le glyphe à sort rangé ; lancé par une personne qui joue à la table, le MJ pose le glyphe à la main et son interface ne reprend pas le DD ni le type du lanceur.
