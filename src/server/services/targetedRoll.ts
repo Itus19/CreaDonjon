@@ -2881,7 +2881,7 @@ export async function resolveTargetedRoll(
             joueuse: joueur,
           });
           for (const f of faits) fait(f);
-        } else if (e.action === "reveal") {
+        } else if (e.action === "reveal" && e.what !== "defenses") {
           // Ce que le sort révèle ne va qu'à qui le lance : au MJ dans ses détails, à la joueuse dans sa fenêtre.
           const lu =
             e.what === "magic"

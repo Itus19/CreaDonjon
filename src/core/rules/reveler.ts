@@ -18,6 +18,13 @@
 /** Ce que révèle l'effet : la magie (et l'école d'un sort), des créatures par type, les poisons et maladies. */
 export const REVEAL_KINDS = ["magic", "creatures", "poison_disease"] as const;
 export type RevealKind = (typeof REVEAL_KINDS)[number];
+/**
+ * V4-197 (Observation de l'ennemi) : l'effet `reveal` peut aussi dire `defenses`, les immunités, résistances et
+ * vulnérabilités d'UNE créature visée (`who` : la cible), lues sur son profil par le service (`phraseDesDefenses`).
+ * Ce n'est pas une détection autour du lanceur : `reveler` ne la connaît pas.
+ */
+export const REVEAL_EFFECT_KINDS = [...REVEAL_KINDS, "defenses"] as const;
+export type RevealEffectKind = (typeof REVEAL_EFFECT_KINDS)[number];
 
 export interface RevealSpec {
   what: RevealKind;
@@ -157,4 +164,47 @@ export function revealFact(caster: string, spellLabel: string, effet: Pick<Revea
   const portee = `${String(effet.range_m).replace(".", ",")} m`;
   if (reveles.length === 0) return `${spellLabel} : ${caster} ne perçoit rien à ${portee} ou moins.`;
   return `${spellLabel} : ${caster} perçoit ${liste(reveles.map(morceau))}, à ${portee} ou moins.`;
+}
+
+/** V4-197 — les défenses d'une créature, telles que son profil les porte (clés du SRD ou texte de la fiche). */
+export interface DefensesDeCreature {
+  immunites: readonly string[];
+  resistances: readonly string[];
+  vulnerabilites: readonly string[];
+  etats: readonly string[];
+}
+
+const DEGATS_FR: Record<string, string> = {
+  slashing: "tranchants",
+  piercing: "perforants",
+  bludgeoning: "contondants",
+  poison: "de poison",
+  fire: "de feu",
+  cold: "de froid",
+  lightning: "de foudre",
+  acid: "d'acide",
+  necrotic: "nécrotiques",
+  radiant: "radiants",
+  psychic: "psychiques",
+  thunder: "de tonnerre",
+  force: "de force",
+};
+
+/**
+ * V4-197 (Observation de l'ennemi) — la phrase du moteur : ce que le personnage sait des défenses de la créature.
+ * `cible` : son nom tel que le personnage le connaît, ou `null` (« la créature »). `defenses` : `null`, le profil
+ * est inconnu du moteur (la phrase le dit, le MJ répond).
+ */
+export function phraseDesDefenses(lanceur: string, regle: string, cible: string | null, defenses: DefensesDeCreature | null): string {
+  const qui = cible ?? "la créature";
+  if (defenses === null) return `${regle} : ${lanceur} étudie ${qui} ; le moteur ne connaît pas ses défenses, le MJ les dit.`;
+  const degats = (l: readonly string[]) => liste(l.map((t) => DEGATS_FR[t.trim().toLowerCase()] ?? t.trim()));
+  const morceaux = [
+    ...(defenses.immunites.length > 0 ? [`immunité aux dégâts ${degats(defenses.immunites)}`] : []),
+    ...(defenses.resistances.length > 0 ? [`résistance aux dégâts ${degats(defenses.resistances)}`] : []),
+    ...(defenses.vulnerabilites.length > 0 ? [`vulnérabilité aux dégâts ${degats(defenses.vulnerabilites)}`] : []),
+    ...(defenses.etats.length > 0 ? [`immunité aux états ${liste(defenses.etats.map((e) => e.trim()))}`] : []),
+  ];
+  if (morceaux.length === 0) return `${regle} : ${lanceur} sait que ${qui} n'a ni immunité, ni résistance, ni vulnérabilité.`;
+  return `${regle} : ${lanceur} sait que ${qui} a ${liste(morceaux)}.`;
 }

@@ -7,7 +7,7 @@ import { SITUATIONS, zFormulaNode, type Situation } from "../schemas/rule-blocks
 import { BUDGET_KINDS, type BudgetKind } from "./actionBudget";
 import type { Modifier } from "./sheet";
 import { brancheAvecDerobade, type Esquive } from "./roublard";
-import { REVEAL_KINDS, type RevealKind } from "./reveler";
+import { REVEAL_EFFECT_KINDS, type RevealEffectKind } from "./reveler";
 import { TAILLES, type Taille } from "./tailles";
 import { RAISE_UNITS, type RaiseUnit } from "./relever";
 import { EFFECT_TAGS } from "./dissiper";
@@ -370,7 +370,7 @@ export type EffectNode =
    * (Détection du mal et du bien), les poisons et maladies. Le service fait la
    * liste, le noyau garde ce que le sort perçoit (`reveler.ts`).
    */
-  | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
+  | { action: "reveal"; who: string; what: RevealEffectKind; range_m: number; creature_types?: string[] }
   /**
    * V4-112 (brique C17) — relever un mort : morte depuis au plus `within`, avec
    * `hp` PV (`full_hp` : tous), un malus aux Tests d20 qui baisse par repos long.
@@ -515,7 +515,7 @@ export type ResolvedEffect =
       /** V4-118 (H13) : sans remise, ce qui est tiré désormais (`key` dans les usages, `mask` : un bit par entrée) ; `empty` : plus rien à tirer. */
       drawn?: { key: string; mask: number; empty?: true };
     }
-  | { action: "reveal"; who: string; what: RevealKind; range_m: number; creature_types?: string[] }
+  | { action: "reveal"; who: string; what: RevealEffectKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
   | {
       action: "raise_dead";
@@ -704,7 +704,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z
-      .object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_KINDS), range_m: z.number().positive().max(1500), creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional() })
+      .object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_EFFECT_KINDS), range_m: z.number().positive().max(1500), creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional() })
       .refine((e) => e.creature_types === undefined || e.what === "creatures", { message: "Des types de créature ne se révèlent qu'avec « créatures »." }),
     z
       .object({

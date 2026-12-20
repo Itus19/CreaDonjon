@@ -159,6 +159,8 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return { ...empty, ...common, genre: "attack", formula: hit?.formula ?? null, damageType: hit?.type, attackRange: first.reach, push: pushOf(first.on_hit) };
     }
     case "reveal":
+      // V4-197 : les défenses d'une créature visée ne sont pas une détection de sort (une aptitude seulement).
+      if (first.what === "defenses") return { ...empty, ...common };
       return { ...empty, ...common, genre: "detect", reveal: { what: first.what, ...(first.creature_types ? { creature_types: first.creature_types } : {}), range_m: first.range_m } };
     case "raise_dead":
       return { ...empty, ...common, genre: "raise", raise: first };

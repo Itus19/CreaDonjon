@@ -116,3 +116,46 @@ describe("V4-197 — un dé lancé une fois à la pose de l'effet", () => {
     expect(r.ok && r.applied[0]?.modifiers).toEqual([{ target: "ac", op: "add", value: 6 }]);
   });
 });
+
+describe("V4-197 — révéler les défenses d'une créature visée", () => {
+  it("dit chaque défense, en mots, sans rien inventer", async () => {
+    const { phraseDesDefenses } = await import("./reveler");
+    expect(phraseDesDefenses("Brann", "Étude", "l'ogre", { immunites: ["poison"], resistances: ["fire", "cold"], vulnerabilites: [], etats: ["Empoisonné"] })).toBe(
+      "Étude : Brann sait que l'ogre a immunité aux dégâts de poison, résistance aux dégâts de feu et de froid et immunité aux états Empoisonné.",
+    );
+    expect(phraseDesDefenses("Brann", "Étude", null, { immunites: [], resistances: [], vulnerabilites: [], etats: [] })).toBe("Étude : Brann sait que la créature n'a ni immunité, ni résistance, ni vulnérabilité.");
+    expect(phraseDesDefenses("Brann", "Étude", "l'ogre", null)).toContain("le MJ les dit");
+  });
+  it("l'effet `reveal` accepte les défenses d'une cible", async () => {
+    const { zEffect } = await import("./triggers");
+    expect(zEffect.safeParse({ action: "reveal", who: "target", what: "defenses", range_m: 9 }).success).toBe(true);
+  });
+});
+
+describe("V4-197 — une jumelle sans coût, une fois par tour toutes règles confondues", () => {
+  it("chaque activation qui paie le dé gagne une jumelle à 1d8, sans le dé, au groupe partagé", async () => {
+    const { allegerLesActivations, SUFFIXE_DE_JUMELLE } = await import("./patches");
+    const { limitKey } = await import("./rollWindow");
+    const DE = { op: "dice" as const, count: { op: "num" as const, value: 1 }, faces: { op: "ref" as const, name: "column.de" } };
+    const bloc = allegerLesActivations(
+      {
+        activations: [
+          { id: "coup", label: { fr: "Coup" }, cost: { action: "bonus", resources: [{ key: "des", amount: { op: "num", value: 1 } }] }, targets: { kind: "self" }, effects: [{ action: "apply_effect", who: "self", effect: "garde" }], variants: null },
+          { id: "libre", label: { fr: "Libre" }, cost: { action: "none", resources: [] }, targets: { kind: "self" }, effects: [], variants: null },
+        ],
+        durable_effects: [
+          { id: "garde", label: { fr: "Garde" }, conditions: [], modifiers: [], frozen_modifiers: [{ target: "ac", op: "add", value: DE }], duration: { unit: "round", amount: 1 }, concentration: false, ends_on: [], token: null },
+        ],
+      },
+      { resource: "des", ref: "column.de", value: 8, group: "@implacable", suffix: { fr: " (1d8)" } },
+    );
+    const jumelle = bloc.activations.find((a) => a.id === "coup" + SUFFIXE_DE_JUMELLE);
+    expect(bloc.activations).toHaveLength(3);
+    expect(jumelle?.label.fr).toBe("Coup (1d8)");
+    expect(jumelle?.cost.resources).toEqual([]);
+    expect(jumelle?.limit).toEqual({ per: "turn", group: "@implacable" });
+    expect(jumelle?.effects).toEqual([{ action: "apply_effect", who: "self", effect: "garde" + SUFFIXE_DE_JUMELLE }]);
+    expect(bloc.durable_effects.find((d) => d.id === "garde" + SUFFIXE_DE_JUMELLE)?.frozen_modifiers?.[0]?.value).toEqual({ ...DE, faces: { op: "num", value: 8 } });
+    expect(limitKey("manoeuvre-a", "@implacable")).toBe(limitKey("manoeuvre-b", "@implacable"));
+  });
+});

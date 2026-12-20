@@ -405,7 +405,10 @@ export function rollOperationProblems(trigger: ActivationTrigger | undefined, op
 
 export const zActivationLimit = z.object({
   per: z.enum(["turn", "round"]),
-  /** V4-137 : des activations de la même règle qui partagent leur limite (Buveuse de vie, un type de dégâts chacune). */
+  /**
+   * V4-137 : des activations de la même règle qui partagent leur limite (Buveuse de vie, un type de dégâts chacune).
+   * V4-197 (Implacable) : `@nom`, une limite partagée par des activations de plusieurs règles.
+   */
   group: z.string().min(1).optional(),
 });
 

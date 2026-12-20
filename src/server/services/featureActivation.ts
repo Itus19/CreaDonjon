@@ -15,6 +15,7 @@ import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAu
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
 import { jetDUtilisationDObjet, phraseDUtilisation, sansLesCharges } from "@/src/core/rules/utilisationDObjetsMagiques";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
+import { phrasesDesDefensesRevelees } from "@/src/server/services/defensesRevelees";
 import { illusionsDeLObjetEnSolo } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
@@ -299,9 +300,10 @@ export async function activateFeature(
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
   // (Décalage tactique ajoute du mouvement à Second souffle) ; les effets qui durent restent ceux de la base.
   const retouchee = possede ? ctx.sheet.features.find((f) => f.key === params.ruleKey)?.activation : undefined;
-  if (retouchee) block = { ...block, activations: block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a) };
+  // V4-197 (Implacable) : les jumelles qu'une retouche ajoute (`activations.relief`) se jouent aussi.
+  if (retouchee) block = { ...block, activations: [...block.activations.map((a) => retouchee.activations.find((r) => r.id === a.id) ?? a), ...retouchee.activations.filter((r) => !block.activations.some((a) => a.id === r.id))] };
   // V4-130 : les effets qui durent retouchés aussi (Savoir primal, Rage aveugle ajoutent des modificateurs à la Rage).
-  if (retouchee) block = { ...block, durable_effects: block.durable_effects.map((d) => retouchee.durable_effects.find((r) => r.id === d.id) ?? d) };
+  if (retouchee) block = { ...block, durable_effects: [...block.durable_effects.map((d) => retouchee.durable_effects.find((r) => r.id === d.id) ?? d), ...retouchee.durable_effects.filter((r) => !block.durable_effects.some((d) => d.id === r.id))] };
   // V4-130 : la Rage déjà active ne se relance pas : l'action Bonus la prolonge, sans usage (« prolonger la Rage »).
   if (params.ruleKey === RAGE && possede && !params.skipBudget && !params.spell) {
     if (jetons === null) await lireJetons();
@@ -1303,7 +1305,7 @@ export async function activateFeature(
   // V4-191 (Perception divine) : un effet `reveal` d'aptitude dit ce que perçoit le personnage, comme une détection lancée.
   const revelations: string[] = [];
   for (const e of plan.plan.effects) {
-    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic") continue;
+    if (e.action !== "reveal" || e.who !== params.entityId || e.what === "magic" || e.what === "defenses") continue;
     revelations.push(
       await revelationSolo(supabase, {
         campaignId: params.campaignId,
@@ -1314,6 +1316,21 @@ export async function activateFeature(
         spellLabel: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
         reveal: { what: e.what, ...(e.creature_types ? { creature_types: e.creature_types } : {}), range_m: e.range_m },
       }),
+    );
+  }
+
+  // V4-197 (Observation de l'ennemi) : les défenses de chaque créature visée, lues sur son profil.
+  const defensesVisees = plan.plan.effects.flatMap((e) => (e.action === "reveal" && e.what === "defenses" && e.who !== params.entityId ? [e.who] : []));
+  if (defensesVisees.length > 0) {
+    revelations.push(
+      ...(await phrasesDesDefensesRevelees(supabase, {
+        cles: [...new Set(defensesVisees)],
+        participants,
+        worldId: campaign.worldId,
+        locale: params.locale,
+        lanceur: ctx.entityName,
+        regle: activation.label[params.locale] ?? activation.label.fr ?? activation.id,
+      })),
     );
   }
 

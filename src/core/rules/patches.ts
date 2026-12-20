@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
 import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
-import { zModifier } from "../schemas/rule-blocks/primitives";
-import { rollOperationProblems, zRemovableConditions, zRollOperation } from "../schemas/rule-blocks/playable";
+import { zLocalized, zModifier } from "../schemas/rule-blocks/primitives";
+import { rollOperationProblems, zRemovableConditions, zRollOperation, type ActivationBlockData } from "../schemas/rule-blocks/playable";
 
 /**
  * V3.1-168 (ADR 0077) — une règle qui en modifie une autre, par des
@@ -34,6 +34,55 @@ const zReplaceVariants = z.object({
 });
 /** V4-197 : des opérations ajoutées au jet d'une activation à déclencheur ; une opération identique n'est pas doublée. */
 const zAppendRollOperations = z.object({ append: z.array(zRollOperation).min(1).max(8) });
+/**
+ * V4-197 (Implacable) — `activations.relief` : chaque activation de la règle qui paie `resource` gagne une jumelle qui
+ * ne la paie pas, où la référence `ref` vaut `value` (le dé de Supériorité devient 1d8), limitée à une par tour dans le
+ * groupe partagé `group` (`@nom`, toutes règles confondues). Les effets qui durent qui lisent `ref` sont doublés aussi.
+ */
+const zAllegement = z.object({
+  resource: z.string().min(1),
+  ref: z.string().min(1),
+  value: z.number(),
+  group: z.string().regex(/^@[a-z0-9-]+$/),
+  suffix: zLocalized,
+});
+export type Allegement = z.infer<typeof zAllegement>;
+export const SUFFIXE_DE_JUMELLE = "--allege";
+
+/** La copie de `x` où chaque `{ op: "ref", name }` lu devient un nombre, et chaque effet posé de `ids` vise sa jumelle. */
+function reecrire<T>(x: T, a: Allegement, ids: ReadonlySet<string>): T {
+  return JSON.parse(JSON.stringify(x), (_k, v: unknown) => {
+    if (v && typeof v === "object" && !Array.isArray(v)) {
+      const o = v as Record<string, unknown>;
+      if (o.op === "ref" && o.name === a.ref) return { op: "num", value: a.value };
+      if (o.action === "apply_effect" && typeof o.effect === "string" && ids.has(o.effect)) return { ...o, effect: o.effect + SUFFIXE_DE_JUMELLE };
+    }
+    return v;
+  }) as T;
+}
+
+export function allegerLesActivations(bloc: ActivationBlockData, a: Allegement): ActivationBlockData {
+  const lit = (x: unknown) => JSON.stringify(x).includes(`"name":"${a.ref}"`);
+  const payantes = bloc.activations.filter((x) => x.cost.resources.some((r) => r.key === a.resource) && !x.id.endsWith(SUFFIXE_DE_JUMELLE));
+  if (payantes.length === 0) return bloc;
+  const doubles = new Set(bloc.durable_effects.filter(lit).map((d) => d.id));
+  const jumelles = payantes.map((x) =>
+    reecrire(
+      {
+        ...x,
+        id: x.id + SUFFIXE_DE_JUMELLE,
+        label: Object.fromEntries(Object.entries(x.label).map(([l, t]) => [l, t + (a.suffix[l] ?? a.suffix.fr ?? "")])) as typeof x.label,
+        cost: { ...x.cost, resources: x.cost.resources.filter((r) => r.key !== a.resource) },
+        limit: { per: "turn" as const, group: a.group },
+      },
+      a,
+      doubles,
+    ),
+  );
+  const effets = bloc.durable_effects.filter((d) => doubles.has(d.id)).map((d) => reecrire({ ...d, id: d.id + SUFFIXE_DE_JUMELLE }, a, new Set()));
+  return { ...bloc, activations: [...bloc.activations, ...jumelles], durable_effects: [...bloc.durable_effects, ...effets] };
+}
+
 const zAppendTokenGrants = z.object({ append: z.array(z.object({ rule: z.string().min(1), activation: z.string().min(1) })).min(1).max(4) });
 
 export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeature[] {
@@ -157,6 +206,9 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
             },
           };
         }
+      } else if (kind === "activations" && rest.length === 1 && rest[0] === "relief" && out.activation) {
+        const lu = zAllegement.safeParse(p.value);
+        if (lu.success) out = { ...out, activation: allegerLesActivations(out.activation, lu.data) };
       } else if (
         kind === "activation" &&
         rest.length === 2 &&

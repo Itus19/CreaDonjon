@@ -147,6 +147,8 @@ export function turnStamp(round: number, turnIndex: number): string {
 }
 
 export function limitKey(ruleKey: string, activationId: string): string {
+  // V4-197 (Implacable) : un groupe partagé entre plusieurs règles (`@nom`) ne dépend pas de la règle.
+  if (activationId.startsWith("@")) return activationId;
   return `${ruleKey}:${activationId}`;
 }
 
