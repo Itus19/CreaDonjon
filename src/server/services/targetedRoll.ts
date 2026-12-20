@@ -630,6 +630,19 @@ export async function applyResolvedEffects(
         }
       }
     }
+    // V4-195 (Fou rire) : des dégâts qu'une personne qui joue écrit elle-même : le JS refait par la voie signée ; le
+    // total et le DD d'un monstre ne lui sont pas rendus (le fait dit seulement l'issue).
+    if (params.combatId && params.signedWrites) {
+      const touchees = participants.filter((p) => Array.isArray(p.conditions) && p.conditions.length > 0 && blesses.some((b) => b.who === `participant:${p.id}` || (p.entity_id !== null && b.who === p.entity_id)));
+      if (touchees.length > 0) {
+        const { jetsRepetesAuxDegatsSignes } = await import("@/src/server/services/repeatSaves");
+        try {
+          hintsRompues.push(...(await jetsRepetesAuxDegatsSignes(supabase, { campaignId: params.campaignId, combatId: params.combatId, lignes: touchees, pcEntityIds, callerId: params.callerId })));
+        } catch (err) {
+          console.error("JS répété aux dégâts (voie signée) impossible", err);
+        }
+      }
+    }
   }
 
   // V4-94 : des dégâts réveillent le dormeur d'un poison et déclenchent la crise de la Fièvre rieuse (au MJ ou en solo).

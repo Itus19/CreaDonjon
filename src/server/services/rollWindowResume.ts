@@ -256,6 +256,16 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       ...(c.spellSlot ? { spell: { slotLevel: c.spellSlot } } : {}),
     });
     if (!played.ok) continue;
+    // V4-195 (Lenteur) : le sort de réaction échoue sur le d100 : la réaction est comptée, ses opérations ne jouent pas.
+    if (played.sortEchoue) {
+      suites.push(...played.changes);
+      if (c.participantId && state.stamp && c.reaction) {
+        const usage = recordUse(c.usage, { key: c.limitKey, reaction: c.reaction, stamp: state.stamp });
+        if (authorIsGm) await updateCombatParticipant(supabase, c.participantId, { turnUsage: usage as unknown as Json });
+        else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: c.participantId, turn_usage: usage }] });
+      }
+      continue;
+    }
     // V4-137 : l'activation enchaînée, sur la cible du jet (une créature du combat) ; un refus de son filtre ne défait rien.
     const cibleDuJet = state.roll.target?.startsWith("participant:") ? state.roll.target.slice("participant:".length) : null;
     if (c.suite && cibleDuJet) {

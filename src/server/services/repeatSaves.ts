@@ -194,3 +194,52 @@ export async function rollRepeatSavesAtSourceTurnStart(
   }
   return n;
 }
+
+/**
+ * V4-195 (Fou rire, Domination) — les JS refaits aux dégâts quand une personne qui joue écrit elle-même les dégâts à
+ * la table : effets lus et retirés par la voie signée (ADR 0041), dé du serveur. Seule l'issue simple est jouée (une
+ * réussite finit l'effet) ; un compte, une aggravation ou une Résistance légendaire restent au MJ (le fait le dit).
+ * Rend les phrases du jet, que l'appelant met au journal du geste. Coût (QUOTAS) : une lecture signée des effets du
+ * combat ; par effet dû, la sauvegarde de la cible (sa fiche ou son bloc de stats) ; un retrait signé par réussite.
+ */
+export async function jetsRepetesAuxDegatsSignes(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerId: string },
+): Promise<string[]> {
+  const campaign = await getCampaign(supabase, params.campaignId);
+  if (!campaign || params.lignes.length === 0) return [];
+  const { readCombatEffectsForEngine } = await import("@/src/server/services/engineSigning");
+  const rows = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: params.combatId });
+  const faits: string[] = [];
+  const reussis: string[] = [];
+  for (const ligne of params.lignes) {
+    const isPc = ligne.entity_id !== null && params.pcEntityIds.has(ligne.entity_id);
+    const bearer = isPc ? (ligne.entity_id as string) : `participant:${ligne.id}`;
+    const effets = rows.flatMap((row) => {
+      const aLui = isPc ? row.entity_id === ligne.entity_id : row.combat_participant_id === ligne.id;
+      const e = aLui ? effectFromRow(row, bearer) : null;
+      return e ? [e] : [];
+    });
+    for (const e of effectsDueForRepeatSave(effets, bearer, "damage_taken")) {
+      const ability = e.repeatSave!.ability;
+      if (e.repeatSave!.tally || e.repeatSave!.escalate) {
+        faits.push(`${ligne.label} refait son JS de ${ABILITY_LABELS[ability]} (${e.label}) : le MJ le lance.`);
+        continue;
+      }
+      const save = await targetSaveBonus(supabase, { target: ligne, isPc, ability, campaignId: params.campaignId, worldId: campaign.worldId, locale: "fr" });
+      const r = rollRepeatSave(e, save, serverRng, { avantage: e.repeatSave?.alsoOnDamage?.advantage === true });
+      faits.push(`${ligne.label} refait son JS de ${ABILITY_LABELS[ability]} (${e.label}) : ${r.passed ? "réussi, l'effet prend fin" : "raté"}.`);
+      if (r.passed) reussis.push(e.instanceId);
+    }
+  }
+  if (reussis.length > 0) {
+    await expireFeatureEffects(supabase, {
+      campaignId: params.campaignId,
+      events: reussis.map((id) => ({ kind: "save_passed" as const, effectInstanceId: id })),
+      callerId: params.callerId,
+      callerIsGm: false,
+      combatId: params.combatId,
+    });
+  }
+  return faits;
+}

@@ -17381,7 +17381,7 @@
       "gaps": [
         {
           "text": "doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous",
-          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, et pour le personnage visé par un PNJ, la fuite se joue à la main (V4-195).",
+          "missing": "En solo, la cible PNJ du personnage qui rate fuit aussitôt par sa Réaction, en ligne droite loin du lanceur (sans chercher le chemin le plus sûr) ; à la table, la Réaction de la cible qui rate est dépensée et sa fuite annoncée (sa Vitesse, loin du lanceur), que le MJ ou la personne qui la joue place sur le plan, comme tout déplacement forcé de la table (V4-195).",
           "brick": "other"
         }
       ]
@@ -18143,12 +18143,12 @@
       "gaps": [
         {
           "text": "chaque fois qu’elle subit des dégâts, la cible réitère le JS Sagesse. Elle a l’Avantage à ce JS",
-          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et pour les dégâts écrits par le MJ ; des dégâts qu'une personne qui joue écrit elle-même à la table ne le déclenchent pas (V4-195).",
+          "missing": "Le JS refait aux dégâts, avec l'Avantage, joue en solo et à la table, que les dégâts soient écrits par le MJ ou par une personne qui joue (voie signée, dé du serveur) (V4-195).",
           "brick": "other"
         },
         {
           "text": "ne peut se relever d’elle-même",
-          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, se relever n'est pas encore refusé : la table l'interdit (V4-195).",
+          "missing": "En solo, le geste « se relever » est refusé tant que le sort dure ; à la table, un monstre mené par le moteur ne se relève pas ; le MJ qui retire À terre à la main reste libre (V4-195).",
           "brick": "other"
         }
       ]
@@ -18382,7 +18382,7 @@
       "gaps": [
         {
           "text": "il y a 25 % de chances que le sort échoue",
-          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) ne les lance pas encore (V4-195).",
+          "missing": "Les 25 % d'échec se lancent en solo et à la table, pour un PJ (l'action perdue, pas l'emplacement) comme pour un PNJ ou un monstre ; un sort de réaction d'un PJ à la table (Bouclier) les lance aussi : la réaction est perdue et le sort ne joue pas (V4-195).",
           "brick": "other"
         }
       ]
