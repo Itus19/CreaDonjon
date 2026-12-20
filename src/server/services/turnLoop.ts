@@ -1509,6 +1509,7 @@ async function applyResolvedTurn(
         pcId: params.entityId,
         text: params.text,
         jetDInvestigation: () => serverRng.nextInt(20) + 1 + ctx.sheet.skills.investigation.mod,
+        passives: { perception: ctx.sheet.passives.perception.value, insight: ctx.sheet.passives.insight.value, callerId: params.callerId },
       });
       scene = monde.scene;
       faitsDuPlan = [...faitsDuPlan, ...monde.faits];
