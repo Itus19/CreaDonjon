@@ -1,4 +1,5 @@
 import "server-only";
+import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
 import { rendreLesMunitionsTirees } from "@/src/server/services/tirDuPj";
 import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiattaque, poserDefenseMultiattaque } from "@/src/core/rules/rodeur";
@@ -1478,7 +1479,10 @@ async function jouerTourDesPnjSansSelles(
     return brut ? typeDeCreatureSrd(brut) : null;
   };
   const pcIdsDuProfil = new Set(pj.entity_id ? [pj.entity_id] : []);
-  const profilDe = (row: CombatParticipantRow) => {
+  // V4-195 (Épine mentale) : les états du personnage tels que les voit `vuPar` ; révélé à ce PNJ, il n'est pour lui ni Invisible ni Caché.
+  const etatsDuPjVusPar = (vuPar: CombatParticipantRow | undefined) =>
+    vuPar && pjEntite ? etatsVusPar(clesDEtats(pj), effetsDuPj, pjEntite, [vuPar.id, `participant:${vuPar.id}`, ...(vuPar.entity_id ? [vuPar.entity_id] : [])]) : clesDEtats(pj);
+  const profilDe = (row: CombatParticipantRow, vuPar?: CombatParticipantRow) => {
     const effets = [
       ...(row.id === pj.id ? briquesDuPj : []),
       // V4-114 : les restrictions d'une conduite imposée (Confusion : ni action Bonus ni Réaction).
@@ -1501,7 +1505,7 @@ async function jouerTourDesPnjSansSelles(
         ? []
         : immunitesDEtat(effetsLies.filter((e) => e.combat_participant_id === row.id).flatMap((e) => effectFromRow(e, `participant:${row.id}`)?.modifiers ?? []));
     return profilDEtats({
-      conditions: conditionsWithSource(clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
+      conditions: conditionsWithSource(row.id === pj.id ? etatsDuPjVusPar(vuPar) : clesDEtats(row), effetsLies.filter((e) => e.combat_participant_id === row.id || (row.entity_id !== null && e.entity_id === row.entity_id))),
       ...(effets.length > 0 ? { effets } : {}),
       ...(immunitesDuPnj.length > 0 ? { immunites: immunitesDuPnj } : {}),
       typeDeLaSource: typeDeLaSourceDEtat,
@@ -2107,7 +2111,7 @@ async function jouerTourDesPnjSansSelles(
       ];
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
-      const profilCible = profilDe(cible);
+      const profilCible = profilDe(cible, pnj);
       const situation = situationDAttaque({ assaillant: profilDe(pnj), cible: profilCible, cibleIds: idsDe(cible), auContact: attaque.melee && !attaque.ranged, jetsPropres: true, typeDeLAssaillant: typesDeLaSource(pnj).typesDeCreature?.[0] ?? null, sensDeLAssaillant: sensesFromStatBlock(pnj.entity_id ? statblocks.get(pnj.entity_id)?.senses : undefined).senses });
       // V4-125 : Insaisissable — aucune attaque contre le personnage n'a l'avantage (sa fiche, lue une fois pour le tour).
       if (cible.id === pj.id && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
@@ -5161,7 +5165,8 @@ async function jouerTourDesPnjSansSelles(
     // V4-125 : le personnage est Caché. Sa Perception passive le trouve sans rien dépenser ; sinon il vise un autre
     // ennemi, ou, faute d'autre, il prend l'action Chercher (test de Perception contre le total de Discrétion).
     let ennemis = ennemisTous;
-    const cacheDuPj = etatsActuels(pj).filter((c) => perceptionConditions([c])[0] === "hidden");
+    // V4-195 (Épine mentale) : révélé à ce PNJ, le personnage ne lui est pas caché.
+    const cacheDuPj = etatsDuPjVusPar(pnj).some((c) => perceptionConditions([c])[0] === "hidden") ? etatsActuels(pj).filter((c) => perceptionConditions([c])[0] === "hidden") : [];
     if (cacheDuPj.length > 0 && ennemisTous.some((e) => e.joueur)) {
       const fichePnj = statblocks.get(pnj.entity_id);
       const bonus = fichePnj ? bonusDePerception(fichePnj) : 0;

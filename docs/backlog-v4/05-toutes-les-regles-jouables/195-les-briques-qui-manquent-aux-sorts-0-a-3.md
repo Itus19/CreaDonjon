@@ -83,3 +83,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 ## Fait, onzième lot (nouvelle PR, 20 décembre)
 
 - **Épine mentale** : fiche en charge v2 (JS de Sagesse, 3d8 psychiques plus 1d8 par niveau au-delà du 2e, moitié sur une réussite). Sur un échec, l'effet `mind-spike` (concentration, 1 heure) porte le lien à la source `revealed_to_source` : `etatsVusPar` (`src/core/rules/reveleALaSource.ts`) retire Invisible et Caché de la cible pour sa seule source. Lu en solo quand le personnage attaque la cible (une lecture des effets de la cible, seulement si elle est Invisible ou Cachée) et à la table pour la perception et l'attaque contre une cible sans fiche de PJ (effets déjà lus). Reste à la main : un PNJ lanceur en solo, un PJ visé à la table.
+
+## Fait, douzième lot (nouvelle PR, 20 décembre)
+
+- **Épine mentale, les deux limites** : à la table, un PJ visé par le monstre qui l'a révélé n'est pour lui ni Invisible ni Caché (les effets du PJ visé, déjà lus pour Témérité, sont lus plus tôt) ; en solo, le PNJ qui a révélé le personnage le vise sans le chercher et l'attaque sans le désavantage de l'Invisibilité (`etatsDuPjVusPar` dans `soloNpcTurns`). Le sort est jouable.
