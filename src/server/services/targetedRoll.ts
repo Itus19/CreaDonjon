@@ -2925,10 +2925,22 @@ export async function resolveTargetedRoll(
       for (const f of releves.faits) fait(f);
     } else {
       if (!mechanics?.hasFormula) return { ok: false, reason: "no_formula" };
-      const cast = await castSpell(supabase, { ...castBase, critical: false });
+      // V4-195 (Lueur d'espoir) : la cible qui porte `heal.received_max` reçoit le maximum du soin. Soi-même : sa fiche ;
+      // une autre ligne : les effets du combat (lecture signée pour une joueuse), lus seulement pour ce soin.
+      const auMaxPar =
+        targetIsPc && target.entity_id === ctx.entityId
+          ? ctx.sheet.healing.receivedMax === true
+            ? "sa fiche"
+            : null
+          : ((
+              await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), pcEntityIds, callerIsGm: !joueur })
+            ).find((e) => e.bearer === porteurDeLaLigne(target, pcEntityIds) && e.modifiers.some((m) => m.target === "heal.received_max"))?.label ?? null);
+      const soigneeAuMax = auMaxPar !== null;
+      const cast = await castSpell(supabase, { ...castBase, critical: false, ...(soigneeAuMax ? { cibleSoigneeAuMax: true } : {}) });
       if ("error" in cast) return { ok: false, reason: cast.error };
       metamagieJouee(cast);
       if (!cast.damage) return { ok: false, reason: "no_formula" };
+      if (auMaxPar) fait(`${target.label} reçoit le maximum du soin (${auMaxPar}).`);
       if (cast.spellRecall) fait(cast.spellRecall.fait);
       amount = cast.damage.total;
       fait(`${actorName} soigne ${target.label} (${action.spellKey}) : ${amount}.`);

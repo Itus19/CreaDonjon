@@ -47,6 +47,17 @@ export function cleDUsage(s: Pick<SortDePnj, "key" | "cleUsage">): string {
   return s.cleUsage ?? `spell:${s.key}`;
 }
 
+/**
+ * V4-198 — les usages bornés d'un PNJ (« 1/Day ») vivent sur sa ligne de combat (`resources_used`) ; la
+ * scène les garde jusqu'à son repos long (`usagesPnj`, `reposDuPnj.ts`), d'un combat à l'autre et hors combat.
+ */
+/** Les usages de la ligne complétés par ceux d'avant le repos (le plus haut des deux), pour ses seuls sorts bornés ; `null` : rien de neuf. */
+export function usagesReportes(incantation: IncantationPnj, dejaUtilises: Readonly<Record<string, number>>, ligne: Readonly<Record<string, number>>): Record<string, number> | null {
+  const bornes = new Set(incantation.sorts.filter((s) => s.usages !== null).map(cleDUsage));
+  const neufs = Object.entries(dejaUtilises).filter(([cle, n]) => bornes.has(cle) && n > (ligne[cle] ?? 0));
+  return neufs.length > 0 ? { ...ligne, ...Object.fromEntries(neufs) } : null;
+}
+
 export interface IncantationPnj {
   caracteristique: Ability;
   dd: number | null;

@@ -139,3 +139,6 @@ describe("V4-65 — le PNJ qui fuit l'allonge du personnage", () => {
     expect(evenements.at(-1)?.reprise_opportunite).toEqual({ pnj_participant_id: "l-b", frappe: false });
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

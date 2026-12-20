@@ -4,7 +4,8 @@ import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/bl
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
-import { lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
+import { contenancesDuSac, lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
+import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { itemLabel, itemRef } from "@/components/blocks/inventoryItem";
 import { refIdentity, useReferenceChips, type ResolvedChipView } from "@/components/blocks/useReferenceChips";
 import { ChampChoixRecu, PuceChoixRecu } from "@/components/blocks/ChoixRecu";
@@ -24,6 +25,19 @@ export interface LumieresDuSac {
   allumees: Readonly<Record<string, { minutes: number | null; capuchonBaisse: boolean }>>;
   /** Rend le message d'un refus, ou `null`. */
   onGeste: (ligneId: string, geste: "allumer" | "eteindre" | "capuchon") => Promise<string | null>;
+  occupe?: boolean;
+}
+
+/**
+ * V4-196 (esquisse A, choisie par l'auteur le 18 décembre 2026) : « Ranger »
+ * dans un Sac sans fond et « Sortir » ; le serveur joue le noyau
+ * (`contenants.ts`). `contenantId` `null` : sortir. Un geste qui perdrait le
+ * sac rend `aConfirmer` sans rien écrire ; il se rejoue avec `confirmer`.
+ */
+export interface RangementDuSac {
+  /** Le poids unitaire (lb) par clé de règle, pour la jauge du sac. */
+  poidsParCle: Readonly<Record<string, number | null>>;
+  onGeste: (itemId: string, contenantId: string | null, confirmer: boolean) => Promise<{ fait?: string; aConfirmer?: string; erreur?: string }>;
   occupe?: boolean;
 }
 
@@ -100,10 +114,11 @@ export default function FicheJouableSac({
   currencySystem,
   lumieres,
   identification,
+  rangement,
 }: {
   worldSlug: string;
-  /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort ». */
-  objetsMagiques: Readonly<Record<string, { receives?: ItemReceives }>>;
+  /** V4-59 (esquisse B) : ce que reçoit chaque fiche magique du sac, pour la puce « Choisir le sort » ; V4-196 : ses modificateurs (contenance). */
+  objetsMagiques: Readonly<Record<string, { receives?: ItemReceives; modifiers?: readonly { target: string; op?: string; value?: unknown }[] }>>;
   inventory: InventoryBlockData | undefined;
   onUpdateInventory: (data: InventoryBlockData) => void;
   itemChips: Map<string, ResolvedChipView>;
@@ -114,6 +129,8 @@ export default function FicheJouableSac({
   lumieres?: LumieresDuSac;
   /** V4-95 (esquisse A) : « Étudier » et « Goûter » un objet non identifié ; rend le fait (ou le refus) à afficher. */
   identification?: { occupe: boolean; onGeste: (itemId: string, geste: GesteDIdentification) => Promise<string> };
+  /** V4-196 (esquisse A) : ranger dans un Sac sans fond et en sortir ; absent, aucun bouton. */
+  rangement?: RangementDuSac;
 }) {
   const items = useMemo(() => inventory?.items ?? [], [inventory]);
   const tm = useTranslations("fiche.monnaie");
@@ -122,6 +139,36 @@ export default function FicheJouableSac({
   const [choixOuvert, setChoixOuvert] = useState<string | null>(null);
   const [refusDeLumiere, setRefusDeLumiere] = useState<string | null>(null);
   const [faitDIdentification, setFaitDIdentification] = useState<{ itemId: string; texte: string } | null>(null);
+  // V4-196 : les contenants (Sac sans fond) du sac, ce qu'ils contiennent, lesquels sont dépliés, et le geste à confirmer.
+  const contenances = useMemo(() => contenancesDuSac(items, Object.fromEntries(Object.entries(objetsMagiques).map(([k, v]) => [k, { modifiers: v.modifiers ?? [] }]))), [items, objetsMagiques]);
+  const contenus = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const c of inventory?.containers ?? []) if (contenances[c.id] !== undefined) m.set(c.id, c.contains.filter((id) => items.some((i) => i.id === id)));
+    return m;
+  }, [inventory, contenances, items]);
+  const rangesDansUnSac = useMemo(() => new Set([...contenus.values()].flat()), [contenus]);
+  const [deplies, setDeplies] = useState<ReadonlySet<string>>(new Set());
+  const [aConfirmer, setAConfirmer] = useState<{ itemId: string; contenantId: string | null; texte: string } | null>(null);
+  const [faitDeRangement, setFaitDeRangement] = useState<string | null>(null);
+
+  function poidsDeLaLigne(item: InventoryItem): number {
+    const ref = itemRef(item);
+    const unitaire = ref?.kind === "rule" ? (rangement?.poidsParCle[ref.key] ?? 0) : ((item as { weight?: { value: number } }).weight?.value ?? 0);
+    return unitaire * item.qty;
+  }
+
+  async function ranger(itemId: string, contenantId: string | null, confirmer = false) {
+    if (!rangement) return;
+    setFaitDeRangement(null);
+    const r = await rangement.onGeste(itemId, contenantId, confirmer);
+    if (r.aConfirmer) {
+      setAConfirmer({ itemId, contenantId, texte: r.aConfirmer });
+      return;
+    }
+    setAConfirmer(null);
+    setFaitDeRangement(r.erreur ?? r.fait ?? null);
+    if (contenantId) setDeplies((d) => new Set(d).add(contenantId));
+  }
   const allumeFeu = useMemo(() => peutAllumer(items.map((i) => ({ ref: cleDeRegle(i) }))), [items]);
   const huile = useMemo(() => items.map((i) => ({ id: i.id, ref: cleDeRegle(i), qty: i.qty })), [items]);
   // V4-59 : le sort inscrit et la fiche magique posée sur la base se nomment entre parenthèses.
@@ -190,15 +237,31 @@ export default function FicheJouableSac({
       </div>
 
       {items.length === 0 && <p className="text-sm text-ink-muted">Le sac est vide.</p>}
-      {items.map((item) => {
+      {items.filter((item) => !rangesDansUnSac.has(item.id)).map((item) => {
         const recu = recuDeLaLigne(item, objetsMagiques);
+        const contenance = contenances[item.id];
+        const dedans = contenus.get(item.id) ?? [];
+        const deplie = deplies.has(item.id);
+        const sacs = Object.keys(contenances).filter((id) => id !== item.id);
         const ref = itemRef(item);
         const precision = precisionDe(item);
         return (
           <div key={item.id} className="flex flex-col gap-1.5 rounded-md border border-edge p-2">
             <div className="flex items-start justify-between gap-2">
               <div className="flex min-w-0 flex-col">
-                <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
+                {contenance !== undefined ? (
+                  <button
+                    type="button"
+                    aria-expanded={deplie}
+                    onClick={() => setDeplies((d) => { const n = new Set(d); if (n.has(item.id)) n.delete(item.id); else n.add(item.id); return n; })}
+                    className="flex items-center gap-1 truncate text-left text-sm text-ink"
+                  >
+                    <span aria-hidden="true" className="text-ink-muted">{deplie ? "▾" : "▸"}</span>
+                    <span className="truncate font-semibold">{displayName(item, itemChips)}</span>
+                  </button>
+                ) : (
+                  <span className="truncate text-sm text-ink">{displayName(item, itemChips)}</span>
+                )}
                 {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
                 {(estNonIdentifie(item) || item.curse_known) && (
@@ -228,10 +291,58 @@ export default function FicheJouableSac({
                     />
                   );
                 })()}
+                {rangement && sacs.length === 1 && (
+                  <button type="button" disabled={rangement.occupe} onClick={() => void ranger(item.id, sacs[0]!)} title={`Ranger dans ${displayName(items.find((i) => i.id === sacs[0])!, itemChips)}`} className="rounded-full border border-accent/60 px-2 py-0.5 text-xs text-accent disabled:opacity-40">
+                    Ranger
+                  </button>
+                )}
                 {recu && <PuceChoixRecu recoit={recu} ouvert={choixOuvert === item.id} onBasculer={() => setChoixOuvert((o) => (o === item.id ? null : item.id))} />}
                 <Checkbox aria-label={`Équiper ${displayName(item, itemChips)}`} checked={item.equipped ?? false} onChange={() => toggleEquipped(item.id)} />
               </div>
             </div>
+            {rangement && sacs.length > 1 && (
+              <div className="flex flex-wrap gap-1">
+                {sacs.map((sacId) => (
+                  <button key={sacId} type="button" disabled={rangement.occupe} onClick={() => void ranger(item.id, sacId)} className="rounded-full border border-accent/60 px-2 py-0.5 text-xs text-accent disabled:opacity-40">
+                    Ranger dans {displayName(items.find((i) => i.id === sacId)!, itemChips)}
+                  </button>
+                ))}
+              </div>
+            )}
+            {contenance !== undefined && (() => {
+              const poidsDedans = dedans.reduce((t, id) => t + poidsDeLaLigne(items.find((i) => i.id === id)!), 0);
+              const pct = Math.min(100, Math.round((poidsDedans / contenance) * 100));
+              return (
+                <div className="flex flex-col gap-1">
+                  <div className="flex items-center justify-between text-xs text-ink-muted">
+                    <span>{dedans.length === 0 ? "Vide" : `${dedans.length} objet${dedans.length > 1 ? "s" : ""} dedans`}</span>
+                    <span title={`${poidsDedans} / ${contenance} lb`}>
+                      {Math.round(lbToKg(poidsDedans))} / {Math.round(lbToKg(contenance))} kg
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-panel-sunken" aria-hidden="true">
+                    <div className={`h-full ${pct >= 100 ? "bg-danger" : "bg-accent"}`} style={{ width: `${pct}%` }} />
+                  </div>
+                  {deplie &&
+                    dedans.map((id) => {
+                      const dedansItem = items.find((i) => i.id === id)!;
+                      return (
+                        <div key={id} className="flex items-center justify-between gap-2 border-t border-edge pl-4 pt-1 text-xs">
+                          <span className="truncate text-ink-soft">
+                            {displayName(dedansItem, itemChips)}
+                            {dedansItem.qty !== 1 && <span className="text-ink-muted"> × {dedansItem.qty}</span>}
+                          </span>
+                          {rangement && (
+                            <button type="button" disabled={rangement.occupe} onClick={() => void ranger(id, null)} title="En combat, sortir un objet du sac demande l'action Utilisation" className="shrink-0 rounded-full border border-edge px-2 py-0.5 text-ink-soft disabled:opacity-40">
+                              Sortir
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                </div>
+              );
+            })()}
             {recu && ref && choixOuvert === item.id && (
               <ChampChoixRecu
                 worldSlug={worldSlug}
@@ -245,6 +356,17 @@ export default function FicheJouableSac({
           </div>
         );
       })}
+      {faitDeRangement && <p className="text-xs text-ink-soft">{faitDeRangement}</p>}
+      <ConfirmDialog
+        open={aConfirmer !== null}
+        title="Le sac serait perdu"
+        message={aConfirmer ? `Si le geste se fait : ${aConfirmer.texte}` : ""}
+        confirmLabel="Le faire quand même"
+        cancelLabel="Renoncer"
+        danger
+        onConfirm={() => aConfirmer && void ranger(aConfirmer.itemId, aConfirmer.contenantId, true)}
+        onCancel={() => setAConfirmer(null)}
+      />
       {refusDeLumiere && (
         <p role="alert" className="text-xs text-danger">
           {refusDeLumiere}

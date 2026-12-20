@@ -260,3 +260,23 @@ describe("le vol qui vise le personnage (V3.2-39)", () => {
     expect(scene.sketches.some((s) => graineCalculee(s.id) === voleur.seed)).toBe(true);
   });
 });
+
+describe("V4-196 (G3) — l'horloge compte le temps passé en ville", () => {
+  it("les minutes s'ajoutent dans une ville de la carte ; y revenir après l'avoir quittée ouvre un second séjour", () => {
+    const enVille = poserLaVie(emptyScene(AUBERGE, { day: 10, hour: 8, minute: 0 }), { placeType: "inn", settlement: { ...ville, siteId: "s7" }, workers: [] });
+    let scene = advanceSceneTime(enVille, 60);
+    scene = advanceSceneTime(scene, 30);
+    expect(scene.tempsEnVille?.s7).toEqual({ minutes: 90, sejours: 1 });
+    // Sur la route : rien ne compte, et la ville quittée est oubliée comme « dernière ville ».
+    const route = advanceSceneTime(poserLaVie(scene, null), 600);
+    expect(route.tempsEnVille?.s7).toEqual({ minutes: 90, sejours: 1 });
+    expect(route.derniereVille).toBeUndefined();
+    const retour = advanceSceneTime(poserLaVie(route, { placeType: "inn", settlement: { ...ville, siteId: "s7" }, workers: [] }), 10);
+    expect(retour.tempsEnVille?.s7).toEqual({ minutes: 100, sejours: 2 });
+  });
+
+  it("une ville écrite à la main (sans site de carte) ne compte rien", () => {
+    const scene = advanceSceneTime(aLAuberge(8), 60);
+    expect(scene.tempsEnVille).toBeUndefined();
+  });
+});

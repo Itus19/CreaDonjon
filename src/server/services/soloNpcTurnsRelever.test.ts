@@ -244,3 +244,6 @@ describe("V4-175 — le malus du retour pèse sur les jets d'un PNJ", () => {
     expect((await jouer()).join(" ")).toContain("Dague : 11 (dé : 10)");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

@@ -251,3 +251,6 @@ describe("V4-173 — une action légendaire qui blesse le personnage ouvre la fe
     expect(apres.some((f) => f.startsWith("le gobelin attaque"))).toBe(true);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

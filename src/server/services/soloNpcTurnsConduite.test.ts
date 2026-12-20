@@ -27,13 +27,17 @@ let zone: "engaged" | "near" = "engaged";
 let but: "arreter" | "survivre" | "vaincre" = "vaincre";
 let traits: { name: string; text: string }[] = [];
 const epee = { name: "Épée longue", text: "Melee Attack Roll: +4, reach 1.5 m. Hit: 6 (1d8 + 2) slashing damage." };
+/** V4-198 : ses actions (un sort d'illusion en plus, pour couvrir sa fuite). */
+let actionsDuGarde: { name: string; text: string }[] = [epee];
 let effetsEnBase: Record<string, unknown>[] = [];
 const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 /** V4-180 : ce qui est au sol dans la scène, et la dernière scène écrite. */
 let auSol: { entityId: string; itemId: string; label: string; locationId: string; room: string | null }[] | undefined;
-let sceneEcrite: { auSol?: unknown[] } | null = null;
+/** V4-198 : les usages par jour des PNJ que garde la scène. */
+let usagesPnj: Record<string, { retour: number; cles: Record<string, number> }> | undefined;
+let sceneEcrite: { auSol?: unknown[]; illusions?: { lanceurId: string; sortCle: string; dd: number; locationId: string }[]; usagesPnj?: Record<string, { retour: number; cles: Record<string, number> }> } | null = null;
 
 vi.mock("@/src/server/repos/sceneStates", () => ({
   getSceneState: async () => ({
@@ -43,8 +47,9 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
     ...(auSol ? { auSol } : {}),
+    ...(usagesPnj ? { usagesPnj } : {}),
   }),
-  putSceneState: async (_s: unknown, p: { state: { auSol?: unknown[] } }) => {
+  putSceneState: async (_s: unknown, p: { state: NonNullable<typeof sceneEcrite> }) => {
     sceneEcrite = p.state;
   },
 }));
@@ -66,7 +71,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
       entity_id: id,
       data: {
         __v: 1, size: "Medium", creature_type: "Humanoid", ac: { value: 12 }, hp: { value: 11 }, speed: "9 m",
-        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits, actions: [epee], reactions: [], legendary_actions: [],
+        abilities: { str: 12, dex: 12, con: 12, int: 10, wis: 10, cha: 10 }, traits, actions: actionsDuGarde, reactions: [], legendary_actions: [],
       },
     })),
   updateBlockWithVersionCheck: async () => true,
@@ -89,6 +94,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
     sheet: {
       proficiencyBonus: 2,
       features: [],
+      passives: { perception: { value: 10 } },
       abilities: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
       savingThrows: Object.fromEntries(["str", "dex", "con", "int", "wis", "cha"].map((c) => [c, { mod: 0 }])),
     },
@@ -119,6 +125,10 @@ vi.mock("@/src/server/services/bottesDesPnj", () => ({
     { noms: ["Longbow", "Arc long"], botte: "slow" },
   ],
 }));
+// V4-198 : un PNJ aux sorts bornés lit la mécanique de ses sorts et ce que le personnage en a reconnu ; ici, rien.
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
+vi.mock("@/src/server/services/npcSpellCasting", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), chargerSortsDesPnj: async () => new Map() }));
+vi.mock("@/src/server/services/tableSettings", async (importOriginal) => ({ ...(await importOriginal<Record<string, unknown>>()), readTableSettings: async () => ({}) }));
 let des: number[] = [];
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: (max: number) => Math.min(max - 1, (des.shift() ?? 10) - 1) } }));
 
@@ -149,6 +159,8 @@ beforeEach(() => {
   effetsAppliques = [];
   auSol = undefined;
   sceneEcrite = null;
+  actionsDuGarde = [epee];
+  usagesPnj = undefined;
 });
 
 describe("V4-114 — Injonction au tour du garde", () => {
@@ -161,6 +173,47 @@ describe("V4-114 — Injonction au tour du garde", () => {
     expect(faits).not.toContain("Épée longue");
     expect(faits).not.toContain("moral");
     expect(effetsRetires).toContain("eff-command");
+  });
+
+  it("V4-198 : il sait Illusion mineure : il couvre sa fuite d'un bruit de pas, que le personnage croit", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [epee, { name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): At Will: Minor Illusion" }];
+    effetsEnBase = [poseSurLeGarde("command", "command-flee", "Injonction")];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde lance Illusion mineure pour couvrir sa fuite : des pas qui s'éloignent dans la direction opposée.");
+    expect(faits).toContain("s'enfuit");
+    expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "minor-illusion", dd: 12, locationId: "cour" })]);
+  });
+
+  it("V4-198 : il sait Image silencieuse et ne peut frapper personne : il s'entoure d'une pile de caisses et s'y cache", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): At Will: Silent Image" }];
+    des = [20];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le garde lance un sort : une pile de caisses apparaît, et il disparaît derrière");
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "apply_condition", who: "participant:p-garde", key: "hidden" }));
+    expect(sceneEcrite?.illusions).toEqual([expect.objectContaining({ lanceurId: "garde", sortCle: "silent-image", dd: 12 })]);
+  });
+
+  it("V4-198 : son Image silencieuse 1/jour, lancée plus tôt, ne revient qu'après son repos long", async () => {
+    zone = "near";
+    lignes = [pj(), garde()];
+    actionsDuGarde = [{ name: "Spellcasting", text: "The guard casts one of the following spells, using Intelligence as the spellcasting ability (spell save DC 12): 1/Day Each: Silent Image" }];
+    des = [20];
+    expect((await jouer()).join(" ")).toContain("une pile de caisses");
+    const ecrits = sceneEcrite?.usagesPnj?.garde;
+    expect(ecrits).toMatchObject({ cles: { "spell:silent-image": 1 } });
+    usagesPnj = { garde: ecrits! };
+    const faits = (await jouer()).join(" ");
+    expect(faits).not.toContain("une pile de caisses");
+    // Sans routine connue, il dort la nuit : ses sorts lui reviennent à l'aube.
+    expect(ecrits!.retour % (24 * 60)).toBe(6 * 60);
+    // Son retour passé : il a dormi depuis, l'image revient.
+    usagesPnj = { garde: { retour: ecrits!.retour - 2 * 24 * 60, cles: { "spell:silent-image": 1 } } };
+    des = [20];
+    expect((await jouer()).join(" ")).toContain("une pile de caisses");
   });
 
   it("« À terre » : il se jette à terre ; son tour s'arrête là", async () => {
@@ -235,3 +288,6 @@ describe("V4-114 — Domination au tour du garde", () => {
     expect(effetsRetires).not.toContain("eff-dominate-person");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

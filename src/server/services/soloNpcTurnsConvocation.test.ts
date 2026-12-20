@@ -183,3 +183,6 @@ describe("V4-184 — l'action bonus de la monture d'outre-monde", () => {
     expect(faits).not.toContain("Contact guérisseur");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

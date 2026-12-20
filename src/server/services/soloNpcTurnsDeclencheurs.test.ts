@@ -1460,3 +1460,6 @@ describe("V4-184 — la Création de spectre de l'âme-en-peine", () => {
     expect(faits).not.toContain("lève l'esprit");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

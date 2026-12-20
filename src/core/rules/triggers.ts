@@ -406,7 +406,12 @@ export type EffectNode =
    * Image silencieuse) avec le DD `dc` : une Étude (Investigation) contre ce DD
    * la perce, toucher une image aussi. `illusion.ts`.
    */
-  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true }
+  /**
+   * V4-196 : `appearance`, ce qu'elle montre quand la règle le dit (une lame du
+   * Tarot fantasmagorique) plutôt que la phrase ; `until_dispelled`, elle tient
+   * jusqu'à dissipation (un objet, sans durée de sort).
+   */
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: FormulaNode; see_through?: true; appearance?: string; until_dispelled?: true }
   /**
    * V4-116 (brique G3) — le voyage lointain du groupe (`travelers` voyageurs au
    * plus, lanceur compris) : vers un lieu connu (`familiarity` : la table de
@@ -528,7 +533,7 @@ export type ResolvedEffect =
   | ObjectEffectNode
   | TravelFarNode
   /** V4-116 (G2) : le DD résolu avec les nombres du lanceur. */
-  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true }
+  | { action: "create_illusion"; who: string; sense: SensDIllusion; size_m: number; dc: number; see_through?: true; appearance?: string; until_dispelled?: true }
   /**
    * V4-107 (D7) — déplacer l'effet qui dure `effect` que celui qui agit a posé
    * vers `who` (la Marque du chasseur, le Maléfice) ; `when_bearer: "down"` :
@@ -745,6 +750,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       size_m: z.number().positive().max(60),
       dc: zFormulaNode,
       see_through: z.literal(true).optional(),
+      appearance: z.string().min(1).max(200).optional(),
+      until_dispelled: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("travel_far"),
@@ -771,12 +778,14 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
             }),
           )
           .min(2)
-          .max(TABLE_ENTREES_MAX),
+          .max(40), // V4-196 : le Tarot fantasmagorique a 33 entrées ; sans remise, trente au plus (ci-dessous).
         without_replacement: z.literal(true).optional(),
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);
         if (erreur) ctx.addIssue({ code: "custom", message: erreur });
+        // Le tirage sans remise garde un bit par entrée dans un entier sûr.
+        if (e.without_replacement && e.entries.length > TABLE_ENTREES_MAX) ctx.addIssue({ code: "custom", message: `sans remise, ${TABLE_ENTREES_MAX} entrées au plus` });
       }),
   ]),
 );
@@ -1140,7 +1149,8 @@ function resolveEffect(
       // V4-151 : « tous ses points de vie » — le manque de la cible, lu dans ses nombres ; inconnu, la formule écrite.
       const n = actor(ctx, effect.who).numbers;
       const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : null;
-      const montant = manque ?? evalNumber(effect.amount, ctx, fired, rng);
+      // V4-195 (Lueur d'espoir) : la cible qui porte `heal.received_max` (ses nombres) reçoit le maximum des dés.
+      const montant = manque ?? ((n["heal.received_max"] ?? 0) > 0 ? evaluate(effect.amount, refContext(ctx, fired), rng, "max").value : evalNumber(effect.amount, ctx, fired, rng));
       // V4-171 (Survivance) : la moitié du maximum, au plus ; PV inconnus, rien n'est plafonné (on ne les invente pas).
       const plafond = effect.up_to_half && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, Math.floor(n["hp.max"] / 2) - n["hp.current"]) : null;
       return { resolved: { action: "heal", who: effect.who, amount: plafond === null ? montant : Math.min(montant, plafond) }, branch: [] };

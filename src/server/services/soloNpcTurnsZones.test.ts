@@ -177,3 +177,6 @@ describe("V4-132 — la zone posée touche le PNJ pendant son pas", () => {
     expect(pas).toHaveLength(0);
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

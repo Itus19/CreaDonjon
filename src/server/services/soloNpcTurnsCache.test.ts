@@ -158,3 +158,6 @@ describe("V4-190 — la Sensibilité au soleil sur sa Perception", () => {
     expect((await jouer()).join(" ")).toContain("le garde cherche et trouve Ysolde (Perception en plein soleil, avec désavantage : 10, dé : 10) : il n'est plus caché.");
   });
 });
+
+// V4-198 : le repos long des PNJ lit leur agenda complet.
+vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

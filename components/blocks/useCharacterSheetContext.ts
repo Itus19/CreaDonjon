@@ -15,7 +15,7 @@ import {
   isValidBackgroundAbilityBonusChoice,
   parseBackgroundAbilityBonusChoice,
 } from "@/src/core/rules/backgroundAbilityBonus";
-import { totalCarriedWeight } from "@/src/core/rules/encumbrance";
+import { contenancesDuSac, poidsPorteAvecContenants, totalCarriedWeight } from "@/src/core/rules/encumbrance";
 import { resolveChoices, type ChoiceSource, type FeatChoiceData, type OpenChoice } from "@/src/core/rules/choices";
 import { useResolvedRuleset, type ObjetMagiqueVue, type RemainingChoiceView, type TraitGrantView } from "./useResolvedRuleset";
 import { useReferenceChips, type ResolvedChipView } from "./useReferenceChips";
@@ -163,7 +163,12 @@ export function useCharacterSheetContext(
   } = useResolvedRuleset(worldSlug, selection);
   const backgroundAbilityScores = (rawBackgroundAbilityScores as Ability[] | null) ?? null;
 
-  const carriedWeight = useMemo(() => totalCarriedWeight(inventory?.items ?? [], weight), [inventory, weight]);
+  // V4-196 : ce que contient un Sac sans fond ne pèse pas (même calcul que le serveur, `characterActions`).
+  const carriedWeight = useMemo(() => {
+    const items = inventory?.items ?? [];
+    const contenances = contenancesDuSac(items, objetsMagiques);
+    return Object.keys(contenances).length === 0 ? totalCarriedWeight(items, weight) : poidsPorteAvecContenants(items, weight, inventory?.containers ?? [], contenances).total;
+  }, [inventory, weight, objetsMagiques]);
 
   const abilitiesBase = character?.abilities.base ?? DEFAULT_ABILITY_SCORES;
   const dexScore = abilitiesBase.dex;

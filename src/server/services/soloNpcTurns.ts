@@ -51,7 +51,7 @@ import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
-import { type ZoneDeSort, areaTargetsInScene, cleDUsage, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
+import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { eclatsDuSort } from "@/src/core/rules/chargeDuSort";
 import { bonusDeFicheAllegee, chargerSortsDesPnj, lancerUnSoin, lancerUnSoinTotal, resoudreSortDePnj, sortsJouables, type BonusDeSauvegarde, type CibleDeSort, type MecaniqueSort } from "@/src/server/services/npcSpellCasting";
@@ -178,6 +178,7 @@ import {
   type ProfilDAntennes,
   type ProfilDeProjection,
   type ProfilDeDivision,
+  evasionAuDesavantage,
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES, TAILLES_FR } from "@/src/core/rules/tailles";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
@@ -223,7 +224,7 @@ import { declencherPreparationDuPj, perdrePreparationDuPj, sortEncoreTenu } from
 import { aUneArmeADistance } from "@/src/server/services/jetDuPjEnReaction";
 import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
-import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
+import { concentrationDeLaLigne, jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { allongeDesArmesTenues, allongeEnMetres, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
@@ -246,7 +247,12 @@ import { allieAuContact, etatsEnJeuDeLaSauvegarde, faitsDeSauvegarde, issueAvecS
 import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
-import { laisserLesAssommes, lightingAt, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { laisserLesAssommes, lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { CACHETTE, illusionDeCachette, illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
+import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
+import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
+import { retourDesUsages, usagesAvantLeRepos } from "@/src/core/rules/reposDuPnj";
+import { vieDesPnj } from "@/src/server/services/vieDesPnj";
 import { ARMES_DU_PNJ, armesDuPnjAuSol, poserAuSol, repriseDesArmes, retirerDuSol } from "@/src/core/rules/auSol";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
@@ -485,6 +491,8 @@ async function jouerTourDesPnjSansSelles(
   const incantations = new Map<string, IncantationPnj>();
   /** V4-115 : l'incantation d'une créature dont une action légendaire lance un sort (sa mécanique se charge aussi). */
   const incantationsLegendaires = new Map<string, IncantationPnj>();
+  /** V4-198 : les PNJ qui savent une illusion (à volonté comprise), pour couvrir leur fuite. */
+  const illusionnistes = new Map<string, IncantationPnj>();
   /** V4-197 (Voleur de sorts) : les sorts qu'une ligne s'est fait voler, qu'elle ne peut plus lancer (remplis avec les effets des lignes). */
   const sortsPerdus = new Map<string, Set<string>>();
   const incantationDe = (l: CombatParticipantRow, depuis: Map<string, IncantationPnj> = incantations): IncantationPnj | undefined => {
@@ -689,6 +697,7 @@ async function jouerTourDesPnjSansSelles(
     }
     const incantation = incantationDuPnj(parsed.data.actions);
     if (incantation && incantation.sorts.some((s) => s.usages !== null)) incantations.set(b.entity_id, incantation);
+    if (incantation && incantation.sorts.some((s) => SORTS_DE_FUITE.has(s.key))) illusionnistes.set(b.entity_id, incantation);
     // V4-115 (F3) : une action légendaire qui lance un sort de l'incantation (« uses Spellcasting to cast Scorching Ray »).
     if (incantation && parsed.data.legendary_actions.some((a) => sortDeLegendaire(a.text, incantation))) incantationsLegendaires.set(b.entity_id, incantation);
     vitesses.set(b.entity_id, speedInMetres(parsed.data.speed));
@@ -783,6 +792,27 @@ async function jouerTourDesPnjSansSelles(
   const sortsVus = new Map<string, Set<string>>();
   /** V4-65 : la concentration qu'un sort de PNJ vient de poser, par participant. */
   const concentrationsApres = new Map<string, { label: string }>();
+  // V4-198 : la concentration qu'un PNJ tient sur une image hors combat passe sur sa ligne quand il entre au combat ;
+  // la scène la suit (`concentrationsPnj`), relue ici et réécrite avec elle.
+  const concentrationsPnj: Record<string, { sort: string; combatId?: string }> = { ...(scene.concentrationsPnj ?? {}) };
+  let concentrationsPnjChange = false;
+  for (const l of lignes) {
+    const e = l.entity_id ? concentrationsPnj[l.entity_id] : undefined;
+    if (!e || !l.entity_id || e.combatId === combat.id) continue;
+    const tenue = concentrationDeLaLigne(l);
+    if (tenue === null) concentrationsApres.set(l.id, { label: e.sort });
+    if (tenue === null || tenue === e.sort) concentrationsPnj[l.entity_id] = { sort: e.sort, combatId: combat.id };
+    else delete concentrationsPnj[l.entity_id];
+    concentrationsPnjChange = true;
+  }
+  // V4-198 : les usages bornés qu'il a déjà dépensés depuis son dernier repos long (hors combat, ou dans un combat d'avant) reviennent sur sa ligne.
+  const incantationDuJour = (entityId: string) => incantations.get(entityId) ?? illusionnistes.get(entityId);
+  for (const l of lignes) {
+    const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
+    if (!inc || !l.entity_id) continue;
+    const reportes = usagesReportes(inc, usagesAvantLeRepos(scene.usagesPnj?.[l.entity_id], minutesAbsolues(scene.time)), (l.resources_used ?? {}) as Record<string, number>);
+    if (reportes) usagesApres.set(l.id, reportes);
+  }
   let ficheDuPj: Awaited<ReturnType<typeof resolveCharacterActionContext>> | undefined = ficheDesReflexes;
   /** V4-169 : sa fiche avec ses propres auras, pour ses sauvegardes seulement (lue au premier jet de sauvegarde). */
   let ficheDesSauvegardes: CharacterActionContext | undefined;
@@ -934,6 +964,42 @@ async function jouerTourDesPnjSansSelles(
    * Discrétion (d20 du serveur) d'au moins 15, et plus haut que la Perception passive du personnage, qui le
    * verrait sinon. Caché, son total est ce contre quoi on le cherchera (`stealth_total`, comme pour le personnage).
    */
+  /** V4-198 : il ne tient aucune concentration (ni avant ce tour, ni posée ce tour). */
+  const peutSeConcentrer = (pnj: CombatParticipantRow) => (pnj.concentration ?? null) === null && !concentrationsApres.has(pnj.id);
+  /**
+   * V4-198 — se cacher dans une illusion (tendre une embuscade), son action : qui sait Image silencieuse ou
+   * Image majeure, ne peut frapper personne ce tour et n'a aucun ennemi debout à son contact s'entoure d'une
+   * image (une pile de caisses), tenue par sa concentration, et s'y cache : un test de Discrétion (d20 du
+   * serveur) plus haut que la Perception passive du personnage. Le personnage le trouve en cherchant, ou en
+   * perçant l'image (Étude, toucher). `false` : il ne le fait pas.
+   */
+  const seCacherDansUneIllusion = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    const incantation = pnj.entity_id ? illusionnistes.get(pnj.entity_id) : undefined;
+    const fiche = pnj.entity_id ? statblocks.get(pnj.entity_id) : undefined;
+    if (!incantation || !fiche || !pnj.entity_id || !scene.locationId || clesDEtats(pnj).includes("hidden") || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    const auContact = lignes.some((l) => l.is_ally !== pnj.is_ally && (pv.get(l.id) ?? 0) > 0 && !estNeutralise(etatsActuels(l)) && (contactEntre(pnj, l) ?? (l.id === pj.id && present.find((x) => x.entityId === pnj.entity_id)?.zone === "engaged")));
+    if (auContact) return false;
+    const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+    const cache = illusionDeCachette({ incantation, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}`, peutSeConcentrer: peutSeConcentrer(pnj) });
+    if (!cache) return false;
+    if (cache.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(cache.sort)]: (utilises[cleDUsage(cache.sort)] ?? 0) + 1 });
+    concentrationsApres.set(pnj.id, { label: cache.illusion.sortNom });
+    concentrationsPnj[pnj.entity_id] = { sort: cache.illusion.sortNom, combatId: combat.id };
+    concentrationsPnjChange = true;
+    illusionsDesPnj.push(cache.illusion);
+    const total = serverRng.nextInt(20) + 1 + bonusDeDiscretion(fiche);
+    if (pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    const passive = ficheDuPj?.sheet.passives.perception.value ?? 10;
+    const vu = (connuDuPj.get(pnj.entity_id) ?? new Set<string>()).has(facetteSortReconnu(cache.sort.key)) ? cache.illusion.sortNom : "un sort";
+    if (passive >= total) {
+      faits.push(`${pnj.label} lance ${vu} : ${CACHETTE} apparaît, où il se glisse ; ${pj.label} l'y voit entrer (Discrétion : ${total}).`);
+      return true;
+    }
+    effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: "hidden" });
+    await updateCombatParticipant(supabase, pnj.id, { stealthTotal: total });
+    faits.push(`${pnj.label} lance ${vu} : ${CACHETTE} apparaît, et il disparaît derrière (Discrétion : ${total}).`);
+    return true;
+  };
   const seCacherApres = async (pnj: CombatParticipantRow) => {
     if (!pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return;
     const geste = cacheBonus(actionsDesFiches.get(pnj.entity_id) ?? [], usageDisponible(pnj), lightingAt(scene.time));
@@ -1188,6 +1254,8 @@ async function jouerTourDesPnjSansSelles(
   /** V3.2-97 : les dégâts de chaque coup qui touche le personnage, pour ses jets de concentration. */
   const coupsSurPj: number[] = [];
   let present = scene.present;
+  /** V4-198 : les illusions que les PNJ en fuite ont posées ce tour, écrites avec la scène. */
+  const illusionsDesPnj: Illusion[] = [];
   /** V4-180 : ce que les PNJ ont lâché (Injonction « Lâche ») et reprennent ; la scène l'écrit à la fin. */
   let solDesPnj = { ...scene };
 
@@ -1646,9 +1714,12 @@ async function jouerTourDesPnjSansSelles(
     const profil = profilDe(pnj);
     // V4-149 : la Sensibilité au soleil pèse sur ses tests en plein soleil (le Nimbe sacré compris).
     const auSoleil = await soleilSurSesTests(pnj);
+    // V4-198 : l'agrippeur dont la fiche le dit (la Mimique) impose le désavantage, au PNJ comme au personnage.
+    const ficheAgrippeur = agrippeur && agrippeur.id !== pj.id && agrippeur.entity_id ? statblocks.get(agrippeur.entity_id) : undefined;
+    const parLAgrippeur = ficheAgrippeur && evasionAuDesavantage([...ficheAgrippeur.traits, ...ficheAgrippeur.actions]) ? "disadvantage" : "normal";
     const choix = meilleurJet(
       // V4-184 : affaibli par un souffle, son Athlétisme (Force) avec le désavantage.
-      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: issueEnForceAffaiblie(combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil), k === "athletics" ? "str" : "dex", etatsActuels(pnj)) }))
+      (["athletics", "acrobatics"] as const).map((k) => ({ cle: k, bonus: modificateurJetPnj(fiche, { kind: "skill", key: k, label: k }), issue: issueEnForceAffaiblie(combinerTous(testSelonEtats(profil, { ability: k === "athletics" ? "str" : "dex" }).avantage, auSoleil, parLAgrippeur), k === "athletics" ? "str" : "dex", etatsActuels(pnj)) }))
     );
     const jet = resoudreJetPnj(choix.bonus, dd, serverRng, choix.issue, etatsActuels(pnj));
     const lu = `${choix.cle === "athletics" ? "Athlétisme" : "Acrobaties"} : ${jet.automatique ? "raté d'office" : `${jet.total} contre DD ${dd}`}`;
@@ -5281,6 +5352,22 @@ async function jouerTourDesPnjSansSelles(
           : `reprend sa vraie forme et ses ailes (${abilityName(meta.profil.nom)}${meta.bonus ? ", action bonus" : ""}, vol ${vol} m)`;
         motifDeFuite = `${motifDeFuite}, ${geste}`;
       }
+      // V4-198 : qui sait une illusion couvre sa fuite (son action, si la métamorphose ne l'a pas prise).
+      const illusionniste = pnj.entity_id ? illusionnistes.get(pnj.entity_id) : undefined;
+      if (illusionniste && pnj.entity_id && !(meta && envol && !meta.bonus) && scene.locationId) {
+        const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
+        const couverture = illusionDeFuite({ incantation: illusionniste, utilises, lanceurId: pnj.entity_id, lanceurNom: pnj.label, locationId: scene.locationId, piece: pieceCourante(scene), maintenant: minutesAbsolues(scene.time), id: `pnj:${pnj.id}:${combat.round}`, peutSeConcentrer: peutSeConcentrer(pnj) });
+        if (couverture) {
+          if (couverture.sort.usages !== null) usagesApres.set(pnj.id, { ...utilises, [cleDUsage(couverture.sort)]: (utilises[cleDUsage(couverture.sort)] ?? 0) + 1 });
+          if (couverture.illusion.concentration) {
+            concentrationsApres.set(pnj.id, { label: couverture.illusion.sortNom });
+            concentrationsPnj[pnj.entity_id] = { sort: couverture.illusion.sortNom, combatId: combat.id };
+            concentrationsPnjChange = true;
+          }
+          illusionsDesPnj.push(couverture.illusion);
+          faits.push(couverture.fait);
+        }
+      }
       // V4-67 : sa fuite déclenche ce que le personnage tenait prêt (« le premier qui s'enfuit ») ; touché à mort, il ne part pas.
       if (prepPj?.declencheur === "sortie") {
         faits.push(`${pnj.label} ${motifDeFuite} et tourne les talons.`);
@@ -6117,6 +6204,8 @@ async function jouerTourDesPnjSansSelles(
     // V4-184 : le Chant envoûtant de la harpie, son action, tant qu'elle ne chante pas déjà ; l'Aura de ténèbres
     // de la mante obscure ; les Rugissements du sphinx valeureux.
     if (esprit?.but !== "survivre") {
+      // V4-198 : sans coup à porter ce tour, l'illusionniste s'entoure d'une image et s'y cache.
+      if (action.kind !== "attack" && (await seCacherDansUneIllusion(pnj))) continue;
       if (await auraDeTenebres(pnj)) continue;
       if (await animerLesArbres(pnj)) continue;
       if (await leverUnSpectre(pnj)) continue;
@@ -6637,7 +6726,36 @@ async function jouerTourDesPnjSansSelles(
   // Tombée dans un combat suivant, elle ne hante plus personne.
   const tombees = new Set(lignes.filter((l) => l.entity_id !== null && dejaHantes.some((h) => h.entityId === l.entity_id) && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
   const hantisesChangent = nouvellesHantises.length > 0 || tombees.size > 0;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent) {
+  // V4-198 : la concentration de chaque image passée sur une ligne de ce combat, relue ; rompue ou remplacée, l'entrée tombe.
+  const suiviDesImages = () => {
+    for (const [id, e] of Object.entries(concentrationsPnj)) {
+      if (e.combatId !== combat.id) continue;
+      const ligne = lignes.find((l) => l.entity_id === id);
+      const finale = ligne ? (concentrationsApres.get(ligne.id)?.label ?? concentrationDeLaLigne(ligne)) : null;
+      if (finale !== e.sort) {
+        delete concentrationsPnj[id];
+        concentrationsPnjChange = true;
+      }
+    }
+    return concentrationsPnjChange;
+  };
+  const imagesChangent = suiviDesImages();
+  // V4-198 : ce que ses lignes ont dépensé de ses sorts bornés revient à la scène, jusqu'à son repos long.
+  const usagesPnj: Record<string, { retour: number; cles: Record<string, number> }> = { ...(scene.usagesPnj ?? {}) };
+  const maintenant = minutesAbsolues(scene.time);
+  const usagesNeufs = new Map<string, Record<string, number>>();
+  for (const l of lignes) {
+    const inc = l.entity_id ? incantationDuJour(l.entity_id) : undefined;
+    if (!inc || !l.entity_id) continue;
+    const avant = usagesAvantLeRepos(usagesPnj[l.entity_id], maintenant);
+    const plusHauts = usagesReportes(inc, (usagesApres.get(l.id) ?? l.resources_used ?? {}) as Record<string, number>, avant);
+    if (plusHauts) usagesNeufs.set(l.entity_id, plusHauts);
+  }
+  // Ses sorts lui reviennent à son repos long, d'après sa routine (une requête, seulement s'il en a dépensé).
+  const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, params.campaignId, [...usagesNeufs.keys()]) : new Map();
+  for (const [id, cles] of usagesNeufs) usagesPnj[id] = { retour: retourDesUsages(maintenant, vies.get(id) ?? null), cles };
+  const usagesPnjChangent = usagesNeufs.size > 0;
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -6662,6 +6780,9 @@ async function jouerTourDesPnjSansSelles(
         delete autres[pj.entity_id];
         state.hantises = gardees.length > 0 ? { ...autres, [pj.entity_id]: gardees } : Object.keys(autres).length > 0 ? autres : undefined;
       }
+      if (usagesPnjChangent) state.usagesPnj = usagesPnj;
+      if (concentrationsPnjChange) state.concentrationsPnj = Object.keys(concentrationsPnj).length > 0 ? concentrationsPnj : undefined;
+      if (illusionsDesPnj.length > 0) state.illusions = illusionsDesPnj.reduce<Illusion[]>((toutes, i) => poserIllusion(toutes, i), apres.illusions ?? []);
       if (!fini && minds) state.combatMinds = { ...minds, esprits: Object.fromEntries(esprits) };
       else delete state.combatMinds;
       // V4-189 : le combat fini, un PNJ assommé reste sans connaissance une heure de jeu, là où il est tombé.

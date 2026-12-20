@@ -11,7 +11,11 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
+<<<<<<< HEAD
 | Sorts | 210 | 32 | 97 | 339 | 62 % |
+=======
+| Sorts | 205 | 34 | 100 | 339 | 60 % |
+>>>>>>> origin/master
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +24,11 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
+<<<<<<< HEAD
 | **Ensemble** | 753 | 272 | 465 | 1490 | 51 % |
+=======
+| **Ensemble** | 744 | 278 | 468 | 1490 | 50 % |
+>>>>>>> origin/master
 
 ## Lacunes par brique
 
@@ -40,7 +48,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
+<<<<<<< HEAD
 | `other` (Autre) | 52 |
+=======
+| `other` (Autre) | 54 |
+>>>>>>> origin/master
 
 ## Règles concernées, par brique
 
@@ -406,7 +418,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
+<<<<<<< HEAD
 ### `other` (Autre) — 52
+=======
+### `other` (Autre) — 54
+>>>>>>> origin/master
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
@@ -466,7 +482,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
+<<<<<<< HEAD
 ### Sorts non jouables, niveaux 0 à 3 — 31
+=======
+### Sorts non jouables, niveaux 0 à 3 — 33
+>>>>>>> origin/master
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -756,7 +776,11 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
+<<<<<<< HEAD
 aptitudes : 15 jouable(s) sur 15 ; sorts : 91 jouable(s) sur 130
+=======
+aptitudes : 15 jouable(s) sur 15 ; sorts : 90 jouable(s) sur 130
+>>>>>>> origin/master
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -789,7 +813,11 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
+<<<<<<< HEAD
 aptitudes : 14 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 67
+=======
+aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
+>>>>>>> origin/master
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -820,7 +848,11 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 67
 
 ### Magicien
 
+<<<<<<< HEAD
 aptitudes : 15 jouable(s) sur 15 ; sorts : 122 jouable(s) sur 214
+=======
+aptitudes : 15 jouable(s) sur 15 ; sorts : 120 jouable(s) sur 214
+>>>>>>> origin/master
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
