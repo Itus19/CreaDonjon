@@ -9,6 +9,8 @@ import { getCampaignById, listCampaignCharacters } from "@/src/server/repos/camp
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { solDifficileDuLieu, terrainDuPjEnCombat } from "@/src/server/services/deplacementSolo";
+import { tailleDe, TAILLE_PJ_PAR_DEFAUT } from "@/src/core/rules/tailles";
 import { depenserReaction } from "@/src/server/services/opportunite";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
@@ -76,7 +78,7 @@ export async function repondreOpportunite(
     const coup = await frapperAuPassage(supabase, { ...params, combat, pj: { ...pj, entity_id: pj.entity_id }, pnj, lignes, scene });
     faits = coup.faits;
     if (coup.demi > 0) {
-      const places = await placesOffertes(supabase, { scene, lignes, pj, pnj, metres: coup.demi });
+      const places = await placesOffertes(supabase, { campaignId: params.campaignId, combatId: combat.id, scene, lignes, pj, pnj, metres: coup.demi, taille: coup.taille });
       if (places.length > 1) {
         await putSceneState(supabase, { campaignId: params.campaignId, state: { ...scene, npcEnPause: { ...pause, demiDeplacement: { faits, places } } }, updatedBy: params.callerId });
         return { ok: true, faits, places };
@@ -96,7 +98,7 @@ export async function repondreOpportunite(
 async function frapperAuPassage(
   supabase: TypedClient,
   p: { campaignId: string; callerId: string; locale: Locale; combat: CombatRow; pj: CombatParticipantRow & { entity_id: string }; pnj: CombatParticipantRow; lignes: CombatParticipantRow[]; scene: SceneState }
-): Promise<{ faits: string[]; demi: number }> {
+): Promise<{ faits: string[]; demi: number; taille: string | null }> {
   await depenserReaction(supabase, p.pj, p.combat, p.callerId);
   const coup = await jetAuPassageDuPj(supabase, { campaignId: p.campaignId, locale: p.locale, entityId: p.pj.entity_id, label: p.pj.label, cible: { label: p.pnj.label, ac: p.pnj.ac } });
   const faits = [coup.phrase];
@@ -125,7 +127,7 @@ async function frapperAuPassage(
     });
     faits.push(...changes);
   }
-  return { faits, demi };
+  return { faits, demi, taille: coup.surLaTouche?.taille ?? null };
 }
 
 export type PlaceOfferte = { cle: string; label: string; x: number; y: number; metres: number };
@@ -133,17 +135,30 @@ export type PlaceOfferte = { cle: string; label: string; x: number; y: number; m
 /**
  * V4-197 (Vengeur implacable, esquisse A) — les places du demi-déplacement, sur le plan de la pièce : rester,
  * s'écarter, rejoindre un allié, aller vers un autre ennemi. Rien sans plan ni positions. Coût : le plan de la pièce
- * (une lecture de blocs).
+ * (une lecture de blocs), la partie et le sol du lieu, puis le terrain du pas (fiches des autres lignes, effets du combat).
  */
 async function placesOffertes(
   supabase: TypedClient,
-  p: { scene: SceneState; lignes: CombatParticipantRow[]; pj: CombatParticipantRow; pnj: CombatParticipantRow; metres: number },
+  p: { campaignId: string; combatId: string; scene: SceneState; lignes: CombatParticipantRow[]; pj: CombatParticipantRow; pnj: CombatParticipantRow; metres: number; taille: string | null },
 ): Promise<PlaceOfferte[]> {
   const at: Record<string, Point> = {};
   for (const l of p.lignes) if (l.pos_x !== null && l.pos_y !== null) at[l.id] = { x: Number(l.pos_x), y: Number(l.pos_y) };
   if (!at[p.pj.id]) return [];
   const lu = await planDeLaPiece(supabase, p.scene);
   if (!lu?.plan) return [];
+  // Le terrain de son pas, comme un pas du tour : le sol du lieu, les zones, l'espace des autres (barré ou difficile).
+  const partie = await getCampaignById(supabase, p.campaignId);
+  const lieuDifficile = partie ? await solDifficileDuLieu(supabase, { scene: p.scene, exposure: lu.exposure, worldId: partie.world_id, campaignId: p.campaignId }) : false;
+  const terrain = await terrainDuPjEnCombat(supabase, {
+    campaignId: p.campaignId,
+    combatId: p.combatId,
+    rows: p.lignes,
+    pj: p.pj,
+    at,
+    taille: tailleDe(p.taille) ?? TAILLE_PJ_PAR_DEFAUT,
+    allure: { mode: "marche", aTerre: false, traine: false, vitesses: {} },
+    lieuDifficile,
+  });
   const debout = p.lignes.filter((l) => l.id !== p.pj.id && !l.hidden_from_players && (l.hp_current === null || l.hp_current > 0));
   return placesDuDemiDeplacement({
     plan: lu.plan,
@@ -153,5 +168,6 @@ async function placesOffertes(
     arrete: p.pnj.id,
     ennemis: debout.filter((l) => l.is_ally !== p.pj.is_ally).map((l) => ({ id: l.id, label: l.label })),
     allies: debout.filter((l) => l.is_ally === p.pj.is_ally).map((l) => ({ id: l.id, label: l.label })),
+    terrain,
   }).map((pl) => ({ cle: pl.cle, label: pl.label, x: pl.point.x, y: pl.point.y, metres: pl.metres }));
 }

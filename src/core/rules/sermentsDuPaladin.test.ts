@@ -286,6 +286,22 @@ describe("V4-197 — Vengeur implacable : les places du demi-déplacement en sol
     expect(places.find((p) => p.cle === "ennemi:gobelin")!.label).toBe("Aller vers le gobelin");
   });
 
+  it("un sol difficile raccourcit chaque place (le mouvement compte double)", () => {
+    const difficile = placesDuDemiDeplacement({
+      plan: salle,
+      at,
+      pjId: "pj",
+      metres: 4.5,
+      arrete: "orc",
+      ennemis: [{ id: "orc", label: "l'orc" }, { id: "gobelin", label: "le gobelin" }],
+      allies: [{ id: "lyra", label: "Lyra" }],
+      terrain: { facteur: () => 2 },
+    });
+    const ecart = difficile.find((p) => p.cle === "ecarter")!;
+    expect(distance(at.pj, ecart.point)).toBeLessThanOrEqual(2.25 + 0.3);
+    expect(ecart.metres).toBeLessThan(places.find((p) => p.cle === "ecarter")!.metres);
+  });
+
   it("l'ennemi arrêté n'est pas une destination, et sans mètres rien que Rester", () => {
     expect(places.some((p) => p.cle === "ennemi:orc")).toBe(false);
     expect(placesDuDemiDeplacement({ plan: salle, at, pjId: "pj", metres: 0, arrete: "orc", ennemis: [], allies: [] }).map((p) => p.cle)).toEqual(["rester"]);

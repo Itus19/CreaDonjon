@@ -36,7 +36,7 @@ export async function jetAuPassageDuPj(
      */
     retour?: { distanceM: number | null; contactSeulement: boolean };
   }
-): Promise<{ phrase: string; degats: number; sansArme?: true; surLaTouche?: { speedZero: boolean; moveHalf: boolean; vitesseMetres: number } }> {
+): Promise<{ phrase: string; degats: number; sansArme?: true; surLaTouche?: { speedZero: boolean; moveHalf: boolean; vitesseMetres: number; taille: string } }> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
   const items = ctx.inventoryData?.items ?? [];
@@ -94,7 +94,7 @@ export async function jetAuPassageDuPj(
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
-    ...(touche && ctx.sheet.opportunityHit && !p.retour ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) } } : {}),
+    ...(touche && ctx.sheet.opportunityHit && !p.retour ? { surLaTouche: { ...ctx.sheet.opportunityHit, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value), taille: ctx.sheet.size.value } } : {}),
   };
 }
 

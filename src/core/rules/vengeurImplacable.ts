@@ -2,6 +2,7 @@ import { MARQUE_IMMOBILISE } from "./objetsJetes";
 import { distance, type Point } from "./geometry";
 import { moveToward, stepToward } from "./npcPlanMoves";
 import type { SpacePlan } from "../worldgen/spacePlan";
+import type { TerrainDuPlan } from "./planPaths";
 
 /**
  * V4-197 (Vengeur implacable) — ce qu'une attaque d'Opportunité qui touche fait de plus quand la fiche de
@@ -67,7 +68,8 @@ export type PlaceDuDemiDeplacement = { cle: string; label: string; point: Point;
  * V4-197 (Vengeur implacable, esquisse A) — en solo, les places que la carte d'opportunité propose après le coup,
  * calculées sur le plan dans la moitié de la Vitesse : rester (d'abord), s'écarter des ennemis, rejoindre chaque
  * allié, aller vers chaque autre ennemi (pas celui qu'il vient d'arrêter). Les murs et le mobilier comptent ;
- * une place qui ne bouge pas (déjà au contact) n'est pas proposée deux fois.
+ * une place qui ne bouge pas (déjà au contact) n'est pas proposée deux fois. Les mètres affichés sont la distance
+ * à la place ; sur un sol difficile, elle est plus courte que le mouvement.
  */
 export function placesDuDemiDeplacement(p: {
   plan: SpacePlan;
@@ -77,6 +79,8 @@ export function placesDuDemiDeplacement(p: {
   arrete: string;
   ennemis: readonly { id: string; label: string }[];
   allies: readonly { id: string; label: string }[];
+  /** Le terrain du pas (sol du lieu, zones, espace des autres) : `metres` est alors le mouvement, qu'un sol difficile raccourcit. */
+  terrain?: TerrainDuPlan;
 }): PlaceDuDemiDeplacement[] {
   const depart = p.at[p.pjId];
   if (!depart) return [];
@@ -96,11 +100,11 @@ export function placesDuDemiDeplacement(p: {
     const d = distance(depart, c) || 1;
     const loin = { x: depart.x + ((depart.x - c.x) / d) * p.metres, y: depart.y + ((depart.y - c.y) / d) * p.metres };
     const vise = { x: Math.min(Math.max(loin.x, 0.5), p.plan.width - 0.5), y: Math.min(Math.max(loin.y, 0.5), p.plan.depth - 0.5) };
-    ecarter = bouge("ecarter", "S'écarter des ennemis", stepToward(p.plan, at, p.pjId, vise, p.metres));
+    ecarter = bouge("ecarter", "S'écarter des ennemis", stepToward(p.plan, at, p.pjId, vise, p.metres, p.terrain));
   }
-  const allies = p.allies.filter((a) => at[a.id]).flatMap((a) => bouge(`allie:${a.id}`, `Rejoindre ${a.label}`, moveToward(p.plan, at, p.pjId, a.id, p.metres)));
+  const allies = p.allies.filter((a) => at[a.id]).flatMap((a) => bouge(`allie:${a.id}`, `Rejoindre ${a.label}`, moveToward(p.plan, at, p.pjId, a.id, p.metres, p.terrain)));
   const ennemis = p.ennemis
     .filter((e) => e.id !== p.arrete && at[e.id])
-    .flatMap((e) => bouge(`ennemi:${e.id}`, `Aller vers ${e.label}`, moveToward(p.plan, at, p.pjId, e.id, p.metres)));
+    .flatMap((e) => bouge(`ennemi:${e.id}`, `Aller vers ${e.label}`, moveToward(p.plan, at, p.pjId, e.id, p.metres, p.terrain)));
   return [rester, ...ecarter, ...allies, ...ennemis].slice(0, 6);
 }
