@@ -1,0 +1,583 @@
+import "server-only";
+import { z } from "zod";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
+import { zArmorBlockData, zItemPropertiesBlockData, zWeaponBlockData, type ItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
+import type { Quantity } from "@/src/core/schemas/rule-blocks/primitives";
+import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
+import { COIN_VALUE_CP, totalValueCp, type CoinType } from "@/src/core/rules/currency";
+import { canCastSpell, lancableParEmplacement } from "@/src/core/rules/castableSpells";
+import { lancersDeLObjet, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
+import { usesProficiency } from "@/src/core/rules/sheet";
+import { SKILLS, type Skill } from "@/src/core/rules/abilities";
+import { splitCp } from "@/src/core/rules/tradeIntent";
+import { formatCpFr } from "@/src/i18n/fr";
+import {
+  abandonnerLOuvrage,
+  bonusEcrit,
+  conditionsDuJour,
+  type ConditionsDuJour,
+  coutDuDepart,
+  jourDeTravail,
+  lireFabrication,
+  livrerLOuvrage,
+  matieresDisponibles,
+  motsDe,
+  nouvelOuvrage,
+  phraseDuRefus,
+  planDOuvrage,
+  poserLOuvrage,
+  retenirLEssai,
+  trouverParLeNom,
+  type Artisan,
+  type FicheAFabriquer,
+  type FicheDObjet,
+  type Ouvrage,
+  type PersoArtisan,
+  type PlanDOuvrage,
+  type ValeursDuParchemin,
+} from "@/src/core/rules/fabrication";
+import { FABRICATION_SRD, type CategorieHorsListe } from "@/src/core/rules/fabricationSrd";
+import type { TailleDeLieu } from "@/src/core/rules/servicesSrd";
+import { tailleDuLieu } from "@/src/core/rules/sortsPayants";
+import type { SceneState } from "@/src/core/rules/scene";
+import { presentsIci } from "@/src/core/rules/scenePresence";
+import { SEUIL_D_AMITIE } from "@/src/core/rules/releve";
+import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
+import { listRulesetEntries, listRulesetEntriesByKeys } from "@/src/server/repos/rules";
+import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
+import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
+import { applyTrade } from "@/src/server/services/inventoryActions";
+import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
+import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { isCampaignGm } from "@/src/server/repos/campaigns";
+import type { Locale } from "@/src/i18n/request";
+
+type TypedClient = SupabaseClient<Database>;
+
+/**
+ * V4-89 — La fabrication côté serveur : lire les fiches (l'objet, les outils
+ * et leur liste « Artisanat », le sort d'un parchemin), payer les matières,
+ * jouer les journées, livrer l'objet. Les règles vivent dans
+ * `src/core/rules/fabrication.ts` ; ici, les lectures et les écritures.
+ *
+ * Coût (docs/QUOTAS.md) : rien les tours qui ne parlent pas de fabriquer. Un
+ * tour de fabrication : la liste des objets du ruleset (avec leurs noms
+ * français, une lecture paginée par maillon) seulement pour un ouvrage
+ * nouveau, les fiches de l'objet et des outils (trois requêtes), le sac, et
+ * une ou deux révisions du sac (le paiement, puis l'ouvrage).
+ */
+
+/** Les outils qui ont une liste « Artisanat » : leurs fiches disent ce qu'ils fabriquent. */
+const OUTILS = ACTIONS_SRD.outils.map((o) => o.cle);
+
+/** Au plus tant de journées enchaînées en un tour : un harnois de 150 jours se fait en plusieurs fois. */
+export const JOURS_MAX_PAR_TOUR = 30;
+
+function prixEnCp(q: Quantity | undefined): number | null {
+  if (!q) return null;
+  const parPiece = COIN_VALUE_CP[q.unit as CoinType];
+  return parPiece === undefined ? null : Math.round(q.value * parPiece);
+}
+
+function proprietes(blocs: ResolvedEntryBlocks | undefined): ItemPropertiesBlockData | undefined {
+  const p = zItemPropertiesBlockData.safeParse(blocs?.blocksByType.get("item_properties"));
+  return p.success ? p.data : undefined;
+}
+
+function categorieHorsListe(blocs: ResolvedEntryBlocks | undefined, props: ItemPropertiesBlockData | undefined): CategorieHorsListe {
+  const arme = zWeaponBlockData.safeParse(blocs?.blocksByType.get("weapon"));
+  if (arme.success) return arme.data.is_ranged ? "weapon_ranged" : "weapon_melee";
+  const armure = zArmorBlockData.safeParse(blocs?.blocksByType.get("armor"));
+  if (armure.success) return `armor_${armure.data.category}`;
+  const c = (props?.category ?? "").toLowerCase();
+  if (/instrument/.test(c)) return "instrument";
+  if (/gaming|jeu/.test(c)) return "jeu";
+  if (/tool|outil/.test(c)) return "outil";
+  return "autre";
+}
+
+/** Les listes « Artisanat » des outils du ruleset, par objet : quels outils fabriquent cette clé. */
+function outilsQuiFabriquent(cle: string, blocsDesOutils: ReadonlyMap<string, ResolvedEntryBlocks>): string[] {
+  return OUTILS.filter((o) => proprietes(blocsDesOutils.get(o))?.crafts?.includes(cle));
+}
+
+function ficheDObjet(cle: string, nom: string, blocs: ResolvedEntryBlocks | undefined, blocsDesOutils: ReadonlyMap<string, ResolvedEntryBlocks>): FicheDObjet {
+  const props = proprietes(blocs);
+  const arme = zWeaponBlockData.safeParse(blocs?.blocksByType.get("weapon"));
+  const armure = zArmorBlockData.safeParse(blocs?.blocksByType.get("armor"));
+  const prix = prixEnCp(props?.cost) ?? (arme.success ? prixEnCp(arme.data.cost) : null) ?? (armure.success ? prixEnCp(armure.data.cost) : null);
+  return { genre: "objet", cle, nom, prixCp: prix, artisanat: outilsQuiFabriquent(cle, blocsDesOutils), categorie: categorieHorsListe(blocs, props), ...(props?.bundle_size ? { lot: props.bundle_size } : {}) };
+}
+
+/** Ce que l'on demande de fabriquer, avant de lire les fiches. */
+export type DemandeDOuvrage = { cle: string; nom: string; base?: { cle: string; nom: string } } | { sort: { cle: string; nom: string } };
+
+/** Les fiches lues et le plan qui en sort, ou la raison du refus. */
+export async function planDeLaDemande(supabase: TypedClient, params: { rulesetId: string; demande: DemandeDOuvrage }): Promise<{ ok: true; plan: PlanDOuvrage } | { ok: false; raison: string }> {
+  const d = params.demande;
+  if ("sort" in d) {
+    const fiche = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, d.sort.cle);
+    const casting = zSpellCastingBlockData.safeParse(fiche?.blocksByType.get("spell_casting"));
+    if (!casting.success) return { ok: false, raison: `La fiche de ${d.sort.nom} ne dit pas son niveau.` };
+    return planDOuvrage({ genre: "parchemin", sort: { cle: d.sort.cle, nom: d.sort.nom, niveau: casting.data.level, ...(casting.data.material ? { materiel: casting.data.material } : {}) } });
+  }
+  const cles = [d.cle, ...(d.base ? [d.base.cle] : []), ...OUTILS];
+  const blocs = await resolveEntryBlocksInRulesetBatch(supabase, params.rulesetId, cles);
+  const fiche = blocs.get(d.cle);
+  if (!fiche) return { ok: false, raison: `${d.nom} n'est pas dans les règles de cette partie.` };
+  let aFabriquer: FicheAFabriquer;
+  if (fiche.entryType === "magic_item") {
+    const props = proprietes(fiche);
+    const act = zActivationBlockData.safeParse(fiche.blocksByType.get("activation"));
+    const lancers = act.success ? lancersDeLObjet(act.data, { itemKey: d.cle }) : [];
+    const recoit = props?.receives === "weapon" || props?.receives === "armor" ? props.receives : null;
+    aFabriquer = {
+      genre: "magique",
+      cle: d.cle,
+      nom: d.nom,
+      rarete: props?.rarity ?? null,
+      categorie: props?.category ?? null,
+      // Un consommable : une potion, ou un objet que son propre usage consume.
+      consommable: /potion/i.test(props?.category ?? "") || lancers.some((l) => l.consomme),
+      sorts: lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell),
+      recoit,
+      base: d.base ? ficheDObjet(d.base.cle, d.base.nom, blocs.get(d.base.cle), blocs) : null,
+    };
+  } else {
+    aFabriquer = ficheDObjet(d.cle, d.nom, fiche, blocs);
+  }
+  return planDOuvrage(aFabriquer);
+}
+
+/** Le personnage, tel que la fabrication le lit dans sa fiche calculée et son sac. */
+export function persoArtisan(ctx: CharacterActionContext, inventaire: InventoryBlockData | undefined): PersoArtisan {
+  const items = inventaire?.items ?? [];
+  const cleDe = (i: InventoryItem) => ("ref" in i && i.ref.kind === "rule" ? i.ref.key : null);
+  return {
+    nom: ctx.entityName,
+    outilsMaitrises: ctx.sheet.toolProficiencies,
+    competences: SKILLS.filter((s: Skill) => usesProficiency(ctx.sheet.skills[s])),
+    outilsPossedes: items.filter((i) => i.qty > 0).flatMap((i) => (cleDe(i) ? [cleDe(i)!] : [])),
+    sortPrepare: (cle) => canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, cle) && lancableParEmplacement(ctx.spellcastingData, cle),
+    objets: items.map((i) => ({ id: i.id, nom: "label" in i ? i.label : (ctx.ruleNameByKey[cleDe(i) ?? ""] ?? cleDe(i) ?? ""), qty: i.qty, valeurPo: null })),
+    nomDuSort: (cle) => ctx.ruleNameByKey[cle] ?? cle,
+  };
+}
+
+/** Ce que le parchemin fini garde de qui l'a écrit. */
+function valeursDuParchemin(ctx: CharacterActionContext, plan: PlanDOuvrage): ValeursDuParchemin {
+  const sc = ctx.sheet.spellcasting;
+  return {
+    ...(sc ? { dc: sc.saveDc, attack_bonus: sc.attackBonus } : {}),
+    ...(plan.sort?.niveau === 0 ? { caster_level: Math.max(1, ctx.sheet.prerequisiteFacts.level) } : {}),
+  };
+}
+
+/**
+ * Les aides du solo, présentes ici :
+ * - une personne engagée à gages pour « aider à fabriquer ». Engagée, elle a accepté ; artisan qualifié (SRD,
+ *   « Employés »), elle maîtrise l'outil de l'ouvrage, mais pas les Arcanes : elle n'aide ni à un objet magique ni
+ *   à un parchemin ;
+ * - un compagnon bâti comme un personnage (bloc `character`, V4-177) qui est l'ami du personnage (attitude au-delà
+ *   du seuil d'amitié) : il accepte, et ses maîtrises sont celles de sa fiche calculée.
+ * Coût : rien sans présent ; sinon les blocs `character` des présents (une lecture) et, s'il y en a, leurs
+ * attitudes (une lecture) et la fiche de chacun.
+ */
+async function aidesDuSolo(supabase: TypedClient, p: { scene: SceneState; ctx: CharacterActionContext; plan: PlanDOuvrage; campaignId: string }): Promise<Artisan[]> {
+  const ici = [...new Set(presentsIci(p.scene).map((x) => x.entityId))].filter((id) => id !== p.ctx.entityId);
+  const engages = (p.scene.gages?.[p.ctx.entityId] ?? []).filter((e) => e.tache === "fabriquer" && ici.includes(e.entityId));
+  const aides: Artisan[] = engages.map((e) => ({ nom: e.nom, outilsMaitrises: p.plan.outils, competences: [] }));
+  const autres = ici.filter((id) => !engages.some((e) => e.entityId === id));
+  if (autres.length === 0) return aides;
+  const fiches = (await listBlocksByTypeForEntities(supabase, autres, "character")).map((b) => b.entity_id);
+  if (fiches.length === 0) return aides;
+  const attitudes = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: fiches, targetEntityId: p.ctx.entityId });
+  for (const a of attitudes) {
+    const amitie = (a.axes as Record<string, unknown> | null)?.friendship_hostility;
+    if (typeof amitie !== "number" || amitie < SEUIL_D_AMITIE) continue;
+    const c = await resolveCharacterActionContext(supabase, a.source_entity_id, p.campaignId, "fr");
+    if (c) aides.push(persoArtisan(c, c.inventoryData));
+  }
+  return aides;
+}
+
+/**
+ * Les journées, une à une ; la première condition qui manque arrête tout (l'imprévu). Rend le sac avec
+ * l'ouvrage avancé, ou l'objet livré au dernier jour.
+ */
+function jouerLesJournees(p: {
+  ctx: CharacterActionContext;
+  inventaire: InventoryBlockData;
+  ouvrage: Ouvrage;
+  plan: PlanDOuvrage;
+  aides: readonly Artisan[];
+  /** Les conditions du premier jour, déjà vérifiées ; `null` : à vérifier. */
+  premier: ConditionsDuJour | null;
+  demandes: number;
+  jour: number;
+}): { inventaire: InventoryBlockData; jours: number; faits: string[]; livre: boolean } {
+  const { ctx, plan } = p;
+  let { inventaire, ouvrage } = p;
+  const faits: string[] = [];
+  let jours = 0;
+  let livre = false;
+  let refusees: { nom: string; raison: string }[] = [];
+  while (jours < p.demandes) {
+    const c = jours === 0 && p.premier ? p.premier : conditionsDuJour({ plan, perso: persoArtisan(ctx, inventaire), aides: p.aides, ...(ouvrage.tool ? { outilImpose: ouvrage.tool } : {}), ...(ouvrage.max_helpers !== undefined ? { maxAides: ouvrage.max_helpers } : {}) });
+    if (!c.ok) {
+      faits.push(phraseDuRefus(plan.nom, c.raisons));
+      break;
+    }
+    refusees = c.aidesRefusees;
+    const j = jourDeTravail({ ouvrage, plan, aides: c.aides, jour: p.jour + jours });
+    jours += 1;
+    ouvrage = j.ouvrage;
+    if (j.fini) {
+      inventaire = livrerLOuvrage({ inventaire, ouvrage, plan, nouvelId: () => crypto.randomUUID(), ...(plan.genre === "parchemin" ? { parchemin: valeursDuParchemin(ctx, plan) } : {}), composanteId: c.composanteId });
+      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${plan.quantite > 1 ? ` (${plan.quantite})` : ""} et entre dans le sac.`);
+      livre = true;
+      break;
+    }
+    if (jours === p.demandes) {
+      const reste = plan.jours - ouvrage.progress;
+      faits.push(jours > 1 ? `${jours} journées de travail sur ${plan.nom} : ${reste} journée${reste > 1 ? "s" : ""} de travail restent.` : j.fait);
+    }
+  }
+  for (const r of refusees) faits.push(`${r.nom} ne peut pas aider : ${r.raison}.`);
+  if (!livre) inventaire = poserLOuvrage(inventaire, ouvrage);
+  return { inventaire, jours, faits, livre };
+}
+
+export interface TourDeFabrication {
+  /** Le temps du tour : 8 heures par journée faite, et les nuits entre deux journées ; `null` : aucune journée. */
+  minutes: number | null;
+  jours: number;
+  faits: string[];
+}
+
+function tailleDeLaScene(scene: SceneState): TailleDeLieu | null {
+  const s = scene.life && scene.life.locationId === scene.locationId ? scene.life.settlement : null;
+  return s ? tailleDuLieu({ population: s.population, zone: s.zone }) : null;
+}
+
+/** Les objets du ruleset, avec leurs noms anglais et français, pour lire la phrase. */
+async function catalogueDesObjets(supabase: TypedClient, rulesetId: string): Promise<{ cle: string; type: string; nom: string; noms: string[] }[]> {
+  const chain = await walkRulesetChain(supabase, rulesetId);
+  const parCle = new Map<string, { cle: string; type: string; nom: string; noms: string[] }>();
+  for (const link of chain) {
+    for (const e of await listRulesetEntries(supabase, link.rulesetId, { entryTypes: ["item", "magic_item"], locale: "fr" })) {
+      if (parCle.has(e.entry_key)) continue;
+      const raw = e.source_raw as { name?: unknown } | null;
+      const en = typeof raw?.name === "string" ? raw.name : null;
+      const fr = e.translated_name ?? null;
+      parCle.set(e.entry_key, { cle: e.entry_key, type: e.entry_type, nom: fr ?? en ?? e.entry_key, noms: [fr, en].filter((n): n is string => !!n) });
+    }
+  }
+  return [...parCle.values()];
+}
+
+/** La demande que la phrase désigne : l'objet (et sa base pour « une épée longue +1 »), ou le sort à recopier. */
+async function demandeDeLaPhrase(supabase: TypedClient, ctx: CharacterActionContext, texte: string, parchemin: boolean): Promise<DemandeDOuvrage | null> {
+  if (parchemin) {
+    const sorts = [...(ctx.spellcastingData?.known ?? []).flatMap((k) => (k.ref.kind === "rule" ? [k.ref.key] : [])), ...ctx.sheet.grantedSpells.map((g) => g.key)];
+    const trouve = trouverParLeNom(texte, [...new Set(sorts)].map((cle) => ({ cle, noms: [ctx.ruleNameByKey[cle] ?? cle] })));
+    return trouve ? { sort: { cle: trouve.cle, nom: ctx.ruleNameByKey[trouve.cle] ?? trouve.cle } } : null;
+  }
+  const catalogue = await catalogueDesObjets(supabase, ctx.rulesetId);
+  const bonus = bonusEcrit(texte);
+  const ordinaires = catalogue.filter((c) => c.type === "item");
+  if (bonus) {
+    // « Une épée longue +1 » : la fiche générique Arme +1 (ou Armure +1), posée sur l'objet nommé.
+    const base = trouverParLeNom(texte, ordinaires);
+    if (base) {
+      const blocs = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, base.cle);
+      const genre = zArmorBlockData.safeParse(blocs?.blocksByType.get("armor")).success ? "armor" : zWeaponBlockData.safeParse(blocs?.blocksByType.get("weapon")).success ? "weapon" : null;
+      const magique = genre ? catalogue.find((c) => c.cle === `${genre}-${bonus}`) : undefined;
+      if (magique) return { cle: magique.cle, nom: magique.nom, base: { cle: base.cle, nom: base.nom } };
+    }
+  }
+  const trouve = trouverParLeNom(texte, catalogue);
+  return trouve ? { cle: trouve.cle, nom: trouve.nom } : null;
+}
+
+/**
+ * Un tour solo qui fabrique : la phrase lue, l'ouvrage commencé ou repris,
+ * les journées jouées une à une jusqu'au premier imprévu (une condition qui
+ * manque, l'ouvrage fini, les jours demandés). `null` : la phrase ne parle
+ * pas de fabriquer. Appelé AVANT que l'horloge avance ; le sac a été relevé
+ * au début du tour, « Annuler ce tour » rend pièces, journées et objet.
+ */
+export async function tourDeFabrication(
+  supabase: TypedClient,
+  params: { ctx: CharacterActionContext; scene: SceneState; texte: string; campaignId: string; callerId: string }
+): Promise<TourDeFabrication | null> {
+  const lue = lireFabrication(params.texte);
+  if (!lue) return null;
+  const { ctx, scene } = params;
+  if (scene.activeCombatId) return { minutes: null, jours: 0, faits: ["On ne fabrique rien en plein combat."] };
+
+  const charge = await loadInventory(supabase, ctx.entityId);
+  let inventaire: InventoryBlockData = charge?.data ?? { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
+  const ouvrages = inventaire.crafting?.works ?? [];
+  const faits: string[] = [];
+
+  // L'ouvrage visé : celui que nomme la phrase, sinon le seul en cours, sinon un nouveau.
+  const nomme = trouverParLeNom(params.texte, ouvrages.map((o) => ({ o, noms: [o.label, o.label.replace(/\s*\(.*\)$/, "")] })))?.o ?? null;
+  let ouvrage: Ouvrage | null = nomme;
+  let plan: PlanDOuvrage | null = null;
+  if (!ouvrage && lue.kind === "continuer") {
+    const dernier = [...ouvrages].sort((a, b) => (b.last_day ?? b.started_day) - (a.last_day ?? a.started_day))[0];
+    // « Je continue mon ouvrage » sans le nommer : le dernier repris. Sans mot du métier, la phrase n'en parle pas.
+    if (!dernier || !/ (ouvrage|travail|fabrication|forge|atelier|etabli|parchemin|potion) /.test(motsDe(params.texte))) return null;
+    ouvrage = dernier;
+  }
+  if (ouvrage) {
+    const demande: DemandeDOuvrage = ouvrage.kind === "parchemin" && ouvrage.spell ? { sort: { cle: ouvrage.spell, nom: ctx.ruleNameByKey[ouvrage.spell] ?? ouvrage.spell } } : { cle: ouvrage.key, nom: ouvrage.label.replace(/\s*\(.*\)$/, ""), ...(ouvrage.base ? { base: { cle: ouvrage.base.key, nom: ctx.ruleNameByKey[ouvrage.base.key] ?? ouvrage.base.key } } : {}) };
+    const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande });
+    if (!lu.ok) return { minutes: null, jours: 0, faits: [lu.raison] };
+    plan = lu.plan;
+  } else {
+    if (lue.kind === "continuer") return null;
+    const demande = await demandeDeLaPhrase(supabase, ctx, params.texte, lue.kind === "parchemin");
+    if (!demande) return { minutes: null, jours: 0, faits: [lue.kind === "parchemin" ? "Aucun sort que le personnage connaît ne porte ce nom : rien à recopier." : "Rien dans les règles de la partie ne porte ce nom : rien à fabriquer."] };
+    const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande });
+    if (!lu.ok) return { minutes: null, jours: 0, faits: [lu.raison] };
+    plan = lu.plan;
+    // Un ouvrage du même objet déjà commencé se reprend plutôt que de payer deux fois.
+    const meme = ouvrages.find((o) => o.key === plan!.cle && (o.spell ?? null) === (plan!.sort?.cle ?? null) && (o.base?.key ?? null) === (plan!.base?.cle ?? null));
+    if (meme) ouvrage = meme;
+  }
+
+  const perso = persoArtisan(ctx, inventaire);
+  const aides = await aidesDuSolo(supabase, { scene, ctx, plan, campaignId: params.campaignId });
+  const premier = conditionsDuJour({ plan, perso, aides, ...(ouvrage?.tool ? { outilImpose: ouvrage.tool } : {}), ...(ouvrage?.max_helpers !== undefined ? { maxAides: ouvrage.max_helpers } : {}) });
+  if (!premier.ok) return { minutes: null, jours: 0, faits: [phraseDuRefus(plan.nom, premier.raisons)] };
+
+  // Un ouvrage nouveau : les matières se paient d'abord, auprès d'un commerce du lieu (ADR 0110).
+  if (!ouvrage) {
+    const taille = tailleDeLaScene(scene);
+    if (plan.matieresATrouver) {
+      const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
+      if (!dispo.ok) {
+        if (dispo.essai && charge) {
+          const ecrit = await writeInventory(supabase, charge, retenirLEssai(inventaire, dispo.essai), params.callerId);
+          if ("error" in ecrit) console.error("Essai de matières non retenu", ctx.entityId, ecrit.error);
+        }
+        return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${dispo.raison}.`] };
+      }
+    } else if (!taille) {
+      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : aucun marchand ici.`] };
+    }
+    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan!.base!.cle && !i.magic && i.qty > 0) : undefined;
+    const cout = coutDuDepart(plan, baseDuSac !== undefined);
+    const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
+    const bourse = totalValueCp(inventaire.currency, systeme);
+    if (bourse < cout) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(cout)} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
+    if (cout > 0) {
+      const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(cout).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });
+      if ("error" in paye || "status" in paye) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} n'ont pas pu être payées.`] };
+      inventaire = paye.block.data;
+    }
+    ouvrage = nouvelOuvrage({ id: crypto.randomUUID(), plan, jour: scene.time.day, baseItemId: baseDuSac?.id ?? null });
+    faits.push(`Matières achetées pour ${plan.nom} : ${formatCpFr(cout)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`);
+  }
+
+  const joue = jouerLesJournees({ ctx, inventaire, ouvrage, plan, aides, premier, demandes: Math.min(JOURS_MAX_PAR_TOUR, lue.jours ?? 1), jour: scene.time.day });
+  inventaire = joue.inventaire;
+  faits.push(...joue.faits);
+  const jours = joue.jours;
+
+  const actuel = await loadInventory(supabase, ctx.entityId);
+  if (!actuel) {
+    console.error("Fabrication : sac introuvable à l'écriture", ctx.entityId);
+    return { minutes: null, jours: 0, faits: ["Le sac du personnage est introuvable : rien n'a été fabriqué."] };
+  }
+  const ecrit = await writeInventory(supabase, actuel, inventaire, params.callerId);
+  if ("error" in ecrit) {
+    console.error("Fabrication non écrite", ctx.entityId, ecrit.error);
+    return { minutes: null, jours: 0, faits: ["Le sac a changé pendant le travail : rien n'a été compté, recommence."] };
+  }
+  const minutes = jours === 0 ? null : (jours - 1) * 24 * 60 + FABRICATION_SRD.minutesParJour;
+  return { minutes, jours, faits };
+}
+
+// --- À la table --------------------------------------------------------------
+
+export const zGesteDeFabrication = z.discriminatedUnion("kind", [
+  /** Lire les ouvrages en cours, sans rien écrire (à l'ouverture de l'écran, jamais en sondage). */
+  z.object({ kind: z.literal("voir") }).strict(),
+  /** Déclarer un ouvrage : un objet (et sa base pour un objet magique posé sur une arme ou une armure), ou un sort à recopier. */
+  z.object({ kind: z.literal("declarer"), itemKey: z.string().min(1).max(120).optional(), baseKey: z.string().min(1).max(120).optional(), spellKey: z.string().min(1).max(120).optional() }).strict(),
+  /** Ajouter des journées de travail, entre deux séances ou pendant un temps mort, avec des aides de la table. */
+  z.object({ kind: z.literal("jours"), workId: z.string().min(1).max(64), jours: z.number().int().min(1).max(JOURS_MAX_PAR_TOUR), aides: z.array(z.string().uuid()).max(10).optional() }).strict(),
+  /** Le MJ corrige : l'outil d'un objet hors liste, le nombre d'aides, le travail fait. */
+  z.object({ kind: z.literal("corriger"), workId: z.string().min(1).max(64), outil: z.string().min(1).max(120).nullable().optional(), maxAides: z.number().int().min(0).max(10).nullable().optional(), travailFait: z.number().int().min(0).max(100000).optional() }).strict(),
+  z.object({ kind: z.literal("abandonner"), workId: z.string().min(1).max(64) }).strict(),
+]);
+export type GesteDeFabrication = z.infer<typeof zGesteDeFabrication>;
+
+export type RefusDeGeste = "not_found" | "gm_only" | "work_not_found" | "invalid" | "conflict";
+
+/** Un ouvrage tel que la fiche le montre : ce qu'il demande, ce qui est fait, et ce qui manque aujourd'hui. */
+export interface OuvrageVu {
+  id: string;
+  nom: string;
+  genre: Ouvrage["kind"];
+  outils: string[];
+  jours: number;
+  fait: number;
+  restants: number;
+  matieresPayeesCp: number;
+  /** Les raisons pour lesquelles le prochain jour ne compterait pas ; vide : il peut compter. */
+  refus: string[];
+  outilImpose: string | null;
+  maxAides: number;
+}
+
+async function ouvrageVu(supabase: TypedClient, ctx: CharacterActionContext, o: Ouvrage): Promise<OuvrageVu | null> {
+  const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande: demandeDeLOuvrage(ctx, o) });
+  if (!lu.ok) return null;
+  const c = conditionsDuJour({ plan: lu.plan, perso: persoArtisan(ctx, ctx.inventoryData), ...(o.tool ? { outilImpose: o.tool } : {}) });
+  return {
+    id: o.id,
+    nom: o.label,
+    genre: o.kind,
+    outils: o.tool ? [o.tool] : lu.plan.outils,
+    jours: lu.plan.jours,
+    fait: o.progress,
+    restants: Math.max(0, lu.plan.jours - o.progress),
+    matieresPayeesCp: o.materials_paid_cp,
+    refus: c.ok ? [] : c.raisons,
+    outilImpose: o.tool ?? null,
+    maxAides: o.max_helpers ?? FABRICATION_SRD.aidesParDefaut,
+  };
+}
+
+function demandeDeLOuvrage(ctx: CharacterActionContext, o: Ouvrage): DemandeDOuvrage {
+  if (o.kind === "parchemin" && o.spell) return { sort: { cle: o.spell, nom: ctx.ruleNameByKey[o.spell] ?? o.spell } };
+  return { cle: o.key, nom: o.label.replace(/\s*\(.*\)$/, ""), ...(o.base ? { base: { cle: o.base.key, nom: ctx.ruleNameByKey[o.base.key] ?? o.base.key } } : {}) };
+}
+
+/** Les ouvrages en cours de la fiche (lecture à l'ouverture, jamais en sondage : la fiche, puis trois lectures par ouvrage). */
+export async function ouvragesDeLaFiche(supabase: TypedClient, params: { entityId: string; campaignId: string | null; locale: Locale }): Promise<OuvrageVu[] | "not_found"> {
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return "not_found";
+  const vus = await Promise.all((ctx.inventoryData?.crafting?.works ?? []).map((o) => ouvrageVu(supabase, ctx, o)));
+  return vus.filter((v): v is OuvrageVu => v !== null);
+}
+
+async function nomsDesCles(supabase: TypedClient, rulesetId: string, cles: string[]): Promise<Map<string, string>> {
+  const noms = new Map<string, string>();
+  const chain = await walkRulesetChain(supabase, rulesetId);
+  for (const link of chain) {
+    const restantes = cles.filter((c) => !noms.has(c));
+    if (restantes.length === 0) break;
+    for (const e of await listRulesetEntriesByKeys(supabase, link.rulesetId, restantes)) {
+      const raw = e.source_raw as { name?: unknown } | null;
+      if (typeof raw?.name === "string") noms.set(e.entry_key, raw.name);
+    }
+  }
+  return noms;
+}
+
+/**
+ * V4-89 — un geste de fabrication à la table : la personne qui joue (ou le MJ) déclare un ouvrage et y ajoute
+ * des journées ; le MJ seul corrige l'outil, le nombre d'aides ou le travail fait. Le droit d'écrire la fiche est
+ * vérifié par la route (`canEditEntity`, règle 22). À la table, le MJ juge si les matières se trouvent (SRD) :
+ * aucun tirage ; les matières se paient de la bourse au départ. Rend les faits en mots.
+ */
+export async function jouerUnGesteDeFabrication(
+  supabase: TypedClient,
+  params: { entityId: string; campaignId: string | null; userId: string; locale: Locale; geste: GesteDeFabrication }
+): Promise<{ faits: string[]; ouvrages: OuvrageVu[] } | { error: RefusDeGeste } | { refus: string }> {
+  if (params.geste.kind === "voir") {
+    const vus = await ouvragesDeLaFiche(supabase, params);
+    return vus === "not_found" ? { error: "not_found" } : { faits: [], ouvrages: vus };
+  }
+  const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
+  if (!ctx) return { error: "not_found" };
+  const charge = await loadInventory(supabase, ctx.entityId);
+  let inventaire: InventoryBlockData = charge?.data ?? { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 0, ep: 0, sp: 0, cp: 0 } };
+  const g = params.geste;
+  const faits: string[] = [];
+  const ouvrages = inventaire.crafting?.works ?? [];
+  const trouve = "workId" in g ? ouvrages.find((o) => o.id === g.workId) : undefined;
+  if ("workId" in g && !trouve) return { error: "work_not_found" };
+
+  if (g.kind === "corriger" || g.kind === "abandonner") {
+    if (g.kind === "corriger") {
+      const mj = params.campaignId ? await isCampaignGm(supabase, { campaignId: params.campaignId, userId: params.userId }) : false;
+      if (!mj) return { error: "gm_only" };
+      const o = trouve!;
+      const corrige: Ouvrage = { ...o };
+      if (g.outil !== undefined) {
+        if (g.outil === null) delete corrige.tool;
+        else corrige.tool = g.outil;
+      }
+      if (g.maxAides !== undefined) {
+        if (g.maxAides === null) delete corrige.max_helpers;
+        else corrige.max_helpers = g.maxAides;
+      }
+      if (g.travailFait !== undefined) corrige.progress = g.travailFait;
+      inventaire = poserLOuvrage(inventaire, corrige);
+      faits.push(`Le MJ corrige l'ouvrage ${o.label}.`);
+    } else {
+      inventaire = abandonnerLOuvrage(inventaire, trouve!.id);
+      faits.push(`${ctx.entityName} abandonne ${trouve!.label} ; les matières payées sont perdues.`);
+    }
+  } else if (g.kind === "declarer") {
+    const cles = [g.itemKey, g.baseKey, g.spellKey].filter((c): c is string => !!c);
+    if (cles.length === 0 || (g.spellKey && g.itemKey)) return { error: "invalid" };
+    const noms = await nomsDesCles(supabase, ctx.rulesetId, cles);
+    const nom = (c: string) => ctx.ruleNameByKey[c] ?? noms.get(c) ?? c;
+    const demande: DemandeDOuvrage = g.spellKey ? { sort: { cle: g.spellKey, nom: nom(g.spellKey) } } : { cle: g.itemKey!, nom: nom(g.itemKey!), ...(g.baseKey ? { base: { cle: g.baseKey, nom: nom(g.baseKey) } } : {}) };
+    if ("sort" in demande && !canCastSpell(ctx.spellcastingData?.known, ctx.sheet.grantedSpells, demande.sort.cle)) return { refus: `${ctx.entityName} ne connaît pas ${demande.sort.nom}.` };
+    const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande });
+    if (!lu.ok) return { refus: lu.raison };
+    const plan = lu.plan;
+    if (ouvrages.some((o) => o.key === plan.cle && (o.spell ?? null) === (plan.sort?.cle ?? null) && (o.base?.key ?? null) === (plan.base?.cle ?? null))) return { refus: `${plan.nom} est déjà en cours : ajoutes-y des journées.` };
+    const c = conditionsDuJour({ plan, perso: persoArtisan(ctx, inventaire) });
+    if (!c.ok) return { refus: phraseDuRefus(plan.nom, c.raisons) };
+    const baseDuSac = plan.base ? inventaire.items.find((i) => "ref" in i && i.ref.kind === "rule" && i.ref.key === plan.base!.cle && !i.magic && i.qty > 0) : undefined;
+    const cout = coutDuDepart(plan, baseDuSac !== undefined);
+    const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
+    const bourse = totalValueCp(inventaire.currency, systeme);
+    if (bourse < cout) return { refus: `Les matières de ${plan.nom} coûtent ${formatCpFr(cout)} ; la bourse n'en a que ${formatCpFr(bourse)}.` };
+    if (cout > 0) {
+      const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(cout).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.userId, system: systeme });
+      if ("error" in paye || "status" in paye) return { error: "conflict" };
+      inventaire = paye.block.data;
+    }
+    const jour = Math.max(0, ...ouvrages.map((o) => o.last_day ?? o.started_day));
+    inventaire = poserLOuvrage(inventaire, nouvelOuvrage({ id: crypto.randomUUID(), plan, jour, baseItemId: baseDuSac?.id ?? null }));
+    faits.push(`${ctx.entityName} commence ${plan.nom} : ${formatCpFr(cout)} de matières, ${plan.jours} journée${plan.jours > 1 ? "s" : ""} de travail.`);
+  } else {
+    const o = trouve!;
+    const lu = await planDeLaDemande(supabase, { rulesetId: ctx.rulesetId, demande: demandeDeLOuvrage(ctx, o) });
+    if (!lu.ok) return { refus: lu.raison };
+    // Les aides : d'autres fiches de la table, chacune avec ses propres maîtrises.
+    const aides: Artisan[] = [];
+    for (const id of new Set(g.aides ?? [])) {
+      if (id === ctx.entityId) continue;
+      const a = await resolveCharacterActionContext(supabase, id, params.campaignId, params.locale);
+      if (a && a.worldId === ctx.worldId) aides.push(persoArtisan(a, a.inventoryData));
+    }
+    const joue = jouerLesJournees({ ctx, inventaire, ouvrage: o, plan: lu.plan, aides, premier: null, demandes: g.jours, jour: (o.last_day ?? o.started_day) + 1 });
+    if (joue.jours === 0) return { refus: joue.faits.join(" ") };
+    inventaire = joue.inventaire;
+    faits.push(...joue.faits);
+  }
+
+  const actuel = await loadInventory(supabase, ctx.entityId);
+  if (!actuel) return { error: "not_found" };
+  const ecrit = await writeInventory(supabase, actuel, inventaire, params.userId);
+  if ("error" in ecrit) return { error: "conflict" };
+  const apres = { ...ctx, inventoryData: inventaire };
+  const vus = await Promise.all((inventaire.crafting?.works ?? []).map((o) => ouvrageVu(supabase, apres, o)));
+  return { faits, ouvrages: vus.filter((v): v is OuvrageVu => v !== null) };
+}

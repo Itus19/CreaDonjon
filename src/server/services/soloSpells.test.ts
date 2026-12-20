@@ -230,7 +230,7 @@ const ctx = {
   entityName: "Ysolde",
   rulesetId: "rs",
   spellcastingData: { __v: 1, sources: [], known: ["rayon-test", "fire-bolt", "burning-hands", "cure-wounds", "light", "magic-missile", "hold-person", "alarm", "chromatic-orb", "false-life", "detect-magic", "elementalism", "misty-step", "dimension-door"].map((key) => ({ ref: { kind: "rule", key }, origin: "spellbook" })), prepared: [], slot_override: null },
-  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } }, healing: { maxDice: false } },
+  sheet: { grantedSpells: [], features: [], spellcasting: { ability: "int", saveDc: 13, attackBonus: 5, slots: { 1: 2 } }, healing: { maxDice: false }, savingThrows: { wis: { mod: 1 } } },
   activeEffects: [],
   weaponByKey: {},
   ruleNameByKey: {},
@@ -758,7 +758,7 @@ describe("l'ensorceleur complet : la Métamagie par la phrase (V4-134)", () => {
 
 describe("la zone lue sur le plan (V4-120)", () => {
   const alliee: IntentTargetDetail = { id: "participant:a1", label: "Brenna", ac: 15, hpCurrent: 12, source: "combat" };
-  const avecSauvegardes = { ...ctx, sheet: { ...ctx.sheet, savingThrows: { dex: { mod: 2 } } } } as unknown as CharacterActionContext;
+  const avecSauvegardes = { ...ctx, sheet: { ...ctx.sheet, savingThrows: { ...ctx.sheet.savingThrows, dex: { mod: 2 } } } } as unknown as CharacterActionContext;
 
   it("Mains brûlantes sur le plan : l'alliée dans le cône est prise sans être nommée ; sans plan, seuls les nommés", async () => {
     combatEnCours = { id: "combat-1", status: "running", round: 2 };
@@ -1042,5 +1042,24 @@ describe("V4-197 — Embuscade magique en solo : désavantage si le lanceur est 
     const r = await lancerCache([]);
     if ("error" in r) throw new Error(r.error);
     expect(effetsPoses).toEqual([]);
+  });
+});
+
+describe("V4-195 — Sanctuaire sur la cible d'un sort du personnage", () => {
+  it("sauvegarde ratée : le sort part (et se paie) sans jet ni dégâts", async () => {
+    sanctuaireLu = { fait: "Le Sanctuaire du Gobelin retient Ysolde (sauvegarde de Sagesse : 8 (dé : 6) contre DD 13) : l'attaque est perdue.", perdue: true };
+    const r = await lancer("fire-bolt", gobelin, 0);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["castSpell:0:sans-degats"]);
+    expect(r.facts).toContain(sanctuaireLu.fait);
+    expect(r.detail.damage).toBeUndefined();
+  });
+
+  it("sauvegarde réussie : le sort se joue comme d'habitude", async () => {
+    sanctuaireLu = { fait: "Le Sanctuaire du Gobelin ne retient pas Ysolde.", perdue: false };
+    const r = await lancer("fire-bolt", gobelin, 7);
+    if ("error" in r) throw new Error(r.error);
+    expect(appels).toEqual(["rollSpellAttack", "castSpell:0:degats"]);
+    expect(r.facts[0]).toContain("ne retient pas");
   });
 });

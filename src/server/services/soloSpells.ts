@@ -712,7 +712,7 @@ export async function castSoloSpell(
   // V4-184 : Sanctuaire posé par un PNJ sur sa cible : un sort de dégâts qui la vise (pas une zone) demande d'abord
   // une sauvegarde de Sagesse au personnage ; ratée, le sort est perdu (l'emplacement dépensé, comme l'attaque perdue).
   const degatsVises = hostile && !spell.area && !murVise && (spell.genre !== "save" || mechanics?.hasFormula === true);
-  const sanctuaire = degatsVises && target && params.campaignId && combatDuSort ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: () => ctx.sheet.savingThrows.wis.mod, perte: `le sort (${spell.label}) est perdu, et son emplacement avec` }) : null;
+  const sanctuaire = degatsVises && target && cibles.length === 1 && params.campaignId ? await sanctuaireContreLePj(supabase, { campaignId: params.campaignId, targetId: target.id, actorName: who, saveBonus: () => ctx.sheet.savingThrows.wis.mod, perte: `le sort (${spell.label}) est perdu, et son emplacement avec` }) : null;
   if (sanctuaire) facts.push(sanctuaire.fait);
   const acBase = ouverture ? ouverture.cibleAc : (target?.ac ?? null);
   const bonusAbri = target ? (abris.get(target.id) ?? 0) : 0;
@@ -771,6 +771,7 @@ export async function castSoloSpell(
     facts.push(`${who} lance ${spell.label} sur ${murVise.label}.`, await murVise.jouer());
     detail.wall = { target: target?.id ?? null };
   } else if (sanctuaire?.perdue) {
+    // V4-195 (Sanctuaire) : ni jet ni dégâts ; le sort est lancé (et payé) sans atteindre sa cible.
     cast = await castSpell(supabase, { ...castBase, critical: false, rollDamage: false });
     if ("error" in cast) return { error: spellError(cast.error) };
     detail.sanctuary = { target: target?.id ?? null, lost: true };

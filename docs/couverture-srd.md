@@ -11,11 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-<<<<<<< HEAD
-| Sorts | 210 | 32 | 97 | 339 | 62 % |
-=======
-| Sorts | 205 | 34 | 100 | 339 | 60 % |
->>>>>>> origin/master
+| Sorts | 211 | 31 | 97 | 339 | 62 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -24,11 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-<<<<<<< HEAD
-| **Ensemble** | 753 | 272 | 465 | 1490 | 51 % |
-=======
-| **Ensemble** | 744 | 278 | 468 | 1490 | 50 % |
->>>>>>> origin/master
+| **Ensemble** | 754 | 271 | 465 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -48,11 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-<<<<<<< HEAD
-| `other` (Autre) | 52 |
-=======
-| `other` (Autre) | 54 |
->>>>>>> origin/master
+| `other` (Autre) | 50 |
 
 ## Règles concernées, par brique
 
@@ -418,18 +406,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-<<<<<<< HEAD
-### `other` (Autre) — 52
-=======
-### `other` (Autre) — 54
->>>>>>> origin/master
+### `other` (Autre) — 50
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
 - Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
-- Apaisement des émotions (`calm-emotions`) : Si la créature était déjà Charmée ou Effrayée, ces états sont réprimés pour toute la durée.
 - Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
 - Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
@@ -458,7 +441,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
 - Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
-- Sanctuaire (`sanctuary`) : toute créature qui cible la créature protégée avec un jet d’attaque ou un sort nuisible doit réussir un jet de sauvegarde de Sagesse
 - Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
 - Lenteur (`slow`) : elle ne peut effectuer qu’une attaque dans le cadre de l’action Attaque
@@ -482,11 +464,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-<<<<<<< HEAD
-### Sorts non jouables, niveaux 0 à 3 — 31
-=======
-### Sorts non jouables, niveaux 0 à 3 — 33
->>>>>>> origin/master
+### Sorts non jouables, niveaux 0 à 3 — 30
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -511,7 +489,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
 - niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
-- niveau 1 : Sanctuaire (`sanctuary`), partielle
 - niveau 0 : Crosse des druides (`shillelagh`), partielle
 - niveau 3 : Tempête de neige (`sleet-storm`), partielle
 - niveau 3 : Lenteur (`slow`), partielle
@@ -582,7 +559,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 73 jouable(s) sur 116
 
 ### Clerc
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 67 jouable(s) sur 107
+aptitudes : 16 jouable(s) sur 16 ; sorts : 68 jouable(s) sur 107
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -602,7 +579,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 67 jouable(s) sur 107
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 6 | 7 | 86 % |
-| 1 | 14 | 15 | 93 % |
+| 1 | 15 | 15 | 100 % |
 | 2 | 15 | 17 | 88 % |
 | 3 | 14 | 19 | 74 % |
 | 4 | 2 | 9 | 22 % |
@@ -776,11 +753,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-<<<<<<< HEAD
 aptitudes : 15 jouable(s) sur 15 ; sorts : 91 jouable(s) sur 130
-=======
-aptitudes : 15 jouable(s) sur 15 ; sorts : 90 jouable(s) sur 130
->>>>>>> origin/master
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -813,11 +786,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-<<<<<<< HEAD
 aptitudes : 14 jouable(s) sur 14 ; sorts : 45 jouable(s) sur 67
-=======
-aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
->>>>>>> origin/master
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -848,11 +817,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 44 jouable(s) sur 67
 
 ### Magicien
 
-<<<<<<< HEAD
 aptitudes : 15 jouable(s) sur 15 ; sorts : 122 jouable(s) sur 214
-=======
-aptitudes : 15 jouable(s) sur 15 ; sorts : 120 jouable(s) sur 214
->>>>>>> origin/master
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|

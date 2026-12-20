@@ -3,7 +3,8 @@ import { modDeLutte } from "@/src/core/rules/moine";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { cleDEtat, combinerTous, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { cleDEtat, combinerTous, immunitesDEtat, profilDEtats, testSelonEtats } from "@/src/core/rules/etats";
+import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { litLeSoleil, modificateursDesTraits, testAuSoleil } from "@/src/core/rules/situation";
 import { ligneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import { ddDeLaFiche, ddDeLutte, meilleurJet } from "@/src/core/rules/lutte";
@@ -12,7 +13,7 @@ import { modificateurJetPnj, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { outcomeOf, type PendingRoll } from "@/src/core/rules/rollWindow";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { Ability } from "@/src/core/rules/abilities";
-import { deleteFeatureEffect } from "@/src/server/repos/activeEffects";
+import { deleteFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCombatById, listCombatParticipants, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -104,7 +105,15 @@ async function preparer(
     ddDeLAgrippeur(supabase, agrippeur, agrippeur.entity_id !== null && pcs.has(agrippeur.entity_id), p.campaignId, p.locale),
   ]);
   if (!fiche || dd === null) return { ok: false, reason: "fiche_illisible" };
-  const profil = profilDEtats({ conditions: etatsDe(p.pnj).map((key) => ({ key: cleDEtat(key), sourceId: null })) });
+  // V4-195 (Apaisement des émotions) : l'immunité qu'un effet donne au monstre réprime aussi l'état déjà posé (Effrayé).
+  // Coût (QUOTAS) : une lecture de ses effets, seulement s'il porte un autre état que l'empoignade.
+  const autresEtats = etatsDe(p.pnj).some((c) => cleDEtat(c) !== "grappled");
+  const immunites = autresEtats
+    ? immunitesDEtat(
+        (await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: [], participantIds: [p.pnj.id] })).flatMap((r) => effectFromRow(r, `participant:${p.pnj.id}`)?.modifiers ?? []),
+      )
+    : [];
+  const profil = profilDEtats({ conditions: etatsDe(p.pnj).map((key) => ({ key: cleDEtat(key), sourceId: null })), immunites });
   // V4-190 : la Sensibilité au soleil (désavantage), sous la pastille « Plein soleil » ou dans un Nimbe sacré.
   const traits = modificateursDesTraits(fiche.traits);
   const soleil = litLeSoleil(traits, ["check"])

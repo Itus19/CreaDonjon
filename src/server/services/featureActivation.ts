@@ -62,6 +62,8 @@ import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rul
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
+import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
@@ -477,6 +479,30 @@ export async function activateFeature(
       const vue = await attackSightFor(supabase, { combat: combatRow, rows: participants, attacker: lanceur, target: cible, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale, pcEntityIds, loaded: [ctx], callerIsGm: params.callerIsGm });
       if (vue.attackerSees === "unseen") return { ok: false, reason: "target_unseen", detail: cible.label };
     }
+  }
+
+  // V4-195 (Sanctuaire) : viser d'un jet d'attaque ou d'un sort qui inflige des dégâts le porteur d'une garde : le JS de celui
+  // qui active d'abord (sa fiche, d20 du serveur, DD figé à la pose) ; raté, cette cible sort de l'activation (elle part
+  // quand même, sans elle). Une zone n'est pas concernée. Coût (QUOTAS) : une lecture des effets du combat par telle activation.
+  if (combatId !== null && !deZone && cibles.length > 0 && (faitUneAttaque(effectNodes) || JSON.stringify(effectNodes).includes('"action":"deal_damage"'))) {
+    const effetsGardes = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+    const retenues = new Set<string>();
+    for (const id of cibles) {
+      const cible = participants.find((p) => p.id === id);
+      if (!cible || cible.id === lanceur?.id) continue;
+      const porteurVise = porteurDeLaLigne(cible, pcEntityIds);
+      const protection = effetsGardes.find((e) => e.bearer === porteurVise && e.garde);
+      if (!protection?.garde) continue;
+      const g = protection.garde;
+      const jet = resoudreJetPnj(ctx.sheet.savingThrows[g.ability].mod, g.dc, serverRng);
+      const lu = `sauvegarde de ${ABILITY_LABELS[g.ability]} : ${jet.total} (dé : ${jet.naturel}) contre DD ${g.dc}`;
+      if (jet.reussi) avertissements.push(`${ctx.entityName} passe outre ${protection.label} de ${cible.label} (${lu}).`);
+      else {
+        retenues.add(id);
+        avertissements.push(`${ctx.entityName} ne peut se résoudre à viser ${cible.label} (${protection.label}, ${lu}) : cette cible sort de l'activation.`);
+      }
+    }
+    if (retenues.size > 0) cibles = cibles.filter((id) => !retenues.has(id));
   }
 
   // Les nombres de celui qui active : ce que ses formules lisent.

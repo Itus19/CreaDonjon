@@ -395,3 +395,31 @@ describe("V4-177 — un compagnon à fiche de personnage joue son tour en solo",
 
 // V4-198 : le repos long des PNJ lit leur agenda complet.
 vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));
+
+describe("V4-195 — Sanctuaire posé par le personnage sur son compagnon", () => {
+  const sanctuaire = (dc: number) => ({
+    id: "fx-sanct",
+    entity_id: null,
+    combat_participant_id: "p-comp",
+    source_key: "sanctuary",
+    label: "Sanctuaire",
+    modifiers: [],
+    duration: { remainingRounds: 10, untilTurnEnd: null, untilRest: false },
+    payload: { effectId: "sanctuary", activationId: "cast", source: "pj", conditions: [], endsOn: [], concentration: false, tokenGrants: null, tokenUsesLeft: 0, startedRound: 1, garde: { ability: "wis", dc } },
+  });
+
+  it("le gobelin qui rate sa sauvegarde ne vise pas le compagnon et frappe le personnage", async () => {
+    lignes = [pj(), compagnon(), gobelin(), { ...gobelin(), id: "p-garde2", entity_id: "garde2", label: "le second gobelin", initiative: 5 }];
+    effetsEnBase = [sanctuaire(13)];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le gobelin ne peut se résoudre à viser Frère Aldric (Sanctuaire : sauvegarde de Sagesse ratée)");
+    expect(faits).not.toMatch(/le gobelin [^.]*Frère Aldric[^.]*touche/);
+  });
+
+  it("une sauvegarde réussie passe outre", async () => {
+    lignes = [pj(), compagnon(), gobelin(), { ...gobelin(), id: "p-garde2", entity_id: "garde2", label: "le second gobelin", initiative: 5 }];
+    effetsEnBase = [sanctuaire(5)];
+    const faits = (await jouer()).join(" ");
+    expect(faits).toContain("le gobelin passe outre Sanctuaire sur Frère Aldric (sauvegarde de Sagesse réussie)");
+  });
+});
