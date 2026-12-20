@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { zEquipmentCondition, zFormulaNode, zLocalized } from "./primitives";
-import { zCondition, type EffectNode } from "../../rules/triggers";
+import { zCondition } from "../../rules/triggers";
 import { appliedEffectIds, effectBrickPaths, EFFECT_TARGET_KINDS, zDurableEffect, zEffectList, zEffectTargets, zEffectVariant, zPassage } from "./effectVocabulary";
 
 // V4-61 (ADR 0152) : le vocabulaire commun vit dans `effectVocabulary.ts` ; ces noms restent pour les appelants.
