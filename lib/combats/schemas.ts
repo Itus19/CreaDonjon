@@ -150,10 +150,24 @@ const zDesDuCoupAuPassage = zDesDeLaTable.refine((des) => des.filter((d) => d.fa
 export const opportuniteTableSchema = z.object({ reactorId: z.string().uuid(), moverId: z.string().uuid(), frapper: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() }).strict();
 export type OpportuniteTableInput = z.infer<typeof opportuniteTableSchema>;
 
+/** V4-197 : la clé d'une place du demi-déplacement (`placesDuDemiDeplacement`). */
+const zClePlaceDeDanse = z.string().regex(/^(rester|ecarter|(allie|ennemi):[0-9a-f-]{36})$/);
+
 /** V4-109 (esquisse A) — répondre à une réaction offerte à la table (Représailles) : la règle en clé kebab-case, sans « : ». */
 export const reactionTableSchema = z
-  .object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/), reagir: z.boolean(), tableDice: zDesDuCoupAuPassage.optional() })
+  .object({
+    reactorId: z.string().uuid(),
+    sourceId: z.string().uuid(),
+    regle: z.string().regex(/^[a-z0-9-]{1,80}$/),
+    reagir: z.boolean(),
+    tableDice: zDesDuCoupAuPassage.optional(),
+    /** V4-197 (Déplacement exaltant, esquisse B) : la place du barde et, s'il en entraîne un, celle de l'allié (clés des places). */
+    danse: z.object({ barde: zClePlaceDeDanse, allie: z.object({ id: z.string().uuid(), cle: zClePlaceDeDanse }).strict().nullable() }).strict().optional(),
+  })
   .strict();
+
+/** V4-197 — demander les places de la danse (Déplacement exaltant) offertes sous une ligne. */
+export const placesDeDanseSchema = z.object({ reactorId: z.string().uuid(), sourceId: z.string().uuid(), regle: z.string().regex(/^[a-z0-9-]{1,80}$/) }).strict();
 
 /** V3.1-181 (ADR 0078) — Se cacher : le participant qui se cache (le MJ : n'importe lequel ; une joueuse : son PJ). */
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();

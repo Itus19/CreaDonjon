@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
-import { repondreReactionTable } from "@/lib/ui/reactionTableApi";
+import { placesDeDanse, repondreReactionTable, type PlacesDeDanse } from "@/lib/ui/reactionTableApi";
+import CarteDeDanse from "@/components/shell/combat/CarteDeDanse";
 
 /**
  * V4-109 (esquisse A, choix de l'auteur) — une réaction à un événement offerte
@@ -48,12 +49,26 @@ export default function OffreReaction({
   const contresort = regle === "counterspell";
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
+  // V4-197 (Déplacement exaltant, esquisse B) : une offre qui est une danse porte ses places (une lecture à l'ouverture).
+  const [danse, setDanse] = useState<PlacesDeDanse | null>(null);
+  useEffect(() => {
+    if (contresort) return;
+    let vivant = true;
+    placesDeDanse(campaignId, combatId, { reactorId, sourceId, regle })
+      .then((p) => {
+        if (vivant) setDanse(p);
+      })
+      .catch((e: unknown) => console.error("Places de la danse illisibles", e));
+    return () => {
+      vivant = false;
+    };
+  }, [campaignId, combatId, reactorId, sourceId, regle, contresort]);
 
-  async function repondre(reagir: boolean, tableDice?: readonly DeSaisiUi[]) {
+  async function repondre(reagir: boolean, tableDice?: readonly DeSaisiUi[], choixDeDanse?: { barde: string; allie: { id: string; cle: string } | null }) {
     setBusy(true);
     setErreur(null);
     try {
-      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir, ...(tableDice ? { tableDice } : {}) }, t("erreur"));
+      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir, ...(tableDice ? { tableDice } : {}), ...(choixDeDanse ? { danse: choixDeDanse } : {}) }, t("erreur"));
       onRepondu?.();
     } catch (e) {
       if (e instanceof ErreurDeReponse && estUnRefusDejaRepondu(e.statut) && onDejaRepondu) {
@@ -69,7 +84,15 @@ export default function OffreReaction({
 
   return (
     <div role="group" aria-label={t("aria", { source })} className="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2" data-testid="offre-reaction">
-      {vue === "joueuse" && contresort ? (
+      {danse ? (
+        <CarteDeDanse
+          source={source}
+          places={danse}
+          busy={busy}
+          onDanser={(choix) => void repondre(true, undefined, choix)}
+          onLaisser={() => void repondre(false, undefined, { barde: "rester", allie: null })}
+        />
+      ) : vue === "joueuse" && contresort ? (
         // V4-127 : le sort d'un monstre attend ; la joueuse contre elle-même (sa réaction et un emplacement).
         <>
           <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
@@ -83,6 +106,7 @@ export default function OffreReaction({
           <p className="text-xs text-ink-muted">{t("detailJoueuse")}</p>
         </>
       )}
+      {!danse && (
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
@@ -101,7 +125,8 @@ export default function OffreReaction({
           {t("laisser")}
         </button>
       </div>
-      {deDeLaTable && !contresort && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
+      )}
+      {deDeLaTable && !contresort && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}

@@ -81,6 +81,8 @@ vi.mock("@/src/server/repos/sessions", () => ({
 vi.mock("@/src/server/repos/activeEffects", () => ({ listFeatureEffectsForBearers: async () => [] }));
 vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: async () => ({ concentration: null }), applyRuntimeStateChange: async () => undefined }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => 9 } }));
+// V4-197 : un ennemi qui finit son tour au contact fait lire la fiche du personnage (Déplacement exaltant) ; ici, sans fiche.
+vi.mock("@/src/server/services/characterActions", async (importOriginal) => ({ ...(await importOriginal<typeof import("@/src/server/services/characterActions")>()), resolveCharacterActionContext: async () => null }));
 
 const { jouerTourDesPnj } = await import("./soloNpcTurns");
 const supabase = {} as SupabaseClient<Database>;

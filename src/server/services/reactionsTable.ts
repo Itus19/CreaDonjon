@@ -22,6 +22,9 @@ import { repondreContresortDuPj, sortDeMonstreEnAttente } from "@/src/server/ser
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { targetedRollSchema } from "@/lib/combats/schemas";
+import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { activationDeDanse, danserALaTable, placesDeLaDanse } from "@/src/server/services/deplacementExaltantTable";
+import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -37,27 +40,23 @@ export type RefusReactionTable = "not_found" | "forbidden" | "plus_en_attente";
  */
 export async function repondreReactionALaTable(
   supabase: TypedClient,
-  params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string; reagir: boolean; locale: Locale; /** V4-162 */ tableDice?: readonly DeSaisi[] }
-): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
-  const combat = await getCombatById(supabase, params.combatId);
-  if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };
-  if (combat.status !== "running") return { ok: false, reason: "plus_en_attente" };
-  const callerIsGm = (await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.reactorId })) === "ok";
-  if (!callerIsGm) {
-    const mien = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
-    const ligne = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.reactorId);
-    if (!ligne) return { ok: false, reason: "not_found" };
-    if (ligne.side !== "ally" || mien === null || ligne.entity_id !== mien) return { ok: false, reason: "forbidden" };
+  params: {
+    campaignId: string;
+    combatId: string;
+    userId: string;
+    reactorId: string;
+    sourceId: string;
+    regle: string;
+    reagir: boolean;
+    locale: Locale;
+    /** V4-162 */ tableDice?: readonly DeSaisi[];
+    /** V4-197 (Déplacement exaltant) : les places choisies. */
+    danse?: { barde: string; allie: { id: string; cle: string } | null };
   }
-  const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
-  const reacteur = lignes.find((l) => l.id === params.reactorId);
-  const source = lignes.find((l) => l.id === params.sourceId);
-  if (!reacteur || !source) return { ok: false, reason: "not_found" };
-  const usage = usageDe(reacteur);
-  const stamp = turnStamp(combat.round, combat.turn_index);
-  const offre = { regle: params.regle, sourceId: source.id };
-  const ouverte = offresDeReaction(usage.once, stamp).some((o) => o.regle === offre.regle && o.sourceId === offre.sourceId);
-  if (!ouverte || !reactionLibreCeRound(usage, combat.round)) return { ok: false, reason: "plus_en_attente" };
+): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
+  const lu = await lireOffreALaTable(supabase, params);
+  if (!lu.ok) return lu;
+  const { combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre } = lu;
   // V4-109 : Contresort d'un monstre, sur le sort suspendu d'un personnage ; le MJ seul en décide.
   if (params.regle === CONTRESORT) {
     // V4-127 : un personnage contre le sort d'un monstre (le sort attend sur la ligne du monstre) ; la joueuse répond pour le sien.
@@ -66,7 +65,78 @@ export async function repondreReactionALaTable(
     return repondreContresort(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale });
   }
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
+  // V4-197 (Déplacement exaltant, esquisse B) : la danse se joue avec ses places.
+  if (params.danse && !params.reagir) {
+    const apres = retirerOffreDeReaction(usage, offre);
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    return { ok: true, faits: [`${reacteur.label} laisse passer ${source.label}.`] };
+  }
+  if (params.reagir && params.danse) {
+    const ctx = await resolveCharacterActionContext(supabase, reacteur.entity_id, params.campaignId, params.locale);
+    const activation = ctx ? activationDeDanse(ctx, params.regle) : null;
+    if (!ctx || !activation) return { ok: false, reason: "not_found" };
+    const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const r = await danserALaTable(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, source, ctx, activation, regle: params.regle, choix: params.danse, pcEntityIds, callerIsGm, userId: params.userId, locale: params.locale });
+    if (!r.ok) return r;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: reacteur, note: r.faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+    return r;
+  }
+  return repondreAUneRiposte(supabase, params, { combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre });
+}
 
+/**
+ * V4-197 — l'offre ouverte sous la ligne de qui réagit, et le droit d'y répondre : le MJ pour toute ligne, une
+ * joueuse pour son personnage ; sa réaction encore libre ce round. Partagée par la réponse et les places de la danse.
+ */
+async function lireOffreALaTable(supabase: TypedClient, params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string }) {
+  const combat = await getCombatById(supabase, params.combatId);
+  if (!combat || combat.campaign_id !== params.campaignId) return { ok: false as const, reason: "not_found" as const };
+  if (combat.status !== "running") return { ok: false as const, reason: "plus_en_attente" as const };
+  const callerIsGm = (await checkCombatAccess(supabase, { userId: params.userId, campaignId: params.campaignId, combatId: params.combatId, participantId: params.reactorId })) === "ok";
+  if (!callerIsGm) {
+    const mien = await getClaimedCharacterEntityId(supabase, { campaignId: params.campaignId, userId: params.userId });
+    const ligne = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.reactorId);
+    if (!ligne) return { ok: false as const, reason: "not_found" as const };
+    if (ligne.side !== "ally" || mien === null || ligne.entity_id !== mien) return { ok: false as const, reason: "forbidden" as const };
+  }
+  const lignes = callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const reacteur = lignes.find((l) => l.id === params.reactorId);
+  const source = lignes.find((l) => l.id === params.sourceId);
+  if (!reacteur || !source) return { ok: false as const, reason: "not_found" as const };
+  const usage = usageDe(reacteur);
+  const stamp = turnStamp(combat.round, combat.turn_index);
+  const offre = { regle: params.regle, sourceId: source.id };
+  const ouverte = offresDeReaction(usage.once, stamp).some((o) => o.regle === offre.regle && o.sourceId === offre.sourceId);
+  if (!ouverte || !reactionLibreCeRound(usage, combat.round)) return { ok: false as const, reason: "plus_en_attente" as const };
+  return { ok: true as const, combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre };
+}
+
+/**
+ * V4-197 (Déplacement exaltant) — les places de la danse offertes sous la ligne de qui réagit, pour la carte.
+ * Coût : comme la réponse, sans écriture ; les fiches des alliés à portée.
+ */
+export async function placesDeLaDanseALaTable(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string; locale: Locale }
+): Promise<{ ok: true; places: ChoixExaltants; label: string } | { ok: false; reason: RefusReactionTable }> {
+  const lu = await lireOffreALaTable(supabase, params);
+  if (!lu.ok) return lu;
+  if (!lu.reacteur.entity_id) return { ok: false, reason: "not_found" };
+  const ctx = await resolveCharacterActionContext(supabase, lu.reacteur.entity_id, params.campaignId, params.locale);
+  const activation = ctx ? activationDeDanse(ctx, params.regle) : null;
+  if (!ctx || !activation) return { ok: false, reason: "not_found" };
+  const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+  return { ok: true, label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
+}
+
+/** V4-109 : la riposte (Représailles) ou son refus, après la lecture de l'offre. */
+async function repondreAUneRiposte(
+  supabase: TypedClient,
+  params: { campaignId: string; userId: string; reagir: boolean; locale: Locale; tableDice?: readonly DeSaisi[] },
+  lu: { combat: CombatRow; callerIsGm: boolean; lignes: CombatParticipantRow[]; reacteur: CombatParticipantRow; source: CombatParticipantRow; usage: ReturnType<typeof usageDe>; stamp: string; offre: { regle: string; sourceId: string } }
+): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
+  const { combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre } = lu;
+  if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
   let faits: string[];
   // V4-169 (ADR 0168) : l'offre se prend avant tout jet, en une fois dans la base ; la seconde réponse reçoit « plus en attente ».
   const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);

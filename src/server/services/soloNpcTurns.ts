@@ -216,6 +216,8 @@ import { opportunitesContreLePj } from "@/src/server/services/opportunite";
 import { freePlaces } from "@/src/core/rules/scenePositions";
 import { jetsDeConcentration } from "@/src/server/services/concentrationDesPnj";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
+import { dansePnjFinissant } from "@/src/server/services/deplacementExaltantSolo";
+import { vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
 import { allongeDesArmesTenues, allongeEnMetres, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
@@ -4287,6 +4289,48 @@ async function jouerTourDesPnjSansSelles(
       })
     : false;
 
+  /**
+   * V4-197 (Déplacement exaltant, esquisse B) — un ennemi finit son tour au contact du personnage : la danse se joue
+   * d'office (`dansePnjFinissant`). Rien n'est lu sans contact ; la fiche du personnage est celle du passage.
+   */
+  const danseApres = async (finissantId: string): Promise<void> => {
+    if (pause || !pj.entity_id) return;
+    const fin = lignes.find((l) => l.id === finissantId);
+    if (!fin || fin.id === pj.id || fin.is_ally === pj.is_ally || (pv.get(pj.id) ?? 0) <= 0) return;
+    const contact = at[pj.id] && at[fin.id] ? distance(at[pj.id]!, at[fin.id]!) <= CONTACT_METRES + 1e-9 : present.find((x) => x.entityId === fin.entity_id)?.zone === "engaged";
+    if (!contact) return;
+    try {
+      if (ficheDuPj === undefined) ficheDuPj = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      if (!ficheDuPj) return;
+      const r = await dansePnjFinissant(supabase, {
+        campaignId: params.campaignId,
+        combat,
+        callerId: params.callerId,
+        ctx: ficheDuPj,
+        pj,
+        finissant: fin,
+        lignes,
+        debout: (l) => (pv.get(l.id) ?? 0) > 0 && (l.id === pj.id || auCombat(l)) && peutReagir({ ...l, hp_current: pv.get(l.id) ?? l.hp_current }, scene, definitions),
+        at,
+        plan,
+        present,
+        demiVitesseDe: (l) => {
+          const v = l.entity_id ? vitessesDesFiches.get(l.entity_id) : undefined;
+          return Math.floor(((v ? vitesseDeDeplacement(v) : 9) / 2) * 10) / 10;
+        },
+      });
+      if (!r) return;
+      faits.push(...r.faits);
+      for (const [id, point] of Object.entries(r.positions)) {
+        at[id] = point;
+        bouges.add(id);
+      }
+      if (r.present) present = present.map((x) => r.present!.find((y) => y.entityId === x.entityId) ?? x);
+    } catch (err) {
+      console.error("[V4-197] Déplacement exaltant impossible", err);
+    }
+  };
+
   for (const pnj of suite) {
     // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
     if (montureControlee(clesDEtats(pnj))) continue;
@@ -4296,6 +4340,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-173 : arrêté sur les dégâts d'une action légendaire ; la reprise joue le tour de ce PNJ.
       if (pause) break;
       if (finissant) eteindreDefensesMulti(finissant);
+      if (finissant) await danseApres(finissant);
       finissant = pnj.id;
     } else if (pnj.id === enAttente.pnjParticipantId) finissant = pnj.id;
     // V4-114 : après les actions légendaires d'une autre créature, c'est lui qui porte les coups.
@@ -6094,6 +6139,7 @@ async function jouerTourDesPnjSansSelles(
   // V4-115 (F3) : après le tour du dernier, avant celui du personnage.
   if (pause === null && finissant && legendairesDe.size > 0) await actionsLegendairesApres(finissant, null);
   if (pause === null && finissant) eteindreDefensesMulti(finissant);
+  if (pause === null && finissant) await danseApres(finissant);
   // V4-184 : juste avant le tour du personnage, le regard qui répond au début de son tour (diable des chaînes).
   if (pause === null && !avantLePjSeulement) await regardsAvantLeTourDuPj();
 

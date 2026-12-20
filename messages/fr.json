@@ -2989,7 +2989,13 @@
     "detailJoueuse": "Représailles · ta réaction de ce round",
     "frapper": "Frapper {source}",
     "laisser": "Pas cette fois",
-    "erreur": "La réponse n'a pas pu partir. Réessaie."
+    "erreur": "La réponse n'a pas pu partir. Réessaie.",
+    "danseQuestion": "{source} finit son tour à ton contact. {nom} (réaction, 1 Inspiration) :",
+    "danseOuAller": "Où danser",
+    "danseEntrainer": "Entraîner :",
+    "dansePersonne": "Personne",
+    "danser": "Danser",
+    "danseLaisser": "Laisser passer"
   },
   "voletCombat": {
     "sousLEau": "Sous l'eau",

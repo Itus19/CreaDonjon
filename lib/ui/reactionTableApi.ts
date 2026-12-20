@@ -11,7 +11,7 @@ import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 export async function repondreReactionTable(
   campaignId: string,
   combatId: string,
-  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[] },
+  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[]; danse?: { barde: string; allie: { id: string; cle: string } | null } },
   parDefaut: string
 ): Promise<string[]> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reaction`, {
@@ -25,4 +25,51 @@ export async function repondreReactionTable(
   }
   const faits = lu && typeof lu === "object" ? (lu as { faits?: unknown }).faits : null;
   return Array.isArray(faits) ? faits.filter((f): f is string => typeof f === "string") : [];
+}
+
+/** V4-197 (Déplacement exaltant) : une place proposée, telle que le serveur la calcule. */
+export interface PlaceDeDanse {
+  cle: string;
+  label: string;
+  metres: number;
+}
+export interface PlacesDeDanse {
+  label: string;
+  barde: PlaceDeDanse[];
+  allies: { id: string; label: string; metres: number; places: PlaceDeDanse[] }[];
+}
+
+const lirePlaces = (v: unknown): PlaceDeDanse[] =>
+  Array.isArray(v)
+    ? v.flatMap((q) =>
+        q && typeof q === "object" && typeof (q as PlaceDeDanse).cle === "string" && typeof (q as PlaceDeDanse).label === "string" && typeof (q as PlaceDeDanse).metres === "number"
+          ? [{ cle: (q as PlaceDeDanse).cle, label: (q as PlaceDeDanse).label, metres: (q as PlaceDeDanse).metres }]
+          : [],
+      )
+    : [];
+
+/**
+ * V4-197 (Déplacement exaltant, esquisse B) — les places de la danse offertes sous une ligne :
+ * `POST …/reaction/places`, une lecture au montage de la carte. `null` : cette offre n'est pas une danse
+ * (Représailles) ou n'est plus ouverte ; la carte reste alors la carte habituelle.
+ */
+export async function placesDeDanse(campaignId: string, combatId: string, corps: { reactorId: string; sourceId: string; regle: string }): Promise<PlacesDeDanse | null> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reaction/places`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corps),
+  });
+  if (!res.ok) return null;
+  const lu: unknown = await res.json().catch(() => null);
+  if (!lu || typeof lu !== "object") return null;
+  const o = lu as { label?: unknown; places?: { barde?: unknown; allies?: unknown } };
+  const barde = lirePlaces(o.places?.barde);
+  if (barde.length === 0) return null;
+  const allies = Array.isArray(o.places?.allies)
+    ? o.places.allies.flatMap((a: unknown) => {
+        const x = a as { id?: unknown; label?: unknown; metres?: unknown; places?: unknown };
+        return typeof x.id === "string" && typeof x.label === "string" && typeof x.metres === "number" ? [{ id: x.id, label: x.label, metres: x.metres, places: lirePlaces(x.places) }] : [];
+      })
+    : [];
+  return { label: typeof o.label === "string" ? o.label : "", barde, allies };
 }
