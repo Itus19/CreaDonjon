@@ -2145,6 +2145,14 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "sansRecit": {
+      "bandeau": "Sans récit · faits du moteur",
+      "lieu": "Le lieu",
+      "presents": "Présents :",
+      "inconnus": "{n, plural, one {une personne que tu ne connais pas} other {# personnes que tu ne connais pas}}",
+      "pieces": "Pièces :",
+      "sorties": "Sorties :"
+    },
     "bandeauConduite": {
       "aria": "Ordre imposé",
       "note": "Ce que tu écris colore le récit, pas le geste.",
@@ -2355,6 +2363,7 @@
     "iaDelai": "Le fournisseur d'IA a mis trop de temps à répondre : le dernier tour est resté muet",
     "iaRefusee": "Le fournisseur d'IA a refusé la requête (modèle introuvable ou hors de ton offre, sans outils ou qui n'écrit pas de texte, ou adresse incorrecte) : le dernier tour est resté muet",
     "iaInutilisable": "Le modèle a répondu sans récit utilisable (il gère peut-être mal les outils) : le dernier tour est resté muet",
+    "iaSansRecit": "Sans récit : aucune IA n'est appelée, le tour s'affiche en faits du moteur",
     "iaInconnue": "Fournisseur d'IA : aucun tour joué pour l'instant",
     "iaChoixModele": "Modèle d'IA utilisé",
     "iaChoixEchec": "Le changement de modèle a échoué.",
@@ -2363,6 +2372,7 @@
     "iaCourt": {
       "inconnu": "IA : aucun tour joué",
       "repond": "IA : dernier tour raconté",
+      "sans_recit": "Sans récit",
       "aucun_fournisseur": "Aucune IA déclarée",
       "quota": "IA muette : quota atteint",
       "limite": "IA muette : trop d'appels",
@@ -5726,6 +5736,11 @@
     },
     "recit": {
       "titre": "Le récit",
+      "cran": "Le cran du récit",
+      "cran_aucun": "Sans récit",
+      "cran_recit": "Récit",
+      "cranAide_aucun": "Aucune IA n'est appelée : le tour s'affiche en faits du moteur. Les mêmes règles, les mêmes jets. Tu ne peux pas encore parler aux présents.",
+      "cranAide_recit": "L'IA raconte chaque tour. Le jeu est le même qu'au cran « sans récit ».",
       "personne": "À qui parle le récit",
       "tu": "Tu",
       "vous": "Vous",

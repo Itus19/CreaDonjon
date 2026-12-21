@@ -75,7 +75,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-28](backlog-v4/04-le-moteur-prepare-l-ia-raconte/28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio | — |
 | [V4-29](backlog-v4/04-le-moteur-prepare-l-ia-raconte/29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR | — |
 | [V4-31](backlog-v4/04-le-moteur-prepare-l-ia-raconte/31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait | — |
-| [V4-225](backlog-v4/04-le-moteur-prepare-l-ia-raconte/225-jouer-sans-recit.md) | ☐ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls | — |
+| [V4-225](backlog-v4/04-le-moteur-prepare-l-ia-raconte/225-jouer-sans-recit.md) | ☑ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls | — |
 | [V4-226](backlog-v4/04-le-moteur-prepare-l-ia-raconte/226-le-moteur-dit-la-scene.md) | ☐ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) | — |
 | [V4-227](backlog-v4/04-le-moteur-prepare-l-ia-raconte/227-concevoir-la-conversation-par-sujets.md) | ☐ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification | — |
 | [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |

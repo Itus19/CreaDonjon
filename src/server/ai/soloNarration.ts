@@ -40,7 +40,7 @@ import { loadSceneView } from "@/src/server/services/soloScene";
 import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { resolveProviderForUser } from "./resolveProvider";
+import { partieSansRecit, resolveProviderForUser } from "./resolveProvider";
 import { indexWorldStep } from "./wikiSearch";
 import { after } from "next/server";
 import type { RaisonSansNarration } from "@/src/core/ai/providerError";
@@ -1076,6 +1076,8 @@ export async function narrerTourSoloSansFaillir(
   try {
     // V3.1-224 (ADR 0103) : le fournisseur du COMPTE qui joue, sinon celui de
     // l'environnement, sinon aucun — et le tour reste joué, muet (V3.1-223).
+    // V4-225 : au cran « sans récit », rien ne part, et ce n'est pas une panne.
+    if (await partieSansRecit(supabase, params.campaignId)) return { ok: false, raison: "sans_recit" };
     const provider = await resolveProviderForUser(supabase, params.userId);
     if (!provider) return { ok: false, raison: "aucun_fournisseur" };
     const [viewer, sessionId] = await Promise.all([

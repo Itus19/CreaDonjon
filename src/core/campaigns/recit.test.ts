@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RECIT, REGISTRE_MAX, STYLE_MATURE_MAX, mergeRecit, parseRecit, zRecitPatch } from "./recit";
+import { DEFAULT_RECIT, REGISTRE_MAX, STYLE_MATURE_MAX, mergeRecit, parseRecit, sansRecit, zRecitPatch } from "./recit";
 
 describe("réglage « Récit » (V3.2-5)", () => {
   it("une colonne vide donne le défaut : « tu », registre de l'auteur, scènes intimes coupées", () => {
@@ -52,5 +52,23 @@ describe("réglage « Récit » (V3.2-5)", () => {
   it("fusionne champ par champ", () => {
     expect(mergeRecit(DEFAULT_RECIT, { scenes_intimes: true })).toEqual({ ...DEFAULT_RECIT, scenes_intimes: true });
     expect(mergeRecit(DEFAULT_RECIT, undefined)).toBe(DEFAULT_RECIT);
+  });
+});
+
+describe("V4-225 : le cran « sans récit »", () => {
+  it("une partie sans cran garde le récit, et un cran illisible y retombe", () => {
+    expect(DEFAULT_RECIT.cran).toBe("recit");
+    expect(parseRecit({}).cran).toBe("recit");
+    expect(parseRecit({ cran: "enorme" }).cran).toBe("recit");
+    expect(sansRecit(parseRecit({}))).toBe(false);
+  });
+
+  it("le cran aucun se lit, s'écrit et se change en cours de partie", () => {
+    expect(zRecitPatch.safeParse({ cran: "aucun" }).success).toBe(true);
+    expect(zRecitPatch.safeParse({ cran: "autre" }).success).toBe(false);
+    const sans = mergeRecit(DEFAULT_RECIT, { cran: "aucun" });
+    expect(sansRecit(sans)).toBe(true);
+    expect(parseRecit(sans)).toEqual(sans);
+    expect(sansRecit(mergeRecit(sans, { cran: "recit" }))).toBe(false);
   });
 });

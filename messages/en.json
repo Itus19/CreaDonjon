@@ -2144,6 +2144,14 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "sansRecit": {
+      "bandeau": "No narration · engine facts",
+      "lieu": "The place",
+      "presents": "Present:",
+      "inconnus": "{n, plural, one {one person you don't know} other {# people you don't know}}",
+      "pieces": "Rooms:",
+      "sorties": "Exits:"
+    },
     "bandeauConduite": {
       "aria": "Imposed order",
       "note": "What you write colours the story, not the gesture.",
@@ -2354,6 +2362,7 @@
     "iaDelai": "The AI provider took too long to answer: the last turn stayed silent",
     "iaRefusee": "The AI provider rejected the request (model not found or not in your plan, without tool support or not writing text, or wrong address): the last turn stayed silent",
     "iaInutilisable": "The model answered without a usable narration (it may not handle tools well): the last turn stayed silent",
+    "iaSansRecit": "No narration: no AI is called, the turn shows the engine's facts",
     "iaInconnue": "AI provider: no turn played yet",
     "iaChoixModele": "AI model in use",
     "iaChoixEchec": "Switching the model failed.",
@@ -2362,6 +2371,7 @@
     "iaCourt": {
       "inconnu": "AI: no turn played",
       "repond": "AI: last turn narrated",
+      "sans_recit": "No narration",
       "aucun_fournisseur": "No AI set up",
       "quota": "AI silent: quota reached",
       "limite": "AI silent: too many calls",
@@ -5722,6 +5732,11 @@
     },
     "recit": {
       "titre": "Narration",
+      "cran": "Narration level",
+      "cran_aucun": "No narration",
+      "cran_recit": "Narration",
+      "cranAide_aucun": "No AI is called: the turn shows the engine's facts. Same rules, same rolls. You cannot talk to people present yet.",
+      "cranAide_recit": "The AI narrates each turn. The game is the same as with no narration.",
       "personne": "Who the narration addresses",
       "tu": "You (informal)",
       "vous": "You (formal)",

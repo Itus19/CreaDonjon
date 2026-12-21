@@ -690,7 +690,7 @@ async function resolveRecentHistory(
  * filtrés pour CE viewer, règle 5, puis leurs segments) et ses pièces
  * visibles (blocs `rooms`, V3.2-19). Une seule lecture de plus par tour narré.
  */
-async function resolveLocationPage(
+export async function resolveLocationPage(
   supabase: TypedClient,
   locationId: string,
   lecteurs: { joueur: Viewer; mj: Viewer }
@@ -725,7 +725,7 @@ async function resolveLocationPage(
  * sont jamais des lieux). Trois lectures par tour narré : les arêtes, la
  * visibilité des blocs, les noms.
  */
-async function resolveMoveTargets(supabase: TypedClient, worldId: string, locationId: string, viewer: Viewer): Promise<{ id: string; name: string }[]> {
+export async function resolveMoveTargets(supabase: TypedClient, worldId: string, locationId: string, viewer: Viewer): Promise<{ id: string; name: string }[]> {
   const voisins = lieuxVoisins(locationId, await listPartOfRelationsForWorld(supabase, worldId));
   if (voisins.length === 0) return [];
   const [rows, entities] = await Promise.all([listBlockVisibilityForEntities(supabase, voisins), listEntitiesByIds(supabase, voisins)]);

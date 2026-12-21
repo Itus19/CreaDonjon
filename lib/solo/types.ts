@@ -170,6 +170,11 @@ export interface SceneView {
    * pas pour lui (survie coupée, ou pas encore commencée).
    */
   survival?: { faim: JaugeFaim; soif: JaugeSoif } | null;
+  /**
+   * V4-225 — au cran « sans récit » : ce que le wiki laisse voir du lieu au personnage (personne ne le décrit).
+   * Absent aux autres crans.
+   */
+  lieu?: { description: string | null; pieces: string[]; sorties: string[] };
   present: {
     entityId: string;
     name: string;

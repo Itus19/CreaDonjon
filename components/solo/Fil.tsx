@@ -183,8 +183,31 @@ function OuvertureRow({ item, raconter }: { item: Extract<FilItem, { kind: "open
   );
 }
 
-function PlayerActionRow({ item }: { item: Extract<FilItem, { kind: "player_action" }> }) {
-  return <p className={`${BULLE_JOUEUR} text-sm text-ink`}>{item.text}</p>;
+/** V4-225 — un chiffre d'un fait du moteur, en retrait : monospace, couleur d'accent. */
+function FaitDuMoteur({ fait }: { fait: string }) {
+  return (
+    <p className="max-w-[110ch] text-sm leading-relaxed text-ink">
+      {fait.split(/(\d+)/).map((morceau, i) =>
+        i % 2 === 1 ? (
+          <span key={i} className="font-mono text-accent">
+            {morceau}
+          </span>
+        ) : (
+          morceau
+        ),
+      )}
+    </p>
+  );
+}
+
+function PlayerActionRow({ item, sansRecit }: { item: Extract<FilItem, { kind: "player_action" }>; sansRecit: boolean }) {
+  return (
+    <>
+      <p className={`${BULLE_JOUEUR} text-sm text-ink`}>{item.text}</p>
+      {/* V4-225 : sans récit, ce sont les faits du moteur, dans l'ordre où il les a écrits, qui disent le tour. */}
+      {sansRecit && item.facts.map((fait, i) => <FaitDuMoteur key={i} fait={fait} />)}
+    </>
+  );
 }
 
 /**
@@ -377,6 +400,7 @@ export default function Fil({
   reponseQuete = null,
   onQueteRepondue = () => {},
   raconterOuverture = null,
+  sansRecit = false,
 }: {
   items: FilItem[] | null;
   /** V3.2-20 : réglage de partie, DD et issue des jets visibles. */
@@ -394,7 +418,10 @@ export default function Fil({
   onQueteRepondue?: (scene: SceneView | null) => void;
   /** V3.2-213 : redemande la narration de l'ouverture quand l'IA ne l'a pas racontée ; `null` : pas de bouton. */
   raconterOuverture?: ((eventId: string) => Promise<void>) | null;
+  /** V4-225 : le cran « sans récit » — les faits du moteur remplacent le récit, et l'ouverture ne se redemande pas. */
+  sansRecit?: boolean;
 }) {
+  const t = useTranslations("solo");
   if (items === null) {
     return <p className="text-sm text-ink-muted">Chargement…</p>;
   }
@@ -412,18 +439,19 @@ export default function Fil({
     // pas : il ne réduit pas la largeur minimale d'une bulle, qui déborderait quand même.
     <LiensContexte.Provider value={liens}>
       <div className="flex flex-col items-stretch gap-2 wrap-anywhere">
+        {sansRecit && <p className="self-start rounded-md border border-accent/40 bg-accent/10 px-2 py-1 text-xs text-accent">{t("sansRecit.bandeau")}</p>}
         {items.map((item) => {
           switch (item.kind) {
             case "narration":
               return <NarrationRow key={filRowKey(item)} item={item} />;
             case "player_action":
-              return <PlayerActionRow key={filRowKey(item)} item={item} />;
+              return <PlayerActionRow key={filRowKey(item)} item={item} sansRecit={sansRecit} />;
             case "roll":
               return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} />;
             case "rule_application":
               return <RuleApplicationRow key={filRowKey(item)} item={item} />;
             case "opening":
-              return <OuvertureRow key={filRowKey(item)} item={item} raconter={raconterOuverture} />;
+              return <OuvertureRow key={filRowKey(item)} item={item} raconter={sansRecit ? null : raconterOuverture} />;
             case "world_update":
               return <WorldUpdateRow key={filRowKey(item)} item={item} />;
             case "note":
