@@ -10,6 +10,22 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - Le banc tourne à la main et en test léger (une graine) ; jamais contre la base (`docs/QUOTAS.md`).
 - Chaque ticket des thèmes 07, 08, 09 et 11 ajoute ses vérifications au banc.
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/histoire-du-monde.md` §12.8, §12.9 et §13.9.
+
+*La chaîne des causes d'abord.* `chaineDesCauses(journal, id, profondeur = 3)` dans `sim/journal.ts` : elle suit `cause.because` d'événement en événement et rend un arbre plat (identifiant, genre, année, profondeur). Elle lit un index `Map` construit une fois par l'appelant, hors du pas annuel. Un identifiant absent du journal (un événement tombé au tamis) arrête la branche sans erreur.
+
+*Le banc.* `scripts/apercu-coherence.ts`, sur le modèle de `apercu:histoire` : Anteau (si l'export est là) et vingt graines du monde d'essai, 2 000 ans. Une vérification est un objet `{ cle, libelle, mesure(simulation), min?, max? }` dans une liste par thème (`sim/coherence/`) : chaque ticket des thèmes 07, 08, 09 et 11 y ajoute les siennes, sans toucher au script. La sortie : une ligne par vérification, la valeur, la fourchette, et « écart » le cas échéant ; un code de sortie non nul s'il y a un écart.
+
+*Les vérifications de départ.* Celles du ticket, plus les lignes du §12.8 ; les cibles du §13.9 arrivent avec leur ticket. « Chaque événement a une cause » : la part des événements sans `cause`, par genre, avec la liste fermée des genres qui ont le droit de ne pas en avoir (une fondation du plan, un tirage du climat).
+
+*Le temps.* Une minute au plus pour le banc entier. Si les vingt graines ne tiennent pas, passer à dix graines à 2 000 ans et dix à 300 ans, et le dire. Le test léger (une graine, 300 ans) entre dans `npm run test:core`. Jamais contre la base.
+
+*Pièges.* Le banc mesure, il ne corrige pas : un écart se note dans ce ticket avec le ticket qui le reprend, on ne retouche pas une couche ici. Les fourchettes sont celles des specs, jamais resserrées pour faire passer le banc.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : lancer le banc et résumer les écarts.
 
 **Critères d'acceptation**

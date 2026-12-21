@@ -1,4 +1,4 @@
-# ☐ V4-213 — Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-213 — Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,9 +17,18 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Les sections et l'ADR sont fusionnés, les choix de l'auteur posés et notés.
-- [ ] Chaque ticket V4-214 à V4-223 a ses lignes directrices, et aucun ne demande de migration sans le dire.
+- [x] Les sections et l'ADR sont fusionnés, les choix de l'auteur posés et notés.
+- [x] Chaque ticket V4-214 à V4-223 a ses lignes directrices, et aucun ne demande de migration sans le dire.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (21 décembre, Fable).
+- **ADR 0182** (proposée) : les flux restent des agrégats par lien et par année, rangés dans trois tiroirs (recalculé, gardé, matérialisé) ; le jeu revient dans la simulation par une liste fermée de huit faits qui pèsent, appliqués au début du pas annuel suivant ; une seule source par mesure entre l'histoire et le régime d'une ville.
+- **`specs/histoire-du-monde.md` §13** : le modèle commun et ses trois mesures partagées (`misere`, `garde`, `trafic`), le trafic d'un lien et ce qu'il laisse, les gens qui passent, les bandes et les compagnies, les drogues et les commerces du vice dans une société, la servitude qui circule, le retour du présent dans le pas annuel, les cibles de réglage et le budget. Quatre couches nouvelles : `routes`, `bandes`, `vice`, `servitude`, entre l'économie et la politique.
+- **`specs/economie-des-denrees.md`** : la famille `drugs` (§3.3), les politiques « encadré » et « tenu par l'État » (§6), les quatre commerces de l'ombre et leurs cinq statuts légaux (§6.2).
+- **`specs/vie-du-monde.md`** : la condition matérielle d'une personne (§16) et le tamis du présent (§17).
+- **Lignes directrices** dans chaque ticket V4-214 à V4-223 : état ajouté, formules, pièges, tests, vérifications du banc, budget, et une ligne « Migration ». Aucun ticket n'en demande une d'office ; V4-221 (les exceptions de condition d'une personne calculée) et V4-220 (le rangement des faits en attente) disent quand il faudrait s'arrêter et demander.
+- **Les choix de l'auteur du 20 décembre** sont posés : la liste des substances entière, la dépendance d'après Pathfinder 1 traduite en 2024, les huit formes de servitude, les commerces du vice dans la simulation avec les statuts « encadré » et « tenu par l'État », le thème après le récit et les règles jouables.
+- **Ce qui attend l'auteur** : les chiffres de la dépendance (tableau proposé dans V4-218) et les prix par dose (`specs/economie-des-denrees.md` §3.3) sont des propositions ; ils se valident avant que V4-217 et V4-218 se codent, et vont alors en données dans le ruleset personnel.
+- V4-222 dépend maintenant de V4-223 (la chaîne des causes).
+- Rien que de la documentation : aucun code, aucune migration.

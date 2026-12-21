@@ -11,6 +11,28 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Au présent** : une rencontre de brigands sur un lien de son territoire **est** cette bande (même chef, mêmes effectifs, même repaire) ; ses membres se matérialisent à graine fixe ; ses pertes comptent (V4-220) ; le repaire est un lieu d'aventure (V4-43). Les mercenaires sans contrat se louent (V4-97, les gages).
 - **Ce qu'on en dit** : rumeurs et figures (le chef devient une figure, V3.2-200, s'il marque).
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/histoire-du-monde.md` §13.4.
+
+*État ajouté* (clé facultative `bandes`) : une liste d'objets plats `{ id, genre, naissance, cause, because, origine, liens, effectif, butin, graine, sansContrat }`, soixante-quatre vivantes au plus ; `id` stable (`bande:année:ville d'origine`). Une bande finie quitte l'état une fois son événement écrit.
+
+*Naissance.* Par région et par an, graine `history:bandes` : `0,004 × conditions`, où chaque condition présente multiplie (guerre perdue ou finie depuis moins de cinq ans ×6 ; famine ×3 ; persécution ×3 ; ville ruinée depuis moins de dix ans ×2 ; lien fréquenté de garde sous 0,4 ×3). Sans aucune condition : zéro (test « hors de ses conditions, jamais »). La cause écrite est la condition la plus lourde. Effectif de départ : 20 à 60, tiré. Le territoire : les liens de la ville d'origine au plus fort `trafic × (1 − garde)`.
+
+*Chaque année.* Prise, croissance, pression sur l'ouverture des liens, répression, fins : §13.4. La pression s'applique au commerce de l'année suivante (la couche lit l'état, elle n'appelle pas l'économie). Un seul événement par bande, à sa fin (§12.2), genre `band`, famille `politique`, daté de sa naissance, avec son année de fin, sa cause de naissance et sa fin ; une bande encore vivante au présent s'écrit à la clôture avec `endYear: null`.
+
+*Devenir seigneur.* Passer par la fonction qui fonde un État après une sécession (`sim/revoltes.ts`) : ne pas écrire une seconde façon de créer un État. Le chef devient une figure (V3.2-200).
+
+*Au présent.* `bandeDuLien(instantané, lien)` ; `humeurDeLaBande` reçoit la graine de la bande au lieu de celle de la rencontre ; le chef et le repaire sortent de `deriveSeed(graine de la bande, "chef")` et `"repaire"`. Sans bande : les brigands d'aujourd'hui, à 0,3 fois leur taux. Les pertes infligées par le personnage sont le fait `bande_touchee` de V4-220 : ce ticket écrit le fait, V4-220 l'applique.
+
+*Pièges.* Ne pas tirer les membres au loin (un nombre suffit). Ne pas laisser une bande fermer tout à fait un lien : l'ouverture ne descend pas sous 0,7 par son seul effet, sinon la ville s'affame et la couche des récoltes s'emballe. Une bande ne naît pas dans une région sans lien.
+
+*Banc.* Les quatre lignes « bandes » du §13.9 ; chaque naissance a une cause ; aucune famine dont la seule cause est une bande.
+
+*Budget.* Sous 30 ms sur Anteau à 2 000 ans.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**

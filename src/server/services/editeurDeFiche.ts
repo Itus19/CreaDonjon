@@ -21,8 +21,9 @@ type TypedClient = SupabaseClient<Database>;
  * V4-63 — l'éditeur de fiche unique, côté serveur (`specs/editeur-de-fiche.md`
  * §4.3). Une lecture et une écriture, les mêmes pour toutes les familles :
  *
- * - `lireFichePourEditeur` rend les blocs tels que le moteur les lit (données
- *   de base, jamais la traduction d'affichage), dans la variante active ;
+ * - `lireFichePourEditeur` rend les blocs tels que le moteur les lit, dans la
+ *   variante active, la traduction de la personne posée sur la base avant les
+ *   surcharges (comme la page de la fiche) ;
  * - `enregistrerFiche` crée une fiche dans la variante active, réécrit une
  *   fiche maison en place, ou surcharge bloc par bloc une fiche héritée.
  *
@@ -57,11 +58,11 @@ function estMaison(own: readonly { action: string }[]): boolean {
   return own.some((r) => r.action === "add_entry" || r.action === "replace_entry");
 }
 
-export async function lireFichePourEditeur(supabase: TypedClient, params: { worldId: string; entryKey: string }): Promise<LectureFiche> {
+export async function lireFichePourEditeur(supabase: TypedClient, params: { worldId: string; entryKey: string; locale?: string }): Promise<LectureFiche> {
   const v = await varianteActive(supabase, params.worldId);
   if (!v.ok) return v;
   const [resolue, own] = await Promise.all([
-    resolveEntryBlocksInRuleset(supabase, v.rulesetId, params.entryKey),
+    resolveEntryBlocksInRuleset(supabase, v.rulesetId, params.entryKey, params.locale),
     listOverridesForRuleset(supabase, v.rulesetId, params.entryKey),
   ]);
   if (!resolue || resolue.name === null) return { ok: false, reason: "not_found" };
@@ -103,7 +104,7 @@ async function classesInconnues(supabase: TypedClient, rulesetId: string, blocks
 
 export async function enregistrerFiche(
   supabase: TypedClient,
-  params: { worldId: string; entryKey?: string; entryType: string; name: string; blocks: readonly BlocDeFiche[] }
+  params: { worldId: string; entryKey?: string; entryType: string; name: string; blocks: readonly BlocDeFiche[]; locale?: string }
 ): Promise<EnregistrementFiche> {
   const construite = construireFiche({ entryType: params.entryType, name: params.name, blocks: params.blocks });
   if (!construite.ok) return refus("invalid", construite.erreurs);
@@ -132,7 +133,8 @@ export async function enregistrerFiche(
 
   // Modifier une fiche héritée : une surcharge par bloc qui change.
   if (!v.parentId) return refus("not_found");
-  const dessous = await resolveEntryBlocksInRuleset(supabase, v.parentId, params.entryKey);
+  // Comparé dans la langue où on l'a lu : un bloc traduit et inchangé ne s'écrit pas en surcharge.
+  const dessous = await resolveEntryBlocksInRuleset(supabase, v.parentId, params.entryKey, params.locale);
   if (!dessous || dessous.name === null) return refus("not_found");
   if (dessous.entryType !== fiche.entry_type) return refus("type_mismatch");
 

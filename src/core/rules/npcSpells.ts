@@ -1,5 +1,6 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
 import type { Modifier } from "../schemas/rule-blocks/primitives";
+import { etatsTenusParLeSort } from "./desarmement";
 import { exclueParSesEtats, exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
 import type { ActionRestriction, EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
@@ -443,7 +444,8 @@ export function effetDEtatsDuSort(p: {
     label: p.nom,
     bearer: p.porteur,
     source: `participant:${p.lanceurId}`,
-    conditions: [...p.etats],
+    // V4-195 (Terreur) : l'arme lâchée reste au sol quand le sort finit.
+    conditions: etatsTenusParLeSort(p.etats),
     modifiers: [...(p.modifiers ?? [])],
     ...(p.restrictions && p.restrictions.length > 0 ? { restrictions: [...p.restrictions] } : {}),
     concentration: p.concentration,

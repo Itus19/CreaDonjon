@@ -1,4 +1,4 @@
-import CreateHomebrewFeatureForm from "@/components/rules/CreateHomebrewFeatureForm";
+import CreerUneFiche from "@/components/rules/editeur/CreerUneFiche";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 import { RULE_TOOL_LABELS } from "@/components/shell/windowRefs";
 
@@ -12,7 +12,7 @@ export default async function NouveauDonPage({ params }: { params: Promise<{ wor
         badge=""
         homeHref={`/m/${worldSlug}/regles`}
       />
-      <CreateHomebrewFeatureForm worldSlug={worldSlug} />
+      <CreerUneFiche worldSlug={worldSlug} entryType="feature" />
     </>
   );
 }

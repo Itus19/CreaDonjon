@@ -644,6 +644,11 @@ export const zDurableEffect = z.object({
       dc: zFormulaNode,
       /** Une autre créature à cette distance (mètres) peut aussi, par son action, tenter de libérer le porteur. */
       others_within: z.number().positive().max(9).optional(),
+      /**
+       * V4-195 (Détection des pensées) : réussie, la libération met aussi fin aux effets de la source qui portent ces
+       * étiquettes (« en cas de réussite, le sort prend fin »).
+       */
+      ends_source_tags: z.array(z.enum(EFFECT_TAGS)).min(1).max(4).optional(),
     })
     .optional(),
   /** V4-108 (D5, D6) : la zone qui dure, portée par cet effet. */

@@ -12,6 +12,38 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Les PNJ** : un PNJ dépendant le porte dans sa psyché comme un besoin (V4-221) : c'est un levier (il vend un secret pour une dose, il vole), un secret qu'on peut découvrir, une faiblesse qu'un autre exploite (intrigues).
 - **À l'écran** : la dépendance du personnage se lit sur sa fiche comme une affliction ; une dépendance cachée d'un PNJ suit la visibilité (règle 5).
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/vie-du-monde.md` §16 (la dépendance dans la condition d'une personne) ; `docs/economie/substances.md` (les degrés).
+
+*Où ça vit.* Une famille de plus dans `rules/afflictions.ts` : `dependance`, à côté de `poison` et `contagion`. Elle vit dans un effet qui dure (`ActiveDurableEffect`), avec `EtatDAffliction` : les prises de la fenêtre (dates), les jours sans prise, les réussites d'affilée, le DD courant, les niveaux d'Épuisement posés par le manque. Du Zod sur des données déjà en JSON : pas de SQL. Aucune brique nouvelle : désavantage, Épuisement et effets de la prise passent par les briques existantes.
+
+*Les chiffres : une proposition, à valider par l'auteur.* Ils vont en données dans le ruleset personnel (une table des degrés, et pour chaque substance son degré, son effet et, si besoin, son propre DD) ; le moteur n'en fixe aucun en dur. Les tests injectent une table d'essai.
+
+| | Légère | Moyenne | Sévère |
+|---|---|---|---|
+| DD de base (sauvegarde de Constitution) | 10 | 13 | 16 |
+| Prises dans la fenêtre de 7 jours avant le premier jet | à la 4ᵉ | à la 3ᵉ | à la 2ᵉ |
+| Délai sans prise avant le manque | 3 jours | 2 jours | 1 jour |
+| Effet du manque, tant qu'il dure | désavantage aux tests d'une caractéristique (celle que dit la substance) | 1 niveau d'Épuisement | 2 niveaux d'Épuisement, qu'aucun repos ne retire |
+| Réussites d'affilée pour guérir | 2 | 3 | 3 |
+
+*Les quatre temps.*
+- **La prise** : l'effet de la substance (données). À partir du seuil du tableau, chaque prise demande une sauvegarde ; chaque prise de plus dans la fenêtre monte le DD de 2. Un échec installe la dépendance, au degré de la substance. Une seule prise n'installe donc jamais rien.
+- **La tolérance** : une personne dépendante ne tire l'effet de sa substance que pendant la moitié de sa durée.
+- **Le manque** : passé le délai, un jet par jour, à l'aube. Le DD part du DD courant (la base, plus 2 par prise de trop) et baisse de 2 par jour jusqu'à la base. Échec : l'effet du manque dure jusqu'à l'aube suivante et les réussites repartent de zéro. Réussite : pas d'effet ce jour-là, une réussite de plus.
+- **Le sevrage** : les réussites d'affilée du tableau guérissent. Une prise pendant le manque le fait cesser tout de suite, retire l'Épuisement qu'il a posé, remet le DD au plus haut atteint et efface les réussites : c'est la rechute.
+
+*Les soins.* Restauration partielle : compte pour une réussite et lève l'effet du jour. Restauration supérieure et Guérison : guérissent. Une personne qui soigne, un jour de repos : test de Médecine DD 15, qui donne l'avantage au jet du jour.
+
+*Les PNJ.* Même fonction, mêmes données. Un PNJ tiré dépendant à la découverte (part de consommateurs de sa ville, V4-217) ne garde rien : son état sort de sa graine et de la date ; il ne se garde que s'il change en jeu, comme toute affliction d'un PNJ. La dépendance entre dans sa condition (V4-221) : en manque, +25 de pression.
+
+*Attribution.* Ce qui est repris de *Drugs and Addiction* (GameMastery Guide, licence OGL) se cite dans `NOTICE.md`, avec le texte de licence demandé.
+
+*Pièges.* Ne pas poser un Épuisement que rien ne retire : celui du manque s'en va avec la guérison ou la prise. Le jet du manque suit l'horloge du jeu (`minuteDeJeu`, `prochaineAube`), y compris pendant un voyage ou un long repos. Les excitants ordinaires ont un degré léger : leur manque ne doit pas devenir une corvée (désavantage, jamais d'Épuisement).
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**

@@ -12,6 +12,30 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **De près** : un PNJ peut être asservi, affranchi, ancien captif, marchand, maître ; c'est son statut, son histoire et sa psyché. Le personnage peut être capturé et vendu (la suite de la captivité reste racontée avec des jets ordinaires, décision de l'auteur du 28 novembre), racheter ou libérer quelqu'un, et en porter les suites (loi du lieu, réputation, V4-220).
 - **Bornes** : celles de V4-50. Les faits existent ; ce que le récit montre suit les réglages de contenu de la partie ; aucune violence sexuelle mise en scène.
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/histoire-du-monde.md` §13.6. Bornes : V4-50.
+
+*La liste d'abord.* `sim/servitude.ts` exporte les huit formes (identifiants : `chattel`, `serfdom`, `debt_bondage`, `indenture`, `penal_labour`, `corvee`, `war_captives`, `temple_servitude`) et lesquelles sont « dures » (`chattel`, `war_captives`, `penal_labour`). V4-50 la lit ; si V4-50 passe avant, c'est lui qui la pose, au même endroit.
+
+*État ajouté* (clé facultative `servitude`) : par État, `formes[e]` : huit entiers (0 interdite, 1 tolérée, 2 admise) ; par ville, `asservis[i]` (part, 0 à 0,5) et `origine[i]` : l'État d'où vient la plus grande part (pour la rancune).
+
+*Le statut de départ.* D'après les mœurs (V4-35) et les classes (V4-39) quand ils existent ; sinon tiré une fois par la graine de l'État : chaque forme dure est admise une fois sur trois, tolérée une fois sur trois ; le servage et la corvée, une fois sur deux.
+
+*Formules.* Entrées (5 % d'une ville prise, 0,5 % par an sous les raids, 0,1 % par an × `misere`), sorties (2 % par an, fuites de 0,5 % par an par lien ouvert vers un État qui interdit), revenu `× (1 + 0,3 × asservis)`, stabilité `− 0,05 × part moyenne` par an au-dessus de 0,2, révolte servile `base × asservis × (1 − stabilité)` doublée par la famine : §13.6. Les captifs d'une ville prise **quittent sa population** et s'ajoutent à celle des villes-marchés du vainqueur, avec leur peuple : la population du monde est conservée (vérification du banc).
+
+*La révolte et l'abolition.* La révolte servile passe par la couche des révoltes, avec la cause `servitude` : un seul chemin pour les révoltes. L'abolition est une réponse à une crise (V4-36), après une révolte servile, ou quand les mœurs changent : la forme passe à interdite, la part tombe en dix ans, stabilité −0,1 l'année de l'édit. Événement `abolition`, famille `politique`, avec sa cause. Une forme interdite peut revenir, par la même porte, après une guerre gagnée par un État endetté.
+
+*De près.* Le statut d'une personne tirée suit la part de sa ville (V4-221, champ `statut`). Un marché ouvert n'existe que dans une ville-marché (recalculée) ; ailleurs, la traite passe par le marché noir (V4-88). Le personnage capturé : la suite reste racontée avec des jets ordinaires (décision de l'auteur du 28 novembre). Racheter ou libérer quelqu'un écrit le fait `captifs_liberes` (V4-220) et pèse sur la réputation selon la loi du lieu.
+
+*Pièges.* Le servage, la corvée et l'engagement ne comptent pas dans `asservis` : ce sont des statuts. Ne pas créer de population : tout flux retire d'un côté ce qu'il ajoute de l'autre. Aucun enfant n'est matérialisé comme victime d'une violence ; aucune violence sexuelle n'est mise en scène.
+
+*Banc.* Les quatre lignes « servitude » du §13.9 ; la part d'une ville ne monte jamais sans une entrée datée ; chaque révolte servile et chaque abolition a sa cause.
+
+*Budget.* Sous 30 ms.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**

@@ -10,7 +10,7 @@ import { useWorldRuleEntries, clearWorldRuleEntriesCache } from "@/components/bl
 import Tabs from "@/components/shared/Tabs";
 import { EDITEURS_DE_BLOC } from "@/components/rules/editeur/registre";
 import { FournisseurEditeur } from "@/components/rules/editeur/contexte";
-import { BLOCS_SAISIS, apercuDeFiche, blocsRequis, donneeNeuve, ficheVide } from "@/lib/ui/editeurDeFiche";
+import { BLOCS_OUVERTS, BLOCS_SAISIS, BLOCS_SOUS_LE_GROUPE, apercuDeFiche, blocsRequis, donneeNeuve, ficheVide, ouvrirBlocs } from "@/lib/ui/editeurDeFiche";
 import { citationDepuisSelection } from "@/lib/ui/briquesRegle";
 import { effetsDeSortDepuisProposition } from "@/lib/ui/effetsDeSort";
 import { proposerBriques, relireProposition } from "@/lib/ui/regleApi";
@@ -88,7 +88,7 @@ export default function EditeurDeFiche({
         }
         setEntryType(corps.entryType);
         setNom(corps.name);
-        setBlocs(corps.blocks);
+        setBlocs(ouvrirBlocs(corps.entryType, corps.blocks));
         setOrigine(corps.origine);
         setChargement("pret");
       })
@@ -122,6 +122,9 @@ export default function EditeurDeFiche({
 
   const saisis = BLOCS_SAISIS[entryType] ?? [];
   const requis = blocsRequis(entryType);
+  const ouverts: readonly string[] = BLOCS_OUVERTS[entryType] ?? [];
+  // Sous la carte « Ce que la règle fait », ressources, lacunes et échecs forcés n'ont pas de carte à eux.
+  const sousLeGroupe = (type: string) => saisis.includes("activation") && BLOCS_SOUS_LE_GROUPE.includes(type);
   const absents = saisis.filter((b) => !blocs.some((x) => x.block_type === b));
   const apercu = useMemo(() => apercuDeFiche({ entryKey: entryKey ?? "", entryType, name: nom, blocks: blocs }), [entryKey, entryType, nom, blocs]);
   const enErreur = Object.values(erreursLocales).some((e) => e.length > 0);
@@ -133,6 +136,21 @@ export default function EditeurDeFiche({
   function majBloc(type: string, data: unknown) {
     setBlocs((avant) => avant.map((b) => (b.block_type === type ? { ...b, data } : b)));
     setErreursServeur((e) => e.filter((x) => x.bloc !== type));
+  }
+
+  function majBlocs(changes: Readonly<Record<string, unknown>>) {
+    setBlocs((avant) => {
+      const suivant: BlocDeFiche[] = [];
+      for (const b of avant) {
+        if (!(b.block_type in changes)) suivant.push(b);
+        else if (changes[b.block_type] !== null && changes[b.block_type] !== undefined) suivant.push({ ...b, data: changes[b.block_type] });
+      }
+      for (const [type, data] of Object.entries(changes)) {
+        if (data !== null && data !== undefined && !avant.some((b) => b.block_type === type)) suivant.push({ block_type: type, data });
+      }
+      return suivant;
+    });
+    setErreursServeur((e) => e.filter((x) => x.bloc === null || !(x.bloc in changes)));
   }
 
   function retirerBloc(type: string) {
@@ -163,14 +181,20 @@ export default function EditeurDeFiche({
       setMessageServeur([r.message, ...r.problemes].join(" "));
       return;
     }
-    const nomsEtats = Object.fromEntries(regles.filter((x) => x.entryType === "condition").map((x) => [x.key, x.name]));
-    const effets = effetsDeSortDepuisProposition(r.blocs, nomsEtats);
-    setBlocs((avant) => {
-      const sans = avant.filter((b) => b.block_type !== "effects");
-      const i = sans.findIndex((b) => b.block_type === "spell_casting");
-      sans.splice(i + 1, 0, { block_type: "effects", data: effets });
-      return sans;
-    });
+    if (entryType === "spell") {
+      const nomsEtats = Object.fromEntries(regles.filter((x) => x.entryType === "condition").map((x) => [x.key, x.name]));
+      const effets = effetsDeSortDepuisProposition(r.blocs, nomsEtats);
+      setBlocs((avant) => {
+        const sans = avant.filter((b) => b.block_type !== "effects");
+        const i = sans.findIndex((b) => b.block_type === "spell_casting");
+        sans.splice(i + 1, 0, { block_type: "effects", data: effets });
+        return sans;
+      });
+    } else {
+      // Une aptitude : la proposition EST le groupe « Ce que la règle fait » ; ce qu'elle ne propose pas s'enlève.
+      majBlocs(Object.fromEntries(["resources", "activation", "coverage", "forced_save_failures"].map((t) => [t, r.blocs.find((b) => b.blockType === t)?.data ?? null])));
+      setBlocs((avant) => ouvrirBlocs(entryType, avant));
+    }
     setGeneration((g) => g + 1);
     setProposition(r.proposalId);
   }
@@ -242,11 +266,13 @@ export default function EditeurDeFiche({
         {origine === "heritee" && <p className="text-xs text-ink-muted">{t("heritee")}</p>}
       </div>
 
-      {blocs.map((b) => {
+      {blocs.filter((b) => !sousLeGroupe(b.block_type)).map((b) => {
         const Editeur = EDITEURS_DE_BLOC[b.block_type as BlockType];
-        const libelle = isBlockType(b.block_type) ? DEFAULT_BLOCK_DISPLAY[b.block_type].label : b.block_type;
+        // La carte « Ce que la règle fait » tient plusieurs blocs : elle porte son propre titre.
+        const libelle = b.block_type === "activation" ? t("ceQueFaitLaRegle") : isBlockType(b.block_type) ? DEFAULT_BLOCK_DISPLAY[b.block_type].label : b.block_type;
         const erreurs = [...(erreursLocales[b.block_type] ?? []), ...erreursServeur.filter((e) => e.bloc === b.block_type).map((e) => e.message)];
-        const retirable = !requis.includes(b.block_type);
+        const retirable = !requis.includes(b.block_type) && !(b.block_type === "activation" && ouverts.includes("activation"));
+        const porteLaProposition = b.block_type === (entryType === "spell" ? "effects" : "activation");
         return (
           <section key={`${b.block_type}:${generation}`} className="flex flex-col gap-2 rounded-xl border border-edge/70 bg-panel p-3">
             <div className="flex items-center justify-between gap-2">
@@ -257,7 +283,7 @@ export default function EditeurDeFiche({
                 </button>
               )}
             </div>
-            {b.block_type === "effects" && entryKey && texteRegle !== "" && !proposition && (
+            {porteLaProposition && entryKey && texteRegle !== "" && !proposition && (
               <button
                 type="button"
                 onClick={() => void proposer()}
@@ -267,7 +293,7 @@ export default function EditeurDeFiche({
                 {propositionEnCours ? t("propositionEnCours") : t("proposer")}
               </button>
             )}
-            {b.block_type === "effects" && proposition && <p className="text-xs text-accent">{t("propositionARelire")}</p>}
+            {porteLaProposition && proposition && <p className="text-xs text-accent">{t("propositionARelire")}</p>}
             {Editeur ? (
               <Editeur
                 data={b.data}
@@ -288,17 +314,17 @@ export default function EditeurDeFiche({
         );
       })}
 
-      {absents.length > 0 && (
+      {absents.some((type) => !sousLeGroupe(type)) && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-ink-muted">{t("ajouterBloc")}</span>
-          {absents.map((type) => (
+          {absents.filter((type) => !sousLeGroupe(type)).map((type) => (
             <button
               key={type}
               type="button"
               onClick={() => ajouterBloc(type)}
               className="rounded-full border border-edge px-3 py-1 text-xs text-ink-soft hover:border-accent hover:text-ink"
             >
-              + {DEFAULT_BLOCK_DISPLAY[type].label}
+              + {type === "activation" ? t("ceQueFaitLaRegle") : DEFAULT_BLOCK_DISPLAY[type].label}
             </button>
           ))}
         </div>
@@ -316,7 +342,7 @@ export default function EditeurDeFiche({
   );
 
   return (
-    <FournisseurEditeur value={{ worldSlug, regles, selection, blocs }}>
+    <FournisseurEditeur value={{ worldSlug, regles, selection, blocs, majBlocs }}>
       <section ref={racine} className="flex flex-col gap-4 rounded-2xl border border-accent/40 bg-panel-sunken p-4">
         <div className="lg:hidden">
           <Tabs

@@ -168,14 +168,15 @@ export async function seLibererDeLaZone(
   const libere = liberation.porteur ? scene.ligneDe(liberation.porteur)?.label ?? null : null;
   const tente = libere ? `tente de libérer ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")}` : `tente de se libérer de ${liberation.label}`;
   // V4-166 : l'état tombé, en français au journal (« Entravé », pas « restrained »).
-  const tombes = liberation.conditions.map((c) => CONDITION_LABELS_FR[c.charAt(0).toUpperCase() + c.slice(1)] ?? c).join(", ");
+  // V4-195 (Détection des pensées) : sans état, c'est l'effet qui tombe, et le sort de la source avec lui.
+  const tombes = liberation.conditions.length > 0 ? `${liberation.conditions.map((c) => CONDITION_LABELS_FR[c.charAt(0).toUpperCase() + c.slice(1)] ?? c).join(", ")} tombe` : liberation.finALaSource ? "le sort prend fin" : "l'effet tombe";
   const phrase =
     reussi === null
       ? `${ligne.label} ${tente} (${detail}).`
       : reussi
         ? libere
-          ? `${ligne.label} libère ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")} (${detail}) : ${tombes} tombe.`
-          : `${ligne.label} se libère de ${liberation.label} (${detail}) : ${tombes} tombe.`
+          ? `${ligne.label} libère ${libere} de ${liberation.label.replace(/ \([^)]*\)$/, "")} (${detail}) : ${tombes}.`
+          : `${ligne.label} se libère de ${liberation.label} (${detail}) : ${tombes}.`
         : `${ligne.label} ${tente} (${detail}) : raté.`;
   if (reussi) {
     const qui = liberation.porteur ?? porteurDeLaLigne(ligne, pcEntityIds);
@@ -185,6 +186,8 @@ export async function seLibererDeLaZone(
       if (callerIsGm || (mine !== null && qui === mine)) await deleteFeatureEffect(supabase, liberation.zoneId);
       else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "effect_remove", id: liberation.zoneId }] });
     }
+    // V4-195 (Détection des pensées) : « en cas de réussite, le sort prend fin » : les effets étiquetés de la source tombent.
+    if (liberation.finALaSource) await finirLeSortDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.userId, callerIsGm, fin: liberation.finALaSource, label: liberation.label });
     await applyResolvedEffects(supabase, {
       campaignId: params.campaignId,
       callerId: params.userId,
@@ -246,4 +249,35 @@ export async function testDeCaracteristique(
   const issue = testSelonEtats(etatsDeLaLigne(p.ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId)), { ability: p.ability }).avantage;
   const jet = resoudreJetPnj(mod, p.dc, serverRng, issue, p.ligne.conditions as readonly unknown[] | null);
   return { reussi: jet.reussi, detail: jet.automatique ? `${nom} : raté d'office` : `${nom} : ${jet.total} (dé : ${jet.naturel}) contre DD ${p.dc}` };
+}
+
+/**
+ * V4-195 (Détection des pensées) — la libération réussie met fin au sort de la source : ses effets qui portent les
+ * étiquettes données tombent, par le même chemin que les fins d'effet des sorts (`finDEffetsSolo`). Une lecture des
+ * effets de la source et une écriture ; un échec d'écriture est dit au journal du serveur, le MJ finit le sort.
+ */
+export async function finirLeSortDeLaSource(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; callerIsGm: boolean; fin: NonNullable<Liberation["finALaSource"]>; label: string }
+): Promise<void> {
+  const campagne = await getCampaign(supabase, p.campaignId);
+  if (!campagne) return;
+  const { finDEffetsSolo } = await import("@/src/server/services/revelerReleverDissiperSolo");
+  try {
+    await finDEffetsSolo(supabase, {
+      campaignId: p.campaignId,
+      rulesetId: campagne.rulesetId,
+      callerId: p.callerId,
+      casterEntityId: p.fin.source,
+      spellLabel: p.label,
+      targetId: p.fin.source,
+      targetLabel: p.label,
+      text: "",
+      resolu: { action: "end_effect", who: p.fin.source, tags: [...p.fin.tags], which: "all" },
+      rng: serverRng,
+      joueuse: !p.callerIsGm,
+    });
+  } catch (e) {
+    console.error("V4-195 : le sort de la source n'a pas pu prendre fin", p.fin, e);
+  }
 }

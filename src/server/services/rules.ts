@@ -425,13 +425,29 @@ function resolveOneEntryBlocks(
 export async function resolveEntryBlocksInRuleset(
   supabase: TypedClient,
   rulesetId: string,
-  entryKey: string
+  entryKey: string,
+  /**
+   * V4-63 : la langue de la personne qui modifie. Sans elle (ou en anglais),
+   * les blocs de base ; avec elle, la traduction posée sur la base AVANT les
+   * surcharges de variante, comme la page de la fiche (`getRuleEntryForWorld`) :
+   * l'éditeur montre le texte qu'on lit, et ne réécrit pas un bloc seulement
+   * parce qu'il est traduit.
+   */
+  locale?: string
 ): Promise<ResolvedEntryBlocks | null> {
   const chain = await walkRulesetChain(supabase, rulesetId);
   const entry = await entryFromChainByKey(supabase, chain, entryKey);
-  const blockRows = entry ? await listBlocksForRulesetEntry(supabase, entry.id) : [];
-  const overridesByRuleset = await listOverridesAcrossRulesets(supabase, chain.map((link) => link.rulesetId), entryKey);
-  return resolveOneEntryBlocks(chain, entryKey, entry ?? undefined, blockRows, overridesByRuleset);
+  const [blockRows, overridesByRuleset, translation] = await Promise.all([
+    entry ? listBlocksForRulesetEntry(supabase, entry.id) : Promise.resolve([]),
+    listOverridesAcrossRulesets(supabase, chain.map((link) => link.rulesetId), entryKey),
+    entry && locale && locale !== "en" ? getEntryTranslation(supabase, entry.id, locale) : Promise.resolve(null),
+  ]);
+  if (!translation) return resolveOneEntryBlocks(chain, entryKey, entry ?? undefined, blockRows, overridesByRuleset);
+  const traduits = (translation.blocks ?? {}) as Record<string, unknown>;
+  const lignes = upgradeBlockRows(blockRows.map((row) => ({ ...row, data: translatedBlockData(row.block_type, traduits, row.data) }))).rows as typeof blockRows;
+  const resolue = resolveOneEntryBlocks(chain, entryKey, entry ?? undefined, lignes, overridesByRuleset);
+  // Une fiche de base garde son nom traduit ; une version maison (`replace_entry`) garde le sien.
+  return resolue && resolue.name !== null && entry && resolue.name === entryNameFrom(entry) ? { ...resolue, name: translation.name ?? resolue.name } : resolue;
 }
 
 /**

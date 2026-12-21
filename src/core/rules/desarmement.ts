@@ -65,3 +65,11 @@ const NEUTRALISANTS = ["incapacitated", "paralyzed", "petrified", "stunned", "un
 export function gardeSonArme(fiche: { disarmImmune?: true | boolean }, etats: readonly string[]): boolean {
   return fiche.disarmImmune === true && !etats.some((e) => NEUTRALISANTS.includes(e));
 }
+
+/**
+ * V4-195 (Terreur) — les états qu'un sort tient par sa concentration ou sa durée : tous sauf la marque de l'arme
+ * lâchée, qui reste au sol quand le sort finit (il faut la ramasser).
+ */
+export function etatsTenusParLeSort(etats: readonly string[]): string[] {
+  return etats.filter((e) => e !== MARQUE_DESARME);
+}

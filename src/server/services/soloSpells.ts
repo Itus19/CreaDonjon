@@ -47,6 +47,7 @@ import { ciblesDuMot, PORTEE_DE_LA_SECONDE_CIBLE_M, secondeCibleAPortee } from "
 import { effectToRow, instantiateDurableEffect, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import type { DurableEffect, TargetFilter } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { exclueParSesEtats } from "@/src/core/rules/targetRestriction";
+import { etatsTenusParLeSort } from "@/src/core/rules/desarmement";
 import { poserLaZoneEnSolo } from "@/src/server/services/zonesDeSortEnSolo";
 import { listCombatParticipants, listCombatsForCampaign, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { ORDRE_FR, ordreDansLaPhrase } from "@/src/core/rules/conduite";
@@ -379,6 +380,9 @@ async function holdByConcentration(
     concentration?: boolean;
   }
 ): Promise<void> {
+  // V4-195 (Terreur) : l'arme lâchée reste au sol quand le sort finit ; seuls les vrais états sont tenus.
+  const tenus = etatsTenusParLeSort(params.conditions);
+  if (tenus.length === 0) return;
   const running = (await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running");
   if (!running) return;
   const lignes = await listCombatParticipants(supabase, running.id);
@@ -394,7 +398,7 @@ async function holdByConcentration(
       label: params.spell.label,
       bearer: `participant:${ligne.id}`,
       source: params.casterEntityId,
-      conditions: [...params.conditions],
+      conditions: tenus,
       modifiers: [],
       concentration: params.concentration ?? true,
       endsOn: [],

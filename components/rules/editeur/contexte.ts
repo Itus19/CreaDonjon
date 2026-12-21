@@ -15,6 +15,12 @@ export interface ContexteEditeurValeur {
   regles: readonly RuleEntrySummary[];
   selection: string | null;
   blocs: readonly BlocDeFiche[];
+  /**
+   * Écrit d'un coup plusieurs blocs voisins (`null` : le bloc s'enlève). Pour
+   * un éditeur qui tient un groupe de blocs liés (« Ce que la règle fait » :
+   * ressources, utilisations, lacunes, échecs forcés, modificateurs).
+   */
+  majBlocs: (changes: Readonly<Record<string, unknown>>) => void;
 }
 
 const Contexte = createContext<ContexteEditeurValeur | null>(null);
