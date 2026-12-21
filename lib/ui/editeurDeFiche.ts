@@ -24,6 +24,12 @@ export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   subclass: ["subclass_features", "subclass_spellcasting", "description"],
   species: ["species_traits", "description"],
   background: ["background", "description"],
+  // V4-63, PR 5 : les objets. Les charges d'un objet sont une ressource (ADR 0157 point 6), saisie dans « Ce que la règle fait ».
+  weapon: ["weapon", "description"],
+  armor: ["armor", "description"],
+  item: ["item_properties", "activation", "modifiers", "description"],
+  magic_item: ["item_properties", "activation", "modifiers", "description"],
+  mount: ["item_properties", "description"],
 };
 
 /**
@@ -35,6 +41,7 @@ export const BLOCS_OUVERTS: Partial<Record<EntryType, readonly BlockType[]>> = {
   spell: ["effects"],
   feature: ["activation"],
   condition: ["activation"],
+  magic_item: ["activation"],
 };
 
 /** La fiche avec ses blocs ouverts d'emblée, rangés dans l'ordre des blocs saisis. */
@@ -98,6 +105,12 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
           { label: "B", items: [], gold: { value: 50, unit: "gp" } },
         ],
       };
+    case "weapon":
+      return { category: "simple", is_ranged: false, damage: { dice: { op: "dice", count: 1, faces: 6 }, type: "slashing" }, properties: [] };
+    case "armor":
+      return { category: "light", base_ac: 11, dex_bonus: true };
+    case "item_properties":
+      return {};
     case "subclass_spellcasting":
       return { ability: "int", caster_weight: { fraction: "third", rounding: "down" }, slots: [{ level: 3, counts: [2] }] };
     case "scaling": {
@@ -154,6 +167,10 @@ export function blocPourApercu(blockType: string, data: unknown, noms: ReadonlyM
   if (blockType === "subclass_features" && !Array.isArray(data.resolved)) {
     const resolved = (Array.isArray(data.features) ? data.features : []).filter(estEnr).map((f) => ({ key: String(f.feature), level: Number(f.level), name: nom(String(f.feature)), description: nouvelles.get(String(f.feature))?.text ?? "" }));
     return { ...data, resolved };
+  }
+  if (blockType === "weapon") {
+    const cite = (r: unknown) => (estEnr(r) ? { ...r, resolved_name: nom(String(r.key)), resolved_description: "" } : r);
+    return { ...data, properties: (Array.isArray(data.properties) ? data.properties : []).map(cite), ...(data.mastery ? { mastery: cite(data.mastery) } : {}) };
   }
   if (blockType === "background") {
     const don = estEnr(data.feat) ? String(data.feat.key) : "";

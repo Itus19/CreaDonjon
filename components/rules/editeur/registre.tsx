@@ -18,6 +18,9 @@ import BlocAptitudesSousClasse from "@/components/rules/editeur/BlocAptitudesSou
 import BlocIncantationSousClasse from "@/components/rules/editeur/BlocIncantationSousClasse";
 import BlocEspece from "@/components/rules/editeur/BlocEspece";
 import BlocHistorique from "@/components/rules/editeur/BlocHistorique";
+import BlocArme from "@/components/rules/editeur/BlocArme";
+import BlocArmure from "@/components/rules/editeur/BlocArmure";
+import BlocObjet from "@/components/rules/editeur/BlocObjet";
 
 /**
  * V4-63 — le registre des éditeurs de bloc (`specs/editeur-de-fiche.md` §4.1) :
@@ -43,4 +46,7 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   subclass_spellcasting: BlocIncantationSousClasse,
   species_traits: BlocEspece,
   background: BlocHistorique,
+  weapon: BlocArme,
+  armor: BlocArmure,
+  item_properties: BlocObjet,
 };

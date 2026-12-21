@@ -6938,9 +6938,17 @@ async function jouerTourDesPnjSansSelles(
     familiers = { ...familiers, [maitre]: { ...familiers[maitre]!, absent: true } };
   }
   // V4-123 : une créature convoquée à 0 PV disparaît (sa ligne quitte le combat).
+  // V4-195 : sauf un mort-vivant animé, qui a sa page : il est détruit, reste à terre, et quitte la suite de son maître.
+  const mortsDetruits = new Set<string>();
   for (const x of [...convoques]) {
     const l = lignes.find((y) => y.id === x.participantId);
     if (!l || (pv.get(l.id) ?? 0) > 0) continue;
+    if (l.entity_id && (scene.mortsAnimes?.[x.maitreId] ?? []).some((m) => m.entityId === l.entity_id)) {
+      faits.push(`${l.label} tombe à 0 point de vie : le mort-vivant est détruit.`);
+      mortsDetruits.add(l.entity_id);
+      convoques = convoques.filter((y) => y.participantId !== l.id);
+      continue;
+    }
     faits.push(`${l.label} tombe à 0 point de vie et disparaît.`);
     await deleteCombatParticipant(supabase, l.id);
     convoques = convoques.filter((y) => y.participantId !== l.id);
@@ -7189,7 +7197,7 @@ async function jouerTourDesPnjSansSelles(
   const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, params.campaignId, [...usagesNeufs.keys()]) : new Map();
   for (const [id, cles] of usagesNeufs) usagesPnj[id] = { retour: retourDesUsages(maintenant, vies.get(id) ?? null), cles };
   const usagesPnjChangent = usagesNeufs.size > 0;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || mortsDetruits.size > 0 || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -7202,6 +7210,9 @@ async function jouerTourDesPnjSansSelles(
         npcEnPause: pause ?? undefined,
         actionsPreparees: preparees.length > 0 ? preparees : undefined,
         convoques: convoques.length > 0 && !fini ? convoques : undefined,
+        ...(mortsDetruits.size > 0 && apres.mortsAnimes
+          ? { mortsAnimes: Object.fromEntries(Object.entries(apres.mortsAnimes).map(([maitre, liste]) => [maitre, liste.filter((m) => !mortsDetruits.has(m.entityId))])) }
+          : {}),
         // Seules les entrées des PNJ changent ici ; celles du personnage, relues, restent.
         auSol: (() => {
           const garde = [...(apres.auSol ?? []).filter((o) => !entitesPnj.has(o.entityId)), ...solApres.filter((o) => entitesPnj.has(o.entityId))];

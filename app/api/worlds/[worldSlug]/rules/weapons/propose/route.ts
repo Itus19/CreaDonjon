@@ -12,7 +12,7 @@ export const maxDuration = 300;
 /**
  * Editeur de regle assiste (V1-F2) : propose une structure d'arme depuis
  * une description libre, jamais une ecriture en base — la creation reelle
- * reste `POST /api/worlds/[worldSlug]/rules/weapons` (V1-D4), inchangee,
+ * reste l'éditeur de fiche (`PUT /api/worlds/[worldSlug]/rules/sheet`, V4-63),
  * declenchee par l'utilisateur apres relecture du formulaire pre-rempli.
  * `worldSlug` non utilise, meme raisonnement que la route de creation :
  * l'IA n'a besoin d'aucun contexte du monde pour structurer une arme depuis

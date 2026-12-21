@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { BLOCK_TYPES, ENTRY_TYPES, zWeaponBlockData } from "@/src/core/schemas/rule-blocks";
+import { BLOCK_TYPES, ENTRY_TYPES } from "@/src/core/schemas/rule-blocks";
 
 export const setActiveRulesetSchema = z.object({
   rulesetId: z.string().uuid(),
@@ -12,14 +12,6 @@ export const createRulesetVariantSchema = z.object({
   // §2) : un simple booleau, la seule chose que ce formulaire a jamais a
   // choisir — 'official_srd' n'est possible que par l'import SRD.
   personalReference: z.boolean().optional(),
-});
-
-export const createHomebrewWeaponSchema = z.object({
-  rulesetId: z.string().uuid(),
-  name: z.string().min(1).max(120),
-  description: z.string().max(2000).optional(),
-  weapon: zWeaponBlockData,
-  note: z.string().min(1).max(500).optional(),
 });
 
 /** V1-F2 : description libre en francais, entree de l'editeur de regle assiste. */

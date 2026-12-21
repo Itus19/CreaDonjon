@@ -230,6 +230,52 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     expect(r.entryKey).toBe("bucheron");
   });
 
+  it("crée une arme et un objet magique qui lance un sort sur ses charges", async () => {
+    const arme = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "weapon",
+      name: "Hachette de givre",
+      blocks: [
+        { block_type: "weapon", data: { category: "simple", is_ranged: false, damage: { dice: { op: "dice", count: 1, faces: 6 }, type: "slashing" }, properties: [{ kind: "rule", key: "weapon-property-light" }, { kind: "rule", key: "weapon-property-thrown" }], range: { normal: { value: 20, unit: "ft" }, long: { value: 60, unit: "ft" } } } },
+      ],
+    });
+    if (!arme.ok) throw new Error(arme.message);
+    expect(arme.entryKey).toBe("hachette-de-givre");
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: arme.entryKey });
+    expect(lue).toMatchObject({ ok: true, fiche: { entryType: "weapon" } });
+
+    const baguette = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "magic_item",
+      name: "Baguette de givre",
+      blocks: [
+        { block_type: "item_properties", data: { rarity: "Rare", requires_attunement: true, attunement_by: { spellcaster: true } } },
+        { block_type: "resources", data: { resources: [{ key: "charges", label: { fr: "Charges" }, max: { op: "num", value: 7 }, recharge: "dawn" }] } },
+        {
+          block_type: "activation",
+          data: {
+            activations: [
+              {
+                id: "lancer",
+                label: { fr: "Lancer Trait de feu" },
+                cost: { action: "magic", resources: [{ key: "charges", amount: { op: "num", value: 1 } }] },
+                targets: { kind: "self" },
+                effects: [{ action: "cast_spell", who: "self", spell: "fire-bolt", free: true, dc: { op: "num", value: 15 } }],
+                variants: null,
+              },
+            ],
+            durable_effects: [],
+          },
+        },
+      ],
+    });
+    if (!baguette.ok) throw new Error(baguette.message);
+    const relue = await lireFichePourEditeur(client(), { worldId, entryKey: baguette.entryKey });
+    if (!relue.ok) throw new Error(relue.reason);
+    const activation = relue.fiche.blocks.find((b) => b.block_type === "activation")?.data as { activations: { effects: { dc?: unknown }[] }[] };
+    expect(activation.activations[0]!.effects[0]!.dc).toEqual({ op: "num", value: 15 });
+  });
+
   it("lit une fiche du SRD dans la langue de la personne, sans rien écrire si rien ne change", async () => {
     const lue = await lireFichePourEditeur(client(), { worldId, entryKey: "acid-splash", locale: "fr" });
     if (!lue.ok) throw new Error(lue.reason);
