@@ -1,6 +1,5 @@
 "use client";
 
-import CreateHomebrewBackgroundForm from "@/components/rules/CreateHomebrewBackgroundForm";
 import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
 import CreerUneFiche from "@/components/rules/editeur/CreerUneFiche";
 import FormulaSandbox from "@/components/rules/FormulaSandbox";
@@ -20,10 +19,11 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
   const state = useDesktopWindowsState();
   const onDone = state ? () => state.closeWindow({ kind: "rule-tool", key: toolKey }) : undefined;
 
-  if (toolKey === "nouvel-historique") return <CreateHomebrewBackgroundForm worldSlug={worldSlug} onDone={onDone} />;
+  if (toolKey === "nouvel-historique") return <CreerUneFiche worldSlug={worldSlug} entryType="background" onDone={onDone} />;
   if (toolKey === "nouveau-don") return <CreerUneFiche worldSlug={worldSlug} entryType="feature" onDone={onDone} />;
   if (toolKey === "nouvelle-arme") return <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} />;
   if (toolKey === "nouvelle-sous-classe") return <CreerUneFiche worldSlug={worldSlug} entryType="subclass" onDone={onDone} />;
+  if (toolKey === "nouvelle-espece") return <CreerUneFiche worldSlug={worldSlug} entryType="species" onDone={onDone} />;
   if (toolKey === "nouvel-etat") return <CreerUneFiche worldSlug={worldSlug} entryType="condition" onDone={onDone} />;
   if (toolKey === "nouveau-sort") return <CreerUneFiche worldSlug={worldSlug} entryType="spell" onDone={onDone} />;
   if (toolKey === "bac-a-sable-declencheurs") return <TriggerSandbox />;

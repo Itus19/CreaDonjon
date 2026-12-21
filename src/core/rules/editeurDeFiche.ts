@@ -144,15 +144,17 @@ export function planDeSurcharge(params: { dessous: ReadonlyMap<string, unknown>;
   return plan;
 }
 
-// --- V4-63, PR 3 : les aptitudes nouvelles d'une sous-classe ------------------
+// --- V4-63, PR 3 et 4 : les aptitudes nouvelles d'une sous-classe ou d'une espèce ---
 
 /**
- * Une aptitude qu'on écrit en même temps que sa sous-classe : son nom et son
- * texte, citée dans `subclass_features.features` par une référence provisoire
- * (`nouvelle:<n>`). Au moment d'écrire, elle devient une fiche `feature` à part
- * entière (ADR 0155), de clé `<sous-classe>-<identifiant du nom>` (la même règle
- * que les clés de choix déjà stockées, `subclassFeatureEntryKey`). Sa
- * mécanique se saisit ensuite sur sa propre fiche, dans le même éditeur.
+ * Une aptitude qu'on écrit en même temps que sa sous-classe (ou un trait, en
+ * même temps que son espèce) : son nom et son texte, citée par une référence
+ * provisoire (`nouvelle:<n>`) dans `subclass_features.features[].feature` ou
+ * `species_traits.traits[].key`. Au moment d'écrire, elle devient une fiche
+ * `feature` à part entière (ADR 0155, ADR 0156), de clé
+ * `<fiche>-<identifiant du nom>` (la règle des clés de choix déjà stockées,
+ * `subclassFeatureEntryKey`). Sa mécanique se saisit ensuite sur sa propre
+ * fiche, dans le même éditeur.
  */
 export interface NouvelleAptitude {
   ref: string;
@@ -162,28 +164,35 @@ export interface NouvelleAptitude {
 
 export const PREFIXE_NOUVELLE = "nouvelle:";
 
+/** Les blocs qui citent des aptitudes, et où ils les citent. */
+const CITATIONS: Readonly<Record<string, { liste: string; cle: string }>> = {
+  subclass_features: { liste: "features", cle: "feature" },
+  species_traits: { liste: "traits", cle: "key" },
+};
+
 function enregistrement(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
 
-/** Les aptitudes nouvelles portées par le brouillon du bloc `subclass_features` (champ `nouvelles`, jamais stocké). */
+/** Les aptitudes nouvelles portées par le brouillon d'un bloc qui cite des aptitudes (champ `nouvelles`, jamais stocké). */
 export function nouvellesAptitudesDe(blocks: readonly BlocDeFiche[]): NouvelleAptitude[] {
-  const data = blocks.find((b) => b.block_type === "subclass_features")?.data;
-  if (!enregistrement(data) || !Array.isArray(data.nouvelles)) return [];
-  return data.nouvelles.flatMap((n): NouvelleAptitude[] =>
-    enregistrement(n) && typeof n.ref === "string" && typeof n.name === "string" ? [{ ref: n.ref, name: n.name, text: typeof n.text === "string" ? n.text : "" }] : []
-  );
+  return blocks.flatMap((b) => {
+    if (!CITATIONS[b.block_type] || !enregistrement(b.data) || !Array.isArray(b.data.nouvelles)) return [];
+    return b.data.nouvelles.flatMap((n): NouvelleAptitude[] =>
+      enregistrement(n) && typeof n.ref === "string" && typeof n.name === "string" ? [{ ref: n.ref, name: n.name, text: typeof n.text === "string" ? n.text : "" }] : []
+    );
+  });
 }
 
 /**
- * La clé de chaque aptitude nouvelle : `<sous-classe>-<nom>`, puis `-2`, `-3`…
+ * La clé de chaque aptitude nouvelle : `<fiche>-<nom>`, puis `-2`, `-3`…
  * si elle est prise (dans la chaîne ou par une autre aptitude du même envoi).
  */
-export function clesDesNouvellesAptitudes(subclassKey: string, nouvelles: readonly NouvelleAptitude[], prises: ReadonlySet<string>): Map<string, string> {
+export function clesDesNouvellesAptitudes(cleDeLaFiche: string, nouvelles: readonly NouvelleAptitude[], prises: ReadonlySet<string>): Map<string, string> {
   const vues = new Set(prises);
   const cles = new Map<string, string>();
   for (const n of nouvelles) {
-    const base = subclassFeatureEntryKey(subclassKey, n.name);
+    const base = subclassFeatureEntryKey(cleDeLaFiche, n.name);
     let cle = base;
     for (let essai = 1; vues.has(cle); essai++) cle = nextSlugCandidate(base, essai);
     vues.add(cle);
@@ -195,30 +204,38 @@ export function clesDesNouvellesAptitudes(subclassKey: string, nouvelles: readon
 /** Le brouillon avec les vraies clés à la place des références provisoires ; le champ `nouvelles` tombe. */
 export function avecAptitudesNommees(blocks: readonly BlocDeFiche[], cles: ReadonlyMap<string, string>): BlocDeFiche[] {
   return blocks.map((b) => {
-    if (b.block_type !== "subclass_features" || !enregistrement(b.data)) return b;
+    const c = CITATIONS[b.block_type];
+    if (!c || !enregistrement(b.data)) return b;
     const reste: Record<string, unknown> = { ...b.data };
     delete reste.nouvelles;
-    const features = Array.isArray(reste.features)
-      ? reste.features.map((f) => (enregistrement(f) && typeof f.feature === "string" && cles.has(f.feature) ? { ...f, feature: cles.get(f.feature) } : f))
-      : reste.features;
-    return { ...b, data: { ...reste, features } };
+    const liste = reste[c.liste];
+    if (Array.isArray(liste)) {
+      reste[c.liste] = liste.map((f) => {
+        const ref = enregistrement(f) ? f[c.cle] : undefined;
+        return typeof ref === "string" && cles.has(ref) ? { ...(f as Record<string, unknown>), [c.cle]: cles.get(ref) } : f;
+      });
+    }
+    return { ...b, data: reste };
   });
 }
 
 /**
- * Ce qui empêche d'écrire les aptitudes d'une sous-classe : une aptitude
- * nouvelle sans nom, ou une aptitude citée qui n'existe pas (ni dans la
- * chaîne, ni parmi les nouvelles).
+ * Ce qui empêche d'écrire les aptitudes citées : une aptitude nouvelle sans
+ * nom, ou une aptitude citée qui n'existe pas (ni dans la chaîne, ni parmi
+ * les nouvelles).
  */
 export function erreursDesAptitudes(blocks: readonly BlocDeFiche[], nouvelles: readonly NouvelleAptitude[], existantes: ReadonlySet<string>): ErreurDeFiche[] {
   const erreurs: ErreurDeFiche[] = [];
-  if (nouvelles.some((n) => n.name.trim() === "")) erreurs.push({ bloc: "subclass_features", message: "Donne un nom à chaque aptitude nouvelle." });
-  const data = blocks.find((b) => b.block_type === "subclass_features")?.data;
-  const refs = enregistrement(data) && Array.isArray(data.features) ? data.features : [];
   const neuves = new Set(nouvelles.map((n) => n.ref));
-  for (const f of refs) {
-    const cle = enregistrement(f) && typeof f.feature === "string" ? f.feature : null;
-    if (cle && !existantes.has(cle) && !neuves.has(cle)) erreurs.push({ bloc: "subclass_features", message: `Aptitude introuvable : « ${cle} ».` });
+  for (const b of blocks) {
+    const c = CITATIONS[b.block_type];
+    if (!c || !enregistrement(b.data)) continue;
+    const liste = b.data[c.liste];
+    const cles = (Array.isArray(liste) ? liste : []).flatMap((f) => (enregistrement(f) && typeof f[c.cle] === "string" ? [f[c.cle] as string] : []));
+    if (nouvelles.some((n) => n.name.trim() === "" && cles.includes(n.ref))) erreurs.push({ bloc: b.block_type, message: "Donne un nom à chaque aptitude nouvelle." });
+    for (const cle of cles) {
+      if (!existantes.has(cle) && !neuves.has(cle)) erreurs.push({ bloc: b.block_type, message: `Aptitude introuvable : « ${cle} ».` });
+    }
   }
   return erreurs;
 }

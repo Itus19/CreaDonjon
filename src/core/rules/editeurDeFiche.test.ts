@@ -204,3 +204,14 @@ describe("les aptitudes nouvelles d'une sous-classe (V4-63, PR 3)", () => {
     ]);
   });
 });
+
+describe("les traits nouveaux d'une espèce (V4-63, PR 4)", () => {
+  it("se lisent, prennent la clé de l'espèce, et sont cités par elle", () => {
+    const blocs = [{ block_type: "species_traits", data: { traits: [{ kind: "rule", key: "nouvelle:1" }, { kind: "rule", key: "darkvision" }], nouvelles: [{ ref: "nouvelle:1", name: "Peau d'écorce", text: "" }] } }];
+    const nouvelles = nouvellesAptitudesDe(blocs);
+    const cles = clesDesNouvellesAptitudes("sylvain", nouvelles, new Set());
+    expect(avecAptitudesNommees(blocs, cles)[0]!.data).toEqual({ traits: [{ kind: "rule", key: "sylvain-peau-d-ecorce" }, { kind: "rule", key: "darkvision" }] });
+    expect(erreursDesAptitudes(blocs, nouvelles, new Set(["darkvision"]))).toEqual([]);
+    expect(erreursDesAptitudes(blocs, nouvelles, new Set())).toEqual([{ bloc: "species_traits", message: "Aptitude introuvable : « darkvision »." }]);
+  });
+});

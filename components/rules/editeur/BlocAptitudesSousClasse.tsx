@@ -33,7 +33,7 @@ function cleDeColonne(libelle: string, prises: ReadonlySet<string>): string {
  * où l'on saisit sa mécanique) ; une aptitude nouvelle s'écrit ici (nom et
  * texte) et devient sa propre fiche à l'enregistrement. Puis les colonnes
  * propres de la sous-classe (dés de supériorité…) et leurs valeurs par niveau.
- * L'aperçu lit les noms et textes posés dans `resolved` (jamais stocké).
+ * L'aperçu pose les noms et textes à part (`blocPourApercu`), jamais stockés.
  */
 export default function BlocAptitudesSousClasse({ data, onChange, onErreurs }: PropsEditeurDeBloc) {
   const t = useTranslations("regles.editeur.aptitudesSousClasse");
@@ -50,11 +50,7 @@ export default function BlocAptitudesSousClasse({ data, onChange, onErreurs }: P
     if ((suivant.nouvelles ?? []).some((n) => n.name.trim() === "")) erreurs.push(t("sansNom"));
     if ((suivant.columns ?? []).some((c) => localizedLabel(c.label, "").trim() === "")) erreurs.push(t("colonneSansNom"));
     onErreurs(erreurs);
-    const resolved = suivant.features.map((f) => {
-      const n = (suivant.nouvelles ?? []).find((x) => x.ref === f.feature);
-      return { key: f.feature, level: f.level, name: n?.name || aptitudes.find((a) => a.key === f.feature)?.name || f.feature, description: n?.text ?? "" };
-    });
-    onChange({ ...suivant, resolved, granted_spells: [], parent_class: null, resource_columns: [] });
+    onChange(suivant);
   }
 
   const majNiveau = (i: number, level: number) => maj({ ...d, features: d.features.map((f, k) => (k === i ? { ...f, level } : f)) });

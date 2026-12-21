@@ -335,6 +335,7 @@ export function NouvelleRegleMenu({ worldSlug }: { worldSlug: string }) {
   const openNouvelleSousClasse = useOpenRuleToolLink(worldSlug, "nouvelle-sous-classe");
   const openNouveauSort = useOpenRuleToolLink(worldSlug, "nouveau-sort");
   const openNouvelEtat = useOpenRuleToolLink(worldSlug, "nouvel-etat");
+  const openNouvelleEspece = useOpenRuleToolLink(worldSlug, "nouvelle-espece");
   const openBacASable = useOpenRuleToolLink(worldSlug, "bac-a-sable");
   const openBacASableDeclencheurs = useOpenRuleToolLink(worldSlug, "bac-a-sable-declencheurs");
   return (
@@ -348,6 +349,7 @@ export function NouvelleRegleMenu({ worldSlug }: { worldSlug: string }) {
         { href: openNouvelleSousClasse.href, label: t("creerSousClasseMaison"), onClick: openNouvelleSousClasse.onClick },
         { href: openNouveauSort.href, label: t("creerSortMaison"), onClick: openNouveauSort.onClick },
         { href: openNouvelEtat.href, label: t("creerEtatMaison"), onClick: openNouvelEtat.onClick },
+        { href: openNouvelleEspece.href, label: t("creerEspeceMaison"), onClick: openNouvelleEspece.onClick },
         { href: openBacASable.href, label: t("bacASable"), onClick: openBacASable.onClick, separateurAvant: true },
         { href: openBacASableDeclencheurs.href, label: t("bacASableDeclencheurs"), onClick: openBacASableDeclencheurs.onClick },
         // V3.1-132 : la vue des règles à rendre jouables (page serveur, MJ seulement).
