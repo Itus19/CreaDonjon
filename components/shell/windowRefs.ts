@@ -55,7 +55,7 @@ export const MJ_TOOL_LABELS: Record<MjToolKey, string> = {
  * son brouillon) — meme motif ferme que `MJ_TOOL_KEYS` : ces formulaires ne
  * sont pas tires d'une table, une union litterale suffit.
  */
-export const RULE_TOOL_KEYS = ["nouvel-historique", "nouveau-don", "nouvelle-arme", "nouvelle-sous-classe", "nouveau-sort", "nouvel-etat", "nouvelle-espece", "nouvel-objet", "bac-a-sable", "bac-a-sable-declencheurs"] as const;
+export const RULE_TOOL_KEYS = ["nouvel-historique", "nouveau-don", "nouvelle-arme", "nouvelle-sous-classe", "nouveau-sort", "nouvel-etat", "nouvelle-espece", "nouvel-objet", "nouvelle-creature", "bac-a-sable", "bac-a-sable-declencheurs"] as const;
 export type RuleToolKey = (typeof RULE_TOOL_KEYS)[number];
 
 export const RULE_TOOL_LABELS: Record<RuleToolKey, string> = {
@@ -67,6 +67,7 @@ export const RULE_TOOL_LABELS: Record<RuleToolKey, string> = {
   "nouvel-etat": "Créer un état",
   "nouvelle-espece": "Créer une espèce ou un lignage",
   "nouvel-objet": "Créer un objet",
+  "nouvelle-creature": "Créer une créature",
   "bac-a-sable": "Bac à sable de formule",
   "bac-a-sable-declencheurs": "Bac à sable de déclencheurs",
 };

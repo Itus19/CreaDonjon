@@ -21,6 +21,9 @@ import BlocHistorique from "@/components/rules/editeur/BlocHistorique";
 import BlocArme from "@/components/rules/editeur/BlocArme";
 import BlocArmure from "@/components/rules/editeur/BlocArmure";
 import BlocObjet from "@/components/rules/editeur/BlocObjet";
+import BlocCreature from "@/components/rules/editeur/BlocCreature";
+import BlocTraitsCreature from "@/components/rules/editeur/BlocTraitsCreature";
+import { BlocActionsCreature, BlocActionsLegendaires } from "@/components/rules/editeur/BlocActionsCreature";
 
 /**
  * V4-63 — le registre des éditeurs de bloc (`specs/editeur-de-fiche.md` §4.1) :
@@ -49,4 +52,8 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   weapon: BlocArme,
   armor: BlocArmure,
   item_properties: BlocObjet,
+  stat_block: BlocCreature,
+  traits: BlocTraitsCreature,
+  actions: BlocActionsCreature,
+  legendary_actions: BlocActionsLegendaires,
 };

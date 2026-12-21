@@ -276,6 +276,42 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     expect(activation.activations[0]!.effects[0]!.dc).toEqual({ op: "num", value: 15 });
   });
 
+  it("crée une créature avec une attaque et une multiattaque ; une créature du SRD rouverte sans changement n'écrit rien", async () => {
+    const r = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "monster",
+      name: "Loup de givre",
+      blocks: [
+        {
+          block_type: "stat_block",
+          data: { size: "Large", creature_type: "Beast", armor_class: 13, hit_points: 37, hit_dice: "5d10 + 10", speed: { walk: { value: 15, unit: "m" } }, abilities: { str: 17, dex: 15, con: 15, int: 3, wis: 12, cha: 7 }, challenge_rating: 2, proficiency_bonus: 2, senses: { darkvision: "18 m", passive_perception: "13" } },
+        },
+        {
+          block_type: "actions",
+          data: {
+            actions: [
+              { id: "multiattaque", name: "Attaques multiples", description: "Le loup attaque deux fois avec Morsure.", play: { cost: "action", multiattack: { options: [{ steps: [{ attacks: ["morsure"], count: 2 }] }] } } },
+              {
+                id: "morsure",
+                name: "Morsure",
+                description: "Jet d'attaque au corps à corps : +5, allonge 1,5 m. Touché : 7 (1d8 + 3) dégâts perforants plus 3 (1d6) dégâts de froid.",
+                play: { cost: "action", reach: { value: 1.5, unit: "m" }, effects: [{ action: "attack", who: "target", reach: "melee", source: "weapon", bonus: { op: "num", value: 5 }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "add", args: [{ op: "dice", count: 1, faces: 8 }, { op: "num", value: 3 }] }, damage_type: "piercing" }] }] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.entryKey).toBe("loup-de-givre");
+
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: "goblin-warrior", locale: "fr" });
+    if (!lue.ok) throw new Error(lue.reason);
+    expect(await enregistrerFiche(client(), { worldId, entryKey: "goblin-warrior", entryType: "monster", name: lue.fiche.name, blocks: lue.fiche.blocks, locale: "fr" })).toMatchObject({ ok: true });
+    const { count } = await admin.from("ruleset_overrides").select("id", { count: "exact", head: true }).eq("ruleset_id", variantId).eq("entry_key", "goblin-warrior");
+    expect(count).toBe(0);
+  });
+
   it("lit une fiche du SRD dans la langue de la personne, sans rien écrire si rien ne change", async () => {
     const lue = await lireFichePourEditeur(client(), { worldId, entryKey: "acid-splash", locale: "fr" });
     if (!lue.ok) throw new Error(lue.reason);
