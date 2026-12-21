@@ -23,7 +23,13 @@ export type Cause =
   /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
   | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
-  | { kind: "reglement"; because: string[] };
+  | { kind: "reglement"; because: string[] }
+  /**
+   * V4-223 — ce qui a vidé une ville ou chassé un exode, relié après coup au
+   * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
+   * l'oppression, le surpeuplement, une catastrophe, ou le déclin sans fléau.
+   */
+  | { kind: "epidemie" | "oppression" | "surpeuplement" | "catastrophe" | "declin"; because: string[] };
 
 /**
  * V3.2-187 (spec §12.5) — l'identifiant stable d'un événement,
@@ -317,4 +323,135 @@ export function visibiliteApres(event: SimEvent, ici: { etat: string | null; vil
   const { etats, villes } = sujetsDe(event);
   if (ici.etat !== null && etats.includes(ici.etat)) return "public";
   return villes.some((v) => ici.villesConnuesProches.has(v)) ? "public" : "gm";
+}
+
+/**
+ * V4-223 (spec §13.1, ticket V4-223) — l'index du journal par identifiant,
+ * construit une fois par l'appelant, hors du pas annuel.
+ */
+export function indexDuJournal(journal: readonly SimEvent[]): Map<string, SimEvent> {
+  const index = new Map<string, SimEvent>();
+  for (const event of journal) index.set(idOf(event), event);
+  return index;
+}
+
+/** Un maillon de la chaîne des causes : l'événement, et sa distance à celui d'où l'on part (0). */
+export interface Maillon {
+  id: string;
+  kind: SimEvent["kind"];
+  year: number;
+  profondeur: number;
+}
+
+/**
+ * V4-223 — la chaîne des causes d'un événement : il remonte `cause.because`
+ * d'événement en événement, jusqu'à `profondeur` causes au-dessus de lui
+ * (« la ville est désertée ← la famine ← la sécheresse »). L'arbre est rendu
+ * à plat, l'événement de départ d'abord, chaque cause juste après celle
+ * qu'elle explique. Un identifiant absent de l'index (un événement tombé au
+ * tamis, un fait d'avant le journal) arrête sa branche sans erreur ; une
+ * cause déjà vue n'est pas répétée. Pure.
+ */
+export function chaineDesCauses(index: ReadonlyMap<string, SimEvent>, id: string, profondeur = 3): Maillon[] {
+  const out: Maillon[] = [];
+  const vus = new Set<string>();
+  const visiter = (courant: string, niveau: number): void => {
+    const event = index.get(courant);
+    if (event === undefined || vus.has(courant)) return;
+    vus.add(courant);
+    out.push({ id: courant, kind: event.kind, year: event.year, profondeur: niveau });
+    if (niveau >= profondeur || event.cause === undefined || !("because" in event.cause)) return;
+    for (const parent of event.cause.because) visiter(parent, niveau + 1);
+  };
+  visiter(id, 0);
+  return out;
+}
+
+/** Ce que `relierLesCauses` doit savoir du monde : la région et l'État de la carte de chaque ville. */
+export interface CartePourLesCauses {
+  regionDe(siteId: string): string | undefined;
+  etatDe(siteId: string): string | null;
+  /** Les villes d'une région. */
+  villesDe(regionId: string): readonly string[];
+}
+
+/** Les fléaux d'une ville que `reason` peut nommer, du genre du journal. */
+const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "locusts", "storm", "eruption"]);
+
+/**
+ * V4-223 — relie après coup les ruines et les exodes au fléau dont le moteur
+ * a noté le genre (`reason`) : la famine, l'épidémie ou la catastrophe qui a
+ * touché la ville (ou la région de l'exode), la guerre de son État. Une ville
+ * vidée dans la fenêtre de convergence (`exode`) a pour cause le plan
+ * (`limite`), sans cause au-dessus. Le moteur ne change pas : seul le journal
+ * gagne la cause qui lui manquait. Une seule passe, après la simulation, hors
+ * du pas annuel ; les événements touchés sont remplacés dans le tableau.
+ */
+export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses): void {
+  const parVille = new Map<string, SimEvent[]>();
+  const parRegion = new Map<string, SimEvent[]>();
+  const parEtat = new Map<string, SimEvent[]>();
+  const ajouter = (m: Map<string, SimEvent[]>, cle: string, e: SimEvent) => {
+    const liste = m.get(cle);
+    if (liste === undefined) m.set(cle, [e]);
+    else liste.push(e);
+  };
+  for (const e of journal) {
+    if (e.kind === "famine") {
+      ajouter(parRegion, e.regionId, e);
+      for (const id of e.siteIds) ajouter(parVille, id, e);
+    } else if (e.kind === "epidemic") {
+      for (const id of new Set([e.originSiteId, ...e.siteIds])) {
+        ajouter(parVille, id, e);
+        const r = carte.regionDe(id);
+        if (r !== undefined) ajouter(parRegion, r, e);
+      }
+    } else if (e.kind === "war") {
+      for (const s of [...e.attackers, ...e.defenders]) ajouter(parEtat, s, e);
+    } else if (GENRES_DE_CATASTROPHE.has(e.kind)) {
+      for (const id of sujetsDe(e).villes) ajouter(parVille, id, e);
+    }
+  }
+  // Le dernier fléau du genre voulu commencé au plus tard l'année dite ; s'il dure encore cette année, il l'emporte.
+  const dernier = (liste: readonly SimEvent[] | undefined, annee: number, genre: (e: SimEvent) => boolean): string[] => {
+    let pris: SimEvent | undefined;
+    for (const e of liste ?? []) {
+      if (!genre(e) || e.year > annee) continue;
+      const enCours = !("endYear" in e) || e.endYear === null || e.endYear === undefined || e.endYear >= annee;
+      const prisEnCours = pris !== undefined && (!("endYear" in pris) || pris.endYear === null || pris.endYear === undefined || pris.endYear >= annee);
+      if (pris === undefined || (enCours && !prisEnCours) || (enCours === prisEnCours && e.year >= pris.year)) pris = e;
+    }
+    return pris === undefined ? [] : [idOf(pris)];
+  };
+  const estFamine = (e: SimEvent) => e.kind === "famine";
+  const estEpidemie = (e: SimEvent) => e.kind === "epidemic";
+  const estGuerre = (e: SimEvent) => e.kind === "war";
+  const causeDe = (reason: string, annee: number, ville: string | null, region: string): Cause => {
+    const etats = ville !== null ? [carte.etatDe(ville)] : carte.villesDe(region).map((v) => carte.etatDe(v));
+    switch (reason) {
+      case "famine":
+        return { kind: "famine", because: dernier(ville !== null ? parVille.get(ville) : parRegion.get(region), annee, estFamine) };
+      case "epidemie":
+      case "epidemic":
+        return { kind: "epidemie", because: dernier(ville !== null ? parVille.get(ville) : parRegion.get(region), annee, estEpidemie) };
+      case "guerre": {
+        const guerres = [...new Set(etats.filter((s): s is string => s !== null))].flatMap((s) => parEtat.get(s) ?? []);
+        return { kind: "guerre", because: dernier(guerres, annee, estGuerre) };
+      }
+      case "exode":
+        return { kind: "limite", because: [] };
+      case "oppression":
+      case "surpeuplement":
+        return { kind: reason, because: [] };
+      default:
+        if (ville !== null && GENRES_DE_CATASTROPHE.has(reason)) return { kind: "catastrophe", because: dernier(parVille.get(ville), annee, (e) => e.kind === reason) };
+        return { kind: "declin", because: [] };
+    }
+  };
+  for (let k = 0; k < journal.length; k++) {
+    const e = journal[k];
+    if (e.cause !== undefined) continue;
+    if (e.kind === "ruin") journal[k] = { ...e, cause: causeDe(e.reason, e.year, e.siteId, carte.regionDe(e.siteId) ?? "") };
+    else if (e.kind === "exodus") journal[k] = { ...e, cause: causeDe(e.reason, e.year, null, e.regionId) };
+  }
 }

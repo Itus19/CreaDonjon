@@ -1,4 +1,4 @@
-# ☐ V4-223 — Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-223 — Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -29,10 +29,17 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : lancer le banc et résumer les écarts.
 
 **Critères d'acceptation**
-- [ ] Le banc passe sur l'histoire actuelle, ou ses écarts sont listés avec le ticket qui les reprend.
-- [ ] La chaîne des causes d'une ruine remonte au moins jusqu'à sa cause et à la cause de sa cause (test).
-- [ ] Le banc tient en moins d'une minute sur un portable ordinaire.
+- [x] Le banc passe sur l'histoire actuelle, ou ses écarts sont listés avec le ticket qui les reprend.
+- [x] La chaîne des causes d'une ruine remonte au moins jusqu'à sa cause et à la cause de sa cause (test).
+- [x] Le banc tient en moins d'une minute sur un portable ordinaire (6 à 7 s dans le conteneur de Claude ; à confirmer sur le portable, ligne en fin de backlog).
 
 **Dépend de.** Rien (il lit ce qui existe).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (21 décembre).
+- `chaineDesCauses(index, id, profondeur = 3)` et `indexDuJournal(journal)` dans `sim/journal.ts`, pures : l'événement d'abord (profondeur 0), chaque cause après celle qu'elle explique ; un identifiant absent arrête sa branche.
+- Les causes qui manquaient pour que la chaîne serve : la paix (`war_end`) a pour cause sa guerre, à l'écriture ; les ruines et les exodes sont reliés, après la simulation, au fléau dont le moteur notait déjà le genre (`relierLesCauses` : la famine, l'épidémie, la catastrophe de la ville ou de la région, la guerre de son État ; une ville vidée par la convergence a pour cause le plan, `limite`). Aucun tirage, aucune constante ni aucun comportement de couche ne change.
+- Le banc : `src/core/worldgen/history/sim/coherence/` (`banc.ts` : `passer`, le relevé année par année, `evaluer` ; `histoire.ts` : les vérifications du thème ; `index.ts` : la liste par thème, où les thèmes 07, 08, 09 et 11 ajoutent la leur) et `npm run apercu:coherence -- [carte.json] [graines] [années]`. Deux ajouts au modèle des lignes directrices : une mesure rend un compte sur un total (`{ compte, total }`), pour agréger les vingt graines par Σ compte / Σ total (ou par le pire monde, `agregat: "max"`, pour le garde-fou de la pire chute) ; `court` et `long` donnent les fourchettes « 300 ans » et « 2 000 ans » du §12.8. Une vérification `invariant` (migrations, causes introuvables) est exigée par le test léger.
+- Les racines sans cause admises, liste fermée : sécheresse, tempête, séisme, éruption, sauterelles, âge du climat, fin de règne, fondations de la première année, guerres de la carte.
+- Le test léger (`coherence/banc.test.ts`, une graine, 300 ans) et les tests de la chaîne (`sim/causes.test.ts`) entrent dans `npm run test:core`.
+
+**Écarts du premier passage**, chacun repris par un ticket : les faits politiques sans cause (`state_birth`, `state_fall`, `uprising`, `capital_moved`, `state_religion`, `schism`) → V4-231 ; les fourchettes du §12.8 (famines longues, temps en guerre, changements de maître, villes mêlées, et plusieurs lignes du monde d'essai à cinq villes), les famines près de greniers pleins, les guerres sans morts, les villes enrichies en guerre perdue, l'absence de ruines nées d'un fléau → V4-232 ; le budget du §12.9 dans le conteneur → V4-233.

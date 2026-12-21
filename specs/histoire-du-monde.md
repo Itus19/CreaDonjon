@@ -308,6 +308,8 @@ Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau 
 
 La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un charnier.
 
+*Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
+
 ### 12.9 Le budget
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.

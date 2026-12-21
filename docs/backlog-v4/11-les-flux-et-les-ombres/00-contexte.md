@@ -48,4 +48,7 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 | [V4-220](220-ce-qui-se-passe-en-jeu-revient-dans-la-simulation.md) | ☐ | Opus | sans | Ce qui se passe en jeu revient dans la simulation du monde |
 | [V4-221](221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire |
 | [V4-222](222-le-tamis-du-present.md) | ☐ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage |
-| [V4-223](223-le-banc-de-coherence.md) | ☐ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes |
+| [V4-223](223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes |
+| [V4-231](231-des-causes-pour-les-faits-politiques.md) | ☐ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions |
+| [V4-232](232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage |
+| [V4-233](233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique |

@@ -5,7 +5,7 @@ import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from 
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
 import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
 import type { HistoryEvent } from "../simulate";
-import { importanceOf, type Cause, type ContexteImportance, type SimEvent } from "./journal";
+import { importanceOf, relierLesCauses, type Cause, type CartePourLesCauses, type ContexteImportance, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
@@ -217,6 +217,8 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("recoltes")) finishRecoltes(state, monde, ctx.emit);
   if (actives.has("economie")) finishEconomie(state, ctx.emit);
   if (actives.has("guerres")) finishGuerres(state, ctx.emit);
+  // V4-223 : les ruines et les exodes reliés au fléau qui les a causés, une fois tous les fléaux écrits.
+  relierLesCauses(journal, carteDesCauses(monde, state));
   return { startYear, stepped: state.presentYear - startYear, state, journal, monde, ...(instantane ? { instantane, journalAuPresent } : {}) };
 }
 
@@ -252,6 +254,20 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
       const importance = importanceOf(event, contexteImportance);
       journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
     },
+  };
+}
+
+/** V4-223 — la région et l'État de la carte de chaque ville, pour `relierLesCauses`. */
+function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCauses {
+  const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
+  const villes = new Map(monde.regionIds.map((id, r) => [id, monde.regionVilles[r].map((i) => monde.siteIds[i])]));
+  return {
+    regionDe: (id) => {
+      const i = indice.get(id);
+      return i === undefined ? undefined : monde.regionIds[monde.region[i]];
+    },
+    etatDe: (id) => state.sites[indice.get(id) ?? -1]?.stateId ?? null,
+    villesDe: (r) => villes.get(r) ?? [],
   };
 }
 

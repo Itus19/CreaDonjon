@@ -1,0 +1,318 @@
+import type { SimEvent } from "../journal";
+import { indexDuJournal } from "../journal";
+import type { Couche } from "../couches";
+import type { Mesure, Passage, Verification } from "./banc";
+
+/**
+ * V4-223 — les vérifications du thème « histoire » : celles du ticket
+ * (migrations, causes, famines, guerres, ruines par région), les cibles de
+ * réglage de `specs/histoire-du-monde.md` §12.8 et le budget du §12.9.
+ * Chaque thème suivant (07, 08, 09, 11) écrit sa propre liste à côté.
+ */
+
+/**
+ * Les genres qui ont le droit de ne pas avoir de cause : les tirages du
+ * climat et des catastrophes naturelles, et la fin d'un règne (sa durée est
+ * tirée). Liste fermée ; tout autre genre sans cause est un écart.
+ */
+export const GENRES_SANS_CAUSE: ReadonlySet<SimEvent["kind"]> = new Set<SimEvent["kind"]>(["drought", "storm", "earthquake", "eruption", "locusts", "climate_era", "ruler_death"]);
+
+/**
+ * Un événement qui a le droit de ne pas avoir de cause : un genre de
+ * `GENRES_SANS_CAUSE`, une fondation de la première année (les villes du
+ * plan de départ) ou une guerre imposée par la carte.
+ */
+export function racineAdmise(e: SimEvent, startYear: number): boolean {
+  if (GENRES_SANS_CAUSE.has(e.kind)) return true;
+  if (e.kind === "founding") return e.year === startYear;
+  return e.kind === "war" && e.imposed;
+}
+
+const par = (compte: number, total: number, detail?: string): Mesure => (detail ? { compte, total, detail } : { compte, total });
+const de = <K extends SimEvent["kind"]>(journal: readonly SimEvent[], kind: K) => journal.filter((e): e is Extract<SimEvent, { kind: K }> => e.kind === kind);
+
+/** Le maître d'une ville à une année, d'après sa mémoire `[année, État]` (−1 : libre). */
+function maitreEn(maitres: readonly (readonly [number, number])[], annee: number): number {
+  let e = -1;
+  for (const [y, m] of maitres) {
+    if (y > annee) break;
+    e = m;
+  }
+  return e;
+}
+
+/** Les villes de la carte (pas les emplacements libres), par indice du monde simulé. */
+function villesDeLaCarte(p: Passage): number[] {
+  const carte = new Set(p.world.sites.map((s) => s.id));
+  return p.sim.monde.siteIds.flatMap((id, i) => (carte.has(id) ? [i] : []));
+}
+
+const budget = (couches: readonly Couche[], max: number | null, cle: string, libelle: string): Verification => ({
+  cle,
+  libelle,
+  ...(max === null ? {} : { max }),
+  chrono: true,
+  mesure: (p) => par(couches.reduce((a, c) => a + (p.chrono?.[c] ?? 0), 0), 1),
+});
+
+export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
+  // — Le ticket V4-223 —
+  {
+    cle: "migrations_conservent",
+    libelle: "Population perdue ou créée par les migrations (part de la population, rejouées tous les cent ans)",
+    max: 1e-9,
+    invariant: true,
+    mesure: (p) => par(p.releve.migrationsEcart, p.releve.migrationsAvant),
+  },
+  {
+    cle: "evenements_sans_cause",
+    libelle: "Événements sans cause (hors tirages du climat et des catastrophes, fins de règne, plan de départ, guerres de la carte) ; genres en faute",
+    max: 0,
+    pourcent: true,
+    mesure: (p) => {
+      const manque = new Map<string, number>();
+      let total = 0;
+      for (const e of p.sim.journal) {
+        if (racineAdmise(e, p.sim.startYear)) continue;
+        total += 1;
+        if (e.cause === undefined) manque.set(e.kind, (manque.get(e.kind) ?? 0) + 1);
+      }
+      const n = [...manque.values()].reduce((a, b) => a + b, 0);
+      return par(n, total, n > 0 ? [...manque.keys()].sort().join(", ") : undefined);
+    },
+  },
+  {
+    cle: "causes_introuvables",
+    libelle: "Causes qui nomment un événement absent du journal",
+    max: 0,
+    pourcent: true,
+    invariant: true,
+    mesure: (p) => {
+      const index = indexDuJournal(p.sim.journal);
+      let liens = 0;
+      let perdus = 0;
+      for (const e of p.sim.journal) {
+        if (e.cause === undefined || !("because" in e.cause)) continue;
+        for (const id of e.cause.because) {
+          liens += 1;
+          if (!index.has(id)) perdus += 1;
+        }
+      }
+      return par(perdus, liens);
+    },
+  },
+  {
+    cle: "famine_pres_de_greniers_pleins",
+    libelle: "Famines nées dans une ville aux liens ouverts, à côté d'une voisine aux greniers pleins",
+    max: 0,
+    pourcent: true,
+    mesure: (p) => par(p.releve.faminesPresDeGreniersPleins, p.releve.faminesNees),
+  },
+  {
+    cle: "guerre_sans_morts",
+    libelle: "Guerres d'au moins une année jouée qui n'ont tué personne",
+    max: 0,
+    pourcent: true,
+    mesure: (p) => {
+      const vues = [...p.releve.guerresVues.values()];
+      return par(vues.filter((t) => t === 0).length, vues.length);
+    },
+  },
+  {
+    cle: "enrichie_en_guerre_perdue",
+    libelle: "Villes d'un vaincu enrichies de plus de 10 % pendant sa guerre, sans âge d'or",
+    max: 0,
+    pourcent: true,
+    mesure: (p) => {
+      const { sim, releve } = p;
+      const indice = new Map(sim.state.states.map((s, e) => [s.id, e]));
+      const ors = de(sim.journal, "economic_era").filter((e) => e.tone === "age_d_or");
+      let vues = 0;
+      let enrichies = 0;
+      for (const fin of de(sim.journal, "war_end")) {
+        if (fin.winner === null) continue;
+        const vaincus = (fin.winner === "attackers" ? fin.defenders : fin.attackers).flatMap((id) => (indice.has(id) ? [indice.get(id) ?? -1] : []));
+        const k0 = fin.warYear - sim.startYear;
+        const k1 = fin.year - sim.startYear;
+        if (k0 < 0 || k1 >= p.annees || k1 <= k0) continue;
+        for (let i = 0; i < releve.n; i++) {
+          const m = sim.state.politique.maitres[i];
+          const e = maitreEn(m, fin.warYear);
+          if (!vaincus.includes(e) || maitreEn(m, fin.year) !== e) continue;
+          const avant = releve.richesse[k0 * releve.n + i];
+          const apres = releve.richesse[k1 * releve.n + i];
+          if (avant <= 0 || apres <= 0) continue;
+          vues += 1;
+          const etat = sim.state.states[e]?.id;
+          const dOr = ors.some((o) => o.stateId === etat && o.year <= fin.year && (o.endYear ?? Infinity) >= fin.warYear);
+          if (apres > 1.1 * avant && !dOr) enrichies += 1;
+        }
+      }
+      return par(enrichies, vues);
+    },
+  },
+  {
+    cle: "regions_en_ruine",
+    libelle: "Régions d'au moins trois villes dont plus de la moitié est en ruine au présent (lecture, sans fourchette)",
+    pourcent: true,
+    mesure: (p) => {
+      const { monde, state } = p.sim;
+      let regions = 0;
+      let ruinees = 0;
+      for (const villes of monde.regionVilles) {
+        if (villes.length < 3) continue;
+        regions += 1;
+        const ruines = villes.filter((i) => !state.sites[i].founded && state.population.ruinee[i] !== null).length;
+        if (ruines * 2 > villes.length) ruinees += 1;
+      }
+      return par(ruinees, regions);
+    },
+  },
+  {
+    cle: "ruines_nees_d_un_fleau",
+    libelle: "Ruines du présent nées d'un fléau plutôt que du vidage de la convergence (lecture, sans fourchette)",
+    pourcent: true,
+    mesure: (p) => {
+      const ruines = de(p.sim.journal, "ruin");
+      return par(ruines.filter((r) => r.reason !== "exode").length, ruines.length);
+    },
+  },
+
+  // — Les cibles de réglage du §12.8 —
+  {
+    cle: "famines_par_ville_et_siecle",
+    libelle: "Famines vécues par une ville, par siècle",
+    min: 0.5,
+    max: 2,
+    mesure: (p) => par(100 * de(p.sim.journal, "famine").reduce((n, e) => n + e.siteIds.length, 0), p.releve.villesAnnees),
+  },
+  {
+    cle: "famines_longues",
+    libelle: "Part des famines de plus d'un an",
+    min: 0.3,
+    max: 0.5,
+    pourcent: true,
+    mesure: (p) => {
+      const f = de(p.sim.journal, "famine");
+      return par(f.filter((e) => (e.endYear ?? p.sim.state.presentYear) > e.year).length, f.length);
+    },
+  },
+  {
+    cle: "ages_du_climat",
+    libelle: "Âges froids ou doux, par monde",
+    court: { min: 0, max: 1 },
+    long: { min: 2, max: 6 },
+    mesure: (p) => par(de(p.sim.journal, "climate_era").length, 1),
+  },
+  {
+    cle: "eruptions_par_volcan",
+    libelle: "Éruptions par volcan",
+    court: { min: 0, max: 2 },
+    long: { min: 4, max: 10 },
+    mesure: (p) => par(de(p.sim.journal, "eruption").length, p.world.volcanoes?.length ?? 0),
+  },
+  {
+    cle: "grandes_epidemies_par_siecle",
+    libelle: "Grandes épidémies (plus d'une ville sur dix), par siècle",
+    min: 0.5,
+    max: 1.5,
+    mesure: (p) => par(100 * de(p.sim.journal, "epidemic").filter((e) => e.siteCount > p.world.sites.length / 10).length, p.annees),
+  },
+  {
+    cle: "part_du_temps_en_guerre",
+    libelle: "Part du temps qu'un État passe en guerre",
+    min: 0.15,
+    max: 0.3,
+    pourcent: true,
+    mesure: (p) => par(p.releve.enGuerre.reduce((a, b) => a + b, 0), p.annees),
+  },
+  {
+    cle: "duree_des_guerres",
+    libelle: "Durée moyenne d'une guerre (ans)",
+    min: 2,
+    max: 6,
+    mesure: (p) => {
+      const paix = de(p.sim.journal, "war_end");
+      return par(paix.reduce((a, e) => a + (e.year - e.warYear + 1), 0), paix.length);
+    },
+  },
+  {
+    cle: "ruines_au_present",
+    libelle: "Ruines au présent, en part des villes de la carte",
+    court: { min: 0.03, max: 0.08 },
+    long: { min: 0.2, max: 0.4 },
+    pourcent: true,
+    mesure: (p) => {
+      const { state } = p.sim;
+      return par(state.sites.filter((s, i) => !s.founded && state.population.ruinee[i] !== null).length, p.world.sites.length);
+    },
+  },
+  {
+    cle: "royaumes_disparus",
+    libelle: "Royaumes disparus, par monde",
+    court: { min: 0, max: 3 },
+    long: {},
+    mesure: (p) => par(p.sim.state.states.filter((s) => s.mort !== null).length, 1),
+  },
+  {
+    cle: "royaumes_disparus_sur_vivants",
+    libelle: "Royaumes disparus, pour un État vivant au présent",
+    court: {},
+    long: { min: 1 },
+    mesure: (p) => {
+      const etats = p.sim.state.states;
+      return par(etats.filter((s) => s.mort !== null).length, etats.filter((s) => s.founded && s.mort === null).length);
+    },
+  },
+  {
+    cle: "villes_changees_de_maitre",
+    libelle: "Villes de la carte ayant changé de maître au moins une fois",
+    court: { min: 0.1, max: 0.3 },
+    long: { min: 0.6, max: 0.9 },
+    pourcent: true,
+    mesure: (p) => {
+      const carte = villesDeLaCarte(p);
+      return par(carte.filter((i) => p.sim.state.politique.maitres[i].length > 1).length, carte.length);
+    },
+  },
+  {
+    cle: "villes_a_plusieurs_peuples",
+    libelle: "Villes à plusieurs peuples (minorité de plus de 10 %)",
+    court: { min: 0.05, max: 0.15 },
+    long: { min: 0.3, max: 0.6 },
+    pourcent: true,
+    mesure: (p) => {
+      const { state } = p.sim;
+      const K = state.population.nbParts;
+      const melees = villesDeLaCarte(p).filter((i) => {
+        if (!state.sites[i].founded) return false;
+        const parts = state.population.parts.slice(i * K, i * K + K).sort((a, b) => b - a);
+        return (parts[1] ?? 0) > 0.1;
+      }).length;
+      return par(melees, p.world.sites.length);
+    },
+  },
+  {
+    cle: "pire_chute_en_un_siecle",
+    libelle: "Pire chute de la population du monde en un siècle (le pire monde)",
+    max: 0.35,
+    pourcent: true,
+    agregat: "max",
+    mesure: (p) => {
+      const pop = p.releve.pop;
+      let pire = 0;
+      for (let y = 100; y < pop.length; y++) if (pop[y - 100] > 0) pire = Math.max(pire, 1 - pop[y] / pop[y - 100]);
+      return par(pire, 1);
+    },
+  },
+
+  // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
+  budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
+  budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
+  budget(["recoltes"], 150, "temps_recoltes", "Temps de la couche récoltes (ms)"),
+  budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
+  budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
+  budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
+  budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+];
