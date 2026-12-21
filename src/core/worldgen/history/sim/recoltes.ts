@@ -31,7 +31,7 @@ const tirage = Co.tirage;
 const precipitationOf = Cl.precipitationOf;
 
 /** Les greniers gardent au plus un an et demi de besoin ; ils perdent 5 % par an. */
-const STOCK_MAX = 1.5;
+export const STOCK_MAX = 1.5;
 const STOCK_USURE = 0.95;
 /** Une voisine garde toujours tant d'années de son besoin, et donne au plus la moitié du reste. */
 const VOISINE_GARDE = 0.3;

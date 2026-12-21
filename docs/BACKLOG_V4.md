@@ -272,7 +272,10 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-220](backlog-v4/11-les-flux-et-les-ombres/220-ce-qui-se-passe-en-jeu-revient-dans-la-simulation.md) | ☐ | Opus | sans | Ce qui se passe en jeu revient dans la simulation du monde (lignes directrices : Fable) | — |
 | [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
 | [V4-222](backlog-v4/11-les-flux-et-les-ombres/222-le-tamis-du-present.md) | ☐ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage (lignes directrices : Fable) | — |
-| [V4-223](backlog-v4/11-les-flux-et-les-ombres/223-le-banc-de-coherence.md) | ☐ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes | — |
+| [V4-223](backlog-v4/11-les-flux-et-les-ombres/223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes | — |
+| [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☐ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |
+| [V4-232](backlog-v4/11-les-flux-et-les-ombres/232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage | — |
+| [V4-233](backlog-v4/11-les-flux-et-les-ombres/233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique | — |
 
 ---
 
@@ -328,6 +331,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Un seul appel d'IA par tour : V3.2-272 (ADR 0145 ; avec LM Studio, rejouer les cinq tours types sous `CREADONJON_MESURE=1` : « je fouille la pièce » pose la pastille sans attendre le modèle, « je dors huit heures » ne fait plus que la narration ; dans le journal de LM Studio, la réponse arrive sans bloc de réflexion. Si le modèle réfléchit encore, essayer un modèle sans réflexion ou le gabarit avec `enable_thinking = false`).
 - Le résultat avant le récit : V3.2-273 (ADR 0146 ; sur l'app en ligne avec LM Studio, jouer « je fouille la pièce » puis lancer la pastille, et un tour libre de parole : le jet et l'heure s'affichent en quelques secondes, les trois points restent jusqu'au récit, la barre ne permet pas de rejouer avant. Couper LM Studio pendant l'attente : le tour reste, la pastille d'état de l'IA dit pourquoi le récit manque).
 - Les défauts de l'essai local : V3.2-278 (au prochain essai local, lancer un jet depuis la pastille : le récit arrive ; s'il répond encore 404, relever la ligne « Récit du jet refusé » de la console du serveur, ou « Le serveur a répondu 404. » à l'écran, qui dit alors que c'est Next et non la route) ; V3.2-281 (ouvrir le solo d'une partie neuve : « Chargement… » puis les vrais PV, jamais 0/0).
+- Le banc de cohérence : V4-223 et V4-233 (sur le portable, `npm run apercu:coherence -- anteau.json` avec l'export « Complet » d'Anteau : le banc tient en moins d'une minute ; relever les lignes `temps_*` et les reporter dans V4-233).
 - La conversion assistée : V3.2-270 (avec LM Studio, dans une variante, ouvrir l'éditeur de briques d'une aptitude non jouable, « Proposer depuis le texte » : en moins d'une minute les cartes se remplissent, citations surlignées ; corriger une brique, Enregistrer : la règle devient jouable et `ai_proposals` garde la proposition `applied` avec `applied` ; recommencer et Rejeter : rien ne change. Essayer Second souffle, Rage et Inspiration bardique).
 
 ---

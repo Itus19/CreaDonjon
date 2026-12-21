@@ -64,7 +64,7 @@ const ISSUE_ORIENTEE = 0.15;
 /** V3.2-192 — dans la fenêtre, la chance de guerre est multipliée par `1 + GAIN_GUERRE × gain`. */
 const GAIN_GUERRE = 2;
 /** La lassitude : +0,1 par an, plus les pertes (part de la population du camp, ×`LASSITUDE_PERTES`). */
-const LASSITUDE_AN = 0.2;
+export const LASSITUDE_AN = 0.2;
 const LASSITUDE_PERTES = 10;
 /** Un camp demande la paix au-delà de `0,3 + 0,7 × stabilité` de lassitude, sous −1 de trésor, ou après huit ans. */
 const PAIX_LASSITUDE = 0.3;
@@ -478,7 +478,11 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
       w.cause === null ? undefined : { kind: w.cause, because: w.because },
     );
   }
-  emit({ kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal });
+  // V4-223 : la paix a pour cause la guerre qu'elle clôt (même identifiant que l'événement de guerre, imposée ou non).
+  emit(
+    { kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal },
+    { kind: "guerre", because: [eventId("war", w.debut, [...attackers, ...defenders].join("+"))] },
+  );
 }
 
 /** Ouvre une guerre entre les chefs `a` (l'attaquant) et `b`, avec leurs alliés. */
