@@ -22,6 +22,7 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
   if (toolKey === "nouvel-historique") return <CreerUneFiche worldSlug={worldSlug} entryType="background" onDone={onDone} />;
   if (toolKey === "nouveau-don") return <CreerUneFiche worldSlug={worldSlug} entryType="feature" onDone={onDone} />;
   if (toolKey === "nouvelle-arme") return <CreerUneFiche worldSlug={worldSlug} entryType="weapon" onDone={onDone} />
+  if (toolKey === "nouvelle-creature") return <CreerUneFiche worldSlug={worldSlug} entryType="monster" onDone={onDone} />;
   if (toolKey === "nouvel-objet") return <CreerUnObjet worldSlug={worldSlug} onDone={onDone} />;;
   if (toolKey === "nouvelle-sous-classe") return <CreerUneFiche worldSlug={worldSlug} entryType="subclass" onDone={onDone} />;
   if (toolKey === "nouvelle-espece") return <CreerUneFiche worldSlug={worldSlug} entryType="species" onDone={onDone} />;

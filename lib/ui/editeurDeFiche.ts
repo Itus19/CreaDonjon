@@ -30,6 +30,8 @@ export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   item: ["item_properties", "activation", "modifiers", "description"],
   magic_item: ["item_properties", "activation", "modifiers", "description"],
   mount: ["item_properties", "description"],
+  // V4-63, PR 6 : les créatures. Les réactions sont des actions au coût « réaction » (ADR 0160).
+  monster: ["stat_block", "traits", "actions", "legendary_actions", "description"],
 };
 
 /**
@@ -111,6 +113,24 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return { category: "light", base_ac: 11, dex_bonus: true };
     case "item_properties":
       return {};
+    case "stat_block":
+      return {
+        size: "Medium",
+        creature_type: "Humanoid",
+        armor_class: 12,
+        hit_points: 11,
+        hit_dice: "2d8 + 2",
+        speed: { walk: { value: 9, unit: "m" } },
+        abilities: { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 },
+        challenge_rating: 0.25,
+        proficiency_bonus: 2,
+      };
+    case "traits":
+      return { traits: [] };
+    case "actions":
+      return { actions: [] };
+    case "legendary_actions":
+      return { actions: [], uses: { count: 3 } };
     case "subclass_spellcasting":
       return { ability: "int", caster_weight: { fraction: "third", rounding: "down" }, slots: [{ level: 3, counts: [2] }] };
     case "scaling": {
