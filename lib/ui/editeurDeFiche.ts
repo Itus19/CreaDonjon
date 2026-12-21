@@ -1,7 +1,7 @@
 import type { RuleEntryDetail } from "@/src/server/services/rules";
 import type { BlocDeFiche } from "@/src/core/rules/editeurDeFiche";
 import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
-import { isBlockType, type BlockType, type EntryType, type ScalingBlockData, type EffectsBlockData } from "@/src/core/schemas/rule-blocks";
+import { isBlockType, type BlockType, type EntryType, type ScalingBlockData, type EffectsBlockData, type ModifiersBlockData } from "@/src/core/schemas/rule-blocks";
 import { REQUIRED_BLOCKS } from "@/src/core/schemas/rule-blocks/entry-types";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
@@ -19,7 +19,32 @@ import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
 /** Les blocs qu'on saisit dans l'éditeur, par type de fiche, dans l'ordre de la fiche. Une famille se branche en s'ajoutant ici (§5). */
 export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   spell: ["spell_casting", "effects", "scaling", "description"],
+  feature: ["feat", "prerequisites", "activation", "modifiers", "triggers", "description"],
+  condition: ["condition_effects", "activation", "description"],
 };
+
+/**
+ * Les blocs ouverts d'emblée, même absents de la fiche (donnée `null` : rien
+ * ne s'écrit tant qu'on n'y a rien mis) : ce que fait la règle, pour qu'on
+ * n'ait pas à chercher où l'ajouter.
+ */
+export const BLOCS_OUVERTS: Partial<Record<EntryType, readonly BlockType[]>> = {
+  spell: ["effects"],
+  feature: ["activation"],
+  condition: ["activation"],
+};
+
+/** La fiche avec ses blocs ouverts d'emblée, rangés dans l'ordre des blocs saisis. */
+export function ouvrirBlocs(entryType: EntryType, blocs: readonly BlocDeFiche[]): BlocDeFiche[] {
+  const saisis = BLOCS_SAISIS[entryType] ?? [];
+  const suivant = [...blocs];
+  for (const t of BLOCS_OUVERTS[entryType] ?? []) if (!suivant.some((b) => b.block_type === t)) suivant.push({ block_type: t, data: null });
+  const rang = (b: BlocDeFiche) => {
+    const i = saisis.indexOf(b.block_type as BlockType);
+    return i === -1 ? saisis.length : i;
+  };
+  return suivant.map((b, i) => ({ b, i })).sort((x, y) => rang(x.b) - rang(y.b) || x.i - y.i).map((x) => x.b);
+}
 
 /** Les types de fiche que l'éditeur sait créer et modifier aujourd'hui. */
 export function typeBranche(entryType: string): entryType is EntryType {
@@ -50,6 +75,10 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return INCANTATION_PAR_DEFAUT;
     case "description":
       return { segments: [{ text: "" }] };
+    case "feat":
+      return { category: "general" };
+    case "condition_effects":
+      return { effects: [] };
     case "scaling": {
       const sc = blocs.find((b) => b.block_type === "spell_casting")?.data as SpellCastingBlockData | undefined;
       const mineur = (sc?.level ?? 1) === 0;
@@ -63,9 +92,9 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
 export function ficheVide(entryType: EntryType): BlocDeFiche[] {
   const blocs: BlocDeFiche[] = [];
   for (const t of blocsRequis(entryType)) if (isBlockType(t)) blocs.push({ block_type: t, data: donneeNeuve(t, blocs) });
-  // Un sort neuf ouvre d'emblée ses effets (vides : rien ne s'écrit tant qu'aucune brique n'est posée) et son texte.
-  if (entryType === "spell") blocs.push({ block_type: "effects", data: null }, { block_type: "description", data: donneeNeuve("description", blocs) });
-  return blocs;
+  // Une fiche neuve a toujours son texte ; ce que fait la règle est ouvert d'emblée (BLOCS_OUVERTS).
+  if (!blocs.some((b) => b.block_type === "description")) blocs.push({ block_type: "description", data: donneeNeuve("description", blocs) });
+  return ouvrirBlocs(entryType, blocs);
 }
 
 function texteDescription(blocks: readonly { blockType: string; data: unknown }[]): string {
@@ -166,3 +195,33 @@ export function metresLus(texte: string): number | null {
 export function metresEcrits(n: number): string {
   return String(n).replace(".", ",");
 }
+
+// --- Le bloc `modifiers`, tenu par deux cartes -------------------------------
+
+/**
+ * V4-63 — le bloc `modifiers` est saisi par deux cartes : « Effets chiffrés »
+ * (la liste `modifiers`) et « Ce que la règle fait » (les auras et retouches).
+ * Chacune réécrit SA part ; le reste (armes accordées, V4-197) se garde.
+ * `null` : le bloc n'a plus rien, il s'enlève.
+ */
+export function modifiersFusionnes(
+  courant: ModifiersBlockData | null | undefined,
+  part: { modifiers?: ModifiersBlockData["modifiers"]; auras?: ModifiersBlockData["auras"] | null; patches?: ModifiersBlockData["patches"] | null }
+): ModifiersBlockData | null {
+  const base: ModifiersBlockData = courant ?? { modifiers: [] };
+  const suivant: ModifiersBlockData = { ...base };
+  if (part.modifiers !== undefined) suivant.modifiers = part.modifiers;
+  for (const cle of ["auras", "patches"] as const) {
+    if (!(cle in part)) continue;
+    const v = part[cle];
+    if (v && v.length > 0) suivant[cle] = v as never;
+    else delete suivant[cle];
+  }
+  const vide = suivant.modifiers.length === 0 && !suivant.auras?.length && !suivant.patches?.length && !suivant.weapons?.length;
+  return vide ? null : suivant;
+}
+
+/** Les blocs que tient la carte « Ce que la règle fait » (`BlocJouable`), sous l'en-tête `activation`. `modifiers` n'y est que pour ses auras et retouches. */
+export const BLOCS_DU_GROUPE_JOUABLE: readonly string[] = ["resources", "activation", "coverage", "forced_save_failures", "modifiers"];
+/** Ceux-là n'ont pas de carte à eux quand la fiche a la carte « Ce que la règle fait ». */
+export const BLOCS_SOUS_LE_GROUPE: readonly string[] = ["resources", "coverage", "forced_save_failures"];

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
+import { getLocale } from "next-intl/server";
 import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { isWorldAdmin } from "@/src/server/services/permissions";
@@ -55,7 +56,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!cle.success) return NextResponse.json({ error: "Clé de fiche invalide." }, { status: 400 });
   const a = await autoriser(worldSlug);
   if ("erreur" in a) return a.erreur;
-  const r = await lireFichePourEditeur(a.supabase, { worldId: a.worldId, entryKey: cle.data });
+  const r = await lireFichePourEditeur(a.supabase, { worldId: a.worldId, entryKey: cle.data, locale: await getLocale() });
   if (!r.ok) {
     const error = r.reason === "no_variant" ? "Choisis d'abord une variante (« Règles actives ») : une règle officielle ne se modifie jamais." : "Fiche introuvable.";
     return NextResponse.json({ error, reason: r.reason }, { status: STATUTS[r.reason] });
@@ -71,11 +72,14 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const a = await autoriser(worldSlug);
   if ("erreur" in a) return a.erreur;
   const { proposalId, ...fiche } = corps.data;
-  const r = await enregistrerFiche(a.supabase, { worldId: a.worldId, ...fiche });
+  const r = await enregistrerFiche(a.supabase, { worldId: a.worldId, ...fiche, locale: await getLocale() });
   if (!r.ok) return NextResponse.json({ error: r.message, reason: r.reason, erreurs: r.erreurs }, { status: STATUTS[r.reason] });
   if (proposalId && fiche.entryKey) {
-    const effets = fiche.blocks.find((b) => b.block_type === "effects")?.data ?? null;
-    const p = await marquerPropositionAppliquee(a.supabase, { proposalId, worldId: a.worldId, userId: a.userId, entryKey: fiche.entryKey, ecrit: { effects: effets } });
+    // Ce qui a réellement été écrit des blocs qu'une proposition remplit (effets d'un sort, ou briques d'une aptitude).
+    const ecrit = Object.fromEntries(
+      ["effects", "resources", "activation", "coverage", "forced_save_failures"].map((t) => [t, fiche.blocks.find((b) => b.block_type === t)?.data ?? null])
+    );
+    const p = await marquerPropositionAppliquee(a.supabase, { proposalId, worldId: a.worldId, userId: a.userId, entryKey: fiche.entryKey, ecrit });
     // La fiche est écrite : une proposition déjà classée ailleurs ne fait pas échouer l'enregistrement.
     if (!p.ok) console.error("proposition d'effets non marquée appliquée", p.reason);
   }

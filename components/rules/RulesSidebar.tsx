@@ -88,6 +88,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
   const openNouveauDon = useOpenRuleToolLink(worldSlug, "nouveau-don");
   const openNouvelleSousClasse = useOpenRuleToolLink(worldSlug, "nouvelle-sous-classe");
   const openNouveauSort = useOpenRuleToolLink(worldSlug, "nouveau-sort");
+  const openNouvelEtat = useOpenRuleToolLink(worldSlug, "nouvel-etat");
   const openBacASable = useOpenRuleToolLink(worldSlug, "bac-a-sable");
   const openBacASableDeclencheurs = useOpenRuleToolLink(worldSlug, "bac-a-sable-declencheurs");
 
@@ -128,6 +129,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
             { href: openNouveauDon.href, label: t("creerDonMaison"), onClick: openNouveauDon.onClick },
             { href: openNouvelleSousClasse.href, label: t("creerSousClasseMaison"), onClick: openNouvelleSousClasse.onClick },
             { href: openNouveauSort.href, label: t("creerSortMaison"), onClick: openNouveauSort.onClick },
+            { href: openNouvelEtat.href, label: t("creerEtatMaison"), onClick: openNouvelEtat.onClick },
           ]}
         />
         <Link

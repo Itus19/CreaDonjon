@@ -1,7 +1,6 @@
 "use client";
 
 import CreateHomebrewBackgroundForm from "@/components/rules/CreateHomebrewBackgroundForm";
-import CreateHomebrewFeatureForm from "@/components/rules/CreateHomebrewFeatureForm";
 import CreateHomebrewSubclassForm from "@/components/rules/CreateHomebrewSubclassForm";
 import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
 
@@ -31,7 +30,6 @@ export default function HomebrewEditForm({
   return (
     <section className="rounded-2xl border border-accent/40 bg-panel-sunken p-4">
       {entryType === "subclass" && <CreateHomebrewSubclassForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
-      {entryType === "feature" && <CreateHomebrewFeatureForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "background" && <CreateHomebrewBackgroundForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "weapon" && <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
     </section>
