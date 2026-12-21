@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { construireFiche, memeDonnee, planDeSurcharge } from "./editeurDeFiche";
+import { avecAptitudesNommees, clesDesNouvellesAptitudes, construireFiche, erreursDesAptitudes, memeDonnee, nouvellesAptitudesDe, planDeSurcharge } from "./editeurDeFiche";
 
 const incantation = {
   level: 0,
@@ -159,5 +159,48 @@ describe("planDeSurcharge", () => {
       blocs: [...dessous].map(([block_type, data]) => ({ block_type, data })),
     });
     expect(plan).toEqual([{ blockType: "scaling", action: "remove_block", data: null }]);
+  });
+});
+
+describe("les aptitudes nouvelles d'une sous-classe (V4-63, PR 3)", () => {
+  const blocs = [
+    {
+      block_type: "subclass_features",
+      data: {
+        features: [
+          { feature: "nouvelle:1", level: 3 },
+          { feature: "nouvelle:2", level: 3 },
+          { feature: "existante", level: 9 },
+        ],
+        nouvelles: [
+          { ref: "nouvelle:1", name: "Ruse arcanique", text: "Vous trompez." },
+          { ref: "nouvelle:2", name: "Ruse arcanique", text: "" },
+        ],
+      },
+    },
+  ];
+
+  it("lit les aptitudes nouvelles, leur donne une clé libre, et les cite par cette clé", () => {
+    const nouvelles = nouvellesAptitudesDe(blocs);
+    expect(nouvelles.map((n) => n.ref)).toEqual(["nouvelle:1", "nouvelle:2"]);
+    const cles = clesDesNouvellesAptitudes("arnaqueur", nouvelles, new Set(["arnaqueur-ruse-arcanique"]));
+    expect([...cles.values()]).toEqual(["arnaqueur-ruse-arcanique-2", "arnaqueur-ruse-arcanique-3"]);
+    const ecrits = avecAptitudesNommees(blocs, cles);
+    expect(ecrits[0]!.data).toEqual({
+      features: [
+        { feature: "arnaqueur-ruse-arcanique-2", level: 3 },
+        { feature: "arnaqueur-ruse-arcanique-3", level: 3 },
+        { feature: "existante", level: 9 },
+      ],
+    });
+  });
+
+  it("refuse une aptitude citée introuvable, et une nouvelle sans nom", () => {
+    const nouvelles = [{ ref: "nouvelle:1", name: " ", text: "" }];
+    expect(erreursDesAptitudes(blocs, nouvelles, new Set())).toEqual([
+      { bloc: "subclass_features", message: "Donne un nom à chaque aptitude nouvelle." },
+      { bloc: "subclass_features", message: "Aptitude introuvable : « nouvelle:2 »." },
+      { bloc: "subclass_features", message: "Aptitude introuvable : « existante »." },
+    ]);
   });
 });

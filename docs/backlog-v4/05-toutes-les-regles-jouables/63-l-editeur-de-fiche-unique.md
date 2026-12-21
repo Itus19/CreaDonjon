@@ -53,4 +53,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - « Créer un état » (page `regles/nouvel-etat`, fenêtre, et les deux menus « Nouvelle règle ») ouvre l'éditeur sur une fiche d'état vide.
 - Test contre la vraie base : un don avec un prérequis, un état joué par le moteur, une fiche du SRD lue en français sans surcharge écrite.
 
-Reste pour les PR suivantes : sous-classes ; espèces et historiques ; objets ; créatures ; la classe entière.
+*PR 3, les sous-classes* :
+- Éditeurs de bloc : aptitudes par niveau de classe (`subclass_features` v2) — une aptitude déjà écrite se cite (niveau, lien vers sa fiche, où l'on saisit sa mécanique), une aptitude nouvelle s'écrit sur place (nom, texte) et devient sa propre fiche `feature` à l'enregistrement (`<sous-classe>-<nom>`, ADR 0155) ; colonnes propres et leurs valeurs par niveau (une colonne déjà écrite garde sa clé) ; incantation de sous-classe (`subclass_spellcasting`, table reprise de l'ancien formulaire, `lib/ui/incantationSousClasse.ts`) ; sorts accordés (`granted_spells`) sur la fiche d'une aptitude.
+- La classe se choisit à la création (au-dessus des cartes) et ne change plus ; la sous-classe créée s'inscrit dans le `subclass_slot` de sa classe (`inscrireSousClasseDansSaClasse`, même écriture qu'avant). Route : `parentClassKey` en plus ; le serveur fait des aptitudes nouvelles des fiches avant d'écrire la sous-classe (`nouvellesAptitudesDe`, `clesDesNouvellesAptitudes`, `avecAptitudesNommees`, `erreursDesAptitudes`, noyau pur).
+- Différence avec l'ancien formulaire : le texte d'une aptitude déjà écrite ne se modifie plus depuis la sous-classe, mais sur sa propre fiche (une fiche par aptitude, ADR 0155).
+- Branché : « Créer une sous-classe » (page et fenêtre) et « Modifier » d'une sous-classe, maison ou héritée. Supprimés : `CreateHomebrewSubclassForm.tsx`, `POST /api/rulesets/[rulesetId]/subclasses`, `createHomebrewSubclass`, `buildHomebrewSubclassEntry`, `subclassFormValues`, `createHomebrewSubclassSchema` ; `homebrewSubclass.ts` ne garde que `subclassSlotWrite`.
+- Test contre la vraie base : une sous-classe de guerrier créée avec une aptitude nouvelle, inscrite dans sa classe, puis complétée d'une seconde aptitude.
+
+Reste pour les PR suivantes : espèces et historiques ; objets ; créatures ; la classe entière.

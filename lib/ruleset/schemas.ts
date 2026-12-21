@@ -91,66 +91,6 @@ export const createRulesetFromImportSchema = z.object({
 export type CreateRulesetFromImportInput = z.infer<typeof createRulesetFromImportSchema>;
 
 /**
- * Creation d'une sous-classe maison (V2-N1, `POST
- * /api/rulesets/[rulesetId]/subclasses`). Au moins une aptitude nommee : une
- * sous-classe sans aptitude n'a pas de sens (`subclass_features` est le bloc
- * requis d'une sous-classe, `requiredBlocks`). Pas de champ « texte long » :
- * la description reste courte, la prose d'un livre se reference par sa page.
- */
-export const createHomebrewSubclassSchema = z.object({
-  rulesetId: z.string().uuid(),
-  /** Modifier la fiche maison existante de cette cle (V3.1-2) au lieu d'en creer une. */
-  entryKey: z.string().trim().min(1).max(80).regex(/^[a-z0-9_-]+$/).optional(),
-  name: z.string().trim().min(1, "Le nom est requis.").max(120, "120 caractères maximum."),
-  parentClassKey: z.string().trim().min(1, "Choisis la classe parente."),
-  description: z.string().max(2000, "2 000 caractères maximum : pour la prose d'un livre, indique plutôt sa page.").default(""),
-  pageRef: z.string().max(120, "120 caractères maximum.").default(""),
-  features: z
-    .array(
-      z.object({
-        name: z.string().max(120, "120 caractères maximum."),
-        level: z.number().int().min(1, "Niveau entre 1 et 20.").max(20, "Niveau entre 1 et 20."),
-        description: z.string().max(2000, "2 000 caractères maximum."),
-        /** V3.1-203 : les sorts que l'aptitude accorde (toujours préparés, lancés sans emplacement). */
-        spells: z
-          .array(
-            z.object({
-              key: z.string().trim().min(1).max(80).regex(/^[a-z0-9_-]+$/),
-              alwaysPrepared: z.boolean(),
-              freeCast: z.object({ uses: z.number().int().min(1).max(9), refresh: z.enum(["short_rest", "long_rest"]) }).optional(),
-            })
-          )
-          .max(12, "12 sorts maximum par aptitude.")
-          .optional(),
-      })
-    )
-    .max(30, "30 aptitudes maximum.")
-    .refine((features) => features.some((f) => f.name.trim().length > 0), "Ajoute au moins une aptitude nommée."),
-  /** V3.1-206 : une sous-classe qui lance des sorts — caractéristique, poids au multiclassage, table d'emplacements. */
-  spellcasting: z
-    .object({
-      ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]),
-      fraction: z.enum(["full", "half", "third"]),
-      /** V3.1-211 : la liste où choisir les sorts (clé de classe). */
-      spellList: z.string().trim().min(1).max(80).regex(/^[a-z0-9_-]+$/).optional(),
-      rows: z
-        .array(
-          z.object({
-            level: z.number().int().min(1, "Niveau entre 1 et 20.").max(20, "Niveau entre 1 et 20."),
-            counts: z.array(z.number().int().min(0).max(9)).max(9),
-            cantrips: z.number().int().min(0).max(20).optional(),
-            prepared: z.number().int().min(0).max(40).optional(),
-          })
-        )
-        .max(20, "20 lignes maximum.")
-        .refine((rows) => new Set(rows.map((r) => r.level)).size === rows.length, "Deux lignes pour le même niveau."),
-    })
-    .optional(),
-});
-export type CreateHomebrewSubclassInput = z.infer<typeof createHomebrewSubclassSchema>;
-
-
-/**
  * Modifier une fiche maison (V3.1-2, `PUT /api/rulesets/[rulesetId]/entries/[entryKey]`) :
  * la meme forme qu'une entree d'import, sans cle (elle vient de l'URL et ne
  * change jamais — c'est ce qui garde les renvois intacts).

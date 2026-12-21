@@ -8,6 +8,7 @@ import { isBlockType, type BlockType, type EntryType } from "@/src/core/schemas/
 import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
 import { useWorldRuleEntries, clearWorldRuleEntriesCache } from "@/components/blocks/useWorldRuleEntries";
 import Tabs from "@/components/shared/Tabs";
+import Dropdown from "@/components/shared/Dropdown";
 import { EDITEURS_DE_BLOC } from "@/components/rules/editeur/registre";
 import { FournisseurEditeur } from "@/components/rules/editeur/contexte";
 import { BLOCS_OUVERTS, BLOCS_SAISIS, BLOCS_SOUS_LE_GROUPE, apercuDeFiche, blocsRequis, donneeNeuve, ficheVide, ouvrirBlocs } from "@/lib/ui/editeurDeFiche";
@@ -61,6 +62,8 @@ export default function EditeurDeFiche({
   const [origine, setOrigine] = useState<"neuve" | "maison" | "heritee">(entryKey ? "maison" : "neuve");
   const [entryType, setEntryType] = useState<EntryType>(typeCree);
   const [nom, setNom] = useState("");
+  /** V4-63, PR 3 : la classe d'une sous-classe, choisie à la création ; fixe ensuite (lue dans la liste des règles). */
+  const [classeChoisie, setClasseChoisie] = useState("");
   const [blocs, setBlocs] = useState<BlocDeFiche[]>(() => (entryKey ? [] : ficheVide(typeCree)));
   /** Clé de montage par bloc : une proposition du modèle remplace un bloc, son éditeur repart de la nouvelle donnée. */
   const [generation, setGeneration] = useState(0);
@@ -127,7 +130,9 @@ export default function EditeurDeFiche({
   const sousLeGroupe = (type: string) => saisis.includes("activation") && BLOCS_SOUS_LE_GROUPE.includes(type);
   const absents = saisis.filter((b) => !blocs.some((x) => x.block_type === b));
   const apercu = useMemo(() => apercuDeFiche({ entryKey: entryKey ?? "", entryType, name: nom, blocks: blocs }), [entryKey, entryType, nom, blocs]);
-  const enErreur = Object.values(erreursLocales).some((e) => e.length > 0);
+  const sansClasse = entryType === "subclass" && !entryKey && classeChoisie === "";
+  const enErreur = Object.values(erreursLocales).some((e) => e.length > 0) || sansClasse;
+  const classeParente = entryKey ? (regles.find((r) => r.key === entryKey)?.parentClassKey ?? "") : classeChoisie;
   const texteRegle = useMemo(() => {
     const d = blocs.find((b) => b.block_type === "description")?.data as { segments?: { text: string }[] } | undefined;
     return (d?.segments ?? []).map((s) => s.text).join("\n").trim();
@@ -221,6 +226,7 @@ export default function EditeurDeFiche({
         name: nom,
         blocks: blocs.filter((b) => b.data !== null && b.data !== undefined),
         ...(proposition ? { proposalId: proposition } : {}),
+        ...(entryType === "subclass" && !entryKey ? { parentClassKey: classeChoisie } : {}),
       }),
     });
     const corps = (await res.json().catch(() => null)) as { entryKey?: string; error?: string; erreurs?: ErreurDeFiche[] } | null;
@@ -265,6 +271,24 @@ export default function EditeurDeFiche({
         </label>
         {origine === "heritee" && <p className="text-xs text-ink-muted">{t("heritee")}</p>}
       </div>
+
+      {entryType === "subclass" && (
+        <div className="flex flex-col gap-1 text-xs text-ink-soft">
+          <span>{t("classeParente")}</span>
+          {entryKey ? (
+            <span className="text-sm text-ink">{regles.find((r) => r.key === classeParente)?.name ?? classeParente}</span>
+          ) : (
+            <Dropdown
+              value={classeChoisie}
+              options={[{ value: "", label: t("choisirClasse") }, ...regles.filter((r) => r.entryType === "class").map((c) => ({ value: c.key, label: c.name }))]}
+              onChange={setClasseChoisie}
+              aria-label={t("classeParente")}
+              triggerClassName="w-56 rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none"
+            />
+          )}
+          {entryKey && <span className="text-ink-muted">{t("classeFixe")}</span>}
+        </div>
+      )}
 
       {blocs.filter((b) => !sousLeGroupe(b.block_type)).map((b) => {
         const Editeur = EDITEURS_DE_BLOC[b.block_type as BlockType];

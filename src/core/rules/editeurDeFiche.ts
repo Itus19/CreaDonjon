@@ -1,5 +1,7 @@
 import { ENTRY_TYPES, REQUIRED_BLOCKS, type EntryType } from "../schemas/rule-blocks/entry-types";
 import { dataSchemaForBlockType, isBlockType, type BlockType } from "../schemas/rule-blocks/blocks";
+import { nextSlugCandidate } from "../slug/slug";
+import { subclassFeatureEntryKey } from "./subclass";
 
 /**
  * V4-63 — le constructeur pur de l'éditeur de fiche unique
@@ -140,4 +142,83 @@ export function planDeSurcharge(params: { dessous: ReadonlyMap<string, unknown>;
     if (!presents.has(t) && !params.dessous.has(t)) plan.push({ blockType: t, action: "remove_block", data: null });
   }
   return plan;
+}
+
+// --- V4-63, PR 3 : les aptitudes nouvelles d'une sous-classe ------------------
+
+/**
+ * Une aptitude qu'on écrit en même temps que sa sous-classe : son nom et son
+ * texte, citée dans `subclass_features.features` par une référence provisoire
+ * (`nouvelle:<n>`). Au moment d'écrire, elle devient une fiche `feature` à part
+ * entière (ADR 0155), de clé `<sous-classe>-<identifiant du nom>` (la même règle
+ * que les clés de choix déjà stockées, `subclassFeatureEntryKey`). Sa
+ * mécanique se saisit ensuite sur sa propre fiche, dans le même éditeur.
+ */
+export interface NouvelleAptitude {
+  ref: string;
+  name: string;
+  text: string;
+}
+
+export const PREFIXE_NOUVELLE = "nouvelle:";
+
+function enregistrement(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === "object" && !Array.isArray(v);
+}
+
+/** Les aptitudes nouvelles portées par le brouillon du bloc `subclass_features` (champ `nouvelles`, jamais stocké). */
+export function nouvellesAptitudesDe(blocks: readonly BlocDeFiche[]): NouvelleAptitude[] {
+  const data = blocks.find((b) => b.block_type === "subclass_features")?.data;
+  if (!enregistrement(data) || !Array.isArray(data.nouvelles)) return [];
+  return data.nouvelles.flatMap((n): NouvelleAptitude[] =>
+    enregistrement(n) && typeof n.ref === "string" && typeof n.name === "string" ? [{ ref: n.ref, name: n.name, text: typeof n.text === "string" ? n.text : "" }] : []
+  );
+}
+
+/**
+ * La clé de chaque aptitude nouvelle : `<sous-classe>-<nom>`, puis `-2`, `-3`…
+ * si elle est prise (dans la chaîne ou par une autre aptitude du même envoi).
+ */
+export function clesDesNouvellesAptitudes(subclassKey: string, nouvelles: readonly NouvelleAptitude[], prises: ReadonlySet<string>): Map<string, string> {
+  const vues = new Set(prises);
+  const cles = new Map<string, string>();
+  for (const n of nouvelles) {
+    const base = subclassFeatureEntryKey(subclassKey, n.name);
+    let cle = base;
+    for (let essai = 1; vues.has(cle); essai++) cle = nextSlugCandidate(base, essai);
+    vues.add(cle);
+    cles.set(n.ref, cle);
+  }
+  return cles;
+}
+
+/** Le brouillon avec les vraies clés à la place des références provisoires ; le champ `nouvelles` tombe. */
+export function avecAptitudesNommees(blocks: readonly BlocDeFiche[], cles: ReadonlyMap<string, string>): BlocDeFiche[] {
+  return blocks.map((b) => {
+    if (b.block_type !== "subclass_features" || !enregistrement(b.data)) return b;
+    const reste: Record<string, unknown> = { ...b.data };
+    delete reste.nouvelles;
+    const features = Array.isArray(reste.features)
+      ? reste.features.map((f) => (enregistrement(f) && typeof f.feature === "string" && cles.has(f.feature) ? { ...f, feature: cles.get(f.feature) } : f))
+      : reste.features;
+    return { ...b, data: { ...reste, features } };
+  });
+}
+
+/**
+ * Ce qui empêche d'écrire les aptitudes d'une sous-classe : une aptitude
+ * nouvelle sans nom, ou une aptitude citée qui n'existe pas (ni dans la
+ * chaîne, ni parmi les nouvelles).
+ */
+export function erreursDesAptitudes(blocks: readonly BlocDeFiche[], nouvelles: readonly NouvelleAptitude[], existantes: ReadonlySet<string>): ErreurDeFiche[] {
+  const erreurs: ErreurDeFiche[] = [];
+  if (nouvelles.some((n) => n.name.trim() === "")) erreurs.push({ bloc: "subclass_features", message: "Donne un nom à chaque aptitude nouvelle." });
+  const data = blocks.find((b) => b.block_type === "subclass_features")?.data;
+  const refs = enregistrement(data) && Array.isArray(data.features) ? data.features : [];
+  const neuves = new Set(nouvelles.map((n) => n.ref));
+  for (const f of refs) {
+    const cle = enregistrement(f) && typeof f.feature === "string" ? f.feature : null;
+    if (cle && !existantes.has(cle) && !neuves.has(cle)) erreurs.push({ bloc: "subclass_features", message: `Aptitude introuvable : « ${cle} ».` });
+  }
+  return erreurs;
 }

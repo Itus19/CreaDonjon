@@ -28,6 +28,8 @@ const zCorps = z
     blocks: z.array(z.object({ block_type: z.string().min(1).max(60), data: z.unknown() }).strict()).max(40),
     /** V3.2-270 : la proposition du modèle relue dans l'éditeur ; elle passe « appliquée » avec ce qui est écrit. */
     proposalId: z.string().uuid().optional(),
+    /** V4-63, PR 3 : la classe d'une sous-classe, à sa création (fixe ensuite). */
+    parentClassKey: zCle.optional(),
   })
   .strict();
 

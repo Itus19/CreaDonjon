@@ -8,7 +8,6 @@ import { creatureAdmise, formesAuChoix, summonedCreatureKeys } from "@/src/core/
 import { champsMonstre } from "@/src/core/rules/champsMonstre";
 import type { CreatureChoices } from "@/src/core/rules/triggers";
 import {
-  isBlockType,
   parseBlockData,
   validateBlockData,
   zWeaponBlockData,
@@ -39,7 +38,7 @@ import { generateScalingTable, resolveScalingTarget } from "@/src/core/rules/sca
 import { computeProgressionRows } from "@/src/core/rules/progression";
 import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
 import { nextSlugCandidate, slugify } from "@/src/core/slug/slug";
-import { buildHomebrewSubclassEntry, subclassSlotWrite, type HomebrewSubclassFeatureEntry, type HomebrewSubclassInput } from "@/src/core/rules/homebrewSubclass";
+import { subclassSlotWrite } from "@/src/core/rules/homebrewSubclass";
 import { blockTypesToRemove } from "@/src/core/rules/homebrewEdit";
 import { ruleEntryForPlayer } from "@/src/core/rules/ruleForReader";
 import { COVERAGE_ENTRY_TYPES, coverageSummary, type CoverageSummary } from "@/src/core/rules/activationEditor";
@@ -2696,128 +2695,38 @@ export async function createRulesetFromImport(
   return { ok: true, result };
 }
 
-export type CreateHomebrewSubclassResult =
-  | { ok: true; entryKey: string; rulesetId: string; slotUpdated: boolean }
-  | { ok: false; reason: "unknown_class" | "invalid" | "not_found" | "parent_changed"; message?: string };
-
 /**
- * V4-57 — la clé que prendrait une fiche maison nommée `name` : la même règle
- * que `importRulesetEntries` (le nom en identifiant, puis `-2`, `-3`… s'il
- * est pris dans la chaîne). Une lecture de la chaîne.
- */
-async function freeEntryKey(supabase: TypedClient, rulesetId: string, name: string): Promise<string> {
-  const existingKeys = new Set((await listEntriesInRulesetChain(supabase, rulesetId, "fr")).map((e) => e.key));
-  const baseSlug = slugify(name);
-  let entryKey = baseSlug;
-  for (let attempt = 1; existingKeys.has(entryKey); attempt++) entryKey = nextSlugCandidate(baseSlug, attempt);
-  return entryKey;
-}
-
-/**
- * V4-57 — à la modification d'une sous-classe maison, ses aptitudes : une
- * fiche déjà écrite est réécrite en place, en gardant ses autres blocs (les
- * briques jouables ajoutées sur sa fiche) ; une nouvelle est créée. Une
- * aptitude retirée du formulaire garde sa fiche, que la sous-classe ne cite
- * plus.
- */
-async function writeSubclassFeatureEntries(
-  supabase: TypedClient,
-  rulesetId: string,
-  features: readonly HomebrewSubclassFeatureEntry[]
-): Promise<{ ok: true; rulesetId: string } | { ok: false; message?: string }> {
-  let current = rulesetId;
-  for (const f of features) {
-    const deja = await getHomebrewEntryForEdit(supabase, { rulesetId: current, entryKey: f.entry_key });
-    if (deja) {
-      const ecrits = new Set<string>(f.blocks.map((b) => b.block_type));
-      const gardes = deja.blocks.filter((b) => !ecrits.has(b.blockType) && isBlockType(b.blockType)).map((b) => ({ block_type: b.blockType as BlockType, data: b.data }));
-      const { entry_key, ...entry } = f;
-      const r = await replaceHomebrewEntry(supabase, { rulesetId: current, entryKey: entry_key, entry: { ...entry, blocks: [...entry.blocks, ...gardes] } });
-      if (!r.ok) return { ok: false, message: r.message };
-      current = r.rulesetId;
-    } else {
-      const r = await importRulesetEntries(supabase, { rulesetId: current, entries: [f] });
-      if (r.errors.length > 0) return { ok: false, message: r.errors[0]?.message };
-      current = r.rulesetId;
-    }
-  }
-  return { ok: true, rulesetId: current };
-}
-
-/**
- * Cree une sous-classe maison (V2-N1) dans la variante `rulesetId` — la
- * variante ACTIVE du monde, jamais une couche choisie a cote (decision de
- * l'auteur, 24 septembre : un monde n'a qu'un ruleset actif, et un ruleset
- * `personal_reference` ne peut deriver que d'une base officielle — une
- * fiche ecrite ailleurs n'apparaitrait pas dans le monde).
+ * V2-N1, repris par l'éditeur de fiche unique (V4-63, PR 3) — inscrire une
+ * sous-classe nouvelle dans le `subclass_slot` de sa classe, dans la variante,
+ * pour qu'elle figure dans ses options (la liste des sous-classes sur la page
+ * de la classe, et le choix à la création de personnage). Les options sont
+ * relues RÉSOLUES avant d'écrire : voir `subclassSlotWrite`. Une classe sans
+ * `subclass_slot` n'en reçoit pas (`slotUpdated: false`).
  *
- * Deux temps, par les chemins d'ecriture qui existent deja :
- * 1. la fiche elle-meme, par `importRulesetEntries` (`add_entry` avec
- *    `parent_class_key`, puis un `add_block` par bloc rempli) — c'est
- *    `parent_class_key` qui la niche sous sa classe dans la barre laterale
- *    et la rend choisissable dans l'assistant de creation ;
- * 2. l'option dans le `subclass_slot` de la classe (la liste des
- *    sous-classes sur la page de la classe), relue RESOLUE avant d'ecrire —
- *    voir `subclassSlotWrite`. Une classe sans `subclass_slot` n'en recoit
- *    pas : `slotUpdated: false`, et l'ecran le dit.
- *
- * `rulesetId` de sortie : suit le fork-sur-publication d'un bout a l'autre,
- * meme piege que `createHomebrewWeapon`.
+ * `rulesetId` de sortie : suit le fork-sur-publication, comme toute écriture.
  */
-export async function createHomebrewSubclass(
+export async function inscrireSousClasseDansSaClasse(
   supabase: TypedClient,
-  params: { rulesetId: string; subclass: HomebrewSubclassInput; entryKey?: string }
-): Promise<CreateHomebrewSubclassResult> {
-  const parentClass = await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.subclass.parentClassKey);
-  if (!parentClass || parentClass.entryType !== "class") return { ok: false, reason: "unknown_class" };
-
-  // V4-57 (ADR 0155) : la clé de la sous-classe est fixée avant l'écriture, elle donne celle de ses aptitudes.
-  const subclassKey = params.entryKey ?? (await freeEntryKey(supabase, params.rulesetId, params.subclass.name));
-  const { subclass: entry, features } = buildHomebrewSubclassEntry(params.subclass, subclassKey);
-
-  // V3.1-2 : modifier la fiche existante, meme cle. La classe parente ne
-  // change pas : elle porte la sous-classe dans son emplacement
-  // (`subclass_slot`), deja a jour depuis la creation.
-  if (params.entryKey) {
-    const existing = await getHomebrewEntryForEdit(supabase, { rulesetId: params.rulesetId, entryKey: params.entryKey });
-    if (!existing) return { ok: false, reason: "not_found" };
-    if (existing.parentClassKey !== params.subclass.parentClassKey) return { ok: false, reason: "parent_changed" };
-    const aptitudes = await writeSubclassFeatureEntries(supabase, params.rulesetId, features);
-    if (!aptitudes.ok) return { ok: false, reason: "invalid", message: aptitudes.message };
-    const replaced = await replaceHomebrewEntry(supabase, { rulesetId: aptitudes.rulesetId, entryKey: params.entryKey, entry });
-    return replaced.ok ? { ...replaced, slotUpdated: false } : { ok: false, reason: replaced.reason === "not_found" ? "not_found" : "invalid", message: replaced.message };
-  }
-  const imported = await importRulesetEntries(supabase, { rulesetId: params.rulesetId, entries: [{ ...entry, entry_key: subclassKey }, ...features] });
-  if (imported.errors.length > 0 || imported.imported.length === 0) {
-    return { ok: false, reason: "invalid", message: imported.errors[0]?.message };
-  }
-  const entryKey = imported.imported[0].entryKey;
-  let rulesetId = imported.rulesetId;
-
-  const slot = (await resolveEntryBlocksInRuleset(supabase, rulesetId, params.subclass.parentClassKey))?.blocksByType.get("subclass_slot") as
-    | SubclassSlotBlockData
-    | undefined;
-  if (!slot) return { ok: true, entryKey, rulesetId, slotUpdated: false };
-
-  const atThisLevel = (await listOverridesForRuleset(supabase, rulesetId, params.subclass.parentClassKey)).find(
-    (row) => row.block_type === "subclass_slot"
-  );
+  params: { rulesetId: string; classKey: string; subclassKey: string }
+): Promise<{ rulesetId: string; slotUpdated: boolean }> {
+  const slot = (await resolveEntryBlocksInRuleset(supabase, params.rulesetId, params.classKey))?.blocksByType.get("subclass_slot") as SubclassSlotBlockData | undefined;
+  if (!slot) return { rulesetId: params.rulesetId, slotUpdated: false };
+  const atThisLevel = (await listOverridesForRuleset(supabase, params.rulesetId, params.classKey)).find((row) => row.block_type === "subclass_slot");
   const write = subclassSlotWrite(
     atThisLevel ? { action: atThisLevel.action as OverrideAction, payload: atThisLevel.payload, patch: atThisLevel.patch } : null,
     slot.options,
-    entryKey
+    params.subclassKey
   );
-  rulesetId = await upsertRulesetOverride(supabase, {
-    rulesetId,
-    entryKey: params.subclass.parentClassKey,
+  const rulesetId = await upsertRulesetOverride(supabase, {
+    rulesetId: params.rulesetId,
+    entryKey: params.classKey,
     blockType: "subclass_slot",
     action: write.action,
     payload: write.payload as Json,
     patch: write.patch as Json,
     note: null,
   });
-
-  return { ok: true, entryKey, rulesetId, slotUpdated: true };
+  return { rulesetId, slotUpdated: true };
 }
 
 export type CreateHouseVersionResult =

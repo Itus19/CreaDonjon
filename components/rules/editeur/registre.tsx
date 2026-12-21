@@ -13,6 +13,9 @@ import BlocJouable from "@/components/rules/editeur/BlocJouable";
 import BlocModificateurs from "@/components/rules/editeur/BlocModificateurs";
 import BlocDeclencheurs from "@/components/rules/editeur/BlocDeclencheurs";
 import BlocEtat from "@/components/rules/editeur/BlocEtat";
+import BlocSortsAccordes from "@/components/rules/editeur/BlocSortsAccordes";
+import BlocAptitudesSousClasse from "@/components/rules/editeur/BlocAptitudesSousClasse";
+import BlocIncantationSousClasse from "@/components/rules/editeur/BlocIncantationSousClasse";
 
 /**
  * V4-63 — le registre des éditeurs de bloc (`specs/editeur-de-fiche.md` §4.1) :
@@ -33,4 +36,7 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   modifiers: BlocModificateurs,
   triggers: BlocDeclencheurs,
   condition_effects: BlocEtat,
+  granted_spells: BlocSortsAccordes,
+  subclass_features: BlocAptitudesSousClasse,
+  subclass_spellcasting: BlocIncantationSousClasse,
 };

@@ -19,8 +19,9 @@ import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
 /** Les blocs qu'on saisit dans l'éditeur, par type de fiche, dans l'ordre de la fiche. Une famille se branche en s'ajoutant ici (§5). */
 export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   spell: ["spell_casting", "effects", "scaling", "description"],
-  feature: ["feat", "prerequisites", "activation", "modifiers", "triggers", "description"],
+  feature: ["feat", "prerequisites", "activation", "modifiers", "granted_spells", "triggers", "description"],
   condition: ["condition_effects", "activation", "description"],
+  subclass: ["subclass_features", "subclass_spellcasting", "description"],
 };
 
 /**
@@ -79,6 +80,12 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return { category: "general" };
     case "condition_effects":
       return { effects: [] };
+    case "subclass_features":
+      return { features: [] };
+    case "granted_spells":
+      return { spells: [] };
+    case "subclass_spellcasting":
+      return { ability: "int", caster_weight: { fraction: "third", rounding: "down" }, slots: [{ level: 3, counts: [2] }] };
     case "scaling": {
       const sc = blocs.find((b) => b.block_type === "spell_casting")?.data as SpellCastingBlockData | undefined;
       const mineur = (sc?.level ?? 1) === 0;

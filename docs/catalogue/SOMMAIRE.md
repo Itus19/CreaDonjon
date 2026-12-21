@@ -87,7 +87,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail` | Rail du joueur | components/shell/PlayerShell.tsx · Rail.tsx | 20 |
 | `palette` | Palette de commandes et radio | CommandPalette.tsx · RadioWidget.tsx | 4 |
 
-## OutilsMJ.dc.html (426 Ko, 35 sections)
+## OutilsMJ.dc.html (427 Ko, 35 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -123,7 +123,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `publication` | Publication | PublicationPanel.tsx · ApercuVisiteur.tsx · ShareLinkPanel.tsx · lib/ui/publication.ts | 3 |
 | `regles-actives` | Règles actives | ReglesActivesPanel.tsx · RulesetSelector.tsx · Interrupteur.tsx · lib/ui/reglesActives.ts | 11 |
 | `editeur-briques` | Éditeur de briques | PlayableBricksEditor.tsx · briques/ · BriquesLecture.tsx · BadgeCouverture.tsx · ReglesNonJouables.tsx · AvertissementReglesNonJouables.tsx · lib/ui/briquesRegle.ts · ChampFormule.tsx · BriqueReaction.tsx · CurrencySystemEditor.tsx | 32 |
-| `editeur-de-fiche` | Éditeur de fiche unique | components/rules/editeur/ (EditeurDeFiche.tsx · BlocDon.tsx · BlocPrerequis.tsx · BlocJouable.tsx · BlocModificateurs.tsx · BlocDeclencheurs.tsx · BlocEtat.tsx · EffetDEtat.tsx · CreerUneFiche.tsx · registre.tsx · Pastilles.tsx · ChampPortee.tsx · ChampZone.tsx · ChampDuree.tsx · Bloc*.tsx) · briques/PaletteBriques.tsx · lib/ui/editeurDeFiche.ts · lib/ui/effetsDeSort.ts | 11 |
+| `editeur-de-fiche` | Éditeur de fiche unique | components/rules/editeur/ (EditeurDeFiche.tsx · BlocDon.tsx · BlocPrerequis.tsx · BlocJouable.tsx · BlocModificateurs.tsx · BlocDeclencheurs.tsx · BlocEtat.tsx · EffetDEtat.tsx · BlocAptitudesSousClasse.tsx · BlocIncantationSousClasse.tsx · BlocSortsAccordes.tsx · CreerUneFiche.tsx · registre.tsx · Pastilles.tsx · ChampPortee.tsx · ChampZone.tsx · ChampDuree.tsx · Bloc*.tsx) · briques/PaletteBriques.tsx · lib/ui/editeurDeFiche.ts · lib/ui/effetsDeSort.ts | 12 |
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
