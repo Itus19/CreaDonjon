@@ -2,7 +2,7 @@ import { z } from "zod";
 import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
 import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
-import { zLocalized, zModifier } from "../schemas/rule-blocks/primitives";
+import { zFormulaNode, zLocalized, zModifier } from "../schemas/rule-blocks/primitives";
 import { rollOperationProblems, zRemovableConditions, zRollOperation, type ActivationBlockData } from "../schemas/rule-blocks/playable";
 
 /**
@@ -21,6 +21,8 @@ import { rollOperationProblems, zRemovableConditions, zRollOperation, type Activ
  * Assassinat et Coup meurtrier ajoutent à l'Attaque sournoise), seulement celles que son déclencheur admet.
  * V4-149 : la taille de la zone d'un effet qui dure (`durable_effect.<id>.zone_size`,
  * un nombre de mètres : Aura étendue porte le Nimbe sacré à 9 m).
+ * V4-197 (Formes du cercle) : la quantité des PV temporaires qu'une activation donne à celui qui l'active
+ * (`activation.<id>.temp_hp`, une formule), dans ses effets et ceux de ses variantes : le triple du niveau de Druide.
  */
 const zAppendModifiers = z.object({ append: z.array(zModifier).min(1).max(12) });
 const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
@@ -268,6 +270,22 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
                       ],
                     }
                   : a,
+              ),
+            },
+          };
+        }
+      } else if (kind === "activation" && rest.length === 2 && rest[1] === "temp_hp" && out.activation) {
+        const lu = zFormulaNode.safeParse(p.value);
+        if (lu.success) {
+          const amount = lu.data;
+          const retouche = <T extends { action: string; who?: unknown }>(effets: readonly T[]): T[] =>
+            effets.map((e) => (e.action === "temp_hp" && e.who === "self" ? { ...e, amount } : e));
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              activations: out.activation.activations.map((a) =>
+                a.id === rest[0] ? { ...a, effects: retouche(a.effects), ...(a.variants ? { variants: a.variants.map((v) => ({ ...v, effects: retouche(v.effects) })) } : {}) } : a,
               ),
             },
           };

@@ -297,7 +297,7 @@ export type EffectNode =
    * `companions` : autant de créatures consentantes à 1,5 m qui suivent.
    * L'arrivée vient du serveur (point choisi à la table, place choisie en solo).
    */
-  | { action: "teleport"; who: string; range_m: number; range_formula?: FormulaNode; to?: TeleportTarget; swap_with?: string; companions?: number }
+  | { action: "teleport"; who: string; range_m: number; range_formula?: FormulaNode; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -499,7 +499,7 @@ export type ResolvedEffect =
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
   | { action: "move"; who: string; forced: ForcedMove }
-  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number }
+  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
@@ -679,6 +679,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       to: z.enum(TELEPORT_TARGETS).optional(),
       swap_with: z.string().min(1).optional(),
       companions: z.number().int().min(1).max(10).optional(),
+      /** V4-197 (Partage sélène) : la distance des compagnons au départ comme à l'arrivée ; absente : 1,5 m. */
+      companions_within_m: z.number().positive().max(30).optional(),
     }),
     z.object({
       action: z.literal("grant_budget"),

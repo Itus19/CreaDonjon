@@ -427,7 +427,7 @@ export async function activateFeature(
     const niveau = ctx.characterData.classes.find((c) => c.class.kind === "rule" && c.class.key === "druid")?.level ?? 0;
     const connues = (ctx.characterData.choices[CHOIX_FORMES_CONNUES] as string[] | undefined) ?? [];
     if (!stat.success) return { ok: false, reason: "creature_not_allowed", detail: params.creature };
-    const permise = formeSauvagePermise(natureDeForme(stat.data), niveau);
+    const permise = formeSauvagePermise(natureDeForme(stat.data), niveau, ctx.sheet.wildShapeCrMax);
     if (!permise.ok || !formeConnue(connues, params.creature, niveau)) return { ok: false, reason: "creature_not_allowed", detail: permise.ok ? "unknown_form" : permise.reason };
     const cle = params.creature;
     const choisie: Activation = variant
@@ -823,7 +823,10 @@ export async function activateFeature(
     const depuis = posDe(moi);
     const decrit = teleport.to === "described";
     const autreLigne = teleport.swap_with ? (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null) : null;
-    if (teleport.companions) phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à 1,50 m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} au contact de l'arrivée.`);
+    if (teleport.companions) {
+      const aM = (teleport.companions_within_m ?? 1.5).toLocaleString("fr-FR", { minimumFractionDigits: teleport.companions_within_m ? 0 : 2 });
+      phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à ${aM} m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);
+    }
     if (teleport.swap_with && combatTp && moi && depuis) {
       // V4-113 (C12) : l'échange de places — l'autre créature à portée et vue ; chacun prend la place de l'autre.
       const la = posDe(autreLigne ?? undefined);

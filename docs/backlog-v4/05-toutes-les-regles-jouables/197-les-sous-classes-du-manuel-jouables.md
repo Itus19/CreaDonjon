@@ -145,3 +145,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Activation `bond_weapon {max}` : lier une arme du sac (refusé en combat, ou si l'arme est liée à une autre créature, harmonisée, ou s'il y a déjà `max` liens sans renoncer à l'un, `renonce`). Activation `summon_bonded` : l'arme liée revient en main, depuis son sac ou celui d'une autre créature (`listEntitiesHoldingItemsBondedTo`) ; un sac fermé à la personne qui joue laisse la main au MJ, dit au journal. Service `armesLieesSac.ts`, vérifié avant toute dépense, écrit après.
 - Le Désarmement ne garde en main que l'arme liée (`gardeSonArme` lit `bonded_to`).
 - Panneau des activations : pastilles « Arme à lier », « Renoncer au lien avec », « Arme à convoquer » (prop `armesDuSac`). Solo : la phrase nomme l'arme (« je lie ma hache », « je rappelle mon épée »).
+
+*Lot druide, 1re PR : le Cercle de la Lune.* Pas d'esquisse. Briques ajoutées, génériques :
+
+- `wild_shape.cr_max` (`sheet.wildShapeCrMax`, `paliersAvecLaFiche`) : un FP maximal de Forme sauvage posé par la fiche, s'il passe la table (le vol reste au niveau 8), lu à l'activation et dans la liste des formes connues.
+- Retouche `activation.<id>.temp_hp` (une formule) : la quantité des PV temporaires que l'activation donne à soi, variantes comprises. La CA plancher et la Sagesse aux sauvegardes de Constitution passent par la retouche existante `durable_effect.<id>.modifiers` (un `min` en formule sur `ac`).
+- Sort accordé `in_wild_shape` (`GrantedSpell.inWildShape`) : il se lance aussi sous Forme sauvage.
+- `wild_shape.radiant` (`avecLesJumellesRadiantes`) : chaque attaque de la forme a une jumelle radiante, choisie à l'attaque ; ses dés en plus restent les siens.
+- Téléportation `companions_within_m` : la distance des compagnons (Partage sélène : 3 m), dite dans la phrase.
+- Foulée sélène (ressource Sagesse, emplacement de niveau 2 pour une utilisation, Avantage au prochain jet d'attaque du tour) et Radiance lunaire améliorée (2d10 radiants d'office une fois par tour, `roller_bears_effect`) : données seules.
