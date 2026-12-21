@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 45 |
+| `other` (Autre) | 44 |
 
 ## Règles concernées, par brique
 
@@ -406,7 +406,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 45
+### `other` (Autre) — 44
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
@@ -452,7 +452,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Mur de pierre (`wall-of-stone`) : Si vous maintenez la Concentration sur ce sort jusqu’au terme de sa durée maximale, le mur devient permanent
 - Mur de pierre (`wall-of-stone`) : ce qui peut en outre provoquer l’effondrement de pans contigus, à l’appréciation du MJ
 - Toile d’araignée (`web`) : Si les fils ne peuvent pas se fixer à deux volumes solides
-- Toile d’araignée (`web`) : La toile est inflammable
 
 ## Fréquentes d'abord
 

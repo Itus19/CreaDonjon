@@ -1,5 +1,8 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
+import { auFeuDesCibles, CASE_DE_TOILE } from "@/src/core/rules/toileQuiBrule";
+import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
+import { posOf } from "@/src/server/services/zonesLecture";
 import { etatsDeLaSceneDeLaLigne } from "@/src/server/services/zonesLecture";
 import { ETAT_SOUS_SILENCE } from "@/src/core/rules/zones";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -752,6 +755,17 @@ async function jouer(
   }
   // V4-151 : un mot de pouvoir garde ses dégâts tels que résolus (la mort sur le coup sans type, 12d12 psychiques).
   const typeDesDegats = lance.motDePouvoir ? lance.motDePouvoir.degats.find((d) => d.damage_type)?.damage_type : mecanique.typeDegats;
+  // V4-195 (Toile d'araignée) : un sort de feu met le feu à la toile sous ses cibles (la case de chacune).
+  if (typeDesDegats?.toLowerCase() === "fire") {
+    try {
+      const pcsDuFeu = new Set([...pcs].filter((x): x is string => typeof x === "string"));
+      const feu = await exposerLesToilesAuFeu(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: pcsDuFeu, callerIsGm: p.callerIsGm, exposant: acteur.id, auFeu: auFeuDesCibles(cibles.flatMap((c) => posOf(c) ?? []), CASE_DE_TOILE) });
+      faits.push(...feu.phrases.map((x) => `${x}.`));
+    } catch (e) {
+      // Le sort est joué ; la toile, elle, n'a pas pris feu.
+      console.error("V4-195 : toile non enflammée par un monstre", p.combat.id, e);
+    }
+  }
   const effets: ResolvedEffect[] = lance.motDePouvoir
     ? [...lance.motDePouvoir.degats, ...(lance.motDePouvoir.stables ?? [])].map((d) => ({ ...d, who: `participant:${d.who}` }))
     : [...lance.degats].map(([id, montant]) => ({
