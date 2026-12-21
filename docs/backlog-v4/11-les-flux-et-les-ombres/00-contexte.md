@@ -38,7 +38,7 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-213](213-concevoir-les-flux-et-les-ombres.md) | ☐ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices |
+| [V4-213](213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices |
 | [V4-214](214-le-trafic-des-routes-dure-au-present.md) | ☐ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route |
 | [V4-215](215-les-gens-qui-passent.md) | ☐ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes |
 | [V4-216](216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route |

@@ -371,3 +371,94 @@ V3.2-36 ne dépend de rien et peut se faire à tout moment. V3.2-29 et V3.2-30 s
 | Le MJ humain voit-il les événements cachés ? | oui, filtrés par `visibility_level` côté serveur, comme tout secret de MJ |
 | Les agrégats du régime sont-ils visibles des joueurs ? | non ; ils perçoivent des signes (gardes, rumeurs, prix), jamais les nombres |
 | Un événement peut-il viser le personnage joué (un vol à la tire) ? | oui, mais il passe par les règles (jet du moteur), jamais par la narration seule |
+
+## 16. La condition matérielle d'une personne (Fable, 21 décembre, V4-213)
+
+Demande de l'auteur du 20 décembre. La psyché dit ce qu'une personne veut ; la condition dit ce dont elle manque. C'est le pont entre les agrégats d'une ville et ses individus. Ticket : V4-221. Décision : ADR 0182.
+
+### 16.1 Ce qu'elle porte
+
+| Champ | Valeurs |
+|---|---|
+| **aisance** | misère, pauvreté, juste assez, aisance, richesse |
+| **dette** | aucune, ou un poids (légère, lourde) et un créancier (une personne, une guilde, un temple, l'État ; V4-48) |
+| **faim** | oui quand la ville a faim et que l'aisance est sous « juste assez » |
+| **travail** | en place, précaire, sans travail |
+| **dépendance** | aucune, ou une substance et son degré (V4-218) |
+| **statut** | libre, ou l'une des formes de servitude (`specs/histoire-du-monde.md` §13.6) |
+
+### 16.2 D'où elle vient
+
+Elle se **tire à la découverte, à graine fixe**, et ne se garde pas (règle 16) : même personne, même ville, même date de découverte, même condition.
+
+- L'aisance part de l'archétype de vie (un noble, un journalier) et se décale d'après la ville : un cran vers le bas quand la `misere` de la ville dépasse 0,3, un de plus pendant une famine ; un cran vers le haut dans une ville de richesse au-dessus de 1,2. Les classes de la ville (V4-39) donnent les parts de chaque cran quand elles existent.
+- La dette suit l'aisance (une personne sur trois dans la misère ou la pauvreté, une sur dix au-dessus) et la monnaie du lieu (V4-48).
+- La dépendance suit la part de consommateurs de la ville (§13.5 de l'histoire) ; le statut suit sa part de personnes asservies.
+
+**Ce qui change en cours de partie** est une exception datée, comme pour l'agenda (§5.1) : un PNJ ruiné par le personnage, payé par lui, endetté par une intrigue, sevré. Seules ces exceptions se gardent. Où : le ticket V4-221 le dit, et demande à l'auteur avant toute migration.
+
+### 16.3 Ce qu'elle pousse à faire
+
+Une liste fermée de **pentes**, lue par le moteur, jamais par l'IA : accepter un pot-de-vin, voler, dénoncer, rejoindre une bande, partir, se vendre ou vendre un proche, demander de l'aide.
+
+- La **pression** d'une personne va de 0 à 100 : misère 60, pauvreté 30, juste assez 10, au-dessus 0 ; plus 20 pour une dette lourde (10 légère), 15 pour la faim, 15 sans travail, 25 pour une dépendance en manque. Bornée à 100.
+- Chaque pente a un **seuil** de pression, que la psyché déplace : les convictions de la personne (`richesse ↔ honneur`, `ordre ↔ liberté`, `individu ↔ collectif`, `specs/psyche-pnj.md`), ses lignes rouges et ses attaches relèvent ou abaissent le seuil du vol, du pot-de-vin, de la dénonciation. Une ligne rouge ne cède jamais. La psyché ne s'efface donc pas : une personne d'honneur dans la misère refuse encore, plus difficilement.
+- Devant une offre d'argent, la pression donne un **bonus au jet** de qui propose (`pression / 20`, arrondi vers le bas, de 0 à +5) : le moteur choisit toujours le DD, la condition ne fait que le déplacer.
+- La routine se teinte (§4.3) : une personne sans travail traîne sur la place et à la porte des ateliers ; une personne qui a faim est à la soupe du temple à l'heure où on la sert.
+- Les intrigues gagnent une condition de rôle, `in_need` (une pression au-dessus d'un seuil), dans `intrigues/gabarits.ts`.
+
+### 16.4 Le personnage
+
+Son aisance se lit de sa bourse et de son train de vie (V4-97). Les PNJ la jugent **sur ce qu'ils voient** (vêtements, monture, ce qu'il dépense devant eux), jamais sur sa fiche (décision de l'auteur du 27 novembre).
+
+### 16.5 Visibilité
+
+La condition d'une personne suit les découvertes (règles 5 et 6) : l'aisance se voit, la dette et la dépendance sont des secrets qu'on découvre (indices, V3.2-81, rumeurs, aveux). L'IA ne reçoit que ce que le personnage sait, plus la part réservée au MJ dans le cadre de l'ADR 0117.
+
+## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
+
+Le tamis de l'histoire (V3.2-193) choisit ce qui entre dans la frise. Celui-ci choisit, parmi les faits simulés près du personnage, ceux qui viennent au-devant de lui. Il ne crée rien : c'est le « tri d'histoires » des simulations à la Dwarf Fortress. Ticket : V4-222.
+
+### 17.1 Les fils
+
+Un **fil** est une suite de faits liés par leurs causes, encore en cours : une bande qui grossit sur la route qu'on doit prendre, un marchand ruiné par un monopole, une famille dont le fils a été vendu. `filsProches(faits, lieu, date)` est une fonction pure : elle part des faits récents (le journal d'après le présent, les événements `week` des villes proches, les intrigues, les bandes, les pénuries, les passages), remonte leurs causes par `chaineDesCauses` (V4-223) et regroupe ceux qui partagent une cause ou un sujet. Un fil a un identifiant stable : celui de son fait le plus ancien.
+
+« Proche » veut dire : la ville du personnage, celles à deux liens au plus, la route qu'il suit, et tout ce qui touche une personne qu'il connaît (`discovery`).
+
+### 17.2 La note
+
+```
+note = 3 × lien avec le personnage (une personne connue, un lieu visité, une suite de ses propres faits : 0 à 1)
+     + 2 × proximité (1 dans la ville, 0,5 à un lien, 0,25 à deux)
+     + 2 × gravité (l'importance du fait le plus lourd, 0 à 1)
+     + 1 × nouveauté (1 si le fil a un fait de moins de sept jours, puis décroît)
+     − 3 si le fil a été montré depuis moins de trois jours, sous la même forme
+     − 1 par fil du même genre parmi les cinq derniers montrés
+```
+
+Le lien avec le personnage pèse le plus lourd : à gravité égale, ce qui touche une personne connue passe avant un fait lointain. Les suites des faits qui pèsent (`specs/histoire-du-monde.md` §13.8) comptent comme liées à lui : le monde lui répond.
+
+### 17.3 Le débit
+
+Trois fils au plus par jour de jeu, un seul par scène, aucun pendant un combat. Un fil sous une note plancher ne se montre pas : un jour sans histoire est un jour normal.
+
+### 17.4 Les formes
+
+Un fil arrive toujours par un moyen qui existe, choisi d'après ce qu'il est et ce que le personnage peut percevoir :
+
+| Forme | Quand | Par quoi |
+|---|---|---|
+| Une rumeur | Le fait est ailleurs, ou caché | Les rumeurs (V3.2-35), au délai des nouvelles (V4-46) |
+| Une demande | Une personne du fil est présente et dans le besoin (§16.3) | Une offre de quête (V4-24) |
+| Un événement de la scène | Le fait arrive ici et maintenant | Les événements de la ville (§7) |
+| Un détail à raconter | Le fait a laissé une trace visible | Ce que le moteur donne à raconter (V4-21) |
+
+Le même fil ne revient pas deux jours de suite sous la même forme. Le tamis rend, pour chaque fil montré, les identifiants des faits dont il est fait : rien n'est montré qui ne soit au journal.
+
+### 17.5 La liberté d'abord
+
+Le personnage peut ignorer un fil (`docs/CAP.md`). Le fil continue sans lui, par la simulation ; ses suites reviennent plus tard comme des faits nouveaux, donc comme un fil qui a grossi.
+
+### 17.6 Ce qui se garde
+
+Seulement la mémoire courte du tamis : les vingt derniers fils montrés (identifiant, forme, jour), dans l'état de la scène. Les fils eux-mêmes se recalculent.

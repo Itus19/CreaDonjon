@@ -317,3 +317,143 @@ Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sou
 Tant que le tamis de V3.2-193 n'existe pas, le plafond de `simulateHistory` garde par importance : un genre nouveau et fréquent en chasse d'autres. Sur Anteau à 300 ans, le brouillon de V3.2-187 ne laissait que 9 fondations sur 681 dans la chronique. Règle provisoire : **chaque famille** (climat et récoltes ; catastrophes ; population ; économie ; politique et guerres ; fondations ; règnes) a droit à une part égale du plafond, remplie par importance ; les places qu'une famille n'utilise pas vont aux autres. V3.2-193 remplace cette règle par la couverture par siècle.
 
 *Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise.
+
+## 13. Les flux et les ombres (Fable, 21 décembre)
+
+Demande de l'auteur du 20 décembre : une simulation profonde, d'où l'histoire émerge. État des lieux : `docs/audit/2026-12-20-simulation-profonde.md`. Décision : ADR 0182. Tickets : V4-213 à V4-223 (`docs/backlog-v4/11-les-flux-et-les-ombres/`). Les règles du §12 valent ici sans exception ; cette section dit seulement ce qui s'ajoute. Une formule est un point de départ, une cible de réglage (§13.9) un engagement.
+
+### 13.1 Le modèle commun : trois rangements
+
+Tout ce que ce thème ajoute se range dans l'un de ces trois tiroirs, et dans un seul.
+
+| Tiroir | Ce qui y va | Où ça vit |
+|---|---|---|
+| **Recalculé** | Ce qui se déduit de l'état à tout moment : le trafic d'un lien, la garde d'une route, la misère d'une ville, le calendrier des passages, la force du marché noir, les villes-marchés | Nulle part (règle 16) : une fonction pure de l'instantané |
+| **Gardé** | Ce qui a une durée et une cause : l'usage et le genre d'un lien, une foire, une bande, la part de consommateurs, la part de personnes asservies, le statut légal d'un commerce | L'état de la simulation (`WorldSimState`), donc l'instantané |
+| **Matérialisé** | Ce que le personnage croise : une caravane, les membres d'une bande, un revendeur, une personne asservie | Tiré à graine fixe à la découverte, comme les occupants d'un lieu ; né au wiki seulement s'il compte |
+
+Trois mesures servent à plusieurs couches. Elles ont **une seule formule**, dans `sim/mesures.ts`, que tout le monde appelle :
+
+- `misere(i)`, de 0 à 1 : `clamp(1 − richesse[i], 0, 1)`, plus 0,5 pendant une famine, bornée à 1.
+- `garde(i)`, de 0 à 1 : la stabilité de l'État maître de la ville, multipliée par 0,6 si son trésor est sous zéro ; 0,3 pour une ville libre. La garde d'un lien est la moyenne de ses deux bouts.
+- `trafic(lien)` : §13.2.
+
+L'histoire ne connaît ni le crime ni l'emprise d'une ville (ce sont des agrégats du régime, qui n'existent qu'au présent, `specs/vie-du-monde.md` §6). `garde` et `misere` en tiennent lieu dans le pas annuel ; le §13.8 dit comment les deux côtés se rejoignent.
+
+**Les couches nouvelles** passent après l'économie et avant la politique, dans cet ordre : `… → economie → routes → bandes → vice → servitude → politique → regnes`. Chacune a sa graine (`history:routes`, `history:bandes`, `history:vice`, `history:servitude`), son morceau d'état **facultatif** dans l'instantané (comme `religions` : absent d'un instantané écrit avant, il part vide), ses colonnes à l'aperçu et ses vérifications au banc de cohérence (V4-223). Aucune n'a de famille nouvelle au tamis : les routes, les foires et les drogues se rangent dans `economie`, les bandes et la servitude dans `politique`.
+
+### 13.2 Le trafic d'un lien, et ce qu'il laisse (V4-214)
+
+- **Le trafic** : `trafic = V + passages`. `V` est le volume de commerce de `volumeDuLien` (V3.2-190), dans son unité (des personnes, à peu près). Les passages sont les gens que l'année fait passer par le lien : les départs de `migrer` qui l'empruntent, et les passages saisonniers du §13.3. Recalculé, jamais gardé.
+- **Cinq crans**, par seuils fixes sur le trafic (et non par rapport à une moyenne recalculée, qui rendrait toute route « ordinaire ») : désert sous 50, peu fréquenté sous 300, ordinaire sous 1 500, fréquenté sous 6 000, grand axe au-delà. Repères : deux hameaux de 200 et 300 âmes à 30 km donnent 180 ; un bourg de 3 000 et un village de 500 à 40 km, 820 ; deux capitales de 20 000 et 15 000 à 120 km, 6 900.
+- **Ce que le trafic laisse** : chaque lien de terre garde `usage`, la moyenne lente de son trafic (`usage ← usage + (trafic − usage) / 50`), et son `genre` simulé : sentier ou route, ou effacé. Un sentier devient une route quand son usage passe 1 500 ; une route redevient un sentier quand il tombe sous 150 ; un sentier s'efface quand il tombe sous 20 et qu'un de ses bouts est une ruine. L'écart entre les seuils évite qu'un lien change de genre tous les dix ans. Chaque changement est un événement (`road_built`, `road_lost`), avec sa cause : la paix, la ville qui grandit, la foire ; la guerre longue, la ruine, la bande qui tient le passage.
+- **Une route porte mieux** : sur une route, `V` est multiplié par 1,15. C'est la seule boucle de cette couche ; elle ne s'allume qu'une fois le banc de cohérence en place, et les cibles du §12.8 doivent encore tenir.
+- **Tenir le présent** (§6) : la carte dit quels liens sont des routes au présent. Un lien que la carte donne pour une route a son seuil divisé par deux ; s'il n'est toujours qu'un sentier cinquante ans avant le présent, il devient une route à une année tirée dans ces cinquante ans, cause `reglement`. Un lien que la carte donne pour un sentier ne devient jamais une route avant le présent. Après le présent, tout est libre. Les liens de mer n'ont pas de genre.
+- **Au présent** : `traficDuLien(instantané, lien, date)` refait le calcul de l'année en cours, plus les passages de la semaine (§13.3). Le cran multiplie les taux des imprévus de la route (`voyage/imprevus.ts`), à la place du facteur fixe « route ou sentier » pour les rencontres : marchands, pèlerins et patrouilles ×0,2, ×0,6, ×1, ×1,6, ×2,4 du désert au grand axe ; bêtes et égarement à l'inverse (×1,6, ×1,3, ×1, ×0,6, ×0,3). Les brigands suivent `cran × (1 − garde du lien)` : nombreux sur une route riche et mal gardée, rares sur une route pauvre ou bien gardée. Le réglage « Paisible / Périlleux » multiplie toujours le tout.
+- **Les relais** : sur un lien fréquenté ou grand axe, un relais par journée de marche (30 km) ; sur un lien ordinaire, un sur deux ; aucun en dessous. Un poste de péage là où l'État taxe la route (V4-87). Ils se matérialisent à la découverte, graine du lien et rang du relais.
+
+### 13.3 Les gens qui passent (V4-215)
+
+Un **calendrier des passages**, recalculé par `passagesDe(monde, instantané, année)` : une liste de passages, chacun avec son genre, sa ville, ses semaines, ses liens et sa force. Cinq genres, chacun avec ses conditions (§12.6) :
+
+| Genre | Condition | Quand | Sur quels liens | Trafic de ces semaines |
+|---|---|---|---|---|
+| Foire | La ville a une foire (voir plus bas) | Une semaine fixe, tirée une fois par la graine de la ville, au printemps ou à l'automne | Tous ses liens ouverts | ×2 |
+| Pèlerinage | La ville est le centre d'une religion vivante, ou un lieu marqué (V4-42) | Deux semaines fixes, graine de la religion | Les liens des chemins les plus courts depuis les villes de cette foi, à trois liens au plus | ×1,5 |
+| Transhumance | Région d'élevage (prairie, savane, montagne) | Une semaine au printemps, une à l'automne | Les liens entre plaine et hauteur de la région | ×1,3 |
+| Saisonniers | Une ville pauvre (`misere` au-dessus de 0,3) reliée à une région dont la récolte est bonne | Les deux semaines de la moisson | Le lien entre les deux | ×1,3 |
+| Réfugiés | Une famine, une guerre ou une épidémie en cours dans la ville | Tant que le fléau dure | Vers les voisines les plus attirantes (`attraitDe`) | ×1,5 |
+
+Un passage ne fait monter un lien que d'un cran au plus. Les présents de la ville changent pendant le passage (marchands étrangers, pèlerins, saltimbanques, tire-laine) ; un groupe croisé se matérialise à graine fixe, avec le peuple et la religion de sa ville d'origine.
+
+**La foire est le seul fait gardé** : `foireDepuis[i]`. Elle naît quand la ville est riche (richesse au-dessus de 1,2) et tient au moins deux liens fréquentés pendant vingt ans ; elle meurt quand ce n'est plus vrai depuis vingt ans. Naissance et fin sont des événements avec leur cause. Une ville qui a sa foire gagne 2 % de revenu et 10 % d'attrait pour les migrants. Un pèlerinage ajoute un petit poids à la diffusion de sa religion dans les villes de son chemin (couche des religions, V3.2-199).
+
+### 13.4 Les bandes et les compagnies (V4-216)
+
+Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, mercenaires, contrebandiers, pillards), année et cause de naissance, ville d'origine, territoire (quatre liens au plus), effectif, butin, graine (d'où sortent le chef, le repaire et les membres). Soixante-quatre bandes vivantes au plus dans un monde ; au-delà, aucune ne naît.
+
+- **Naissance**, par région et par an, `base × conditions`, jamais hors condition. Les conditions, et ce qu'elles deviennent comme cause : une guerre perdue ou finie depuis moins de cinq ans (`licenciement`, la plus lourde), une famine (`famine`), une persécution (V4-50), une ville ruinée depuis moins de dix ans (`ruine`), un lien fréquenté dont la garde est sous 0,4 (`route_mal_gardee`). Des pirates demandent un port et un lien de mer ; des pillards, un peuple hostile au maître de la région. Une compagnie de mercenaires naît à la paix, du camp qui licencie.
+- **Chaque année** : la bande prend `0,02 × trafic de son territoire × (1 − garde)`. Si la prise nourrit l'effectif, il croît de 10 % ; sinon il fond de 20 %. Elle pèse sur les liens qu'elle tient : leur ouverture est multipliée par `1 − 0,3 × pression`, où `pression = min(1, 20 × effectif / trafic)`. Une route pillée se vide, et la bande avec.
+- **La répression** : un État dont la garde dépasse 0,6 et dont le trésor est positif a une chance sur quatre par an de la battre : l'effectif est divisé par deux, et sous dix elle est détruite.
+- **Les fins**, toutes écrites une fois, à la fin, avec leur cause (§12.2) : dispersée (effectif sous dix), détruite (répression, ou le personnage, §13.8), **devenue seigneur** (effectif de 150 ou plus, et une ville voisine de moins de 1 500 âmes, libre ou d'un État dont la stabilité est sous 0,3 : elle la prend, et fonde un État par la même porte qu'une sécession), engagée (une compagnie rejoint l'armée d'un État en guerre dont le trésor dépasse 1 ; sans contrat depuis trois ans, elle devient une bande de brigands, cause `licenciement`).
+- **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
+
+### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
+
+- **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
+- **Deux parts par ville**, gardées : `consommateurs[i]` (la part de la population qui consomme une drogue à dépendance moyenne ou sévère) et `vice[i]` (le poids des trois autres commerces). Elles suivent une cible, lentement : `part ← part + (cible − part) / 10`.
+  - `cible des consommateurs = 0,02 + 0,06 × misere + 0,04 si guerre depuis moins de dix ans + 0,05 × abondance des drogues (0 à 1, V4-84) − 0,05 × garde si interdit`, bornée de 0 à 0,4.
+  - `cible du vice = 0,03 + 0,05 × misere + 0,04 × cran du plus gros lien (0 à 1) + 0,03 si port − 0,04 × garde si interdit`.
+- **Ce que ça pèse** : au-dessus de 0,12, le revenu de la ville est multiplié par `1 − 0,5 × (part − 0,12)`. Un commerce taxé, encadré ou tenu par l'État rapporte au trésor `0,5 × part moyenne des villes` années de recette par an (0,3 s'il est seulement taxé). La **force du marché noir** d'un commerce dans une ville se recalcule : `part × 1` sous un interdit, `× 0,3` taxé, `× 0,25` tenu par l'État, `× 0,2` encadré, 0 s'il est libre.
+- **La crise de la drogue** est un fléau qui dure (§12.2) : elle commence quand la part de consommateurs d'une ville reste au-dessus de 0,15 cinq ans. L'État répond, selon ses mœurs, son trésor et sa garde : interdire, taxer, encadrer, tenir lui-même, soigner (les temples). Chaque réponse change le statut ou la cible, et s'écrit avec la crise pour cause.
+- **Une guerre pour un commerce** : quand un État interdit ce qu'un voisin vend sous monopole, leur relation baisse de 0,2 et la guerre gagne une cause possible, `commerce`.
+- **Au présent** : les deux parts passent à l'héritage du régime de la ville (crime et corruption, §13.8), aux présents (consommateurs, revendeurs, fumeries, tripots) et aux étals (V4-88).
+
+### 13.6 La servitude qui circule (V4-219)
+
+- **Huit formes**, liste fermée validée par l'auteur le 20 décembre, écrite une seule fois (`sim/servitude.ts`) et lue par V4-50 : esclavage-marchandise, servage, servitude pour dette, engagement à terme, travail forcé pénal, corvée d'État, captifs de guerre et otages, servitude sacrée. Chaque État garde, pour chaque forme, **admise, tolérée ou interdite**, d'après les mœurs (V4-35) et les classes (V4-39).
+- **Une part par ville**, gardée : `asservis[i]`, la part de la population tenue par l'une des formes dures (esclavage-marchandise, captifs, travail forcé). Le servage, la corvée et l'engagement sont un statut de la société, pas un flux : ils ne comptent pas dans cette part.
+- **Les entrées**, chacune avec sa cause : une ville prise par un État qui admet les captifs ou l'esclavage (5 % de sa population part vers les villes-marchés du vainqueur) ; les raids des pirates et des pillards (0,5 % par an des villes de leur territoire) ; la dette et la peine (0,1 % par an × `misere`, là où ces formes sont admises).
+- **Les sorties** : morts et affranchissements (2 % par an) ; fuites vers les voisins où c'est interdit (0,5 % par an par lien ouvert), qui emportent leur peuple comme toute migration.
+- **Une ville-marché** se recalcule : une ville d'un État qui admet l'esclavage-marchandise, port ou carrefour d'au moins trois liens fréquentés, de richesse au-dessus de 1,1. Là où c'est interdit, aucun marché ouvert : la traite passe au marché noir (V4-88).
+- **Les suites** : le revenu de la ville est multiplié par `1 + 0,3 × asservis` ; la stabilité de l'État perd 0,05 × la part moyenne par an au-dessus de 0,2. La **révolte servile** passe par la couche des révoltes, cause `servitude`, avec une probabilité `base × asservis × (1 − stabilité)`, doublée pendant une famine. L'**abolition** est une réponse à une crise (V4-36), après une révolte servile ou un changement de mœurs : la forme devient interdite, la part tombe en dix ans, et les maîtres ruinés pèsent sur la stabilité. Un peuple asservi garde une **rancune** contre l'État qui l'a pris (`rancunes`, V3.2-191).
+- **Bornes** : celles de V4-50. Les faits existent ; le récit les montre selon les réglages de contenu de la partie ; aucune violence sexuelle n'est mise en scène, aucune ne vise un enfant.
+
+### 13.7 Les substances : ce que l'histoire en retient
+
+L'histoire ne suit pas chaque substance. Elle connaît une seule famille de denrées, `drugs` (`specs/economie-des-denrees.md` §3.3), et une part de consommateurs par ville. La liste des substances (`docs/economie/substances.md`), leurs effets et la dépendance sont du jeu de près : les règles de V4-218, en données.
+
+### 13.8 Le retour du présent dans le pas annuel (V4-220)
+
+Aujourd'hui, l'héritage va dans un seul sens : l'équilibre du régime d'une ville lit le présent de l'histoire une fois, à sa création (`heritageDeLHistoire`, V3.2-195), et rien ne remonte. Deux règles ferment la boucle.
+
+**1. Une seule source par mesure.**
+
+| Mesure | Qui fait foi | Comment l'autre côté s'en déduit |
+|---|---|---|
+| Population, réserves, maître, guerre, famine, épidémie | L'histoire (l'instantané) | La vie du monde les lit par `presentDe`, jamais ailleurs |
+| Richesse | L'histoire (`richesse[i]`) | Le rang `settlement.wealth` et l'héritage de la prospérité s'en déduisent |
+| Stabilité | L'histoire (la stabilité de l'État) | L'héritage de l'agrégat `stability` de la ville s'en déduit |
+| Crime, emprise, corruption, légitimité, cohésion | La vie du monde (le bloc `regime` de la ville) | L'histoire n'en garde rien : elle calcule `garde` et `misere` sur ses propres mesures |
+| Trafic, bandes, parts de consommateurs et d'asservis | L'histoire | L'héritage du crime et de la corruption les lit |
+
+L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, pour une ville qui a son bloc `regime`, le moteur ajoute à son équilibre la différence entre l'héritage du nouveau présent et celui de l'ancien (`ecartDHeritage(avant, après)`). Une ville dont la famine finit retrouve sa prospérité sans que rien ne soit gardé de plus. L'héritage gagne les mesures de cette section : une bande sur un lien de la ville (crime +8), la part de consommateurs au-dessus de 0,12 (crime +10, prospérité −5), le poids du vice (corruption jusqu'à +10).
+
+**2. Une liste fermée de faits qui pèsent.** Ce qui se passe en jeu remonte par elle, et seulement par elle. Le moteur écrit un fait au moment où il arrive, jamais l'IA (règle 9).
+
+| Fait | Ce qu'il porte | Ce qu'il fait au pas suivant |
+|---|---|---|
+| `mort_de_notable` | l'État ou la ville, le rang (souverain, héritier, poste clé) | Une succession (V4-44, sinon la couche des règnes), stabilité −0,05 à −0,15 |
+| `reserves_detruites` | la ville, la part détruite | `stock[i]` baisse d'autant : la disette suit si la récolte est faible |
+| `richesse_deplacee` | la ville, le montant en pièces d'or (positif ou négatif) | `richesse[i] × (1 + montant / (pop × 50 po))`, borné à ±20 % par an |
+| `bande_touchee` | la bande, les morts, le chef tué ou non | L'effectif baisse ; chef tué : divisé encore par deux ; sous dix, détruite, cause `personnage` |
+| `captifs_liberes` | la ville, le nombre | `asservis[i]` baisse ; les personnes rejoignent la population libre ou repartent |
+| `choc_de_regime` | la ville, l'agrégat, le cumul de l'année | Prospérité : richesse ×(1 + cumul / 1 000) ; stabilité : celle de l'État, au prorata du poids de la ville |
+| `fleau_porte` | la ville, la contagion (V4-94) | Une épidémie naît là, de la virulence que disent les règles, cause `personnage` |
+| `haut_fait` | la ville, le fait (V3.2-166) | Candidat aux légendes (V3.2-199) ; le personnage peut devenir une figure |
+
+- **Ce qui compte** : un fait ne s'écrit qu'au-dessus d'un seuil (un notable et non un passant ; 1 % de la richesse annuelle de la ville ; 5 % de ses réserves ; un cumul de 10 points sur un agrégat dans l'année). Les faits de même genre et de même sujet dans la même année se cumulent en un seul : la liste reste courte (deux cents au plus, les plus légers tombent).
+- **Le passage** : au début du pas annuel, avant le climat, une étape `faits` applique les faits en attente, triés par identifiant, puis les retire dans la même écriture que l'instantané. Toutes les couches de l'année réagissent donc à l'état déjà changé. Le rattrapage d'une ville n'applique que ses faits locaux (réserves, richesse, captifs, fléau). Chaque fait appliqué entre au journal avec la cause `personnage` (ou `vie_du_monde` pour un choc de régime venu d'un événement de la ville), et `because` vers ce qu'il déclenche.
+- **Deux garanties**, chacune avec son test : sans fait en attente, le pas est le même qu'avant, au chiffre près ; les mêmes faits sur le même instantané donnent le même monde.
+
+### 13.9 Cibles de réglage et budget
+
+Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de cohérence (V4-223) :
+
+| Mesure | Fourchette |
+|---|---|
+| Liens de terre par cran, au présent | désert 10 à 25 %, peu fréquenté 25 à 40 %, ordinaire 25 à 40 %, fréquenté 8 à 20 %, grand axe 2 à 8 % |
+| Liens qui changent de genre, par siècle | 2 à 8 % |
+| Villes à foire, au présent | 3 à 10 % |
+| Bandes vivantes, à tout moment | une pour 15 à 40 villes |
+| Durée de vie médiane d'une bande | 5 à 25 ans |
+| Fins des bandes | dispersées 50 à 70 %, détruites 20 à 35 %, devenues seigneurs 1 à 5 %, le reste engagées |
+| Bandes nées dans les cinq ans après une guerre, chez les vaincus | au moins deux fois le taux ordinaire |
+| Part médiane de consommateurs d'une ville | 2 à 6 % ; au-dessus de 15 % dans 2 à 8 % des villes |
+| Crises de la drogue, par siècle et pour vingt États | 0 à 3 |
+| États qui admettent une forme dure de servitude, à un moment de leur histoire | 20 à 60 % |
+| Part asservie d'une ville d'un État esclavagiste | 5 à 30 % |
+| Révoltes serviles, par siècle et pour vingt États | 0 à 2 |
+| Abolitions, sur 2 000 ans | au moins une dans trois mondes sur quatre |
+
+Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms, les quatre ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.

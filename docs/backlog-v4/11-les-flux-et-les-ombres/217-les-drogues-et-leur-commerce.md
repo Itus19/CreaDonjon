@@ -12,6 +12,32 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Les commerces du vice** (décision de l'auteur, 20 décembre : ils sont dans la simulation) : tripots, maisons closes, combats clandestins suivent les mêmes règles que la drogue (statut légal par État et par ville, marché noir sous un interdit, part qui monte avec la misère et le trafic, crime et corruption qui suivent) ; ce sont des lieux et des métiers de la ville, à graine fixe. Les maisons closes ne concernent que des adultes ; le récit suit les réglages de contenu de la partie (V4-49, V4-50).
 - **Au présent** : des fumeries, des revendeurs et des consommateurs parmi les présents, selon le statut et la part de la ville ; un revendeur est un archétype de vie (`lifeArchetype.ts`, à côté de « malfrat ») ; acheter, vendre, transporter passe par le commerce ordinaire ou le marché noir.
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/histoire-du-monde.md` §13.5 et §13.7 ; `specs/economie-des-denrees.md` §3.3 et §6.2.
+
+*État ajouté* (clé facultative `vice`) : par ville, `consommateurs[i]` et `vice[i]` (0 à 0,4) ; par État, `statut[e]` : quatre entiers (un par commerce de l'ombre, de 0 libre à 4 interdit) ; par ville, `criseDepuis[i]` pour la crise de la drogue en cours. Les politiques de V4-87 gagnent « encadré » et « tenu par l'État » dans leur liste : si V4-87 n'est pas encore codé, ce ticket pose la liste et V4-87 la reprend.
+
+*Formules.* Les deux cibles, le rythme (`/ 10`), le seuil de 0,12 sur le revenu, la recette au trésor, la force du marché noir, la crise au-dessus de 0,15 pendant cinq ans : §13.5. Tant que V4-84 n'existe pas, « l'abondance des drogues » vaut 1 dans une ville dont le biome porte une plante de la famille, 0,5 chez ses voisines par un lien fréquenté, 0 ailleurs.
+
+*Le statut de départ.* Tiré une fois par État, d'après les mœurs (V4-35) quand elles existent ; sinon par la graine de l'État, avec ces poids : libre 3, taxé 3, encadré 1, tenu par l'État 1, interdit 2.
+
+*Les réponses à la crise* (V4-36) : interdire (garde au-dessus de 0,6, ou État pieux), taxer ou prendre la régie (trésor sous 1), encadrer (ville marchande, richesse au-dessus de 1,2), soigner (la cible baisse de 0,03 pendant dix ans). Événement `vice_policy`, famille `economie`, cause : la crise.
+
+*Le catalogue.* Les substances passent en données : les plantes et les bêtes dans `data/nature/` (V4-74), chacune avec `famille: "drugs"` ou sa famille ordinaire (§3.3) ; **les effets, les DD, les prix et la dépendance dans le ruleset personnel, jamais dans Git**. Les prix par dose du §3.3 sont une proposition à valider par l'auteur.
+
+*Au présent.* Un archétype de vie « revendeur » à côté de « malfrat » ; des consommateurs parmi les occupants tirés, à hauteur de la part de la ville ; fumeries, tripots, maisons closes et fosses sont des types de lieu tirés à graine fixe selon le statut (ouverts s'il est libre, taxé, encadré ou tenu par l'État ; cachés, donc à découvrir, s'il est interdit). L'héritage du régime lit les deux parts (V4-220).
+
+*Bornes.* Maisons closes : des adultes seulement. Le récit suit les réglages de contenu de la partie (V4-49, V4-50). Filtres d'amour et de désir : `docs/economie/substances.md` §4.1.
+
+*Pièges.* Une seule part de consommateurs par ville, pas une par substance. Ne pas faire de la drogue une cause de ruine à elle seule : le revenu ne perd jamais plus de 14 % par cet effet (part bornée à 0,4).
+
+*Banc.* Les deux lignes « consommateurs » et « crises » du §13.9 ; chaque ville au-dessus de 15 % a une cause lisible (misère, guerre récente, abondance) ; aucun changement de statut sans cause.
+
+*Budget.* Sous 30 ms.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : libellés, report des substances dans le catalogue.
 
 **Critères d'acceptation**
