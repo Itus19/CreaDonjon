@@ -7,11 +7,13 @@ import { EN_FEU } from "@/src/core/rules/objetsJetes";
 import { CONTACT_METRES, distance, type Point } from "@/src/core/rules/geometry";
 import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
 import { estFeuGregeois, OBJETS_POSES, ramassagesPossibles, type Ramassage } from "@/src/core/rules/objetsJetes";
-import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
+import { abriDesMurs, brechesDuMur, briquesDesZones, liberationsDesEffets, couchesTombees, coutDuPas, degatsDesCouches, degatsDesPans, enPleinSoleilDansLesZones, etatsDeLaScene, liberationsPossibles, retensionsPossibles, type Retension, modificateursDesZones, murQuiDevie, quadrillageDe, nombreDePans, pointADistance, tailleDuMur, zonesAllumees, zonesDuPas, zonesDAuraDites, zonesPosees, type Liberation, type ZonePosee } from "@/src/core/rules/zones";
 import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { haloDe } from "@/src/core/rules/lumieres";
+import { caseLaPlusProche, casesBrulees, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
+import { flammesNuesPortees } from "@/src/core/rules/lumieres";
 
 const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
 
@@ -85,6 +87,11 @@ export function zonesDesLignes(effets: readonly ActiveDurableEffect[], lignes: r
     (e) => {
       const objet = objetDe(e);
       return objet && e.zone.wall ? couchesTombees(e.zone.wall, etatsDeLaLigne(objet)) : [];
+    },
+    // V4-195 (Toile d'araignée) : les cases brûlées ou en feu, marquées de même.
+    (e) => {
+      const objet = objetDe(e);
+      return objet ? casesBrulees(etatsDeLaLigne(objet)) : [];
     },
   );
   return { effets: [...effets], zones: zonesAllumees(zones, etatsDuPorteurDesLignes(ligneDe)), campDe: (cle) => {
@@ -254,6 +261,32 @@ export function reveilsDesLignes(effets: readonly ActiveDurableEffect[], lignes:
       return siens.length > 0 ? [{ participantId: l.id, allieId: x.id, allie: x.label, dort: siens.some((e) => e.conditions.includes("unconscious")) }] : [];
     }),
   );
+}
+
+/** V4-195 (Toile d'araignée) — une toile où cette ligne peut porter sa flamme nue (rangée « Mettre le feu à… »). */
+export interface IncendieDuPlan {
+  participantId: string;
+  zoneId: string;
+  toile: string;
+}
+
+/**
+ * Les toiles où chaque ligne de `pour` peut mettre le feu : elle porte une flamme nue (torche, lampe) et une case de
+ * toile qui n'a pas brûlé est à portée de main. Aucune lecture : les effets sont déjà lus.
+ */
+export function incendiesDesLignes(effets: readonly ActiveDurableEffect[], lignes: readonly CombatParticipantRow[], pcEntityIds: ReadonlySet<string>, pour: readonly CombatParticipantRow[]): IncendieDuPlan[] {
+  if (!effets.some((e) => e.zone?.flammable)) return [];
+  const { zones } = zonesDesLignes(effets, lignes, pcEntityIds);
+  return pour.flatMap((l) => {
+    const pos = posOf(l);
+    const cle = porteurDeLaLigne(l, pcEntityIds);
+    if (!pos || flammesNuesPortees(effets.filter((e) => e.bearer === cle)).length === 0) return [];
+    return zones.flatMap((z) => {
+      const q = quadrillageDe(z);
+      const c = q ? caseLaPlusProche(q, z.brulees ?? [], pos) : null;
+      return c && c.distance <= PORTEE_DE_LA_FLAMME ? [{ participantId: l.id, zoneId: z.instanceId, toile: z.label }] : [];
+    });
+  });
 }
 
 /** V4-132 — l'effet « En feu » du feu grégeois (fiche de 2024 ou flasque de 2014). */

@@ -3600,6 +3600,8 @@
     "erreurSeLiberer": "The attempt could not be played.",
     "secouer": "Shake {allie}",
     "erreurSecouer": "The gesture could not be played.",
+    "enflammer": "Set {toile} on fire (action)",
+    "erreurEnflammer": "The fire could not be set.",
     "eteindre": "Put out the flames (action)",
     "erreurEteindre": "The flames could not be put out.",
     "retendre": "Reset {piege} (action)",

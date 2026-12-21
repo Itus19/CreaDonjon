@@ -35,6 +35,7 @@ import {
   zonesDissipees,
   type CoupDue,
   type ZonePosee,
+  type CoupFige,
 } from "@/src/core/rules/zones";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
 import { listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
@@ -698,7 +699,18 @@ export async function zonesAuPasDesPnj(
  */
 export async function zonesAuMomentEnSolo(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; combat: CombatRow; lignes: CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; creatures: readonly CombatParticipantRow[]; moment: "turn_end" | "turn_start"; callerId: string },
+  p: {
+    campaignId: string;
+    worldId: string;
+    combat: CombatRow;
+    lignes: CombatParticipantRow[];
+    pcEntityIds: ReadonlySet<string>;
+    creatures: readonly CombatParticipantRow[];
+    moment: "turn_end" | "turn_start";
+    callerId: string;
+    /** V4-195 : seulement ces coups (le feu d'une toile au début du tour du personnage). */
+    seulement?: (coup: CoupFige) => boolean;
+  },
 ): Promise<string[]> {
   if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
@@ -709,8 +721,9 @@ export async function zonesAuMomentEnSolo(
     const ligne = p.lignes.find((l) => l.id === c.id) ?? c;
     if (estObjetDeSort(ligne) || (ligne.hp_current ?? 1) <= 0) continue;
     const dus = coupsDuMoment({ zones: scene.zones, creature: { id: porteurDeLaLigne(ligne, p.pcEntityIds), team: campDeLaLigne(ligne, p.pcEntityIds), pos: posOf(ligne), etats: etatsBruts(ligne) }, moment: p.moment, campDe: scene.campDe, dejaFrappe: dejaFrappeSur(ligne, stamp) });
-    for (const du of dus) coups.push({ ligne, du });
+    for (const du of dus) if (!p.seulement || p.seulement(du.coup)) coups.push({ ligne, du });
   }
+  if (coups.length === 0) return [];
   return jouerLesCoups(supabase, { campaignId: p.campaignId, worldId: p.worldId, combat: p.combat, lignes: p.lignes, pcEntityIds: p.pcEntityIds, coups, stamp, callerId: p.callerId, callerIsGm: true, deplacerLesPousses: true });
 }
 

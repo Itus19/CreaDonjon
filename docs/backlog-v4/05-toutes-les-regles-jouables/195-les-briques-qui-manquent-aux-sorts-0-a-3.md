@@ -184,3 +184,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Un effet qui dure gagne `held_weapon`, la liste des armes auxquelles il se lie à la pose. La règle vit dans le noyau (`armeALier`, testé) : le moteur prend l'arme tenue parmi celles-là, et sans l'une d'elles en main, le sort ne se lance pas et rien n'est dépensé. Le solo (`soloSpells`) et la table (`featureActivation`) emploient cette même règle, qui reprend aussi le cas d'Arme magique.
 - Lié à l'arme, l'effet tombe quand elle quitte la main : lâchée, arrachée par un Désarmement ou rangée dans le sac. C'est le mécanisme de l'Arme sacrée (V4-146, `deleteEffectsBoundToItems` à l'écriture du sac).
 - Les deux effets de Crosse des druides (dégâts de l'arme et dégâts de force) se lient ainsi au gourdin ou au bâton de combat tenu.
+
+## Fait, vingt-huitième lot : la Toile qui brûle (nouvelle PR, 21 décembre)
+
+- Une zone gagne `flammable {cell_m, damage}`. La zone carrée se découpe en cases de 1,50 m. Une case exposée au feu brûle un round, et la marque `brule:<i>:<j>:<qui>` se pose sur l'objet du sort. Pendant ce round, le feu frappe qui y commence son tour : c'est un coup formé par `coupsActifs`, `where: "burning"`, avec 2d4 de feu et sans sauvegarde. Le feu s'éteint au début du tour suivant de qui l'a allumé, et la case reste brûlée. Une case brûlée n'est plus de la toile pour `dansLaZone` : elle n'entrave plus, ni ne ralentit, ni ne cache. Une toile entièrement brûlée prend fin. Le calcul pur est dans `toileQuiBrule.ts` (testé) et le serveur dans `toileEnFeu.ts`.
+- Plusieurs sources mettent le feu aux cases qu'elles atteignent :
+  - le sort de feu d'un PJ, à la table (`featureActivation` : son aire, ou la case de chaque cible) comme en solo (`soloSpells`) ;
+  - le sort de feu d'un PNJ en solo (`soloNpcTurns`, la mémoire du tour reprend les marques) ;
+  - le sort de feu d'un monstre à la table (la case de chaque cible cochée) ;
+  - une flamme nue en main : en solo par la phrase « je mets le feu à la toile », à la table par la rangée « Mettre le feu à Toile d'araignée (action) ». Les deux coûtent l'action et prennent la case la plus proche à portée de main.
+- Les extinctions se jouent à la bascule de tour (`debutDeTour`) et, en solo, au début du tour de chaque PNJ et du personnage. Au début du tour du personnage en solo, une case qui brûle encore le frappe.
+- Il reste des limites :
+  - sur le plan, les cases brûlées ne se dessinent pas : la forme de la toile reste entière, il faudrait une esquisse ;
+  - à la table, le sort de zone d'un monstre n'enflamme que les cases de ses cibles cochées, car le MJ ne pose pas son point.

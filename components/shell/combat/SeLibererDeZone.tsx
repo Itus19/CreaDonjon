@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
-import { eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type ExtinctionOfferte, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
+import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type ExtinctionOfferte, type IncendieOffert, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
 
 /**
  * V4-108 (esquisse A, choix de l'auteur) — « Se libérer de la Toile (DD 15) »
@@ -52,6 +52,7 @@ export default function SeLibererDeZone({
   const [pieges, setPieges] = useState<RetensionOfferte[]>([]);
   const [objets, setObjets] = useState<RamassageOffert[]>([]);
   const [reveils, setReveils] = useState<ReveilOffert[]>([]);
+  const [incendies, setIncendies] = useState<IncendieOffert[]>([]);
   const [busy, setBusy] = useState(false);
   const [statut, setStatut] = useState<string | null>(null);
   const porteUnEtat = etats.length > 0;
@@ -67,6 +68,7 @@ export default function SeLibererDeZone({
       setPieges(l.retensions.filter((x) => x.participantId === participantId));
       setObjets(l.ramassages.filter((x) => x.participantId === participantId));
       setReveils(l.reveils.filter((x) => x.participantId === participantId));
+      setIncendies(l.incendies.filter((x) => x.participantId === participantId));
     });
     return () => {
       vivant = false;
@@ -98,6 +100,21 @@ export default function SeLibererDeZone({
       onFait?.();
     } catch (e) {
       setStatut(e instanceof Error ? e.message : t("erreurSeLiberer"));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function mettreLeFeu(i: IncendieOffert) {
+    setBusy(true);
+    setStatut(null);
+    try {
+      const fait = await enflammer(campaignId, combatId, { participantId, zoneId: i.zoneId }, t("erreurEnflammer"));
+      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
+      if (fait.enflamme) setIncendies((p) => p.filter((x) => x.zoneId !== i.zoneId));
+      onFait?.();
+    } catch (e) {
+      setStatut(e instanceof Error ? e.message : t("erreurEnflammer"));
     } finally {
       setBusy(false);
     }
@@ -151,7 +168,7 @@ export default function SeLibererDeZone({
     }
   }
 
-  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && reveils.length === 0 && statut === null)) return null;
+  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && reveils.length === 0 && incendies.length === 0 && statut === null)) return null;
   return (
     <>
       {pieges.map((r) => (
@@ -177,6 +194,11 @@ export default function SeLibererDeZone({
       {reveils.map((r) => (
         <button key={`secouer-${r.allieId}`} type="button" disabled={busy} onClick={() => void reveiller(r)} className={classeBouton}>
           {t("secouer", { allie: r.allie })}
+        </button>
+      ))}
+      {incendies.map((i) => (
+        <button key={`feu-${i.zoneId}`} type="button" disabled={busy} onClick={() => void mettreLeFeu(i)} className={classeBouton}>
+          {t("enflammer", { toile: i.toile })}
         </button>
       ))}
       {statut && (

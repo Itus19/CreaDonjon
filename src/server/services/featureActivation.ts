@@ -57,6 +57,8 @@ import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/ser
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
+import { auFeuDeLaZone, auFeuDesCibles, brulent, CASE_DE_TOILE } from "@/src/core/rules/toileQuiBrule";
+import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
@@ -1051,6 +1053,22 @@ export async function activateFeature(
           joueuse: !params.callerIsGm,
         })),
       );
+    }
+  }
+
+  // V4-195 (Toile d'araignée) : un sort de feu atteint une toile sur le plan : les cases qu'il touche prennent feu.
+  if (combatRow && lanceur && brulent(effectNodes)) {
+    const auFeu = deZone && activation.targets.area
+      ? auFeuDeLaZone(activation.targets.area, posDe(lanceur), params.area?.point, params.area?.aim)
+      : auFeuDesCibles(cibles.flatMap((id) => posDe(participants.find((x) => x.id === id)) ?? []), CASE_DE_TOILE);
+    if (auFeu) {
+      try {
+        const feu = await exposerLesToilesAuFeu(supabase, { campaignId: params.campaignId, combatId: combatRow.id, lignes: participants, pcEntityIds, callerIsGm: params.callerIsGm, exposant: lanceur.id, auFeu });
+        phrasesTeleport.push(...feu.phrases.map((x) => `${x}.`));
+      } catch (e) {
+        // Le sort est joué ; la toile, elle, n'a pas pris feu.
+        console.error("V4-195 : toile non enflammée", combatRow.id, e);
+      }
     }
   }
 

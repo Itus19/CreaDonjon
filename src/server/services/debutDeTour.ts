@@ -1,4 +1,5 @@
 import "server-only";
+import { eteindreLesFeuxDe } from "@/src/server/services/toileEnFeu";
 import { attaquesGardees, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { actionsDeLaLigne } from "@/src/server/services/desarmementALaTable";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
@@ -181,6 +182,14 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       const pcEntityIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
       const sortantId = orderParticipants(lignesAvant)[avant.turn_index]?.id;
       const entrantId = orderParticipants(participants)[combat.turn_index]?.id;
+      // V4-195 (Toile d'araignée) : un round a passé depuis le feu que l'entrant a mis à une toile : il s'éteint.
+      if (entrantId) {
+        const eteints = (await eteindreLesFeuxDe(supabase, { campaignId: combat.campaign_id, combatId: combat.id, lignes: participants, pcEntityIds, callerIsGm: true, ligneId: entrantId })).phrases;
+        if (eteints.length > 0) {
+          await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: eteints.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
+          participants = await listCombatParticipants(supabase, combat.id);
+        }
+      }
       if (campagne) {
         const phrases = await zonesALaBascule(supabase, {
           campaignId: combat.campaign_id,

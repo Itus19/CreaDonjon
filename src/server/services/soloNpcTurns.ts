@@ -1,4 +1,6 @@
 import "server-only";
+import { MARQUE_BRULE, auFeuSurLePlan } from "@/src/core/rules/toileQuiBrule";
+import { eteindreLesFeuxDe, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { attaqueDesarmee, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { RAISON_DU_VENT_FORT, ventFortSurLaScene } from "@/src/core/rules/milieu";
@@ -2768,6 +2770,37 @@ async function jouerTourDesPnjSansSelles(
     const duPj = zonesAllumees(zonesDuPorteurADistance(avecZone, pj.entity_id), () => etatsActuels(pj), definitions);
     return { zones: duPj, pos: pointADistance(metres), campDe: zonesDesLignes(avecZone, lignes, pcIdsDesZones).campDe };
   };
+  /**
+   * V4-195 (Toile d'araignée) — le feu d'un PNJ sur les toiles du plan, ou l'extinction de ses feux au début de son
+   * tour : les marques s'écrivent sur l'objet du sort, et la mémoire du tour les reprend (qui commence son tour plus
+   * loin dans ce passage brûle aussi). Rien sans objet de sort posé ; une panne se dit à la console.
+   */
+  const lignesPlacees = () => lignes.map((l) => ({ ...l, conditions: etatsActuels(l) as unknown as Json, ...(at[l.id] ? { pos_x: at[l.id]!.x, pos_y: at[l.id]!.y } : {}) }));
+  const reprendreLesEtats = (etats: ReadonlyMap<string, string[]>) => {
+    if (etats.size > 0) lignes = lignes.map((l) => (etats.has(l.id) ? { ...l, conditions: etats.get(l.id)! as unknown as Json } : l));
+  };
+  const feuDuPnjSurLesToiles = async (pnj: CombatParticipantRow, auFeu: ((pt: Point) => boolean) | null): Promise<string[]> => {
+    if (!auFeu || !lignes.some((l) => estObjetDeSort(l))) return [];
+    try {
+      const feu = await exposerLesToilesAuFeu(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: lignesPlacees(), pcEntityIds: pcIdsDesZones, callerIsGm: true, exposant: pnj.id, auFeu });
+      reprendreLesEtats(feu.etats);
+      return feu.phrases.map((x) => `${x}.`);
+    } catch (err) {
+      console.error("V4-195 : toile non enflammée par un PNJ", pnj.id, err);
+      return [];
+    }
+  };
+  const feuxEteintsDuPnj = async (pnj: CombatParticipantRow): Promise<string[]> => {
+    if (!lignes.some((l) => estObjetDeSort(l))) return [];
+    try {
+      const fin = await eteindreLesFeuxDe(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes: lignesPlacees(), pcEntityIds: pcIdsDesZones, callerIsGm: true, ligneId: pnj.id, finir: false });
+      reprendreLesEtats(fin.etats);
+      return fin.phrases.map((x) => `${x}.`);
+    } catch (err) {
+      console.error("V4-195 : feux d'un PNJ non éteints", pnj.id, err);
+      return [];
+    }
+  };
   /** V4-149 (E7) — la ligne est-elle en plein soleil par une zone (l'aura du Nimbe sacré) ? */
   const auSoleilDUneZone = async (ligne: CombatParticipantRow): Promise<boolean> => {
     const z = await zonesAutourDe(ligne);
@@ -5233,6 +5266,8 @@ async function jouerTourDesPnjSansSelles(
     // V4-149 (D5) : les zones où il débute son tour (le Nimbe sacré d'un paladin). Une panne n'emporte pas le tour.
     if (auCombat(pnj)) {
       try {
+        // V4-195 (Toile d'araignée) : un round a passé depuis le feu qu'il a mis à une toile : il s'éteint d'abord.
+        faits.push(...(await feuxEteintsDuPnj(pnj)));
         faits.push(...(await coupsDeZoneAuDebutDuTour(pnj)));
       } catch (err) {
         console.error("Coups de zone au début du tour d'un PNJ impossibles", pnj.id, err);
@@ -6251,6 +6286,8 @@ async function jouerTourDesPnjSansSelles(
           }
           const cibles: CibleDeSort[] = [];
           const prises = ciblesPour(mecanique, sort.niveauLance ?? mecanique.niveau);
+          // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile y met le feu, case par case.
+          if (mecanique.typeDegats === "fire" && plan) faits.push(...(await feuDuPnjSurLesToiles(pnj, auFeuSurLePlan(zoneDuSort(mecanique), at[pnj.id] ?? null, at[visee.id] ?? null))));
           // V4-197 (Esquive cavalière) : sa fiche lue avant les compagnons, qui peuvent recevoir l'Esquive de son aura.
           if (prises.cibles.includes(pj.id) && pj.entity_id) ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
           for (const id of prises.cibles) {
@@ -7331,6 +7368,9 @@ export async function finDuRoundSolo(
   const faits: string[] = deZones.map((f) => `${f}.`);
   // V4-181 : le tour du personnage commence : ses zones qui dérivent (Brume mortelle) s'éloignent de lui.
   if (params.zones) faits.push(...(await deriveEnSolo(supabase, params)).map((f) => `${f}.`));
+  // V4-195 (Toile d'araignée) : le tour du personnage commence : le feu qu'il a mis à une toile s'éteint (un round a
+  // passé), puis une case qui brûle encore le frappe s'il s'y tient.
+  if (params.zones) faits.push(...(await feuxAuDebutDuTourDuPj(supabase, params)).map((f) => `${f}.`));
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
@@ -7420,6 +7460,23 @@ export { jetsDeConcentration };
  * lignes relues (les PV d'après le tour), puis les coups de `zonesAuMomentEnSolo`.
  * Coût : le combat, ses lignes et la partie, seulement quand un objet de sort est posé.
  */
+/** V4-195 — les feux de toile au début du tour du personnage, en solo : l'extinction des siens, puis le feu qui reste. Une panne se dit à la console. */
+async function feuxAuDebutDuTourDuPj(supabase: TypedClient, p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string }): Promise<string[]> {
+  try {
+    const [combat, lues, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
+    const pj = lues.find((l) => l.entity_id === p.pjEntityId);
+    if (!combat || combat.status !== "running" || !partie || !pj || !lues.some((l) => (Array.isArray(l.conditions) ? l.conditions : []).some((c) => typeof c === "string" && c.startsWith(MARQUE_BRULE)))) return [];
+    const pcEntityIds = new Set([p.pjEntityId]);
+    const eteints = await eteindreLesFeuxDe(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: lues, pcEntityIds, callerIsGm: true, ligneId: pj.id, finir: "toujours" });
+    const lignes = eteints.phrases.length > 0 ? await listCombatParticipants(supabase, p.combatId) : lues;
+    const brules = await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds, creatures: lignes.filter((l) => l.id === pj.id), moment: "turn_start", callerId: p.callerId, seulement: (coup) => coup.where === "burning" });
+    return [...eteints.phrases, ...brules];
+  } catch (err) {
+    console.error("V4-195 : feux de toile au début du tour du personnage impossibles", p.combatId, err);
+    return [];
+  }
+}
+
 /** V4-181 — la dérive des zones du personnage au début de son tour, en solo (`deriveDesZones`). Une panne se dit à la console. */
 async function deriveEnSolo(supabase: TypedClient, p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string }): Promise<string[]> {
   try {

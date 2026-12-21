@@ -1,5 +1,6 @@
 import "server-only";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
+import { feuDuPjSurLesToiles } from "@/src/server/services/toileEnFeu";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -1520,6 +1521,16 @@ export async function castSoloSpell(
         skipBudget: true,
       });
       facts.push(r.ok ? `Incantation puissante : ${r.changes.join(" ")}`.trim() : `Incantation puissante : les PV temporaires n'ont pas pu être donnés (${r.reason}).`);
+    }
+  }
+  // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.
+  const typeDuSort = (detail.damage as { damage_type?: string } | undefined)?.damage_type ?? premierEffet?.summary.damageType;
+  if (combatDuSort && target && params.campaignId && typeDuSort === "fire") {
+    try {
+      facts.push(...(await feuDuPjSurLesToiles(supabase, { campaignId: params.campaignId, combatId: combatDuSort, pcEntityId: ctx.entityId, cibleId: target.id, zone: spell.area ?? null })));
+    } catch (e) {
+      // Le sort est joué ; la toile, elle, n'a pas pris feu.
+      console.error("V4-195 : toile non enflammée en solo", combatDuSort, e);
     }
   }
   return { facts, detail, effects, runtimeBefore, ...(zoneForcee ? { zoneForcee } : {}), ...(aConsumer || objet?.sort.lancer.consomme ? { inventoryBefore: ctx.inventoryData ?? null } : {}), ...(Object.keys(zonesForcees).length > 0 ? { zonesForcees } : {}) };

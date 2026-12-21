@@ -7,6 +7,7 @@ import { substituteRefs } from "../formula/inspect";
 import { ACTION_RESTRICTIONS, ZONE_MOMENTS, zEffectArea, zImmuniteSelonLaSource, zRollsBrick, zZoneScene, zZoneWall, type ActionRestriction, type PeriodicBrick, type ZoneBrick, type ZoneWall } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode } from "../schemas/rule-blocks/primitives";
 import { inArea, type AreaSpec, type Point } from "./geometry";
+import { caseBruleeAuPoint, enFeuAuPoint, type CaseBrulee, type Quadrillage } from "./toileQuiBrule";
 import { TAILLES, type Taille } from "./tailles";
 import { profilDEtats, type BriquesDEffet, type DefinitionsDEtats } from "./etats";
 
@@ -37,7 +38,8 @@ export interface CoupFige {
   /** Se libérer : une action, un test contre un DD figé. */
   escape?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; skill?: string; dc: number; /** V4-132 : les dégâts d'un test raté (Piège à mâchoires). */ fail_damage?: { amount: FormulaNode; damage_type: string } };
   /** V4-143 : un coup de mur frappe dans le mur (défaut) ou près de son côté actif ; V4-181 : ou dans une brèche. */
-  where?: "inside" | "active_side" | "breach" | "near";
+  /** V4-195 (Toile d'araignée) : `burning`, le coup du feu, dans une case qui brûle encore (jamais stocké : `coupsActifs` le forme). */
+  where?: "inside" | "active_side" | "breach" | "near" | "burning";
   /** V4-181 : la distance au mur d'un coup `near`. */
   reach?: number;
   /** V4-181 : la couche du mur qui porte ce coup. */
@@ -110,6 +112,8 @@ export interface ZoneFigee {
   aimed?: true;
   aim?: number;
   wind?: NonNullable<ZoneBrick["wind"]>;
+  /** V4-195 (Toile d'araignée) : la zone brûle par cases (`toileQuiBrule.ts`). */
+  flammable?: { cell_m: number; damage: { amount: FormulaNode; damage_type: string } };
 }
 
 /** Un modificateur qu'une zone donne, figé à la pose. */
@@ -157,7 +161,7 @@ export const zZoneFigee = z.object({
             fail_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
           })
           .optional(),
-        where: z.enum(["inside", "active_side", "breach", "near"]).optional(),
+        where: z.enum(["inside", "active_side", "breach", "near", "burning"]).optional(),
         reach: z.number().positive().optional(),
         layer: z.string().min(1).optional(),
         needs_sight: z.boolean().optional(),
@@ -189,6 +193,7 @@ export const zZoneFigee = z.object({
   /** V4-195 (Lumière du jour, Ténèbres) : ce qu'elle dissipe en se posant, et le niveau de son sort. */
   dispels: z.object({ what: z.enum(["magical_darkness", "magical_light"]), max_level: z.number().int().min(0).max(9) }).optional(),
   level: z.number().int().min(0).max(9).optional(),
+  flammable: z.object({ cell_m: z.number().positive().max(6), damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }) }).optional(),
   modifiers: z
     .array(z.object({ target: z.string().min(1).max(120), op: z.enum(["add", "set", "min", "max", "advantage", "disadvantage"]), value: z.number().optional() }))
     .max(20)
@@ -331,6 +336,7 @@ export function figerZone(
     ...(zone.drift ? { drift: { ...zone.drift } } : {}),
     ...(zone.aimed ? { aimed: true as const } : {}),
     ...(zone.wind ? { wind: { ...zone.wind } } : {}),
+    ...(zone.flammable ? { flammable: { cell_m: zone.flammable.cell_m, damage: { amount: zone.flammable.damage.amount, damage_type: zone.flammable.damage.damage_type } } } : {}),
   };
 }
 
@@ -435,6 +441,8 @@ export interface ZonePosee {
   couchesTombees?: string[];
   /** V4-181 : pour un gaz, les murs qui le tiennent à distance (Mur de vent) : là où ils se dressent, il n'est plus. */
   chasseePar?: ZonePosee[];
+  /** V4-195 (Toile d'araignée) : les cases brûlées ou en feu, lues sur l'objet du sort (`casesBrulees`). */
+  brulees?: CaseBrulee[];
 }
 
 /**
@@ -449,6 +457,8 @@ export function zonesPosees(
   brechesDe?: (e: EffetAZone & { zone: ZoneFigee }) => number[],
   /** V4-181 : les couches tombées d'un mur en couches, lues sur son objet de sort (`couchesTombees`). */
   couchesDe?: (e: EffetAZone & { zone: ZoneFigee }) => string[],
+  /** V4-195 : les cases brûlées d'une zone qui brûle, lues sur son objet de sort (`casesBrulees`). */
+  bruleesDe?: (e: EffetAZone & { zone: ZoneFigee }) => CaseBrulee[],
 ): ZonePosee[] {
   const out: ZonePosee[] = [];
   for (const e of effects) {
@@ -458,6 +468,7 @@ export function zonesPosees(
     if (!centre) continue;
     const breches = e.zone.wall?.panels && brechesDe ? brechesDe(avecZone) : [];
     const couchesTombees = e.zone.wall?.layers && couchesDe ? couchesDe(avecZone) : [];
+    const brulees = e.zone.flammable && bruleesDe ? bruleesDe(avecZone) : [];
     out.push({
       instanceId: e.instanceId,
       label: e.label,
@@ -468,6 +479,7 @@ export function zonesPosees(
       ...(e.ruleKey ? { ruleKey: e.ruleKey } : {}),
       ...(breches.length > 0 ? { breches } : {}),
       ...(couchesTombees.length > 0 ? { couchesTombees } : {}),
+      ...(brulees.length > 0 ? { brulees } : {}),
     });
   }
   // V4-181 : un gaz (Nappe de brouillard, Nuage nauséabond) n'est pas là où souffle un Mur de vent.
@@ -506,8 +518,17 @@ export function zonesDissipees(nouvelle: ZonePosee, zones: readonly ZonePosee[])
   });
 }
 
+/** V4-195 — le quadrillage d'une zone qui brûle par cases (un cube), ou `null`. */
+export function quadrillageDe(z: Pick<ZonePosee, "centre" | "zone">): Quadrillage | null {
+  const f = z.zone.flammable;
+  return f && z.zone.area.shape === "cube" ? { centre: z.centre, size: z.zone.area.size, cell: f.cell_m } : null;
+}
+
 export function dansLaZone(z: ZonePosee, p: Point): boolean {
   if (z.zone.wall) return dansLeMur(z, p);
+  // V4-195 (Toile d'araignée) : une case brûlée n'est plus de la toile.
+  const q = quadrillageDe(z);
+  if (q && z.brulees && caseBruleeAuPoint(q, z.brulees, p)) return false;
   // V4-181 : le vent fort d'un Mur de vent tient le gaz à distance là où il se dresse.
   if (z.chasseePar?.some((w) => dansLeMur(w, p))) return false;
   if (z.zone.aimed) {
@@ -804,6 +825,10 @@ export function presDuCoteActif(z: ZonePosee, p: Point): boolean {
 /** Où frappe un coup : dans le mur (ou la zone), ou près du côté actif d'un mur. */
 export function dansLaRegionDuCoup(z: ZonePosee, coup: CoupFige, p: Point): boolean {
   if (coup.where === "breach") return dansUneBrecheDuMur(z, p);
+  if (coup.where === "burning") {
+    const q = quadrillageDe(z);
+    return q !== null && enFeuAuPoint(q, z.brulees ?? [], p);
+  }
   if (coup.where === "near") return presDuMur(z, p, coup.reach ?? CASE_PRES);
   return coup.where === "active_side" ? presDuCoteActif(z, p) : dansLaZone(z, p);
 }
@@ -994,7 +1019,11 @@ function arreteEncore(z: ZonePosee, quoi: "projectiles" | "magic_ranged" | "spel
 /** V4-181 — les coups du mur que ses couches debout portent encore (un coup sans couche frappe toujours). */
 export function coupsActifs(z: ZonePosee): CoupFige[] {
   const tombees = z.couchesTombees ?? [];
-  return (z.zone.hits ?? []).filter((h) => !h.layer || !tombees.includes(h.layer));
+  const coups = (z.zone.hits ?? []).filter((h) => !h.layer || !tombees.includes(h.layer));
+  // V4-195 (Toile d'araignée) : tant qu'une case brûle, le feu frappe qui y commence son tour (sans sauvegarde).
+  const f = z.zone.flammable;
+  if (f && (z.brulees ?? []).some((b) => b.exposant !== null)) coups.push({ when: ["turn_start"], damage: { amount: f.damage.amount, damage_type: f.damage.damage_type }, where: "burning" });
+  return coups;
 }
 
 export const MARQUE_DE_COUCHE = "couche:";

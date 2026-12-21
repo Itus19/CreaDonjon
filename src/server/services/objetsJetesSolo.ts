@@ -17,6 +17,7 @@ import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSo
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { feuALaToileSolo } from "@/src/server/services/toileEnFeu";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -48,6 +49,9 @@ export async function objetJeteSolo(
   p: { ctx: CharacterActionContext; campaignId: string; callerId: string; locale: Locale; text: string; enCombat: boolean },
 ): Promise<ObjetJeteJoue | null> {
   if (!p.enCombat) return null;
+  // V4-195 (Toile d'araignée) : « je mets le feu à la toile », une flamme nue en main.
+  const feu = await feuALaToileSolo(supabase, p);
+  if (feu) return feu;
   const secours = secoursDemande(p.text);
   if (secours) {
     const joue = await secoursSolo(supabase, p, secours, p.text);

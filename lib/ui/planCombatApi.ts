@@ -130,22 +130,41 @@ export interface ReveilOffert {
   dort: boolean;
 }
 
+/** V4-195 — une toile où la créature peut porter sa flamme nue (rangée « Mettre le feu à… »). */
+export interface IncendieOffert {
+  participantId: string;
+  zoneId: string;
+  toile: string;
+}
+
 /** Les gestes de secours offerts (se libérer d'une zone, éteindre ses flammes, retendre un piège, ramasser un objet posé), en une lecture des zones du combat. */
-export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[]; reveils: ReveilOffert[] }> {
+export async function lireSecours(campaignId: string, combatId: string): Promise<{ liberations: LiberationOfferte[]; extinctions: ExtinctionOfferte[]; retensions: RetensionOfferte[]; ramassages: RamassageOffert[]; reveils: ReveilOffert[]; incendies: IncendieOffert[] }> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/zones`);
   if (!res.ok) {
     console.error("Gestes de secours illisibles", res.status);
-    return { liberations: [], extinctions: [], retensions: [], ramassages: [], reveils: [] };
+    return { liberations: [], extinctions: [], retensions: [], ramassages: [], reveils: [], incendies: [] };
   }
   const corps: unknown = await res.json().catch(() => null);
-  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown; reveils?: unknown }) : {};
+  const lu = corps && typeof corps === "object" ? (corps as { liberations?: unknown; extinctions?: unknown; retensions?: unknown; ramassages?: unknown; reveils?: unknown; incendies?: unknown }) : {};
   return {
     liberations: Array.isArray(lu.liberations) ? (lu.liberations as LiberationOfferte[]) : [],
     extinctions: Array.isArray(lu.extinctions) ? (lu.extinctions as ExtinctionOfferte[]) : [],
     retensions: Array.isArray(lu.retensions) ? (lu.retensions as RetensionOfferte[]) : [],
     ramassages: Array.isArray(lu.ramassages) ? (lu.ramassages as RamassageOffert[]) : [],
     reveils: Array.isArray(lu.reveils) ? (lu.reveils as ReveilOffert[]) : [],
+    incendies: Array.isArray(lu.incendies) ? (lu.incendies as IncendieOffert[]) : [],
   };
+}
+
+/** V4-195 — mettre le feu à une toile : le serveur revérifie la flamme et la portée, paie l'action et pose le feu. Un refus lève son message. */
+export async function enflammer(campaignId: string, combatId: string, corps: { participantId: string; zoneId: string }, parDefaut: string): Promise<{ enflamme: boolean; phrase: string; over: boolean }> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/set-web-fire`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
+  const lu: unknown = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message = lu && typeof lu === "object" && typeof (lu as { error?: unknown }).error === "string" ? (lu as { error: string }).error : parDefaut;
+    throw new Error(message);
+  }
+  return lu as { enflamme: boolean; phrase: string; over: boolean };
 }
 
 /** Retendre un piège refermé : le serveur revérifie, paie l'action et réarme le piège. Un refus lève son message. */

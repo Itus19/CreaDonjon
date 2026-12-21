@@ -9,7 +9,8 @@ import { readCombatParticipantsSigned } from "@/src/server/services/engineSignin
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
-import { estEnFeu, lireLesZones, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes } from "@/src/server/services/zonesLecture";
+import { estEnFeu, incendiesDesLignes, lireLesZones, posOf, ramassagesDeLaLigne, retensionsDeLaLigne, reveilsDesLignes, zonesDesLignes } from "@/src/server/services/zonesLecture";
+import { caseAEnflammer, exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { reveilleParUneAction } from "@/src/core/rules/durableEffects";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { extinctionDe } from "@/src/core/rules/objetsJetes";
@@ -256,4 +257,41 @@ export async function secouerUnAllie(
   const phrase = offert.dort ? `${ligne.label} secoue ${allie.label}, qui se réveille (action).` : `${ligne.label} secoue ${allie.label}, qui sort de son hébétude (action).`;
   await journalCombatEvent(supabase, combat, { target: "participant", targetId: allie.id, before: allie, after: allie, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
   return { ok: true, reveille: true, phrase, over };
+}
+
+export type IncendieResult =
+  | { ok: true; enflamme: boolean; phrase: string; over: boolean }
+  | { ok: false; reason: "not_found" | "not_running" | "no_character" | "not_yours" | "nothing_to_burn" };
+
+/**
+ * V4-195 (rangée d'action, comme « Secouer ») — « Mettre le feu à Toile d'araignée » à la table : la ligne qui agit,
+ * une flamme nue en main, prend une action pour porter le feu à la case de toile la plus proche (à portée de main).
+ * Elle brûle un round (`toileEnFeu.ts`). Le MJ fait agir tout le monde, une joueuse son seul PJ ; l'offre se revérifie
+ * ici (`incendiesDesLignes`).
+ *
+ * Coût (docs/QUOTAS.md) : le combat, l'accès, les lignes, les effets du combat (deux lectures), une écriture du
+ * compte du tour, une écriture de la toile (directe ou signée), une ligne de journal.
+ */
+export async function mettreLeFeuALaToile(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; participantId: string; zoneId: string; userId: string },
+): Promise<IncendieResult> {
+  const a = await ligneQuiAgit(supabase, params);
+  if (!a.ok) return a;
+  const { combat, lignes, ligne, callerIsGm, pcEntityIds } = a;
+  const effets = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds, callerIsGm });
+  const offert = incendiesDesLignes(effets, lignes, pcEntityIds, [ligne]).some((x) => x.zoneId === params.zoneId);
+  const pos = posOf(ligne);
+  const scene = zonesDesLignes(effets, lignes, pcEntityIds);
+  const cible = offert && pos ? caseAEnflammer(scene, params.zoneId, pos) : null;
+  if (!cible) return { ok: false, reason: "nothing_to_burn" };
+
+  const { over, refus } = await payerLAction(supabase, a, { campaignId: params.campaignId, userId: params.userId, refus: (pourquoi) => `${ligne.label} ne peut pas mettre le feu à ${cible.label} (${pourquoi}).` });
+  if (refus) return { ok: true, enflamme: false, phrase: refus, over };
+
+  const centre = cible.centre;
+  const feu = await exposerLesToilesAuFeu(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds, callerIsGm, exposant: ligne.id, auFeu: (pt) => Math.abs(pt.x - centre.x) < 1e-6 && Math.abs(pt.y - centre.y) < 1e-6 });
+  const phrase = [`${ligne.label} porte sa flamme à ${cible.label} (action).`, ...feu.phrases.map((x) => `${x}.`)].join(" ");
+  await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: phrase, actorUserId: params.userId, actor: callerIsGm ? "gm" : "player" });
+  return { ok: true, enflamme: feu.phrases.length > 0, phrase, over };
 }

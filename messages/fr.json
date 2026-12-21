@@ -3605,6 +3605,8 @@
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
     "secouer": "Secouer {allie}",
     "erreurSecouer": "Le geste n'a pas pu être joué.",
+    "enflammer": "Mettre le feu à {toile} (action)",
+    "erreurEnflammer": "Le feu n'a pas pu être mis.",
     "eteindre": "Éteindre les flammes (action)",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
     "retendre": "Retendre {piege} (action)",
