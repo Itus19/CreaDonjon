@@ -15,6 +15,7 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Critères d'acceptation**
 - [ ] Parler à un présent, choisir trois sujets et prendre congé, au clavier comme à la souris.
+- [ ] La barre de saisie reste utilisable pendant la conversation : une phrase tapée et un sujet choisi mènent au même échange.
 - [ ] Un sujet neuf se distingue d'un sujet déjà traité.
 - [ ] Ce que la réponse a fait découvrir apparaît dans le wiki du personnage sans recharger la page.
 - [ ] Au cran `aucun`, toute la conversation se joue sans appel d'IA (test).

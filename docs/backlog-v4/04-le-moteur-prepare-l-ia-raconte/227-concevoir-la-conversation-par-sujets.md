@@ -11,7 +11,7 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
   - **Ce que la conversation change.** Recommandé : la découverte entre au wiki du personnage, un nom entendu devient un sujet auprès des autres, l'attitude bouge, l'horloge avance, et le PNJ retient ce qu'on lui a demandé (ADR 0122) : il peut le répéter.
   - **Un seul chemin avec et sans IA.** Recommandé : la même décision sert aux quatre crans ; avec un modèle, la réplique du gabarit est donnée à redire avec ses mots (V4-22).
   - **Où vit la conversation** : dans le journal du tour, sans table nouvelle si possible. Un besoin de schéma s'arrête et demande.
-  - **Le texte libre** : au cran `aucun`, « je demande à Mabelle où est Bram » doit-il être lu par le lexique, ou les sujets suffisent-ils ? Choix de l'auteur.
+  - **Le texte libre** : tranché par l'auteur le 21 décembre 2026. On peut aussi taper « je demande à Bran… », sans IA : le lexique fermé lit la personne visée et le sujet, et ramène la phrase à l'un des sujets de la liste. Reste à fixer ce que le moteur répond quand il ne reconnaît pas le sujet (recommandé : il montre les sujets possibles, sans jouer de tour).
 - Relire V4-22 et V4-24 et dire ce qu'ils couvrent déjà, pour que V4-228 ne refasse rien.
 - Mettre à jour V4-228 à V4-230 d'après la décision (« Lignes directrices » dans chaque ticket).
 
