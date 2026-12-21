@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  casesBruleesDuPlan,
   VUE_DEPART,
   apercuZone,
   CASE_M,
@@ -452,5 +453,16 @@ describe("zonesPeintes : le halo des lumières (V4-187, esquisse A du halo)", ()
     expect(zonesPeintes([halo], jetons, "bright")).toEqual([]);
     expect(zonesPeintes([halo], jetons)).toEqual([]);
     expect(zonesPeintes([halo], [{ id: "g1", pos: null }], "dark")).toEqual([]);
+  });
+});
+
+describe("casesBruleesDuPlan (V4-195)", () => {
+  it("place chaque case brûlée d'une toile de 6 m en carrés de 1,50 m autour de son centre", () => {
+    const z = { taille: 6, toile: { cases: 4, brulees: [{ i: 0, j: 0, enFeu: false }, { i: 3, j: 2, enFeu: true }] } };
+    expect(casesBruleesDuPlan(z, { x: 10, y: 10 })).toEqual([
+      { x: 7, y: 7, cote: 1.5, enFeu: false },
+      { x: 11.5, y: 10, cote: 1.5, enFeu: true },
+    ]);
+    expect(casesBruleesDuPlan({ taille: 6 }, { x: 0, y: 0 })).toEqual([]);
   });
 });

@@ -316,6 +316,9 @@ export const PASTILLE_COUP_BRUTAL = "brutal";
 export const PREFIXE_EFFET_BRUTAL = "brutal:";
 /** V4-146 (esquisse A) — l'Arme sacrée prise avec l'attaque, sur l'action d'arme. */
 export const PASTILLE_ARME_SACREE = "sacred";
+/** V4-195 (Coup au but, l'option au jet) — l'attaque d'arme est le sort ; et ses dégâts radiants, au choix. */
+export const PASTILLE_COUP_AU_BUT = "true-strike";
+export const PASTILLE_COUP_AU_BUT_RADIANT = "true-strike:radiant";
 /** V4-173 (esquisse 3A) — la créature qui subit aussi la Marque (Proie supérieure), aux dégâts : `proie:<ligne>`. */
 export const PREFIXE_PROIE = "proie:";
 /** V4-172 (esquisse 1A) — la frappe du moine prise au jet : action Bonus (Arts martiaux) ou Déluge de coups. */
@@ -351,6 +354,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       ...(cochees.includes(PASTILLE_TEMERITE) ? { reckless: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_BRUTAL) ? { brutal: true } : {}),
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
+      ...(cochees.includes(PASTILLE_COUP_AU_BUT) ? { trueStrike: true, ...(cochees.includes(PASTILLE_COUP_AU_BUT_RADIANT) ? { trueStrikeRadiant: true } : {}) } : {}),
       ...(cochees.includes(PASTILLE_ASSOMMER) ? { knockOut: true } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
       // Le Déluge l'emporte sur la frappe d'action Bonus si les deux sont cochées.

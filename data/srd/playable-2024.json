@@ -18336,18 +18336,6 @@
       ]
     }
   },
-  "enlarge-reduce": {
-    "_regle": "V4-194 — Agrandissement/rapetissement : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.",
-          "missing": "En combat, une cible de l'autre camp sauvegarde d'abord (solo et table) ; hors combat, le récit dit qui consent (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "levitate": {
     "_regle": "V4-194 — Lévitation : ce que l'effet décrit ne joue pas.",
     "coverage": {
@@ -18355,18 +18343,6 @@
         {
           "text": "monte verticalement d’un maximum de 6 m et y reste, en suspension",
           "missing": "La sauvegarde de Constitution d'une cible non consentante se joue (comme Agrandissement) ; l'altitude n'est pas sur le plan : la hauteur et le déplacement en prenant appui se jouent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "phantasmal-force": {
-    "_regle": "V4-194 — Force fantasmagorique : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques",
-          "missing": "Les 2d8 psychiques, quand la cible est dans l'illusion ou à 1,50 m, se lancent à la main (V4-195).",
           "brick": "other"
         }
       ]
@@ -19371,18 +19347,6 @@
         {
           "text": "Lancez 1d6 à la fin de chacun de vos tours",
           "missing": "Joué en solo et à la table (marque « Sur le Plan Éthéré » de la ligne : ni attaque ni sort ciblé ne l'atteint jusqu'à son tour) ; au retour, à la table, sa place prise entre-temps, le jeton passe à l'espace libre le plus proche ; choisir une autre place à 3 m se fait à la main, comme l'action contre une créature éthérée (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "true-strike": {
-    "_regle": "V4-195 — Coup au but : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Les jets d’attaque et de dégâts correspondants se basent sur",
-          "missing": "Joué en solo par le chemin de l'attaque d'arme ; à la table, l'attaque se fait à la main avec la caractéristique d'incantation et les dés radiants en plus (V4-195).",
           "brick": "other"
         }
       ]

@@ -407,6 +407,18 @@ export interface ZoneDurable {
   faisceau?: FaisceauDurable;
   /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton, peinte seulement dans la pénombre ou le noir. */
   halo?: { vive: number; faible: number };
+  /** V4-195 (Toile d'araignée) : les cases que le feu a prises (miroir de `ToileDuPlan`). */
+  toile?: { cases: number; brulees: { i: number; j: number; enFeu: boolean }[] };
+}
+
+/**
+ * V4-195 — les carrés des cases brûlées d'une toile, en mètres sur le plan, autour de son centre : la case
+ * (i, j) part du coin haut gauche. `enFeu` : elle brûle encore ce round.
+ */
+export function casesBruleesDuPlan(z: Pick<ZoneDurable, "taille" | "toile">, centre: Point): { x: number; y: number; cote: number; enFeu: boolean }[] {
+  if (!z.toile || z.toile.cases <= 0) return [];
+  const cote = z.taille / z.toile.cases;
+  return z.toile.brulees.map((b) => ({ x: centre.x - z.taille / 2 + cote * b.i, y: centre.y - z.taille / 2 + cote * b.j, cote, enFeu: b.enFeu }));
 }
 
 /** V4-187 (esquisse A) — une lanterne sourde : sa direction (`null` : pas encore tournée), sa portée, la fiche qui la porte. */

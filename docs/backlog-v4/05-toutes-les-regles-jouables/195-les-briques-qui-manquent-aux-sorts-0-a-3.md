@@ -197,3 +197,15 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Il reste des limites :
   - sur le plan, les cases brûlées ne se dessinent pas : la forme de la toile reste entière, il faudrait une esquisse ;
   - à la table, le sort de zone d'un monstre n'enflamme que les cases de ses cibles cochées, car le MJ ne pose pas son point.
+
+## Fait, vingt-neuvième lot : les quatre limites que l'auteur a demandé de combler (nouvelle PR, 21 décembre)
+
+- **Force fantasmagorique** : deux variantes, « dangereuse » (par défaut) et « inoffensive ». L'illusion dangereuse inflige 2d8 psychiques à la fin de chaque tour de la cible (`periodic.when: turn_end`) ; la cible est toujours tenue pour être dans l'illusion ou à 1,50 m. En solo, la fin du tour joue désormais ces effets, pour le personnage (`periodiquesDeFinDeTourSolo`, une lecture de ses effets par tour de combat) comme pour les PNJ (`finDuRoundSolo`). La table les jouait déjà (`zonesALaBascule`).
+- **Cible non consentante hors combat** (choix de l'auteur) : seule une créature Amicale envers le lanceur consent ; une Indifférente ou une Hostile fait sa sauvegarde (`consentAuSort` dans `influence.ts`, l'axe amitié des attitudes). Cela vaut en solo, pour Agrandissement/rapetissement et Lévitation.
+- **Coup au but à la table**, sous forme d'option au jet (grammaire §2.5, donc sans esquisse) : les pastilles « Coup au but » et « Dégâts radiants » apparaissent dans l'outil de dés d'une attaque d'arme quand la fiche connaît le sort.
+  - Le serveur vérifie que le sort est connu.
+  - L'attaque et les dégâts se fondent sur la caractéristique d'incantation (`caracImposee`).
+  - Le sort se paie par l'action Magie : pas d'attaque en plus d'une arme Légère, pas de Briseur de hordes.
+  - Les dés radiants du niveau s'ajoutent à la touche, doublés au critique.
+- **Cases de toile brûlées sur le plan**, sur le modèle d'une brèche de mur, donc sans esquisse : la zone du plan porte `toile {cases, brulees}`. Une case brûlée se dessine comme le fond du plan, bordée de pointillés ; une case qui brûle encore est teintée de danger.
+- Il reste une limite : à la table, le sort de zone d'un monstre n'enflamme que les cases de ses cibles cochées.

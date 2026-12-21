@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { armeSacreeOfferte, choixDuBarbare } from "@/lib/ui/initiative";
-import { PASTILLE_ARME_SACREE, PASTILLE_COUP_BRUTAL, PASTILLE_TEMERITE, PREFIXE_EFFET_BRUTAL } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_ARME_SACREE, PASTILLE_COUP_AU_BUT, PASTILLE_COUP_AU_BUT_RADIANT, PASTILLE_COUP_BRUTAL, PASTILLE_TEMERITE, PREFIXE_EFFET_BRUTAL } from "@/lib/ui/jetCibleOutil";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 
 /**
@@ -11,8 +11,9 @@ import type { PastilleDeJet } from "@/lib/ui/outilDes";
  * la Témérité et le Coup brutal au jet ; les effets du Coup brutal dans l'outil des dégâts qui suit
  * une touche. Partagé par l'outil Initiative du MJ et par la fiche. Rien sans niveau de barbare.
  * V4-146 (esquisse A) : l'Arme sacrée du paladin de dévotion rejoint les pastilles d'attaque.
+ * V4-195 (Coup au but, l'option au jet) : le sort connu (`coupAuBut`) rejoint aussi l'attaque d'arme, et ses dégâts radiants.
  */
-export function usePastillesDuBarbare(classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[]): {
+export function usePastillesDuBarbare(classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[], coupAuBut = false): {
   attaque: PastilleDeJet[];
   coupBrutal: PastilleDeJet[];
 } {
@@ -24,8 +25,14 @@ export function usePastillesDuBarbare(classes: readonly { class: { kind: string;
         ...(choix.temerite ? [{ id: PASTILLE_TEMERITE, libelle: t("temerite"), detail: t("temeriteDetail") }] : []),
         ...(choix.coupBrutal ? [{ id: PASTILLE_COUP_BRUTAL, libelle: t("coupBrutal"), detail: t("coupBrutalDetail") }] : []),
         ...(armeSacreeOfferte({ classes }) ? [{ id: PASTILLE_ARME_SACREE, libelle: t("armeSacree"), detail: t("armeSacreeDetail") }] : []),
+        ...(coupAuBut
+          ? [
+              { id: PASTILLE_COUP_AU_BUT, libelle: t("coupAuBut"), detail: t("coupAuButDetail") },
+              { id: PASTILLE_COUP_AU_BUT_RADIANT, libelle: t("coupAuButRadiant"), detail: t("coupAuButRadiantDetail") },
+            ]
+          : []),
       ],
       coupBrutal: choix.effets.map((e) => ({ id: `${PREFIXE_EFFET_BRUTAL}${e}`, libelle: t(`coupBrutalEffet.${e}`), detail: t("coupBrutalEffetDetail", { n: choix.maxEffets }) })),
     };
-  }, [classes, t]);
+  }, [classes, coupAuBut, t]);
 }

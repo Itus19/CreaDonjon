@@ -6,6 +6,7 @@ import BlocMourant from "@/components/blocks/BlocMourant";
 import { etatMourant } from "@/lib/ui/etatMourant";
 import { useJetsDeLaFiche } from "@/components/blocks/useJetsDeLaFiche";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { connaitLeCoupAuBut } from "@/lib/ui/initiative";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
@@ -374,7 +375,8 @@ export default function FicheJouableSolo({
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
   const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
-  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche);
+  // V4-195 : Coup au but, si le sort est connu (jets de la table).
+  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche, connaitLeCoupAuBut(spellcasting));
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character?.choices);
   const pastillesDuRodeur = usePastillesDuRodeur(classesDeLaFiche, character?.choices);
   const pastillesDuMoine = usePastillesDuMoine(classesDeLaFiche);

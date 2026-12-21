@@ -20,6 +20,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
   not_a_weapon: { status: 400, error: "Cet objet n'est pas une arme." },
   item_not_found: { status: 404, error: "Objet ou sort introuvable sur la fiche." },
   not_a_spellcaster: { status: 400, error: "Ce personnage ne lance pas de sorts." },
+  spell_not_known: { status: 409, error: "Ce sort n'est ni connu ni préparé par ce personnage." },
   not_found: { status: 404, error: "Fiche introuvable." },
   invalid_target: { status: 422, error: "Cet effet ne peut pas viser cette cible." },
   untargetable: { status: 422, error: "L'arme spirituelle est un objet de sort : on ne peut pas la viser." },

@@ -127,6 +127,7 @@ import { finDEffetsSolo, releverUnMort, revelationSolo } from "@/src/server/serv
 import { insertDiceRoll } from "@/src/server/repos/diceRolls";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
+import { COUP_AU_BUT, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
 import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
@@ -923,6 +924,8 @@ export type TargetedRollErrorReason =
   | "not_a_weapon"
   | "item_not_found"
   | "not_a_spellcaster"
+  /** V4-195 (Coup au but) : l'option au jet demande un sort que le personnage ne connaît pas. */
+  | "spell_not_known"
   | "not_found"
   | "invalid_target"
   /** V4-107 : un objet de sort (l'Arme spirituelle) ne se cible pas. */
@@ -1893,7 +1896,12 @@ export async function resolveTargetedRoll(
       if (tirDuJet && "refus" in tirDuJet) return { ok: false, reason: tirDuJet.refus };
       if (tirDuJet && tirDuJet.notes.length > 0) hintsBefore.push(`Tir : ${tirDuJet.notes.join(" ; ")}.`);
       const avantageDuTir = tirDuJet ? combineAdvantage(avantage, tirDuJet.avantage) : avantage;
+      // V4-195 (Coup au but) : l'attaque se fonde sur la caractéristique d'incantation, si le sort est connu.
+      const caracDuCoupAuBut = action.trueStrike ? caracDuCoupAuButALaTable(ctx) : null;
+      if (caracDuCoupAuBut && "refus" in caracDuCoupAuBut) return { ok: false, reason: caracDuCoupAuBut.refus };
+      if (caracDuCoupAuBut) hintsBefore.push(`${actorName} lance Coup au but : son attaque se fonde sur sa caractéristique d'incantation.`);
       const rolled = await rollWeaponAttack(supabase, {
+        ...(caracDuCoupAuBut ? { caracImposee: caracDuCoupAuBut.carac } : {}),
         entityId: ctx.entityId,
         campaignId: params.campaignId,
         itemId: action.itemId,
@@ -1952,6 +1960,8 @@ export async function resolveTargetedRoll(
     if (!params.preset) {
       // Combat à deux armes : l'attaque en plus d'une arme Légère se paie en action Bonus, après une attaque Légère.
       const enPlus = action.kind === "weapon" && action.extra === "light";
+      // V4-195 (Coup au but) : le sort n'est pas l'action Attaque : ni l'attaque en plus d'une arme Légère, ni ses suites.
+      const coupAuBut = action.kind === "weapon" && action.trueStrike === true && !enPlus;
       // V4-197 : une arme d'aptitude qui a une attaque en plus (Lames psychiques) l'ouvre comme une arme Légère.
       const legere = armeDuJet?.properties.includes("light") === true || (action.kind === "weapon" && ctx !== null && ouvreUneAttaqueEnPlus(ctx.sheet.features, action.itemId));
       // V4-172 (esquisse 1A) : la frappe du moine en action Bonus, ou du Déluge (ouvert par la fiche : action Bonus et un point, puis compté).
@@ -1960,14 +1970,15 @@ export async function resolveTargetedRoll(
       const budget = frappeDuMoine?.cout.kind === "none" || familierPaye?.ok ? null : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: ctx ? { entityId: ctx.entityId } : { participantId: actorParticipant?.id ?? "" },
-        kind: frappeDuMoine ? "bonus" : "attack",
+        // V4-195 (Coup au but) : le sort se paie par l'action Magie, pas par l'action Attaque.
+        kind: frappeDuMoine ? "bonus" : coupAuBut ? "magic" : "attack",
         // V4-104 (F2) : un monstre a autant d'attaques par action que sa multiattaque en enchaîne.
         // V4-137 : Lame assoiffée / dévorante, avec l'arme de pacte seulement.
         // V4-195 (Lenteur) : un monstre ralenti n'a qu'une attaque par action Attaque (ses effets, déjà lus).
         attacksPerAction: ctx ? attaquesParActionAvec(ctx.sheet, armeDuJet?.properties) : effetsDeLAttaquant?.uneSeuleAttaque ? 1 : monster ? attaquesParActionDesActions(monster.actions.map(actionDeFiche)) : 1,
         // V4-195 (Hâte) : l'action en plus limitée paie une attaque de plus, une fois par tour.
         ...((ctx ? ctx.sheet.actionEnPlusLimitee === true : effetsDeLAttaquant?.actionEnPlusLimitee === true) ? { actionLimitee: true } : {}),
-        ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
+        ...(frappeDuMoine || coupAuBut ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
         // V4-197 (Maître télékinétique) : concentré sur un sort qui l'arme, l'attaque se paie par l'action Bonus, l'action épuisée.
@@ -1975,7 +1986,7 @@ export async function resolveTargetedRoll(
         // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
         ...(action.kind === "weapon" && ctx?.sheet.agileStrikes && armeDuJet?.properties.includes(PROPRIETE_MAINS_NUES) && !frappeDuMoine ? { frappeAgile: true } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
-        ...(action.kind === "weapon" && ctx && !enPlus && !frappeDuMoine
+        ...(action.kind === "weapon" && ctx && !enPlus && !frappeDuMoine && !coupAuBut
           ? {
               horde: {
                 cible: target.id,
@@ -2260,7 +2271,11 @@ export async function resolveTargetedRoll(
     } else if (action.kind === "weapon" && ctx) {
       const faitsDegats = await faitsDesMarques();
       coupMarque = faitsDegats?.marques?.includes(MARQUE_DU_CHASSEUR) === true;
+      // V4-195 (Coup au but) : les dégâts aussi se fondent sur la caractéristique d'incantation (vérifiée à la touche, signée).
+      const caracDuCoupAuBut = action.trueStrike ? caracDuCoupAuButALaTable(ctx) : null;
+      if (caracDuCoupAuBut && "refus" in caracDuCoupAuBut) return { ok: false, reason: caracDuCoupAuBut.refus };
       const rolled = await rollWeaponDamage(supabase, {
+        ...(caracDuCoupAuBut ? { caracImposee: caracDuCoupAuBut.carac } : {}),
         entityId: ctx.entityId, campaignId: params.campaignId, itemId: action.itemId, critical: critique, versatile: false, lightExtra: action.extra === "light", locale: params.locale,
         ...(faitsDegats ? { faits: faitsDegats } : {}),
         rng: rngDegats,
@@ -2272,6 +2287,17 @@ export async function resolveTargetedRoll(
       shown.push(rolled.damage);
       extras = (rolled.extraDamage ?? []).map((x) => ({ damageType: x.damageType, total: x.roll.total }));
       for (const x of rolled.extraDamage ?? []) shown.push(x.roll);
+      if (caracDuCoupAuBut) {
+        // V4-195 (Coup au but) : radiants si la personne l'a pris ; et les dés radiants du niveau, doublés au critique.
+        if (action.trueStrikeRadiant) damageType = "radiant";
+        const des = desRadiantsDuCoupAuBut(ctx.characterData.classes.reduce((n, c) => n + c.level, 0));
+        if (des > 0) {
+          const radiants = resolveDamageRoll({ formula: `${des}d6`, critical: critique }, rngDegats);
+          shown.push(radiants);
+          extras.push({ damageType: "radiant", total: radiants.total });
+          fait(`Coup au but : ${radiants.total} dégâts radiants en plus.`);
+        }
+      }
     } else if (action.kind === "monster_action" && monsterAction?.damage && monsterAction.damage.length > 0) {
       total = 0;
       // V4-138 : l'Engagement du maître des chaînes rend radiants ou nécrotiques les dégâts physiques du familier (vérifié sur la fiche du maître).
@@ -3360,4 +3386,15 @@ function irresistiblePourLaFiche(ctx: CharacterActionContext, vingt: boolean): {
 async function concentreSurUnSortArme(supabase: TypedClient, sorts: readonly string[], entityId: string, campaignId: string): Promise<boolean> {
   const tenu = (await getEntityRuntimeState(supabase, entityId, campaignId)).concentration?.spell_key ?? null;
   return tenu !== null && sorts.includes(tenu);
+}
+
+/**
+ * V4-195 (Coup au but, l'option au jet) — la caractéristique d'incantation d'un personnage qui connaît le sort
+ * (connu, préparé ou accordé) ; sinon le refus.
+ */
+function caracDuCoupAuButALaTable(ctx: CharacterActionContext): { carac: Ability } | { refus: "spell_not_known" | "not_a_spellcaster" } {
+  const connu = (ctx.spellcastingData?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === COUP_AU_BUT) || ctx.sheet.grantedSpells.some((g) => g.key === COUP_AU_BUT);
+  if (!connu) return { refus: "spell_not_known" };
+  const carac = ctx.sheet.spellcasting?.ability;
+  return carac ? { carac } : { refus: "not_a_spellcaster" };
 }
