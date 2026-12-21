@@ -1,3 +1,4 @@
+import { instantiateDurableEffect } from "./durableEffects";
 import { describe, expect, it } from "vitest";
 import { sousLaCrosse } from "./crosseDesDruides";
 import { weaponAttackAbility } from "./action";
@@ -52,6 +53,12 @@ describe("V4-195 — Crosse des druides : les dégâts de force au choix", () =>
     const force = bloc.durable_effects.find((d) => d.id === "shillelagh-force")!;
     expect(force.modifiers.some((m) => m.target === "spell_weapon.force")).toBe(true);
     expect(varianteDansLaPhrase(bloc, "je lance Crosse des druides sur mon bâton, dégâts de force")).toBe("force");
+  });
+
+  it("les deux effets se lient au gourdin ou au bâton tenu, et tombent quand il quitte la main", () => {
+    for (const d of bloc.durable_effects) expect(d.held_weapon).toEqual(["club", "quarterstaff"]);
+    const effet = instantiateDurableEffect(bloc.durable_effects[0]!, { bearer: "pj", source: "pj", activationId: "cast:shillelagh", round: null, currentTurn: null });
+    expect(effet.armesTenues).toEqual(["club", "quarterstaff"]);
   });
 });
 

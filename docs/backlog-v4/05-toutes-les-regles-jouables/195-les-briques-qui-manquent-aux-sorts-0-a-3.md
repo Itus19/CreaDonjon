@@ -178,3 +178,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - À l'échéance, le mort-vivant quitte la suite du personnage et devient hostile envers lui (attitude -100). En combat, sa ligne change de camp et ne reçoit plus d'ordre. Le patch d'une ligne de combat gagne pour cela `isAlly`.
 - Un mort-vivant animé tombé à 0 PV est détruit : sa ligne reste à terre, au lieu de disparaître comme une créature convoquée, et il quitte la suite.
 - Il reste une limite : à la table, le MJ suit les 24 heures à la main.
+
+## Fait, vingt-septième lot : Crosse des druides, la fin quand l'arme tombe (nouvelle PR, 21 décembre)
+
+- Un effet qui dure gagne `held_weapon`, la liste des armes auxquelles il se lie à la pose. La règle vit dans le noyau (`armeALier`, testé) : le moteur prend l'arme tenue parmi celles-là, et sans l'une d'elles en main, le sort ne se lance pas et rien n'est dépensé. Le solo (`soloSpells`) et la table (`featureActivation`) emploient cette même règle, qui reprend aussi le cas d'Arme magique.
+- Lié à l'arme, l'effet tombe quand elle quitte la main : lâchée, arrachée par un Désarmement ou rangée dans le sac. C'est le mécanisme de l'Arme sacrée (V4-146, `deleteEffectsBoundToItems` à l'écriture du sac).
+- Les deux effets de Crosse des druides (dégâts de l'arme et dégâts de force) se lient ainsi au gourdin ou au bâton de combat tenu.
