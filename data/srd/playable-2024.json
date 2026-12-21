@@ -18196,7 +18196,7 @@
     }
   },
   "detect-thoughts": {
-    "_regle": "V4-195 — Détection des pensées : action Magie, concentration 1 minute ; l'effet sur le lanceur lui accorde, à chacun de ses tours, l'action Magie « Sonder un esprit » : la créature visée fait un JS de Sagesse ; ratée, le lanceur saisit son raisonnement et ce qui l'anime (au récit) ; réussie, le sort prend fin (étiquette `thought_reading`). Percevoir les esprits et lire les pensées de surface se jouent au récit.",
+    "_regle": "V4-195 — Détection des pensées : action Magie, concentration 1 minute ; l'effet sur le lanceur lui accorde, à chacun de ses tours, l'action Magie « Sonder un esprit » : la créature visée fait un JS de Sagesse ; ratée, le lanceur saisit son raisonnement et ce qui l'anime (au récit) ; réussie, le sort prend fin (étiquette `thought_reading`). Ratée, la cible porte « Esprit sondé » (une seule à la fois, `unique_per_source`) : par son action, un test d'Intelligence (Arcanes) contre le DD du sort (`escape`) ; réussi, le sort du lanceur prend fin (`escape.ends_source_tags`). Percevoir les esprits et lire les pensées de surface se jouent au récit.",
     "activation": {
       "activations": [
         {
@@ -18250,6 +18250,11 @@
                 {
                   "action": "narrate_hint",
                   "text": "Le lanceur saisit le raisonnement de la cible, ses émotions et ce qui l'anime."
+                },
+                {
+                  "action": "apply_effect",
+                  "who": "target",
+                  "effect": "detect-thoughts-probed"
                 }
               ],
               "on_pass": [
@@ -18290,15 +18295,34 @@
           "tags": [
             "thought_reading"
           ]
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
+        },
         {
-          "text": "la cible effectue un jet de sauvegarde de Sagesse",
-          "missing": "Sonder se joue (action Magie accordée par l'effet ; réussite : le sort prend fin) ; la cible qui le sait et y met fin par un test d'Intelligence (Arcanes) se joue à la main (V4-195).",
-          "brick": "other"
+          "id": "detect-thoughts-probed",
+          "label": {
+            "fr": "Esprit sondé",
+            "en": "Probed mind"
+          },
+          "conditions": [],
+          "modifiers": [],
+          "duration": {
+            "unit": "minute",
+            "amount": 1
+          },
+          "concentration": true,
+          "ends_on": [],
+          "token": null,
+          "unique_per_source": true,
+          "escape": {
+            "ability": "int",
+            "skill": "arcana",
+            "dc": {
+              "op": "ref",
+              "name": "spell_save_dc"
+            },
+            "ends_source_tags": [
+              "thought_reading"
+            ]
+          }
         }
       ]
     }

@@ -278,7 +278,7 @@ import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
 import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
-import { testDeCaracteristique } from "@/src/server/services/liberationDeZone";
+import { finirLeSortDeLaSource, testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
@@ -5933,7 +5933,8 @@ async function jouerTourDesPnjSansSelles(
       const pcIdsLib = new Set(pj.entity_id ? [pj.entity_id] : []);
       effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsLib, callerIsGm: true });
       const portes = clesDEtats(pnj);
-      const lib = liberationsDesEffets(effetsDuCombatLus, porteurDeLaLigne(pnj, pcIdsLib)).find((l) => l.conditions.some((c) => portes.includes(c)));
+      // V4-195 (Détection des pensées) : sondé, il chasse l'intrus de son esprit quand il n'a personne à frapper ce tour.
+      const lib = liberationsDesEffets(effetsDuCombatLus, porteurDeLaLigne(pnj, pcIdsLib)).find((l) => l.conditions.some((c) => portes.includes(c)) || (l.finALaSource !== undefined && action.kind !== "attack"));
       if (lib) {
         const skill = lib.skill && lib.skill in SKILL_ABILITIES ? (lib.skill as Skill) : null;
         const bonus = skill ? modificateurJetPnj(ficheDuPnj, { kind: "skill", key: skill, label: skill }) : Math.floor((ficheDuPnj.abilities[lib.ability] - 10) / 2);
@@ -5944,7 +5945,11 @@ async function jouerTourDesPnjSansSelles(
           await deleteFeatureEffect(supabase, lib.zoneId);
           effetsDuCombatLus = effetsDuCombatLus.filter((e) => e.instanceId !== lib.zoneId);
           for (const c of lib.conditions) retirerMarque(pnj, c);
-          faits.push(`${pnj.label} se libère de ${lib.label} (${lu}).`);
+          if (lib.finALaSource) {
+            await finirLeSortDeLaSource(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, fin: lib.finALaSource, label: lib.label });
+            effetsDuCombatLus = effetsDuCombatLus.filter((e) => !(e.bearer === lib.finALaSource!.source && (e.tags ?? []).some((t) => lib.finALaSource!.tags.includes(t))));
+          }
+          faits.push(lib.finALaSource ? `${pnj.label} chasse l'intrus de son esprit (${lu}) : le sort prend fin.` : `${pnj.label} se libère de ${lib.label} (${lu}).`);
         } else {
           faits.push(`${pnj.label} tente de se libérer de ${lib.label} (${lu}) — raté.`);
         }
