@@ -3,10 +3,10 @@
 import { useTranslations } from "next-intl";
 import Dropdown from "@/components/shared/Dropdown";
 import type { ClassBasicsBlockData } from "@/src/core/schemas/rule-blocks";
-import { ABILITIES, ABILITY_LABELS, type Ability } from "@/src/core/rules/sheet";
-import { CLASS_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
+import { ABILITIES, ABILITY_LABELS, SKILLS, type Ability } from "@/src/core/rules/sheet";
+import { CLASS_PROFICIENCY_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 import type { PropsEditeurDeBloc } from "@/components/rules/editeur/contexte";
-import { Pastille, Pastilles } from "@/components/rules/editeur/Pastilles";
+import { ChampNombre, Pastille, Pastilles } from "@/components/rules/editeur/Pastilles";
 
 const DES_DE_VIE = [6, 8, 10, 12] as const;
 const ARMURES = ["Light Armor", "Medium Armor", "Heavy Armor", "Shields"] as const;
@@ -38,6 +38,7 @@ export default function BlocBasesClasse({ data, onChange, onErreurs }: PropsEdit
   function maj(suivant: ClassBasicsBlockData) {
     const erreurs: string[] = [];
     if (suivant.saving_throw_proficiencies.length === 0) erreurs.push(t("uneSauvegarde"));
+    if (suivant.skill_choices && suivant.skill_choices.count > suivant.skill_choices.options.length) erreurs.push(t("tropDeCompetences"));
     onErreurs(erreurs);
     onChange(suivant);
   }
@@ -126,6 +127,36 @@ export default function BlocBasesClasse({ data, onChange, onErreurs }: PropsEdit
           className={`${champ} w-full`}
         />
       </label>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex flex-wrap items-end gap-3">
+          <span className="pb-1 text-xs text-ink-soft">{t("competences")}</span>
+          <ChampNombre
+            libelle={t("combien")}
+            valeur={d.skill_choices?.count}
+            entier
+            onChange={(n) => champOptionnel("skill_choices", n ? { count: n, options: d.skill_choices?.options ?? [] } : undefined, !n)}
+          />
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {SKILLS.map((c) => {
+            const options = d.skill_choices?.options ?? [];
+            return (
+              <Pastille
+                key={c}
+                active={options.includes(c)}
+                onClick={() => {
+                  const suivantes = basculer(options, c);
+                  champOptionnel("skill_choices", { count: d.skill_choices?.count ?? 2, options: suivantes }, suivantes.length === 0);
+                }}
+              >
+                {SKILL_LABELS_FR[c]}
+              </Pastille>
+            );
+          })}
+        </div>
+        <span className="text-xs text-ink-muted">{t(d.skill_choices ? "competencesAide" : "competencesVide")}</span>
+      </div>
 
       <div className="flex flex-col gap-1.5">
         <span className="text-xs text-ink-soft">{t("aPrivilegier")}</span>

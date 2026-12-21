@@ -437,6 +437,11 @@ export const zClassBasicsBlockData = z.object({
   spellcasting_kind: z.enum(["slots", "pact"]).optional(),
   /** V3.1-113 : poids dans la table du multiclassé, et l'arrondi de la moitié (2024 : supérieur ; 2014 : inférieur). Absent : ne compte pas. */
   caster_weight: z.object({ fraction: z.enum(["full", "half", "third"]), rounding: z.enum(["up", "down"]) }).optional(),
+  /**
+   * V4-63, PR 7 : les compétences à choisir à la création (« 2 parmi … »), clés `Skill`.
+   * Absent : le moteur lit le choix des données d'origine du SRD (`proficiency_choices`).
+   */
+  skill_choices: z.object({ count: z.number().int().positive(), options: z.array(z.string()).min(1) }).optional(),
 });
 export type ClassBasicsBlockData = z.infer<typeof zClassBasicsBlockData>;
 

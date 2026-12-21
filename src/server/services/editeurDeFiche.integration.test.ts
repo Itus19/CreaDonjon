@@ -7,6 +7,7 @@ import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusa
 vi.mock("server-only", () => ({}));
 const { enregistrerFiche, lireFichePourEditeur } = await import("./editeurDeFiche");
 const { createRulesetVariant, resolveEntryBlocksInRuleset } = await import("./rules");
+const { assembleResolvedRuleset } = await import("./resolvedRuleset");
 const { aptitudesDeLaClasse, avecAptitudes, progressionNeuve } = await import("@/lib/ui/classeEditeur");
 
 /**
@@ -323,7 +324,11 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
       entryType: "class",
       name: "Forgeron de runes",
       blocks: [
-        { block_type: "class_basics", data: { hit_die: 10, saving_throw_proficiencies: ["str", "con"], armor_proficiencies: ["Light Armor"], caster_weight: { fraction: "third", rounding: "up" } } },
+        {
+          block_type: "class_basics",
+          data: { hit_die: 10, saving_throw_proficiencies: ["str", "con"], armor_proficiencies: ["Light Armor"], caster_weight: { fraction: "third", rounding: "up" }, skill_choices: { count: 2, options: ["athletics", "history", "arcana"] } },
+        },
+        { block_type: "spellcasting_progression", data: { ability: "int", starts_at_level: 3, info: [] } },
         { block_type: "class_progression", data: { ...progression, nouvelles: [{ ref: "nouvelle:1", name: "Rune gravée", text: "Vous gravez une rune." }] } },
         { block_type: "subclass_slot", data: { label: "Atelier", chosen_at_level: 3 } },
       ],
@@ -335,6 +340,12 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     const cp = lue.fiche.blocks.find((b) => b.block_type === "class_progression")?.data as ClassProgressionBlockData;
     expect(aptitudesDeLaClasse(cp)).toEqual([{ feature: "forgeron-de-runes-rune-gravee", niveaux: [1, 5] }]);
     expect(await lireFichePourEditeur(client(), { worldId, entryKey: "forgeron-de-runes-rune-gravee" })).toMatchObject({ ok: true, fiche: { entryType: "feature", name: "Rune gravée" } });
+
+    // Elle se joue à la création de personnage comme une classe du SRD : ses blocs, pas de données d'origine.
+    const assemblee = await assembleResolvedRuleset(client(), r.rulesetId, { classes: [{ key: "forgeron-de-runes", level: 5 }] }, "fr");
+    expect(assemblee.ruleset.classes["forgeron-de-runes"]).toMatchObject({ hitDie: 10, savingThrowProficiencies: ["str", "con"], spellcasting: { ability: "int" } });
+    expect(assemblee.remainingChoices.find((c) => c.id === "forgeron-de-runes.skills")).toMatchObject({ count: 2, options: ["athletics", "history", "arcana"] });
+    expect(assemblee.ruleset.features["forgeron-de-runes-rune-gravee"]).toBeDefined();
 
     const barbare = await lireFichePourEditeur(client(), { worldId, entryKey: "barbarian", locale: "fr" });
     if (!barbare.ok) throw new Error(barbare.reason);
