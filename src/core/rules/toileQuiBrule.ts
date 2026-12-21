@@ -161,3 +161,16 @@ export function auFeuSurLePlan(zone: { shape: AreaPlacement["shape"]; size: numb
   const depuisLui = zone.shape === "cone" || zone.shape === "line" || zone.origin === "self";
   return auFeuDeLaZone({ shape: zone.shape, size: zone.size, ...(zone.width ? { width: zone.width } : {}), origin: depuisLui ? "self" : "point" }, lanceur, cible, cible);
 }
+
+/**
+ * V4-195 — où brûle le sort de zone qu'un monstre lance à la table, sur les cibles que le MJ a cochées (il ne pose pas
+ * de point) : leurs cases, et l'aire du sort posée au centre de ces cibles (ou partant du lanceur vers ce centre, pour
+ * un cône ou une ligne). Sans zone, leurs cases seules.
+ */
+export function auFeuDesCiblesCochees(zone: Parameters<typeof auFeuSurLePlan>[0], lanceur: Point | null, places: readonly Point[]): (pt: Point) => boolean {
+  const cases = auFeuDesCibles(places, CASE_DE_TOILE);
+  if (!zone || places.length === 0) return cases;
+  const centre = { x: places.reduce((s, p) => s + p.x, 0) / places.length, y: places.reduce((s, p) => s + p.y, 0) / places.length };
+  const aire = auFeuSurLePlan(zone, lanceur, centre);
+  return aire ? (pt) => cases(pt) || aire(pt) : cases;
+}

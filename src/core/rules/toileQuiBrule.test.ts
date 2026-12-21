@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { coupsDuMoment, dansLaZone } from "./zones";
-import { auFeuDeLaZone, auFeuDesCibles, auFeuSurLePlan, brulent, caseBruleeAuPoint, caseDuPoint, caseLaPlusProche, casesBrulees, casesDuQuadrillage, casesExposees, enFeuAuPoint, feuxEteints, marqueDeBrulure, metLeFeuALaToile, toileConsumee } from "./toileQuiBrule";
+import { auFeuDeLaZone, auFeuDesCibles, auFeuDesCiblesCochees, auFeuSurLePlan, brulent, caseBruleeAuPoint, caseDuPoint, caseLaPlusProche, casesBrulees, casesDuQuadrillage, casesExposees, enFeuAuPoint, feuxEteints, marqueDeBrulure, metLeFeuALaToile, toileConsumee } from "./toileQuiBrule";
 
 /** V4-195 (Toile d'araignée) — chaque case de 1,50 m exposée au feu brûle un round, puis la toile n'y est plus. */
 describe("la toile qui brûle", () => {
@@ -111,5 +111,23 @@ describe("où brûle un sort", () => {
   it("lit le feu dans la charge", () => {
     expect(brulent([{ action: "deal_damage", damage_type: "fire" }])).toBe(true);
     expect(brulent([{ action: "deal_damage", damage_type: "cold" }])).toBe(false);
+  });
+});
+
+describe("auFeuDesCiblesCochees (V4-195, monstre à la table)", () => {
+  it("brûle toute l'aire d'une sphère posée au centre des cibles cochées, pas seulement leurs cases", () => {
+    const feu = auFeuDesCiblesCochees({ shape: "sphere", size: 6, origin: "point" }, { x: 0, y: 0 }, [{ x: 20, y: 20 }, { x: 24, y: 20 }]);
+    expect(feu({ x: 22, y: 24 })).toBe(true);
+    expect(feu({ x: 22, y: 30 })).toBe(false);
+  });
+  it("sans zone, seulement les cases des cibles", () => {
+    const feu = auFeuDesCiblesCochees(null, { x: 0, y: 0 }, [{ x: 10, y: 10 }]);
+    expect(feu({ x: 10.5, y: 10 })).toBe(true);
+    expect(feu({ x: 13, y: 10 })).toBe(false);
+  });
+  it("un cône part du lanceur vers le centre des cibles", () => {
+    const feu = auFeuDesCiblesCochees({ shape: "cone", size: 4.5, origin: "self" }, { x: 0, y: 0 }, [{ x: 4, y: 0 }]);
+    expect(feu({ x: 2, y: 0 })).toBe(true);
+    expect(feu({ x: -2, y: 0 })).toBe(false);
   });
 });

@@ -208,4 +208,4 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Le sort se paie par l'action Magie : pas d'attaque en plus d'une arme Légère, pas de Briseur de hordes.
   - Les dés radiants du niveau s'ajoutent à la touche, doublés au critique.
 - **Cases de toile brûlées sur le plan**, sur le modèle d'une brèche de mur, donc sans esquisse : la zone du plan porte `toile {cases, brulees}`. Une case brûlée se dessine comme le fond du plan, bordée de pointillés ; une case qui brûle encore est teintée de danger.
-- Il reste une limite : à la table, le sort de zone d'un monstre n'enflamme que les cases de ses cibles cochées.
+- Dernière limite comblée ensuite (demande de l'auteur) : à la table, le sort de zone d'un monstre enflamme toute son aire, posée au centre des cibles cochées, ou partant du monstre vers ce centre pour un cône ou une ligne (`auFeuDesCiblesCochees`).
