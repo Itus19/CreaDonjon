@@ -430,6 +430,17 @@ async function jouerTourDesPnjSansSelles(
       lignes = await listCombatParticipants(supabase, combat.id);
     }
   }
+  // V4-195 (Force fantasmagorique) : la fin du tour du personnage, ce que ses effets lui font alors (les 2d8 de
+  // l'illusion). Coût (QUOTAS) : une lecture de ses effets par tour de combat ; une écriture seulement s'il y en a un.
+  const pjAvantSesJets = lignes.find((l) => l.entity_id === params.pcEntityId);
+  if (!params.reprise && !params.avantLePjSeulement && pjAvantSesJets && (pjAvantSesJets.hp_current ?? 0) > 0) {
+    const rows = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.pcEntityId], participantIds: [] });
+    const dits = await periodiquesDeFinDeTourSolo(supabase, { campaignId: params.campaignId, callerId: params.callerId, combatId: combat.id, pjEntityId: params.pcEntityId, ligne: pjAvantSesJets, lignesDuCombat: lignes, rows });
+    if (dits.length > 0) {
+      finDuTourDuPj.push(...dits);
+      lignes = await listCombatParticipants(supabase, combat.id);
+    }
+  }
   const ligneDuPj = lignes.find((l) => l.entity_id === params.pcEntityId);
   if (!params.reprise && !params.avantLePjSeulement && ligneDuPj && (ligneDuPj.hp_current ?? 0) > 0 && Array.isArray(ligneDuPj.conditions) && ligneDuPj.conditions.length > 0) {
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: combat.id, ending: ligneDuPj, actorUserId: params.callerId });
@@ -7371,6 +7382,15 @@ export async function finDuRoundSolo(
   // V4-195 (Toile d'araignée) : le tour du personnage commence : le feu qu'il a mis à une toile s'éteint (un round a
   // passé), puis une case qui brûle encore le frappe s'il s'y tient.
   if (params.zones) faits.push(...(await feuxAuDebutDuTourDuPj(supabase, params)).map((f) => `${f}.`));
+  // V4-195 (Force fantasmagorique) : la fin du tour de chaque PNJ, ce que ses effets lui font alors (avant ses sauvegardes).
+  const finitSonTour = (r: (typeof lignes)[number]) => (effectFromRow(r, params.pjEntityId)?.periodic ?? []).some((x) => x.when === "turn_end");
+  if (lignes.some((r) => r.combat_participant_id !== null && params.pnjs.some((p) => p.id === r.combat_participant_id) && finitSonTour(r))) {
+    const lignesDuCombat = await listCombatParticipants(supabase, params.combatId);
+    for (const pnj of params.pnjs) {
+      const ligne = lignesDuCombat.find((l) => l.id === pnj.id);
+      if (ligne) faits.push(...(await periodiquesDeFinDeTourSolo(supabase, { ...params, ligne, lignesDuCombat, rows: lignes.filter((r) => r.combat_participant_id === pnj.id) })));
+    }
+  }
   for (const pnj of params.pnjs) {
     if (!lignes.some((r) => r.combat_participant_id === pnj.id && payload(r).repeatSave)) continue;
     const jets = await rollRepeatSavesAtTurnEnd(supabase, { campaignId: params.campaignId, combatId: params.combatId, ending: pnj, actorUserId: params.callerId });
@@ -7450,6 +7470,29 @@ async function periodiquesDuPjEnSolo(
     }
   }
   return faits;
+}
+
+/**
+ * V4-195 (Force fantasmagorique) — à la fin du tour d'une créature en solo, ce que ses effets lui font à ce moment
+ * (`periodic.when: turn_end` : les 2d8 psychiques de l'illusion), dés du serveur (règle 8). Coût (QUOTAS) : rien sans
+ * un tel effet parmi `rows` ; sinon une écriture des effets résolus.
+ */
+async function periodiquesDeFinDeTourSolo(
+  supabase: TypedClient,
+  p: { campaignId: string; callerId: string; combatId: string; pjEntityId: string; ligne: CombatParticipantRow; lignesDuCombat: readonly CombatParticipantRow[]; rows: Awaited<ReturnType<typeof listFeatureEffectsForBearers>> },
+): Promise<string[]> {
+  if ((p.ligne.hp_current ?? 1) <= 0) return [];
+  const cle = p.ligne.entity_id === p.pjEntityId ? p.pjEntityId : `participant:${p.ligne.id}`;
+  const effets = p.rows.flatMap((r) => {
+    const e = effectFromRow(r, p.pjEntityId);
+    return e ? [e] : [];
+  });
+  const dus = periodiquesDuMoment(effets, cle, "turn_end");
+  if (dus.length === 0) return [];
+  const resolus = dus.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${p.ligne.id}`, serverRng) }));
+  const dites = resolus.map(({ du, lu }) => `${p.ligne.label} (${du.label}) : ${lu.phrase}`);
+  await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: resolus.map((r) => r.lu.effet), note: dites.join(" ; "), fromEventId: null, combatId: p.combatId, participants: [...p.lignesDuCombat] });
+  return dites.map((d) => `${d}.`);
 }
 
 /** Déplacé dans `concentrationDesPnj.ts` (V4-65), avec le jet des PNJ ; gardé ici pour les appelants existants. */

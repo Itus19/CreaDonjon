@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
   interventionDivineProposee,
+  connaitLeCoupAuBut,
   aurasADire,
   actionsDeMonstre,
   choixDuBarbare,
@@ -609,5 +610,13 @@ describe("choixDuMoine (V4-172, esquisse 1A)", () => {
 
   it("rien sans niveau de moine", () => {
     expect(choixDuMoine({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 5 }] }).mainsNues).toBe(false);
+  });
+});
+
+describe("connaitLeCoupAuBut (V4-195)", () => {
+  it("offre la pastille quand le sort est dans les sorts connus", () => {
+    expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "true-strike" } }] })).toBe(true);
+    expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "fire-bolt" } }] })).toBe(false);
+    expect(connaitLeCoupAuBut(undefined)).toBe(false);
   });
 });

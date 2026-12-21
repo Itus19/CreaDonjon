@@ -7,6 +7,7 @@ import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
+import { connaitLeCoupAuBut } from "@/lib/ui/initiative";
 import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
 import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
 import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
@@ -286,7 +287,8 @@ export default function PlayableCharacterSheet({
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
   const tIdentification = useTranslations("identification");
-  const pastillesDuBarbare = usePastillesDuBarbare(character.classes);
+  // V4-195 : Coup au but, si le sort est connu.
+  const pastillesDuBarbare = usePastillesDuBarbare(character.classes, connaitLeCoupAuBut(spellcasting));
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
   const pastillesDuRodeur = usePastillesDuRodeur(character.classes, character.choices);
   const pastillesDuMoine = usePastillesDuMoine(character.classes);

@@ -1,4 +1,6 @@
 import "server-only";
+import { attitudeDnd, consentAuSort } from "@/src/core/rules/influence";
+import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { feuDuPjSurLesToiles } from "@/src/server/services/toileEnFeu";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
@@ -1327,9 +1329,24 @@ export async function castSoloSpell(
     // par l'exécuteur avec les nombres du lanceur, pour chaque porteur.
     const porteursDuJeu = nommees.length > 0 ? nommees.map((c) => c.id) : [ctx.entityId];
     // V4-195 (Agrandissement/rapetissement) : en combat, une cible de l'autre camp ne consent pas ; elle sauvegarde d'abord.
-    // Hors combat, le récit dit qui accepte : personne ne sauvegarde (limite de V4-195).
+    // Hors combat, une créature qui n'est pas Amicale envers le personnage (axe amitié, `consentAuSort`) refuse aussi.
     const contre = premierEffet?.nonConsentante(variante?.id ?? null) ?? null;
     const etatsDesPorteurs = new Map<string, TriggerActorState>();
+    if (contre && !running) {
+      // Coût (QUOTAS) : une lecture des attitudes des cibles envers le personnage, seulement pour un tel sort.
+      const entiteDe = (id: string): string | null => (id.startsWith("participant:") ? null : id.startsWith("entity:") ? id.slice("entity:".length) : id);
+      const autres = nommees.flatMap((c): { c: (typeof nommees)[number]; e: string }[] => {
+        const e = entiteDe(c.id);
+        return e && e !== ctx.entityId ? [{ c, e }] : [];
+      });
+      const attitudes = autres.length > 0 && ctx.entityId && params.campaignId ? await listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: autres.map((a) => a.e), targetEntityId: ctx.entityId }) : [];
+      for (const { c, e } of autres) {
+        const axe = (attitudes.find((a) => a.source_entity_id === e)?.axes as Record<string, unknown> | undefined)?.friendship_hostility;
+        if (consentAuSort(attitudeDnd({ amitie: typeof axe === "number" ? axe : null }))) continue;
+        const lu = await saveBonusOf(supabase, { target: c, ability: contre, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, source: { sort: true, etats: [] } });
+        etatsDesPorteurs.set(c.id, { conditions: [], features: [], numbers: { [`save.${contre}`]: lu.bonus }, unwilling: true, ...(lu.selonEtats ? { saveOutcomes: { [contre]: lu.selonEtats } } : {}) });
+      }
+    }
     if (contre && running) {
       const lignes = await listCombatParticipants(supabase, running.id);
       const moi = lignes.find((l) => l.entity_id === ctx.entityId);

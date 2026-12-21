@@ -25,6 +25,7 @@ import {
   voileLumiere,
   zoomerAutour,
   zonesPeintes,
+  casesBruleesDuPlan,
   panDeMurSous,
   ajouterUnCoude,
   ligneDeVent,
@@ -903,6 +904,29 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
                     </g>
                   );
                 })}
+              </g>
+            );
+          })}
+          {/* V4-195 (Toile d'araignée) : les cases que le feu a prises, comme les brèches d'un mur (le fond du plan, bordé
+              de pointillés) ; une case qui brûle encore ce round, teintée de danger. */}
+          {zonesDurables.map((z) => {
+            const centre = z.toile ? affiches.find((j) => j.id === z.ancreId)?.pos : undefined;
+            if (!centre) return null;
+            return (
+              <g key={`toile-${z.id}`} pointerEvents="none" data-testid="plan-toile">
+                {casesBruleesDuPlan(z, centre).map((c, i) => (
+                  <rect
+                    key={i}
+                    x={ecran({ x: c.x, y: c.y }).x}
+                    y={ecran({ x: c.x, y: c.y }).y}
+                    width={c.cote * k}
+                    height={c.cote * k}
+                    className={c.enFeu ? "fill-danger/40 stroke-danger" : "fill-panel-sunken stroke-ink-muted"}
+                    strokeWidth={1.5}
+                    strokeDasharray={c.enFeu ? undefined : "4 4"}
+                    data-testid={c.enFeu ? "plan-case-en-feu" : "plan-case-brulee"}
+                  />
+                ))}
               </g>
             );
           })}

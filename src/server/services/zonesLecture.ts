@@ -12,7 +12,7 @@ import type { ActiveEffect } from "@/src/core/rules/sheet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { haloDe } from "@/src/core/rules/lumieres";
-import { caseLaPlusProche, casesBrulees, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
+import { caseLaPlusProche, casesBrulees, casesParCote, PORTEE_DE_LA_FLAMME } from "@/src/core/rules/toileQuiBrule";
 import { flammesNuesPortees } from "@/src/core/rules/lumieres";
 
 const etatsDeLaLigne = (l: CombatParticipantRow): string[] => (Array.isArray(l.conditions) ? l.conditions.filter((c): c is string => typeof c === "string") : []);
@@ -337,6 +337,14 @@ export interface ZoneDuPlan {
   faisceau?: FaisceauDuPlan;
   /** V4-187 (esquisse A du halo) : la lumière en rond que porte le jeton (portées vive et faible, en mètres). */
   halo?: { vive: number; faible: number };
+  /** V4-195 (Toile d'araignée) : le quadrillage d'une zone qui brûle, ses cases brûlées (`enFeu` : elles brûlent encore). */
+  toile?: ToileDuPlan;
+}
+
+/** V4-195 — les cases d'une toile sur le plan : `cases` par côté, et celles que le feu a prises. */
+export interface ToileDuPlan {
+  cases: number;
+  brulees: { i: number; j: number; enFeu: boolean }[];
 }
 
 /** V4-187 (esquisse A) — une lanterne sourde sur le plan : sa direction (`null` : pas encore tournée, elle éclaire en rond), sa portée. */
@@ -472,6 +480,13 @@ export function zonesDuPlan(
       ancreId,
       opaque: e.zone.scene?.darkness !== undefined || e.zone.scene?.obscured === "heavy",
       ...(epargnes.length > 0 ? { epargnes } : {}),
+      ...(() => {
+        // V4-195 : une toile qui brûle montre ses cases prises par le feu (les marques de son objet de sort).
+        if (!e.zone.flammable || !carre) return {};
+        const objet = lignes.find((l) => l.id === ancreId);
+        const brulees = objet ? casesBrulees(etatsDeLaLigne(objet)) : [];
+        return { toile: { cases: casesParCote({ centre: { x: 0, y: 0 }, size: e.zone.area.size, cell: e.zone.flammable.cell_m }), brulees: brulees.map((b) => ({ i: b.i, j: b.j, enFeu: b.exposant != null })) } };
+      })(),
       ...(e.zone.aimed ? { ligne: { angle: e.zone.aim ?? null, longueur: e.zone.area.size, largeur: e.zone.area.width ?? 3, dirigeable: peutPoser ? peutPoser(e) : false } } : {}),
       ...(e.zone.wall
         ? {

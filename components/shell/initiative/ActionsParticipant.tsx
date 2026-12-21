@@ -24,7 +24,7 @@ import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, choixDuMagicien, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, connaitLeCoupAuBut, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { armeDuJet } from "@/lib/ui/armeDuJet";
@@ -347,7 +347,8 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const personnage = useMemo(() => zCharacterBlockData.safeParse(blocs.find((b) => b.blockType === "character")?.data), [blocs]);
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
-  const barbare = usePastillesDuBarbare(classes);
+  // V4-195 : Coup au but, si le sort est connu.
+  const barbare = usePastillesDuBarbare(classes, connaitLeCoupAuBut(sorts.success ? sorts.data : null));
   // V4-173 (esquisses 2A et 3A) : Briseur de hordes et Proie supérieure du rôdeur Chasseur.
   const { rodeur } = usePastillesDuRodeur(classes, personnage.success ? personnage.data.choices : undefined);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.

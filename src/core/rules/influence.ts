@@ -43,6 +43,16 @@ export function attitudeDnd(p: { amitie: number | null; camp?: "ennemi" | "allie
   return "indifferente";
 }
 
+/**
+ * V4-195 (Agrandissement/rapetissement, Lévitation) — hors combat, qui consent à un sort qu'on lui pose : une
+ * créature Amicale envers le lanceur ; une Indifférente ou une Hostile refuse et fait sa sauvegarde.
+ */
+export const ATTITUDES_QUI_CONSENTENT: readonly AttitudeDnd[] = ["amicale"];
+
+export function consentAuSort(attitude: AttitudeDnd): boolean {
+  return ATTITUDES_QUI_CONSENTENT.includes(attitude);
+}
+
 export interface CreatureInfluencee {
   attitude: AttitudeDnd;
   /** En combat : son esprit (ADR 0122) ; hors combat, `null`. */

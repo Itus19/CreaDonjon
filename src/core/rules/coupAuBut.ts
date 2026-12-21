@@ -4,6 +4,9 @@
  * joue par le chemin de l'attaque d'arme (`turnIntent`), au prix du sort (l'action Magie), pas de l'action Attaque.
  */
 
+/** La clé du sort dans le SRD. */
+export const COUP_AU_BUT = "true-strike";
+
 /** Les dés radiants en plus, selon le niveau du personnage : 1d6 au 5, 2d6 au 11, 3d6 au 17 (l'amélioration des sorts mineurs). */
 export function desRadiantsDuCoupAuBut(niveau: number): number {
   return niveau >= 17 ? 3 : niveau >= 11 ? 2 : niveau >= 5 ? 1 : 0;

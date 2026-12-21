@@ -276,6 +276,12 @@ const BARBARE_AU_JET = {
    */
   monkStrike: z.enum(FRAPPES_DU_MOINE).optional(),
   monkTechniques: z.array(z.enum(TECHNIQUES_DU_MOINE)).max(3).optional(),
+  /**
+   * V4-195 (Coup au but, l'option au jet) : cette attaque d'arme EST le sort : la caractéristique d'incantation,
+   * l'action Magie au lieu de l'action Attaque, les dés radiants à la touche ; `trueStrikeRadiant` : des dégâts radiants.
+   */
+  trueStrike: z.boolean().optional(),
+  trueStrikeRadiant: z.boolean().optional(),
 } as const;
 
 /**
