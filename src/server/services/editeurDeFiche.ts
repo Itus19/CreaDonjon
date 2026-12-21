@@ -1,7 +1,17 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { construireFiche, planDeSurcharge, type BlocDeFiche, type ErreurDeFiche } from "@/src/core/rules/editeurDeFiche";
+import {
+  avecAptitudesNommees,
+  clesDesNouvellesAptitudes,
+  construireFiche,
+  erreursDesAptitudes,
+  nouvellesAptitudesDe,
+  planDeSurcharge,
+  type BlocDeFiche,
+  type ErreurDeFiche,
+} from "@/src/core/rules/editeurDeFiche";
+import { nextSlugCandidate, slugify } from "@/src/core/slug/slug";
 import type { BlockType, EntryType } from "@/src/core/schemas/rule-blocks";
 import type { ResolvableBlock } from "@/src/core/rules/resolve";
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
@@ -9,7 +19,9 @@ import { listOverridesForRuleset, upsertRulesetOverride } from "@/src/server/rep
 import {
   DEFAULT_BLOCK_DISPLAY,
   importRulesetEntries,
+  inscrireSousClasseDansSaClasse,
   listEntriesInRulesetChain,
+  type ImportRulesetEntryInput,
   replaceHomebrewEntry,
   resolveEntryBlocksInRuleset,
   walkRulesetChain,
@@ -102,31 +114,95 @@ async function classesInconnues(supabase: TypedClient, rulesetId: string, blocks
   return cles.filter((k) => !classes.has(k));
 }
 
+/**
+ * V4-63, PR 3 — une sous-classe : sa classe parente (choisie à la création,
+ * fixe ensuite), la clé qu'elle prendra, et ses aptitudes nouvelles, écrites
+ * comme des fiches `feature` avant elle. Une lecture de la chaîne.
+ */
+async function preparerSousClasse(
+  supabase: TypedClient,
+  rulesetId: string,
+  params: { entryKey?: string; name: string; parentClassKey?: string; blocks: readonly BlocDeFiche[] }
+): Promise<{ ok: true; cle: string; parent: string | null; blocks: BlocDeFiche[]; aptitudes: ImportRulesetEntryInput[] } | { ok: false; erreurs: ErreurDeFiche[] }> {
+  const chaine = await listEntriesInRulesetChain(supabase, rulesetId, "fr");
+  const prises = new Set(chaine.map((e) => e.key));
+  let cle: string;
+  let parent: string | null;
+  if (params.entryKey) {
+    cle = params.entryKey;
+    parent = chaine.find((e) => e.key === params.entryKey)?.parentClassKey ?? null;
+  } else {
+    parent = params.parentClassKey ?? null;
+    if (!parent || !chaine.some((e) => e.key === parent && e.entryType === "class")) return { ok: false, erreurs: [{ bloc: null, message: "Choisis la classe de la sous-classe." }] };
+    const base = slugify(params.name);
+    cle = base;
+    for (let essai = 1; prises.has(cle); essai++) cle = nextSlugCandidate(base, essai);
+  }
+  const nouvelles = nouvellesAptitudesDe(params.blocks);
+  const existantes = new Set(chaine.filter((e) => e.entryType === "feature").map((e) => e.key));
+  const erreurs = erreursDesAptitudes(params.blocks, nouvelles, existantes);
+  if (erreurs.length > 0) return { ok: false, erreurs };
+  const cles = clesDesNouvellesAptitudes(cle, nouvelles, new Set([...prises, cle]));
+  const aptitudes: ImportRulesetEntryInput[] = nouvelles.map((n) => ({
+    entry_key: cles.get(n.ref),
+    name: n.name.trim(),
+    entry_type: "feature",
+    ...(parent ? { parent_class_key: parent } : {}),
+    blocks: [{ block_type: "description", data: { segments: n.text.trim() ? [{ text: n.text.trim() }] : [] } }],
+  }));
+  return { ok: true, cle, parent, blocks: avecAptitudesNommees(params.blocks, cles), aptitudes };
+}
+
 export async function enregistrerFiche(
   supabase: TypedClient,
-  params: { worldId: string; entryKey?: string; entryType: string; name: string; blocks: readonly BlocDeFiche[]; locale?: string }
+  params: { worldId: string; entryKey?: string; entryType: string; name: string; blocks: readonly BlocDeFiche[]; locale?: string; parentClassKey?: string }
 ): Promise<EnregistrementFiche> {
-  const construite = construireFiche({ entryType: params.entryType, name: params.name, blocks: params.blocks });
-  if (!construite.ok) return refus("invalid", construite.erreurs);
-  const fiche = construite.fiche;
-
   const v = await varianteActive(supabase, params.worldId);
   if (!v.ok) return refus(v.reason);
+
+  // Une sous-classe : ses aptitudes nouvelles deviennent des fiches, citées par leur clé.
+  let blocks = params.blocks;
+  let sousClasse: { cle: string; parent: string | null; aptitudes: ImportRulesetEntryInput[] } | null = null;
+  if (params.entryType === "subclass") {
+    const p = await preparerSousClasse(supabase, v.rulesetId, { ...params, name: params.name.trim() });
+    if (!p.ok) return refus("invalid", p.erreurs);
+    blocks = p.blocks;
+    sousClasse = p;
+  }
+
+  const construite = construireFiche({ entryType: params.entryType, name: params.name, blocks });
+  if (!construite.ok) return refus("invalid", construite.erreurs);
+  const fiche = construite.fiche;
 
   const inconnues = await classesInconnues(supabase, v.rulesetId, fiche.blocks);
   if (inconnues.length > 0) return refus("invalid", [{ bloc: "spell_casting", message: `Classe inconnue dans la variante active : ${inconnues.join(", ")}.` }]);
 
-  // Créer.
+  let courant = v.rulesetId;
+
+  // Créer. Une sous-classe s'écrit après ses aptitudes, puis s'inscrit dans sa classe.
   if (!params.entryKey) {
-    const r = await importRulesetEntries(supabase, { rulesetId: v.rulesetId, entries: [fiche] });
-    if (r.errors.length > 0 || r.imported.length === 0) return refus("invalid", [], r.errors[0]?.message);
-    return { ok: true, entryKey: r.imported[0].entryKey, rulesetId: r.rulesetId };
+    const entrees: ImportRulesetEntryInput[] = sousClasse
+      ? [...sousClasse.aptitudes, { ...fiche, entry_key: sousClasse.cle, ...(sousClasse.parent ? { parent_class_key: sousClasse.parent } : {}) }]
+      : [fiche];
+    const r = await importRulesetEntries(supabase, { rulesetId: courant, entries: entrees });
+    if (r.errors.length > 0 || r.imported.length < entrees.length) return refus("invalid", [], r.errors[0]?.message);
+    const entryKey = r.imported[r.imported.length - 1]!.entryKey;
+    courant = r.rulesetId;
+    if (sousClasse?.parent) courant = (await inscrireSousClasseDansSaClasse(supabase, { rulesetId: courant, classKey: sousClasse.parent, subclassKey: entryKey })).rulesetId;
+    return { ok: true, entryKey, rulesetId: courant };
+  }
+
+  // Les aptitudes nouvelles d'une sous-classe déjà écrite : d'abord leurs fiches.
+  if (sousClasse && sousClasse.aptitudes.length > 0) {
+    const r = await importRulesetEntries(supabase, { rulesetId: courant, entries: sousClasse.aptitudes });
+    if (r.errors.length > 0) return refus("invalid", [], r.errors[0]?.message);
+    courant = r.rulesetId;
   }
 
   // Modifier une fiche de la variante : en place, même clé.
   const own = await listOverridesForRuleset(supabase, v.rulesetId, params.entryKey);
   if (estMaison(own)) {
-    const r = await replaceHomebrewEntry(supabase, { rulesetId: v.rulesetId, entryKey: params.entryKey, entry: fiche });
+    const r = await replaceHomebrewEntry(supabase, { rulesetId: courant, entryKey: params.entryKey, entry: fiche });
     if (!r.ok) return refus(r.reason, [], r.message);
     return r;
   }
@@ -140,7 +216,7 @@ export async function enregistrerFiche(
 
   const propres = new Set(own.filter((r) => r.block_type && r.action !== "disable_entry").map((r) => r.block_type as string));
   const ordre = new Map(fiche.blocks.map((b, i) => [b.block_type, (i + 1) * 100]));
-  let rulesetId = v.rulesetId;
+  let rulesetId = courant;
   for (const pas of planDeSurcharge({ dessous: dessous.blocksByType, propres, blocs: fiche.blocks })) {
     const t = pas.blockType as BlockType;
     const payload: ResolvableBlock | Record<string, never> =

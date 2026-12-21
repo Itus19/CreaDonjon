@@ -1,10 +1,9 @@
 "use client";
 
 import CreateHomebrewBackgroundForm from "@/components/rules/CreateHomebrewBackgroundForm";
-import CreateHomebrewSubclassForm from "@/components/rules/CreateHomebrewSubclassForm";
 import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
 
-/** Les types qui ont (V4-63 : le sort est passé à l'éditeur de fiche unique) un formulaire « Créer un/une… » — les seuls qu'on rouvre pour les modifier (V3.1-2) ; une seule liste, partagée avec la version maison (V3.1-94). */
+/** Les types qui ont (V4-63 : le sort, les aptitudes et les sous-classes sont passés à l’éditeur de fiche unique) un formulaire « Créer un/une… » — les seuls qu'on rouvre pour les modifier (V3.1-2) ; une seule liste, partagée avec la version maison (V3.1-94). */
 export { isEditableHomebrewType } from "@/src/core/rules/houseVersion";
 
 /**
@@ -29,7 +28,6 @@ export default function HomebrewEditForm({
   const edit = { entryKey, onCancel };
   return (
     <section className="rounded-2xl border border-accent/40 bg-panel-sunken p-4">
-      {entryType === "subclass" && <CreateHomebrewSubclassForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "background" && <CreateHomebrewBackgroundForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
       {entryType === "weapon" && <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} edit={edit} />}
     </section>

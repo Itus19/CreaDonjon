@@ -5,7 +5,7 @@ import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusa
 
 vi.mock("server-only", () => ({}));
 const { enregistrerFiche, lireFichePourEditeur } = await import("./editeurDeFiche");
-const { createRulesetVariant } = await import("./rules");
+const { createRulesetVariant, resolveEntryBlocksInRuleset } = await import("./rules");
 
 /**
  * V4-63 (ADR 0181) — l'éditeur de fiche unique écrit dans la VARIANTE du monde,
@@ -150,6 +150,57 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     const lue = await lireFichePourEditeur(client(), { worldId, entryKey: r.entryKey });
     expect(lue).toMatchObject({ ok: true, fiche: { entryType: "condition", origine: "maison" } });
     if (lue.ok) expect((lue.fiche.blocks.find((b) => b.block_type === "condition_effects")?.data as { effect?: unknown }).effect).toEqual(effect);
+  });
+
+  it("crée une sous-classe avec une aptitude nouvelle, l'inscrit dans sa classe, puis lui en ajoute une", async () => {
+    const sansClasse = await enregistrerFiche(client(), { worldId, entryType: "subclass", name: "Lame de givre", blocks: [] });
+    expect(sansClasse).toMatchObject({ ok: false, reason: "invalid", message: "Choisis la classe de la sous-classe." });
+
+    const r = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "subclass",
+      name: "Lame de givre",
+      parentClassKey: "fighter",
+      blocks: [
+        {
+          block_type: "subclass_features",
+          data: { features: [{ feature: "nouvelle:1", level: 3 }], nouvelles: [{ ref: "nouvelle:1", name: "Morsure du froid", text: "Vos armes gèlent." }] },
+        },
+      ],
+    });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.entryKey).toBe("lame-de-givre");
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: r.entryKey });
+    if (!lue.ok) throw new Error(lue.reason);
+    const aptitudes = lue.fiche.blocks.find((b) => b.block_type === "subclass_features")?.data as { features: { feature: string; level: number }[] };
+    expect(aptitudes.features).toEqual([{ feature: "lame-de-givre-morsure-du-froid", level: 3 }]);
+    const aptitude = await lireFichePourEditeur(client(), { worldId, entryKey: "lame-de-givre-morsure-du-froid" });
+    expect(aptitude).toMatchObject({ ok: true, fiche: { entryType: "feature", name: "Morsure du froid", origine: "maison" } });
+    const classe = await resolveEntryBlocksInRuleset(client(), r.rulesetId, "fighter");
+    expect((classe?.blocksByType.get("subclass_slot") as { options: { key: string }[] }).options.map((o) => o.key)).toContain("lame-de-givre");
+
+    const r2 = await enregistrerFiche(client(), {
+      worldId,
+      entryKey: r.entryKey,
+      entryType: "subclass",
+      name: "Lame de givre",
+      blocks: [
+        {
+          block_type: "subclass_features",
+          data: {
+            features: [...aptitudes.features, { feature: "nouvelle:1", level: 7 }],
+            nouvelles: [{ ref: "nouvelle:1", name: "Hiver sans fin", text: "" }],
+          },
+        },
+      ],
+    });
+    if (!r2.ok) throw new Error(r2.message);
+    const relue = await lireFichePourEditeur(client(), { worldId, entryKey: r.entryKey });
+    if (!relue.ok) throw new Error(relue.reason);
+    expect((relue.fiche.blocks.find((b) => b.block_type === "subclass_features")?.data as { features: { feature: string }[] }).features.map((f) => f.feature)).toEqual([
+      "lame-de-givre-morsure-du-froid",
+      "lame-de-givre-hiver-sans-fin",
+    ]);
   });
 
   it("lit une fiche du SRD dans la langue de la personne, sans rien écrire si rien ne change", async () => {
