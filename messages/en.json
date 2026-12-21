@@ -2420,6 +2420,9 @@
     "reaction": {
       "contresort": "{nom} casts {sort}: {label}?",
       "represailles": "{nom} hits you: {label}?",
+      "rattrapage": "{cible} just dropped to 0 HP. Use {label} to bring them back?",
+      "reagirRattrapage": "Bring {cible} back",
+      "laisserRattrapage": "Leave them down",
       "reagirContresort": "{label}",
       "reagirRepresailles": "Strike {nom}",
       "laisserContresort": "Let it happen",
@@ -3479,6 +3482,10 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "reactionTable": {
+    "rattraper": "{source} just dropped to 0 HP: catch them?",
+    "rattraperMj": "{reacteur} can catch {source}, who dropped to 0 HP.",
+    "rattraperDetail": "Your Reaction and one use of the resource: the creature gets back up with the rule's hit points.",
+    "relever": "Bring {source} back",
     "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
     "detailJoueuseContresort": "Counterspell or Spell Thief · your reaction (and a spell slot for Counterspell); the spell waits for your answer",
     "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell or Spell Thief). The spell waits for your answer.",

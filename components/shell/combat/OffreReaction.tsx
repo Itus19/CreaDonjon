@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { deDeLOrdre, estUnOrdreDeDeplacement } from "@/src/core/rules/ordreALAllie";
+import { regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
 import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
@@ -51,12 +52,14 @@ export default function OffreReaction({
   // V4-197 (Instruction, Manœuvre tactique) : un ordre reçu d'un allié (frapper avec le dé de l'ordre, ou se replacer).
   const facesDeLOrdre = deDeLOrdre(regle);
   const ordreDeDeplacement = estUnOrdreDeDeplacement(regle);
+  // V4-197 (Revitalisation) : rattraper une créature de son camp tombée à 0 PV (sa Réaction et une ressource).
+  const rattrapage = regleQuiRattrape(regle) !== null;
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   // V4-197 (Déplacement exaltant, esquisse B) : une offre qui est une danse porte ses places (une lecture à l'ouverture).
   const [danse, setDanse] = useState<PlacesDeDanse | null>(null);
   useEffect(() => {
-    if (contresort) return;
+    if (contresort || rattrapage) return;
     let vivant = true;
     placesDeDanse(campaignId, combatId, { reactorId, sourceId, regle })
       .then((p) => {
@@ -66,7 +69,7 @@ export default function OffreReaction({
     return () => {
       vivant = false;
     };
-  }, [campaignId, combatId, reactorId, sourceId, regle, contresort]);
+  }, [campaignId, combatId, reactorId, sourceId, regle, contresort, rattrapage]);
 
   // V4-197 (Frappes agiles, esquisse A) : aux vrais dés, la danse qui frappe attend le d20 de la table.
   const [danseEnAttente, setDanseEnAttente] = useState<ChoixDeDanse | null>(null);
@@ -106,6 +109,11 @@ export default function OffreReaction({
           <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
           <p className="text-xs text-ink-muted">{t("detailJoueuseContresort")}</p>
         </>
+      ) : rattrapage ? (
+        <>
+          <p className="text-sm font-semibold text-accent">{vue === "mj" ? t("rattraperMj", { source, reacteur }) : t("rattraper", { source })}</p>
+          <p className="text-xs text-ink-muted">{t("rattraperDetail")}</p>
+        </>
       ) : facesDeLOrdre !== null || ordreDeDeplacement ? (
         <>
           <p className="text-sm font-semibold text-accent">
@@ -131,7 +139,7 @@ export default function OffreReaction({
           disabled={busy}
           className="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
-          {contresort ? t("contrer") : ordreDeDeplacement ? t("seReplacer") : t("frapper", { source })}
+          {contresort ? t("contrer") : rattrapage ? t("relever", { source }) : ordreDeDeplacement ? t("seReplacer") : t("frapper", { source })}
         </button>
         <button
           type="button"
@@ -144,7 +152,7 @@ export default function OffreReaction({
       </div>
       )}
       {danse && danseEnAttente && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des, danseEnAttente)} />}
-      {deDeLaTable && !contresort && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
+      {deDeLaTable && !contresort && !rattrapage && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}

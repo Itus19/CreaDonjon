@@ -37,6 +37,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesAvecReductions, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
 import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
@@ -877,6 +878,14 @@ export async function applyResolvedEffects(
       });
     } catch (err) {
       console.error("Expiration des effets à 0 PV impossible", err);
+    }
+    // V4-197 (Revitalisation, proposée) : à la table, l'offre de rattraper une créature de leur camp.
+    if (params.combatId) {
+      try {
+        changes.push(...(await offrirLesRattrapagesALaTable(supabase, { campaignId: params.campaignId, combatId: params.combatId, tombes, participants, signe: params.signedWrites !== undefined })));
+      } catch (err) {
+        console.error("Offre de rattrapage à 0 PV impossible", err);
+      }
     }
   }
   return { applied, persisted, changes, hints, ignored, applicationEventId, tombes };

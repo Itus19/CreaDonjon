@@ -225,6 +225,8 @@ export interface EligibleReaction {
   bonus: boolean;
   /** La clé du compte « une fois par tour », s'il y a une limite. */
   limitKey: string | null;
+  /** V4-197 (Fureur divine) : la première touche du tour seulement ; la limite se compte dès l'offre, prise ou non. */
+  premiereTouche?: true;
   /** V4-146 : l'emplacement que ce sort de réaction dépenserait (voir `ReactionCandidate.slotLevel`). */
   slotLevel?: number;
   /** Le moteur sait-il que la réaction changerait l'issue ? `null` : un dé décidera. */
@@ -418,6 +420,7 @@ export function eligibleReactions(p: {
       reaction,
       bonus,
       limitKey: key,
+      ...(t.first_hit && key ? { premiereTouche: true as const } : {}),
       ...(c.slotLevel ? { slotLevel: c.slotLevel } : {}),
       changesOutcome: wouldChangeOutcome(p.roll, c.activation.roll_operations ?? [], numbers),
       range: t.range ?? null,

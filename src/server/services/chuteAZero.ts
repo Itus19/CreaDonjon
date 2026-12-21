@@ -20,6 +20,11 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { RAGE, RAGE_EFFECT, RAGE_IMPLACABLE, ddRageImplacable, pvRageImplacable } from "@/src/core/rules/barbare";
 import { pageDesNoms, PRESENT_DES_SAUVEURS, RESSOURCE_DU_PRESENT } from "@/src/core/rules/pacteDeLaChaine";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { requirementMet } from "@/src/core/rules/activation";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
+import { distance } from "@/src/core/rules/geometry";
+import { turnUsageOf } from "@/src/core/rules/rollWindow";
+import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 
 /** V4-130 : la ressource qui compte les usages de Rage implacable depuis le dernier repos (`playable-2024.json`). */
 const COMPTEUR_RAGE_IMPLACABLE = "relentless-rage";
@@ -42,7 +47,8 @@ async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; c
   if (!ctx) return null;
   for (const f of ctx.sheet.features ?? []) {
     for (const a of f.activation?.activations ?? []) {
-      if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero") continue;
+      // V4-197 (Revitalisation) : une chute d'allié se rattrape par `chuteParUnAllie`, pas la sienne.
+      if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero" || a.trigger.subject !== "self") continue;
       const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");
       if (!op) continue;
       const cout = a.cost.resources[0];
@@ -108,6 +114,75 @@ async function chuteDuPresent(supabase: TypedClient, p: { entityId: string; nom:
   return null;
 }
 
+/** V4-197 (Revitalisation) — un personnage qui peut rattraper une créature tombée : sa ligne, la règle, les PV rendus. */
+export interface Rattrapeur {
+  entityId: string;
+  ligne: CombatParticipantRow;
+  ruleKey: string;
+  label: string;
+  /** Les PV de la créature rattrapée : 1, plus ce que la formule fait regagner. */
+  pv: number;
+  ressource: string | null;
+}
+
+/**
+ * V4-197 (Revitalisation) — qui peut rattraper la créature qui vient de tomber à 0 PV : un personnage joueur de son camp,
+ * debout, dont une activation répond à la chute d'un allié (`drops_to_zero`, `subject: "ally"`), permise par ses `requires`
+ * (sous la forme qui l'offre), à portée sur le plan (sans plan : permise), sa ressource encore là, sa Réaction libre ce
+ * round. Rien n'est dépensé : l'offre se pose, la personne qui joue décide (choix de l'auteur, 21 décembre).
+ *
+ * Coût : les PJ de la partie (une lecture), la fiche de chacun des autres PJ du combat, son état de jeu s'il porte une
+ * telle activation ; seulement quand une créature de leur camp tombe.
+ */
+export async function rattrapeursPossibles(
+  supabase: TypedClient,
+  p: {
+    tombee: CombatParticipantRow;
+    participants: readonly CombatParticipantRow[];
+    round: number;
+    campaignId: string;
+    locale: Locale;
+    /** Les PJ de la partie, déjà connus (le solo : le personnage) ; absents, lus ici. */
+    pcEntityIds?: readonly string[];
+  }
+): Promise<Rattrapeur[]> {
+  const pjs = p.pcEntityIds ? [...p.pcEntityIds] : (await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id);
+  const tombeEstPj = p.tombee.entity_id !== null && pjs.includes(p.tombee.entity_id);
+  // Seulement une créature du camp des personnages : un personnage joueur ou un allié de leur côté.
+  if (!tombeEstPj && p.tombee.is_ally !== true) return [];
+  const out: Rattrapeur[] = [];
+  for (const pjId of pjs) {
+    if (pjId === p.tombee.entity_id) continue;
+    const sienne = p.participants.find((x) => x.entity_id === pjId);
+    if (!sienne || (sienne.hp_current ?? 0) <= 0 || !reactionLibreCeRound(turnUsageOf(sienne.turn_usage), p.round)) continue;
+    const ctx = await resolveCharacterActionContext(supabase, pjId, p.campaignId, p.locale);
+    if (!ctx) continue;
+    for (const f of ctx.sheet.features ?? []) {
+      for (const a of f.activation?.activations ?? []) {
+        if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero" || a.trigger.subject !== "ally") continue;
+        const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");
+        if (!op) continue;
+        const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
+        if (a.requires && !requirementMet(a, { actors: { [pjId]: soi } }, pjId, serverRng)) continue;
+        const portee = a.trigger.range?.value;
+        const ici = p.tombee.pos_x !== null && p.tombee.pos_y !== null ? { x: Number(p.tombee.pos_x), y: Number(p.tombee.pos_y) } : null;
+        const la = sienne.pos_x !== null && sienne.pos_y !== null ? { x: Number(sienne.pos_x), y: Number(sienne.pos_y) } : null;
+        if (portee !== undefined && ici && la && distance(ici, la) > portee + 0.01) continue;
+        const cout = a.cost.resources[0];
+        if (cout) {
+          const etat = await getEntityRuntimeState(supabase, pjId, p.campaignId);
+          const max = ctx.sheet.resources.find((r) => r.key === cout.key)?.max ?? 0;
+          if ((etat.resources[cout.key] ?? 0) >= max) continue;
+        }
+        const soin = op.heal ? Math.max(0, Math.floor(evaluate(op.heal, actorNumbersFor(ctx, f.key), serverRng, "roll").value)) : 0;
+        out.push({ entityId: pjId, ligne: sienne, ruleKey: f.key, label: a.label[p.locale] ?? a.label.fr ?? a.id, pv: 1 + soin, ressource: cout?.key ?? null });
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 /** La Robustesse de mort-vivant d'un monstre : son bloc de règle (créature du SRD) ou sa fiche allégée du wiki. */
 async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipantRow; campaignId: string; locale: Locale }): Promise<Chute | null> {
   if (p.row.rule_key) {
@@ -140,7 +215,7 @@ async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipant
  */
 export async function reglesDeChute(
   supabase: TypedClient,
-  p: { keys: readonly string[]; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; campaignId: string; locale: Locale }
+  p: { keys: readonly string[]; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; campaignId: string; locale: Locale; /** V4-197 : qui écrit la Réaction d'un allié qui rattrape (Revitalisation). */ callerIsGm?: boolean }
 ): Promise<Record<string, Chute>> {
   const out: Record<string, Chute> = {};
   for (const key of p.keys) {

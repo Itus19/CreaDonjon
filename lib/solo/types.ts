@@ -449,9 +449,11 @@ export type FilItem =
       kind: "event_reaction_offer";
       pnjParticipantId: string;
       pnjLabel: string;
-      reaction: "contresort" | "represailles";
+      reaction: "contresort" | "represailles" | "rattrapage";
       /** Le nom de la réaction de la fiche (« Contresort », « Représailles »). */
       label: string;
+      /** V4-197 (Revitalisation) : le compagnon tombé que le personnage peut rattraper. */
+      cible?: string;
       /** Le sort qu'il lance, tel que le personnage le connaît (« un sort » s'il ne le reconnaît pas). */
       sort: string | null;
       etat: "en_attente" | "reagi" | "laisse";

@@ -29,6 +29,9 @@ import { frappeDuCompagnon } from "@/src/server/services/ordreALAllieTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
+import { regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { rattrapeursPossibles } from "@/src/server/services/chuteAZero";
+import { rattraperLaTombee } from "@/src/server/services/rattrapage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -90,6 +93,34 @@ export async function repondreReactionALaTable(
     return { ok: true, faits };
   }
   if (!reacteur.entity_id) return { ok: false, reason: "not_found" };
+  // V4-197 (Revitalisation, proposée) : rattraper la créature tombée (la source de l'offre), encore à 0 PV.
+  const regleRattrape = regleQuiRattrape(params.regle);
+  if (regleRattrape) {
+    const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+    if (!params.reagir) {
+      if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+      return { ok: true, faits: [`${reacteur.label} laisse ${source.label} à terre.`] };
+    }
+    const encore = (source.hp_current ?? 0) <= 0 ? await rattrapeursPossibles(supabase, { tombee: source, participants: lignes, round: combat.round, campaignId: params.campaignId, locale: params.locale }) : [];
+    const lui = encore.find((r) => r.entityId === reacteur.entity_id && r.ruleKey === regleRattrape);
+    if (!lui) return { ok: false, reason: "plus_en_attente" };
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    const faits = await rattraperLaTombee(supabase, {
+      campaignId: params.campaignId,
+      callerId: params.userId,
+      entityId: reacteur.entity_id,
+      regle: regleRattrape,
+      label: lui.label,
+      pv: lui.pv,
+      tombee: source,
+      combatId: combat.id,
+      lignes,
+      scene: null,
+      ...(callerIsGm ? {} : { signedWrites: { ownEntityIds: new Set([reacteur.entity_id]) } }),
+    });
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
+    return { ok: true, faits };
+  }
   // V4-197 (Déplacement exaltant, esquisse B) : la danse se joue avec ses places.
   if (params.danse && !params.reagir) {
     const apres = retirerOffreDeReaction(usage, offre);

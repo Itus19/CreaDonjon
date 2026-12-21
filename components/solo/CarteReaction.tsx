@@ -10,7 +10,8 @@ type Offre = Extract<FilItem, { kind: "event_reaction_offer" }>;
  * V4-109 (esquisse A, choix de l'auteur) — la réaction offerte au personnage,
  * dans le fil, sur le modèle de l'attaque d'opportunité (`CarteOpportunite`) :
  * un PNJ lance un sort (Contresort) ou vient de le frapper au contact
- * (Représailles), et le tour des PNJ attend. Deux boutons sur la ligne :
+ * (Représailles), ou un compagnon vient de tomber à 0 PV (V4-197, le rattraper),
+ * et le tour des PNJ attend. Deux boutons sur la ligne :
  * réagir (le serveur lance tout, règle 8) ou laisser. Écrire une autre phrase
  * vaut « laisser ». Une fois répondue, la ligne garde sa réponse en pastille.
  * Un geste, jamais un sondage ; l'écran relit ensuite le fil (docs/CABLAGE.md C5).
@@ -45,7 +46,14 @@ export default function CarteReaction({ item, campaignId, onRepondu }: { item: O
   }
 
   const contresort = item.reaction === "contresort";
-  const question = contresort ? t("contresort", { nom: item.pnjLabel, sort: item.sort ?? t("unSort"), label: item.label }) : t("represailles", { nom: item.pnjLabel, label: item.label });
+  // V4-197 (Revitalisation) : rattraper le compagnon qui vient de tomber.
+  const rattrapage = item.reaction === "rattrapage";
+  const cible = item.cible ?? "";
+  const question = contresort
+    ? t("contresort", { nom: item.pnjLabel, sort: item.sort ?? t("unSort"), label: item.label })
+    : rattrapage
+      ? t("rattrapage", { cible, label: item.label })
+      : t("represailles", { nom: item.pnjLabel, label: item.label });
   return (
     <section aria-label={t("aria", { nom: item.pnjLabel })} className="flex flex-col gap-1 self-start border-l-2 border-accent py-0.5 pl-2">
       <p className="text-sm text-ink-soft">{question}</p>
@@ -57,7 +65,7 @@ export default function CarteReaction({ item, campaignId, onRepondu }: { item: O
             disabled={busy}
             className="min-h-11 rounded-md border border-accent px-3 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-panel-raised disabled:opacity-50 sm:min-h-0"
           >
-            {contresort ? t("reagirContresort", { label: item.label }) : t("reagirRepresailles", { nom: item.pnjLabel })}
+            {contresort ? t("reagirContresort", { label: item.label }) : rattrapage ? t("reagirRattrapage", { cible }) : t("reagirRepresailles", { nom: item.pnjLabel })}
           </button>
           <button
             type="button"
@@ -65,7 +73,7 @@ export default function CarteReaction({ item, campaignId, onRepondu }: { item: O
             disabled={busy}
             className="min-h-11 rounded-md border border-accent px-3 py-0.5 text-xs font-medium text-accent transition-colors hover:bg-panel-raised disabled:opacity-50 sm:min-h-0"
           >
-            {contresort ? t("laisserContresort") : t("laisserRepresailles")}
+            {contresort ? t("laisserContresort") : rattrapage ? t("laisserRattrapage") : t("laisserRepresailles")}
           </button>
         </div>
       ) : item.etat !== "en_attente" ? (
