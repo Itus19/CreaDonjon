@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 216 | 28 | 95 | 339 | 64 % |
+| Sorts | 219 | 25 | 95 | 339 | 65 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 759 | 268 | 463 | 1490 | 51 % |
+| **Ensemble** | 762 | 265 | 463 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 44 |
+| `other` (Autre) | 41 |
 
 ## Règles concernées, par brique
 
@@ -406,7 +406,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 44
+### `other` (Autre) — 41
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
@@ -421,7 +421,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Lumière du jour (`daylight`) : Si tout ou partie de ce sort chevauche la zone de Ténèbres créée par un sort du 3e niveau ou inférieur
 - Murmures dissonants (`dissonant-whispers`) : doit aussitôt jouer sa Réaction si disponible pour s’éloigner de vous
 - Souffle du dragon (`dragon-s-breath`) : Vous touchez physiquement une créature consentante
-- Agrandissement/rapetissement (`enlarge-reduce`) : Si la cible est une créature non consentante, elle effectue un jet de sauvegarde de Constitution.
 - Terreur (`fear`) : Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.
 - Forme gazeuse (`gaseous-form`) : Elle peut se glisser dans les ouvertures les plus étroites, mais les liquides sont traités dans son cas comme des surfaces solides.
 - Glyphe de garde (`glyph-of-warding`) : Glyphe à sort. Vous pouvez charger le glyphe d’un sort du 3e niveau ou inférieur
@@ -436,14 +435,12 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Passage sans trace (`pass-without-trace`) : ne laisse pas de traces
 - Pétrifié (`petrified`) : Ne peut pas parler : pas encore signalé
 - Pétrifié (`petrified`) : L'immunité à l'état Empoisonné
-- Force fantasmagorique (`phantasmal-force`) : une telle force fantasmatique peut lui infliger 2d8 dégâts psychiques
 - Crosse des druides (`shillelagh`) : il peut s’agir de dégâts de force ou des dégâts normaux de l’arme (à votre convenance)
 - Tempête de neige (`sleet-storm`) : sous peine de subir l’état À terre et de perdre sa Concentration
 - Lenteur (`slow`) : il y a 25 % de chances que le sort échoue
 - Croissance d’épines (`spike-growth`) : doit entreprendre l’action Observation et réussir un test de Sagesse (Perception ou Survie)
 - Esprits gardiens (`spirit-guardians`) : Toutes les autres créatures voient leur Vitesse réduite de moitié dans la zone
 - Étourdi (`stunned`) : Ne peut pas parler : pas encore signalé
-- Coup au but (`true-strike`) : Les jets d’attaque et de dégâts correspondants se basent sur
 - Inconscient (`unconscious`) : Ne peut pas parler : pas encore signalé
 - Inconscient (`unconscious`) : Lâche ce qu'il tient
 - Mur de force (`wall-of-force`) : composée de dix pans de 3 m sur 3
@@ -458,7 +455,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 25
+### Sorts non jouables, niveaux 0 à 3 — 22
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -469,7 +466,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Lumière du jour (`daylight`), partielle
 - niveau 1 : Murmures dissonants (`dissonant-whispers`), partielle
 - niveau 2 : Souffle du dragon (`dragon-s-breath`), partielle
-- niveau 2 : Agrandissement/rapetissement (`enlarge-reduce`), partielle
 - niveau 3 : Terreur (`fear`), partielle
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
@@ -477,13 +473,11 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
-- niveau 2 : Force fantasmagorique (`phantasmal-force`), partielle
 - niveau 0 : Crosse des druides (`shillelagh`), partielle
 - niveau 3 : Tempête de neige (`sleet-storm`), partielle
 - niveau 3 : Lenteur (`slow`), partielle
 - niveau 2 : Croissance d’épines (`spike-growth`), partielle
 - niveau 3 : Esprits gardiens (`spirit-guardians`), partielle
-- niveau 0 : Coup au but (`true-strike`), partielle
 - niveau 2 : Toile d’araignée (`web`), partielle
 
 ## Par classe et par niveau
@@ -516,7 +510,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 76 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 78 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -535,9 +529,9 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 76 jouable(s) sur 116
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 8 | 10 | 80 % |
+| 0 | 9 | 10 | 90 % |
 | 1 | 18 | 20 | 90 % |
-| 2 | 18 | 20 | 90 % |
+| 2 | 19 | 20 | 95 % |
 | 3 | 12 | 15 | 80 % |
 | 4 | 4 | 9 | 44 % |
 | 5 | 7 | 16 | 44 % |
@@ -742,7 +736,7 @@ aptitudes : 23 jouable(s) sur 23
 
 ### Ensorceleur
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 95 jouable(s) sur 130
+aptitudes : 15 jouable(s) sur 15 ; sorts : 98 jouable(s) sur 130
 
 Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V4-69 a gardées exprès (options de métamagie, de pacte et d'invocation qui existent en 2024 ; leur texte 2014 est à réécrire en V4-57).
 
@@ -762,9 +756,9 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 14 | 16 | 88 % |
+| 0 | 15 | 16 | 94 % |
 | 1 | 20 | 20 | 100 % |
-| 2 | 18 | 24 | 75 % |
+| 2 | 20 | 24 | 83 % |
 | 3 | 14 | 20 | 70 % |
 | 4 | 7 | 12 | 58 % |
 | 5 | 6 | 11 | 55 % |
@@ -775,7 +769,7 @@ Hors du compte : 8 fiche(s) d'aptitude héritée(s) du SRD 2014, que le tri de V
 
 ### Occultiste
 
-aptitudes : 14 jouable(s) sur 14 ; sorts : 46 jouable(s) sur 67
+aptitudes : 14 jouable(s) sur 14 ; sorts : 47 jouable(s) sur 67
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -793,7 +787,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 46 jouable(s) sur 67
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 6 | 7 | 86 % |
+| 0 | 7 | 7 | 100 % |
 | 1 | 8 | 8 | 100 % |
 | 2 | 10 | 11 | 91 % |
 | 3 | 9 | 11 | 82 % |
@@ -806,7 +800,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 46 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 127 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 130 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -824,9 +818,9 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 127 jouable(s) sur 214
 
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
-| 0 | 13 | 15 | 87 % |
+| 0 | 14 | 15 | 93 % |
 | 1 | 29 | 30 | 97 % |
-| 2 | 27 | 34 | 79 % |
+| 2 | 29 | 34 | 85 % |
 | 3 | 20 | 28 | 71 % |
 | 4 | 12 | 25 | 48 % |
 | 5 | 7 | 24 | 29 % |
