@@ -313,6 +313,8 @@ export function instantiateDurableEffect(
     // V4-107 : le palier d'emplacement le plus haut atteint remplace la durée de base.
     const palier = d.amount_by_slot && at.slotLevel !== undefined ? [...d.amount_by_slot].filter((p) => p.from_level <= at.slotLevel!).sort((a, b) => b.from_level - a.from_level)[0] : undefined;
     remainingRounds = Math.round((palier?.amount ?? (at.durationAmount !== undefined && at.durationAmount > 0 ? at.durationAmount : d.amount)) * ROUNDS[d.unit]);
+    // V4-195 (Malédiction) : assez haut, jusqu'à dissipation, sans compte à rebours.
+    if (d.permanent_from_slot !== undefined && at.slotLevel !== undefined && at.slotLevel >= d.permanent_from_slot) remainingRounds = null;
   } else if (d.unit === "until_turn_end") {
     const actor = d.whose === "bearer" ? at.bearer : d.whose === "current" ? (at.currentTurn ?? at.bearer) : at.source;
     untilTurnEnd = { actor, left: d.which === "next" && at.currentTurn === actor ? 2 : 1 };

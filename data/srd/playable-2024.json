@@ -18373,11 +18373,6 @@
           "brick": "other"
         },
         {
-          "text": "Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.",
-          "missing": "La durée et la Concentration suivent l’emplacement jusqu’au niveau 8 ; au niveau 9, « jusqu’à dissipation » se règle à la main (le moteur garde 24 heures) (V4-195).",
-          "brick": "other"
-        },
-        {
           "text": "par un jet d’attaque ou un sort",
           "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque, et en solo aux sorts à sauvegarde ou sans jet (cible par cible) ; à la table, ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
           "brick": "other"
