@@ -1053,6 +1053,7 @@ export const CLASS_PROFICIENCY_LABELS_FR: Record<string, string> = {
   "All armor": "Toutes les armures",
   "Light Armor": "Armures légères",
   "Medium Armor": "Armures intermédiaires",
+  "Heavy Armor": "Armures lourdes",
   Shields: "Boucliers",
   "Simple Weapons": "Armes courantes",
   "Martial Weapons": "Armes de guerre",

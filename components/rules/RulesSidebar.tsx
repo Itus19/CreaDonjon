@@ -92,6 +92,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
   const openNouvelleEspece = useOpenRuleToolLink(worldSlug, "nouvelle-espece");
   const openNouvelObjet = useOpenRuleToolLink(worldSlug, "nouvel-objet");
   const openNouvelleCreature = useOpenRuleToolLink(worldSlug, "nouvelle-creature");
+  const openNouvelleClasse = useOpenRuleToolLink(worldSlug, "nouvelle-classe");
   const openBacASable = useOpenRuleToolLink(worldSlug, "bac-a-sable");
   const openBacASableDeclencheurs = useOpenRuleToolLink(worldSlug, "bac-a-sable-declencheurs");
 
@@ -132,6 +133,7 @@ function ListeTelephone({ worldSlug, onNavigate }: { worldSlug: string; onNaviga
             { href: openNouvelleCreature.href, label: t("creerCreatureMaison"), onClick: openNouvelleCreature.onClick },
             { href: openNouvelHistorique.href, label: t("creerHistoriqueMaison"), onClick: openNouvelHistorique.onClick },
             { href: openNouveauDon.href, label: t("creerDonMaison"), onClick: openNouveauDon.onClick },
+            { href: openNouvelleClasse.href, label: t("creerClasseMaison"), onClick: openNouvelleClasse.onClick },
             { href: openNouvelleSousClasse.href, label: t("creerSousClasseMaison"), onClick: openNouvelleSousClasse.onClick },
             { href: openNouveauSort.href, label: t("creerSortMaison"), onClick: openNouveauSort.onClick },
             { href: openNouvelEtat.href, label: t("creerEtatMaison"), onClick: openNouvelEtat.onClick },

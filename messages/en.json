@@ -695,6 +695,10 @@
         "competences": "Skills",
         "outil": "Tool proficiency",
         "equipement": "Starting equipment",
+        "uneOption": "Keep at least one equipment option.",
+        "retirer": "Remove"
+      },
+      "equipement": {
         "option": "Option {lettre}",
         "auChoix": "your choice",
         "chercherObjet": "Search an item…",
@@ -703,8 +707,92 @@
         "or": "Gold:",
         "po": "gp",
         "ajouterOption": "+ Option",
-        "uneOption": "Keep at least one equipment option.",
         "retirer": "Remove"
+      },
+      "classe": {
+        "bases": {
+          "deDeVie": "Hit die",
+          "sauvegardes": "Saving throw proficiencies",
+          "uneSauvegarde": "Pick at least one saving throw.",
+          "armures": "Armor",
+          "armes": "Weapons",
+          "autres": "Others, comma separated",
+          "outils": "Tools",
+          "outilsAide": "Tool proficiencies, comma separated",
+          "aPrivilegier": "Suggested abilities, in order",
+          "aPrivilegierAide": "Character creation follows them for « Distribute ».",
+          "multiclassage": "Multiclass prerequisites",
+          "conditions": "Conditions",
+          "toutes": "All required",
+          "uneAuChoix": "Any one",
+          "caracteristique": "Ability",
+          "minimum": "Minimum score",
+          "ajouterCondition": "+ Condition",
+          "retirer": "Remove",
+          "lanceur": "Spellcaster",
+          "lanceurs": {
+            "aucun": "None",
+            "full": "Full",
+            "half": "Half caster",
+            "third": "Third caster",
+            "pact": "Pact magic"
+          },
+          "arrondi": "When multiclassing, caster level rounds",
+          "arrondis": {
+            "up": "up (2024)",
+            "down": "down (2014)"
+          }
+        },
+        "progression": {
+          "niveauMax": "Maximum level",
+          "aptitudes": "Features by level",
+          "aucune": "No feature yet.",
+          "niveaux": "Levels",
+          "nom": "Feature name",
+          "texte": "Feature text",
+          "texteAide": "What the feature does. Its mechanics are entered on its own sheet afterwards.",
+          "surSaFiche": "Its text and mechanics are edited on its sheet.",
+          "retirer": "Remove",
+          "ajouterNouvelle": "+ New feature",
+          "chercherExistante": "Add an existing feature: search…",
+          "nouvellesAide": "Each new feature becomes its own sheet when saved.",
+          "sansNom": "Name every new feature.",
+          "valeurs": "Values by level",
+          "niveau": "Level",
+          "nomColonne": "Column name",
+          "colonneSansNom": "Name every column.",
+          "ajouterColonne": "+ Column…",
+          "colonneDeClasse": "A class column (rages, focus…)",
+          "valeursAide": "A cell takes a number, a die (« 3d6 ») or short text. Spell columns are the ones the engine reads."
+        },
+        "sousClasse": {
+          "nom": "Choice name",
+          "nomAide": "Primal Path, Arcane Tradition…",
+          "sansNom": "Name the subclass choice.",
+          "niveau": "At level",
+          "inscrites": "Registered subclasses",
+          "aucune": "None yet.",
+          "inscritesAide": "A subclass created in the editor registers itself in its class.",
+          "retirer": "Remove"
+        },
+        "incantation": {
+          "aide": "Per-level numbers (cantrips, prepared spells, slots) are entered in the progression table.",
+          "caracteristique": "Spellcasting ability",
+          "debut": "Starts at level",
+          "titre": "Paragraph title",
+          "texte": "Paragraph text",
+          "sansTitre": "Give every paragraph a title.",
+          "retirer": "Remove",
+          "ajouter": "+ Paragraph"
+        },
+        "equipement": {
+          "toujours": "Always given",
+          "ajouterObjet": "+ Item",
+          "choix": "Choice {n}",
+          "retirer": "Remove",
+          "ajouterChoix": "+ Choice",
+          "uneOption": "Each choice keeps at least one option."
+        }
       },
       "nom": "Sheet name",
       "heritee": "Inherited sheet: each changed block is saved as an override in your variant; the original rule stays intact. Its name does not change here.",
@@ -1574,6 +1662,7 @@
     "creerEtatMaison": "Create a condition",
     "creerObjetMaison": "Create an item",
     "creerCreatureMaison": "Create a creature",
+    "creerClasseMaison": "Create a class",
     "creerEspeceMaison": "Create a species or lineage",
     "creerSortVariante": "This spell will be added to your variant “{name}” — {origin}.",
     "creerSortIntro": "Copy the values from your own source (nothing is guessed here). For a book's text, give its page instead of copying it: you have the book at hand at the table.",

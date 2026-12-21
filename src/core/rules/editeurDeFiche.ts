@@ -144,13 +144,13 @@ export function planDeSurcharge(params: { dessous: ReadonlyMap<string, unknown>;
   return plan;
 }
 
-// --- V4-63, PR 3 et 4 : les aptitudes nouvelles d'une sous-classe ou d'une espèce ---
+// --- V4-63, PR 3, 4 et 7 : les aptitudes nouvelles d'une sous-classe, d'une espèce ou d'une classe ---
 
 /**
  * Une aptitude qu'on écrit en même temps que sa sous-classe (ou un trait, en
  * même temps que son espèce) : son nom et son texte, citée par une référence
- * provisoire (`nouvelle:<n>`) dans `subclass_features.features[].feature` ou
- * `species_traits.traits[].key`. Au moment d'écrire, elle devient une fiche
+ * provisoire (`nouvelle:<n>`) dans `subclass_features.features[].feature`,
+ * `species_traits.traits[].key` ou `class_progression.rows[].features[].feature`. Au moment d'écrire, elle devient une fiche
  * `feature` à part entière (ADR 0155, ADR 0156), de clé
  * `<fiche>-<identifiant du nom>` (la règle des clés de choix déjà stockées,
  * `subclassFeatureEntryKey`). Sa mécanique se saisit ensuite sur sa propre
@@ -164,15 +164,41 @@ export interface NouvelleAptitude {
 
 export const PREFIXE_NOUVELLE = "nouvelle:";
 
-/** Les blocs qui citent des aptitudes, et où ils les citent. */
-const CITATIONS: Readonly<Record<string, { liste: string; cle: string }>> = {
-  subclass_features: { liste: "features", cle: "feature" },
-  species_traits: { liste: "traits", cle: "key" },
-};
-
 function enregistrement(v: unknown): v is Record<string, unknown> {
   return v !== null && typeof v === "object" && !Array.isArray(v);
 }
+
+type Donnee = Record<string, unknown>;
+
+/** Où un bloc cite des aptitudes : les clés qu'il cite, et le même bloc avec d'autres clés. */
+interface Citation {
+  cles(data: Donnee): string[];
+  renommer(data: Donnee, nom: (cle: string) => string): Donnee;
+}
+
+/** Une liste d'objets dont un champ cite une aptitude (`features[].feature`, `traits[].key`). */
+function citationDeListe(liste: string, cle: string): Citation {
+  const elements = (data: Donnee): unknown[] => (Array.isArray(data[liste]) ? (data[liste] as unknown[]) : []);
+  return {
+    cles: (data) => elements(data).flatMap((f) => (enregistrement(f) && typeof f[cle] === "string" ? [f[cle] as string] : [])),
+    renommer: (data, nom) =>
+      Array.isArray(data[liste]) ? { ...data, [liste]: elements(data).map((f) => (enregistrement(f) && typeof f[cle] === "string" ? { ...f, [cle]: nom(f[cle] as string) } : f)) } : data,
+  };
+}
+
+/** PR 7 : une classe cite ses aptitudes niveau par niveau, dans `rows[].features[].feature`. */
+const parNiveau = citationDeListe("features", "feature");
+const citationDesNiveaux: Citation = {
+  cles: (data) => (Array.isArray(data.rows) ? data.rows.flatMap((r) => (enregistrement(r) ? parNiveau.cles(r) : [])) : []),
+  renommer: (data, nom) => (Array.isArray(data.rows) ? { ...data, rows: data.rows.map((r) => (enregistrement(r) ? parNiveau.renommer(r, nom) : r)) } : data),
+};
+
+/** Les blocs qui citent des aptitudes, et où ils les citent. */
+const CITATIONS: Readonly<Record<string, Citation>> = {
+  subclass_features: citationDeListe("features", "feature"),
+  species_traits: citationDeListe("traits", "key"),
+  class_progression: citationDesNiveaux,
+};
 
 /** Les aptitudes nouvelles portées par le brouillon d'un bloc qui cite des aptitudes (champ `nouvelles`, jamais stocké). */
 export function nouvellesAptitudesDe(blocks: readonly BlocDeFiche[]): NouvelleAptitude[] {
@@ -206,16 +232,9 @@ export function avecAptitudesNommees(blocks: readonly BlocDeFiche[], cles: Reado
   return blocks.map((b) => {
     const c = CITATIONS[b.block_type];
     if (!c || !enregistrement(b.data)) return b;
-    const reste: Record<string, unknown> = { ...b.data };
+    const reste: Donnee = { ...b.data };
     delete reste.nouvelles;
-    const liste = reste[c.liste];
-    if (Array.isArray(liste)) {
-      reste[c.liste] = liste.map((f) => {
-        const ref = enregistrement(f) ? f[c.cle] : undefined;
-        return typeof ref === "string" && cles.has(ref) ? { ...(f as Record<string, unknown>), [c.cle]: cles.get(ref) } : f;
-      });
-    }
-    return { ...b, data: reste };
+    return { ...b, data: c.renommer(reste, (ref) => cles.get(ref) ?? ref) };
   });
 }
 
@@ -230,8 +249,8 @@ export function erreursDesAptitudes(blocks: readonly BlocDeFiche[], nouvelles: r
   for (const b of blocks) {
     const c = CITATIONS[b.block_type];
     if (!c || !enregistrement(b.data)) continue;
-    const liste = b.data[c.liste];
-    const cles = (Array.isArray(liste) ? liste : []).flatMap((f) => (enregistrement(f) && typeof f[c.cle] === "string" ? [f[c.cle] as string] : []));
+    // Une aptitude de classe peut revenir à plusieurs niveaux : une erreur par clé.
+    const cles = [...new Set(c.cles(b.data))];
     if (nouvelles.some((n) => n.name.trim() === "" && cles.includes(n.ref))) erreurs.push({ bloc: b.block_type, message: "Donne un nom à chaque aptitude nouvelle." });
     for (const cle of cles) {
       if (!existantes.has(cle) && !neuves.has(cle)) erreurs.push({ bloc: b.block_type, message: `Aptitude introuvable : « ${cle} ».` });

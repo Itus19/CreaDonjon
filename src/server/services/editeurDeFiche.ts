@@ -114,8 +114,8 @@ async function classesInconnues(supabase: TypedClient, rulesetId: string, blocks
   return cles.filter((k) => !classes.has(k));
 }
 
-/** Les types de fiche qui citent des aptitudes, et peuvent en écrire de nouvelles avec eux (PR 3 et 4). */
-const CITENT_DES_APTITUDES = new Set(["subclass", "species"]);
+/** Les types de fiche qui citent des aptitudes, et peuvent en écrire de nouvelles avec eux (PR 3, 4 et 7). */
+const CITENT_DES_APTITUDES = new Set(["subclass", "species", "class"]);
 
 /**
  * V4-63, PR 3 et 4 — une sous-classe ou une espèce : la clé qu'elle prendra,
@@ -144,16 +144,18 @@ async function preparerAptitudes(
     for (let essai = 1; prises.has(cle); essai++) cle = nextSlugCandidate(base, essai);
   }
   const nouvelles = nouvellesAptitudesDe(params.blocks);
-  // Une sous-classe cite des fiches d'aptitude ; une espèce, des traits (des fiches d'aptitude aussi, ou d'autres règles du SRD).
-  const existantes = new Set(chaine.filter((e) => params.entryType === "species" || e.entryType === "feature").map((e) => e.key));
+  // Une sous-classe cite des fiches d'aptitude ; une espèce ou une classe, aussi d'autres règles du SRD (traits, aptitudes remappées).
+  const existantes = new Set(chaine.filter((e) => params.entryType !== "subclass" || e.entryType === "feature").map((e) => e.key));
   const erreurs = erreursDesAptitudes(params.blocks, nouvelles, existantes);
   if (erreurs.length > 0) return { ok: false, erreurs };
   const cles = clesDesNouvellesAptitudes(cle, nouvelles, new Set([...prises, cle]));
+  // Les aptitudes d'une classe appartiennent à la classe elle-même ; celles d'une sous-classe, à sa classe parente.
+  const classeDesAptitudes = params.entryType === "class" ? cle : parent;
   const aptitudes: ImportRulesetEntryInput[] = nouvelles.map((n) => ({
     entry_key: cles.get(n.ref),
     name: n.name.trim(),
     entry_type: "feature",
-    ...(parent ? { parent_class_key: parent } : {}),
+    ...(classeDesAptitudes ? { parent_class_key: classeDesAptitudes } : {}),
     blocks: [{ block_type: "description", data: { segments: n.text.trim() ? [{ text: n.text.trim() }] : [] } }],
   }));
   return { ok: true, cle, parent, blocks: avecAptitudesNommees(params.blocks, cles), aptitudes };
@@ -210,7 +212,7 @@ export async function enregistrerFiche(
     return { ok: true, entryKey, rulesetId: courant };
   }
 
-  // Les aptitudes nouvelles d'une sous-classe déjà écrite : d'abord leurs fiches.
+  // Les aptitudes nouvelles d'une sous-classe, d'une espèce ou d'une classe déjà écrite : d'abord leurs fiches.
   if (sousClasse && sousClasse.aptitudes.length > 0) {
     const r = await importRulesetEntries(supabase, { rulesetId: courant, entries: sousClasse.aptitudes });
     if (r.errors.length > 0) return refus("invalid", [], r.errors[0]?.message);
