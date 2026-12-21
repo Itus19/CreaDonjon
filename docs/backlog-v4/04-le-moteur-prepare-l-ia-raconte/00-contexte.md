@@ -50,7 +50,7 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-31](31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait |
 | [V4-225](225-jouer-sans-recit.md) | ☐ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls |
 | [V4-226](226-le-moteur-dit-la-scene.md) | ☐ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) |
-| [V4-227](227-concevoir-la-conversation-par-sujets.md) | ☐ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification |
+| [V4-227](227-concevoir-la-conversation-par-sujets.md) | ☑ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification |
 | [V4-228](228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) |
 | [V4-229](229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) |
 | [V4-230](230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse |

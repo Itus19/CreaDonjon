@@ -12,6 +12,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
   - **Servir une intrigue** : d'après l'action et sa cible, plus d'après le récit.
 - Sert les deux rôles (ADR 0148, point 8).
 
+**Partage avec la conversation par sujets (ADR 0183, V4-227).** L'offre reste ici ; le sujet « du travail » (`quest`) de V4-228 ne fait que l'appeler, quand la disposition du PNJ le permet.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

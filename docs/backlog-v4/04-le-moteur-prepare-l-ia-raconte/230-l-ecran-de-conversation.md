@@ -4,6 +4,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Objectif.** Une fois le ticket fait, la personne qui joue parle à un présent depuis l'écran solo : elle voit les sujets, en choisit un, lit la réplique dans le fil, et voit ce qu'elle vient d'apprendre.
 
+**Lignes directrices (V4-227).** `specs/module-joueur-et-solo.md` §B4. Les esquisses doivent montrer : un sujet `neuf` et un sujet `aborde` ; le geste d'insister ; l'hésitation, avec l'action Influence proposée et la possibilité de renoncer ; un renvoi vers quelqu'un ; la ligne « appris » (témoignage ajouté au wiki) ; le fait « Quelque chose sonne faux. » ; la personne qui prend congé, patience épuisée ; la liste des sujets montrée après une phrase non reconnue. L'écran ne reçoit ni couche, ni issue, ni patience chiffrée.
+
 **À faire.**
 - **Esquisses d'abord**, choix de l'auteur avant de coder : où s'ouvre la conversation (volet de la personne, ou sous la barre de saisie), comment se montrent les sujets neufs, un sujet gardé (avec son test d'Influence), et la fin de la conversation.
 - Chercher d'abord au catalogue (`docs/CHARTE-UI.md` §9). Un sujet gardé prend l'une des sept formes de `specs/grammaire-des-mecaniques.md` (ADR 0179).

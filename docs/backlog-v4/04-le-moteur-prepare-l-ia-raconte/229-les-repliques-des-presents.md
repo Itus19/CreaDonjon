@@ -4,6 +4,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Objectif.** V4-228 décide ce qu'un PNJ répond ; il faut encore le dire. Une fois le ticket fait, chaque décision sort en une ou deux phrases de dialogue composées par le moteur, qui ne sonnent pas pareil dans la bouche d'une aubergiste bavarde et d'un garde hostile.
 
+**Lignes directrices (V4-227).** Les sortes de répliques et leur issue sont fixées par `specs/module-joueur-et-solo.md` §B4.8 : se présenter, renseigner, donner une nouvelle, dire un ouï-dire, se confier, offrir du travail, montrer la carte, refuser net, éluder, ignorer, renvoyer vers quelqu'un, saluer, hésiter, « je vous l'ai dit », « rien de plus », prendre congé. Le module reçoit la **sorte**, jamais l'issue : c'est ce qui garantit qu'un mensonge a la forme d'une vérité. Les tournures par façon de parler restent à écrire, en premier pas de ce ticket.
+
 **À faire.**
 - **Lignes directrices d'abord (Fable)**, avec V4-226 : les sortes de répliques (se présenter, renseigner, donner une rumeur, refuser, éluder, ignorer, offrir une quête, marchander, saluer, prendre congé) et, pour chacune, des tournures rangées par **façon de parler** (tirée une fois par V4-21 et gardée sur la fiche) et par **attitude**.
 - Dans `src/core`, tests d'abord, module pur : la décision et la fiche entrent, la réplique sort. Graine (partie, PNJ, sujet, échange). Les cases se remplissent avec des données du moteur seulement : noms, lieux, heures de l'agenda, prix de la carte.

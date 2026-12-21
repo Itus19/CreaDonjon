@@ -4,6 +4,12 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Objectif.** Une fois le ticket fait, s'adresser à un présent donne une liste de sujets calculée par le moteur, et choisir un sujet donne une décision : ce que le PNJ dit, tait, déforme ou ignore, et ce que cela change dans le monde.
 
+**Lignes directrices (V4-227).** ADR 0183 et `specs/module-joueur-et-solo.md` §B4 font foi ; ce ticket n'invente ni sujet, ni issue.
+- Clés de sujet et liste bornée à douze : §B4.2. Cercles de savoir et couches : §B4.3. Disposition, table des issues, « quelque chose à protéger », mensonge et Intuition passive : §B4.4. Effets et patience : §B4.5. Phrase tapée : §B4.6. L'exemple de §B4.9 devient un test de bout en bout.
+- **Ne pas refaire V4-22** : la table des versions fausses, « se confier » et « répéter » viennent de lui ; ce ticket les appelle. **Ne pas refaire V4-24** : le sujet `quest` appelle son offre.
+- **Stockage, sans migration** : un événement de `session_events` d'une sorte existante (l'issue et la couche dans `session_event_gm_details`) ; `npc_knowledge` avec la facette `asked:<clé>-<couche>` ; la conversation ouverte et la patience dans l'état de scène (`scene.ts`, comme `influencesRatees`). Si une contrainte refuse l'un des trois, s'arrêter et demander.
+- Insister, cercles 1 à 3, renvoi et patience s'ajoutent à la liste ci-dessous.
+
 **À faire.**
 - Dans `src/core`, tests d'abord, à graine fixe, d'après l'ADR de V4-227 :
   - **Les sujets** : toujours « qui es-tu », « ton métier », « ce lieu », « les nouvelles » ; puis ceux que le savoir du PNJ et les connaissances du personnage ont en commun ; le commerce si le lieu a une carte ; une quête à offrir (V4-24) ; « ce qu'on dit de moi » (réputation, ADR 0136). Liste bornée et triée, le neuf d'abord.
@@ -23,6 +29,9 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 - [ ] Une phrase dont le sujet n'est pas reconnu ne coûte aucun tour et montre les sujets possibles (test).
 - [ ] Un nom appris d'un PNJ devient un sujet auprès d'un autre (test).
 - [ ] La même conversation rejouée donne les mêmes réponses (test).
+- [ ] Reposer un sujet demande la couche suivante ; une couche gardée ne se devine pas dans la liste (test).
+- [ ] Un PNJ qui a quelque chose à protéger refuse s'il est franc et ment s'il dissimule ; le mensonge rejoué est le même (tests).
+- [ ] La patience épuisée, la personne prend congé (test).
 - [ ] La charge envoyée au client ne contient rien de ce que le PNJ a tu (test).
 
 **Dépend de.** V4-227, V4-22 ; V4-24 pour les quêtes.
