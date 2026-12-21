@@ -1,4 +1,5 @@
 import "server-only";
+import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
 import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
@@ -1420,7 +1421,8 @@ export async function castSoloSpell(
     if (zonePosee) facts.push(...zonePosee.facts);
     // V4-123 : un sort qui convoque (son activation porte `summon`) fait entrer la créature au combat.
     // V4-122 : sauf Appel de familier, que la boucle du tour joue à sa façon (V3.2-220 : page du wiki, aide, éclaireur, jamais d'attaque).
-    const convocation = spell.key === APPEL_DE_FAMILIER || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
+    // V4-195 : sauf Animation des morts, dont les morts-vivants ont leur page et suivent le personnage 24 heures (soloMortsAnimes).
+    const convocation = spell.key === APPEL_DE_FAMILIER || spell.key === ANIMATION_DES_MORTS || zonePosee ? null : await convoquerEnSolo(supabase, { ctx, spellKey: spell.key, spellLabel: spell.label, slotLevel, campaignId: params.campaignId, worldId: params.worldId, locale: params.locale, callerId: params.callerId, text: params.text ?? "" });
     if (convocation) {
       facts.push(...convocation.facts);
       detail.summon = { placed: convocation.poses };

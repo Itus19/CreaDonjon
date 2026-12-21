@@ -169,3 +169,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Les cibles d'une activation gagnent `self_if_none`. L'activation vise une créature, et le lanceur lui-même quand personne n'est visé, en combat aussi. La règle vit dans le noyau (`viseSoiFauteDeCible`, testé) et `featureActivation` l'emploie.
 - Souffle du dragon se donne à la créature touchée. Le DD du lanceur est figé avec les dés dans les valeurs du jeton (`token.dc`), et la créature qui porte le souffle l'exhale avec ce DD.
 - Il reste une limite : une créature menée par le moteur (un compagnon, un monstre) n'exhale pas d'elle-même.
+
+## Fait, vingt-sixième lot : Animation des morts, 24 heures d'emprise (nouvelle PR, 21 décembre, Gab « Pages du wiki qui suivent le PJ »)
+
+- En solo, chaque squelette ou zombi animé a sa page du wiki, avec la fiche de sa sorte. La phrase choisit la sorte : « cadavre », « corps » ou « zombi » donnent un zombi, sinon c'est un squelette. Le service est `soloMortsAnimes.ts`, et ses règles pures sont dans `mortsAnimes.ts` (testé).
+- Le mort-vivant entre dans la scène et suit le personnage d'un lieu à l'autre et d'une pièce à l'autre, comme le familier. Au combat, il se range dans le camp de son maître. S'il est animé en plein combat, il agit à l'initiative du personnage. Dans les deux cas, il reçoit ses ordres comme une créature convoquée.
+- Le mort-vivant obéit 24 heures (`scene.mortsAnimes`, l'échéance en minutes du monde). Une phrase qui dit « je réaffirme », « reprendre » ou « prolonger » relance le sort sur ceux qui obéissent encore : quatre d'entre eux (deux de plus par niveau au-delà du 3e), les plus proches de l'échéance d'abord, gagnent 24 heures.
+- À l'échéance, le mort-vivant quitte la suite du personnage et devient hostile envers lui (attitude -100). En combat, sa ligne change de camp et ne reçoit plus d'ordre. Le patch d'une ligne de combat gagne pour cela `isAlly`.
+- Un mort-vivant animé tombé à 0 PV est détruit : sa ligne reste à terre, au lieu de disparaître comme une créature convoquée, et il quitte la suite.
+- Il reste une limite : à la table, le MJ suit les 24 heures à la main.

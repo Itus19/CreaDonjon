@@ -1,5 +1,6 @@
 import "server-only";
 import { suiveursAvecFamilier } from "@/src/core/rules/familier";
+import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { advanceSceneTime, type GameTime } from "@/src/core/rules/scene";
@@ -88,7 +89,8 @@ export async function moveSceneAfterNarration(
   // V3.2-220 : le familier suit son maître, sauf parti en éclaireur.
   // V4-97 : les personnes à gages suivent qui les paie, sans que le récit ait à le dire.
   const aGages = (scene.gages?.[params.playerEntityId] ?? []).map((e) => e.entityId);
-  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages]);
+  // V4-195 : les morts-vivants animés qui obéissent encore suivent leur maître.
+  const suivent = new Set([params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...aGages, ...mortsQuiSuivent(scene, params.playerEntityId)]);
   // V3.2-28 : seuls ceux de la même pièce peuvent suivre.
   const present = presentsIci(scene).map((p) => p.entityId).filter((id) => suivent.has(id));
   await setScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: params.locationId, present, callerId: params.callerId, sessionId: params.sessionId, pcEntityId: params.playerEntityId });
@@ -142,7 +144,7 @@ export async function applyRoomAfterNarration(
     next = changerDePiece(next, {
       avant: pieceCourante(scene),
       apres: pieceCourante(next),
-      suivent: [params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId])],
+      suivent: [params.playerEntityId, ...suiveursAvecFamilier(params.followers, scene.familiers?.[params.playerEntityId]), ...mortsQuiSuivent(scene, params.playerEntityId)],
     });
   }
   if (decision.anchor && (await ancrerPiece(supabase, { ...params, locationId: scene.locationId, piece: decision.anchor }))) {

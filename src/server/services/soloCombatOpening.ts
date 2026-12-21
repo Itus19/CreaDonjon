@@ -1,5 +1,7 @@
 import "server-only";
 import { rangerLesFamiliers } from "@/src/core/rules/familier";
+import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
+import { convoquesDesMortsEntres } from "@/src/server/services/soloMortsAnimes";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -134,7 +136,11 @@ export async function ouvrirCombatSolo(
   // V3.2-220 : le familier présent se range dans le camp de son maître.
   const camps = rangerLesFamiliers(
     campsBruts,
-    Object.entries(scene.familiers ?? {}).flatMap(([maitreId, f]) => (f.absent ? [] : [{ familierId: f.entityId, maitreId }])),
+    [
+      ...Object.entries(scene.familiers ?? {}).flatMap(([maitreId, f]) => (f.absent ? [] : [{ familierId: f.entityId, maitreId }])),
+      // V4-195 : les morts-vivants animés qui obéissent encore se rangent de même dans le camp de leur maître.
+      ...Object.keys(scene.mortsAnimes ?? {}).flatMap((maitreId) => mortsQuiSuivent(scene, maitreId).map((familierId) => ({ familierId, maitreId }))),
+    ],
   );
   // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
@@ -213,10 +219,13 @@ export async function ouvrirCombatSolo(
     });
   }
 
+  // V4-195 : les morts-vivants animés entrés reçoivent leurs ordres comme des créatures convoquées.
+  const mortsConvoques = scene.mortsAnimes ? await convoquesDesMortsEntres(supabase, { worldId: params.worldId, scene, combatId: combat.id, entres }) : [];
+
   await setCombatStatus(supabase, { combatId: combat.id, status: "running", actorUserId: params.callerId });
   await putSceneState(supabase, {
     campaignId: params.campaignId,
-    state: { ...scene, activeCombatId: combat.id, combatMinds: { combatId: combat.id, agresseurId: params.actorEntityId, cibleId: params.targetEntityId, esprits } },
+    state: { ...scene, ...(mortsConvoques.length > 0 ? { convoques: [...(scene.convoques ?? []), ...mortsConvoques] } : {}), activeCombatId: combat.id, combatMinds: { combatId: combat.id, agresseurId: params.actorEntityId, cibleId: params.targetEntityId, esprits } },
     updatedBy: params.callerId,
   });
 

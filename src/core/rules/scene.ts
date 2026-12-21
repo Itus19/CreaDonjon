@@ -234,6 +234,11 @@ export interface SceneState {
    * rappelle). Facultative.
    */
   familiers?: Record<string, { entityId: string; forme: string; absent?: boolean }>;
+  /**
+   * V4-195 (Animation des morts) — les morts-vivants animés de chaque personnage : leur page du wiki et la minute du
+   * monde où son emprise finit (`mortsAnimes.ts`). Ils le suivent et se battent dans son camp jusque-là. Facultative.
+   */
+  mortsAnimes?: Record<string, { entityId: string; jusqua: number; cle: string }[]>;
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
   /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
@@ -769,6 +774,7 @@ export const zSceneState = z.object({
   familiers: z
     .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
     .optional(),
+  mortsAnimes: z.record(z.string(), z.array(z.object({ entityId: z.string().min(1), jusqua: z.number().int(), cle: z.string().min(1).max(60) })).max(60)).optional(),
   detection: z
     .record(
       z.string(),

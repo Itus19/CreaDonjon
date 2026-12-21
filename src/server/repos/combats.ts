@@ -272,6 +272,8 @@ export interface CombatParticipantPatch {
   form?: Json | null;
   /** V4-146 (esquisse A) : les porteurs d'aura dits par le MJ, remplacés en entier. */
   inAuraOf?: string[];
+  /** V4-195 : le camp, quand une emprise prend fin (Animation des morts échue). */
+  isAlly?: boolean;
 }
 
 export async function updateCombatParticipant(
@@ -294,6 +296,7 @@ export async function updateCombatParticipant(
   if (patch.stealthTotal !== undefined) update.stealth_total = patch.stealthTotal;
   if (patch.form !== undefined) update.form = patch.form;
   if (patch.inAuraOf !== undefined) update.in_aura_of = patch.inAuraOf;
+  if (patch.isAlly !== undefined) update.is_ally = patch.isAlly;
   if (patch.position !== undefined) {
     update.pos_x = patch.position?.x ?? null;
     update.pos_y = patch.position?.y ?? null;

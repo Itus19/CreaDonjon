@@ -18504,7 +18504,7 @@
     }
   },
   "animate-dead": {
-    "_regle": "V4-194 — Animation des morts (sort, niveau 3, incantation 1 minute) : un squelette (des os) ou un zombi (un cadavre), deux de plus par niveau d'emplacement au-delà du 3e ; ils suivent les ordres du lanceur (convocation, C15).",
+    "_regle": "V4-194 — Animation des morts (sort, niveau 3, incantation 1 minute) : un squelette (des os) ou un zombi (un cadavre), deux de plus par niveau d'emplacement au-delà du 3e ; ils suivent les ordres du lanceur (convocation, C15). V4-195 (choix de l'auteur) : en solo, chaque mort-vivant a sa page du wiki, suit le personnage, se bat dans son camp et devient hostile 24 heures plus tard ; relancé avec « je réaffirme mon emprise », le sort prolonge de 24 heures quatre d'entre eux (deux de plus par niveau au-delà du 3e) (soloMortsAnimes).",
     "activation": {
       "activations": [
         {
@@ -18634,7 +18634,7 @@
       "gaps": [
         {
           "text": "La créature reste sous votre contrôle pendant 24 heures",
-          "missing": "Le contrôle de 24 heures, et sa reprise sur quatre créatures en relançant le sort, se suivent à la main (V4-195).",
+          "missing": "En solo, le moteur suit les 24 heures et la reprise. À la table, le MJ les suit à la main (les créatures convoquées n'y ont pas de page ni d'échéance).",
           "brick": "other"
         }
       ]
