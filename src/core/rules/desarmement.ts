@@ -54,3 +54,11 @@ export function attaqueRefuseeParLeDesarmement(actions: readonly AttaqueDeBloc[]
 export function armeTenueDuSac<T extends { id: string; equipped?: boolean }>(items: readonly T[], estUneArme: (i: T) => boolean): T | null {
   return items.find((i) => i.equipped === true && estUneArme(i)) ?? null;
 }
+
+/**
+ * V4-195 (Terreur) — les états qu'un sort tient par sa concentration ou sa durée : tous sauf la marque de l'arme
+ * lâchée, qui reste au sol quand le sort finit (il faut la ramasser).
+ */
+export function etatsTenusParLeSort(etats: readonly string[]): string[] {
+  return etats.filter((e) => e !== MARQUE_DESARME);
+}

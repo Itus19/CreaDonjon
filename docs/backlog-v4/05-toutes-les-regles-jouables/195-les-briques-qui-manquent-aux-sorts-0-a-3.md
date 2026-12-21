@@ -145,3 +145,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Le filtre de cible commun gagne `exclude_conditions` : qui porte l'un de ces états n'est pas pris (refus `condition_excluded`, `filtreDeCible`), et `exclueParSesEtats` pour l'appelant qui n'a que les états d'une ligne.
 - Motif hypnotique porte `filter.exclude_conditions: ["blinded"]`. En solo, le sort du personnage écarte de sa zone le lanceur ou les lignes de combat aveuglés, et le dit ; un PNJ ne lance pas le sort sur une cible aveuglée et n'en prend aucune dans sa zone ; à la table, la cible aveuglée est refusée, la phrase le dit, les autres cibles jouent.
 - L'écart de couverture du Motif hypnotique est retiré.
+
+## Fait, vingt-deuxième lot : Terreur, ce qu'elle lâche (nouvelle PR, 21 décembre)
+
+- Terreur reprend la brique du Désarmement (V4-197) : sur l'échec, la marque `desarme` est posée. Le cœur commun la tranche. Un PNJ perd l'attaque de son arme jusqu'à la ramasser d'une action. Une créature aux seules attaques naturelles n'a rien à lâcher. Un PJ voit son arme tenue déséquipée.
+- `etatsTenusParLeSort` : la concentration ne tient jamais la marque (en solo pour le sort du personnage, et pour l'effet d'un sort de PNJ). L'arme reste au sol quand le sort finit.
+- L'écart « sous peine de lâcher ce qu'elle tient » est retiré. Ce qui reste hors modèle : un objet tenu qui n'est pas une arme (une torche, un bouclier).
