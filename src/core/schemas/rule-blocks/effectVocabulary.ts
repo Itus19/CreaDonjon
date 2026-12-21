@@ -143,6 +143,8 @@ export const zEffectDuration = z.union([
      * de Druide, en heures) ; `amount` reste la valeur lue sans source (fiche, relevé).
      */
     amount_formula: zFormulaNode.optional(),
+    /** V4-195 (Malédiction) — lancé à ce niveau d'emplacement ou plus haut, l'effet dure jusqu'à dissipation. */
+    permanent_from_slot: z.number().int().min(1).max(9).optional(),
   }),
   /** V4-173 : `whose: "current"`, la créature dont c'est le tour quand l'effet se pose (Défense du chasseur supérieure : « jusqu'à la fin du tour en cours »). */
   z.object({ unit: z.literal("until_turn_end"), whose: z.enum(["bearer", "source", "current"]), which: z.enum(["current", "next"]) }),

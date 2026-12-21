@@ -158,3 +158,8 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Détection des pensées : un sondage raté pose « Esprit sondé » sur la cible, une seule à la fois par lanceur. Par son action, la cible fait un test d'Intelligence (Arcanes) contre le DD du sort, et une réussite met fin au sort (`finirLeSortDeLaSource`, par `finDEffetsSolo`).
 - Ce test se joue à la table par la rangée « Se libérer » et en solo par la phrase du personnage. Un PNJ sondé le tente en combat quand il n'a personne à frapper ce tour-là.
 - L'écart de couverture de Détection des pensées est retiré.
+
+## Fait, vingt-quatrième lot : Identification et Malédiction au niveau 9 (nouvelle PR, 21 décembre)
+
+- Identification reçoit son effet décrit (genre `described`). Le moteur la jouait déjà (V4-95 : la ligne du sac nommée, sinon la première inconnue), mais la couverture la disait « non évaluée ».
+- La durée timée gagne `permanent_from_slot`. Lancé à ce niveau ou plus haut, l'effet dure jusqu'à dissipation, sans compte à rebours. Malédiction s'en sert au niveau 9, et l'écart de couverture correspondant est retiré.
