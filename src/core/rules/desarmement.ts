@@ -54,3 +54,14 @@ export function attaqueRefuseeParLeDesarmement(actions: readonly AttaqueDeBloc[]
 export function armeTenueDuSac<T extends { id: string; equipped?: boolean }>(items: readonly T[], estUneArme: (i: T) => boolean): T | null {
   return items.find((i) => i.equipped === true && estUneArme(i)) ?? null;
 }
+
+/** Les états qui rendent Neutralisé (règles 2024 : il l'est lui-même, ou l'un de ceux qui l'incluent). */
+const NEUTRALISANTS = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
+
+/**
+ * V4-197 (Arme occulte) — le porteur de `disarm.immune` garde son arme face à un désarmement, tant qu'il n'est pas
+ * Neutralisé (ni par un état qui l'inclut).
+ */
+export function gardeSonArme(fiche: { disarmImmune?: true | boolean }, etats: readonly string[]): boolean {
+  return fiche.disarmImmune === true && !etats.some((e) => NEUTRALISANTS.includes(e));
+}

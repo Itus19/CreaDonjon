@@ -20,6 +20,8 @@ export interface SaveAgainstSpell {
   withinAurasOf?: readonly string[];
   /** V4-197 : la sauvegarde vient d'une option de Conduit divin, pas d'un sort (`spellKey` est alors l'activation). */
   channelDivinity?: boolean;
+  /** V4-197 (Fragilisation occulte) : les effets qui durent sur la cible, avec leur source (`effetsAvecSource`). */
+  targetEffects?: readonly { effectId: string; source: string }[];
 }
 
 /** Une règle s'applique-t-elle à cette sauvegarde ? Toutes ses conditions doivent tenir. */
@@ -32,6 +34,7 @@ function sApplique(r: ForcedSaveFailuresBlockData["failures"][number], save: Sav
   if (r.within_own_aura !== undefined && !(save.withinAurasOf ?? []).includes(r.within_own_aura)) return false;
   if (r.target_condition !== undefined && !save.targetConditions.some((c) => c.key === r.target_condition && (!r.imposed_by_caster || c.sourceId === save.casterId))) return false;
   if (r.caster_condition !== undefined && !(save.casterConditions ?? []).includes(r.caster_condition)) return false;
+  if (r.target_effect !== undefined && !(save.targetEffects ?? []).some((e) => e.effectId === r.target_effect && e.source === save.casterId)) return false;
   return true;
 }
 
@@ -70,6 +73,17 @@ export function conditionsWithSource(
     for (const c of p.data.conditions) if (!sources.has(c)) sources.set(c, p.data.source);
   }
   return conditions.map((key) => ({ key, sourceId: sources.get(key) ?? null }));
+}
+
+/**
+ * V4-197 (Fragilisation occulte) — les effets qui durent d'une créature, chacun avec sa source (`payload.source`).
+ * Un effet mal formé est ignoré, sans faire tomber la lecture.
+ */
+export function effetsAvecSource(effects: readonly { payload: unknown }[]): { effectId: string; source: string }[] {
+  return effects.flatMap((e) => {
+    const p = zStoredEffectPayload.safeParse(e.payload);
+    return p.success ? [{ effectId: p.data.effectId, source: p.data.source }] : [];
+  });
 }
 
 /**

@@ -422,7 +422,7 @@ export interface BrouillonEchec {
   /** Contre tous vos sorts (`sorts` ignorés), ou seulement ceux nommés. */
   tous: boolean;
   /** V4-197 : les conditions que l'éditeur ne montre pas (effet de la lanceuse, son aura, le Conduit divin), gardées telles quelles. */
-  conserve?: { caster_effect?: string; within_own_aura?: string; channel_divinity?: true };
+  conserve?: { caster_effect?: string; within_own_aura?: string; channel_divinity?: true; target_effect?: string };
 }
 
 /** V3.1-170 (ADR 0077) : une aura — des modificateurs pour ceux que couvre son rayon (en mètres), tant que sa source n'a aucun des états qui l'éteignent. */
@@ -1214,8 +1214,8 @@ export function blocsVersBrouillon(blocs: readonly { blockType: string; data: un
         porteur: f.target_condition === undefined && f.caster_condition !== undefined ? "lanceuse" : "cible",
         resultat: f.outcome ?? "fail",
         tous: f.spells === undefined,
-        ...(f.caster_effect || f.within_own_aura || f.channel_divinity
-          ? { conserve: { ...(f.caster_effect ? { caster_effect: f.caster_effect } : {}), ...(f.within_own_aura ? { within_own_aura: f.within_own_aura } : {}), ...(f.channel_divinity ? { channel_divinity: true as const } : {}) } }
+        ...(f.caster_effect || f.within_own_aura || f.channel_divinity || f.target_effect
+          ? { conserve: { ...(f.caster_effect ? { caster_effect: f.caster_effect } : {}), ...(f.within_own_aura ? { within_own_aura: f.within_own_aura } : {}), ...(f.channel_divinity ? { channel_divinity: true as const } : {}), ...(f.target_effect ? { target_effect: f.target_effect } : {}) } }
           : {}),
       }));
   }

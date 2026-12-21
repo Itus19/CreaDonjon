@@ -12,6 +12,10 @@ import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse, NarrationTourResponse } from "@/lib/solo/types";
 import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
+import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
+
+// V4-197 (Fragilisation occulte) : la suite d'une réaction automatique se joue par l'activation d'aptitude.
+brancherLesSuitesAutomatiques();
 
 // V3.2-273 (ADR 0146) : cette route attend un modèle d'IA (jusqu'à trois appels de 45 s) ;
 // la durée permise est déclarée, au plafond du plan Hobby de Vercel (300 s).

@@ -6,6 +6,10 @@ import { personnageDuJoueur } from "@/src/server/services/soloFin";
 import { repondreVigilantSolo } from "@/src/server/services/turnLoop";
 import type { Locale } from "@/src/i18n/request";
 import type { ReponseVigilantSolo } from "@/lib/solo/types";
+import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
+
+// V4-197 (Fragilisation occulte) : la suite d'une réaction automatique se joue par l'activation d'aptitude.
+brancherLesSuitesAutomatiques();
 
 const bodySchema = z.object({
   campaignId: z.string().uuid(),

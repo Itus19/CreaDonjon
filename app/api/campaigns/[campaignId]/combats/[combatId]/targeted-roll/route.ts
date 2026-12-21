@@ -9,6 +9,10 @@ import { armeSacreeParLaFiche } from "@/src/server/services/armeSacree";
 import { TARGETED_ROLL_MESSAGES as MESSAGES } from "@/lib/combats/targetedRollMessages";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
+
+// V4-197 (Fragilisation occulte) : la suite d'une réaction automatique se joue par l'activation d'aptitude.
+brancherLesSuitesAutomatiques();
 
 type Params = { params: Promise<{ campaignId: string; combatId: string }> };
 

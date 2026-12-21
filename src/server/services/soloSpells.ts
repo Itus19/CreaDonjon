@@ -39,7 +39,7 @@ import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
@@ -474,6 +474,8 @@ async function issuesImposeesEnSolo(
       spellKey: params.spellKey,
       casterId: params.ctx.entityId,
       targetConditions: conditionsWithSource(etats(v.ligne), surCible),
+      // V4-197 (Fragilisation occulte) : les effets qu'elle porte, avec leur source.
+      targetEffects: effetsAvecSource(surCible),
       casterConditions,
       casterEffects,
       withinAurasOf: dansLAura.get(v.ligne.id) ?? [],

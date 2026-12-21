@@ -59,7 +59,17 @@ export type TurnSpend = ActivationCost["action"];
  * Une action accordée « pas pour la Magie » paie une action ou une attaque,
  * jamais l'action Magie.
  */
-export function spendTurnBudget(budget: TurnBudget, kind: TurnSpend, attacksPerAction: number, opts: { lightWeapon?: boolean } = {}): { budget: TurnBudget; over: boolean } {
+export function spendTurnBudget(budget: TurnBudget, kind: TurnSpend, attacksPerAction: number, opts: { lightWeapon?: boolean; attaques?: number } = {}): { budget: TurnBudget; over: boolean } {
+  // V4-197 (Magie de guerre améliorée) : un sort à la place de plusieurs attaques de l'action Attaque, prises d'un coup.
+  if (kind === "attack" && (opts.attaques ?? 1) > 1) {
+    let r = spendTurnBudget(budget, "attack", attacksPerAction);
+    let over = r.over;
+    for (let i = 1; i < (opts.attaques ?? 1); i++) {
+      r = spendTurnBudget(r.budget, "attack", attacksPerAction);
+      over = over || r.over;
+    }
+    return { budget: r.budget, over };
+  }
   switch (kind) {
     case "none":
     case "free":

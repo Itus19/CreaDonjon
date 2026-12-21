@@ -1,4 +1,5 @@
 import "server-only";
+import { jouerUneSuiteAutomatique } from "@/src/server/services/suitesAutomatiques";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
@@ -456,6 +457,8 @@ export async function interveneOnRoll(
     alliesSiRate?: readonly ReactionDAllie[];
     /** V4-184 (esquisse A) : les lignes de Détourner l'attaque du PNJ visé, ajoutées si le jet touche. */
     pnjSiTouche?: readonly ReactionDAllie[];
+    /** V4-197 (Fragilisation occulte) : qui joue ; avec lui, la suite (`follow_up`) d'une réaction automatique se joue sur la cible du jet. */
+    callerId?: string;
   },
 ): Promise<InterveneResult> {
   const stamp = params.combat ? turnStamp(params.combat.round, params.combat.turn_index) : null;
@@ -467,6 +470,7 @@ export async function interveneOnRoll(
   const numbersOf = (e: EligibleReaction) => params.pool.meta[e.actorId]?.numbers[cleDesNombres(e.ruleKey, e.slotLevel)] ?? {};
   const roll = automatic.length === 0 ? params.roll : applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: numbersOf(e) })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool: params.pool, automatic, stamp, callerIsGm: params.callerIsGm });
+  if (params.callerId) await jouerLesSuitesAutomatiques(supabase, { campaignId: params.campaignId, roll, automatic, activationOf, callerId: params.callerId, callerIsGm: params.callerIsGm, locale: params.locale });
   // V4-153 : les réactions des alliés (Contre-charme), sur un jet qui reste raté après l'automatique.
   const allies = [...(outcomeOf(roll) === "failure" ? (params.alliesSiRate ?? []) : []), ...(outcomeOf(roll) === "hit" ? (params.pnjSiTouche ?? []) : [])];
   if (choices.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
@@ -748,6 +752,25 @@ export async function automaticSelfReactions(
   const roll = applyRollOperations(params.roll, automatic.map((e) => ({ actorId: e.actorId, operations: opsOf(e), numbers: pool.meta[e.actorId]?.numbers[cleDesNombres(e.ruleKey, e.slotLevel)] ?? {} })), serverRng).roll;
   await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool, automatic, stamp, callerIsGm });
   return { roll, names: nomsDesReactions(pool, automatic) };
+}
+
+/**
+ * V4-197 (Fragilisation occulte) — la suite (`follow_up`) d'une réaction automatique, jouée d'office sur la créature
+ * du jet (une ligne du combat), comme la fenêtre joue celle d'une réaction choisie (`rollWindowResume`).
+ *
+ * Coût (QUOTAS) : seulement pour une réaction automatique qui a une suite (rare) ; l'activation de la suite.
+ */
+async function jouerLesSuitesAutomatiques(
+  supabase: TypedClient,
+  p: { campaignId: string; roll: PendingRoll; automatic: readonly EligibleReaction[]; activationOf: (e: EligibleReaction) => { follow_up?: string } | undefined; callerId: string; callerIsGm: boolean; locale: Locale },
+): Promise<void> {
+  const cible = p.roll.target?.startsWith("participant:") ? p.roll.target.slice("participant:".length) : null;
+  if (!cible) return;
+  for (const e of p.automatic) {
+    const suite = p.activationOf(e)?.follow_up;
+    if (!suite) continue;
+    await jouerUneSuiteAutomatique(supabase, { entityId: e.actorId, campaignId: p.campaignId, ruleKey: e.ruleKey, activationId: suite, cibleParticipantId: cible, callerId: p.callerId, callerIsGm: p.callerIsGm, locale: p.locale });
+  }
 }
 
 /**
