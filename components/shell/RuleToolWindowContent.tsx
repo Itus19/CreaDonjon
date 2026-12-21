@@ -1,7 +1,7 @@
 "use client";
 
-import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
 import CreerUneFiche from "@/components/rules/editeur/CreerUneFiche";
+import CreerUnObjet from "@/components/rules/editeur/CreerUnObjet";
 import FormulaSandbox from "@/components/rules/FormulaSandbox";
 import TriggerSandbox from "@/components/rules/TriggerSandbox";
 import { useDesktopWindowsState } from "@/components/shell/DesktopWindowsProvider";
@@ -21,7 +21,8 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
 
   if (toolKey === "nouvel-historique") return <CreerUneFiche worldSlug={worldSlug} entryType="background" onDone={onDone} />;
   if (toolKey === "nouveau-don") return <CreerUneFiche worldSlug={worldSlug} entryType="feature" onDone={onDone} />;
-  if (toolKey === "nouvelle-arme") return <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} />;
+  if (toolKey === "nouvelle-arme") return <CreerUneFiche worldSlug={worldSlug} entryType="weapon" onDone={onDone} />
+  if (toolKey === "nouvel-objet") return <CreerUnObjet worldSlug={worldSlug} onDone={onDone} />;;
   if (toolKey === "nouvelle-sous-classe") return <CreerUneFiche worldSlug={worldSlug} entryType="subclass" onDone={onDone} />;
   if (toolKey === "nouvelle-espece") return <CreerUneFiche worldSlug={worldSlug} entryType="species" onDone={onDone} />;
   if (toolKey === "nouvel-etat") return <CreerUneFiche worldSlug={worldSlug} entryType="condition" onDone={onDone} />;

@@ -76,7 +76,7 @@ const MARQUES: Record<FamilleSurlignage, string> = {
 
 /**
  * V3.1-132 — l'éditeur de briques d'une règle (ADR 0060), ouvert EN PLACE
- * dans la fiche comme `HomebrewEditForm`. À gauche le texte de la règle, où
+ * dans la fiche comme l'éditeur de fiche. À gauche le texte de la règle, où
  * l'on sélectionne un passage à citer ; à droite les briques, saisies par
  * listes et champs de formule — jamais un champ JSON. Au téléphone, empilés.
  */

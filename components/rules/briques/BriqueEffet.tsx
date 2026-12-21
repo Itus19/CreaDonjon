@@ -238,6 +238,10 @@ function ChampsEffet({ effet, maj, sauvegardeParente }: { effet: BrouillonEffet;
           <div className="sm:pt-5">
             <Checkbox checked={effet.gratuit} onChange={() => maj({ gratuit: !effet.gratuit })} label={t("sortGratuit")} />
           </div>
+          {/* V4-59 (ADR 0157) : l'objet qui lance un sort fixe son niveau, son DD et son attaque ; vides, ceux du personnage. */}
+          <ChampFormule libelle={t("niveauLance")} valeur={effet.niveau ?? ""} onChange={(niveau) => maj({ niveau })} />
+          <ChampFormule libelle={t("ddFixe")} valeur={effet.dd ?? ""} onChange={(dd) => maj({ dd })} />
+          <ChampFormule libelle={t("attaqueFixe")} valeur={effet.attaque ?? ""} onChange={(attaque) => maj({ attaque })} />
         </>
       );
     case "transform":

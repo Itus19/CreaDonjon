@@ -367,7 +367,7 @@ export default function EditeurDeFiche({
   );
 
   return (
-    <FournisseurEditeur value={{ worldSlug, regles, selection, blocs, majBlocs }}>
+    <FournisseurEditeur value={{ worldSlug, entryType, regles, selection, blocs, majBlocs }}>
       <section ref={racine} className="flex flex-col gap-4 rounded-2xl border border-accent/40 bg-panel-sunken p-4">
         <div className="lg:hidden">
           <Tabs

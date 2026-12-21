@@ -1,4 +1,4 @@
-import CreateHomebrewWeaponForm from "@/components/rules/CreateHomebrewWeaponForm";
+import CreerUneFiche from "@/components/rules/editeur/CreerUneFiche";
 import RegisterPrimaryWindow from "@/components/shell/RegisterPrimaryWindow";
 import { RULE_TOOL_LABELS } from "@/components/shell/windowRefs";
 
@@ -12,7 +12,7 @@ export default async function NouvelleArmePage({ params }: { params: Promise<{ w
         badge=""
         homeHref={`/m/${worldSlug}/regles`}
       />
-      <CreateHomebrewWeaponForm worldSlug={worldSlug} />
+      <CreerUneFiche worldSlug={worldSlug} entryType="weapon" />
     </>
   );
 }
