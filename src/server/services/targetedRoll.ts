@@ -707,10 +707,13 @@ export async function applyResolvedEffects(
 
   // V4-105 (D8) : un état qui rompt la concentration (Neutralisé, et ce qui l'inclut) vient d'être posé : la concentration du porteur tombe.
   // Lu seulement quand un état est posé ; seul le MJ, ou la joueuse sur son propre PJ, l'écrit ; celle d'un PNJ (sa ligne, V4-65), le MJ seul.
+  // V4-197 (Rempart de force) : ceux que cet état neutralise ; les effets qu'ils ont posés avec la fin `source_incapacitated` tombent.
+  const neutralises: string[] = [];
   for (const c of applied.changes) {
     if (c.kind !== "condition" || !c.added) continue;
     const definitions = await definitionsDEtatsDeLaCampagne(supabase, params.campaignId);
     if (!rompLaConcentration(profilDEtats({ conditions: [{ key: c.key, sourceId: null }], definitions }))) continue;
+    neutralises.push(c.who);
     const ligne = c.who.startsWith("participant:") ? participants.find((p) => `participant:${p.id}` === c.who) : undefined;
     const entite = ligne ? ligne.entity_id : c.who;
     // Un PNJ ou un monstre (V4-65 : sa concentration vit sur sa ligne) : le MJ l'écrit, jamais une joueuse (ADR 0041).
@@ -728,6 +731,22 @@ export async function applyResolvedEffects(
       if (rompue.broken) hintsRompues.push(`${names[c.who] ?? entite} perd sa concentration (${nomDEtat(c.key, definitions)}).`);
     } catch (err) {
       console.error("Concentration non rompue après un état", entite, err);
+    }
+  }
+  if (neutralises.length > 0) {
+    try {
+      const tombes = await expireFeatureEffects(supabase, {
+        campaignId: params.campaignId,
+        events: [...new Set(neutralises)].map((source) => ({ kind: "source_incapacitated" as const, source })),
+        callerId: params.callerId,
+        callerIsGm: !params.signedWrites,
+        combatId: params.combatId,
+        participants,
+        ...(params.actor ? { ownEntityId: params.actor.entityId } : {}),
+      });
+      for (const t of tombes) hintsRompues.push(`${t.label} prend fin : sa source est Neutralisée.`);
+    } catch (err) {
+      console.error("Effets d'une source neutralisée non retirés", err);
     }
   }
   // V4-65 : un PNJ ou un monstre concentré qu'un coup touche fait son jet de Constitution, comme le personnage.
@@ -1951,6 +1970,8 @@ export async function resolveTargetedRoll(
         ...(frappeDuMoine ? {} : enPlus ? { light: "extra" as const } : legere ? { light: "weapon" as const } : {}),
         // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
         ...(action.kind === "weapon" && ctx?.sheet.bonusAttackAfterSpell && !enPlus && !frappeDuMoine ? { apresUnSort: true } : {}),
+        // V4-197 (Maître télékinétique) : concentré sur un sort qui l'arme, l'attaque se paie par l'action Bonus, l'action épuisée.
+        ...(action.kind === "weapon" && ctx?.sheet.bonusAttackWhileConcentrating && !enPlus && !frappeDuMoine && (await concentreSurUnSortArme(supabase, ctx.sheet.bonusAttackWhileConcentrating, ctx.entityId, params.campaignId)) ? { pendantLaConcentration: true } : {}),
         // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
         ...(action.kind === "weapon" && ctx?.sheet.agileStrikes && armeDuJet?.properties.includes(PROPRIETE_MAINS_NUES) && !frappeDuMoine ? { frappeAgile: true } : {}),
         // V4-173 : la cible de l'attaque d'arme, cible initiale d'un Briseur de hordes ; ou ce Briseur de hordes lui-même.
@@ -3330,4 +3351,10 @@ function irresistiblePourLaFiche(ctx: CharacterActionContext, vingt: boolean): {
     valeurs: { str: ctx.sheet.abilities.str.score, dex: ctx.sheet.abilities.dex.score },
     vingt,
   });
+}
+
+/** V4-197 (Maître télékinétique) : la Concentration tenue porte-t-elle sur l'un de ces sorts ? Une lecture de l'état de jeu. */
+async function concentreSurUnSortArme(supabase: TypedClient, sorts: readonly string[], entityId: string, campaignId: string): Promise<boolean> {
+  const tenu = (await getEntityRuntimeState(supabase, entityId, campaignId)).concentration?.spell_key ?? null;
+  return tenu !== null && sorts.includes(tenu);
 }

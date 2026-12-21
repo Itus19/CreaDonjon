@@ -583,6 +583,11 @@ export interface DerivedSheet {
   bonusAttackAfterSpell?: true;
   /** V4-197 (Frappes agiles, cible `unarmed_strike.after_bardic_inspiration`) : une frappe à mains nues offerte avec l'Inspiration dépensée. */
   agileStrikes?: true;
+  /**
+   * V4-197 (Maître télékinétique, cible `bonus_attack.while_concentrating`) : une attaque d'arme par l'action Bonus à
+   * chaque tour, tant que le personnage se concentre sur l'un de ces sorts (ceux qu'accorde l'aptitude qui porte la cible).
+   */
+  bonusAttackWhileConcentrating?: string[];
 }
 
 export interface DamageDefenses {
@@ -1389,6 +1394,9 @@ export function characterSheet(
   const empoweredStrikes = drapeau("empowered_strikes");
   const cantripInAttack = drapeau("attack_action.cantrip");
   const bonusAttackAfterSpell = drapeau("bonus_attack.after_action_spell");
+  const sortsDeConcentrationArmee = [
+    ...new Set(features.filter((f) => f.modifiers.some((m) => m.target === "bonus_attack.while_concentrating" && (m.value ?? 0) > 0)).flatMap((f) => (f.spells ?? []).map((sp) => sp.key))),
+  ];
   const agileStrikes = drapeau("unarmed_strike.after_bardic_inspiration");
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
@@ -1491,6 +1499,7 @@ export function characterSheet(
     ...(armeNaturelle ? { armeNaturelle } : {}),
     ...(cantripInAttack ? { cantripInAttack: true as const } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
+    ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),
     ...(agileStrikes ? { agileStrikes: true as const } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,

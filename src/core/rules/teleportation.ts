@@ -232,3 +232,30 @@ export function compagnonsNommes(text: string, presents: readonly { id: string; 
   const mots = new Set(t.slice(m.index).split(/[^a-z0-9]+/));
   return presents.filter((p) => sansAccents(p.nom).split(/[^a-z0-9]+/).some((w) => w.length > 3 && mots.has(w))).map((p) => p.id);
 }
+
+/**
+ * V4-197 (Poussée télékinétique du Soldat psi) — un déplacement forcé dont la
+ * direction est libre (`free_direction`) : en solo, la phrase du joueur dit où
+ * va la créature déplacée (« sur le gobelin », « vers moi »). Le but est une
+ * créature présente nommée, autre que la cible ; la place est la place libre
+ * vue la plus proche du but, à `metres` au plus de la cible (le même calcul
+ * qu'une arrivée de téléportation, `arriveeDansLaPiece`). Sans but nommé,
+ * `null` : la poussée par défaut (loin de la source) s'applique.
+ */
+export function placeDeLaPousseeLibre(p: {
+  plan: SpacePlan;
+  at: Record<string, Point>;
+  cibleId: string;
+  moiId: string;
+  metres: number;
+  text: string;
+  presents: readonly { id: string; nom: string }[];
+}): Point | null {
+  const t = sansAccents(p.text);
+  const versMoi = /\b(vers|pres\s+de|contre|jusqu'a)\s+moi\b|\ba\s+mes\s+pieds\b/.test(t);
+  const but = versMoi ? { pres: p.moiId } : butDeTeleportation(p.text, p.presents.filter((q) => q.id !== p.cibleId));
+  if (!("pres" in but) || but.pres === p.cibleId) return null;
+  const vers = p.at[but.pres];
+  if (!vers) return null;
+  return arriveeDansLaPiece({ plan: p.plan, at: p.at, moiId: p.cibleId, porteeM: p.metres, vise: { pres: vers } });
+}

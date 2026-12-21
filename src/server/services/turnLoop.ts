@@ -203,6 +203,17 @@ function spellCost(detail: Record<string, unknown>): BudgetKind {
  * fiche ; un test, l'action ; une réussite sans jet d'un test, l'action aussi.
  * Le reste (une phrase libre, un jet de sauvegarde, un échange) ne coûte rien.
  */
+/**
+ * V4-197 (Maître télékinétique) : une attaque d'arme d'un personnage concentré sur un sort qui l'arme (sa fiche le dit)
+ * se paiera par l'action Bonus, l'action épuisée. L'état de jeu n'est lu que pour cette fiche et cette attaque.
+ */
+async function avecLaConcentration(supabase: TypedClient, cout: CoutDuGeste, ctx: CharacterActionContext, campaignId: string): Promise<CoutDuGeste> {
+  const sorts = ctx.sheet.bonusAttackWhileConcentrating;
+  if (!sorts || cout.kind !== "attack" || cout.light !== undefined) return cout;
+  const tenu = (await getEntityRuntimeState(supabase, ctx.entityId, campaignId)).concentration?.spell_key ?? null;
+  return tenu !== null && sorts.includes(tenu) ? { ...cout, pendantLaConcentration: true } : cout;
+}
+
 function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unknown>, ctx: CharacterActionContext): CoutDuGeste {
   switch (kind) {
     case "weapon_attack": {
@@ -848,7 +859,7 @@ async function applyResolvedTurn(
       : prete
       ? prete.geste
       : sceneBefore?.activeCombatId && params.choiceKind !== null
-      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? coutDuGesteSolo(params.choiceKind, record.detail, ctx), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId, ...(pointeDuSort.length > 0 ? { accorde: pointeDuSort } : {}) })
+      ? await depenserGesteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, cout: payeDuMoine?.cout ?? (await avecLaConcentration(supabase, coutDuGesteSolo(params.choiceKind, record.detail, ctx), ctx, params.campaignId)), attacksPerAction: attaquesDuGesteSolo(params.choiceKind, record.detail, ctx), effets: ctx.activeEffects.map(briquesDeLEffet), callerId: params.callerId, ...(pointeDuSort.length > 0 ? { accorde: pointeDuSort } : {}) })
       : null;
   const tourDuPj: TourDuPj | undefined = geste ? { budget: geste.budget, lignes: geste.lu.lignes, ligneId: geste.lu.ligne.id } : undefined;
   let scene = sceneBefore ? (params.choiceKind === null || (geste && !geste.neuf) ? sceneBefore : startTurn(sceneBefore, params.entityId, ctx.sheet.speed.value)) : null;

@@ -568,7 +568,7 @@
         "deQui": "Rolled by",
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
-        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
+        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "damage_against_ally": "Damage against an ally or me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
         "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
@@ -775,7 +775,8 @@
         "enters_area": "Enters an area",
         "dies": "Dies",
         "dismissed": "At the source's choice",
-        "shaken": "An action by a creature next to it"
+        "shaken": "An action by a creature next to it",
+        "source_incapacitated": "Its source is Incapacitated"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",

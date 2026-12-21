@@ -126,8 +126,10 @@ export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as co
  * Qui a lancé le jet, vu de celui qui réagit. `attack_against_self` : une attaque (ou ses dégâts) qui le vise.
  * `damage_against_self` (V4-173) : tous les dégâts qu'il subit, d'une attaque ou non (sort à sauvegarde, souffle).
  * `damage_against_familiar` (V4-138) : les dégâts que subit son familier (Engagement du maître des chaînes).
+ * `damage_against_ally` (V4-197, Champ protecteur) : les dégâts que subit un allié ou soi-même, d'une attaque ou non ;
+ * sa portée (`range`) se mesure jusqu'à la créature blessée.
  */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "ally", "enemy", "any"] as const;
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
@@ -151,7 +153,11 @@ export const zRollTrigger = z
      * `persuasion`, `history`…). Le jet le dit (`PendingRoll.skill`) ; ne le disant pas, la réaction reste proposée.
      */
     skills: z.array(z.string().min(1)).min(1).max(18).optional(),
+    /** V4-197 (Frappe psionique) : seulement un jet d'une arme (le jet porte ses propriétés ; un sort n'en a pas). */
+    weapon_only: z.literal(true).optional(),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
+    /** V4-197 (Frappe psionique : « une cible dans un rayon de 9 m ») : `range` se mesure jusqu'à la cible du jet. */
+    range_to_target: z.literal(true).optional(),
     /** Sans fenêtre : s'applique d'office (Chance). */
     automatic: z.boolean().optional(),
     /**
