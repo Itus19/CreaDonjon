@@ -289,7 +289,7 @@ export type Aura = z.infer<typeof zAura>;
  */
 export const zPatch = z.object({
   rule: z.string().min(1),
-  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers|zone_size|token_grants)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions|roll_operations)|activations\.relief)$/),
+  field: z.string().regex(/^(aura\.radius|resource\.[a-z0-9_-]+\.recharge|durable_effect\.[a-z0-9_-]+\.(duration|modifiers|zone_size|token_grants)|activation\.[a-z0-9_-]+\.(range|effects|variants|removable_conditions|roll_operations|temp_hp)|activations\.relief)$/),
   value: z.union([z.number(), z.string(), z.record(z.string(), z.unknown())]),
 });
 export type Patch = z.infer<typeof zPatch>;

@@ -52,6 +52,8 @@ export const zGrantedSpell = z.object({
   free_cast: zFreeCast.optional(),
   /** V4-197 (Maître télékinétique) : la caractéristique d'incantation fixée par la règle, pour une classe qui n'en a pas. */
   ability: z.enum(ABILITIES).optional(),
+  /** V4-197 (Sorts du Cercle de la Lune) : le sort se lance aussi sous Forme sauvage. */
+  in_wild_shape: z.literal(true).optional(),
 });
 export type GrantedSpellData = z.infer<typeof zGrantedSpell>;
 

@@ -214,6 +214,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "attack_action.spell_two_attacks", category: "defense_trait" },
   // V4-197 (Arme occulte) : le porteur ne peut être désarmé tant qu'il n'est pas Neutralisé.
   { target: "disarm.immune", category: "defense_trait" },
+  // V4-197 (Formes du cercle) : le FP maximal de la Forme sauvage (le tiers du niveau de Druide).
+  { target: "wild_shape.cr_max", category: "defense_trait" },
+  // V4-197 (Radiance lunaire) : chaque attaque de la forme peut infliger des dégâts radiants (une jumelle radiante).
+  { target: "wild_shape.radiant", category: "defense_trait" },
   // V4-197 (Maître télékinétique) : une attaque par l'action Bonus pendant la Concentration sur un sort de l'aptitude.
   { target: "bonus_attack.while_concentrating", category: "defense_trait" },
   { target: "unarmed_strike.after_bardic_inspiration", category: "defense_trait" },

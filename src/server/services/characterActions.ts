@@ -5,7 +5,7 @@ import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
 import { armeDePacteLiee, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
-import { CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
+import { avecLesJumellesRadiantes, CHOIX_FORMES_CONNUES, FORME_SAUVAGE, SORTS_DE_BETE, sortPermisSousForme } from "@/src/core/rules/druide";
 import { artsMartiauxPermis, frappeDuMoine, frappeSansArtsMartiaux, sousArtsMartiaux } from "@/src/core/rules/moine";
 import { frappeAvecArmeNaturelle } from "@/src/core/rules/armesNaturelles";
 import { UNARMED_ACTION_ID } from "@/src/core/rules/unarmedStrike";
@@ -457,7 +457,10 @@ export async function resolveCharacterActionContext(
     build.featureKeys.push(key);
   }
   // V4-167 (ADR 0164) : sous Forme sauvage, le profil de la bête (FOR, DEX, CON, CA, vitesses, sens) en couche 7.
-  const formeSauvage = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
+  const formeLue = await lireFormePortee(supabase, entity.world_id, activeEffects, locale);
+  // V4-197 (Radiance lunaire) : une règle obtenue qui porte `wild_shape.radiant` double chaque attaque de la forme d'une jumelle radiante.
+  const radiante = build.featureKeys.some((k) => (assembled.ruleset.features[k]?.modifiers ?? []).some((m) => m.target === "wild_shape.radiant"));
+  const formeSauvage = formeLue && radiante ? { ...formeLue, armes: avecLesJumellesRadiantes(formeLue.armes, "(radiants)") } : formeLue;
   const epuisement = etatDeJeu ? (zRuntimeState.safeParse(etatDeJeu.state).data?.exhaustion ?? 0) : 0;
   const ficheSansEpuisement = characterSheet(
     build,
@@ -1048,7 +1051,8 @@ export async function castSpell(
   }
   // V4-167 (ADR 0164) : sous Forme sauvage, aucun sort, sauf Sorts de bête (niveau 18) sans composante coûteuse.
   // Un sort lancé par l'effet d'une aptitude (`free`) n'est pas « lancé par le druide » sous forme : il passe.
-  if (ctx.formeSauvage && !params.free) {
+  // V4-197 (Sorts du Cercle de la Lune) : un sort accordé « aussi sous Forme sauvage » passe.
+  if (ctx.formeSauvage && !params.free && !ctx.sheet.grantedSpells.some((g) => g.key === params.spellKey && g.inWildShape)) {
     const permis = sortPermisSousForme({
       sortsDeBete: ctx.sheet.features.some((f) => f.key === SORTS_DE_BETE),
       materielCouteux: casting?.success ? composanteCouteuse(casting.data.material) !== null : false,

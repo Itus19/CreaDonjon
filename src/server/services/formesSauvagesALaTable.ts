@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { changerFormesConnues, CHOIX_FORMES_CONNUES, natureDeForme, paliersDeFormeSauvage, voleSelonLaFiche, type RefusDeFormesConnues } from "@/src/core/rules/druide";
+import { changerFormesConnues, CHOIX_FORMES_CONNUES, natureDeForme, paliersAvecLaFiche, voleSelonLaFiche, type RefusDeFormesConnues } from "@/src/core/rules/druide";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -45,7 +45,7 @@ export async function lireFormesSauvages(
   p: { ctx: CharacterActionContext; worldId: string; campaignId: string; locale: Locale; avecPermises: boolean },
 ): Promise<VueFormeSauvage> {
   const niveau = niveauDruide(p.ctx);
-  const palier = paliersDeFormeSauvage(niveau);
+  const palier = paliersAvecLaFiche(niveau, p.ctx.sheet.wildShapeCrMax);
   const connues = connuesDe(p.ctx);
   const [etat, noms, catalogue] = await Promise.all([
     getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId),
@@ -93,6 +93,7 @@ export async function changerFormesSauvages(
     ...(ajout ? { ajout } : {}),
     ...(p.retrait ? { retrait: p.retrait } : {}),
     retraitPermis: etat.choices_to_refresh.includes(CHOIX_FORMES_CONNUES),
+    ...(p.ctx.sheet.wildShapeCrMax !== undefined ? { frMax: p.ctx.sheet.wildShapeCrMax } : {}),
   });
   if (!r.ok) return r;
   const row = p.ctx.characterBlockRow;

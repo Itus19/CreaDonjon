@@ -37,6 +37,12 @@ export function paliersDeFormeSauvage(niveauDruide: number): PaliersDeForme {
   return { connues: 4, frMax: 0.25, vol: false };
 }
 
+/** V4-197 : la table, et le FP maximal de la fiche (`wild_shape.cr_max`) quand il est plus haut. */
+export function paliersAvecLaFiche(niveauDruide: number, frMax?: number): PaliersDeForme {
+  const p = paliersDeFormeSauvage(niveauDruide);
+  return frMax !== undefined && frMax > p.frMax ? { ...p, frMax } : p;
+}
+
 export interface NatureDeForme {
   creature_type: string;
   challenge_rating: number;
@@ -46,9 +52,12 @@ export interface NatureDeForme {
 
 export type RefusDeForme = "not_beast" | "cr_too_high" | "no_fly_yet";
 
-/** La forme est-elle permise à ce niveau de Druide ? Une Bête, sous le FP maximal, sans vol avant le niveau 8. */
-export function formeSauvagePermise(nature: NatureDeForme, niveauDruide: number): { ok: true } | { ok: false; reason: RefusDeForme } {
-  const p = paliersDeFormeSauvage(niveauDruide);
+/**
+ * La forme est-elle permise à ce niveau de Druide ? Une Bête, sous le FP maximal, sans vol avant le niveau 8.
+ * V4-197 (Formes du cercle) : `frMax`, un FP maximal posé par la fiche (`wild_shape.cr_max`), s'il est plus haut que la table.
+ */
+export function formeSauvagePermise(nature: NatureDeForme, niveauDruide: number, frMax?: number): { ok: true } | { ok: false; reason: RefusDeForme } {
+  const p = paliersAvecLaFiche(niveauDruide, frMax);
   if (nature.creature_type.trim().toLowerCase() !== "beast" && nature.creature_type.trim().toLowerCase() !== "bête") return { ok: false, reason: "not_beast" };
   if (nature.challenge_rating > p.frMax) return { ok: false, reason: "cr_too_high" };
   if (nature.vole && !p.vol) return { ok: false, reason: "no_fly_yet" };
@@ -193,6 +202,8 @@ export function changerFormesConnues(p: {
   ajout?: { cle: string; nature: NatureDeForme };
   retrait?: string;
   retraitPermis: boolean;
+  /** V4-197 : le FP maximal posé par la fiche (`wild_shape.cr_max`). */
+  frMax?: number;
 }): { ok: true; connues: string[] } | { ok: false; reason: RefusDeFormesConnues } {
   let connues = [...new Set(p.connues)];
   if (p.retrait !== undefined) {
@@ -203,7 +214,7 @@ export function changerFormesConnues(p: {
   if (p.ajout) {
     if (connues.includes(p.ajout.cle)) return { ok: false, reason: "already_known" };
     if (connues.length >= paliersDeFormeSauvage(p.niveau).connues) return { ok: false, reason: "too_many" };
-    const permise = formeSauvagePermise(p.ajout.nature, p.niveau);
+    const permise = formeSauvagePermise(p.ajout.nature, p.niveau, p.frMax);
     if (!permise.ok) return permise;
     connues = [...connues, p.ajout.cle];
   }
@@ -268,6 +279,21 @@ export function armesDeLaForme(actions: readonly { name: string; description?: s
     });
   }
   return out;
+}
+
+/** V4-197 (Radiance lunaire) : le suffixe de l'attaque jumelle qui inflige des dégâts radiants. */
+export const SUFFIXE_RADIANT = ":radiant";
+
+/**
+ * V4-197 (Radiance lunaire, cible `wild_shape.radiant`) : chaque attaque de la forme peut infliger des dégâts
+ * radiants au lieu de son type. Le choix se fait à l'attaque, par une jumelle radiante de chaque attaque ; ses
+ * parts en plus (le poison d'une morsure) restent les siennes. Une attaque déjà radiante n'a pas de jumelle.
+ */
+export function avecLesJumellesRadiantes(armes: readonly ArmeDeForme[], suffixeDuNom: string): ArmeDeForme[] {
+  const jumelles = armes
+    .filter((a) => a.weapon.damageType !== "radiant" && !a.id.endsWith(SUFFIXE_RADIANT))
+    .map((a) => ({ ...a, id: `${a.id}${SUFFIXE_RADIANT}`, label: `${a.label} ${suffixeDuNom}`, weapon: { ...a.weapon, damageType: "radiant" } }));
+  return [...armes, ...jumelles];
 }
 
 /**
