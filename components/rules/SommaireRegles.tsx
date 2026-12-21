@@ -336,6 +336,7 @@ export function NouvelleRegleMenu({ worldSlug }: { worldSlug: string }) {
   const openNouveauSort = useOpenRuleToolLink(worldSlug, "nouveau-sort");
   const openNouvelEtat = useOpenRuleToolLink(worldSlug, "nouvel-etat");
   const openNouvelleEspece = useOpenRuleToolLink(worldSlug, "nouvelle-espece");
+  const openNouvelObjet = useOpenRuleToolLink(worldSlug, "nouvel-objet");
   const openBacASable = useOpenRuleToolLink(worldSlug, "bac-a-sable");
   const openBacASableDeclencheurs = useOpenRuleToolLink(worldSlug, "bac-a-sable-declencheurs");
   return (
@@ -344,6 +345,7 @@ export function NouvelleRegleMenu({ worldSlug }: { worldSlug: string }) {
       label={t("nouvelleRegle")}
       items={[
         { href: openNouvelleArme.href, label: t("creerArmeMaison"), onClick: openNouvelleArme.onClick },
+        { href: openNouvelObjet.href, label: t("creerObjetMaison"), onClick: openNouvelObjet.onClick },
         { href: openNouvelHistorique.href, label: t("creerHistoriqueMaison"), onClick: openNouvelHistorique.onClick },
         { href: openNouveauDon.href, label: t("creerDonMaison"), onClick: openNouveauDon.onClick },
         { href: openNouvelleSousClasse.href, label: t("creerSousClasseMaison"), onClick: openNouvelleSousClasse.onClick },

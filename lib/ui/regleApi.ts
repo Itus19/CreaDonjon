@@ -4,6 +4,8 @@
  * fonction rend le message d'erreur du serveur (`error`) ou un texte de repli.
  */
 
+import type { WeaponProposal } from "@/src/core/ai/weaponProposal";
+
 export type ResultatGeste<T> = { ok: true; valeur: T } | { ok: false; message: string };
 
 async function messageDuServeur(res: Response, repli: string): Promise<string> {
@@ -111,4 +113,21 @@ export async function relireProposition(
     sansVariante: res.status === 409 && erreur?.reason === "no_variant",
     message: typeof erreur?.error === "string" ? erreur.error : "Impossible d'enregistrer la proposition.",
   };
+}
+
+/**
+ * V1-F2, repris par l'éditeur de fiche (V4-63, PR 5) : le modèle lit une
+ * description libre et propose la forme d'une arme. Rien ne s'écrit : la
+ * proposition remplit le bloc, la personne relit et enregistre.
+ */
+export async function proposerArme(worldSlug: string, description: string): Promise<ResultatGeste<WeaponProposal>> {
+  const res = await fetch(`/api/worlds/${worldSlug}/rules/weapons/propose`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ description }),
+  });
+  if (!res.ok) return { ok: false, message: await messageDuServeur(res, "Le service d'IA ne répond pas.") };
+  const corps = (await res.json().catch(() => null)) as { ok: true; proposal: WeaponProposal } | { ok: false } | null;
+  if (!corps || !corps.ok) return { ok: false, message: "Le modèle n'a pas su proposer d'arme ; précise la description." };
+  return { ok: true, valeur: corps.proposal };
 }

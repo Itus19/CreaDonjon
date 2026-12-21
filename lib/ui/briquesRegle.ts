@@ -143,6 +143,8 @@ export interface BrouillonCondition {
   armures: CategorieArmure[];
   bouclier: "" | "oui" | "non";
   armes: string[];
+  /** V4-59 (ADR 0157) : seulement les jets faits avec l'objet qui porte la règle (`cet`), ou avec un autre (`autre`). Absent : peu importe. */
+  objet?: "cet" | "autre";
 }
 
 export function conditionVide(): BrouillonCondition {
@@ -152,7 +154,8 @@ export function conditionVide(): BrouillonCondition {
 export function conditionVersBrouillon(c: EquipmentCondition | undefined): BrouillonCondition {
   if (!c) return conditionVide();
   const armes = c.wielding === undefined ? [] : Array.isArray(c.wielding) ? [...c.wielding] : [c.wielding];
-  return { armures: c.armor ? [...c.armor] : [], bouclier: c.shield === undefined ? "" : c.shield ? "oui" : "non", armes };
+  const objet = c.this_item ? { objet: "cet" as const } : c.other_item ? { objet: "autre" as const } : {};
+  return { armures: c.armor ? [...c.armor] : [], bouclier: c.shield === undefined ? "" : c.shield ? "oui" : "non", armes, ...objet };
 }
 
 /** `undefined` quand rien n'est coché : le bloc n'écrit alors aucun `when`. Une seule propriété s'écrit en chaîne. */
@@ -161,6 +164,7 @@ export function conditionEcrite(c: BrouillonCondition): EquipmentCondition | und
     ...(c.armures.length > 0 ? { armor: ARMURES.filter((a) => c.armures.includes(a)) } : {}),
     ...(c.bouclier !== "" ? { shield: c.bouclier === "oui" } : {}),
     ...(c.armes.length === 1 ? { wielding: c.armes[0] } : c.armes.length > 1 ? { wielding: [...c.armes] } : {}),
+    ...(c.objet === "cet" ? { this_item: true as const } : c.objet === "autre" ? { other_item: true as const } : {}),
   };
   return Object.keys(sortie).length > 0 ? sortie : undefined;
 }
@@ -259,7 +263,17 @@ export type CorpsEffet =
   | { type: "roll"; libelle: string; formule: string }
   | { type: "narrate_hint"; texte: string }
   /** V3.1-166 : « Lancer un sort » par son activation (clé du sort) ; `gratuit` : sans emplacement. */
-  | { type: "cast_spell"; sort: string; gratuit: boolean }
+  | {
+      type: "cast_spell";
+      sort: string;
+      gratuit: boolean;
+      /** V4-59 (ADR 0157), l'objet qui lance un sort : le niveau lancé, un DD et une attaque fixes, en formules (vides : ceux du personnage). */
+      niveau?: string;
+      dd?: string;
+      attaque?: string;
+      /** Ce que le formulaire ne saisit pas (Parchemin de sort : `on_class_list`, `too_high_check`) : gardé tel quel. */
+      garde?: { on_class_list?: boolean; too_high_check?: FormulaNode };
+    }
   /** V3.1-184 (ADR 0078) : prendre une forme (Forme sauvage : `overlay`, Métamorphose : `replace`), par la clé de la règle de la forme. */
   | { type: "transform"; forme: string; mode: "overlay" | "replace" }
   /** V3.1-184 : invoquer une créature par la clé de sa règle ; `nombre` est une formule en texte (vide : 1). */
@@ -1107,8 +1121,20 @@ function effetVersBrouillonBrut(e: EffectNode, chemin: string, ctx: CtxLecture):
       return { ...base, who: "self", type: "roll", libelle: e.label, formule: formatFormulaNode(e.formula) };
     case "narrate_hint":
       return { ...base, who: "self", type: "narrate_hint", texte: e.text };
-    case "cast_spell":
-      return { ...base, who: e.who, type: "cast_spell", sort: e.spell, gratuit: e.free };
+    case "cast_spell": {
+      const garde = { ...(e.on_class_list !== undefined ? { on_class_list: e.on_class_list } : {}), ...(e.too_high_check ? { too_high_check: e.too_high_check } : {}) };
+      return {
+        ...base,
+        who: e.who,
+        type: "cast_spell",
+        sort: e.spell,
+        gratuit: e.free,
+        ...(e.level ? { niveau: formatFormulaNode(e.level) } : {}),
+        ...(e.dc ? { dd: formatFormulaNode(e.dc) } : {}),
+        ...(e.attack_bonus ? { attaque: formatFormulaNode(e.attack_bonus) } : {}),
+        ...(Object.keys(garde).length > 0 ? { garde } : {}),
+      };
+    }
     case "transform":
       return { ...base, who: e.who, type: "transform", forme: e.form, mode: e.mode };
     case "summon":
@@ -1645,7 +1671,16 @@ function effetEcrit(e: BrouillonEffet, contexte: string, activationId: string, c
       return { action: "narrate_hint", text: e.texte.trim() || "?" };
     case "cast_spell":
       if (e.sort.trim() === "") ctx.erreurs.push(`${ou} : donne la clé du sort`);
-      return { action: "cast_spell", who: e.who, spell: e.sort.trim() || "?", free: e.gratuit };
+      return {
+        action: "cast_spell",
+        who: e.who,
+        spell: e.sort.trim() || "?",
+        free: e.gratuit,
+        ...(e.niveau?.trim() ? { level: formule(e.niveau, `${ou}, niveau du sort`, ctx) } : {}),
+        ...(e.dd?.trim() ? { dc: formule(e.dd, `${ou}, DD`, ctx) } : {}),
+        ...(e.attaque?.trim() ? { attack_bonus: formule(e.attaque, `${ou}, attaque`, ctx) } : {}),
+        ...e.garde,
+      };
     case "transform":
       if (e.forme.trim() === "") ctx.erreurs.push(`${ou} : donne la clé de la forme`);
       return { action: "transform", who: e.who, form: e.forme.trim() || "?", mode: e.mode };

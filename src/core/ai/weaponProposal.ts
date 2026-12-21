@@ -7,7 +7,7 @@ const CURRENCY_UNITS = ["gp", "sp", "cp", "ep", "pp"] as const;
 /**
  * Forme que l'IA doit produire pour proposer une arme (V1-F2), pas le bloc
  * `zWeaponBlockData` complet (src/core/schemas/rule-blocks/blocks.ts) : elle
- * miroite exactement les champs de `CreateHomebrewWeaponForm.tsx`, le seul
+ * miroite les champs du bloc d'arme de l'éditeur de fiche (`BlocArme.tsx`, V4-63), le seul
  * endroit ou cette proposition atterrit. `properties`/`mastery` (references
  * a des entrees existantes du ruleset) restent hors de ce schema — le
  * formulaire manuel (V1-D4) ne les propose pas non plus aujourd'hui.

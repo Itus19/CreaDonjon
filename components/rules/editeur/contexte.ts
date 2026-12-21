@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { BlocDeFiche } from "@/src/core/rules/editeurDeFiche";
+import type { EntryType } from "@/src/core/schemas/rule-blocks";
 import type { RuleEntrySummary } from "@/src/server/services/rules";
 
 /**
@@ -12,6 +13,8 @@ import type { RuleEntrySummary } from "@/src/server/services/rules";
  */
 export interface ContexteEditeurValeur {
   worldSlug: string;
+  /** Le type de la fiche (V4-63, PR 5 : le bloc d'objet montre la rareté d'un objet magique, la capacité d'une monture). */
+  entryType: EntryType;
   regles: readonly RuleEntrySummary[];
   selection: string | null;
   blocs: readonly BlocDeFiche[];

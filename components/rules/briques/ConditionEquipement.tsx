@@ -8,7 +8,8 @@ import { ChampListe } from "@/components/rules/briques/ContexteBriques";
 /**
  * V3.1-170 (ADR 0077) — « Seulement si… » : la condition d'équipement d'un
  * modificateur ou d'une activation. Cases à cocher, sans JSON : armure portée
- * (l'une des cochées), bouclier, propriété de l'arme tenue (l'une suffit).
+ * (l'une des cochées), bouclier, propriété de l'arme tenue (l'une suffit),
+ * jet fait avec cet objet ou avec un autre (V4-59).
  * Rien de coché : aucune condition.
  */
 export default function ConditionEquipement({ condition, onChange }: { condition: BrouillonCondition; onChange: (c: BrouillonCondition) => void }) {
@@ -35,6 +36,23 @@ export default function ConditionEquipement({ condition, onChange }: { condition
             { value: "non", label: t("sansBouclier") },
           ]}
           onChange={(v) => onChange({ ...condition, bouclier: v === "oui" || v === "non" ? v : "" })}
+        />
+      </div>
+      <div className="max-w-xs">
+        <ChampListe
+          libelle={t("objet")}
+          valeur={condition.objet ?? ""}
+          options={[
+            { value: "", label: t("peuImporte") },
+            { value: "cet", label: t("cetObjet") },
+            { value: "autre", label: t("autreObjet") },
+          ]}
+          onChange={(v) => {
+            const suivante: BrouillonCondition = { ...condition };
+            if (v === "cet" || v === "autre") suivante.objet = v;
+            else delete suivante.objet;
+            onChange(suivante);
+          }}
         />
       </div>
       <div className="flex flex-col gap-1">

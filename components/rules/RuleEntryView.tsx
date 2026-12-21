@@ -13,7 +13,7 @@ import MissingBlocksBanner from "@/components/rules/MissingBlocksBanner";
 import RuleRefsPanel from "@/components/rules/RuleRefsPanel";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
 import { clearWorldRuleEntriesCache } from "@/components/blocks/useWorldRuleEntries";
-import HomebrewEditForm, { isEditableHomebrewType } from "@/components/rules/HomebrewEditForm";
+import { isEditableHomebrewType } from "@/src/core/rules/houseVersion";
 import PlayableBricksEditor from "@/components/rules/PlayableBricksEditor";
 import EditeurDeFiche from "@/components/rules/editeur/EditeurDeFiche";
 import { typeBranche } from "@/lib/ui/editeurDeFiche";
@@ -228,19 +228,6 @@ export default function RuleEntryView({
             setEditing(false);
             if (cle !== entry.entryKey) router.push(`/m/${worldSlug}/regles/${cle}`);
             else relireFiche();
-          }}
-          onCancel={() => setEditing(false)}
-        />
-      )}
-
-      {editing && !editeurUnique && (
-        <HomebrewEditForm
-          worldSlug={worldSlug}
-          entryType={entry.entryType}
-          entryKey={entry.entryKey}
-          onDone={() => {
-            setEditing(false);
-            relireFiche();
           }}
           onCancel={() => setEditing(false)}
         />

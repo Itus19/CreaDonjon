@@ -10,7 +10,6 @@ import type { CreatureChoices } from "@/src/core/rules/triggers";
 import {
   parseBlockData,
   validateBlockData,
-  zWeaponBlockData,
   type AddEntryPayload,
   type BackgroundBlockData,
   type BackgroundEquipmentItem,
@@ -2228,102 +2227,6 @@ export async function deleteRulesetVariantFromWorld(
   const outcome = await deleteRuleset(supabase, ruleset.id);
   if (outcome !== "deleted") await setActiveRuleset(supabase, params.worldSlug, ruleset.id);
   return outcome;
-}
-
-const zCreateHomebrewWeaponInput = z.object({
-  rulesetId: z.string().uuid(),
-  name: z.string().min(1),
-  description: z.string().optional(),
-  weapon: zWeaponBlockData,
-  note: z.string().min(1).optional(),
-});
-export type CreateHomebrewWeaponInput = z.infer<typeof zCreateHomebrewWeaponInput>;
-
-/**
- * Cree une arme maison (V1-D4) : deux surcharges dans le meme ruleset,
- * l'`add_entry` qui fait exister la fiche (nom + entry_type, forme
- * `AddEntryPayload`) puis l'`add_block` qui lui donne son bloc `weapon`
- * (meme enveloppe que l'import SRD — `weaponBlock` dans
- * `scripts/ingest-srd.ts`). Seul type de fiche en portee pour ce ticket :
- * un formulaire dedie par type de bloc plutot qu'un moteur generique
- * (regle des trois), la fonction porte donc son nom plutot qu'un
- * `blockType` en parametre.
- *
- * La cle est deduite du nom (`slugify`) et desambiguee si necessaire
- * contre TOUTE la chaine de ruleset, pas seulement ce niveau : une cle qui
- * collisionnerait avec une entree heritee masquerait silencieusement
- * l'entree de base au lieu de creer une nouvelle fiche a cote.
- */
-export async function createHomebrewWeapon(
-  supabase: TypedClient,
-  input: CreateHomebrewWeaponInput
-): Promise<{ entryKey: string; rulesetId: string }> {
-  const parsed = zCreateHomebrewWeaponInput.parse(input);
-
-  const existingKeys = new Set((await listEntriesInRulesetChain(supabase, parsed.rulesetId, "fr")).map((e) => e.key));
-  const baseSlug = slugify(parsed.name);
-  let entryKey = baseSlug;
-  for (let attempt = 1; existingKeys.has(entryKey); attempt++) {
-    entryKey = nextSlugCandidate(baseSlug, attempt);
-  }
-
-  const addEntryPayload: AddEntryPayload = zAddEntryPayload.parse({ name: parsed.name, entry_type: "weapon" });
-  const rulesetIdAfterEntry = await upsertRulesetOverride(supabase, {
-    rulesetId: parsed.rulesetId,
-    entryKey,
-    blockType: null,
-    action: "add_entry",
-    payload: addEntryPayload as unknown as Json,
-    patch: null,
-    note: parsed.note ?? null,
-  });
-
-  // "Reutilise l'id renvoye par le premier appel" (voir commentaire plus bas) :
-  // chaque add_block suivant doit viser le meme id, mis a jour a chaque etape.
-  let rulesetIdAfterBlocks = rulesetIdAfterEntry;
-
-  if (parsed.description?.trim()) {
-    const descriptionBlock: ResolvableBlock = {
-      block_type: "description",
-      display: { label: "Description", layout: "prose" },
-      data: { segments: [{ text: parsed.description.trim() }] },
-      // Avant le bloc `weapon` (display_order 150) — meme ordre de lecture
-      // que les historiques/dons maison (Description avant les valeurs
-      // mecaniques, voir listOverridesForRuleset : les add_block d'une meme
-      // entree se trient par display_order, pas par ordre d'ecriture).
-      display_order: 100,
-    };
-    rulesetIdAfterBlocks = await upsertRulesetOverride(supabase, {
-      rulesetId: rulesetIdAfterBlocks,
-      entryKey,
-      blockType: "description",
-      action: "add_block",
-      payload: descriptionBlock as unknown as Json,
-      patch: null,
-      note: parsed.note ?? null,
-    });
-  }
-
-  const weaponBlock: ResolvableBlock = {
-    block_type: "weapon",
-    display: { label: "Arme", layout: "key_values" },
-    data: parsed.weapon,
-    display_order: 150,
-  };
-  const rulesetIdAfterBlock = await upsertRulesetOverride(supabase, {
-    // Reutilise l'id renvoye par le premier appel, pas parsed.rulesetId :
-    // si le ruleset etait deja publie, le premier appel a fork une v+1 —
-    // ce second appel doit viser cette meme nouvelle version, pas l'originale figee.
-    rulesetId: rulesetIdAfterBlocks,
-    entryKey,
-    blockType: "weapon",
-    action: "add_block",
-    payload: weaponBlock as unknown as Json,
-    patch: null,
-    note: parsed.note ?? null,
-  });
-
-  return { entryKey, rulesetId: rulesetIdAfterBlock };
 }
 
 /** V4-63 : la table vit dans le noyau, l'aperçu de l'éditeur de fiche la lit aussi côté client. */

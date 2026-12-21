@@ -5,8 +5,8 @@ import Table from "./Table";
 /**
  * Quatre marques INLINE reconnues, chacune avec sa propre paire de
  * delimiteurs distincte (retour utilisateur : "les mêmes options que la
- * mise en forme de texte dans les blocs de texte" — DescriptionTextarea.tsx
- * propose desormais Gras/Italique/Souligne/Barre, pas seulement le gras).
+ * mise en forme de texte dans les blocs de texte" — l'ancien DescriptionTextarea.tsx
+ * proposait Gras/Italique/Souligne/Barre, pas seulement le gras).
  * Toujours un ENSEMBLE FERME de quatre motifs, jamais un parseur markdown
  * complet (CLAUDE.md, aucun interpreteur generaliste pour du texte qui n'en
  * a pas besoin) : ni imbrication de marques, ni echappement, une seule passe
