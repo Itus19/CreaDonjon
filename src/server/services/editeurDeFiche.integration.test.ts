@@ -123,6 +123,35 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     if (lue.ok) expect(lue.fiche.blocks.find((b) => b.block_type === "prerequisites")?.data).toEqual({ all: [{ kind: "level", min: 4 }, { kind: "ability", any: [{ ability: "int", min: 13 }] }] });
   });
 
+  it("crée un état que le moteur joue (interdits, jets subis, lien à la source)", async () => {
+    const effect = {
+      id: "etat",
+      label: { fr: "Ébloui" },
+      conditions: ["incapacitated"],
+      modifiers: [{ target: "attack", op: "disadvantage" }],
+      duration: { unit: "permanent" },
+      concentration: false,
+      ends_on: [],
+      token: null,
+      restrictions: ["no_reaction"],
+      rolls: { attacks_against: [{ roll: "advantage", range: "any" }] },
+      source_link: { no_approach: true },
+    };
+    const r = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "condition",
+      name: "Ébloui",
+      blocks: [
+        { block_type: "condition_effects", data: { effects: [{ name: "Ébloui", description: "La lumière vous aveugle à demi." }], effect } },
+        { block_type: "description", data: { segments: [{ text: "Une lumière trop vive." }] } },
+      ],
+    });
+    if (!r.ok) throw new Error(r.message);
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: r.entryKey });
+    expect(lue).toMatchObject({ ok: true, fiche: { entryType: "condition", origine: "maison" } });
+    if (lue.ok) expect((lue.fiche.blocks.find((b) => b.block_type === "condition_effects")?.data as { effect?: unknown }).effect).toEqual(effect);
+  });
+
   it("lit une fiche du SRD dans la langue de la personne, sans rien écrire si rien ne change", async () => {
     const lue = await lireFichePourEditeur(client(), { worldId, entryKey: "acid-splash", locale: "fr" });
     if (!lue.ok) throw new Error(lue.reason);

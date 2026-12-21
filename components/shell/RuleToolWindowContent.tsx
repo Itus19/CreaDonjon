@@ -25,6 +25,7 @@ export default function RuleToolWindowContent({ worldSlug, toolKey }: { worldSlu
   if (toolKey === "nouveau-don") return <CreerUneFiche worldSlug={worldSlug} entryType="feature" onDone={onDone} />;
   if (toolKey === "nouvelle-arme") return <CreateHomebrewWeaponForm worldSlug={worldSlug} onDone={onDone} />;
   if (toolKey === "nouvelle-sous-classe") return <CreateHomebrewSubclassForm worldSlug={worldSlug} onDone={onDone} />;
+  if (toolKey === "nouvel-etat") return <CreerUneFiche worldSlug={worldSlug} entryType="condition" onDone={onDone} />;
   if (toolKey === "nouveau-sort") return <CreerUneFiche worldSlug={worldSlug} entryType="spell" onDone={onDone} />;
   if (toolKey === "bac-a-sable-declencheurs") return <TriggerSandbox />;
   return <FormulaSandbox />;

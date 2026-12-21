@@ -3,14 +3,16 @@
 import { useTranslations } from "next-intl";
 import type { ConditionEffectsBlockData } from "@/src/core/schemas/rule-blocks";
 import type { PropsEditeurDeBloc } from "@/components/rules/editeur/contexte";
+import { effetDEtatNeuf } from "@/lib/ui/effetDEtat";
+import EffetDEtat from "@/components/rules/editeur/EffetDEtat";
 
 /**
  * V4-63 — ce que fait un état (bloc `condition_effects`) : une ligne par effet,
- * un nom et son texte. L'effet qui dure que lit le moteur (`effect`, V4-56 et
- * V4-105 : états inclus, restrictions, jets subis) se garde tel quel : il n'a
- * pas encore de carte dans l'éditeur.
+ * un nom et son texte ; puis l'effet qui dure que lit le moteur (`effect`,
+ * V4-56 et V4-105 : états inclus, interdits, jets subis, lien à la source,
+ * modificateurs), à allumer pour un état neuf (`EffetDEtat`).
  */
-export default function BlocEtat({ data, onChange }: PropsEditeurDeBloc) {
+export default function BlocEtat({ data, onChange, onErreurs }: PropsEditeurDeBloc) {
   const t = useTranslations("regles.editeur.etat");
   const d = (data as ConditionEffectsBlockData | null) ?? { effects: [] };
   const maj = (effects: ConditionEffectsBlockData["effects"]) => onChange({ ...d, effects });
@@ -44,7 +46,37 @@ export default function BlocEtat({ data, onChange }: PropsEditeurDeBloc) {
       <button type="button" onClick={() => maj([...d.effects, { name: "", description: "" }])} className="w-fit rounded-full border border-edge px-3 py-1 text-xs text-ink hover:bg-panel-raised">
         {t("ajouter")}
       </button>
-      {d.effect && <p className="text-xs text-ink-muted">{t("effetGarde")}</p>}
+      {d.effect ? (
+        <div className="flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-ink">{t("joue")}</span>
+            <button
+              type="button"
+              onClick={() => {
+                onErreurs([]);
+                const reste: ConditionEffectsBlockData = { ...d };
+                delete reste.effect;
+                onChange(reste);
+              }}
+              className="text-xs text-ink-muted hover:text-danger"
+            >
+              {t("nePlusJouer")}
+            </button>
+          </div>
+          <EffetDEtat effet={d.effect} onChange={(effect) => onChange({ ...d, effect })} onErreurs={onErreurs} />
+        </div>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <button
+            type="button"
+            onClick={() => onChange({ ...d, effect: effetDEtatNeuf(d.effects[0]?.name || "État") })}
+            className="w-fit rounded-full border border-edge px-3 py-1 text-xs text-ink hover:bg-panel-raised"
+          >
+            {t("jouer")}
+          </button>
+          <p className="text-xs text-ink-muted">{t("jouerAide")}</p>
+        </div>
+      )}
     </div>
   );
 }
