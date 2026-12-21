@@ -137,4 +137,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Une réaction **automatique** qui a une suite (`follow_up`) : la suite se joue d'office sur la créature du jet (`interveneOnRoll` avec `callerId`, `jouerLesSuitesAutomatiques` ; l’activation est branchée par les routes de jet, `brancherLesSuitesAutomatiques`, car les fenêtres ne peuvent l’importer), à la table (dégâts d'un PJ) et en solo.
 - `forced_save_failures[].target_effect` : la cible porte cet effet qui dure, posé par la lanceuse (`effetsAvecSource`), lu par les sauvegardes contre ses sorts au solo et à la table. La marque tombe à la fin du prochain tour de la lanceuse, ou dès qu'elle impose une sauvegarde (`forced_save`).
 - `disarm.immune` (`sheet.disarmImmune`, `gardeSonArme`) : un Désarmement ne fait rien lâcher au porteur, sauf Neutralisé.
-- Limite : le lien de l'Arme occulte ne nomme pas d'arme (toute arme tenue est gardée ; la convocation se dit au journal sans changer le sac). Choisir les armes liées demanderait une esquisse.
+- Limite d'alors (comblée plus bas) : le lien de l'Arme occulte ne nommait pas d'arme.
+
+*Chevalier occulte à 100 % : les armes liées.* Le lien nomme ses armes, sans esquisse (rangée d'action, grammaire §2.2 : le choix se déplie en pastilles sous la rangée). Briques ajoutées, génériques :
+
+- Ligne du sac `bonded_to` (l'entité liée) : un fait de jeu qui suit l'arme d'un sac à l'autre. Noyau pur `armesLiees.ts` (`lierUneArme`, `convoquerLArme`, `ouEstLArmeLiee`, `armeNommeeDansLaPhrase`).
+- Activation `bond_weapon {max}` : lier une arme du sac (refusé en combat, ou si l'arme est liée à une autre créature, harmonisée, ou s'il y a déjà `max` liens sans renoncer à l'un, `renonce`). Activation `summon_bonded` : l'arme liée revient en main, depuis son sac ou celui d'une autre créature (`listEntitiesHoldingItemsBondedTo`) ; un sac fermé à la personne qui joue laisse la main au MJ, dit au journal. Service `armesLieesSac.ts`, vérifié avant toute dépense, écrit après.
+- Le Désarmement ne garde en main que l'arme liée (`gardeSonArme` lit `bonded_to`).
+- Panneau des activations : pastilles « Arme à lier », « Renoncer au lien avec », « Arme à convoquer » (prop `armesDuSac`). Solo : la phrase nomme l'arme (« je lie ma hache », « je rappelle mon épée »).

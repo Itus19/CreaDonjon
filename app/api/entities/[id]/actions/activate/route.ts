@@ -51,6 +51,16 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   innate_uses_left: "Il reste un usage de Sorcellerie innée : les 2 points ne servent qu'une fois les usages épuisés.",
   target_filtered: "Cette créature ne peut pas être visée par cette règle (type, taille, état…).",
   effect_not_movable: "L'effet ne peut pas changer de cible : il n'est pas posé, ou sa cible n'est pas tombée.",
+  bond_in_combat: "Le lien se noue par un rituel d'une heure : pas en plein combat.",
+  bond_refused: "Cette arme ne peut pas être liée.",
+  weapon_not_bonded: "Aucune arme liée à convoquer : choisis-en une.",
+};
+/** V4-197 : pourquoi le lien est refusé, dit en clair (le `detail` du service). */
+const REFUS_DE_LIEN: Record<string, string> = {
+  item_not_found: "Choisis une arme de ton sac.",
+  bonded_to_other: "Elle est déjà liée à une autre créature.",
+  attuned: "Quelqu'un est harmonisé avec elle.",
+  too_many_bonds: "Tu as déjà assez d'armes liées : renonce d'abord à l'une d'elles.",
 };
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -81,9 +91,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     ...(body.creature !== undefined ? { creature: body.creature } : {}),
     ...(body.sparedParticipantIds ? { sparedParticipantIds: body.sparedParticipantIds } : {}),
     ...(body.partage ? { partage: body.partage.parts ? { parts: body.partage.parts } : {} } : {}),
+    ...(body.objetDuSac ? { objetDuSac: body.objetDuSac } : {}),
+    ...(body.renonce ? { renonce: body.renonce } : {}),
   });
   if (!result.ok) {
-    const message = MESSAGES[result.reason];
+    const refus = result.reason === "bond_refused" && result.detail ? REFUS_DE_LIEN[result.detail] : undefined;
+    const message = refus ? `${MESSAGES[result.reason]} ${refus}` : MESSAGES[result.reason];
     return NextResponse.json({ error: message, reason: result.reason, ...(result.detail ? { detail: result.detail } : {}) }, { status: 400 });
   }
   return NextResponse.json(result, { status: 200 });

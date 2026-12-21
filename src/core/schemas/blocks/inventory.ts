@@ -44,6 +44,11 @@ const zItemCommon = z.object({
    */
   conjured: z.literal("pact").optional(),
   /**
+   * V4-197 (brique `bond_weapon`) : l'arme est liée à cette entité par une aptitude (un rituel). Un fait de jeu qui
+   * suit l'arme d'un sac à l'autre : le Désarmement ne la fait pas lâcher, la convocation (`summon_bonded`) la rend en main.
+   */
+  bonded_to: z.string().min(1).max(64).optional(),
+  /**
    * V4-196 (G3) : d'où vient l'objet (la page du lieu, sa ville sur la carte, le jour de jeu), posé par le solo quand
    * l'objet entre dans le sac. Un objet pris à la destination depuis moins de six mois est l'« objet lié » d'une Téléportation.
    */

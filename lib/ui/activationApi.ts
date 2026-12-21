@@ -35,6 +35,9 @@ export interface DemandeActivation {
   sparedParticipantIds?: string[];
   /** V4-197 (Châtiment d'exaltation, esquisse A) : `{}` tire le total ; `parts` (par participant) le répartit. */
   partage?: { parts?: Record<string, number> };
+  /** V4-197 (Arme occulte) : la ligne du sac à lier ou à convoquer, et l'arme liée à laquelle on renonce ; le serveur revérifie le sac. */
+  objetDuSac?: string;
+  renonce?: string;
 }
 
 export interface ReponseActivation {

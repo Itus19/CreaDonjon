@@ -360,6 +360,9 @@ export const activateFeatureSchema = z.object({
     .optional(),
   /** V4-113 (brique C12) : le point d'arrivée d'une téléportation sur le plan (mètres) ; le serveur vérifie portée, place libre et vue. */
   destination: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
+  /** V4-197 (Arme occulte) : la ligne du sac à lier ou à convoquer, et l'arme liée à laquelle on renonce ; le serveur vérifie le sac. */
+  objetDuSac: z.string().min(1).max(64).optional(),
+  renonce: z.string().min(1).max(64).optional(),
 });
 
 /** V4-134 — Source de magie, depuis l'onglet Magie : convertir un emplacement en points, ou en créer un (niveau 5 au plus). */

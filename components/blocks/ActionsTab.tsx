@@ -405,6 +405,12 @@ export default function ActionsTab({
             const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
             return { id: item.id, nom: chip?.found ? chip.name : itemLabel(item), distance: weapon?.isRanged ?? true };
           })}
+          armesDuSac={inventaire.flatMap((item) => {
+            const ref = itemRef(item);
+            if (ref?.kind !== "rule" || !weaponByKey[ref.key]) return [];
+            const chip = itemChips.get(refIdentity(ref));
+            return [{ id: item.id, nom: chip?.found ? chip.name : itemLabel(item), enMain: item.equipped === true, ...(item.bonded_to ? { lieeA: item.bonded_to } : {}) }];
+          })}
         />
       )}
 

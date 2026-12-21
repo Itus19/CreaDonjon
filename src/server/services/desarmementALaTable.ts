@@ -66,12 +66,12 @@ export async function trancherLesDesarmements(
 
 async function lacherLArmeDuPj(supabase: TypedClient, p: { entityId: string; nom: string; campaignId: string; callerId: string; peutEcrire: boolean; etats: readonly string[] }): Promise<string> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, "fr");
-  // V4-197 (Arme occulte) : une arme liée ne s'arrache pas, sauf au porteur Neutralisé.
-  if (ctx && gardeSonArme(ctx.sheet, p.etats)) return `${p.nom} garde son arme : elle lui est liée.`;
   const sac = await loadInventory(supabase, p.entityId);
   if (!ctx || !sac) return `${p.nom} n'a pas d'arme à lâcher.`;
   const arme = armeTenueDuSac(sac.data.items, (i) => "ref" in i && i.ref.kind === "rule" && Boolean(ctx.weaponByKey[i.ref.key]));
   if (!arme) return `${p.nom} n'a pas d'arme à lâcher.`;
+  // V4-197 (Arme occulte) : une arme liée ne s'arrache pas, sauf au porteur Neutralisé.
+  if (gardeSonArme(ctx.sheet, p.etats, arme, p.entityId)) return `${p.nom} garde son arme : elle lui est liée.`;
   const cle = "ref" in arme && arme.ref.kind === "rule" ? arme.ref.key : null;
   const nomDeLArme = cle ? ((await resolveRuleNames(supabase, ctx.rulesetId, "fr", [cle])).get(cle) ?? cle) : "son arme";
   if (!p.peutEcrire) return `${p.nom} lâche ${nomDeLArme} : le MJ la retire de sa main.`;
