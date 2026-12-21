@@ -214,7 +214,7 @@ import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
-import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { rattrapeursPossibles, reglesDeChute } from "@/src/server/services/chuteAZero";
 import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/reactionsDuPj";
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
@@ -2662,6 +2662,33 @@ async function jouerTourDesPnjSansSelles(
           return true;
         }
       }
+      // V4-197 (Revitalisation, choix de l'auteur : proposée) : un compagnon vient de tomber à 0 PV ; le personnage
+      // peut le rattraper (sa Réaction, une ressource de sa fiche) ; le tour attend sa réponse.
+      if (!sansFenetre && jet.touche && cible.id !== pj.id && cible.is_ally && pj.entity_id && (pv.get(cible.id) ?? 0) <= 0 && (pv.get(pj.id) ?? 0) > 0) {
+        const pjAJour = { ...pj, hp_current: pv.get(pj.id) ?? pj.hp_current, ...(at[pj.id] ? { pos_x: at[pj.id]!.x, pos_y: at[pj.id]!.y } : {}) };
+        const tombee = { ...cible, hp_current: 0, ...(at[cible.id] ? { pos_x: at[cible.id]!.x, pos_y: at[cible.id]!.y } : {}) };
+        const [qui] = await rattrapeursPossibles(supabase, { tombee, participants: [pjAJour, tombee], round: combat.round, campaignId: params.campaignId, locale: params.locale ?? "fr", pcEntityIds: [pj.entity_id] });
+        if (qui) {
+          const suite = attaques.slice(i + 1).map((a) => a.name);
+          pause = {
+            combatId: combat.id,
+            pnjParticipantId: pnj.id,
+            ...(avantLePjSeulement ? { avantLePj: true } : {}),
+            naturel: 0,
+            total: 0,
+            degats: 0,
+            critique: false,
+            ca: 0,
+            phrase: "",
+            types: "",
+            reactionPj: { kind: "rattrapage", regle: qui.ruleKey, label: qui.label, pv: qui.pv },
+            cibleId: cible.id,
+            ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
+          };
+          faits.push(`${pj.label} peut rattraper ${cible.label} (${qui.label}).`);
+          return true;
+        }
+      }
     }
     return false;
   };
@@ -2671,8 +2698,6 @@ async function jouerTourDesPnjSansSelles(
    * décision part avec l'effet (`at_zero`), que le cœur commun suit sans trancher deux fois.
    */
   let chuteDuPj: Awaited<ReturnType<typeof reglesDeChute>>[string] | null | undefined;
-  /** V4-197 (Revitalisation) : la règle de chute lue pour chaque compagnon tombé ce passage (`null` : rien, ou déjà jouée). */
-  const chutesDesCompagnons = new Map<string, Awaited<ReturnType<typeof reglesDeChute>>[string] | null>();
   /**
    * V4-167 — les défenses du personnage aux dégâts (Rage, Protégé de dame Nature), avec ce que donnent les zones
    * où il se tient (Sanctuaire de dame Nature). Lues au premier coup typé qui le touche, une fois par tour.
@@ -2765,7 +2790,7 @@ async function jouerTourDesPnjSansSelles(
     }
     if (id === pj.id && avant > 0 && apres === 0 && pj.entity_id) {
       if (chuteDuPj === undefined) {
-        chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr", callerIsGm: true }))[`participant:${pj.id}`] ?? null;
+        chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
       }
       // Tué sur le coup (les dégâts restants atteignent les PV max) : aucune règle ne joue.
       if (chuteDuPj && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
@@ -2795,25 +2820,6 @@ async function jouerTourDesPnjSansSelles(
             ...(decision.depense && chuteDuPj.ressource?.entityId ? { depensePar: chuteDuPj.ressource.entityId } : {}),
           },
         };
-      }
-    }
-    // V4-197 (Revitalisation) : un compagnon du personnage qui tombe à 0 PV, rattrapé par le personnage (sa Réaction,
-    // une ressource de sa fiche), s'il est à portée sous la forme qui l'offre. Lu une fois par compagnon et par passage.
-    const compagnonTombe = id !== pj.id && avant > 0 && apres === 0 && pj.entity_id ? lignes.find((l) => l.id === id && l.is_ally) : undefined;
-    if (compagnonTombe && pj.entity_id && degats - avant < (compagnonTombe.hp_max ?? Number.POSITIVE_INFINITY)) {
-      if (!chutesDesCompagnons.has(id)) {
-        const lues = await reglesDeChute(supabase, { keys: [`participant:${id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr", callerIsGm: true });
-        chutesDesCompagnons.set(id, lues[`participant:${id}`] ?? null);
-      }
-      const chute = chutesDesCompagnons.get(id);
-      if (chute && chute.ressource?.entityId) {
-        const decision = decisionDeChute(chute.op, { label: chute.label, qui: chute.nom, degats, critique: false, types: [], ressource: chute.ressource, ...(chute.pv !== undefined ? { pv: chute.pv } : {}) });
-        chutesDesCompagnons.set(id, null);
-        if (decision.fait) faits.push(decision.fait);
-        if (decision.reste) {
-          pv.set(id, chute.pv ?? 1);
-          return { ...effet, at_zero: { stays: true, text: decision.fait, depense: decision.depense, ...(chute.pv !== undefined ? { pv: chute.pv } : {}), ...(decision.depense ? { depensePar: chute.ressource.entityId } : {}) } };
-        }
       }
     }
     pv.set(id, apres);
@@ -5114,7 +5120,10 @@ async function jouerTourDesPnjSansSelles(
         }
         if ((pv.get(pnj.id) ?? 0) <= 0 || !auCombat(pnj)) continue;
         const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
-        if (restantes.length > 0 && (pv.get(pj.id) ?? 0) > 0 && (await frapper(pnj, pj, restantes, "", enAttente.abri ?? 0))) break;
+        // V4-197 (Revitalisation) : rattrapé, le compagnon reste la cible de la suite ; laissé à terre, le personnage l'est.
+        const rattrape = enAttente.reactionPj.kind === "rattrapage" ? lignes.find((l) => l.id === enAttente.cibleId && (pv.get(l.id) ?? 0) > 0) : undefined;
+        const cibleDeLaSuite = rattrape ?? pj;
+        if (restantes.length > 0 && (pv.get(cibleDeLaSuite.id) ?? 0) > 0 && (await frapper(pnj, cibleDeLaSuite, restantes, "", enAttente.abri ?? 0))) break;
         continue;
       }
       // V4-67 (esquisse B) : la réponse à l'action prête ; puis il achève son tour (sa fuite, ou ses attaques).
@@ -7369,7 +7378,17 @@ async function jouerTourDesPnjSansSelles(
       ...(reflexes?.etape === "entre" && !fini ? { second_tour: true } : {}),
       // V4-65 : l'attaque d'opportunité offerte au personnage (la carte du fil), puis la réponse qu'il y a faite.
       ...(pause?.reactionPj
-        ? { reaction_pj: { pnj_participant_id: pause.pnjParticipantId, pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "", kind: pause.reactionPj.kind, label: pause.reactionPj.label, sort: pause.reactionPj.sort?.nom ?? null } }
+        ? {
+            reaction_pj: {
+              pnj_participant_id: pause.pnjParticipantId,
+              pnj_label: lignes.find((l) => l.id === pause!.pnjParticipantId)?.label ?? "",
+              kind: pause.reactionPj.kind,
+              label: pause.reactionPj.label,
+              sort: pause.reactionPj.sort?.nom ?? null,
+              // V4-197 (Revitalisation) : le compagnon tombé, nommé sur la carte.
+              ...(pause.reactionPj.kind === "rattrapage" ? { cible: lignes.find((l) => l.id === pause!.cibleId)?.label ?? "" } : {}),
+            },
+          }
         : {}),
       ...(enAttente?.reactionPj ? { reprise_reaction: { pnj_participant_id: enAttente.pnjParticipantId, reagi: params.reprise?.reaction?.reagi === true } } : {}),
       ...(reactionOubliee ? { reprise_reaction: { pnj_participant_id: reactionOubliee.pnjParticipantId, reagi: false } } : {}),

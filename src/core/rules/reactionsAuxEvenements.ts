@@ -225,3 +225,14 @@ export function retirerOffreDeReaction(usage: TurnUsage, offre: OffreDeReaction,
   const once = Object.fromEntries(Object.entries(usage.once).filter(([cle]) => cle !== cleDOffre(offre)));
   return { ...usage, once, ...(reactionAt ? { reaction_at: reactionAt } : {}) };
 }
+
+/**
+ * V4-197 (Revitalisation) — l'offre de rattraper une créature de son camp tombée à 0 PV : sa règle porte ce préfixe
+ * (`rattraper--<règle>`), pour que l'offre se reconnaisse sans nommer la règle (une règle personnelle, hors de Git).
+ */
+const PREFIXE_RATTRAPAGE = "rattraper--";
+export const regleDeRattrapage = (ruleKey: string): string => `${PREFIXE_RATTRAPAGE}${ruleKey}`;
+/** La règle qui rattrape, ou `null` si l'offre n'en est pas une. */
+export function regleQuiRattrape(regle: string): string | null {
+  return regle.startsWith(PREFIXE_RATTRAPAGE) && regle.length > PREFIXE_RATTRAPAGE.length ? regle.slice(PREFIXE_RATTRAPAGE.length) : null;
+}

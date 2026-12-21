@@ -37,6 +37,7 @@ import { spendFromBudget, type BudgetKind } from "@/src/core/rules/actionBudget"
 import { applyEffects, defensesAvecReductions, defensesFromStatBlock, type ApplyResult, type TurnActor, type TurnChange } from "@/src/core/rules/turn";
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
+import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
 import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
@@ -485,7 +486,7 @@ export async function applyResolvedEffects(
   // Robustesse de mort-vivant), puis les effets s'appliquent pour de bon, la chute tranchée coup par coup.
   const aBlanc = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
   const tombants = [...new Set(aBlanc.changes.flatMap((c) => (c.kind === "hp" && c.from.current > 0 && c.to.current === 0 ? [c.who] : [])))];
-  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr", callerIsGm: !params.signedWrites }) : {};
+  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
   for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
   const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
   // V4-115 (D11 + F5) : une créature qui régénère encore à 0 PV (le troll) en porte la marque : elle garde son tour,
@@ -877,6 +878,14 @@ export async function applyResolvedEffects(
       });
     } catch (err) {
       console.error("Expiration des effets à 0 PV impossible", err);
+    }
+    // V4-197 (Revitalisation, proposée) : à la table, l'offre de rattraper une créature de leur camp.
+    if (params.combatId) {
+      try {
+        changes.push(...(await offrirLesRattrapagesALaTable(supabase, { campaignId: params.campaignId, combatId: params.combatId, tombes, participants, signe: params.signedWrites !== undefined })));
+      } catch (err) {
+        console.error("Offre de rattrapage à 0 PV impossible", err);
+      }
     }
   }
   return { applied, persisted, changes, hints, ignored, applicationEventId, tombes };

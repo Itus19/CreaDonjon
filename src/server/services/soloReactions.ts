@@ -13,6 +13,7 @@ import { jetAuPassageDuPj } from "@/src/server/services/jetDuPjEnReaction";
 import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { rattraperLaTombee } from "@/src/server/services/rattrapage";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -51,12 +52,18 @@ export async function repondreReaction(
   let annule = false;
   let seulSurSoi = false;
   if (!params.reagir) {
-    faits = [offre.kind === "contresort" ? `${pj.label} laisse ${pnj.label} lancer son sort.` : `${pj.label} ne rend pas le coup.`];
+    const tombee = lignes.find((l) => l.id === pause.cibleId);
+    faits = [offre.kind === "contresort" ? `${pj.label} laisse ${pnj.label} lancer son sort.` : offre.kind === "rattrapage" ? `${pj.label} laisse ${tombee?.label ?? "son compagnon"} à terre.` : `${pj.label} ne rend pas le coup.`];
   } else {
     const ctx = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale);
     if (!ctx) return { ok: false, reason: "plus_en_attente" };
     await depenserReaction(supabase, pj, combat, params.callerId);
-    if (offre.kind === "contresort") {
+    if (offre.kind === "rattrapage") {
+      // V4-197 (Revitalisation) : la ressource de sa fiche, puis le compagnon remonte aux PV de la règle.
+      const tombee = lignes.find((l) => l.id === pause.cibleId);
+      if (!tombee) return { ok: false, reason: "plus_en_attente" };
+      faits = await rattraperLaTombee(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: pj.entity_id, regle: offre.regle, label: offre.label, pv: offre.pv ?? 1, tombee, combatId: combat.id, lignes, scene });
+    } else if (offre.kind === "contresort") {
       const sort = offre.sort;
       const r = await contrerLeSortDUnPnj(supabase, {
         ctx,

@@ -178,8 +178,8 @@ export function mapReactionPj(
   payload: Record<string, unknown>,
   suivants: readonly { seq: number; payload: Record<string, unknown> }[]
 ): FilItem | null {
-  const o = payload.reaction_pj as { pnj_participant_id?: unknown; pnj_label?: unknown; kind?: unknown; label?: unknown; sort?: unknown } | undefined;
-  if (!o || typeof o.pnj_participant_id !== "string" || (o.kind !== "contresort" && o.kind !== "represailles")) return null;
+  const o = payload.reaction_pj as { pnj_participant_id?: unknown; pnj_label?: unknown; kind?: unknown; label?: unknown; sort?: unknown; cible?: unknown } | undefined;
+  if (!o || typeof o.pnj_participant_id !== "string" || (o.kind !== "contresort" && o.kind !== "represailles" && o.kind !== "rattrapage")) return null;
   const reponse = suivants.find((e) => e.seq > base.seq && (e.payload.reprise_reaction as { pnj_participant_id?: unknown } | undefined)?.pnj_participant_id === o.pnj_participant_id);
   const reagi = (reponse?.payload.reprise_reaction as { reagi?: unknown } | undefined)?.reagi === true;
   return {
@@ -191,6 +191,7 @@ export function mapReactionPj(
     reaction: o.kind,
     label: typeof o.label === "string" ? o.label : "",
     sort: typeof o.sort === "string" ? o.sort : null,
+    ...(typeof o.cible === "string" ? { cible: o.cible } : {}),
     etat: !reponse ? "en_attente" : reagi ? "reagi" : "laisse",
   };
 }

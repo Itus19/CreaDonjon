@@ -198,6 +198,11 @@ export const zRollTrigger = z
      * contact de la cible (`elanDuDernierPas`). Le jet le dit (`PendingRoll.elan`) ; ne le disant pas, non.
      */
     last_move_into_contact: z.object({ min_m: z.number().positive().max(30) }).optional(),
+    /**
+     * V4-197 (Fureur divine) : seulement la première touche du tour : offerte une fois, elle est comptée dès que la
+     * fenêtre s'ouvre, prise ou non ; il faut une limite « une fois par tour » (`limit`).
+     */
+    first_hit: z.literal(true).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -212,6 +217,7 @@ export const zRollTrigger = z
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
     if (t.last_move_into_contact && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« après un élan » ne se dit que d'une attaque ou de ses dégâts." });
+    if (t.first_hit && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« la première touche du tour » ne se dit que d'un jet de dégâts." });
     if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
   });

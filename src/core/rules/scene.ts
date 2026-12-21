@@ -377,9 +377,11 @@ export interface SceneState {
      * `suite` contre le personnage). La règle de la fiche qui réagit, et son nom.
      */
     reactionPj?: {
-      kind: "contresort" | "represailles";
+      /** V4-197 (Revitalisation) : `rattrapage`, rattraper le compagnon `cibleId` tombé à 0 PV (`pv` : ses PV après). */
+      kind: "contresort" | "represailles" | "rattrapage";
       regle: string;
       label: string;
+      pv?: number;
       sort?: {
         nom: string;
         cle: string;
@@ -741,9 +743,10 @@ export const zSceneState = z.object({
       pret: z.object({ declencheur: z.enum(["approche", "attaque", "sort", "sortie"]), cibles: z.array(z.string().min(1)).max(20) }).optional(),
       reactionPj: z
         .object({
-          kind: z.enum(["contresort", "represailles"]),
+          kind: z.enum(["contresort", "represailles", "rattrapage"]),
           regle: z.string().min(1).max(120),
           label: z.string().min(1).max(120),
+          pv: z.number().int().min(1).max(999).optional(),
           sort: z
             .object({
               nom: z.string().min(1).max(120),

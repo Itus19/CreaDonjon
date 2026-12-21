@@ -3,13 +3,12 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 
 /**
- * V4-197 (Revitalisation) — un personnage de son camp, à portée et sous la forme qui l'offre, rattrape la créature
- * qui tombe à 0 PV : sa Réaction et une ressource de sa fiche ; elle se retrouve à autant de PV que la formule le dit.
+ * V4-197 (Revitalisation, proposée) — qui peut rattraper la créature de son camp qui vient de tomber à 0 PV : à
+ * portée, sous la forme qui l'offre, sa Réaction libre ce round et sa ressource encore là. Rien n'est dépensé.
  */
 
 vi.mock("server-only", () => ({}));
 let forme = true;
-let reactionLibre = true;
 vi.mock("@/src/server/repos/campaigns", () => ({ listCampaignCharacters: async () => [{ entity_id: "hild", is_pc: true }] }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: async () => [] }));
 const revitalisation = {
@@ -31,31 +30,37 @@ vi.mock("@/src/server/services/runtimeState", () => ({ getEntityRuntimeState: as
 vi.mock("@/src/server/services/rules", () => ({ getRuleEntryForWorld: async () => null }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => null }));
 vi.mock("@/src/server/services/actorNumbers", () => ({ actorNumbersFor: () => ({}) }));
-vi.mock("@/src/server/services/turnBudgetWrite", () => ({ depenserReactionPour: async () => reactionLibre }));
 
-const { reglesDeChute } = await import("./chuteAZero");
+const { rattrapeursPossibles, reglesDeChute } = await import("./chuteAZero");
 const supabase = {} as SupabaseClient<Database>;
-const lignes = (x: number, allie = true) =>
-  [
-    { id: "h", entity_id: "hild", label: "Hild", hp_current: 30, pos_x: 0, pos_y: 0, is_ally: true },
-    { id: "c", entity_id: null, label: "Corbeau", hp_current: 0, pos_x: x, pos_y: 0, is_ally: allie },
-  ] as never;
-const lire = (x: number, allie = true) => reglesDeChute(supabase, { keys: ["participant:c"], participants: lignes(x, allie), pcEntityIds: new Set(["hild"]), campaignId: "c", locale: "fr", callerIsGm: true });
+const usage = (reactionAt: string | null) => ({ once: {}, reaction_at: reactionAt });
+const lignes = (x: number, allie = true, reactionAt: string | null = null) => {
+  const hild = { id: "h", entity_id: "hild", label: "Hild", hp_current: 30, pos_x: 0, pos_y: 0, is_ally: true, turn_usage: usage(reactionAt) };
+  const corbeau = { id: "c", entity_id: null, label: "Corbeau", hp_current: 0, pos_x: x, pos_y: 0, is_ally: allie, turn_usage: null };
+  return [hild, corbeau] as never as Parameters<typeof rattrapeursPossibles>[1]["participants"];
+};
+const lire = (x: number, allie = true, reactionAt: string | null = null) => {
+  const ls = lignes(x, allie, reactionAt);
+  return rattrapeursPossibles(supabase, { tombee: ls[1]!, participants: ls, round: 3, campaignId: "c", locale: "fr" });
+};
 
-describe("V4-197 — Revitalisation à la chute d'un allié", () => {
-  it("à 9 m, sous la forme : reste debout à 1 + 13 PV, la Rage payée par le barbare", async () => {
+describe("V4-197 — rattraper un allié qui tombe (Revitalisation)", () => {
+  it("à 6 m, sous la forme, Réaction libre : Hild peut le relever à 1 + 13 PV", async () => {
     forme = true;
-    reactionLibre = true;
-    const r = await lire(6);
-    expect(r["participant:c"]).toMatchObject({ op: { op: "stay_at_1" }, pv: 14, ressource: { key: "rage", disponible: true, entityId: "hild" } });
+    expect(await lire(6)).toMatchObject([{ entityId: "hild", ruleKey: "zelateur", pv: 14, ressource: "rage" }]);
   });
-  it("trop loin, hors de la forme, Réaction déjà prise ou ennemi : rien", async () => {
-    expect((await lire(12))["participant:c"]).toBeUndefined();
-    expect((await lire(6, false))["participant:c"]).toBeUndefined();
-    reactionLibre = false;
-    expect((await lire(6))["participant:c"]).toBeUndefined();
-    reactionLibre = true;
+  it("trop loin, un ennemi, la Réaction déjà prise ce round, ou hors de la forme : personne", async () => {
+    forme = true;
+    expect(await lire(12)).toEqual([]);
+    expect(await lire(6, false)).toEqual([]);
+    expect(await lire(6, true, "3:1")).toEqual([]);
     forme = false;
-    expect((await lire(6))["participant:c"]).toBeUndefined();
+    expect(await lire(6)).toEqual([]);
+  });
+  it("la chute elle-même ne joue plus rien d'office : c'est une offre", async () => {
+    forme = true;
+    const ls = lignes(6);
+    const r = await reglesDeChute(supabase, { keys: ["participant:c"], participants: ls, pcEntityIds: new Set(["hild"]), campaignId: "c", locale: "fr" });
+    expect(r["participant:c"]).toBeUndefined();
   });
 });

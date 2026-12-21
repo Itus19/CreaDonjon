@@ -478,6 +478,9 @@ export async function interveneOnRoll(
   // Après l'automatique, l'éligibilité peut avoir changé (Chance a relancé un 1) : on la refait.
   const again = automatic.length === 0 ? choices : eligibleReactions({ roll, candidates: params.pool.candidates, ctx: params.pool.ctx, teams: params.pool.teams, stamp, rng: serverRng, positions: params.pool.positions }).choices;
   if (again.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
+  // V4-197 (Fureur divine) : offerte à la première touche du tour, elle s'y compte, prise ou non.
+  const premieres = again.filter((e) => e.premiereTouche);
+  if (premieres.length > 0) await recordAutomaticLimits(supabase, { campaignId: params.campaignId, pool: params.pool, automatic: premieres, stamp, callerIsGm: params.callerIsGm });
   const ordered = [...again].sort((a, b) => rank(a, roll) - rank(b, roll));
 
   const frappesDe = (e: EligibleReaction): VueDeFrappe | null =>
