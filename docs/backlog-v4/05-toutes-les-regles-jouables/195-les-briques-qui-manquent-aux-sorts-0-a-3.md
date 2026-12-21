@@ -163,3 +163,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 - Identification reçoit son effet décrit (genre `described`). Le moteur la jouait déjà (V4-95 : la ligne du sac nommée, sinon la première inconnue), mais la couverture la disait « non évaluée ».
 - La durée timée gagne `permanent_from_slot`. Lancé à ce niveau ou plus haut, l'effet dure jusqu'à dissipation, sans compte à rebours. Malédiction s'en sert au niveau 9, et l'écart de couverture correspondant est retiré.
+
+## Fait, vingt-cinquième lot : Souffle du dragon donné à une autre créature (nouvelle PR, 21 décembre)
+
+- Les cibles d'une activation gagnent `self_if_none`. L'activation vise une créature, et le lanceur lui-même quand personne n'est visé, en combat aussi. La règle vit dans le noyau (`viseSoiFauteDeCible`, testé) et `featureActivation` l'emploie.
+- Souffle du dragon se donne à la créature touchée. Le DD du lanceur est figé avec les dés dans les valeurs du jeton (`token.dc`), et la créature qui porte le souffle l'exhale avec ce DD.
+- Il reste une limite : une créature menée par le moteur (un compagnon, un monstre) n'exhale pas d'elle-même.

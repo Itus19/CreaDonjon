@@ -18641,7 +18641,7 @@
     }
   },
   "dragon-s-breath": {
-    "_regle": "V4-195 — Souffle du dragon : action Bonus, concentration 1 minute ; le lanceur choisit un type (acide, feu, foudre, froid, poison) et peut, par une action, exhaler un Cône de 4,50 m : JS de Dextérité, 3d6 du type (1d6 de plus par niveau au-delà du 2e), moitié sur une réussite.",
+    "_regle": "V4-195 — Souffle du dragon : action Bonus, concentration 1 minute ; le lanceur touche une créature consentante (lui-même quand personne n'est visé, `targets.self_if_none`) et choisit un type (acide, feu, foudre, froid, poison) et peut, par une action, exhaler un Cône de 4,50 m : JS de Dextérité, 3d6 du type (1d6 de plus par niveau au-delà du 2e), moitié sur une réussite. Le DD et les dés sont figés à la pose (`token.values`) : la créature qui porte le souffle exhale avec le DD du lanceur.",
     "activation": {
       "activations": [
         {
@@ -18658,12 +18658,13 @@
             }
           },
           "targets": {
-            "kind": "self"
+            "kind": "creature",
+            "self_if_none": true
           },
           "effects": [
             {
               "action": "apply_effect",
-              "who": "self",
+              "who": "target",
               "effect": "dragon-s-breath-fire"
             }
           ],
@@ -18677,7 +18678,7 @@
               "effects": [
                 {
                   "action": "apply_effect",
-                  "who": "self",
+                  "who": "target",
                   "effect": "dragon-s-breath-acid"
                 }
               ]
@@ -18691,7 +18692,7 @@
               "effects": [
                 {
                   "action": "apply_effect",
-                  "who": "self",
+                  "who": "target",
                   "effect": "dragon-s-breath-fire"
                 }
               ]
@@ -18705,7 +18706,7 @@
               "effects": [
                 {
                   "action": "apply_effect",
-                  "who": "self",
+                  "who": "target",
                   "effect": "dragon-s-breath-lightning"
                 }
               ]
@@ -18719,7 +18720,7 @@
               "effects": [
                 {
                   "action": "apply_effect",
-                  "who": "self",
+                  "who": "target",
                   "effect": "dragon-s-breath-cold"
                 }
               ]
@@ -18733,7 +18734,7 @@
               "effects": [
                 {
                   "action": "apply_effect",
-                  "who": "self",
+                  "who": "target",
                   "effect": "dragon-s-breath-poison"
                 }
               ]
@@ -18768,7 +18769,7 @@
               "ability": "dex",
               "dc": {
                 "op": "ref",
-                "name": "spell_save_dc"
+                "name": "token.dc"
               },
               "on_fail": [
                 {
@@ -18846,7 +18847,7 @@
               "ability": "dex",
               "dc": {
                 "op": "ref",
-                "name": "spell_save_dc"
+                "name": "token.dc"
               },
               "on_fail": [
                 {
@@ -18924,7 +18925,7 @@
               "ability": "dex",
               "dc": {
                 "op": "ref",
-                "name": "spell_save_dc"
+                "name": "token.dc"
               },
               "on_fail": [
                 {
@@ -19002,7 +19003,7 @@
               "ability": "dex",
               "dc": {
                 "op": "ref",
-                "name": "spell_save_dc"
+                "name": "token.dc"
               },
               "on_fail": [
                 {
@@ -19080,7 +19081,7 @@
               "ability": "dex",
               "dc": {
                 "op": "ref",
-                "name": "spell_save_dc"
+                "name": "token.dc"
               },
               "on_fail": [
                 {
@@ -19166,6 +19167,10 @@
                     "value": 1
                   }
                 ]
+              },
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
               }
             }
           }
@@ -19201,6 +19206,10 @@
                     "value": 1
                   }
                 ]
+              },
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
               }
             }
           }
@@ -19236,6 +19245,10 @@
                     "value": 1
                   }
                 ]
+              },
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
               }
             }
           }
@@ -19271,6 +19284,10 @@
                     "value": 1
                   }
                 ]
+              },
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
               }
             }
           }
@@ -19306,6 +19323,10 @@
                     "value": 1
                   }
                 ]
+              },
+              "dc": {
+                "op": "ref",
+                "name": "spell_save_dc"
               }
             }
           }
@@ -19316,7 +19337,7 @@
       "gaps": [
         {
           "text": "Vous touchez physiquement une créature consentante",
-          "missing": "Le souffle se donne au lanceur ; pour une autre créature consentante, son exhalaison se joue à la main (V4-195).",
+          "missing": "Le souffle se donne au lanceur ou à la créature touchée, qui l'exhale avec le DD du lanceur ; une créature menée par le moteur (compagnon, monstre) ne l'exhale pas d'elle-même, le MJ ou le récit la fait souffler (V4-195).",
           "brick": "other"
         }
       ]

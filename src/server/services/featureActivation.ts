@@ -10,7 +10,7 @@ import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
@@ -715,7 +715,7 @@ export async function activateFeature(
     // V3.1-185 : hors combat, personne à viser ; une aptitude qui vise une créature ou un allié s'applique à soi
     // (Imposition des mains : « qui peut être vous-même »). Viser un adversaire reste refusé (`no_target`).
     targetIds:
-      cibles.length === 0 && combatId === null && (activation.targets.kind === "creature" || activation.targets.kind === "ally")
+      viseSoiFauteDeCible(activation.targets, cibles.length, combatId !== null)
         ? [params.entityId]
         : cibles.map((id) => `participant:${id}`),
     ctx: sceneCtx,

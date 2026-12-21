@@ -374,3 +374,13 @@ export const onceApresLaRegle = (ruleKey: string): string => `apres:${ruleKey}`;
 export function onceAJouer(ruleKey: string, features: readonly { activation?: { activations: readonly { after_rule?: readonly string[] }[] } }[]): string[] {
   return features.some((f) => (f.activation?.activations ?? []).some((a) => a.after_rule?.includes(ruleKey))) ? [onceApresLaRegle(ruleKey)] : [];
 }
+
+/**
+ * V3.1-185, V4-195 — personne n'est visé : l'activation se donne-t-elle à qui agit ? Hors combat, une aptitude qui
+ * vise une créature ou un allié s'applique à soi (Imposition des mains) ; avec `self_if_none` (Souffle du dragon),
+ * en combat aussi. Viser un adversaire n'y tombe jamais.
+ */
+export function viseSoiFauteDeCible(targets: { kind: string; self_if_none?: true }, nombreDeCibles: number, enCombat: boolean): boolean {
+  if (nombreDeCibles > 0 || (targets.kind !== "creature" && targets.kind !== "ally")) return false;
+  return !enCombat || targets.self_if_none === true;
+}

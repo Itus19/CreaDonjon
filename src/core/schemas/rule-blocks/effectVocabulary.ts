@@ -106,6 +106,8 @@ export const zEffectTargets = z
     count: zFormulaNode.optional(),
     range: zEffectRange.optional(),
     must_see: z.boolean().optional(),
+    /** V4-195 (Souffle du dragon) : une créature (« vous touchez une créature consentante »), soi-même quand personne n'est visé, en combat aussi. */
+    self_if_none: z.literal(true).optional(),
     /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
     area: zEffectArea.optional(),
     /**
