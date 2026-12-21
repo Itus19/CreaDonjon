@@ -635,6 +635,11 @@ export const zDurableEffect = z.object({
   aura: zAura.optional(),
   /** V4-197 (Vœu d'hostilité) : une seule instance par source ; reposé sur une autre créature, il tombe de la précédente. */
   unique_per_source: z.literal(true).optional(),
+  /**
+   * V4-197 (Forme stellaire : « prend fin si vous réutilisez cette aptitude ») : les autres effets de la même règle
+   * que celui-ci remplace sur le même porteur quand il est posé (une constellation chasse l'autre).
+   */
+  replaces: z.array(z.string().min(1)).min(1).max(8).optional(),
   /** V4-105 (D8) : ce que le porteur ne peut plus faire tant qu'il dure. */
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   /** V4-105 (D9) : les jets contre le porteur, ses sauvegardes changées d'office. */

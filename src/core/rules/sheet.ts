@@ -551,6 +551,11 @@ export interface DerivedSheet {
   dangerSense: boolean;
   /** V4-136 (Esprit occulte, cible `concentration_advantage`) : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration. */
   concentrationAdvantage: boolean;
+  /**
+   * V4-197 (Forme stellaire : Dragon, cibles `d20_floor.<clé>`) : le d20 compte au moins cette valeur pour ces jets —
+   * `check.<carac>` (tests de caractéristique et de compétence), `concentration` (maintien de la Concentration).
+   */
+  planchersDuD20?: Readonly<Record<string, number>>;
   /** V4-173 (Chasseur implacable) : les sorts dont subir des dégâts ne rompt pas la Concentration (`concentration_kept.<sort>`). */
   concentrationKept: string[];
   /** V4-173 (Cauchemar de la horde) : les attaques d'opportunité contre le personnage ont le Désavantage. */
@@ -1381,6 +1386,8 @@ export function characterSheet(
   // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
   const dangerSense = drapeau("danger_sense");
   const concentrationAdvantage = drapeau("concentration_advantage");
+  const planchersDuD20: Record<string, number> = {};
+  for (const m of allModifiers) if (m.target.startsWith("d20_floor.") && (m.value ?? 0) > 1) planchersDuD20[m.target.slice("d20_floor.".length)] = Math.max(planchersDuD20[m.target.slice("d20_floor.".length)] ?? 0, Math.min(20, m.value!));
   const concentrationKept = defensesDe("concentration_kept.");
   const opportunityDisadvantage = drapeau("opportunity_attacks_against.disadvantage");
   const shortRestExhaustion = drapeau("short_rest.exhaustion");
@@ -1492,7 +1499,7 @@ export function characterSheet(
         alwaysPrepared: s.alwaysPrepared,
         ...(s.inWildShape ? { inWildShape: true as const } : {}),
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
-        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}) : {}),
+        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}, Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].mod]))) : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
           : {}),
@@ -1507,7 +1514,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
@@ -1534,8 +1541,10 @@ const SANS_DE: Rng = {
  * V4-173 — le lancer gratuit d'un sort accordé, sa colonne de classe lue (Ennemi juré : `class_specific_favored_enemies`).
  * Une colonne absente ou nulle : pas de lancer gratuit (jamais un nombre inventé).
  */
-function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, number>>): { freeCast?: FreeCastResolu } {
+function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, number>>, mods: Readonly<Record<string, number>> = {}): { freeCast?: FreeCastResolu } {
   if (typeof fc.uses !== "object") return { freeCast: { ...fc, uses: fc.uses } };
+  // V4-197 (Carte stellaire) : autant que le modificateur de la caractéristique, au moins une fois.
+  if ("ability" in fc.uses) return { freeCast: { ...fc, uses: Math.max(1, mods[fc.uses.ability] ?? 0) } };
   const n = colonnes[fc.uses.column] ?? 0;
   return n > 0 ? { freeCast: { ...fc, uses: n } } : {};
 }

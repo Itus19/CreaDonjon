@@ -308,13 +308,14 @@ export function concentrationSaveDc(damage: number): number {
  * (Mage de guerre) garde le meilleur dé, le désavantage le pire.
  */
 export function concentrationCheck(
-  params: { damage: number; mod: number; rollState: "advantage" | "disadvantage" | "normal" },
+  params: { damage: number; mod: number; rollState: "advantage" | "disadvantage" | "normal"; /** V4-197 (Dragon) : le d20 compte au moins cette valeur. */ plancher?: number },
   rng: { nextInt(max: number): number }
 ): { dc: number; natural: number; total: number; kept: boolean } {
   const dc = concentrationSaveDc(params.damage);
   const first = rng.nextInt(20) + 1;
   const second = params.rollState === "normal" ? first : rng.nextInt(20) + 1;
-  const natural = params.rollState === "advantage" ? Math.max(first, second) : params.rollState === "disadvantage" ? Math.min(first, second) : first;
+  const tire = params.rollState === "advantage" ? Math.max(first, second) : params.rollState === "disadvantage" ? Math.min(first, second) : first;
+  const natural = Math.max(tire, params.plancher ?? 0);
   const total = natural + params.mod;
   return { dc, natural, total, kept: total >= dc };
 }

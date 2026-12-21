@@ -239,6 +239,8 @@ async function recordAndBuildOutcome(
     echecDOffice?: string;
     /** V4-130 (Puissance indomptable) : le total ne descend pas sous ce plancher (la valeur de Force). */
     plancher?: { value: number; label: string };
+    /** V4-197 (Forme stellaire : Dragon) : le d20 compte au moins cette valeur. */
+    plancherDuD20?: { value: number; label: string };
   }
 ): Promise<RollOutcome> {
   const modifier = params.chips.reduce((sum, c) => sum + c.value, 0);
@@ -254,6 +256,11 @@ async function recordAndBuildOutcome(
     : resolveCheckRoll({ modifier, advantage: params.advantage, bonusDice: params.dice }, serverRng);
   let { total, trace } = rolled;
   const { ast, expression } = rolled;
+  const naturelTire = params.plancherDuD20 && !params.echecDOffice && !params.react?.preset ? naturalD20FromTrace(trace) : undefined;
+  if (params.plancherDuD20 && naturelTire !== undefined && naturelTire !== null && naturelTire < params.plancherDuD20.value) {
+    total += params.plancherDuD20.value - naturelTire;
+    trace = [...trace, { text: `${params.plancherDuD20.label} : le d20 compte ${params.plancherDuD20.value}`, value: total }];
+  }
   if (params.plancher && !params.echecDOffice && total < params.plancher.value) {
     total = params.plancher.value;
     trace = [...trace, { text: params.plancher.label, value: params.plancher.value }];
@@ -367,6 +374,12 @@ async function etatsDuPersonnage(supabase: TypedClient, ctx: CharacterActionCont
   return profilDEtats({ conditions: conditionsWithSource(state.conditions, surLaLigne), effets: ctx.activeEffects.map(briquesDeLEffet), immunites, definitions });
 }
 
+/** V4-197 (Forme stellaire : Dragon) — le d20 d'un test de cette caractéristique compte au moins la valeur de la fiche. */
+function plancherDuD20(ctx: CharacterActionContext, ability: Ability): { plancherDuD20?: { value: number; label: string } } {
+  const v = ctx.sheet.planchersDuD20?.[`check.${ability}`];
+  return v ? { plancherDuD20: { value: v, label: "Plancher du d20" } } : {};
+}
+
 /** V4-130 — Puissance indomptable : le plancher d'un test ou d'une sauvegarde de Force (la valeur de Force), s'il compte. */
 function plancherDeForce(ctx: CharacterActionContext, test: Parameters<typeof totalDeLaFiche>[1]): { plancher?: { value: number; label: string } } {
   const plancher = totalDeLaFiche(ctx.sheet, test, Number.NEGATIVE_INFINITY);
@@ -403,6 +416,7 @@ export async function rollAbilityCheck(
     // V4-130 : l'avantage de la fiche (la Rage aux tests de Force) compte aussi.
     advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: params.ability })),
     ...plancherDeForce(ctx, { kind: "ability", key: params.ability }),
+    ...plancherDuD20(ctx, params.ability),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,
@@ -477,6 +491,7 @@ export async function rollSkillCheck(
     skill: params.skill,
     advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal"),
     ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
+    ...plancherDuD20(ctx, SKILL_ABILITIES[params.skill]),
     dc: params.dc,
     hidden: params.hidden,
     isAdmin,

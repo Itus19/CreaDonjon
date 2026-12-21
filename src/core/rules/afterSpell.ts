@@ -13,6 +13,8 @@ export interface CastSpellInfo {
   school: string | null;
   /** Le niveau de l'emplacement dépensé ; 0 : sort mineur, aucun emplacement. */
   slotLevel: number;
+  /** V4-197 : le sort rend des points de vie ; absent : non. */
+  heals?: boolean;
 }
 
 /** Les écoles telles que les traductions françaises les écrivent (`ruleset_entry_translations`), vers leur nom anglais. */
@@ -39,6 +41,7 @@ export function canonicalSchool(school: string | null): SpellSchool | null {
 export function spellCastMatches(trigger: SpellCastTrigger, cast: CastSpellInfo): boolean {
   if (trigger.with_slot && cast.slotLevel <= 0) return false;
   if (trigger.cantrip && cast.slotLevel !== 0) return false;
+  if (trigger.heals && cast.heals !== true) return false;
   if (!trigger.schools) return true;
   const ecole = canonicalSchool(cast.school);
   return ecole !== null && trigger.schools.includes(ecole);

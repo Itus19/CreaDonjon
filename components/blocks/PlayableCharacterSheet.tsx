@@ -305,7 +305,7 @@ export default function PlayableCharacterSheet({
     suiteDuSort: (sort) =>
       suiteApresSort({
         features: sheet.features,
-        sort: { school: sort.ecole, slotLevel: sort.niveauLance },
+        sort: { school: sort.ecole, slotLevel: sort.niveauLance, ...(sort.genre === "heal" ? { heals: true } : {}) },
         entityId,
         campaignId,
         textes: {

@@ -1180,6 +1180,15 @@ export async function activateFeature(
     effet.fabrique = ligne.id;
     lignesFabriquees.push({ entityId: porteur.entityId, ligne });
   }
+  // V4-197 (Forme stellaire) : l'effet reposé remplace le même, et ceux qu'il déclare remplacer (`replaces`).
+  const remplaces = new Map(block.durable_effects.map((d) => [d.id, new Set([d.id, ...(d.replaces ?? [])])]));
+  const remplaceLaLigne = (pose: string, ligne: unknown) => typeof ligne === "string" && (ligne === pose || (remplaces.get(pose)?.has(ligne) ?? false));
+  // V4-197 (Constellations scintillantes) : la durée qui restait à l'effet remplacé, par porteur et effet posé.
+  const dureesGardees = new Map<string, unknown>();
+  const garderLaDuree = (cle: string, row: { payload: unknown; duration: unknown }, pose: string) => {
+    if (activation.keeps_replaced_duration && (row.payload as { effectId?: unknown } | null)?.effectId !== pose) dureesGardees.set(cle, row.duration);
+  };
+  const cleDePorteur = (porteur: ReturnType<typeof bearerOf>, effectId: string) => `${"entityId" in porteur ? porteur.entityId : porteur.participantId}|${effectId}`;
   if (porteursDirects.length > 0) {
     const existants = await listFeatureEffectsForBearers(supabase, {
       campaignId: params.campaignId,
@@ -1201,8 +1210,11 @@ export async function activateFeature(
         continue;
       }
       for (const row of existants) {
-        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
+        const memeEffet = remplaceLaLigne(effet.effectId, (row.payload as { effectId?: unknown } | null)?.effectId);
+        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) {
+          garderLaDuree(cleDePorteur(porteur, effet.effectId), row, effet.effectId);
+          await deleteFeatureEffect(supabase, row.id);
+        }
       }
     }
   }
@@ -1217,8 +1229,11 @@ export async function activateFeature(
     for (const { effet, porteur } of porteursSignes) {
       for (const row of duCombat) {
         const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
-        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
+        const memeEffet = remplaceLaLigne(effet.effectId, (row.payload as { effectId?: unknown } | null)?.effectId);
+        if (memePorteur && memeEffet && row.source_key === params.ruleKey) {
+          garderLaDuree(cleDePorteur(porteur, effet.effectId), row, effet.effectId);
+          signes.push({ kind: "effect_remove", id: row.id });
+        }
       }
     }
   }
@@ -1240,7 +1255,9 @@ export async function activateFeature(
   }
   for (const effet of plan.plan.applied) {
     const porteur = bearerOf(effet, participants, pcEntityIds);
-    const ligne = effectToRow(effet, params.ruleKey);
+    const ligneEntiere = effectToRow(effet, params.ruleKey);
+    const dureeGardee = dureesGardees.get(cleDePorteur(porteur, effet.effectId));
+    const ligne = dureeGardee !== undefined ? { ...ligneEntiere, duration: dureeGardee as typeof ligneEntiere.duration } : ligneEntiere;
     const ecritDirect = params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId);
     if (ecritDirect) {
       await insertFeatureEffect(supabase, {
