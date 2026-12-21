@@ -1,11 +1,14 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { ClassProgressionBlockData } from "@/src/core/schemas/rule-blocks";
 import { getReusableTestAccount, type ReusableAccount } from "../testUtils/reusableTestAccounts";
 
 vi.mock("server-only", () => ({}));
 const { enregistrerFiche, lireFichePourEditeur } = await import("./editeurDeFiche");
 const { createRulesetVariant, resolveEntryBlocksInRuleset } = await import("./rules");
+const { assembleResolvedRuleset } = await import("./resolvedRuleset");
+const { aptitudesDeLaClasse, avecAptitudes, progressionNeuve } = await import("@/lib/ui/classeEditeur");
 
 /**
  * V4-63 (ADR 0181) — l'éditeur de fiche unique écrit dans la VARIANTE du monde,
@@ -309,6 +312,47 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     if (!lue.ok) throw new Error(lue.reason);
     expect(await enregistrerFiche(client(), { worldId, entryKey: "goblin-warrior", entryType: "monster", name: lue.fiche.name, blocks: lue.fiche.blocks, locale: "fr" })).toMatchObject({ ok: true });
     const { count } = await admin.from("ruleset_overrides").select("id", { count: "exact", head: true }).eq("ruleset_id", variantId).eq("entry_key", "goblin-warrior");
+    expect(count).toBe(0);
+  });
+
+  it("crée une classe avec une aptitude nouvelle à deux niveaux ; une classe du SRD relue par l'éditeur et rouverte sans changement n'écrit rien", async () => {
+    const progression = progressionNeuve();
+    progression.rows[0]!.features = [{ feature: "nouvelle:1" }];
+    progression.rows[4]!.features = [{ feature: "nouvelle:1" }];
+    const r = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "class",
+      name: "Forgeron de runes",
+      blocks: [
+        {
+          block_type: "class_basics",
+          data: { hit_die: 10, saving_throw_proficiencies: ["str", "con"], armor_proficiencies: ["Light Armor"], caster_weight: { fraction: "third", rounding: "up" }, skill_choices: { count: 2, options: ["athletics", "history", "arcana"] } },
+        },
+        { block_type: "spellcasting_progression", data: { ability: "int", starts_at_level: 3, info: [] } },
+        { block_type: "class_progression", data: { ...progression, nouvelles: [{ ref: "nouvelle:1", name: "Rune gravée", text: "Vous gravez une rune." }] } },
+        { block_type: "subclass_slot", data: { label: "Atelier", chosen_at_level: 3 } },
+      ],
+    });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.entryKey).toBe("forgeron-de-runes");
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: r.entryKey });
+    if (!lue.ok) throw new Error(lue.reason);
+    const cp = lue.fiche.blocks.find((b) => b.block_type === "class_progression")?.data as ClassProgressionBlockData;
+    expect(aptitudesDeLaClasse(cp)).toEqual([{ feature: "forgeron-de-runes-rune-gravee", niveaux: [1, 5] }]);
+    expect(await lireFichePourEditeur(client(), { worldId, entryKey: "forgeron-de-runes-rune-gravee" })).toMatchObject({ ok: true, fiche: { entryType: "feature", name: "Rune gravée" } });
+
+    // Elle se joue à la création de personnage comme une classe du SRD : ses blocs, pas de données d'origine.
+    const assemblee = await assembleResolvedRuleset(client(), r.rulesetId, { classes: [{ key: "forgeron-de-runes", level: 5 }] }, "fr");
+    expect(assemblee.ruleset.classes["forgeron-de-runes"]).toMatchObject({ hitDie: 10, savingThrowProficiencies: ["str", "con"], spellcasting: { ability: "int" } });
+    expect(assemblee.remainingChoices.find((c) => c.id === "forgeron-de-runes.skills")).toMatchObject({ count: 2, options: ["athletics", "history", "arcana"] });
+    expect(assemblee.ruleset.features["forgeron-de-runes-rune-gravee"]).toBeDefined();
+
+    const barbare = await lireFichePourEditeur(client(), { worldId, entryKey: "barbarian", locale: "fr" });
+    if (!barbare.ok) throw new Error(barbare.reason);
+    // Ce que fait l'éditeur quand on touche à la liste des aptitudes : relire la table, la réécrire.
+    const blocks = barbare.fiche.blocks.map((b) => (b.block_type === "class_progression" ? { ...b, data: avecAptitudes(b.data as ClassProgressionBlockData, aptitudesDeLaClasse(b.data as ClassProgressionBlockData)) } : b));
+    expect(await enregistrerFiche(client(), { worldId, entryKey: "barbarian", entryType: "class", name: barbare.fiche.name, blocks, locale: "fr" })).toMatchObject({ ok: true });
+    const { count } = await admin.from("ruleset_overrides").select("id", { count: "exact", head: true }).eq("ruleset_id", variantId).eq("entry_key", "barbarian");
     expect(count).toBe(0);
   });
 

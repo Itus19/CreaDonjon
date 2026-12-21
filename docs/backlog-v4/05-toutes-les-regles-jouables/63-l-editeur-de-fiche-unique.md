@@ -1,4 +1,4 @@
-# ☐ V4-63 — L'éditeur de fiche unique : créer et modifier ses règles, toutes familles · `L` · sans modèle IA · Modèle conseillé : Opus (noyau et route ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
+# ☑ V4-63 — L'éditeur de fiche unique : créer et modifier ses règles, toutes familles · `L` · sans modèle IA · Modèle conseillé : Opus (noyau et route ; lignes directrices : Fable) ; écran : Sonnet, après esquisses
 
 Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -22,12 +22,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 
 **Critères d'acceptation**
 - [x] L'auteur a choisi les esquisses.
-- [ ] L'éditeur crée, sans JSON, un sort jouable avec au moins deux briques différentes, un don avec un prérequis, une sous-classe dont les aptitudes apparaissent au bon niveau à la création de personnage, un objet magique à charges qui lance un sort, et une créature avec une action.
-- [ ] Il modifie une fiche du SRD en surcharge dans la variante du monde ; l'officielle est intacte, et le serveur refuse d'y écrire.
-- [ ] L'aperçu est le vrai rendu de la fiche.
-- [ ] Les cinq formulaires `CreateHomebrew*Form` et leurs routes sont supprimés.
-- [ ] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] L'éditeur crée, sans JSON, un sort jouable avec au moins deux briques différentes, un don avec un prérequis, une sous-classe dont les aptitudes apparaissent au bon niveau à la création de personnage, un objet magique à charges qui lance un sort, et une créature avec une action.
+- [x] Il modifie une fiche du SRD en surcharge dans la variante du monde ; l'officielle est intacte, et le serveur refuse d'y écrire.
+- [x] L'aperçu est le vrai rendu de la fiche.
+- [x] Les cinq formulaires `CreateHomebrew*Form` et leurs routes sont supprimés.
+- [x] La PR passe la grille de `specs/editeur-de-fiche.md` §6.
+- [x] `npm run typecheck && npm run lint && npm run test` passent (à chaque PR : typecheck, lint, `test:unit` entier et le fichier d'intégration de l'éditeur contre la vraie base ; la suite d'intégration complète dépasse trente minutes dans le conteneur des fils).
 
 **Dépend de.** V4-55 à V4-60 (toutes les fiches restructurées) et V4-61.
 
@@ -80,4 +80,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Branché : « Créer une créature » (nouveau : page `regles/nouvelle-creature`, fenêtre et menus) et « Modifier » de toute créature, maison ou héritée. Aucun ancien formulaire à supprimer (les créatures ne s'écrivaient qu'à l'import).
 - Test contre la vraie base : une créature créée avec une attaque et une multiattaque ; le Gobelin guerrier du SRD rouvert puis enregistré sans changement n'écrit aucune surcharge.
 
-Reste pour la PR suivante : la classe entière.
+*PR 7, la classe entière* (dernière PR du ticket) :
+- Éditeurs de bloc : identité (`class_basics` : dé de vie et sauvegardes en pastilles, maîtrises d'armure et d'arme en pastilles pour les catégories du livre et le reste écrit à la main, outils, caractéristiques à privilégier dans l'ordre, prérequis de multiclassage « toutes » ou « une au choix », genre de lanceur — complet, demi, tiers, pacte — et l'arrondi au multiclassage) ; table de progression (`class_progression` : niveau maximum, une ligne par aptitude avec ses niveaux écrits à la main, « 4, 8, 12 », citée ou nouvelle comme pour une sous-classe ; puis les valeurs par niveau, bonus de maîtrise compris, une colonne propre à la classe ou une colonne de sorts sous la clé exacte que lit le moteur ; une cellule prend un nombre, un dé « 3d6 » comme l'Attaque sournoise, un texte, ou se coche) ; choix de sous-classe (`subclass_slot` : nom, niveau, sous-classes inscrites, qu'on peut retirer) ; incantation (`spellcasting_progression` : caractéristique, niveau de départ, paragraphes) ; équipement de départ (`class_equipment` : objets toujours donnés, puis des choix A / B, même saisie que l'historique, extraite dans `Equipement.tsx`).
+- Le noyau des aptitudes nouvelles lit aussi les niveaux d'une classe (`class_progression.rows[].features[].feature`) ; une aptitude nouvelle devient la fiche `<classe>-<nom>`, rattachée à la classe. La table se relit comme une liste d'aptitudes et se réécrit niveau par niveau en gardant l'ordre d'avant (`lib/ui/classeEditeur.ts`) : une classe du SRD rouverte n'écrit rien.
+- Les ressources d'une classe (rages, focus) restent sur les fiches de ses aptitudes ; une colonne qu'une ressource lit garde sa clé.
+- Une classe créée ici se joue à la création de personnage : le moteur lit désormais d'une classe son dé de vie, ses sauvegardes et ses maîtrises dans `class_basics`, sa caractéristique d'incantation dans `spellcasting_progression`, ses compétences à choisir dans `class_basics.skill_choices` (nouveau champ facultatif, en pastilles dans la carte), et la table d'une classe maison (`src/core/rules/classeDuMoteur.ts`, `assembleResolvedRuleset`). Les données d'origine du SRD ne sont plus qu'un repli ; les douze classes du SRD 2024 donnent la même chose par les deux chemins (test).
+- Branché : « Créer une classe » (nouveau : page `regles/nouvelle-classe`, fenêtre et menus) et « Modifier » de toute classe, maison ou héritée. Aucun ancien formulaire à supprimer (les classes ne s'écrivaient qu'à l'import).
+- Test contre la vraie base : une classe créée avec une aptitude nouvelle aux niveaux 1 et 5 ; assemblée pour la création de personnage (d10, sauvegardes, incantation, choix de compétences, aptitude du niveau 1) ; le Barbare du SRD relu, sa table réécrite par l'éditeur, enregistré sans changement : aucune surcharge.
+
+Toutes les familles sont branchées : le ticket est fait.

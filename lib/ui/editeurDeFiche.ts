@@ -1,13 +1,14 @@
 import type { RuleEntryDetail } from "@/src/server/services/rules";
 import type { BlocDeFiche } from "@/src/core/rules/editeurDeFiche";
 import { DEFAULT_BLOCK_DISPLAY } from "@/src/core/schemas/rule-blocks/blockDisplay";
-import { isBlockType, type BlockType, type EntryType, type ScalingBlockData, type EffectsBlockData, type ModifiersBlockData } from "@/src/core/schemas/rule-blocks";
+import { isBlockType, type BlockType, type EntryType, type ScalingBlockData, type EffectsBlockData, type ModifiersBlockData, type ClassProgressionBlockData } from "@/src/core/schemas/rule-blocks";
 import { REQUIRED_BLOCKS } from "@/src/core/schemas/rule-blocks/entry-types";
 import type { SpellCastingBlockData } from "@/src/core/schemas/rule-blocks/spellBlocks";
 import type { EffectArea } from "@/src/core/schemas/rule-blocks/effectVocabulary";
 import { COVERAGE_ENTRY_TYPES, coverageSummary } from "@/src/core/rules/activationEditor";
 import { generateScalingTable, resolveScalingTarget } from "@/src/core/rules/scaling";
 import { missingRequiredBlocks } from "@/src/core/rules/requiredBlocks";
+import { aptitudesDeLaClasse, progressionNeuve } from "@/lib/ui/classeEditeur";
 
 /**
  * V4-63 — ce que la coquille de l'éditeur de fiche calcule sans réseau : les
@@ -32,6 +33,8 @@ export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   mount: ["item_properties", "description"],
   // V4-63, PR 6 : les créatures. Les réactions sont des actions au coût « réaction » (ADR 0160).
   monster: ["stat_block", "traits", "actions", "legendary_actions", "description"],
+  // V4-63, PR 7 : la classe entière. Ses ressources (rages, focus) vivent sur les fiches de ses aptitudes.
+  class: ["class_basics", "class_progression", "subclass_slot", "spellcasting_progression", "class_equipment", "description"],
 };
 
 /**
@@ -131,6 +134,16 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return { actions: [] };
     case "legendary_actions":
       return { actions: [], uses: { count: 3 } };
+    case "class_basics":
+      return { hit_die: 8, saving_throw_proficiencies: [] };
+    case "class_progression":
+      return progressionNeuve();
+    case "subclass_slot":
+      return { label: "", chosen_at_level: 3 };
+    case "spellcasting_progression":
+      return { ability: "int", starts_at_level: 1, info: [] };
+    case "class_equipment":
+      return { fixed: [], choices: [] };
     case "subclass_spellcasting":
       return { ability: "int", caster_weight: { fraction: "third", rounding: "down" }, slots: [{ level: 3, counts: [2] }] };
     case "scaling": {
@@ -188,6 +201,24 @@ export function blocPourApercu(blockType: string, data: unknown, noms: ReadonlyM
     const resolved = (Array.isArray(data.features) ? data.features : []).filter(estEnr).map((f) => ({ key: String(f.feature), level: Number(f.level), name: nom(String(f.feature)), description: nouvelles.get(String(f.feature))?.text ?? "" }));
     return { ...data, resolved };
   }
+  if (blockType === "class_progression" && !Array.isArray(data.resolved_features)) {
+    const resolved_features = aptitudesDeLaClasse(data as unknown as ClassProgressionBlockData).map((a) => ({
+      key: a.feature,
+      level: a.niveaux[0] ?? 1,
+      name: nom(a.feature),
+      description: nouvelles.get(a.feature)?.text ?? "",
+    }));
+    return { ...data, resolved_features, resource_columns: [] };
+  }
+  if (blockType === "subclass_slot") {
+    return { ...data, options: (Array.isArray(data.options) ? data.options : []).filter(estEnr).map((o) => ({ ...o, resolved_name: nom(String(o.key)) })) };
+  }
+  if (blockType === "class_equipment") {
+    const objet = (it: Enr) => ({ ...it, resolved_label: estEnr(it.ref) ? nom(String(it.ref.key)) : String(it.label ?? "") });
+    const objets = (v: unknown) => (Array.isArray(v) ? v.filter(estEnr).map(objet) : []);
+    const choices = (Array.isArray(data.choices) ? data.choices : []).filter(estEnr).map((c) => ({ options: (Array.isArray(c.options) ? c.options : []).filter(estEnr).map((o) => ({ ...o, items: objets(o.items) })) }));
+    return { fixed: objets(data.fixed), choices };
+  }
   if (blockType === "weapon") {
     const cite = (r: unknown) => (estEnr(r) ? { ...r, resolved_name: nom(String(r.key)), resolved_description: "" } : r);
     return { ...data, properties: (Array.isArray(data.properties) ? data.properties : []).map(cite), ...(data.mastery ? { mastery: cite(data.mastery) } : {}) };
@@ -201,6 +232,20 @@ export function blocPourApercu(blockType: string, data: unknown, noms: ReadonlyM
     return { ...data, feat_name: don ? nom(don) : "—", feat_description: "", equipment_options };
   }
   return data;
+}
+
+/** Les aptitudes citées par la table d'une classe, nommées : la table de l'aperçu les affiche par leur nom, comme la page. */
+function refsDeLaProgression(blocs: readonly { block_type: string; data: unknown }[], noms: ReadonlyMap<string, string> | undefined): RuleEntryDetail["outgoingRefs"] {
+  const cp = blocs.find((b) => b.block_type === "class_progression")?.data;
+  if (!estEnr(cp) || !Array.isArray(cp.rows)) return [];
+  const nouvelles = new Map((Array.isArray(cp.nouvelles) ? cp.nouvelles : []).filter(estEnr).map((n) => [String(n.ref), String(n.name ?? "")]));
+  return aptitudesDeLaClasse(cp as unknown as ClassProgressionBlockData).map((a) => ({
+    key: a.feature,
+    name: nouvelles.get(a.feature) || noms?.get(a.feature) || a.feature,
+    entryType: "feature" as const,
+    refKind: "grants",
+    path: null,
+  }));
 }
 
 export function apercuDeFiche(p: { entryKey: string; entryType: EntryType; name: string; blocks: readonly BlocDeFiche[]; noms?: ReadonlyMap<string, string> }): RuleEntryDetail {
@@ -224,7 +269,7 @@ export function apercuDeFiche(p: { entryKey: string; entryType: EntryType; name:
     sourceAttribution: null,
     blocks,
     missingBlocks: missingRequiredBlocks(p.entryType, blocks.map((b) => b.blockType), { descriptionText: texteDescription(blocks) }),
-    outgoingRefs: [],
+    outgoingRefs: refsDeLaProgression(valides, p.noms),
     incomingRefs: [],
     modifiedBlockTypes: [],
     personalReference: false,

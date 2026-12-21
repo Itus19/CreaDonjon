@@ -215,3 +215,37 @@ describe("les traits nouveaux d'une espèce (V4-63, PR 4)", () => {
     expect(erreursDesAptitudes(blocs, nouvelles, new Set())).toEqual([{ bloc: "species_traits", message: "Aptitude introuvable : « darkvision »." }]);
   });
 });
+
+describe("les aptitudes nouvelles d'une classe (V4-63, PR 7)", () => {
+  it("se citent dans les niveaux de la table de progression, et seulement là", () => {
+    const blocs = [
+      {
+        block_type: "class_progression",
+        data: {
+          max_level: 20,
+          columns: [],
+          rows: [
+            { level: 1, prof_bonus: 2, features: [{ feature: "nouvelle:1" }, { feature: "barbarian-rage" }] },
+            { level: 2, prof_bonus: 2, features: [{ feature: "nouvelle:1" }], class_specific_rages: 2 },
+            { level: 3, prof_bonus: 2 },
+          ],
+          nouvelles: [{ ref: "nouvelle:1", name: "Chant du fer", text: "Vous chantez." }],
+        },
+      },
+    ];
+    const nouvelles = nouvellesAptitudesDe(blocs);
+    expect(nouvelles).toEqual([{ ref: "nouvelle:1", name: "Chant du fer", text: "Vous chantez." }]);
+    const cles = clesDesNouvellesAptitudes("forgeron", nouvelles, new Set());
+    expect(avecAptitudesNommees(blocs, cles)[0]!.data).toEqual({
+      max_level: 20,
+      columns: [],
+      rows: [
+        { level: 1, prof_bonus: 2, features: [{ feature: "forgeron-chant-du-fer" }, { feature: "barbarian-rage" }] },
+        { level: 2, prof_bonus: 2, features: [{ feature: "forgeron-chant-du-fer" }], class_specific_rages: 2 },
+        { level: 3, prof_bonus: 2 },
+      ],
+    });
+    expect(erreursDesAptitudes(blocs, nouvelles, new Set(["barbarian-rage"]))).toEqual([]);
+    expect(erreursDesAptitudes(blocs, nouvelles, new Set())).toEqual([{ bloc: "class_progression", message: "Aptitude introuvable : « barbarian-rage »." }]);
+  });
+});

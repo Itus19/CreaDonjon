@@ -24,6 +24,11 @@ import BlocObjet from "@/components/rules/editeur/BlocObjet";
 import BlocCreature from "@/components/rules/editeur/BlocCreature";
 import BlocTraitsCreature from "@/components/rules/editeur/BlocTraitsCreature";
 import { BlocActionsCreature, BlocActionsLegendaires } from "@/components/rules/editeur/BlocActionsCreature";
+import BlocBasesClasse from "@/components/rules/editeur/BlocBasesClasse";
+import BlocProgressionClasse from "@/components/rules/editeur/BlocProgressionClasse";
+import BlocEmplacementSousClasse from "@/components/rules/editeur/BlocEmplacementSousClasse";
+import BlocIncantationDeClasse from "@/components/rules/editeur/BlocIncantationDeClasse";
+import BlocEquipementDeClasse from "@/components/rules/editeur/BlocEquipementDeClasse";
 
 /**
  * V4-63 — le registre des éditeurs de bloc (`specs/editeur-de-fiche.md` §4.1) :
@@ -56,4 +61,9 @@ export const EDITEURS_DE_BLOC: Partial<Record<BlockType, ComponentType<PropsEdit
   traits: BlocTraitsCreature,
   actions: BlocActionsCreature,
   legendary_actions: BlocActionsLegendaires,
+  class_basics: BlocBasesClasse,
+  class_progression: BlocProgressionClasse,
+  subclass_slot: BlocEmplacementSousClasse,
+  spellcasting_progression: BlocIncantationDeClasse,
+  class_equipment: BlocEquipementDeClasse,
 };

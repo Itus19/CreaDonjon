@@ -1,12 +1,14 @@
 import "server-only";
 import { spellMeta } from "@/src/core/rules/spellForm";
 import { corpsDEspece } from "@/src/core/rules/corpsDEspece";
+import { classeDepuisSesBlocs, type ClasseDuMoteur } from "@/src/core/rules/classeDuMoteur";
 import { FEAT_CATEGORIES, type FeatBlockData, type Prerequisite } from "@/src/core/schemas/rule-blocks/featBlocks";
 import { chargerArtefacts, type ArtefactsEquipables } from "@/src/server/services/artefacts";
 import { zCharacterRulesBlockData, type CharacterRules, type MulticlassPrerequisites } from "@/src/core/schemas/rule-blocks/characterRules";
 import {
   parseBlockData,
   zClassBasicsBlockData,
+  zSpellcastingProgressionBlockData,
   zForcedSaveFailuresBlockData,
   zModifiersBlockData,
   zPrerequisitesBlockData,
@@ -250,6 +252,8 @@ interface BatchEntry {
   /** V3.1-115 : prérequis de multiclassage et caractéristiques suggérées (bloc `class_basics`) — absents pour toute autre fiche. */
   multiclassPrerequisites?: MulticlassPrerequisites;
   suggestedAbilities?: Ability[];
+  /** V4-63, PR 7 : ce que le moteur tire des blocs d'une classe (`class_basics`, `spellcasting_progression`) ; absent : repli sur les données d'origine. */
+  classeDuMoteur?: ClasseDuMoteur;
   /** V3.1-113 : magie de pacte et poids dans la table du multiclassé (bloc `class_basics`). */
   spellcastingKind?: "slots" | "pact";
   casterWeight?: { fraction: "full" | "half" | "third"; rounding: "up" | "down" };
@@ -367,6 +371,18 @@ function classBasicsExtras(data: unknown): Pick<BatchEntry, "multiclassPrerequis
     ...(parsed.data.spellcasting_kind ? { spellcastingKind: parsed.data.spellcasting_kind } : {}),
     ...(parsed.data.caster_weight ? { casterWeight: parsed.data.caster_weight } : {}),
   };
+}
+
+/** V4-63, PR 7 : une classe lue dans ses blocs ; un `class_basics` mal formé laisse le repli sur les données d'origine (journalisé). */
+function classeDesBlocs(basics: unknown, incantation: unknown): Pick<BatchEntry, "classeDuMoteur"> {
+  if (basics === undefined || basics === null) return {};
+  const lu = zClassBasicsBlockData.safeParse(basics);
+  if (!lu.success) {
+    console.error("Bloc class_basics mal formé : la classe se lit dans ses données d'origine", lu.error.issues);
+    return {};
+  }
+  const inc = zSpellcastingProgressionBlockData.pick({ ability: true }).safeParse(incantation);
+  return { classeDuMoteur: classeDepuisSesBlocs(lu.data, inc.success ? inc.data : undefined) };
 }
 
 /** Modificateurs du bloc `modifiers`, valides par son schema. Absent : aucun. Mal forme : aucun, mais journalise (un effet ignore en silence fausserait la fiche sans qu'on sache pourquoi). */
@@ -516,6 +532,8 @@ async function fetchEntriesBatch(
         backgroundBlock: backgroundData(overrideBlocks.background ?? rows.find((r) => r.block_type === "background")?.data),
         modifiers: declaredModifiers(overrideBlocks.modifiers ?? modifiersRow?.data),
         ...classBasicsExtras(overrideBlocks.class_basics ?? classBasicsRow?.data),
+        // Le bloc de base, jamais sa traduction : les maîtrises s'y écrivent par leur nom anglais, d'où vient leur clé.
+        ...classeDesBlocs(classBasicsRow?.data, rows.find((r) => r.block_type === "spellcasting_progression")?.data),
         choices: parseChoicesBlock(choicesRow?.data),
         grantedSpells: grantedSpellsData(rows.find((r) => r.block_type === "granted_spells")?.data),
         subclassFeatures: parseSubclassFeatures(
@@ -542,12 +560,16 @@ async function fetchEntriesBatch(
         name: resolved.name,
         fields: {},
         spell: spellMeta(resolved.blocksByType),
-        progressionRows: [],
+        // V4-63, PR 7 : une classe maison (écrite dans la variante seule) a sa table comme une classe du SRD.
+        progressionRows: ((resolved.blocksByType.get("class_progression") as { rows?: ProgressionRow[] } | undefined)?.rows ?? []).filter(
+          (r): r is ProgressionRow => typeof r?.level === "number"
+        ),
         backgroundBlock: backgroundData(resolved.blocksByType.get("background")),
         traitKeys: speciesTraitKeys(resolved.blocksByType.get("species_traits")),
         speciesTraits: speciesTraitsData(resolved.blocksByType.get("species_traits")),
         modifiers: declaredModifiers(resolved.blocksByType.get("modifiers")),
         ...classBasicsExtras(resolved.blocksByType.get("class_basics")),
+        ...classeDesBlocs(resolved.blocksByType.get("class_basics"), resolved.blocksByType.get("spellcasting_progression")),
         choices: parseChoicesBlock(resolved.blocksByType.get("choices")),
         grantedSpells: grantedSpellsData(resolved.blocksByType.get("granted_spells")),
         subclassFeatures: parseSubclassFeatures(resolved.blocksByType.get("subclass_features"), 2),
@@ -965,8 +987,10 @@ export async function assembleResolvedRuleset(
     if (!found) continue;
 
     const label = found.name;
-    const core = mapClassCore(found.fields);
-    const spellAbility = mapClassSpellcastingAbility(found.fields);
+    // V4-63, PR 7 : les blocs de la classe d'abord (une classe maison n'a pas de données d'origine).
+    const blocs = found.classeDuMoteur;
+    const core = blocs ?? mapClassCore(found.fields);
+    const spellAbility = blocs ? blocs.spellAbility : mapClassSpellcastingAbility(found.fields);
     const slotsByLevel = extractSlotsByLevel(found.progressionRows);
 
     classes[cl.key] = {
@@ -988,7 +1012,7 @@ export async function assembleResolvedRuleset(
       progression: progressionColumns(found.progressionRows),
     };
 
-    const classProficiencies = mapProficiencies(found.fields);
+    const classProficiencies = blocs ? blocs.proficiencies : mapProficiencies(found.fields);
     proficiencies.push(...classProficiencies.map((p) => ({ ...p, source: label })));
 
     for (const fk of extractFeatureKeysUpToLevel(found.progressionRows, cl.level)) extraFeatureKeys.set(fk, `class:${cl.key}`);
@@ -1013,7 +1037,7 @@ export async function assembleResolvedRuleset(
       if (progression) classes[cl.key] = { ...classes[cl.key], progression };
     }
 
-    for (const choice of extractSkillChoices(found.fields)) {
+    for (const choice of blocs?.skillChoices ?? extractSkillChoices(found.fields)) {
       remainingChoices.push({
         id: `${cl.key}.skills`,
         label: `${label} — compétences`,
