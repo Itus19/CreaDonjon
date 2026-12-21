@@ -1,4 +1,4 @@
-# ☐ V4-227 — Concevoir la conversation par sujets : ADR et spécification · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-227 — Concevoir la conversation par sujets : ADR et spécification · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -18,10 +18,16 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] L'ADR est accepté par l'auteur, chaque point tranché.
-- [ ] La spec donne un exemple complet : une conversation de cinq échanges, avec pour chacun le sujet, la décision du moteur, la réplique et ce qui change dans le monde.
-- [ ] Aucune règle absolue contredite ; un changement de schéma éventuel est nommé.
+- [x] L'ADR est accepté par l'auteur, chaque point tranché.
+- [x] La spec donne un exemple complet : une conversation de cinq échanges, avec pour chacun le sujet, la décision du moteur, la réplique et ce qui change dans le monde.
+- [x] Aucune règle absolue contredite ; un changement de schéma éventuel est nommé.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (21 décembre 2026).
+- ADR 0183 (`docs/adr/0183-la-conversation-par-sujets.md`) : dix points tranchés, acceptés par la fusion de la PR.
+- `specs/module-joueur-et-solo.md` §B4 : le trajet d'un échange, les sujets et leurs clés, les cercles de savoir, les trois couches, la table des issues, les effets, la phrase tapée, le chemin avec un modèle, les sortes de répliques, et un exemple de cinq échanges (§B4.9).
+- Ajouts par rapport aux recommandations du ticket : les **couches** (reposer un sujet demande la suivante), les **cercles de savoir** (calculés, jamais stockés), le **renvoi** vers quelqu'un quand le PNJ ne sait pas, la **patience** (trois, cinq ou huit échanges), le mensonge **décelé** par l'Intuition passive contre un jet de Tromperie du serveur.
+- Schéma : aucune table, aucune migration. L'échange est un événement de `session_events`, la mémoire du PNJ une facette `asked:` de `npc_knowledge`, la conversation ouverte un champ de l'état de scène. Si une contrainte s'y oppose, V4-228 s'arrête et demande.
+- Relecture de V4-22 et V4-24 : V4-22 garde ce qui part du PNJ (se confier de lui-même, répéter, donner rendez-vous, témoigner) et fournit la table des versions fausses ; V4-24 garde l'offre et le suivi des quêtes. V4-228 ne refait ni l'un ni l'autre : il les appelle.
+- V4-228, V4-229 et V4-230 ont reçu leurs « Lignes directrices ».

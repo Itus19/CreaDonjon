@@ -15,6 +15,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 - Une question directe à un PNJ sur ce qu'il sait : le moteur donne la réponse à dire, ou « il ne sait pas ». L'IA ne décide jamais de ce qu'un PNJ sait.
 - Sert les deux rôles (ADR 0148, point 8).
 
+**Partage avec la conversation par sujets (ADR 0183, V4-227).** Ce ticket garde ce qui part du PNJ : se confier de lui-même, répéter, donner rendez-vous, témoigner. Il fournit à V4-228 la table des versions fausses, et lit les lignes `asked:` de `npc_knowledge` pour faire répéter à un PNJ ce qu'on lui a demandé. La « question directe à un PNJ » ci-dessus se joue par V4-228 (`specs/module-joueur-et-solo.md` §B4.4).
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

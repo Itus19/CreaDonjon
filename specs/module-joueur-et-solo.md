@@ -189,6 +189,155 @@ La fiche jouable, en version étroite. Mêmes composants, même moteur, mêmes b
 
 ---
 
+## B4. Parler aux présents : la conversation par sujets
+
+Décision : ADR 0183 (V4-227). Cette section est la consigne de V4-228 (moteur), V4-229 (répliques) et V4-230 (écran). Elle vaut pour les quatre crans du récit : au cran `aucun`, la réplique s'affiche telle quelle ; avec un modèle, elle est donnée à redire.
+
+### B4.1 Le trajet d'un échange
+
+1. La personne qui joue choisit un sujet dans la liste, ou tape une phrase (« je demande à Bran où est Mabelle »).
+2. Le moteur ramène l'un et l'autre à la même **clé de sujet** et à la même personne visée.
+3. Il calcule ce que le PNJ sait du sujet (cercles de savoir), jusqu'à quelle **couche**.
+4. Il décide l'**issue** : dit vrai, refuse, ment, ne sait pas. Une hésitation passe d'abord par l'action Influence.
+5. Il applique les **effets** (découverte, attitude, horloge, mémoire du PNJ), dans la transaction du tour.
+6. Il compose la **réplique** par gabarit (V4-229), l'écrit au journal, et renvoie la liste des sujets mise à jour.
+
+Un échange est un tour court : il s'annule comme un tour.
+
+### B4.2 Les sujets
+
+| Famille | Clé | Proposé quand |
+|---|---|---|
+| Qui es-tu | `self` | toujours |
+| Ton métier | `job` | le PNJ a un métier ou un rôle |
+| Ce lieu | `place` | toujours |
+| Les nouvelles | `news` | toujours |
+| Le commerce | `trade` | le lieu a une carte ou le PNJ vend quelque chose |
+| Du travail | `quest` | le PNJ porte une quête ou une intrigue à offrir (V4-24) |
+| Ce qu'on dit de moi | `me` | le PNJ a entendu au moins une rumeur sur le personnage (ADR 0136) |
+| Une entité | `ent-<id>` | le personnage la connaît de nom (`entity_discoveries`) **et** elle entre dans les cercles du PNJ |
+
+- Une entité est un sujet quel que soit son type (personne, lieu, faction, objet) : pas de famille par type.
+- **Liste bornée à douze**, triée : les sujets neufs d'abord, puis les présents, puis ce qui touche une quête en cours, puis le reste par ordre alphabétique. Ce qui déborde reste joignable par la phrase tapée.
+- La phrase tapée peut viser **tout nom connu du personnage**, même hors des cercles du PNJ : l'issue est alors « ne sait pas ».
+- État d'un sujet, pour l'écran : `neuf` (jamais abordé avec ce PNJ) ou `aborde`. Rien d'autre ne part au client.
+
+### B4.3 Ce qu'un PNJ sait : les cercles
+
+Calculé à la demande, jamais stocké. Une graine (partie, PNJ, entité) fige les tirages.
+
+| Cercle | Qui ou quoi | Couches connues |
+|---|---|---|
+| 0 — Soi | le PNJ lui-même | toutes |
+| 1 — Proches | entités liées par une relation ; qui partage son foyer ou son lieu de travail (`life_agenda`) | ouverte et réservée ; gardée si la relation est de confiance (famille, alliance) et qu'un tirage à une chance sur deux le veut |
+| 2 — Voisinage | les lieux de sa localité ; les personnes en vue (métier public, autorité, faction qui gouverne) | ouverte, plus où trouver la personne aux heures publiques de son agenda |
+| 3 — Ouï-dire | rumeurs de ville, nouvelles de la vie du monde dont il a été témoin ou qui ont atteint sa localité, légendes (V3.2-199) | ouverte, dite comme un ouï-dire (« on raconte que… »), déformée par les règles de la rumeur déjà en place |
+
+- **Métiers carrefour** (aubergiste, garde, marchand, prêtre) : leur voisinage compte aussi les gens de passage vus dans leur lieu de travail depuis sept jours.
+- **Hors des cercles** : « ne sait pas ». S'il connaît l'employeur, le lieu de travail ou un proche du sujet, il **renvoie** vers lui ; sinon, vers le métier carrefour le plus proche (« Demandez à l'auberge »). Un renvoi nomme une entité : elle devient connue de nom.
+
+Les trois couches d'un sujet :
+
+| Couche | Contenu | D'où elle vient |
+|---|---|---|
+| Ouverte | qui ou quoi c'est, où le trouver | ce que le wiki montre à tout le monde ; métier ; agenda public |
+| Réservée | vie privée, relations, humeur, habitudes, aspirations | psyché, relations, agenda privé |
+| Gardée | un secret | ce que le wiki réserve au MJ (`visibility_level`), un passage dissimulé, un rôle dans une intrigue |
+
+Reposer un sujet déjà abordé (« insister ») demande la couche suivante. S'il n'y en a pas, ou que le PNJ ne la connaît pas : « Je ne sais rien de plus. »
+
+### B4.4 La décision
+
+**La disposition** vient de l'attitude **ressentie** envers le personnage (`entity_attitudes.axes`), jamais de la façade :
+
+| Disposition | Condition (bandes de `specs/psyche-pnj.md`) |
+|---|---|
+| fermée | amitié hostile ou pire, ou confiance méfiante ou pire |
+| réservée | amitié froide, ou confiance réservée |
+| neutre | le reste, et toute personne sans attitude enregistrée |
+| ouverte | amitié cordiale ou mieux **et** confiance ouverte ou mieux |
+| acquise | amitié amicale ou mieux **et** confiance confiante ou mieux |
+
+**La table des issues**, une fois établi que le PNJ connaît la couche demandée :
+
+| Couche | fermée | réservée | neutre | ouverte | acquise |
+|---|---|---|---|---|---|
+| ouverte | refuse | dit vrai | dit vrai | dit vrai | dit vrai |
+| réservée | refuse | refuse | hésite | dit vrai | dit vrai |
+| gardée | refuse | refuse | hésite | hésite | dit vrai |
+
+- **Hésite** : l'écran propose l'action Influence (demande `renseigner`, ADR 0173 : DD 15 ou l'Intelligence de la créature, avantage ou désavantage selon l'attitude). Réussie : dit vrai. Ratée : refuse, et la même demande attend 24 heures (`scene.influencesRatees`, déjà en place). La personne peut renoncer : aucun tour n'est joué.
+- **Trahir** : si la couche demandée expose une personne ou une faction à laquelle le PNJ est lié (employeur, famille, faction), la demande est de la classe `trahir` : refusée, quelle que soit la disposition (ADR 0173).
+- **Quelque chose à protéger** : quand la réponse nuirait au PNJ lui-même, à un proche du cercle 1 ou à sa faction, la table ne vaut que pour une disposition acquise ; sinon l'issue est « refuse », même pour une couche ouverte.
+- **Ment, à la place de « refuse »** : quand le PNJ a quelque chose à protéger, **et** qu'il porte une façade envers le personnage (`shown_axes`, ADR 0111) ou que son pôle `frankness_concealment` penche fort vers la dissimulation. Un refus ordinaire (disposition fermée, rien à protéger) reste un refus. Deux formes, tirées à graine : une version fausse (table de V4-22 : un autre lieu de la localité, une autre personne, un démenti) ou un faux « je ne sais pas ».
+- **Déceler un mensonge** : à chaque issue « ment », le serveur lance la Tromperie du PNJ ; si l'Intuition passive du personnage l'égale ou la dépasse, le fil ajoute un fait (« Quelque chose sonne faux. ») sans dire quoi est vrai.
+- **Graine** : (partie, PNJ, clé, couche). Le même PNJ redit le même mensonge ; si sa disposition change, l'issue est recalculée et il peut finir par dire vrai.
+
+### B4.5 Les effets
+
+| Effet | Règle | Où |
+|---|---|---|
+| Découverte | ce qui est dit entre au wiki du personnage comme un témoignage (« Selon Bran… »), vrai ou faux, sans marque de fausseté | tables de découverte existantes, mécanisme de V3.2-38 |
+| Nom appris | toute entité nommée dans la réplique devient connue de nom, donc un sujet auprès des autres | `entity_discoveries` |
+| Le PNJ se nomme | le sujet `self` donne son nom : une personne inconnue des « Présents » prend son nom | comme V3.2-268 |
+| Mémoire du PNJ | il retient qu'on lui a demandé cela, et peut le répéter (V4-22) | `npc_knowledge` : facette `asked:<clé>-<couche>`, source `told`, lié à l'événement |
+| Attitude | premier échange sur `self` ou `job` : intérêt +2 ; refus d'une couche gardée : confiance −2 ; insister une fois la patience épuisée : amitié −2. Valeurs à régler à l'essai | `attitude_events`, origine `system` |
+| Horloge | une minute par échange ; dix pour une légende | horloge du moteur |
+| Patience | trois échanges si l'intérêt est distrait ou pire, cinq s'il est neutre, huit s'il est attentif ou mieux ; sans limite pour une disposition acquise. À zéro, la personne prend congé ; une nouvelle conversation attend une heure de jeu | état de scène |
+
+L'échange lui-même est un événement de `session_events` d'une sorte existante, avec dans sa charge : le PNJ, la clé, la sorte de réplique et le texte montré. L'issue réelle et la couche n'y figurent que dans le détail réservé au MJ (`session_event_gm_details`).
+
+### B4.6 La phrase tapée
+
+Lue par le lexique fermé (`src/i18n/fr.ts`), sans modèle, à tous les crans :
+
+1. **Un verbe de parole** : demander, parler, interroger, questionner, dire, discuter, saluer, aborder.
+2. **La personne visée** : un nom connu, ou le libellé sous lequel elle apparaît dans « Présents » (« l'aubergiste »). Sans personne nommée : la conversation ouverte, sinon le seul présent, sinon le moteur montre les présents.
+3. **Le sujet**, dans cet ordre : un nom d'entité connu du personnage (le plus long d'abord) ; puis les mots-clés des sujets fixes (`job` : métier, travail qu'il fait ; `news` : nouvelles, rumeurs, quoi de neuf ; `place` : ici, cet endroit ; `trade` : prix, acheter, la carte ; `quest` : du travail, besoin d'aide ; `me` : de moi, ce qu'on dit ; `self` : qui es-tu, ton nom).
+
+- Un sujet reconnu : même échange que par la liste, y compris la couche (une phrase sur un sujet déjà abordé vaut « insister »).
+- Aucun sujet, ou deux sujets possibles : le moteur montre les sujets (ceux qui correspondent, sinon toute la liste), **sans jouer de tour** ni appeler de modèle.
+- Une phrase d'Influence (« je convaincs Bran de me dire… ») garde son chemin actuel (ADR 0173).
+- En combat, pas de conversation par sujets : la phrase suit les règles du tour de combat.
+
+### B4.7 Avec un modèle
+
+Rien ne change dans la décision. Le contexte du tour reçoit un fait de plus, sous le budget de V4-19 : qui parle, la sorte de réplique et la réplique du gabarit, avec la consigne de la redire sans en changer le contenu. La ligne « appris » de l'écran et le wiki viennent du moteur. Un mensonge est donné à redire comme une vérité : le modèle ne sait pas qu'il ment, sauf si le fait « quelque chose sonne faux » a été tiré.
+
+### B4.8 Les sortes de répliques (pour V4-229)
+
+| Issue | Sortes |
+|---|---|
+| dit vrai | se présenter, renseigner, donner une nouvelle, dire un ouï-dire, se confier, offrir du travail, montrer la carte |
+| refuse | refuser net, éluder |
+| ment | renseigner et ignorer : les mêmes gabarits que le vrai |
+| ne sait pas | ignorer, renvoyer vers quelqu'un |
+| hors issue | saluer, hésiter, « je vous l'ai dit », « rien de plus », prendre congé |
+
+### B4.9 Un exemple complet
+
+Le personnage, Aldric, entre à l'auberge du Chaudron. Il connaît de nom Mabelle (un marchand lui a dit qu'elle lui devait de l'argent). L'aubergiste n'a pas encore de nom pour lui : « l'aubergiste ». Attitude : aucune enregistrée, donc disposition neutre ; intérêt neutre, donc cinq échanges.
+
+| # | Ce que fait la personne | Sujet, couche | Décision du moteur | Réplique | Ce qui change |
+|---|---|---|---|---|---|
+| 1 | choisit « Qui es-tu » | `self`, ouverte | cercle 0 ; neutre × ouverte : dit vrai | « Bran. Je tiens le Chaudron depuis vingt ans. » | « l'aubergiste » devient Bran ; intérêt +2 ; 1 min ; patience 4 |
+| 2 | tape « je demande à Bran où est Mabelle » | `ent-Mabelle`, ouverte | cercle 1 (elle travaille chez lui) ; neutre × ouverte : dit vrai | « Mabelle ? Au lavoir jusqu'à midi, puis ici. » | témoignage « Selon Bran, Mabelle travaille au lavoir le matin » ; le lavoir devient connu de nom ; Bran retient `asked:ent-Mabelle-1` ; patience 3 |
+| 3 | choisit « Mabelle » à nouveau (insister) | `ent-Mabelle`, réservée | cercle 1 (elle travaille chez lui) ; neutre × réservée : hésite. Influence proposée, acceptée : Persuasion 17 contre DD 15, réussie | « Elle a des dettes, ça la ronge. Un nommé Corvin vient les réclamer. » | témoignage ajouté ; Corvin devient connu de nom ; 1 min ; patience 2 |
+| 4 | choisit « Corvin » (sujet neuf) | `ent-Corvin`, ouverte | cercle 2 ; mais Corvin est l'usurier à qui Bran doit lui-même de l'argent : Bran a quelque chose à protéger, donc « refuse » ; et il penche fort vers la dissimulation : le refus devient un mensonge, version fausse tirée « un autre lieu ». Tromperie de Bran 9 contre Intuition passive 13 : décelé | « Corvin ? Un colporteur. Il a repris la route du nord hier. » | témoignage « Selon Bran, Corvin a quitté la ville par le nord » (faux, non marqué) ; fait « Quelque chose sonne faux. » ; patience 1 |
+| 5 | tape « je demande à Bran des nouvelles de la guilde des teinturiers » (nom jamais entendu) | aucun sujet reconnu | aucun tour | le moteur montre les sujets possibles : Les nouvelles, Ce lieu, Le commerce, Mabelle, Corvin | rien : ni horloge, ni patience |
+
+Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a posé des questions sur lui : la ligne `asked:ent-Corvin-1` le lui permet.
+
+### B4.10 Critères
+
+- [ ] Aucun sujet sur une entité que le personnage ne connaît pas de nom.
+- [ ] La liste et la phrase tapée donnent le même échange, sans appel d'IA.
+- [ ] La charge envoyée au client ne porte ni couche, ni issue, ni attitude ressentie, ni rien de ce qui a été tu.
+- [ ] Une réplique fausse et une réplique vraie ont la même forme.
+- [ ] La même conversation rejouée donne les mêmes réponses.
+
+---
+
 ## C. Critères d'acceptation
 
 **Compagnon joueur**
