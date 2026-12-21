@@ -1335,6 +1335,8 @@ export interface Liberation {
   porteur?: string;
   /** V4-132 : les dégâts d'un test raté (Piège à mâchoires), lancés par le serveur. */
   failDamage?: { amount: FormulaNode; damage_type: string };
+  /** V4-195 (Détection des pensées) : réussie, elle met aussi fin aux effets de la source qui portent ces étiquettes. */
+  finALaSource?: { source: string; tags: string[] };
 }
 
 /**
@@ -1342,7 +1344,7 @@ export interface Liberation {
  * un test contre le DD figé ; réussi, l'effet tombe, et ses états avec lui.
  */
 export function liberationsDesEffets(
-  effets: readonly { instanceId: string; label: string; bearer: string; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number; others_within?: number } }[],
+  effets: readonly { instanceId: string; label: string; bearer: string; source?: string | null; conditions: readonly string[]; escape?: { ability: Liberation["ability"]; skill?: string; dc: number; others_within?: number; ends_source_tags?: readonly string[] } }[],
   porteur: string,
   /**
    * Libérer un autre (Frappe piégeuse : « une créature à portée de la cible ») : la distance du libérateur à chaque
@@ -1352,7 +1354,8 @@ export function liberationsDesEffets(
 ): Liberation[] {
   return effets.flatMap((e) => {
     if (!e.escape) return [];
-    const base = { zoneId: e.instanceId, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const };
+    const fin = e.escape.ends_source_tags && e.escape.ends_source_tags.length > 0 && e.source ? { finALaSource: { source: e.source, tags: [...e.escape.ends_source_tags] } } : {};
+    const base = { zoneId: e.instanceId, ability: e.escape.ability, ...(e.escape.skill ? { skill: e.escape.skill } : {}), dc: e.escape.dc, conditions: [...e.conditions], effet: true as const, ...fin };
     if (e.bearer === porteur) return [{ ...base, label: e.label }];
     if (!autres || e.escape.others_within === undefined) return [];
     const d = autres.distanceA(e.bearer);
