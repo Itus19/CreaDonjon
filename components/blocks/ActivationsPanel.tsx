@@ -101,6 +101,8 @@ export interface ActivationsPanelProps {
   actionsBonus?: readonly BonusActionOption[];
   /** V4-137 : les armes tenues, pour nommer l'arme liée et proposer « Lier une arme du sac » ; absent : la liste est vide. */
   armesTenues?: readonly ArmeTenue[];
+  /** V4-197 (Arme occulte) : les armes du sac, à lier ou à convoquer ; `lieeA` est l'entité à qui la ligne est liée. */
+  armesDuSac?: readonly { id: string; nom: string; enMain: boolean; lieeA?: string }[];
   /** Après une activation réussie : la fiche se relit (même mécanisme que les autres actions). */
   apresActivation: () => void;
   busy: boolean;
@@ -306,6 +308,16 @@ function CarteCapacite(
   const aUnGeste = activation.amount !== undefined || activation.removable_conditions !== undefined;
   const [quantite, setQuantite] = useState<number | null>(null);
   const [retraits, setRetraits] = useState<string[]>([]);
+  // V4-197 (Arme occulte, rangée d'action, grammaire §2.2) : l'arme à lier ou à convoquer, et celle à laquelle on renonce.
+  const sac = p.armesDuSac ?? [];
+  const lieesAMoi = sac.filter((a) => a.lieeA === p.entityId);
+  const armesALier = activation.bond_weapon ? sac.filter((a) => a.lieeA !== p.entityId) : [];
+  const armesAConvoquer = activation.summon_bonded ? lieesAMoi.filter((a) => !a.enMain) : [];
+  const renoncer = activation.bond_weapon !== undefined && lieesAMoi.length >= activation.bond_weapon.max;
+  const [armeChoisie, setArmeChoisie] = useState<string | null>(null);
+  const [renonce, setRenonce] = useState<string | null>(null);
+  const armeEffective = activation.bond_weapon ? (armeChoisie ?? armesALier[0]?.id ?? null) : activation.summon_bonded ? (armeChoisie ?? armesAConvoquer[0]?.id ?? null) : null;
+  const renonceEffectif = renoncer ? (renonce ?? lieesAMoi[0]?.id ?? null) : null;
   // Le maximum se lit sur la fiche ; sinon (`class.level` d'une classe parmi d'autres), ce qui reste de la réserve payée.
   const reserve = activation.cost.resources[0] ? ressources.find((r) => r.key === activation.cost.resources[0]!.key) : undefined;
   const maxQuantite = aUnGeste && activation.amount ? (gesteChoisi(activation, nombres, 0, []).max ?? (reserve ? ressourceRestante(reserve, utilises).restants : null)) : null;
@@ -371,6 +383,8 @@ function CarteCapacite(
           ...(geste && activation.amount ? { amount: quantiteEffective } : {}),
           ...(geste && retraits.length > 0 ? { retraits } : {}),
           ...(epargnees ? { sparedParticipantIds: epargnees } : {}),
+          ...(armeEffective ? { objetDuSac: armeEffective } : {}),
+          ...(renonceEffectif ? { renonce: renonceEffectif } : {}),
           ...(partageChoisi && ciblesVisees.length > 0 ? { partage: parts ? { parts } : {} } : {}),
           ...(p.sort
             ? {
@@ -571,6 +585,47 @@ function CarteCapacite(
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {(activation.bond_weapon || activation.summon_bonded) && (
+        <div className="flex flex-col gap-1">
+          <span className={ETIQUETTE}>{t(activation.bond_weapon ? "armeALier" : "armeAConvoquer")}</span>
+          {(activation.bond_weapon ? armesALier : armesAConvoquer).length === 0 ? (
+            <p className="text-xs text-ink-muted">{t(activation.bond_weapon ? "aucuneArmeALier" : "armeLieeAilleurs")}</p>
+          ) : (
+            <div className="flex flex-wrap gap-1" role="group" aria-label={t(activation.bond_weapon ? "armeALier" : "armeAConvoquer")}>
+              {(activation.bond_weapon ? armesALier : armesAConvoquer).map((a) => (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-pressed={armeEffective === a.id}
+                  onClick={() => setArmeChoisie(a.id)}
+                  className={`min-h-11 rounded-full border px-3 py-1 text-xs ${armeEffective === a.id ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+                >
+                  {a.nom}
+                </button>
+              ))}
+            </div>
+          )}
+          {renoncer && (
+            <>
+              <span className={ETIQUETTE}>{t("renoncerA")}</span>
+              <div className="flex flex-wrap gap-1" role="group" aria-label={t("renoncerA")}>
+                {lieesAMoi.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={renonceEffectif === a.id}
+                    onClick={() => setRenonce(a.id)}
+                    className={`min-h-11 rounded-full border px-3 py-1 text-xs ${renonceEffectif === a.id ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+                  >
+                    {a.nom}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
         </div>
       )}
 

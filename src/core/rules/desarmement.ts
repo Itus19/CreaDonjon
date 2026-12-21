@@ -59,11 +59,11 @@ export function armeTenueDuSac<T extends { id: string; equipped?: boolean }>(ite
 const NEUTRALISANTS = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
 /**
- * V4-197 (Arme occulte) — le porteur de `disarm.immune` garde son arme face à un désarmement, tant qu'il n'est pas
- * Neutralisé (ni par un état qui l'inclut).
+ * V4-197 (Arme occulte) — le porteur de `disarm.immune` garde face à un désarmement l'arme qui lui est liée
+ * (`bonded_to`, brique `bond_weapon`), tant qu'il n'est pas Neutralisé (ni par un état qui l'inclut).
  */
-export function gardeSonArme(fiche: { disarmImmune?: true | boolean }, etats: readonly string[]): boolean {
-  return fiche.disarmImmune === true && !etats.some((e) => NEUTRALISANTS.includes(e));
+export function gardeSonArme(fiche: { disarmImmune?: true | boolean }, etats: readonly string[], arme: { bonded_to?: string }, moi: string): boolean {
+  return fiche.disarmImmune === true && arme.bonded_to === moi && !etats.some((e) => NEUTRALISANTS.includes(e));
 }
 
 /**

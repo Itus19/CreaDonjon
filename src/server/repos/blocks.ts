@@ -58,6 +58,16 @@ export async function listEntitiesHoldingItem(supabase: TypedClient, itemId: str
   return (data ?? []).map((r) => r.entity_id);
 }
 
+/**
+ * V4-197 (Arme occulte) : les fiches dont le sac tient une arme liée à cette entité (`bonded_to`), pour la convocation.
+ * Une requête, seulement quand on convoque ; la RLS ne rend que les sacs que l'appelant peut lire.
+ */
+export async function listEntitiesHoldingItemsBondedTo(supabase: TypedClient, entityId: string): Promise<string[]> {
+  const { data, error } = await supabase.from("blocks").select("entity_id").eq("block_type", "inventory").contains("data", { items: [{ bonded_to: entityId }] }).limit(5);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((r) => r.entity_id);
+}
+
 /** V3.1-96 : plusieurs types de blocs en UNE requête (la Chronologie du monde lit `timeline` et `character` ensemble). */
 export async function listBlocksByTypesForEntities(
   supabase: TypedClient,

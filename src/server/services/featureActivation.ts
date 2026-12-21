@@ -21,6 +21,7 @@ import { illusionsDeLObjetEnSolo } from "@/src/server/services/mondeRepondAuxSor
 import { estObjetJete } from "@/src/core/rules/objetsJetes";
 import { aRetirerSousLePlafond, ligneFabriquee, sansLesLignesFabriquees, activationUnlocked, briquesDeLEffet, effectFromRow, effectToRow, grantedActivations, transfererEffet, withTokenValues, type ActiveDurableEffect, type GrantedActivation, type TransferResult } from "@/src/core/rules/durableEffects";
 import { modifierLeSac } from "@/src/server/services/sacEcriture";
+import { ecrireLeLienDArme, preparerLeLienDArme } from "@/src/server/services/armesLieesSac";
 import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { jouerLaDerniereCharge } from "@/src/server/services/chargesObjet";
@@ -149,7 +150,13 @@ export type ActivateFeatureFailure =
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
   | "effect_not_movable"
   /** V4-146 : l'arme à imprégner (Arme sacrée) n'est pas une arme de corps à corps tenue. */
-  | "weapon_not_held";
+  | "weapon_not_held"
+  /** V4-197 (Arme occulte) : le rituel de lien ne se fait pas en plein combat (il dure une heure). */
+  | "bond_in_combat"
+  /** V4-197 : le lien est refusé (`detail` : l'arme absente, liée à une autre créature, harmonisée, ou trop de liens). */
+  | "bond_refused"
+  /** V4-197 : l'arme à convoquer n'est liée à personne de ce nom, ou introuvable. */
+  | "weapon_not_bonded";
 
 export interface ActivateFeatureSuccess {
   ok: true;
@@ -268,6 +275,10 @@ export async function activateFeature(
     repartition?: Repartition;
     /** V4-118 (H4, esquisse solo B) : la phrase du joueur ; sa consigne (« tout sur le chef ») répartit une réserve de dégâts. */
     phrase?: string;
+    /** V4-197 (Arme occulte) : la ligne du sac à lier (`bond_weapon`) ou à convoquer (`summon_bonded`). */
+    objetDuSac?: string;
+    /** V4-197 : au-delà du nombre de liens permis, l'arme liée à laquelle on renonce. */
+    renonce?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -372,6 +383,12 @@ export async function activateFeature(
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
+  // V4-197 (Arme occulte) : lier une arme du sac, ou convoquer une arme liée, vérifié AVANT toute dépense.
+  const lienDArme =
+    activation.bond_weapon || activation.summon_bonded
+      ? await preparerLeLienDArme(supabase, { activation, ctx, entityId: params.entityId, campaignId: params.campaignId, objetDuSac: params.objetDuSac, renonce: params.renonce, phrase: params.phrase })
+      : null;
+  if (lienDArme && !lienDArme.ok) return { ok: false, reason: lienDArme.reason, ...(lienDArme.detail ? { detail: lienDArme.detail } : {}) };
   // V4-195 (Lenteur) : un sort à composante somatique d'un lanceur ralenti échoue sur un d100 du serveur (25 %) : l'action
   // (son coût du tour) est perdue, pas l'emplacement ; rien d'autre ne se joue. Le compte du tour le note : relancer
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
@@ -1420,10 +1437,13 @@ export async function activateFeature(
     glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${chiffres}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${chiffres}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
   }
 
+  // V4-197 (Arme occulte) : le lien posé sur la ligne du sac, ou l'arme liée remise en main (reprise ailleurs s'il le faut).
+  const phrasesDuLien = lienDArme?.ok ? await ecrireLeLienDArme(supabase, lienDArme, { entityId: params.entityId, entityName: ctx.entityName, callerId: params.callerId }) : [];
+
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

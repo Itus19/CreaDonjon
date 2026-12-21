@@ -488,6 +488,13 @@ export const zActivation = z.object({
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
    */
   after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
+  /**
+   * V4-197 (Arme occulte) : l'activation lie une arme choisie du sac au personnage (`bonded_to` sur sa ligne), `max`
+   * liens au plus ; au-delà, il renonce à l'un d'eux. Refusée en combat (un rituel d'une heure).
+   */
+  bond_weapon: z.object({ max: z.number().int().min(1).max(4) }).strict().optional(),
+  /** V4-197 (Arme occulte) : l'activation remet en main une arme liée choisie, depuis son sac ou celui d'une autre créature. */
+  summon_bonded: z.literal(true).optional(),
   /** V4-109 (ADR 0153) : ce que la réaction fait à l'événement en cours. */
   event_operations: z.array(zEventOperation).optional(),
   /** V3.1-159 : une fois par tour ou par round (compté en combat seulement). */

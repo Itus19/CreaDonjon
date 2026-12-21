@@ -56,6 +56,8 @@ export async function aptitudeParLaPhraseSolo(
       callerId: p.callerId,
       callerIsGm,
       locale: p.locale,
+      // V4-197 (Arme occulte) : la phrase nomme l'arme à lier ou à convoquer ; elle répartit aussi une réserve de dégâts.
+      phrase: p.text,
       ...(parts ? { partage: { parts } } : {}),
     });
   let r = await jouer();

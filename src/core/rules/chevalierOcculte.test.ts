@@ -48,11 +48,14 @@ describe("V4-197 — une sauvegarde contre la lanceuse, désavantagée par un ef
 
 describe("V4-197 — une arme liée qu'on ne peut arracher, sauf Neutralisé", async () => {
   const { gardeSonArme } = await import("./desarmement");
-  it("liée et debout : gardée ; Neutralisé ou Étourdi : lâchée ; sans lien : lâchée", () => {
-    expect(gardeSonArme({ disarmImmune: true }, ["prone"])).toBe(true);
-    expect(gardeSonArme({ disarmImmune: true }, ["incapacitated"])).toBe(false);
-    expect(gardeSonArme({ disarmImmune: true }, ["stunned"])).toBe(false);
-    expect(gardeSonArme({}, [])).toBe(false);
+  const liee = { bonded_to: "ek" };
+  it("liée et debout : gardée ; Neutralisé ou Étourdi : lâchée ; sans l'aptitude, ou une arme non liée : lâchée", () => {
+    expect(gardeSonArme({ disarmImmune: true }, ["prone"], liee, "ek")).toBe(true);
+    expect(gardeSonArme({ disarmImmune: true }, ["incapacitated"], liee, "ek")).toBe(false);
+    expect(gardeSonArme({ disarmImmune: true }, ["stunned"], liee, "ek")).toBe(false);
+    expect(gardeSonArme({}, [], liee, "ek")).toBe(false);
+    expect(gardeSonArme({ disarmImmune: true }, [], {}, "ek")).toBe(false);
+    expect(gardeSonArme({ disarmImmune: true }, [], { bonded_to: "autre" }, "ek")).toBe(false);
   });
 });
 
