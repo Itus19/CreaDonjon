@@ -11,7 +11,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Catégorie | Jouables | Partielles | Non évaluées | Total | % jouable |
 |---|---:|---:|---:|---:|---:|
 | Aptitudes et dons | 297 | 6 | 88 | 391 | 76 % |
-| Sorts | 215 | 28 | 96 | 339 | 63 % |
+| Sorts | 216 | 28 | 95 | 339 | 64 % |
 | Objets magiques | 29 | 0 | 274 | 303 | 10 % |
 | Armes | 38 | 0 | 0 | 38 | 100 % |
 | Armures | 13 | 0 | 0 | 13 | 100 % |
@@ -20,7 +20,7 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
 | États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 758 | 268 | 464 | 1490 | 51 % |
+| **Ensemble** | 759 | 268 | 463 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 46 |
+| `other` (Autre) | 45 |
 
 ## Règles concernées, par brique
 
@@ -406,11 +406,10 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 46
+### `other` (Autre) — 45
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
-- Malédiction (`bestow-curse`) : Si vous lancez ce sort par un emplacement du 4e niveau, vous pouvez maintenir votre Concentration un maximum de 10 minutes.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
 - Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
@@ -460,7 +459,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 ### Aptitudes non jouables, niveaux 1 à 5 — 0
 
 
-### Sorts non jouables, niveaux 0 à 3 — 26
+### Sorts non jouables, niveaux 0 à 3 — 25
 
 - niveau 3 : Animation des morts (`animate-dead`), partielle
 - niveau 3 : Malédiction (`bestow-curse`), partielle
@@ -476,7 +475,6 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - niveau 3 : Forme gazeuse (`gaseous-form`), partielle
 - niveau 3 : Glyphe de garde (`glyph-of-warding`), partielle
 - niveau 1 : Fou rire (`hideous-laughter`), partielle
-- niveau 1 : Identification (`identify`), non évaluée
 - niveau 2 : Lévitation (`levitate`), partielle
 - niveau 0 : Lumière (`light`), partielle
 - niveau 2 : Passage sans trace (`pass-without-trace`), partielle
@@ -519,7 +517,7 @@ aptitudes : 24 jouable(s) sur 24
 
 ### Barde
 
-aptitudes : 16 jouable(s) sur 16 ; sorts : 75 jouable(s) sur 116
+aptitudes : 16 jouable(s) sur 16 ; sorts : 76 jouable(s) sur 116
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -539,7 +537,7 @@ aptitudes : 16 jouable(s) sur 16 ; sorts : 75 jouable(s) sur 116
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 8 | 10 | 80 % |
-| 1 | 17 | 20 | 85 % |
+| 1 | 18 | 20 | 90 % |
 | 2 | 18 | 20 | 90 % |
 | 3 | 12 | 15 | 80 % |
 | 4 | 4 | 9 | 44 % |
@@ -809,7 +807,7 @@ aptitudes : 14 jouable(s) sur 14 ; sorts : 46 jouable(s) sur 67
 
 ### Magicien
 
-aptitudes : 15 jouable(s) sur 15 ; sorts : 126 jouable(s) sur 214
+aptitudes : 15 jouable(s) sur 15 ; sorts : 127 jouable(s) sur 214
 
 | Niveau | Jouables | Partielles | Non évaluées | À rendre jouable |
 |---:|---:|---:|---:|---|
@@ -828,7 +826,7 @@ aptitudes : 15 jouable(s) sur 15 ; sorts : 126 jouable(s) sur 214
 | Niveau de sort | Jouables | Total | % jouable |
 |---:|---:|---:|---:|
 | 0 | 13 | 15 | 87 % |
-| 1 | 28 | 30 | 93 % |
+| 1 | 29 | 30 | 97 % |
 | 2 | 27 | 34 | 79 % |
 | 3 | 20 | 28 | 71 % |
 | 4 | 12 | 25 | 48 % |
