@@ -121,7 +121,8 @@ describe("A8 — réagir à un événement", () => {
   it("refuse une opération sans rapport avec l'événement, et un sujet impossible", () => {
     const mauvais = zActivationBlockData.safeParse({ activations: [{ ...contresort, event_operations: [{ op: "stay_at_1" }] }] });
     expect(mauvais.success).toBe(false);
-    const sujet = zActivationBlockData.safeParse({ activations: [{ ...acharnement, trigger: { on: "event", event: "drops_to_zero", subject: "ally" } }] });
+    // V4-197 (Revitalisation) : la chute d'un allié se rattrape désormais ; celle d'un ennemi, non.
+    const sujet = zActivationBlockData.safeParse({ activations: [{ ...acharnement, trigger: { on: "event", event: "drops_to_zero", subject: "enemy" } }] });
     expect(sujet.success).toBe(false);
   });
 });

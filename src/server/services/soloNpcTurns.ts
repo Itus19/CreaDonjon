@@ -2671,6 +2671,8 @@ async function jouerTourDesPnjSansSelles(
    * décision part avec l'effet (`at_zero`), que le cœur commun suit sans trancher deux fois.
    */
   let chuteDuPj: Awaited<ReturnType<typeof reglesDeChute>>[string] | null | undefined;
+  /** V4-197 (Revitalisation) : la règle de chute lue pour chaque compagnon tombé ce passage (`null` : rien, ou déjà jouée). */
+  const chutesDesCompagnons = new Map<string, Awaited<ReturnType<typeof reglesDeChute>>[string] | null>();
   /**
    * V4-167 — les défenses du personnage aux dégâts (Rage, Protégé de dame Nature), avec ce que donnent les zones
    * où il se tient (Sanctuaire de dame Nature). Lues au premier coup typé qui le touche, une fois par tour.
@@ -2763,7 +2765,7 @@ async function jouerTourDesPnjSansSelles(
     }
     if (id === pj.id && avant > 0 && apres === 0 && pj.entity_id) {
       if (chuteDuPj === undefined) {
-        chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
+        chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr", callerIsGm: true }))[`participant:${pj.id}`] ?? null;
       }
       // Tué sur le coup (les dégâts restants atteignent les PV max) : aucune règle ne joue.
       if (chuteDuPj && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
@@ -2793,6 +2795,25 @@ async function jouerTourDesPnjSansSelles(
             ...(decision.depense && chuteDuPj.ressource?.entityId ? { depensePar: chuteDuPj.ressource.entityId } : {}),
           },
         };
+      }
+    }
+    // V4-197 (Revitalisation) : un compagnon du personnage qui tombe à 0 PV, rattrapé par le personnage (sa Réaction,
+    // une ressource de sa fiche), s'il est à portée sous la forme qui l'offre. Lu une fois par compagnon et par passage.
+    const compagnonTombe = id !== pj.id && avant > 0 && apres === 0 && pj.entity_id ? lignes.find((l) => l.id === id && l.is_ally) : undefined;
+    if (compagnonTombe && pj.entity_id && degats - avant < (compagnonTombe.hp_max ?? Number.POSITIVE_INFINITY)) {
+      if (!chutesDesCompagnons.has(id)) {
+        const lues = await reglesDeChute(supabase, { keys: [`participant:${id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr", callerIsGm: true });
+        chutesDesCompagnons.set(id, lues[`participant:${id}`] ?? null);
+      }
+      const chute = chutesDesCompagnons.get(id);
+      if (chute && chute.ressource?.entityId) {
+        const decision = decisionDeChute(chute.op, { label: chute.label, qui: chute.nom, degats, critique: false, types: [], ressource: chute.ressource, ...(chute.pv !== undefined ? { pv: chute.pv } : {}) });
+        chutesDesCompagnons.set(id, null);
+        if (decision.fait) faits.push(decision.fait);
+        if (decision.reste) {
+          pv.set(id, chute.pv ?? 1);
+          return { ...effet, at_zero: { stays: true, text: decision.fait, depense: decision.depense, ...(chute.pv !== undefined ? { pv: chute.pv } : {}), ...(decision.depense ? { depensePar: chute.ressource.entityId } : {}) } };
+        }
       }
     }
     pv.set(id, apres);

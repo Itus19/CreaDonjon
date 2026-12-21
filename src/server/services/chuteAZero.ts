@@ -20,6 +20,10 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { RAGE, RAGE_EFFECT, RAGE_IMPLACABLE, ddRageImplacable, pvRageImplacable } from "@/src/core/rules/barbare";
 import { pageDesNoms, PRESENT_DES_SAUVEURS, RESSOURCE_DU_PRESENT } from "@/src/core/rules/pacteDeLaChaine";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { requirementMet } from "@/src/core/rules/activation";
+import { clesDesAptitudes } from "@/src/core/rules/sheet";
+import { distance } from "@/src/core/rules/geometry";
+import { depenserReactionPour } from "@/src/server/services/turnBudgetWrite";
 
 /** V4-130 : la ressource qui compte les usages de Rage implacable depuis le dernier repos (`playable-2024.json`). */
 const COMPTEUR_RAGE_IMPLACABLE = "relentless-rage";
@@ -42,7 +46,8 @@ async function chuteDuPersonnage(supabase: TypedClient, p: { entityId: string; c
   if (!ctx) return null;
   for (const f of ctx.sheet.features ?? []) {
     for (const a of f.activation?.activations ?? []) {
-      if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero") continue;
+      // V4-197 (Revitalisation) : une chute d'allié se rattrape par `chuteParUnAllie`, pas la sienne.
+      if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero" || a.trigger.subject !== "self") continue;
       const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");
       if (!op) continue;
       const cout = a.cost.resources[0];
@@ -108,6 +113,61 @@ async function chuteDuPresent(supabase: TypedClient, p: { entityId: string; nom:
   return null;
 }
 
+/**
+ * V4-197 (Revitalisation) — un personnage joueur de son camp, à portée, rattrape la créature qui tombe : une activation
+ * de sa fiche au déclencheur `drops_to_zero` d'un allié (`subject: "ally"`, portée sur le plan ; sans plan, permise),
+ * permise par ses `requires` (sous la forme qui l'offre), sa ressource encore là, sa Réaction libre ce round (dépensée ici,
+ * le MJ écrit, une joueuse par le changement signé). Jouée d'office ; la ressource se paie sur sa fiche (`entityId`).
+ *
+ * Coût : les PJ de la partie (une lecture), la fiche de chacun des autres PJ du combat, son état de jeu s'il porte une
+ * telle activation, puis la Réaction ; seulement quand une chute à 0 PV n'a pas d'autre règle.
+ */
+async function chuteParUnAllie(
+  supabase: TypedClient,
+  p: { entityId: string | null; ligne: CombatParticipantRow | undefined; nom: string; participants: readonly CombatParticipantRow[]; campaignId: string; locale: Locale; callerIsGm: boolean }
+): Promise<Chute | null> {
+  const pjs = (await listCampaignCharacters(supabase, p.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id);
+  const tombeEstPj = p.entityId !== null && pjs.includes(p.entityId);
+  // Seulement une créature du camp des personnages : un personnage joueur ou un allié de leur côté.
+  if (!tombeEstPj && p.ligne?.is_ally !== true) return null;
+  for (const pjId of pjs) {
+    if (pjId === p.entityId) continue;
+    const sienne = p.participants.find((x) => x.entity_id === pjId);
+    if (!sienne || (sienne.hp_current ?? 0) <= 0) continue;
+    const ctx = await resolveCharacterActionContext(supabase, pjId, p.campaignId, p.locale);
+    if (!ctx) continue;
+    for (const f of ctx.sheet.features ?? []) {
+      for (const a of f.activation?.activations ?? []) {
+        if (a.trigger?.on !== "event" || a.trigger.event !== "drops_to_zero" || a.trigger.subject !== "ally") continue;
+        const op = (a.event_operations ?? []).find((o): o is OpResterA1 => o.op === "stay_at_1");
+        if (!op) continue;
+        const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
+        if (a.requires && !requirementMet(a, { actors: { [pjId]: soi } }, pjId, serverRng)) continue;
+        const portee = a.trigger.range?.value;
+        const ici = p.ligne && p.ligne.pos_x !== null && p.ligne.pos_y !== null ? { x: Number(p.ligne.pos_x), y: Number(p.ligne.pos_y) } : null;
+        const la = sienne.pos_x !== null && sienne.pos_y !== null ? { x: Number(sienne.pos_x), y: Number(sienne.pos_y) } : null;
+        if (portee !== undefined && ici && la && distance(ici, la) > portee + 0.01) continue;
+        const cout = a.cost.resources[0];
+        if (cout) {
+          const etat = await getEntityRuntimeState(supabase, pjId, p.campaignId);
+          const max = ctx.sheet.resources.find((r) => r.key === cout.key)?.max ?? 0;
+          if ((etat.resources[cout.key] ?? 0) >= max) continue;
+        }
+        if (a.cost.action === "reaction" && !(await depenserReactionPour(supabase, { campaignId: p.campaignId, participantId: sienne.id, callerIsGm: p.callerIsGm }))) continue;
+        const soin = op.heal ? Math.max(0, Math.floor(evaluate(op.heal, actorNumbersFor(ctx, f.key), serverRng, "roll").value)) : 0;
+        return {
+          label: `${a.label[p.locale] ?? a.label.fr ?? a.id} (${ctx.entityName})`,
+          nom: p.nom,
+          op,
+          ...(soin > 0 ? { pv: 1 + soin } : {}),
+          ...(cout ? { ressource: { key: cout.key, disponible: true, entityId: pjId } } : {}),
+        };
+      }
+    }
+  }
+  return null;
+}
+
 /** La Robustesse de mort-vivant d'un monstre : son bloc de règle (créature du SRD) ou sa fiche allégée du wiki. */
 async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipantRow; campaignId: string; locale: Locale }): Promise<Chute | null> {
   if (p.row.rule_key) {
@@ -140,7 +200,7 @@ async function chuteDuMonstre(supabase: TypedClient, p: { row: CombatParticipant
  */
 export async function reglesDeChute(
   supabase: TypedClient,
-  p: { keys: readonly string[]; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; campaignId: string; locale: Locale }
+  p: { keys: readonly string[]; participants: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; campaignId: string; locale: Locale; /** V4-197 : qui écrit la Réaction d'un allié qui rattrape (Revitalisation). */ callerIsGm?: boolean }
 ): Promise<Record<string, Chute>> {
   const out: Record<string, Chute> = {};
   for (const key of p.keys) {
@@ -161,6 +221,12 @@ export async function reglesDeChute(
           const nom = p.participants.find((x) => x.entity_id === key)?.label ?? "La créature";
           chute = (await chuteDuPresent(supabase, { entityId: key, nom, campaignId: p.campaignId, locale: p.locale })) ?? chute;
         }
+      }
+      // V4-197 (Revitalisation) : sans règle à elle, un personnage de son camp, à portée, peut la rattraper.
+      if (!chute || chute.ressource?.disponible === false) {
+        const ligne = key.startsWith("participant:") ? p.participants.find((x) => x.id === key.slice("participant:".length)) : p.participants.find((x) => x.entity_id === key);
+        const entite = key.startsWith("participant:") ? (ligne?.entity_id ?? null) : key;
+        chute = (await chuteParUnAllie(supabase, { entityId: entite, ligne, nom: ligne?.label ?? "La créature", participants: p.participants, campaignId: p.campaignId, locale: p.locale, callerIsGm: p.callerIsGm ?? false })) ?? chute;
       }
       if (chute) out[key] = chute;
     } catch (e) {

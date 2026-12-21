@@ -485,7 +485,7 @@ export async function applyResolvedEffects(
   // Robustesse de mort-vivant), puis les effets s'appliquent pour de bon, la chute tranchée coup par coup.
   const aBlanc = applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects);
   const tombants = [...new Set(aBlanc.changes.flatMap((c) => (c.kind === "hp" && c.from.current > 0 && c.to.current === 0 ? [c.who] : [])))];
-  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr" }) : {};
+  const regles = tombants.length > 0 ? await reglesDeChute(supabase, { keys: tombants, participants, pcEntityIds, campaignId: params.campaignId, locale: "fr", callerIsGm: !params.signedWrites }) : {};
   for (const [who, chute] of Object.entries(regles)) if (actors[who]) actors[who] = { ...actors[who], chuteAZero: chute };
   const applied = Object.keys(regles).length > 0 ? applyEffects({ scene: params.scene ?? emptySceneFor(null), actors }, params.effects) : aBlanc;
   // V4-115 (D11 + F5) : une créature qui régénère encore à 0 PV (le troll) en porte la marque : elle garde son tour,

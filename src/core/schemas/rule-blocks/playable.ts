@@ -271,9 +271,11 @@ export const zEventTrigger = z
   })
   .superRefine((t, ctx) => {
     if (t.targets_self && t.event !== "spell_cast") ctx.addIssue({ code: "custom", message: "« targets_self » ne vaut que pour un sort lancé." });
-    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
+    // V4-197 (Revitalisation) : la chute à 0 PV d'un allié à portée, que l'on rattrape.
+    const chuteDUnAllie = t.event === "drops_to_zero" && t.subject === "ally";
+    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
     if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
-    if ((t.event === "drops_to_zero" || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
+    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
   });
 export type EventTrigger = z.infer<typeof zEventTrigger>;
 
