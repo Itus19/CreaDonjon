@@ -35,7 +35,8 @@ export function useJetsDeLaFiche(params: {
   /** Après un sort lancé ou appliqué : la fiche se recharge (emplacements, PV). */
   apresSort: () => void;
   /** V3.1-205 : ce qu'un sort lancé propose aussitôt après (Magie envoûtante), en suite du résultat. */
-  suiteDuSort?: (sort: SortFiche) => SuiteDeJet | undefined;
+  /** V4-197 : `cibles`, en combat, pour une suite qui vise une créature (Coupe de vie, esquisse A). */
+  suiteDuSort?: (sort: SortFiche, cibles?: Parameters<NonNullable<ParametresJetCible["suiteDuSort"]>>[0]) => SuiteDeJet | undefined;
   /** V4-130 (esquisses A et B) : les pastilles du barbare au jet d'arme ciblé (Témérité, Coup brutal) et ses effets aux dégâts. */
   barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
   /** V4-134 (esquisses 1A et 2A) : la Métamagie au lancer d'un sort ciblé, et la relance de Sort ciblé après un raté. */
@@ -105,7 +106,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -123,7 +124,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -380,6 +381,7 @@ export function useJetsDeLaFiche(params: {
               ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
               ...(sort.geste === "deceler" ? { soiSeul: true } : {}),
               ...(sort.delaiMinutes !== undefined ? { delaiMinutes: sort.delaiMinutes } : {}),
+              ...(suiteDuSort ? { suiteDuSort: (c: Parameters<NonNullable<ParametresJetCible["suiteDuSort"]>>[0]) => suiteDuSort(sort, c) } : {}),
             }),
       // V3.1-200 (ADR 0099) : la joueuse cible aussi un sort à sauvegarde ; sa demande s'écrit par un changement signé.
       genre !== null
@@ -397,6 +399,7 @@ export function useJetsDeLaFiche(params: {
               ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
               ...(sort.geste === "deceler" ? { soiSeul: true } : {}),
               ...(sort.delaiMinutes !== undefined ? { delaiMinutes: sort.delaiMinutes } : {}),
+              ...(suiteDuSort ? { suiteDuSort: (c: Parameters<NonNullable<ParametresJetCible["suiteDuSort"]>>[0]) => suiteDuSort(sort, c) } : {}),
             })
         : null
     );

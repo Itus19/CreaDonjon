@@ -155,6 +155,8 @@ export type ActivateFeatureFailure =
   | "weapon_not_held"
   /** V4-197 (Arme occulte) : le rituel de lien ne se fait pas en plein combat (il dure une heure). */
   | "bond_in_combat"
+  /** V4-197 (Carte stellaire) : une activation `out_of_combat` (un rite d'une heure) ne se joue pas en plein combat. */
+  | "rite_in_combat"
   /** V4-197 : le lien est refusé (`detail` : l'arme absente, liée à une autre créature, harmonisée, ou trop de liens). */
   | "bond_refused"
   /** V4-197 : l'arme à convoquer n'est liée à personne de ce nom, ou introuvable. */
@@ -385,6 +387,8 @@ export async function activateFeature(
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
+  // V4-197 (Carte stellaire) : un rite qui dure (une heure, pendant un repos) ne se joue pas en plein combat.
+  if (activation.out_of_combat && (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running") return { ok: false, reason: "rite_in_combat" };
   // V4-197 (Arme occulte) : lier une arme du sac, ou convoquer une arme liée, vérifié AVANT toute dépense.
   const lienDArme =
     activation.bond_weapon || activation.summon_bonded

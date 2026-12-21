@@ -4021,7 +4021,7 @@
       "renoncerA": "Renoncer au lien avec",
       "coutDuGeste": "{montants} au total",
       "coutDuGesteAuPlus": "Au plus {montants} : un état que la cible n'a pas n'est pas payé",
-      "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée."},
+      "apresSort": {"libelle": "Aussitôt après : {action} ({aptitude})", "passer": "Passer", "passe": "Passé : rien n'est utilisé.", "utilisee": "Utilisée.", "erreur": "L'utilisation n'a pas pu être jouée.", "moi": "Moi"},
       "forme": "Forme",
       "choisirForme": "Choisir la forme",
       "formesConnues": "Formes connues · {n} / {max} · FP {fp} au plus{vol, select, oui {} other {, sans vol}}",

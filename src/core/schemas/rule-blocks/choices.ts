@@ -61,6 +61,11 @@ export const zGrantedSpell = z.object({
   ability: z.enum(ABILITIES).optional(),
   /** V4-197 (Sorts du Cercle de la Lune) : le sort se lance aussi sous Forme sauvage. */
   in_wild_shape: z.literal(true).optional(),
+  /**
+   * V4-197 (Carte stellaire, esquisse A) : le sort n'est accordé que tant que le personnage tient en main l'objet
+   * fabriqué par cet effet de cette règle (la ligne du sac `crafted {rule, effect}`, équipée à la main).
+   */
+  while_holding: z.object({ rule: z.string().min(1), effect: z.string().min(1) }).strict().optional(),
 });
 export type GrantedSpellData = z.infer<typeof zGrantedSpell>;
 

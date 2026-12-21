@@ -484,6 +484,8 @@ export const zActivation = z.object({
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
    */
   keeps_replaced_duration: z.literal(true).optional(),
+  /** V4-197 (Carte stellaire : « un rite de 1 heure ») : refusée en plein combat. */
+  out_of_combat: z.literal(true).optional(),
   /**
    * V4-197 (Pirouettes coordonnées) : jouée au jet d'Initiative, elle tire `formula` (le dé d'Inspiration bardique) et
    * l'ajoute à l'Initiative du personnage et de ses alliés à `allies_within_m` mètres au plus (sans plan : tous).

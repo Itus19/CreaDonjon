@@ -6,7 +6,7 @@ import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/block
 import type { BlockReference } from "@/src/core/schemas/blocks/reference";
 import type { CurrencySystem } from "@/src/core/rules/currency";
 import type { SpellcastingBlockData } from "@/src/core/schemas/blocks/spellcasting";
-import { characterSheet, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
+import { characterSheet, fabriqueTenu, resolveDeclaredModifiers, type Ability, type ActiveEffect, type CharacterBuild, type DerivedSheet, type EquippedItem, type ResolvedFeature } from "@/src/core/rules/sheet";
 import { routeSkillChoices } from "@/src/core/rules/skillChoiceRouting";
 import { armorAcModifier, mapChosenSkillModifiers, type ArmorData, type ItemCost, type WeaponData } from "@/src/core/rules/srdMapping";
 import { asiApplies, asiModifiers, parseAsiChoice, withImplicitAsiFeat } from "@/src/core/rules/abilityScoreImprovement";
@@ -197,6 +197,8 @@ export function useCharacterSheetContext(
           // V3.1-155 : la CA sans armure (Barbare, Moine) dépend de ce que le personnage porte.
           ...(armor ? { armorCategory: armor.category } : {}),
           ...(magie?.requiresAttunement ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
+          // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
+          ...fabriqueTenu(item),
         };
       }),
     [inventory, equipment, dexMod, artefacts, objetsMagiques]

@@ -52,6 +52,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   target_filtered: "Cette créature ne peut pas être visée par cette règle (type, taille, état…).",
   effect_not_movable: "L'effet ne peut pas changer de cible : il n'est pas posé, ou sa cible n'est pas tombée.",
   bond_in_combat: "Le lien se noue par un rituel d'une heure : pas en plein combat.",
+  rite_in_combat: "Ce rite dure une heure : pas en plein combat.",
   bond_refused: "Cette arme ne peut pas être liée.",
   weapon_not_bonded: "Aucune arme liée à convoquer : choisis-en une.",
 };

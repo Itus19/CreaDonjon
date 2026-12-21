@@ -28,6 +28,7 @@ import type { Locale } from "@/src/i18n/request";
 import {
   ABILITIES,
   characterSheet,
+  fabriqueTenu,
   lightExtraAddsAbility,
   resolveHpGain,
   rollBonus,
@@ -382,6 +383,8 @@ export async function resolveCharacterActionContext(
       ...(armor?.stealthDisadvantage ? { stealthDisadvantage: true } : {}),
       ...(charges && charges.resources.length > 0 ? { resources: charges.resources.map((r) => ({ ...r, key: cleChargesObjet(item.id, r.key) })) } : {}),
       ...(lien ? { requiresAttunement: true, attuned: item.attuned ?? false } : {}),
+      // V4-197 (Carte stellaire) : un objet fabriqué tenu en main garde les sorts qu'il accorde.
+      ...fabriqueTenu(item),
     };
   });
 

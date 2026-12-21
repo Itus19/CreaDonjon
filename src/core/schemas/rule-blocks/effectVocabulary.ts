@@ -687,7 +687,8 @@ export const zDurableEffect = z.object({
    * V4-118 (H6) : l'effet fabrique un petit objet, une vraie ligne du sac du porteur (l'appareil mécanique : CA 5,
    * 1 PV). La ligne naît avec l'effet et disparaît quand il prend fin (8 heures, démonté, le plus ancien sous le plafond).
    */
-  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100) }).optional(),
+  // V4-197 (Carte stellaire) : `in_hand`, l'objet naît tenu à la main (la main libre).
+  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100), in_hand: z.literal(true).optional() }).optional(),
   /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).

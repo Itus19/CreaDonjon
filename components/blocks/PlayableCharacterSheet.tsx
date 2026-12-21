@@ -302,8 +302,9 @@ export default function PlayableCharacterSheet({
     rodeur: pastillesDuRodeur,
     moine: pastillesDuMoine,
     perception: aLaManifestation(character.choices, PERCEPTION_TRANSFEREE),
-    suiteDuSort: (sort) =>
+    suiteDuSort: (sort, cibles) =>
       suiteApresSort({
+        ...(cibles ? { cibles } : {}),
         features: sheet.features,
         sort: { school: sort.ecole, slotLevel: sort.niveauLance, ...(sort.genre === "heal" ? { heals: true } : {}) },
         entityId,
@@ -314,6 +315,7 @@ export default function PlayableCharacterSheet({
           passe: tApres("passe"),
           utilisee: tApres("utilisee"),
           erreur: tApres("erreur"),
+          moi: tApres("moi"),
         },
         apres: reloadRemote,
       }),

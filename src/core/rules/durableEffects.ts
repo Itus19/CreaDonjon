@@ -104,7 +104,7 @@ export interface ActiveDurableEffect {
   /** V4-118 (H6) : le plafond d'exemplaires de la règle que garde le porteur (`max_active`). */
   maxActive?: number;
   /** V4-118 (H6) : l'objet que l'effet fabrique (`crafted_item`), sa CA et ses PV, tant qu'il n'est pas dans le sac. */
-  objetAFabriquer?: { ac: number; hp: number };
+  objetAFabriquer?: { ac: number; hp: number; enMain?: true };
   /** V4-118 (H6) : la ligne du sac du porteur que l'effet a fabriquée ; elle part avec lui. */
   fabrique?: string;
   /**
@@ -366,7 +366,7 @@ export function instantiateDurableEffect(
     ...(def.tags && def.tags.length > 0 ? { tags: [...def.tags] } : {}),
     ...(def.beam ? { faisceau: { bright: def.beam.bright, dim: def.beam.dim } } : {}),
     ...(def.max_active !== undefined ? { maxActive: def.max_active } : {}),
-    ...(def.crafted_item ? { objetAFabriquer: { ac: def.crafted_item.ac, hp: def.crafted_item.hp } } : {}),
+    ...(def.crafted_item ? { objetAFabriquer: { ac: def.crafted_item.ac, hp: def.crafted_item.hp, ...(def.crafted_item.in_hand ? { enMain: true as const } : {}) } } : {}),
     ...(def.conduct ? { conduct: def.conduct as ConductBrick } : {}),
   };
 }
@@ -926,7 +926,7 @@ export function aRetirerSousLePlafond(existants: readonly { id: string; createdA
  */
 export function ligneFabriquee(e: ActiveDurableEffect, p: { id: string; ruleKey: string }) {
   if (!e.objetAFabriquer) return null;
-  return { id: p.id, label: e.label, qty: 1, crafted: { rule: p.ruleKey, effect: e.effectId, ac: e.objetAFabriquer.ac, hp: e.objetAFabriquer.hp } };
+  return { id: p.id, label: e.label, qty: 1, crafted: { rule: p.ruleKey, effect: e.effectId, ac: e.objetAFabriquer.ac, hp: e.objetAFabriquer.hp }, ...(e.objetAFabriquer.enMain ? { equipped: true, slot: "off_hand" } : {}) };
 }
 
 /** V4-118 (H6) — le sac sans les lignes fabriquées par des effets qui ont pris fin (`ids` : leurs lignes). */

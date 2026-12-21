@@ -193,6 +193,8 @@ export interface FeatureSpell {
   freeCast?: FreeCast;
   /** V4-197 (Sorts du Cercle de la Lune) : se lance aussi sous Forme sauvage. */
   inWildShape?: true;
+  /** V4-197 (Carte stellaire) : accordé seulement tant que l'objet fabriqué ainsi nommé (`objetFabrique`) est tenu en main. */
+  whileHolding?: string;
 }
 
 export interface ResolvedFeature {
@@ -343,8 +345,21 @@ export interface CharacterBuild {
   choices?: Record<string, unknown>;
 }
 
+/** V4-197 — le nom d'un objet fabriqué par un effet d'une règle (`crafted {rule, effect}`), tel que le lisent les sorts tenus. */
+/** Même forme que `grantedFeatureSpells` (subclass.ts) écrit dans `whileHolding`. */
+export function objetFabrique(rule: string, effect: string): string {
+  return `${rule}:${effect}`;
+}
+
+/** V4-197 — l'objet fabriqué que cette ligne du sac est, s'il est tenu en main (équipé à la main) ; sinon rien. */
+export function fabriqueTenu(item: { equipped?: boolean; slot?: string; crafted?: { rule: string; effect: string } }): { fabriqueTenu?: string } {
+  return item.crafted && item.equipped === true && item.slot !== undefined && /hand/.test(item.slot) ? { fabriqueTenu: objetFabrique(item.crafted.rule, item.crafted.effect) } : {};
+}
+
 export interface EquippedItem {
   key: string;
+  /** V4-197 (Carte stellaire) : la ligne est un objet fabriqué tenu en main (`fabriqueTenu`). */
+  fabriqueTenu?: string;
   label: string;
   equipped: boolean;
   modifiers: Modifier[];
@@ -1492,6 +1507,8 @@ export function characterSheet(
     (f.spells ?? [])
       .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
       .filter(({ s, niveau }) => s.atLevel <= niveau)
+      // V4-197 (Carte stellaire) : un sort accordé tant qu'un objet est tenu tombe quand il est rangé, perdu ou lâché.
+      .filter(({ s }) => !s.whileHolding || equipment.some((e) => e.fabriqueTenu === s.whileHolding))
       .map(({ s, niveau }) => ({
         key: s.key,
         featureKey: f.key,

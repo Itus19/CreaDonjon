@@ -137,6 +137,11 @@ export interface ParametresJetCible {
   /** Appelé après chaque jet appliqué (l'écran relit le combat, la fiche se recharge). */
   apresJet: () => void;
   /**
+   * V4-197 (Coupe de vie, esquisse A) : la suite d'un sort lancé (ce que la fiche propose après lui), une fois le sort
+   * joué ; elle reçoit les créatures du combat, la ligne de la lanceuse et la cible du sort, pour viser en pastilles.
+   */
+  suiteDuSort?: (cibles: { creatures: readonly CreatureDuCombat[]; acteurId: string | null; parDefaut: string | null }) => SuiteDeJet | undefined;
+  /**
    * V4-129 (esquisse A) : les choix du magicien au lancer d'un sort, proposés seulement quand l'aptitude
    * et le sort s'y prêtent : la Surcharge (`overchannel`), l'épargne du Façonneur de sorts (`spared`).
    */
@@ -262,6 +267,13 @@ function ligneDeLActeur(p: ParametresJetCible): string | null {
   const a = p.acteur;
   const ligne = p.participants.find((x) => (a.kind === "character" ? x.entity_id === a.entityId : x.id === a.participantId));
   return ligne?.id ?? null;
+}
+
+/** V4-197 — la ligne de la lanceuse, vue du MJ ou de la joueuse. */
+function ligneDeLaLanceuse(p: ParametresJetCible): string | null {
+  if (!p.joueur) return ligneDeLActeur(p);
+  const a = p.acteur;
+  return a.kind === "character" ? (p.joueur.find((x) => x.entityId === a.entityId)?.id ?? null) : null;
 }
 
 /** V4-173 — les créatures du combat, vue du MJ ou de la joueuse, pour mesurer les distances autour d'une cible. */
@@ -528,7 +540,11 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             return { ...sortie, suite: { libelle: p.relanceCiblee, lancer: () => executer(relance, { avantage: options2.avantage }) } };
           }
           const degats = demandeDegatsApres(reponse);
-          if (!degats) return sortie;
+          if (!degats) {
+            // V4-197 : le sort est joué (soin, sauvegarde, dégâts lancés) ; la fiche propose ce qu'il déclenche.
+            const suiteDuSort = demande.action.kind === "spell" && p.suiteDuSort ? p.suiteDuSort({ creatures: creaturesDeLaDemande(p), acteurId: ligneDeLaLanceuse(p), parDefaut: cibleId }) : undefined;
+            return suiteDuSort ? { ...sortie, suite: suiteDuSort } : sortie;
+          }
 
           const lancerDegats = (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[] }) => {
             const desSaisis = choix?.des;

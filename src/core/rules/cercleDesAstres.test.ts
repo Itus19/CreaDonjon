@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { characterSheet, type ActiveEffect, type CharacterBuild, type ResolvedRuleset } from "./sheet";
-import { spellCastMatches } from "./afterSpell";
+import { characterSheet, fabriqueTenu, type ActiveEffect, type CharacterBuild, type ResolvedRuleset } from "./sheet";
+import { ciblesDeLaSuite, proposalsAfterSpell, spellCastMatches } from "./afterSpell";
+import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { concentrationCheck } from "./spellCast";
+import { grantedFeatureSpells } from "./subclass";
+import { ligneFabriquee } from "./durableEffects";
 import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { zFreeCast } from "../schemas/rule-blocks/choices";
 
@@ -64,5 +67,45 @@ describe("le déclencheur après un sort qui soigne (`heals`)", () => {
     expect(spellCastMatches(t, { school: "Abjuration", slotLevel: 1, heals: true })).toBe(true);
     expect(spellCastMatches(t, { school: "Evocation", slotLevel: 1 })).toBe(false);
     expect(spellCastMatches(t, { school: "Abjuration", slotLevel: 0, heals: true })).toBe(false);
+  });
+});
+
+describe("les cibles en pastilles après un sort (`ciblesDeLaSuite`)", () => {
+  const creatures = [
+    { id: "orc", label: "Orc", camp: "enemy" as const, pos: { x: 3, y: 0 } },
+    { id: "moi", label: "Liriel", camp: "ally" as const, pos: { x: 0, y: 0 } },
+    { id: "loin", label: "Brann", camp: "ally" as const, pos: { x: 20, y: 0 } },
+    { id: "ysolde", label: "Ysolde", camp: "ally" as const, pos: { x: 6, y: 0 } },
+    { id: "hors", label: "Ombre", camp: "enemy" as const, pos: null },
+  ];
+  it("moi d'abord, puis les alliés, puis les autres, à 9 m au plus", () => {
+    expect(ciblesDeLaSuite(creatures, "moi", 9).map((c) => c.id)).toEqual(["moi", "ysolde", "orc"]);
+  });
+  it("sans plan, toutes", () => {
+    const sansPlan = creatures.map((c) => ({ ...c, pos: null }));
+    expect(ciblesDeLaSuite(sansPlan, "moi", 9).map((c) => c.id)).toEqual(["moi", "loin", "ysolde", "orc", "hors"]);
+  });
+  it("le soin propose sa cible et sa portée", () => {
+    const features = [{ key: "astres", label: "Forme stellaire", activation: zActivationBlockData.parse({ activations: [{ id: "coupe", label: { fr: "Coupe" }, cost: { action: "none", resources: [] }, trigger: { on: "spell_cast", with_slot: true, heals: true }, targets: { kind: "creature", range: { value: 9, unit: "m" }, self_if_none: true }, effects: [], variants: null }], durable_effects: [] }) }];
+    expect(proposalsAfterSpell(features, { school: "Abjuration", slotLevel: 1, heals: true })).toEqual([
+      { ruleKey: "astres", activationId: "coupe", label: "Coupe", featureLabel: "Forme stellaire", apresUnSoin: true, cible: { porteeM: 9, soiFauteDeCible: true } },
+    ]);
+  });
+});
+
+describe("un sort accordé tant qu'un objet fabriqué est tenu (`while_holding`)", () => {
+  const rsCarte: ResolvedRuleset = {
+    classes: rs.classes,
+    features: { carte: { key: "carte", label: "Carte", source: "subclass:astres", modifiers: [], spells: grantedFeatureSpells([{ key: "trait-lumineux", at_level: 3, always_prepared: true, while_holding: { rule: "carte", effect: "carte-e" } }], undefined) } },
+  };
+  const ligne = (enMain: boolean) => ({ key: "l1", label: "Carte", equipped: enMain, modifiers: [], ...fabriqueTenu({ equipped: enMain, slot: "off_hand", crafted: { rule: "carte", effect: "carte-e" } }) });
+  it("en main : accordé ; rangé, perdu : non", () => {
+    expect(characterSheet(build(14), rsCarte, [ligne(true)], []).grantedSpells.map((g) => g.key)).toEqual(["trait-lumineux"]);
+    expect(characterSheet(build(14), rsCarte, [ligne(false)], []).grantedSpells).toEqual([]);
+    expect(characterSheet(build(14), rsCarte, [], []).grantedSpells).toEqual([]);
+  });
+  it("l'objet fabriqué naît en main quand l'effet le dit", () => {
+    const e = { objetAFabriquer: { ac: 11, hp: 1, enMain: true as const }, label: "Carte", effectId: "carte-e" } as unknown as Parameters<typeof ligneFabriquee>[0];
+    expect(ligneFabriquee(e, { id: "x", ruleKey: "carte" })).toMatchObject({ equipped: true, slot: "off_hand", crafted: { rule: "carte", effect: "carte-e" } });
   });
 });
