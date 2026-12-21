@@ -67,7 +67,7 @@ import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
 import { resoudreJetPnj } from "@/src/core/rules/npcRolls";
-import { empecheDAgir } from "@/src/core/rules/etats";
+import { empecheDAgir, nomDEtat } from "@/src/core/rules/etats";
 import { metresDe, vitessesDe } from "@/src/core/rules/vitessesCreature";
 import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -1497,6 +1497,11 @@ async function castSpellWithoutActivation(
         secret: false,
       },
     });
+    // V4-195 (Motif hypnotique) : une cible qui ne peut pas voir le sort n'est pas prise ; les autres jouent.
+    if (!r.ok && r.detail?.refusal === "condition_excluded") {
+      lignes.push(`Le sort « ${p.spellKey} » ne prend pas une cible ${nomDEtat(r.detail.value).toLowerCase()}·e : elle ne peut pas le voir.`);
+      continue;
+    }
     lignes.push(...(r.ok ? [...r.facts, ...r.changes] : [`Le sort « ${p.spellKey} » n'a pas pu être lancé (${r.reason}).`]));
   }
   return lignes;

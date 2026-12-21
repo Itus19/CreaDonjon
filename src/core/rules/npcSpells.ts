@@ -1,6 +1,6 @@
 import type { CreatureSpellcasting } from "../schemas/rule-blocks/creatureBlocks";
 import type { Modifier } from "../schemas/rule-blocks/primitives";
-import { exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
+import { exclueParSesEtats, exclureChoisies, filtreDeCible, type TargetRestriction } from "./targetRestriction";
 import type { ActionRestriction, EffectArea } from "../schemas/rule-blocks/effectVocabulary";
 import type { Ability } from "./abilities";
 import type { ButDeCombat } from "./combatMinds";
@@ -471,8 +471,10 @@ export function effetDEtatsDuSort(p: {
  * passer. À la table, un type inconnu ne refuse rien (le MJ tranche) ; ici, le
  * moteur décide pour le PNJ : sans type connu, il ne parie pas son sort.
  */
-export function sortPermisSurLaCible(filtre: TargetRestriction | null | undefined, typeDeLaCible: string | null): boolean {
+export function sortPermisSurLaCible(filtre: TargetRestriction | null | undefined, typeDeLaCible: string | null, etatsDeLaCible: readonly string[] = []): boolean {
   if (!filtre) return true;
+  // V4-195 (Motif hypnotique) : une cible qui ne verrait pas le sort (Aveuglée) n'en vaut pas la peine.
+  if (exclueParSesEtats(filtre, etatsDeLaCible)) return false;
   const filtreDeType = (filtre.creature_types?.length ?? 0) > 0 || (filtre.exclude_creature_types?.length ?? 0) > 0;
   if (!filtreDeType) return true;
   if (typeDeLaCible === null) return false;

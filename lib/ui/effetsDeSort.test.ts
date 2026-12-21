@@ -49,7 +49,7 @@ describe("effets d'un sort dans le brouillon de briques", () => {
     }
     // Ce qui ne revient pas à l'identique est relevé, pour que la liste ne grossisse pas en silence. Restent :
     // la Résistance (un dé sur une cible que la carte refuse), Éruption ensorcelée (dés qui explosent, sans écriture
-    // en texte), Agrandissement (sauvegarde d'une cible non consentante) et Frappe sûre (une liste vide). L'éditeur
+    // en texte), Agrandissement et Lévitation (sauvegarde d'une cible non consentante) et Frappe sûre (une liste vide). L'éditeur
     // ne réécrit le bloc que si l'on touche à ses briques : une fiche ouverte puis enregistrée reste intacte.
     expect({ total: entrees.length, differents }).toMatchSnapshot();
   });

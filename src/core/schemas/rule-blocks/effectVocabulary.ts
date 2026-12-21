@@ -94,6 +94,8 @@ export const zTargetFilter = z
     bloodied: z.literal(true).optional(),
     has_head: z.literal(true).optional(),
     conditions: z.array(z.string().min(1)).min(1).optional(),
+    /** V4-195 (Motif hypnotique, « si elle voit le motif ») : qui porte l'un de ces états n'est pas pris (`blinded`). */
+    exclude_conditions: z.array(z.string().min(1)).min(1).optional(),
   });
 export type TargetFilter = z.infer<typeof zTargetFilter>;
 

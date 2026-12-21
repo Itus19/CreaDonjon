@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { creatureTypeOf, isValidTarget, type TargetProfile } from "./targetRestriction";
+import { creatureTypeOf, exclueParSesEtats, filtreDeCible, isValidTarget, type TargetProfile } from "./targetRestriction";
 import { zEffectV1 as zEffectData } from "./spellForm";
 
 /** V3.1-110 (ADR 0044) — qui un effet peut viser, avant toute demande de sauvegarde. */
@@ -40,6 +40,24 @@ describe("isValidTarget", () => {
       reason: "condition_immunity",
       detail: "charmed",
     });
+  });
+});
+
+/** V4-195 (Motif hypnotique) — « si elle voit le motif » : qui porte un état exclu (Aveuglé) n'est pas pris. */
+describe("exclude_conditions", () => {
+  const motif = { exclude_conditions: ["blinded"] };
+  it("une créature aveuglée est refusée, et dit pourquoi", () => {
+    expect(filtreDeCible(motif, { creatureType: "humanoid", conditionImmunities: [], conditions: ["Aveuglé"] })).toEqual({ ok: false, reason: "condition_excluded", detail: "blinded" });
+  });
+  it("sans l'état, ou des états inconnus : acceptée", () => {
+    expect(filtreDeCible(motif, { creatureType: "humanoid", conditionImmunities: [], conditions: ["prone"] })).toEqual({ ok: true });
+    expect(filtreDeCible(motif, { creatureType: null, conditionImmunities: [] })).toEqual({ ok: true });
+  });
+  it("exclueParSesEtats lit le filtre seul, sans profil", () => {
+    expect(exclueParSesEtats(motif, ["blinded"])).toBe(true);
+    expect(exclueParSesEtats(motif, ["charmed"])).toBe(false);
+    expect(exclueParSesEtats(null, ["blinded"])).toBe(false);
+    expect(exclueParSesEtats({ creature_types: ["beast"] }, ["blinded"])).toBe(false);
   });
 });
 
