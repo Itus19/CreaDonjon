@@ -50,6 +50,8 @@ export const zGrantedSpell = z.object({
   at_level: z.number().int().min(1).max(20).optional(),
   always_prepared: z.boolean().optional(),
   free_cast: zFreeCast.optional(),
+  /** V4-197 (Maître télékinétique) : la caractéristique d'incantation fixée par la règle, pour une classe qui n'en a pas. */
+  ability: z.enum(ABILITIES).optional(),
 });
 export type GrantedSpellData = z.infer<typeof zGrantedSpell>;
 

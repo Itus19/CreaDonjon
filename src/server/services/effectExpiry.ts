@@ -72,6 +72,10 @@ function aliases(ev: ExpiryEvent, pcOfParticipant: ReadonlyMap<string, string>):
       const a = autre(ev.subject);
       return a ? [ev, { ...ev, subject: a }] : [ev];
     }
+    case "source_incapacitated": {
+      const a = autre(ev.source);
+      return a ? [ev, { ...ev, source: a }] : [ev];
+    }
     default:
       return [ev];
   }

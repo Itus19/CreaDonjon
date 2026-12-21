@@ -34,4 +34,8 @@ describe("sortPermisSurLaCible", () => {
     expect(sortPermisSurLaCible({ exclude_creature_types: ["undead", "construct"] }, "undead")).toBe(false);
     expect(sortPermisSurLaCible({ exclude_creature_types: ["undead"] }, null)).toBe(false);
   });
+  it("V4-195 : un état exclu (Motif hypnotique sur une cible aveuglée) : le PNJ ne le lance pas", () => {
+    expect(sortPermisSurLaCible({ exclude_conditions: ["blinded"] }, "humanoid", ["blinded"])).toBe(false);
+    expect(sortPermisSurLaCible({ exclude_conditions: ["blinded"] }, null, [])).toBe(true);
+  });
 });

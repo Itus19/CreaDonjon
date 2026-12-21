@@ -14,7 +14,8 @@ import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { metresFr } from "@/src/server/services/deplacementForceSolo";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { engineSigningKeyFromEnv } from "@/src/server/services/engineSigning";
-import { signerPlacement } from "@/src/server/services/jetonsDeDeplacement";
+import { signerPlacement, signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
+import { placeDeLaPousseeLibre } from "@/src/core/rules/teleportation";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -65,6 +66,8 @@ export async function jouerDeplacementsForces(
     solo: boolean;
     /** V4-147 : ce qui fait bouger (le nom de l'aptitude), pour le titre de la fenêtre. */
     cause: string;
+    /** V4-197 (direction libre, `free_direction`) : en solo, la phrase du joueur qui dit où va la créature. */
+    phrase?: string;
   },
 ): Promise<{ phrases: string[]; annonces: AnnonceDeDeplacement[] }> {
   const ligneDe = (cle: string) => (cle.startsWith("participant:") ? p.lignes.find((l) => `participant:${l.id}` === cle) : p.lignes.find((l) => l.entity_id === cle && cle === p.acteurEntityId)) ?? null;
@@ -91,10 +94,24 @@ export async function jouerDeplacementsForces(
       const q = pos(l);
       if (q) at[l.id] = q;
     }
-    const r = p.planDeLaPiece
+    const parDefaut = p.planDeLaPiece
       ? pousserSurLePlan({ plan: p.planDeLaPiece, at, sourceId: source.id, cibleId: cible.id, metres: e.forced.metres, sens })
       : pousserSansMurs({ at, sourceId: source.id, cibleId: cible.id, metres: e.forced.metres, sens });
+    // V4-197 (direction libre) : en solo, la place que la phrase nomme (« sur le gobelin », « vers moi »), sinon la poussée par défaut.
+    const presents = p.lignes.map((l) => ({ id: l.id, nom: l.label }));
+    const choisie =
+      e.forced.free_direction && p.solo && p.planDeLaPiece && p.phrase && at[cible.id]
+        ? placeDeLaPousseeLibre({ plan: p.planDeLaPiece, at, cibleId: cible.id, moiId: source.id, metres: e.forced.metres, text: p.phrase, presents })
+        : null;
+    const depart = at[cible.id];
+    const r = choisie && depart ? { point: choisie, metres: Math.round(Math.hypot(choisie.x - depart.x, choisie.y - depart.y) * 10) / 10, arrete: false } : parDefaut;
     if (!p.solo) {
+      // V4-197 (direction libre) : « Choisir sur le plan » pose la créature n'importe où à `metres` au plus (le jeton de téléportation,
+      // espace libre vérifié ; décrit, car la créature ne choisit pas en voyant) ; « Placer les jetons » garde la place par défaut.
+      const libre =
+        e.forced.free_direction && p.combat && at[cible.id]
+          ? { pose: { jeton: signerTeleport({ combatId: p.combat.id, participantId: cible.id, entityId: p.acteurEntityId, porteeM: e.forced.metres, decrit: true }, engineSigningKeyFromEnv()), participantId: cible.id, porteeM: e.forced.metres } }
+          : null;
       // V4-147 : la table annonce, sans rien écrire ; la place calculée (s'il y a un plan) est signée pour « Placer les jetons ».
       const annonce: AnnonceDeDeplacement = {
         cause: p.cause,
@@ -104,8 +121,11 @@ export async function jouerDeplacementsForces(
         source: source.label,
         ...(r?.arrete ? { note: "un obstacle l'arrête" } : {}),
         ...(r && r.metres > 0 && p.combat ? { placement: signerPlacement({ combatId: p.combat.id, participantId: cible.id, point: r.point }, engineSigningKeyFromEnv()) } : {}),
+        ...(libre
+          ? { ...libre, ...(r && r.metres === 0 ? { metres: e.forced.metres } : {}), note: r && r.metres === 0 ? "un obstacle bloque ce sens : une autre direction, au choix" : `${r?.arrete ? "un obstacle l'arrête ; " : ""}ou ailleurs, dans la direction choisie` }
+          : {}),
       };
-      if (r && r.metres === 0) phrases.push(`${cible.label} bute contre un obstacle et ne bouge pas.`);
+      if (r && r.metres === 0 && !libre) phrases.push(`${cible.label} bute contre un obstacle et ne bouge pas.`);
       else {
         annonces.push(annonce);
         phrases.push(sens === "eloigner" ? `${cible.label} recule de ${metresFr(annonce.metres)}, sans attaque d'opportunité.` : `${source.label} attire ${cible.label} de ${metresFr(annonce.metres)}, sans attaque d'opportunité.`);
@@ -121,8 +141,8 @@ export async function jouerDeplacementsForces(
       continue;
     }
     const peutEcrire = p.callerIsGm || cible.entity_id === p.acteurEntityId;
-    const ecrit = peutEcrire && (await teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat: p.combat, ligne: cible, vers: r.point, callerIsGm: p.callerIsGm, userId: p.userId, locale: p.locale, verbe: sens === "eloigner" ? "recule (déplacement forcé)" : "se rapproche (déplacement forcé)" }));
-    const dit = (m: number) => (sens === "eloigner" ? `${cible.label} recule de ${metresFr(m)}` : `${source.label} attire ${cible.label} de ${metresFr(m)}`);
+    const ecrit = peutEcrire && (await teleporterSurLePlan(supabase, { campaignId: p.campaignId, combat: p.combat, ligne: cible, vers: r.point, callerIsGm: p.callerIsGm, userId: p.userId, locale: p.locale, verbe: choisie ? "est déplacé·e (déplacement forcé)" : sens === "eloigner" ? "recule (déplacement forcé)" : "se rapproche (déplacement forcé)" }));
+    const dit = (m: number) => (choisie ? `${source.label} déplace ${cible.label} de ${metresFr(m)}, dans la direction choisie` : sens === "eloigner" ? `${cible.label} recule de ${metresFr(m)}` : `${source.label} attire ${cible.label} de ${metresFr(m)}`);
     phrases.push(
       ecrit
         ? `${dit(r.metres)}${r.arrete ? " (un obstacle l'arrête)" : ""}, sans attaque d'opportunité.`

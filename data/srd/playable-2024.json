@@ -18366,25 +18366,8 @@
     "coverage": {
       "gaps": [
         {
-          "text": "sous peine de lâcher ce qu’elle tient",
-          "missing": "Lâcher ce qu'elle tient se joue à la main (V4-195).",
-          "brick": "other"
-        },
-        {
           "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
           "missing": "Le JS refait à la fin d'un tour hors de vue du lanceur se joue en solo et à la table, selon la vue du moteur (lumière, sens, états, zones de vue) ; un mur d'un plan de table n'est pas lu, le MJ tranche (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "hypnotic-pattern": {
-    "_regle": "V4-194 — Motif hypnotique : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Chaque créature prise dans la zone, si elle voit le motif",
-          "missing": "Le Cube de 9 m est posé sur la fiche à l'import (la source du SRD ne le donne pas) ; qui ne voit pas le motif (Aveuglée) s'en défait à la main (V4-195).",
           "brick": "other"
         }
       ]

@@ -21,7 +21,7 @@ import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type Defi
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
 import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
-import { attaqueEnBonusApresUnSort, frappeAgileJouee, frappeAgileOfferte, ONCE_SORT_D_ACTION } from "@/src/core/rules/collegesDuBarde";
+import { attaqueEnBonusApresUnSort, attaqueEnBonusPendantLaConcentration, frappeAgileJouee, frappeAgileOfferte, ONCE_SORT_D_ACTION } from "@/src/core/rules/collegesDuBarde";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
 
@@ -87,6 +87,8 @@ export async function spendTurnBudgetFor(
     apresUnSort?: boolean;
     /** V4-197 (Magie de guerre) : ce geste est un sort d'une action ; le tour le date. */
     sortDAction?: boolean;
+    /** V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque se paie par l'action Bonus, l'action épuisée. */
+    pendantLaConcentration?: boolean;
     /** V4-197 (Frappes agiles) : une frappe à mains nues, gratuite si une Inspiration bardique l'a offerte ce tour. */
     frappeAgile?: boolean;
     /**
@@ -121,7 +123,8 @@ export async function spendTurnBudgetFor(
         if (permis) return { budget: depenserBriseurDeHordes(budget, h.cible), over: false, hordeBreaker: true };
       }
       // V4-197 (Magie de guerre) : l'attaque d'arme se paie par l'action Bonus après un sort d'une action.
-      const kind = params.kind === "attack" && params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp) ? "bonus" : params.kind;
+      const kind =
+        params.kind === "attack" && ((params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp)) || (params.pendantLaConcentration && attaqueEnBonusPendantLaConcentration(budget))) ? "bonus" : params.kind;
       const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
       // V4-195 (Hâte) : l'action épuisée, l'action en plus limitée paie une seule attaque ou une action (pas la Magie).
       if (r.over && params.actionLimitee && params.light === undefined && (kind === "attack" || kind === "action") && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp) {
@@ -591,7 +594,11 @@ export async function depenserGesteSolo(
   const coutLimite0: CoutDuGeste = cout.actionLimitee && lu.usage.once[ONCE_ACTION_LIMITEE] === lu.stamp ? { ...cout, actionLimitee: false } : cout;
   // V4-197 (Magie de guerre) : après un sort d'une action, l'attaque d'arme se paie par l'action Bonus.
   const coutLimite: CoutDuGeste =
-    coutLimite0.kind === "attack" && coutLimite0.apresUnSort && coutLimite0.light === undefined && attaqueEnBonusApresUnSort(lu.budget, lu.usage.once, lu.stamp) ? { kind: "bonus" } : coutLimite0;
+    coutLimite0.kind === "attack" &&
+    coutLimite0.light === undefined &&
+    ((coutLimite0.apresUnSort && attaqueEnBonusApresUnSort(lu.budget, lu.usage.once, lu.stamp)) || (coutLimite0.pendantLaConcentration && attaqueEnBonusPendantLaConcentration(lu.budget)))
+      ? { kind: "bonus" }
+      : coutLimite0;
   // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
   const offerte = coutLimite.frappeAgile === true && frappeAgileOfferte(lu.usage.once, lu.stamp);
   const paye = offerte ? { budget: { ...lu.budget, gestures: (lu.budget.gestures ?? 0) + 1 }, over: false } : depenserGeste(lu.budget, coutLimite, params.attacksPerAction);

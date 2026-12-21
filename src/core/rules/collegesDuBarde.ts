@@ -21,6 +21,14 @@ export const ONCE_SORT_D_ACTION = "sort:action";
  * d'une action ce tour, une attaque d'arme se paie par l'action Bonus — quand l'action est prise et qu'aucune
  * attaque de l'action Attaque ne reste (sinon l'attaque se paie comme d'habitude).
  */
+/**
+ * V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque d'arme se paie par l'action Bonus
+ * une fois l'action et ses attaques épuisées. Une seule : l'action Bonus ne se paie qu'une fois.
+ */
+export function attaqueEnBonusPendantLaConcentration(budget: { action: number; bonus: number; attacks: number; extraNotMagic: number }): boolean {
+  return budget.attacks <= 0 && budget.action <= 0 && budget.extraNotMagic <= 0 && budget.bonus > 0;
+}
+
 export function attaqueEnBonusApresUnSort(budget: { action: number; bonus: number; attacks: number; extraNotMagic: number }, once: Readonly<Record<string, string>>, stamp: string): boolean {
   return once[ONCE_SORT_D_ACTION] === stamp && budget.attacks <= 0 && budget.action <= 0 && budget.extraNotMagic <= 0 && budget.bonus > 0;
 }

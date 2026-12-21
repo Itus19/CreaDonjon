@@ -328,7 +328,7 @@ export function instantiateDurableEffect(
     modifiers: [
       ...(at.slotLevel !== undefined ? def.modifiers.map((m) => (m.value !== undefined && typeof m.value !== "number" ? { ...m, value: figerLEmplacement(m.value, at.slotLevel!) } : m)) : def.modifiers),
       // V4-197 : un dé lancé à la pose reste ce nombre tant que l'effet dure.
-      ...(def.frozen_modifiers ?? []).flatMap((m, i) => (at.frozen?.[i] !== undefined ? [{ target: m.target, op: "add" as const, value: at.frozen[i]! }] : [])),
+      ...(def.frozen_modifiers ?? []).flatMap((m, i) => (at.frozen?.[i] !== undefined ? [{ target: m.target, op: m.op, value: at.frozen[i]! }] : [])),
     ],
     // V4-195 (Malédiction) : lancé assez haut, l'effet ne demande plus de Concentration.
     concentration: def.concentration && !(def.no_concentration_from_slot !== undefined && at.slotLevel !== undefined && at.slotLevel >= def.no_concentration_from_slot),
@@ -418,6 +418,8 @@ export type ExpiryEvent =
   | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[] }
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
+  /** V4-197 : la source vient d'être Neutralisée (fin `source_incapacitated`). */
+  | { kind: "source_incapacitated"; source: string }
   /** V3.1-195 : le porteur a réussi son JS répété contre CETTE instance. */
   | { kind: "save_passed"; effectInstanceId: string }
   /** V4-112 (C20) : ces instances prennent fin (dissipées, levées), d'après `dissiper`. */
@@ -480,6 +482,8 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
     }
     case "concentration_broken":
       return e.concentration && e.source === ev.source ? { reason: "concentration" } : { next: e };
+    case "source_incapacitated":
+      return e.source === ev.source && e.endsOn.some((f) => f.event === "source_incapacitated") ? { reason: "ended" } : { next: e };
     case "save_passed":
       return e.instanceId === ev.effectInstanceId && e.repeatSave ? { reason: "save" } : { next: e };
     case "ended":
@@ -543,7 +547,7 @@ export function rollRepeatSave(
  * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
  */
 export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[]): boolean {
-  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.subject === "bearer" && gestes.includes(f.event)));
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.event !== "source_incapacitated" && f.subject === "bearer" && gestes.includes(f.event)));
 }
 
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {

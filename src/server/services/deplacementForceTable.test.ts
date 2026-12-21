@@ -25,7 +25,7 @@ vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv:
 
 const { jouerDeplacementsForces } = await import("./deplacementForceTable");
 const { annonceDePoussee } = await import("./annonceDePoussee");
-const { lirePlacement } = await import("./jetonsDeDeplacement");
+const { lirePlacement, lireTeleport } = await import("./jetonsDeDeplacement");
 const supabase = {} as SupabaseClient<Database>;
 const combat = { id: "39335772-0a92-4ce8-befd-4a0e7eb42bb0", status: "running" } as unknown as CombatRow;
 const ligne = (id: string, entity: string | null, label: string, x: number, y: number) => ({ id, entity_id: entity, label, pos_x: x, pos_y: y, hp_current: 10 }) as unknown as CombatParticipantRow;
@@ -69,6 +69,45 @@ describe("jouerDeplacementsForces", () => {
     taille = "huge";
     expect((await jouerDeplacementsForces(supabase, { ...base, solo: false, effets: [paume], callerIsGm: true })).phrases).toEqual(["Orc : trop grande taille pour bouger."]);
     expect(ecrits).toHaveLength(0);
+  });
+});
+
+describe("jouerDeplacementsForces, direction libre (V4-197, Poussée télékinétique)", () => {
+  const cle = { id: "k", secret: Buffer.alloc(32, 7) };
+  const orcId = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+  const poussee = { who: `participant:${orcId}`, forced: { metres: 3, direction: "away" as const, from: "moine", free_direction: true as const } };
+  const avecGobelin = [...lignes, ligne("l-gob", "gob-ent", "le gobelin", 12.25, 14.25)];
+  const salle = { width: 20, depth: 20, exits: [], furniture: [], unplaced: [] };
+
+  it("table : la place par défaut reste à poser, et « Choisir sur le plan » pose l'orc n'importe où à 3 m", async () => {
+    taille = null;
+    // Le jeton de téléportation nomme des identifiants réels (uuid) : la moine en a un ici.
+    const moineId = "0d5c2b1a-3f4e-4a6b-9c8d-7e6f5a4b3c2d";
+    const lignesUuid = avecGobelin.map((l) => (l.entity_id === "moine" ? ({ ...l, entity_id: moineId } as unknown as CombatParticipantRow) : l));
+    const { annonces } = await jouerDeplacementsForces(supabase, { ...base, acteurEntityId: moineId, lignes: lignesUuid, solo: false, effets: [{ ...poussee, forced: { ...poussee.forced, from: moineId } }], callerIsGm: true });
+    expect(annonces[0]!.placement).toBeDefined();
+    expect(annonces[0]!.pose).toMatchObject({ participantId: orcId, porteeM: 3 });
+    expect(annonces[0]!.note).toBe("ou ailleurs, dans la direction choisie");
+    const lu = lireTeleport(annonces[0]!.pose!.jeton, cle);
+    expect(lu).toMatchObject({ participant: orcId, entity: moineId, range_m: 3, described: true });
+  });
+
+  it("solo : la phrase nomme le but (« sur le gobelin »), l'orc va près de lui, à 3 m au plus", async () => {
+    ecrits.length = 0;
+    taille = null;
+    const { phrases } = await jouerDeplacementsForces(supabase, { ...base, lignes: avecGobelin, planDeLaPiece: salle, solo: true, effets: [poussee], callerIsGm: true, phrase: "je projette l'orc sur le gobelin" });
+    expect(ecrits).toHaveLength(1);
+    const vers = ecrits[0]!.vers;
+    expect(Math.hypot(vers.x - 12.25, vers.y - 10.75)).toBeLessThanOrEqual(3.01);
+    expect(Math.hypot(vers.x - 12.25, vers.y - 14.25)).toBeLessThan(3.5);
+    expect(phrases[0]).toMatch(/^Sœur Aube déplace Orc de .+ m, dans la direction choisie, sans attaque d'opportunité\.$/);
+  });
+
+  it("solo sans but nommé : la poussée par défaut, loin de la source", async () => {
+    ecrits.length = 0;
+    taille = null;
+    await jouerDeplacementsForces(supabase, { ...base, lignes: avecGobelin, planDeLaPiece: salle, solo: true, effets: [poussee], callerIsGm: true, phrase: "je le repousse" });
+    expect(ecrits[0]!.vers.x).toBeGreaterThan(14);
   });
 });
 
