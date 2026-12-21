@@ -38,6 +38,8 @@ import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { sansRecit } from "@/src/core/campaigns/recit";
+import { lecteursDuTour, resolveLocationPage, resolveMoveTargets } from "@/src/server/services/turnContext";
 import { getCampaignTableSettingsRaw, listClaimedCharacterEntityIds } from "@/src/server/repos/campaigns";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { setTableName } from "@/src/server/services/nomPourLaTable";
@@ -148,6 +150,11 @@ export async function loadSceneView(
       ? { name: nearestCityEntity.name, slug: nearestCityEntity.slug }
       : null;
 
+  // V4-225 : sans récit, personne ne décrit le lieu. La scène porte ce que le wiki en laisse voir au personnage
+  // (lecteur « joueur » de la partie, jamais le secret du MJ : règle 5) et ses sorties connues.
+  // Une lecture de plus (la page du lieu et ses voisins), seulement en solo et seulement à ce cran.
+  const lieu = params.perceivedBy && !scene.voyage && sansRecit(parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit) ? await lieuVisible(supabase, { campaignId: params.campaignId, worldId: params.worldId, locationId: scene.locationId }) : null;
+
   const aGages = new Set((params.perceivedBy ? (scene.gages?.[params.perceivedBy] ?? []) : []).map((e) => e.entityId));
   return {
     ...(scene.voyage ? { voyage: resumeDuVoyage(scene.voyage) } : {}),
@@ -166,6 +173,7 @@ export async function loadSceneView(
     // V4-180 (esquisse C) : ce qu'il a lâché ici, pour « Au sol, ici ».
     ...(params.perceivedBy && auSolIci(scene, params.perceivedBy).length > 0 ? { auSol: auSolIci(scene, params.perceivedBy) } : {}),
     survival: survie ? jaugesDeSurvie(survie, scene.time.hour) : null,
+    ...(lieu ? { lieu } : {}),
     present: ici.map((p) => ({
       entityId: p.entityId,
       name: byId.get(p.entityId)?.name ?? p.entityId,
@@ -188,6 +196,19 @@ export async function loadSceneView(
     })),
     sketches: esquissesIci(scene).map((s) => ({ id: s.id, name: s.name, trait: s.trait, zone: s.zone, disposition: s.disposition, inconnu: esquisseInconnue(s) })),
   };
+}
+
+/**
+ * V4-225 — Ce que le personnage voit du lieu où il se tient : le premier paragraphe visible de sa page, les pièces
+ * et les sorties que le wiki lui laisse voir. Filtré côté serveur, par le lecteur « joueur » de la partie.
+ */
+async function lieuVisible(
+  supabase: TypedClient,
+  params: { campaignId: string; worldId: string; locationId: string }
+): Promise<NonNullable<SceneView["lieu"]>> {
+  const lecteurs = lecteursDuTour(genericPlayerViewer(params.campaignId), params.campaignId);
+  const [page, sorties] = await Promise.all([resolveLocationPage(supabase, params.locationId, lecteurs), resolveMoveTargets(supabase, params.worldId, params.locationId, lecteurs.joueur)]);
+  return { description: page.description, pieces: page.rooms.map((r) => r.name), sorties: sorties.map((l) => l.name) };
 }
 
 /**

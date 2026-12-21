@@ -19,6 +19,17 @@ import { z } from "zod";
  * (règle 10, qui vise le contenu du monde).
  */
 
+/**
+ * V4-225 — Le cran du récit. `aucun` : « sans récit », aucun appel d'IA ne part
+ * (ni récit, ni classement, ni portrait), le fil montre les faits du moteur.
+ * `recit` : le récit d'aujourd'hui. V4-17 y ajoutera `petit`, `moyen`, `grand`
+ * (le cran `recit` y deviendra l'un d'eux). Le jeu est le même à tous les crans
+ * (ADR 0148, point 1) : le cran ne change que ce qui est raconté.
+ */
+export const RECIT_CRANS = ["aucun", "recit"] as const;
+export type RecitCran = (typeof RECIT_CRANS)[number];
+export const DEFAULT_RECIT_CRAN: RecitCran = "recit";
+
 export const RECIT_PERSONNES = ["tu", "vous", "il"] as const;
 export type RecitPersonne = (typeof RECIT_PERSONNES)[number];
 
@@ -44,6 +55,8 @@ export const MATURE_CONTENTS = {
 export type MatureContent = keyof typeof MATURE_CONTENTS;
 
 export interface RecitSettings {
+  /** V4-225 — `aucun` : le moteur seul, aucune IA appelée. */
+  cran: RecitCran;
   personne: RecitPersonne;
   /** Le ton général, en texte libre. */
   registre: string;
@@ -71,6 +84,7 @@ export const REGISTRE_PAR_DEFAUT =
   "L'humour naît naturellement des situations et des personnalités, sans jamais forcer le trait.";
 
 export const DEFAULT_RECIT: RecitSettings = {
+  cran: DEFAULT_RECIT_CRAN,
   personne: "tu",
   registre: REGISTRE_PAR_DEFAUT,
   scenes_intimes: false,
@@ -87,6 +101,7 @@ export const DEFAULT_RECIT: RecitSettings = {
 /** Schéma d'ÉCRITURE : partiel, strict, borné. Un texte vide est permis (le registre retombe alors sur rien). */
 export const zRecitPatch = z
   .object({
+    cran: z.enum(RECIT_CRANS).optional(),
     personne: z.enum(RECIT_PERSONNES).optional(),
     registre: z.string().max(REGISTRE_MAX).optional(),
     scenes_intimes: z.boolean().optional(),
@@ -113,7 +128,9 @@ const lireStyle = (v: unknown): string => (typeof v === "string" ? v.slice(0, ST
 export function parseRecit(raw: unknown): RecitSettings {
   const source = raw !== null && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
   const personne = z.enum(RECIT_PERSONNES).safeParse(source.personne);
+  const cran = z.enum(RECIT_CRANS).safeParse(source.cran);
   return {
+    cran: cran.success ? cran.data : DEFAULT_RECIT_CRAN,
     personne: personne.success ? personne.data : DEFAULT_RECIT.personne,
     registre: typeof source.registre === "string" ? source.registre.slice(0, REGISTRE_MAX) : DEFAULT_RECIT.registre,
     scenes_intimes: source.scenes_intimes === true,
@@ -131,6 +148,7 @@ export function parseRecit(raw: unknown): RecitSettings {
 export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined): RecitSettings {
   if (!patch) return current;
   return {
+    cran: patch.cran ?? current.cran,
     personne: patch.personne ?? current.personne,
     registre: patch.registre ?? current.registre,
     scenes_intimes: patch.scenes_intimes ?? current.scenes_intimes,
@@ -143,4 +161,9 @@ export function mergeRecit(current: RecitSettings, patch: RecitPatch | undefined
     ton_durs: patch.ton_durs ?? current.ton_durs,
     style_durs: patch.style_durs ?? current.style_durs,
   };
+}
+
+/** V4-225 — Vrai quand la partie se joue sans récit : aucun appel d'IA ne doit partir. */
+export function sansRecit(recit: Pick<RecitSettings, "cran">): boolean {
+  return recit.cran === "aucun";
 }

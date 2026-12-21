@@ -5,6 +5,7 @@ import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug, getCalendar } from "@/src/server/services/worlds";
 import { listCampaigns } from "@/src/server/services/campaigns";
 import { getCampaignTableSettingsRaw, getClaimedCharacterEntityId } from "@/src/server/repos/campaigns";
+import { sansRecit } from "@/src/core/campaigns/recit";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { chargerFicheAvecPage } from "@/src/server/services/ficheAvecPage";
@@ -192,6 +193,7 @@ export default async function JoueurSoloPage({ params }: { params: Promise<{ wor
             locations={choices.locations}
             candidates={choices.candidates}
             montrerIssue={reglagesPartie.solo_show_outcome}
+            sansRecit={sansRecit(reglagesPartie.recit)}
             // V3.2-120 (ADR 0129) : le récit ne lie que ce que l'onglet Wiki montre déjà, aucune lecture de plus.
             fichesConnues={wiki.flatMap((g) => g.entries.map((e) => ({ id: e.id, name: e.name, aliases: e.aliases, slug: e.slug })))}
           />

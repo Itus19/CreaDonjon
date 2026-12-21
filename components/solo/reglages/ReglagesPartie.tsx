@@ -6,6 +6,7 @@ import Interrupteur from "@/components/rules/Interrupteur";
 import {
   MATURE_CONTENTS,
   MATURE_TONES,
+  RECIT_CRANS,
   RECIT_PERSONNES,
   REGISTRE_MAX,
   STYLE_MATURE_MAX,
@@ -69,6 +70,26 @@ export default function ReglagesPartie({
       </Section>
 
       <Section titre={t("recit.titre")}>
+        {/* V4-225 (esquisse A) — le cran : sans récit (aucune IA appelée) ou récit. Petit, moyen et grand viendront avec V4-17. */}
+        <div className="flex flex-col gap-1">
+          <span className="text-xs text-ink-muted">{t("recit.cran")}</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.cran")}>
+            {RECIT_CRANS.map((c) => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={recit.cran === c}
+                disabled={occupe}
+                onClick={() => c !== recit.cran && onChange({ recit: { cran: c } })}
+                className={`rounded-full border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${recit.cran === c ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+              >
+                {t(`recit.cran_${c}`)}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-accent">{t(`recit.cranAide_${recit.cran}`)}</p>
+        </div>
         <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t("recit.personne")}>
           {RECIT_PERSONNES.map((p) => (
             <button

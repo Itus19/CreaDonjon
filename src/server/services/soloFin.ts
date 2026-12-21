@@ -15,7 +15,7 @@ import { countFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries
 import { listPlayerTitleTiers } from "@/src/server/repos/playerTitleTiers";
 import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { getPlayerEconomy, listPlayerRolls } from "@/src/server/services/playerStats";
-import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { resolveProviderForCampaign } from "@/src/server/ai/resolveProvider";
 import { ecrireEpilogue } from "@/src/server/ai/soloEpilogue";
 import { listerCompagnons } from "@/src/server/services/soloCompagnons";
 import { listerHeritiers } from "@/src/server/services/soloHeritage";
@@ -190,7 +190,7 @@ export async function obtenirEpilogue(
   const { fin, moments, personnes } = lu;
   const v = fin.chiffres.vie;
   if (fin.epilogue) return { epilogue: fin.epilogue };
-  const provider = await resolveProviderForUser(supabase, params.userId);
+  const provider = await resolveProviderForCampaign(supabase, params);
   if (!provider) return { refus: "sans_ia" };
 
   const faits = [

@@ -26,7 +26,7 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { partieSansRecit, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
@@ -275,13 +275,16 @@ export async function POST(request: NextRequest) {
   let choice: IntentChoice = received.kind === "free" ? (received.sansJet ? { kind: "free", sansJet: { raison: "joueur" } } : { kind: "free" }) : received;
 
   // Le fournisseur du compte, résolu une seule fois pour le classement et la narration.
+  // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
+  const campaignId = parsed.data.campaignId;
+  const sansRecit = campaignId ? await partieSansRecit(supabase, campaignId) : false;
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
+    if (sansRecit) return null;
     if (provider === undefined) provider = await resolveProviderForUser(supabase, user.id);
     return provider;
   };
 
-  const campaignId = parsed.data.campaignId;
   // À 0 PV, ni stabilisé ni mort : le tour est un jet contre la mort, quoi que dise la phrase (règles 2024).
   const tourATerre = campaignId ? await jetContreLaMortDuTour(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
   // Mort, en solo : la partie est terminée (choix de l'auteur). Plus aucun tour ne se joue.
@@ -475,7 +478,7 @@ export async function POST(request: NextRequest) {
       result.sansNarrationDetail = detailSansNarration(erreur);
       return NextResponse.json(result, { status: 200 });
     }
-    if (!provider) return NextResponse.json({ ...result, sansNarration: "aucun_fournisseur" }, { status: 200 });
+    if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const campagne = parsed.data.campaignId;
     const eventId = result.record.eventId;
     const fournisseurDuTour = provider;

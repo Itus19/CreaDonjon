@@ -13,6 +13,7 @@ import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
+import LieuSansRecit from "@/components/solo/LieuSansRecit";
 import PastilleJet from "@/components/solo/PastilleJet";
 import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
@@ -56,6 +57,7 @@ const LIBELLE_ETAT_IA = {
   inconnu: "iaInconnue",
   repond: "iaRepond",
   aucun_fournisseur: "iaAucunFournisseur",
+  sans_recit: "iaSansRecit",
   quota: "iaQuota",
   limite: "iaLimite",
   limite_app: "iaLimiteApp",
@@ -78,6 +80,7 @@ const COULEUR_ETAT_IA = {
   limite: "bg-accent",
   limite_app: "bg-accent",
   aucun_fournisseur: "bg-danger",
+  sans_recit: "bg-ink-muted",
   cle_refusee: "bg-danger",
   delai: "bg-danger",
   refusee: "bg-danger",
@@ -126,6 +129,7 @@ export default function SoloScreen({
   locations,
   candidates,
   montrerIssue: montrerIssueInitial,
+  sansRecit: sansRecitInitial = false,
   fichesConnues,
 }: {
   worldSlug: string;
@@ -137,6 +141,8 @@ export default function SoloScreen({
   candidates: { id: string; name: string }[];
   /** V3.2-20 : réglage de partie `solo_show_outcome`, lu avec la page. */
   montrerIssue: boolean;
+  /** V4-225 : le cran « sans récit » de la partie, lu avec la page. Après un tour, c'est la réponse du serveur qui le dit. */
+  sansRecit?: boolean;
   /** V3.2-120 (ADR 0129) : les fiches de l'onglet Wiki, les seules que le récit peut lier. */
   fichesConnues?: FicheConnue[];
 }) {
@@ -175,6 +181,8 @@ export default function SoloScreen({
   // V3.2-3 : l'attente et l'état du fournisseur, lus des tours eux-mêmes — aucun sondage.
   const [tourEnCours, setTourEnCours] = useState(false);
   const [narrationEtat, setNarrationEtat] = useState<"inconnu" | "repond" | RaisonSansNarration>("inconnu");
+  // V4-225 : tant qu'aucun tour n'a répondu, le cran lu avec la page ; ensuite, ce que dit le dernier tour.
+  const sansRecit = narrationEtat === "sans_recit" || (narrationEtat === "inconnu" && sansRecitInitial);
   /** La phrase du fournisseur quand il a refusé le dernier tour : de quoi corriger sans ouvrir les journaux du serveur. */
   const [narrationDetail, setNarrationDetail] = useState<string | undefined>(undefined);
   // ADR 0108 : les modèles déclarés au compte, pour en changer à côté du voyant. Lus une fois.
@@ -482,6 +490,7 @@ export default function SoloScreen({
       )}
       <div ref={scrollRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto">
         {/* Sans scène posée, le panneau reste en tête : sans elle, le temps n'avance pas. */}
+        {sansRecit && scene && <div className="mb-3"><LieuSansRecit scene={scene} /></div>}
         {sceneView === null && <ScenePanel campaignId={campaignId} scene={null} locations={locations} candidates={candidates} onChanged={apresChangementDeScene} />}
         <div className={sceneView === null ? "mt-4" : ""}>
           <Fil
@@ -497,6 +506,7 @@ export default function SoloScreen({
               if (scene) apresChangementDeScene(scene);
             }}
             raconterOuverture={raconterOuverture}
+            sansRecit={sansRecit}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),

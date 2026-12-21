@@ -4,7 +4,10 @@ import type { Database } from "@/src/types/database";
 import { verifierUrlFournisseur } from "@/src/core/ai/providerUrl";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
 import { choixEmbedding } from "@/src/core/ai/embeddingChoice";
+import { sansRecit } from "@/src/core/campaigns/recit";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import { listAiProvidersWithChoice } from "@/src/server/repos/aiProviders";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { OpenAiCompatibleProvider } from "./adapters/openAiCompatible";
 import { dechiffrerSecret } from "./secrets";
 import type { AiProvider } from "./provider";
@@ -69,6 +72,27 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
   if (ligne.secret !== null && cle === undefined) return null;
 
   return new OpenAiCompatibleProvider({ baseUrl: ligne.base_url, model: effectif.model, apiKey: cle });
+}
+
+/**
+ * V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? Une lecture de
+ * `campaigns.table_settings` (docs/QUOTAS.md : une ligne, par tour, seulement
+ * en solo). Une partie introuvable n'est pas « sans récit ».
+ */
+export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
+  const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
+  return raw !== undefined && sansRecit(parseTableSettings(raw).recit);
+}
+
+/**
+ * V4-225 — Le fournisseur d'une PARTIE : `null` au cran « sans récit », même si
+ * le compte en déclare un. Tout appel d'IA d'un tour solo passe ici (récit,
+ * épilogue, habillage d'une intrigue, portrait), ainsi aucun appel ne part
+ * et `ai_usage_log` ne reçoit rien (règle 13 : il n'y a pas d'appel).
+ */
+export async function resolveProviderForCampaign(supabase: TypedClient, params: { userId: string | null; campaignId: string }): Promise<AiProvider | null> {
+  if (await partieSansRecit(supabase, params.campaignId)) return null;
+  return resolveProviderForUser(supabase, params.userId);
 }
 
 /**

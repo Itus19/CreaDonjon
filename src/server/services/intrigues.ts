@@ -13,7 +13,7 @@ import { formatGameDate } from "@/src/core/calendar/formatDate";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { threadForDressing, type IntrigueDressing } from "@/src/core/intrigues/dressing";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
-import { resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { resolveProviderForCampaign } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { infoboxValueText, zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
@@ -978,7 +978,7 @@ async function habillerUneIntrigue(
   if (!candidate) return p.changes;
   const template = INTRIGUE_TEMPLATES.find((t) => t.key === candidate.state.templateKey);
   if (!template) return p.changes;
-  const provider = await resolveProviderForUser(supabase, p.callerId);
+  const provider = await resolveProviderForCampaign(supabase, { userId: p.callerId, campaignId: p.campaignId });
   if (!provider) return p.changes;
 
   const holders = [...new Set(Object.values(candidate.state.roles).filter((id): id is string => id !== null))];
