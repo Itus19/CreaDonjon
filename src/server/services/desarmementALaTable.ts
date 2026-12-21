@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { armeTenueDuSac, attaqueDesarmee, gardeSonArme, MARQUE_DESARME } from "@/src/core/rules/desarmement";
+import { attaqueDesarmee, objetALacherDuSac, gardeSonArme, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -68,12 +68,14 @@ async function lacherLArmeDuPj(supabase: TypedClient, p: { entityId: string; nom
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, "fr");
   const sac = await loadInventory(supabase, p.entityId);
   if (!ctx || !sac) return `${p.nom} n'a pas d'arme à lâcher.`;
-  const arme = armeTenueDuSac(sac.data.items, (i) => "ref" in i && i.ref.kind === "rule" && Boolean(ctx.weaponByKey[i.ref.key]));
-  if (!arme) return `${p.nom} n'a pas d'arme à lâcher.`;
+  const estUneArme = (i: (typeof sac.data.items)[number]) => "ref" in i && i.ref.kind === "rule" && Boolean(ctx.weaponByKey[i.ref.key]);
+  // V4-197 (Carte stellaire) : sans arme en main, un autre objet tenu tombe (la carte, et les sorts qu'elle tenait).
+  const arme = objetALacherDuSac(sac.data.items, estUneArme);
+  if (!arme) return `${p.nom} n'a rien en main à lâcher.`;
   // V4-197 (Arme occulte) : une arme liée ne s'arrache pas, sauf au porteur Neutralisé.
-  if (gardeSonArme(ctx.sheet, p.etats, arme, p.entityId)) return `${p.nom} garde son arme : elle lui est liée.`;
+  if (estUneArme(arme) && gardeSonArme(ctx.sheet, p.etats, arme, p.entityId)) return `${p.nom} garde son arme : elle lui est liée.`;
   const cle = "ref" in arme && arme.ref.kind === "rule" ? arme.ref.key : null;
-  const nomDeLArme = cle ? ((await resolveRuleNames(supabase, ctx.rulesetId, "fr", [cle])).get(cle) ?? cle) : "son arme";
+  const nomDeLArme = cle ? ((await resolveRuleNames(supabase, ctx.rulesetId, "fr", [cle])).get(cle) ?? cle) : "label" in arme && typeof arme.label === "string" ? arme.label : "ce qu'elle tient";
   if (!p.peutEcrire) return `${p.nom} lâche ${nomDeLArme} : le MJ la retire de sa main.`;
   const ecrit = await writeInventory(supabase, sac, { ...sac.data, items: sac.data.items.map((i) => (i.id === arme.id ? { ...i, equipped: false } : i)) }, p.callerId);
   if ("error" in ecrit) {

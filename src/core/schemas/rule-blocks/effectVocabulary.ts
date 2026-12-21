@@ -635,6 +635,11 @@ export const zDurableEffect = z.object({
   aura: zAura.optional(),
   /** V4-197 (Vœu d'hostilité) : une seule instance par source ; reposé sur une autre créature, il tombe de la précédente. */
   unique_per_source: z.literal(true).optional(),
+  /**
+   * V4-197 (Forme stellaire : « prend fin si vous réutilisez cette aptitude ») : les autres effets de la même règle
+   * que celui-ci remplace sur le même porteur quand il est posé (une constellation chasse l'autre).
+   */
+  replaces: z.array(z.string().min(1)).min(1).max(8).optional(),
   /** V4-105 (D8) : ce que le porteur ne peut plus faire tant qu'il dure. */
   restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional(),
   /** V4-105 (D9) : les jets contre le porteur, ses sauvegardes changées d'office. */
@@ -682,7 +687,8 @@ export const zDurableEffect = z.object({
    * V4-118 (H6) : l'effet fabrique un petit objet, une vraie ligne du sac du porteur (l'appareil mécanique : CA 5,
    * 1 PV). La ligne naît avec l'effet et disparaît quand il prend fin (8 heures, démonté, le plus ancien sous le plafond).
    */
-  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100) }).optional(),
+  // V4-197 (Carte stellaire) : `in_hand`, l'objet naît tenu à la main (la main libre).
+  crafted_item: z.object({ ac: z.number().int().min(1).max(30), hp: z.number().int().min(1).max(100), in_hand: z.literal(true).optional() }).optional(),
   /**
    * V4-114 (C18) : la conduite imposée — à son tour, le porteur suit cet ordre (ou celui que la table
    * tire au début de chacun de ses tours) avant son but de combat et son moral (`conduite.ts`).

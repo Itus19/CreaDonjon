@@ -27,7 +27,14 @@ export const zFreeCast = z.object({
    * V4-173 (Ennemi juré) : `{ column }` lit le nombre dans une colonne de la classe qui accorde le sort
    * (`class_specific_favored_enemies` : 2 au niveau 1, 6 au niveau 17) ; la fiche calculée le remplace par le nombre.
    */
-  uses: z.union([z.number().int().positive(), z.literal("proficiency"), z.literal("at_will"), z.object({ column: z.string().regex(/^[a-z0-9_]+$/) })]),
+  /** V4-197 (Carte stellaire) : `{ ability }`, autant que le modificateur de cette caractéristique (au moins 1). */
+  uses: z.union([
+    z.number().int().positive(),
+    z.literal("proficiency"),
+    z.literal("at_will"),
+    z.object({ column: z.string().regex(/^[a-z0-9_]+$/) }),
+    z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]) }),
+  ]),
   refresh: z.enum(["short_rest", "long_rest"]),
   /** V4-110 (Maître des ombres) : gratuit seulement dans cette lumière, à la place du lanceur. */
   in_lighting: z.array(z.enum(["bright", "dim", "dark"])).min(1).optional(),
@@ -54,6 +61,11 @@ export const zGrantedSpell = z.object({
   ability: z.enum(ABILITIES).optional(),
   /** V4-197 (Sorts du Cercle de la Lune) : le sort se lance aussi sous Forme sauvage. */
   in_wild_shape: z.literal(true).optional(),
+  /**
+   * V4-197 (Carte stellaire, esquisse A) : le sort n'est accordé que tant que le personnage tient en main l'objet
+   * fabriqué par cet effet de cette règle (la ligne du sac `crafted {rule, effect}`, équipée à la main).
+   */
+  while_holding: z.object({ rule: z.string().min(1), effect: z.string().min(1) }).strict().optional(),
 });
 export type GrantedSpellData = z.infer<typeof zGrantedSpell>;
 

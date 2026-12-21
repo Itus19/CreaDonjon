@@ -77,7 +77,7 @@ describe("ce que la fiche propose après un sort", () => {
 
   it("après charme-personne par un emplacement : Magie envoûtante, et elle seule", () => {
     expect(proposalsAfterSpell(features, { school: "Enchantment", slotLevel: 1 })).toEqual([
-      { ruleKey: "college-magie-envoutante", activationId: "envouter", label: "Envoûter", featureLabel: "Magie envoûtante" },
+      { ruleKey: "college-magie-envoutante", activationId: "envouter", label: "Envoûter", featureLabel: "Magie envoûtante", cible: { porteeM: null, soiFauteDeCible: false } },
     ]);
   });
 

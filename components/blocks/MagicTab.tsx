@@ -174,6 +174,7 @@ export default function MagicTab({
   spellChips,
   spellcasting,
   grantedSpells = [],
+  sortsATenir = [],
   onTogglePrepared,
   preparation,
   sourceDeMagie,
@@ -184,6 +185,8 @@ export default function MagicTab({
   spellcasting: SpellcastingBlockData;
   /** V3.1-118 : les sorts accordés par les aptitudes, tels que la fiche du moteur les donne. */
   grantedSpells?: readonly GrantedSpell[];
+  /** V4-197 (Carte stellaire) : les sorts retenus faute de tenir l'objet en main, montrés grisés. */
+  sortsATenir?: readonly { key: string; featureKey: string; label: string }[];
   onTogglePrepared: (key: string) => void;
   /**
    * V3.2-219 : ce qu'il faut pour préparer le grimoire du magicien. Absent
@@ -336,7 +339,7 @@ export default function MagicTab({
         );
       })}
       {sortedKnownSpells.length === 0 && accordesSeuls.length === 0 && <p className="text-sm text-ink-muted">Aucun sort connu.</p>}
-      {accordesSeuls.length > 0 && (
+      {(accordesSeuls.length > 0 || sortsATenir.length > 0) && (
         <section aria-label={t("accordes")} className="flex flex-col gap-2">
           <h3 className="text-xs font-bold uppercase tracking-widest text-ink-muted">{t("accordes")}</h3>
           {accordesSeuls.map((g) => {
@@ -352,6 +355,17 @@ export default function MagicTab({
                   <span className="text-sm font-semibold text-ink">{nom}</span>
                 )}
                 {g.alwaysPrepared && <span className="rounded-full border border-accent/50 px-1.5 text-[10px] text-accent">{t("toujoursPrepare")}</span>}
+                <span className="text-xs text-ink-muted">{t("source", { source: g.label })}</span>
+              </div>
+            );
+          })}
+          {/* V4-197 (Carte stellaire, esquisse A) : grisé tant que l'objet qui l'accorde n'est pas en main. */}
+          {sortsATenir.map((g) => {
+            const chip = spellChips.get(`rule:${g.key}`);
+            return (
+              <div key={`a-tenir:${g.featureKey}:${g.key}`} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-md border border-edge/60 bg-panel-raised px-2.5 py-2 opacity-60">
+                <span className="text-sm font-semibold text-ink-soft">{chip?.found ? chip.name : g.key}</span>
+                <span className="text-xs italic text-ink-muted">{t("aTenir")}</span>
                 <span className="text-xs text-ink-muted">{t("source", { source: g.label })}</span>
               </div>
             );

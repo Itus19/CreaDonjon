@@ -150,7 +150,8 @@ export async function jetsDeConcentration(
   for (const degats of params.coups) {
     // V4-136 (Esprit occulte) : l'avantage de la fiche au maintien de la Concentration.
     const rollState = ctx.sheet.concentrationAdvantage ? combinerTous(sauvegarde.rollState, "advantage") : sauvegarde.rollState;
-    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState }, serverRng);
+    const plancher = ctx.sheet.planchersDuD20?.concentration;
+    const jet = concentrationCheck({ damage: degats, mod: sauvegarde.mod, rollState, ...(plancher ? { plancher } : {}) }, serverRng);
     const lu = `Constitution : ${jet.total} (dé : ${jet.natural}) contre DD ${jet.dc}`;
     if (jet.kept) {
       faits.push(`${params.pjLabel} garde sa concentration sur ${concentration.label} (${lu}).`);

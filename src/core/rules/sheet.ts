@@ -193,6 +193,8 @@ export interface FeatureSpell {
   freeCast?: FreeCast;
   /** V4-197 (Sorts du Cercle de la Lune) : se lance aussi sous Forme sauvage. */
   inWildShape?: true;
+  /** V4-197 (Carte stellaire) : accordé seulement tant que l'objet fabriqué ainsi nommé (`objetFabrique`) est tenu en main. */
+  whileHolding?: string;
 }
 
 export interface ResolvedFeature {
@@ -343,8 +345,21 @@ export interface CharacterBuild {
   choices?: Record<string, unknown>;
 }
 
+/** V4-197 — le nom d'un objet fabriqué par un effet d'une règle (`crafted {rule, effect}`), tel que le lisent les sorts tenus. */
+/** Même forme que `grantedFeatureSpells` (subclass.ts) écrit dans `whileHolding`. */
+export function objetFabrique(rule: string, effect: string): string {
+  return `${rule}:${effect}`;
+}
+
+/** V4-197 — l'objet fabriqué que cette ligne du sac est, s'il est tenu en main (équipé à la main) ; sinon rien. */
+export function fabriqueTenu(item: { equipped?: boolean; slot?: string; crafted?: { rule: string; effect: string } }): { fabriqueTenu?: string } {
+  return item.crafted && item.equipped === true && item.slot !== undefined && /hand/.test(item.slot) ? { fabriqueTenu: objetFabrique(item.crafted.rule, item.crafted.effect) } : {};
+}
+
 export interface EquippedItem {
   key: string;
+  /** V4-197 (Carte stellaire) : la ligne est un objet fabriqué tenu en main (`fabriqueTenu`). */
+  fabriqueTenu?: string;
   label: string;
   equipped: boolean;
   modifiers: Modifier[];
@@ -460,6 +475,8 @@ export interface DerivedSheet {
   };
   /** V3.1-116 : sorts accordés par les aptitudes, au niveau atteint. */
   grantedSpells: GrantedSpell[];
+  /** V4-197 (Carte stellaire) : les sorts accordés tant qu'un objet est tenu, retenus faute de l'avoir en main. Absent : aucun. */
+  sortsATenir?: { key: string; featureKey: string; label: string }[];
   /** V3.1-129 : ressources déclarées par les règles du personnage. Seuls les usages consommés vivent dans l'état de jeu. */
   resources: SheetResource[];
   warnings: Warning[];
@@ -551,6 +568,11 @@ export interface DerivedSheet {
   dangerSense: boolean;
   /** V4-136 (Esprit occulte, cible `concentration_advantage`) : l'avantage aux sauvegardes de Constitution qui maintiennent la Concentration. */
   concentrationAdvantage: boolean;
+  /**
+   * V4-197 (Forme stellaire : Dragon, cibles `d20_floor.<clé>`) : le d20 compte au moins cette valeur pour ces jets —
+   * `check.<carac>` (tests de caractéristique et de compétence), `concentration` (maintien de la Concentration).
+   */
+  planchersDuD20?: Readonly<Record<string, number>>;
   /** V4-173 (Chasseur implacable) : les sorts dont subir des dégâts ne rompt pas la Concentration (`concentration_kept.<sort>`). */
   concentrationKept: string[];
   /** V4-173 (Cauchemar de la horde) : les attaques d'opportunité contre le personnage ont le Désavantage. */
@@ -1381,6 +1403,8 @@ export function characterSheet(
   // V4-130 : Sens du danger, Puissance indomptable ; les immunités aux états (Rage aveugle).
   const dangerSense = drapeau("danger_sense");
   const concentrationAdvantage = drapeau("concentration_advantage");
+  const planchersDuD20: Record<string, number> = {};
+  for (const m of allModifiers) if (m.target.startsWith("d20_floor.") && (m.value ?? 0) > 1) planchersDuD20[m.target.slice("d20_floor.".length)] = Math.max(planchersDuD20[m.target.slice("d20_floor.".length)] ?? 0, Math.min(20, m.value!));
   const concentrationKept = defensesDe("concentration_kept.");
   const opportunityDisadvantage = drapeau("opportunity_attacks_against.disadvantage");
   const shortRestExhaustion = drapeau("short_rest.exhaustion");
@@ -1481,10 +1505,19 @@ export function characterSheet(
     ...features,
     ...equipment.filter(objetActif).map((e) => ({ key: `item:${e.key}`, label: e.label, spells: e.spells })),
   ];
+  const sortRetenu = (s: FeatureSpell) => s.whileHolding !== undefined && !equipment.some((e) => e.fabriqueTenu === s.whileHolding);
+  // V4-197 (Carte stellaire, esquisse A) : les sorts retenus tant que l'objet n'est pas en main, montrés grisés.
+  const sortsATenir = sourcesDeSorts.flatMap((f) =>
+    (f.spells ?? [])
+      .filter((s) => sortRetenu(s) && s.atLevel <= (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel))
+      .map((s) => ({ key: s.key, featureKey: f.key, label: f.label })),
+  );
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
       .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
       .filter(({ s, niveau }) => s.atLevel <= niveau)
+      // V4-197 (Carte stellaire) : un sort accordé tant qu'un objet est tenu tombe quand il est rangé, perdu ou lâché.
+      .filter(({ s }) => !sortRetenu(s))
       .map(({ s, niveau }) => ({
         key: s.key,
         featureKey: f.key,
@@ -1492,7 +1525,7 @@ export function characterSheet(
         alwaysPrepared: s.alwaysPrepared,
         ...(s.inWildShape ? { inWildShape: true as const } : {}),
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
-        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}) : {}),
+        ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}, Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].mod]))) : {}),
         ...(s.ability
           ? { ability: s.ability, ...spellNumbers(abilities[s.ability].mod, proficiencyBonus) }
           : {}),
@@ -1503,11 +1536,11 @@ export function characterSheet(
 
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
-    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
+    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
@@ -1534,8 +1567,10 @@ const SANS_DE: Rng = {
  * V4-173 — le lancer gratuit d'un sort accordé, sa colonne de classe lue (Ennemi juré : `class_specific_favored_enemies`).
  * Une colonne absente ou nulle : pas de lancer gratuit (jamais un nombre inventé).
  */
-function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, number>>): { freeCast?: FreeCastResolu } {
+function lancerGratuitResolu(fc: FreeCast, colonnes: Readonly<Record<string, number>>, mods: Readonly<Record<string, number>> = {}): { freeCast?: FreeCastResolu } {
   if (typeof fc.uses !== "object") return { freeCast: { ...fc, uses: fc.uses } };
+  // V4-197 (Carte stellaire) : autant que le modificateur de la caractéristique, au moins une fois.
+  if ("ability" in fc.uses) return { freeCast: { ...fc, uses: Math.max(1, mods[fc.uses.ability] ?? 0) } };
   const n = colonnes[fc.uses.column] ?? 0;
   return n > 0 ? { freeCast: { ...fc, uses: n } } : {};
 }

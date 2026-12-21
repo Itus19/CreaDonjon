@@ -1,4 +1,4 @@
-import { proposalsAfterSpell, type CastSpellInfo } from "@/src/core/rules/afterSpell";
+import { ciblesDeLaSuite, proposalsAfterSpell, type CastSpellInfo, type CreatureAPortee } from "@/src/core/rules/afterSpell";
 import type { ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { activerRegle } from "@/lib/ui/activationApi";
 import { sortieSansDes, type SuiteDeJet } from "@/lib/ui/outilDes";
@@ -16,19 +16,30 @@ export function suiteApresSort(p: {
   sort: CastSpellInfo;
   entityId: string;
   campaignId: string | null;
-  textes: { libelle: (action: string, aptitude: string) => string; passer: string; passe: string; utilisee: string; erreur: string };
+  textes: { libelle: (action: string, aptitude: string) => string; passer: string; passe: string; utilisee: string; erreur: string; moi?: string };
+  /**
+   * V4-197 (Coupe de vie, esquisse A) : en combat, les créatures du combat, la ligne de la lanceuse et la cible du sort.
+   * Une suite qui vise une créature les propose en pastilles sous la bande, la cible du sort cochée d'avance.
+   */
+  cibles?: { creatures: readonly CreatureAPortee[]; acteurId: string | null; parDefaut: string | null };
   apres: () => void;
 }): SuiteDeJet | undefined {
   if (p.campaignId === null) return undefined;
   const proposition = proposalsAfterSpell(p.features, p.sort)[0];
   if (!proposition) return undefined;
   const campaignId = p.campaignId;
+  const visee = proposition.cible && p.cibles ? { ...proposition.cible, ...p.cibles } : null;
+  const choix = visee ? ciblesDeLaSuite(visee.creatures, visee.acteurId, visee.porteeM).map((c) => ({ id: c.id, libelle: c.id === visee.acteurId ? (p.textes.moi ?? c.label) : c.label })) : [];
+  const parDefaut = visee && choix.some((c) => c.id === visee.parDefaut) ? visee.parDefaut : (choix[0]?.id ?? null);
+  // La lanceuse visée : rien à transmettre quand l'activation se vise elle-même faute de cible.
+  const ciblesDuServeur = (cible: string | undefined) => (!visee || !cible ? [] : cible === visee.acteurId && visee.soiFauteDeCible ? [] : [cible]);
   return {
     libelle: p.textes.libelle(proposition.label, proposition.featureLabel),
-    lancer: async () => {
+    ...(choix.length > 1 ? { cibles: { choix, parDefaut } } : {}),
+    lancer: async (c) => {
       const r = await activerRegle(
         p.entityId,
-        { campaignId, ruleKey: proposition.ruleKey, activationId: proposition.activationId, variantId: null, targetParticipantIds: [] },
+        { campaignId, ruleKey: proposition.ruleKey, activationId: proposition.activationId, variantId: null, targetParticipantIds: ciblesDuServeur(c?.cible ?? parDefaut ?? undefined) },
         p.textes.erreur
       );
       p.apres();

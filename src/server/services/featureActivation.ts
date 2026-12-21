@@ -155,6 +155,9 @@ export type ActivateFeatureFailure =
   | "weapon_not_held"
   /** V4-197 (Arme occulte) : le rituel de lien ne se fait pas en plein combat (il dure une heure). */
   | "bond_in_combat"
+  /** V4-197 (Carte stellaire) : une activation `out_of_combat` (un rite d'une heure) ne se joue pas en plein combat. */
+  | "rite_in_combat"
+  | "cost_not_expected"
   /** V4-197 : le lien est refusé (`detail` : l'arme absente, liée à une autre créature, harmonisée, ou trop de liens). */
   | "bond_refused"
   /** V4-197 : l'arme à convoquer n'est liée à personne de ce nom, ou introuvable. */
@@ -281,6 +284,16 @@ export async function activateFeature(
     objetDuSac?: string;
     /** V4-197 : au-delà du nombre de liens permis, l'arme liée à laquelle on renonce. */
     renonce?: string;
+    /**
+     * V4-197 (Courroux offert) : le coût que l'appelant attend (le passage des PNJ joue un jeton à l'étape de l'action
+     * Bonus) ; une activation d'un autre coût est refusée avant toute dépense.
+     */
+    coutAttendu?: "bonus";
+    /**
+     * V4-197 (Courroux offert) : la ligne de combat de l'acteur, quand un jeton a pu s'y poser (un compagnon qui n'est
+     * pas un personnage joueur porte ses effets sur sa ligne) ; ses effets se lisent avec ceux de l'entité.
+     */
+    ligneDuPorteur?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -299,7 +312,7 @@ export async function activateFeature(
   let jetons: GrantedActivation[] | null = null;
   let effetsDuPorteur: ActiveDurableEffect[] = [];
   const lireJetons = async () => {
-    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], participantIds: [] });
+    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], participantIds: params.ligneDuPorteur ? [params.ligneDuPorteur] : [] });
     effetsDuPorteur = lignes.flatMap((row) => {
       const e = effectFromRow(row, params.entityId);
       return e ? [e] : [];
@@ -349,6 +362,7 @@ export async function activateFeature(
   }
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
+  if (params.coutAttendu && found.cost.action !== params.coutAttendu) return { ok: false, reason: "cost_not_expected" };
   // V4-137 : une activation enchaînée (`follow_up`, À terre de la Frappe occulte) ne se joue qu'après celle qui l'enchaîne.
   if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :
@@ -385,6 +399,8 @@ export async function activateFeature(
     const permis = await activationLimitAllows(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, key: cleLimite, per: activation.limit.per, callerIsGm: params.callerIsGm });
     if (!permis) return { ok: false, reason: "limit_reached" };
   }
+  // V4-197 (Carte stellaire) : un rite qui dure (une heure, pendant un repos) ne se joue pas en plein combat.
+  if (activation.out_of_combat && (await getActiveCombatForCampaign(supabase, params.campaignId))?.status === "running") return { ok: false, reason: "rite_in_combat" };
   // V4-197 (Arme occulte) : lier une arme du sac, ou convoquer une arme liée, vérifié AVANT toute dépense.
   const lienDArme =
     activation.bond_weapon || activation.summon_bonded
@@ -1180,6 +1196,15 @@ export async function activateFeature(
     effet.fabrique = ligne.id;
     lignesFabriquees.push({ entityId: porteur.entityId, ligne });
   }
+  // V4-197 (Forme stellaire) : l'effet reposé remplace le même, et ceux qu'il déclare remplacer (`replaces`).
+  const remplaces = new Map(block.durable_effects.map((d) => [d.id, new Set([d.id, ...(d.replaces ?? [])])]));
+  const remplaceLaLigne = (pose: string, ligne: unknown) => typeof ligne === "string" && (ligne === pose || (remplaces.get(pose)?.has(ligne) ?? false));
+  // V4-197 (Constellations scintillantes) : la durée qui restait à l'effet remplacé, par porteur et effet posé.
+  const dureesGardees = new Map<string, unknown>();
+  const garderLaDuree = (cle: string, row: { payload: unknown; duration: unknown }, pose: string) => {
+    if (activation.keeps_replaced_duration && (row.payload as { effectId?: unknown } | null)?.effectId !== pose) dureesGardees.set(cle, row.duration);
+  };
+  const cleDePorteur = (porteur: ReturnType<typeof bearerOf>, effectId: string) => `${"entityId" in porteur ? porteur.entityId : porteur.participantId}|${effectId}`;
   if (porteursDirects.length > 0) {
     const existants = await listFeatureEffectsForBearers(supabase, {
       campaignId: params.campaignId,
@@ -1201,8 +1226,11 @@ export async function activateFeature(
         continue;
       }
       for (const row of existants) {
-        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) await deleteFeatureEffect(supabase, row.id);
+        const memeEffet = remplaceLaLigne(effet.effectId, (row.payload as { effectId?: unknown } | null)?.effectId);
+        if (memePorteur(row) && memeEffet && row.source_key === params.ruleKey) {
+          garderLaDuree(cleDePorteur(porteur, effet.effectId), row, effet.effectId);
+          await deleteFeatureEffect(supabase, row.id);
+        }
       }
     }
   }
@@ -1217,8 +1245,11 @@ export async function activateFeature(
     for (const { effet, porteur } of porteursSignes) {
       for (const row of duCombat) {
         const memePorteur = "entityId" in porteur ? row.entity_id === porteur.entityId : row.combat_participant_id === porteur.participantId;
-        const memeEffet = (row.payload as { effectId?: unknown } | null)?.effectId === effet.effectId;
-        if (memePorteur && memeEffet && row.source_key === params.ruleKey) signes.push({ kind: "effect_remove", id: row.id });
+        const memeEffet = remplaceLaLigne(effet.effectId, (row.payload as { effectId?: unknown } | null)?.effectId);
+        if (memePorteur && memeEffet && row.source_key === params.ruleKey) {
+          garderLaDuree(cleDePorteur(porteur, effet.effectId), row, effet.effectId);
+          signes.push({ kind: "effect_remove", id: row.id });
+        }
       }
     }
   }
@@ -1240,7 +1271,9 @@ export async function activateFeature(
   }
   for (const effet of plan.plan.applied) {
     const porteur = bearerOf(effet, participants, pcEntityIds);
-    const ligne = effectToRow(effet, params.ruleKey);
+    const ligneEntiere = effectToRow(effet, params.ruleKey);
+    const dureeGardee = dureesGardees.get(cleDePorteur(porteur, effet.effectId));
+    const ligne = dureeGardee !== undefined ? { ...ligneEntiere, duration: dureeGardee as typeof ligneEntiere.duration } : ligneEntiere;
     const ecritDirect = params.callerIsGm || ("entityId" in porteur && porteur.entityId === params.entityId);
     if (ecritDirect) {
       await insertFeatureEffect(supabase, {

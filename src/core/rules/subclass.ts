@@ -76,6 +76,7 @@ export function grantedFeatureSpells(spells: readonly GrantedSpellData[], classK
     ...(s.free_cast ? { freeCast: s.free_cast } : {}),
     ...(s.ability ? { ability: s.ability } : {}),
     ...(s.in_wild_shape ? { inWildShape: true as const } : {}),
+    ...(s.while_holding ? { whileHolding: `${s.while_holding.rule}:${s.while_holding.effect}` } : {}),
   }));
 }
 

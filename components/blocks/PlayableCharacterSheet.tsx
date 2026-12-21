@@ -218,8 +218,9 @@ export default function PlayableCharacterSheet({
     () => [
       ...(spellcasting?.known ?? []).map((k) => k.ref),
       ...sheet.grantedSpells.map((g): BlockReference => ({ kind: "rule", key: g.key })),
+      ...(sheet.sortsATenir ?? []).map((g): BlockReference => ({ kind: "rule", key: g.key })),
     ],
-    [spellcasting, sheet.grantedSpells]
+    [spellcasting, sheet.grantedSpells, sheet.sortsATenir]
   );
   const spellChips = useReferenceChips(worldSlug, knownSpellRefs);
 
@@ -302,10 +303,11 @@ export default function PlayableCharacterSheet({
     rodeur: pastillesDuRodeur,
     moine: pastillesDuMoine,
     perception: aLaManifestation(character.choices, PERCEPTION_TRANSFEREE),
-    suiteDuSort: (sort) =>
+    suiteDuSort: (sort, cibles) =>
       suiteApresSort({
+        ...(cibles ? { cibles } : {}),
         features: sheet.features,
-        sort: { school: sort.ecole, slotLevel: sort.niveauLance },
+        sort: { school: sort.ecole, slotLevel: sort.niveauLance, ...(sort.genre === "heal" ? { heals: true } : {}) },
         entityId,
         campaignId,
         textes: {
@@ -314,6 +316,7 @@ export default function PlayableCharacterSheet({
           passe: tApres("passe"),
           utilisee: tApres("utilisee"),
           erreur: tApres("erreur"),
+          moi: tApres("moi"),
         },
         apres: reloadRemote,
       }),
@@ -869,6 +872,7 @@ export default function PlayableCharacterSheet({
                 spellChips={spellChips}
                 spellcasting={spellcasting}
                 grantedSpells={sheet.grantedSpells}
+                sortsATenir={sheet.sortsATenir ?? []}
                 onTogglePrepared={togglePrepared}
                 preparation={
                   apercu

@@ -17,7 +17,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, reveilleParUneAction, effectToRow, sortsVoles, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, grantedActivations, reveilleParUneAction, effectToRow, sortsVoles, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -1114,6 +1114,45 @@ async function jouerTourDesPnjSansSelles(
       decompter(lu, a.ressources);
       await relireApresActivation(cibles);
       faits.push(`${pnj.label} : ${a.label}${cout === "bonus" ? " (action bonus)" : ""}.${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`);
+      return true;
+    }
+    return false;
+  };
+  /**
+   * V4-197 (Courroux offert) — une activation qu'un jeton accorde à un compagnon bâti comme un personnage, en action
+   * Bonus (les embruns d'un Courroux des mers reçu), jouée par `activateFeature` sur l'ennemi debout le plus proche :
+   * les valeurs figées du jeton (DD, dés) font le reste. Sans plan, le premier ennemi debout ; hors de portée, rien.
+   * Rend `true` si elle a été jouée. Coût : aucune lecture de plus (les effets des lignes sont déjà lus), puis
+   * l'activation et une lecture des lignes.
+   */
+  const jetonEnActionBonus = async (pnj: CombatParticipantRow): Promise<boolean> => {
+    if (!pnj.entity_id || bonusJoues.has(pnj.id) || (pv.get(pnj.id) ?? 0) <= 0) return false;
+    // Le jeton se pose sur l'entité d'un personnage joueur, sur la ligne de combat d'un autre compagnon.
+    const effets = effetsDesLignes.get(pnj.id) ?? [];
+    const accordees = [...grantedActivations(effets, pnj.entity_id), ...grantedActivations(effets, `participant:${pnj.id}`)];
+    if (accordees.length === 0) return false;
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const cible = lignes.filter((l) => campDe(l) !== campDe(pnj) && auCombat(l) && !estObjetDeSort(l)).sort((a, b) => loin(a) - loin(b))[0];
+    if (!cible) return false;
+    for (const a of accordees) {
+      const r = await activateFeature(supabase, {
+        entityId: pnj.entity_id,
+        campaignId: params.campaignId,
+        ruleKey: a.ruleKey,
+        activationId: a.activationId,
+        variantId: null,
+        targetParticipantIds: [cible.id],
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale ?? "fr",
+        skipBudget: true,
+        coutAttendu: "bonus",
+        ligneDuPorteur: pnj.id,
+      });
+      if (!r.ok) continue;
+      depenserActionBonus(pnj, null);
+      await relireApresActivation([cible]);
+      faits.push(`${pnj.label} vise ${cible.label} (action bonus).${r.changes.length > 0 ? ` ${r.changes.join(" ")}` : ""}`);
       return true;
     }
     return false;
@@ -5627,7 +5666,7 @@ async function jouerTourDesPnjSansSelles(
       effets.push({ action: "heal", who: `participant:${soin.cible.id}`, amount: soin.montant });
       const qui = soin.cible.id === pnj.id ? "lui-même" : soin.cible.label;
       faits.push(`${pnj.label} lance ${soin.nom} sur ${qui} (action bonus) : ${soin.montant} points de vie rendus.`);
-    } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus) await renfortBonus(pnj, allies);
+    } else if (!(await soinParAptitude(pnj, allies, "bonus")) && !sansBonus && !(await jetonEnActionBonus(pnj))) await renfortBonus(pnj, allies);
     // V4-187 : la torche que le vent a soufflée, il la rallume (boîte d'allume-feu, action Bonus).
     if (!sansBonus) await rallumerSaFlamme(pnj);
     // V4-184 : Gémissement (action bonus) : effrayés jusqu'à la fin de son prochain tour, ceux qui ne s'en sont pas encore immunisés.

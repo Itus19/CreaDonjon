@@ -194,6 +194,8 @@ export default function OutilDes({
   const [avantage, setAvantage] = useState<AdvantageState>(preset?.advantage ?? "normal");
   const [secret, setSecret] = useState(preset?.secret ?? false);
   const [resultat, setResultat] = useState<ResultatLocal | null>(null);
+  // V4-197 (esquisse A) : la cible choisie en pastilles sous la bande de la suite, pour la suite qu'elle vise.
+  const [cibleDeLaSuite, setCibleDeLaSuite] = useState<{ pour: SuiteDeJet; id: string } | null>(null);
   /** V4-147 : les déplacements annoncés par le dernier jet, jusqu'à « Compris ». */
   const [annonces, setAnnonces] = useState<{ liste: AnnonceDeDeplacement[]; combatId: string | null; entiteId: string | null; chargerJetons: (() => Promise<JetonPlan[] | null>) | null } | null>(null);
   /** V4-118 (H4, esquisse A) : la réserve de dégâts du dernier jet, à répartir avant « Infliger ». */
@@ -270,6 +272,12 @@ export default function OutilDes({
     setSuiteAttendue(null);
   }
 
+  /** V4-197 : la cible cochée sous la bande, sinon celle cochée d'avance. */
+  function cibleDeSuite(suite: SuiteDeJet): string | null {
+    if (!suite.cibles) return null;
+    return cibleDeLaSuite?.pour === suite ? cibleDeLaSuite.id : suite.cibles.parDefaut;
+  }
+
   /** V3.1-38 (suite) : le geste proposé par le jet précédent (« Lancer les dégâts »), même cible. */
   async function lancerSuite(attendue?: SuiteDeJet, desSaisis?: readonly DeSaisiUi[]) {
     const suite = attendue ?? resultat?.suite;
@@ -294,7 +302,7 @@ export default function OutilDes({
     setErreur(null);
     try {
       const attente = new Promise<void>((resolve) => setTimeout(resolve, reduit ? 0 : ATTENTE_MIN_MS));
-      const [sortie] = await Promise.all([suite.lancer({ ...(desSaisis ? { des: desSaisis } : {}), ...(attendue ? { pastilles: cochees } : {}) }), attente]);
+      const [sortie] = await Promise.all([suite.lancer({ ...(desSaisis ? { des: desSaisis } : {}), ...(attendue ? { pastilles: cochees } : {}), ...(cibleDeSuite(suite) ? { cible: cibleDeSuite(suite)! } : {}) }), attente]);
       if (sortie === null) {
         setErreur(t("erreurJet"));
         return;
@@ -625,6 +633,27 @@ export default function OutilDes({
               </button>
             )}
           </div>
+          {/* V4-197 (Coupe de vie, esquisse A) : la créature que vise la suite, en pastilles, une seule cochée. */}
+          {resultat.suite.cibles && resultat.suite.cibles.choix.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2" data-testid="cibles-de-la-suite">
+              {resultat.suite.cibles.choix.map((c) => {
+                const suite = resultat.suite!;
+                const on = cibleDeSuite(suite) === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={on}
+                    disabled={enCours}
+                    onClick={() => setCibleDeLaSuite({ pour: suite, id: c.id })}
+                    className={`shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors ${on ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-edge-strong"}`}
+                  >
+                    {c.libelle}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           {/* V4-159 : les dés des dégâts lus sur le vrai dé ; un dé laissé vide est lancé par l'app. */}
           {resultat.suite.preReglage?.saisieTable && (
             <SaisieDeLaTable saisie={resultat.suite.preReglage.saisieTable} avantage="normal" desactive={enCours} onValider={(des) => void lancerSuite(undefined, des)} />

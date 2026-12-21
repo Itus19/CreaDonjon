@@ -230,6 +230,8 @@ export const zSpellCastTrigger = z.object({
   with_slot: z.boolean().optional(),
   /** V4-171 (Impacts bénis améliorés) : seulement après un sort mineur. */
   cantrip: z.literal(true).optional(),
+  /** V4-197 : seulement après un sort qui rend des points de vie (le Calice de la Forme stellaire). */
+  heals: z.literal(true).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -477,6 +479,13 @@ export const zActivation = z.object({
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
    */
   token_only: z.literal(true).optional(),
+  /**
+   * V4-197 (Constellations scintillantes : « changer la constellation ») : l'effet posé qui en remplace un autre
+   * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
+   */
+  keeps_replaced_duration: z.literal(true).optional(),
+  /** V4-197 (Carte stellaire : « un rite de 1 heure ») : refusée en plein combat. */
+  out_of_combat: z.literal(true).optional(),
   /**
    * V4-197 (Pirouettes coordonnées) : jouée au jet d'Initiative, elle tire `formula` (le dé d'Inspiration bardique) et
    * l'ajoute à l'Initiative du personnage et de ses alliés à `allies_within_m` mètres au plus (sans plan : tous).

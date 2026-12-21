@@ -187,6 +187,12 @@ export interface ResolvedTurnRecord extends TurnRecord {
   zonesForcees?: Record<string, "engaged" | "near" | "far">;
 }
 
+/** V4-197 — le plancher du d20 d'un test de cette caractéristique, lu sur la fiche (Forme stellaire : Dragon), porté par la demande. */
+function plancherDuTest(sheet: { planchersDuD20?: Readonly<Record<string, number>> }, ability: string): { d20_floor?: { value: number; label: string } } {
+  const v = sheet.planchersDuD20?.[`check.${ability}`];
+  return v ? { d20_floor: { value: v, label: "Plancher du d20" } } : {};
+}
+
 function itemRef(item: InventoryItem): BlockReference | null {
   return (item as { ref?: BlockReference }).ref ?? null;
 }
@@ -1564,6 +1570,7 @@ function buildPendingBasis(
       bonus_dice: desDeBonus(result.dice),
       // V4-130 : l'avantage de la fiche (la Rage aux tests de Force, Savoir primal) compte.
       advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
+      ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
     };
   }
 
@@ -1580,6 +1587,7 @@ function buildPendingBasis(
       what: `Test de ${ABILITY_LABELS[choice.actionId]}`,
       bonus_dice: desDeBonus(result.dice),
       advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "ability", key: choice.actionId })),
+      ...plancherDuTest(ctx.sheet, choice.actionId),
     };
   }
 
@@ -2176,7 +2184,14 @@ async function finishResolution(
       trace.push({ text: `${deDeBonusSigne(d)} ${d.label} (${r.rolls.join(", ")})`, value: r.total });
     }
   }
-  let total = preset ? preset.total : tranche ? tranche.total : natural + pending.modifier + bonusDice;
+  // V4-197 : le plancher du d20 d'un test (une forme qui assure l'Intelligence et la Sagesse), appliqué au naturel tel qu'il est tombé.
+  let relevement = 0;
+  if (!preset && pending.d20_floor && natural > 0 && natural < pending.d20_floor.value) {
+    relevement = pending.d20_floor.value - natural;
+    trace.push({ text: `${pending.d20_floor.label} : le d20 compte ${pending.d20_floor.value}`, value: pending.d20_floor.value });
+    natural = pending.d20_floor.value;
+  }
+  let total = preset ? preset.total : tranche ? tranche.total + relevement : natural + pending.modifier + bonusDice;
   // V4-119 : la relance se dit dans le fait du jet, pour le fil et le récit.
   let relance: string | null = tranche?.avant !== undefined ? `${pending.actor_name} dépense son Inspiration héroïque : le ${tranche.avant} est relancé.` : null;
 

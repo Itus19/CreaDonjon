@@ -21,6 +21,7 @@ import { detournerLAttaque, sanctuaireContreLePj } from "@/src/server/services/o
 import { canCastSpell, castingMinutes, ritualRequested, slotCastMode, type SlotCastRefusal } from "@/src/core/rules/castableSpells";
 import { issueSiCombattue } from "@/src/core/rules/spellCast";
 import { DUREE_SANS_CONCENTRATION, METAMAGIC, SORTS_JUMELABLES, type MetamagieId, avecDesavantage, sansConcentrationDemandee, sansConcentrationPermise, metamagie, metamagiesConnues, metamagiesDansLaPhrase, protegesPrudent, typeTransmuteDansLaPhrase } from "@/src/core/rules/ensorceleur";
+import { proposalsAfterSpell } from "@/src/core/rules/afterSpell";
 import { INTERVENTION_DIVINE, INTERVENTION_DIVINE_SUPREME, RESSOURCE_INTERVENTION, SOUHAIT, interventionDemandee, interventionPermise, nommeDansLaPhrase, IMPACTS_BENIS_AMELIORES, VITALITE_PUISSANTE, type RefusIntervention } from "@/src/core/rules/clerc";
 import { sortsDIntervention } from "@/src/server/services/sortsDIntervention";
 import { daterSortMineurBlessant } from "@/src/server/services/vitalitePuissante";
@@ -1538,6 +1539,35 @@ export async function castSoloSpell(
         skipBudget: true,
       });
       facts.push(r.ok ? `Incantation puissante : ${r.changes.join(" ")}`.trim() : `Incantation puissante : les PV temporaires n'ont pas pu être donnés (${r.reason}).`);
+    }
+  }
+  // V4-197 (Coupe de vie, esquisse A) : après un sort de soin par un emplacement, ce qui suit un soin se joue d'office ;
+  // sa cible : la créature que la phrase nomme, sinon celle du sort, sinon le personnage. L'activation vérifie le reste (porter le Calice, la portée).
+  if (params.campaignId && slotLevel > 0 && spell.genre === "heal") {
+    const suites = proposalsAfterSpell(ctx.sheet.features, { school: spell.school ?? null, slotLevel, heals: true }).filter((x) => x.apresUnSoin);
+    if (suites.length > 0) {
+      const lignes = running ? await listCombatParticipants(supabase, running.id) : [];
+      const moi = lignes.find((l) => l.entity_id === ctx.entityId) ?? null;
+      const autres = lignes.filter((l) => l.id !== moi?.id);
+      const nommee = nommeDansLaPhrase(params.text ?? "", autres.map((l) => l.label));
+      const duSort = target ? (lignes.find((l) => `participant:${l.id}` === target.id || l.entity_id === target.id) ?? null) : null;
+      const cible = nommee !== null ? autres[nommee]! : duSort;
+      for (const suite of suites) {
+        const r = await activateFeature(supabase, {
+          entityId: ctx.entityId,
+          campaignId: params.campaignId,
+          ruleKey: suite.ruleKey,
+          activationId: suite.activationId,
+          variantId: null,
+          targetParticipantIds: cible && cible.id !== moi?.id ? [cible.id] : [],
+          callerId: params.callerId,
+          callerIsGm: true,
+          locale: params.locale,
+          skipBudget: true,
+        });
+        // Une aptitude qui ne s'applique pas (pas de constellation du Calice) ne se dit pas.
+        if (r.ok) facts.push(`${suite.label} : ${r.changes.join(" ")}`.trim());
+      }
     }
   }
   // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.

@@ -154,3 +154,26 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - `wild_shape.radiant` (`avecLesJumellesRadiantes`) : chaque attaque de la forme a une jumelle radiante, choisie à l'attaque ; ses dés en plus restent les siens.
 - Téléportation `companions_within_m` : la distance des compagnons (Partage sélène : 3 m), dite dans la phrase.
 - Foulée sélène (ressource Sagesse, emplacement de niveau 2 pour une utilisation, Avantage au prochain jet d'attaque du tour) et Radiance lunaire améliorée (2d10 radiants d'office une fois par tour, `roller_bears_effect`) : données seules.
+
+*Lot druide, 2e PR : le Cercle des Astres.* Pas d'esquisse. Briques ajoutées, génériques :
+
+- Lancer gratuit compté par une caractéristique (`free_cast.uses: { ability }`) : autant que son modificateur, au moins une fois.
+- Effet qui dure `replaces` : posé, il retire aussi ces autres effets de la même règle sur le même porteur (une constellation chasse l'autre), au chemin direct comme au chemin signé. Activation `keeps_replaced_duration` : l'effet posé garde le temps qui restait à celui qu'il remplace (changer de constellation au niveau 10).
+- Plancher du d20 (`d20_floor.check.<carac>`, `d20_floor.concentration` ; `sheet.planchersDuD20`) : à la fiche (`checkRolls`), en solo (la demande porte `d20_floor`, appliqué à la résolution), et au JS de Concentration du PJ (`concentrationCheck` `plancher`).
+- Déclencheur après un sort `heals` : seulement un sort qui rend des points de vie (la bande après le sort de la fiche le lit sur le genre du sort).
+- Archer (attaque de sort à 18 m, à l'activation puis par une action Bonus tant que la forme dure), Présage cosmique (une table d'un dé pair ou impair après le Repos long, puis deux réactions sur un Test d20 à 9 m, ± 1d6) et Plénitude stellaire (Résistances par retouche des trois effets) : données seules.
+- Limites : tenir la carte stellaire n'est pas suivi ; le Calice soigne soi-même depuis la bande après le sort (une autre créature se choisit en jouant la Coupe de vie au panneau, avec sa cible) ; en solo, la Coupe de vie se nomme dans la phrase.
+
+*Lot druide, le Cercle des Mers.* Données seules, aucune brique neuve : le Courroux des mers est un effet de 10 minutes (Forme sauvage, action Bonus) et une activation d'embruns par l'action Bonus (JS de Constitution, d6 de froid selon la Sagesse, poussée de 4,5 m pour une taille G ou moins, `max_size`), la portée passant à 3 m par la retouche `activation.<id>.range` ; la nage et le vol égaux à la Vitesse, et les Résistances, passent par des modificateurs et des retouches d'effet. L'Offrande océanique donne un effet unique par source à jeton, dont les valeurs figées (`token.dc`, `token.dice`) portent le DD et la Sagesse du druide ; deux utilisations la posent aussi sur soi.
+
+- Limite : en solo, un compagnon qui reçoit le courroux ne projette pas d'embruns de lui-même (il n'a pas de geste d'aptitude).
+
+*Cercle des Astres, compléments (« Compléter d'abord » du 21 décembre, esquisses A et A).*
+
+- La suite d'un sort qui vise une créature (Coupe de vie) se choisit en pastilles sous la bande « Aussitôt après » (grammaire §2.2) : la lanceuse (« Moi »), ses alliés puis les autres, à la portée de l'activation sur le plan (`ciblesDeLaSuite`), la cible du sort cochée d'avance (`SuiteDeJet.cibles`). La bande suit désormais aussi un sort ciblé en combat (`ParametresJetCible.suiteDuSort`), pas seulement le lancer hors combat. En solo, une suite après un soin (`apresUnSoin`) se joue d'office, sur la créature que la phrase nomme, sinon celle du sort.
+- Un objet fabriqué peut naître en main (`crafted_item.in_hand`) ; un sort accordé `while_holding {rule, effect}` n'est préparé que tant que cette ligne du sac est tenue à la main (`fabriqueTenu`, `EquippedItem.fabriqueTenu`) ; rangé, perdu ou volé, il tombe de la fiche. Activation `out_of_combat` (refus `rite_in_combat`) : le rite d'une heure qui fait ou refait la carte (`max_active` 1, la nouvelle détruit l'ancienne).
+- Écarts comblés (« règle moi ces écarts », 21 décembre) :
+  - le Désarmement fait lâcher l'arme tenue, sinon l'objet tenu en main (`objetALacherDuSac`) : la carte tombe ;
+  - en solo, « je sors la carte », « je range la carte » la prend ou la range (`tenueDemandee`, service `tenirEnMainSolo`, branché dans la boucle du tour après le rangement dans un contenant) ; en combat, l'interaction gratuite du tour est comptée ;
+  - rangée, ses sorts restent sur l'onglet Magie, grisés, « À tenir en main pour le lancer » (`DerivedSheet.sortsATenir`) ;
+  - un compagnon qui reçoit le Courroux des mers projette ses embruns de lui-même à l'étape de l'action Bonus, sur l'ennemi le plus proche (`jetonEnActionBonus` du passage des PNJ ; `activateFeature` gagne `coutAttendu` et `ligneDuPorteur`, pour lire un jeton posé sur la ligne de combat d'un compagnon qui n'est pas un personnage joueur). Les embruns offerts portent à 3 m (le courroux ne s'offre qu'au niveau 14).

@@ -73,6 +73,8 @@ const zPendingRequestBase = z.object({
    * (l'arme au clic de fiche, les dés de bonus) ; aux vrais dés, `what` le dit.
    */
   die_min: z.number().int().min(2).max(20).optional(),
+  /** V4-197 : un test dont le d20 compte au moins cette valeur (une forme qui assure les tests d'Intelligence et de Sagesse), avec le nom de la règle pour la trace. */
+  d20_floor: z.object({ value: z.number().int().min(2).max(20), label: z.string().max(80) }).optional(),
   /** Combat à deux armes : l'attaque en plus d'une arme Légère, et ses dégâts chaînés (le modificateur ne s'ajoute pas, sauf don ou négatif). */
   light_extra: z.boolean().optional(),
   /** V4-105 (D9) : ce que les états de la cible font au critique de cette attaque, lu à la pose : d'office au contact (Paralysé, Inconscient), ou jamais. */

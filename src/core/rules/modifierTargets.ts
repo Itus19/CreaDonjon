@@ -218,6 +218,14 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "wild_shape.cr_max", category: "defense_trait" },
   // V4-197 (Radiance lunaire) : chaque attaque de la forme peut infliger des dégâts radiants (une jumelle radiante).
   { target: "wild_shape.radiant", category: "defense_trait" },
+  // V4-197 (Forme stellaire : Dragon) : le d20 compte au moins cette valeur (tests d'Intelligence, de Sagesse, Concentration).
+  { target: "d20_floor.check.str", category: "defense_trait" },
+  { target: "d20_floor.check.dex", category: "defense_trait" },
+  { target: "d20_floor.check.con", category: "defense_trait" },
+  { target: "d20_floor.check.int", category: "defense_trait" },
+  { target: "d20_floor.check.wis", category: "defense_trait" },
+  { target: "d20_floor.check.cha", category: "defense_trait" },
+  { target: "d20_floor.concentration", category: "defense_trait" },
   // V4-197 (Maître télékinétique) : une attaque par l'action Bonus pendant la Concentration sur un sort de l'aptitude.
   { target: "bonus_attack.while_concentrating", category: "defense_trait" },
   { target: "unarmed_strike.after_bardic_inspiration", category: "defense_trait" },
