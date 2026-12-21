@@ -44,6 +44,7 @@ V4-2 est fait ; l'essai V4-8 est conclu (Docker marche, mais sur 16 Go il ne lai
 | [`09-l-economie-des-denrees/`](backlog-v4/09-l-economie-des-denrees/00-contexte.md) | Une denrée rare ici et commune là, des prix qui suivent, des États qui les règlent, un marché de connaisseurs pour les objets magiques (V4-82 à 88, V4-102 et 94), hors du chemin critique sauf la liste |
 | [`10-une-grammaire-pour-les-mecaniques/`](backlog-v4/10-une-grammaire-pour-les-mecaniques/00-contexte.md) | Les mêmes boutons aux mêmes endroits : sept formes d'interface pour toutes les mécaniques, et la convergence de l'existant (V4-200 à V4-211), après les règles jouables |
 | [`11-les-flux-et-les-ombres/`](backlog-v4/11-les-flux-et-les-ombres/00-contexte.md) | Des routes plus fréquentées que d'autres, des bandes qui durent, les drogues et la dépendance, la servitude et la traite, ce que fait le personnage qui revient dans le monde, les histoires qui viennent au-devant de lui (V4-213 à V4-223), hors du chemin critique |
+| [`12-les-intrigues-qui-s-enchainent/`](backlog-v4/12-les-intrigues-qui-s-enchainent/00-contexte.md) | Des intrigues qui en font naître d'autres : la mémoire des torts, le personnage à l'origine d'une histoire malgré lui, les familles au présent et les querelles de maisons, les menaces nées de l'histoire, un catalogue de gabarits doublé (V4-234 à V4-241), hors du chemin critique |
 
 Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (gabarit `docs/backlog-v3.2/00-gabarit-ticket.md`). Pour lire un ticket : `npm run ticket -- V4-5`. **État** : ☑ terminé, ☐ il reste du travail. **Claude** : le modèle conseillé (Fable ne rédige que la documentation). **IA du jeu** : s'il faut un modèle d'IA joignable pour vérifier.
 
@@ -276,6 +277,14 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☐ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |
 | [V4-232](backlog-v4/11-les-flux-et-les-ombres/232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage | — |
 | [V4-233](backlog-v4/11-les-flux-et-les-ombres/233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique | — |
+| [V4-234](backlog-v4/12-les-intrigues-qui-s-enchainent/234-concevoir-les-intrigues-qui-s-enchainent.md) | ☐ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification | — |
+| [V4-235](backlog-v4/12-les-intrigues-qui-s-enchainent/235-la-memoire-des-torts.md) | ☐ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) | — |
+| [V4-236](backlog-v4/12-les-intrigues-qui-s-enchainent/236-une-intrigue-nait-d-un-tort.md) | ☐ | Opus | sans | Une intrigue naît d'un tort : les histoires s'enchaînent (lignes directrices : Fable) | — |
+| [V4-237](backlog-v4/12-les-intrigues-qui-s-enchainent/237-le-personnage-a-l-origine-d-une-intrigue.md) | ☐ | Opus | sans | Le personnage à l'origine d'une intrigue, malgré lui (lignes directrices : Fable) | — |
+| [V4-238](backlog-v4/12-les-intrigues-qui-s-enchainent/238-les-familles-au-present.md) | ☐ | Opus | sans | Les familles au présent : parents, enfants, héritiers, alliances (lignes directrices : Fable) | — |
+| [V4-239](backlog-v4/12-les-intrigues-qui-s-enchainent/239-les-querelles-de-maisons.md) | ☐ | Opus | sans | Les querelles de maisons : successions, mariages et enfants cachés (lignes directrices : Fable) | — |
+| [V4-240](backlog-v4/12-les-intrigues-qui-s-enchainent/240-les-menaces-nees-de-l-histoire.md) | ☐ | Opus | sans | Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux (lignes directrices : Fable) | — |
+| [V4-241](backlog-v4/12-les-intrigues-qui-s-enchainent/241-de-nouveaux-gabarits-d-intrigue.md) | ☐ | Opus | sans | De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang (lignes directrices : Fable) | — |
 
 ---
 
