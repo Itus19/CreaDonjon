@@ -95,3 +95,9 @@ Thé, café, kola, tabac, bière et vin sont des denrées ordinaires (`drink`, `
 1. Toute la liste est gardée : les plantes et produits animaux du §1.2 et du §2 entrent dans la flore et la faune.
 2. Les substances magiques sont gardées, avec un filtre d'amour et un philtre de désir en plus (§4.1).
 3. Le sang de dragon : marché des connaisseurs seulement, et des faux sur les étals (recommandation acceptée ou à confirmer).
+
+## 7. Ce que V4-213 a posé (21 décembre 2026)
+
+- **La famille** : les substances à dépendance moyenne ou sévère, les plantes à visions et les substances magiques sont de la famille `drugs` ; les excitants ordinaires du §5 restent dans `drink` et `luxury` (`specs/economie-des-denrees.md` §3.3).
+- **Les chiffres de la dépendance**, par degré : proposition dans le ticket V4-218 (DD 10, 13 et 16 ; premier jet à la 4ᵉ, 3ᵉ ou 2ᵉ prise en sept jours ; manque après 3, 2 ou 1 jour). À valider par l'auteur avant le code.
+- **Les prix par dose** : proposition dans `specs/economie-des-denrees.md` §3.3. À valider de même.

@@ -25,7 +25,7 @@ En bref : la simulation économique existe **par villes et par États**, pas enc
 
 ## 3. Les familles de denrées
 
-Liste fermée, à faire relire (V4-83) : `grain`, `meat` (viande et gibier), `fish`, `produce` (fruits, légumes), `salt`, `spices` (épices, herbes), `drink` (vin, bière), `timber`, `stone`, `iron` (métaux communs), `precious` (métaux précieux, gemmes), `cloth` (laine, lin, cuir, fourrures), `craft` (outils, armes, armures), `luxury`, `livestock` (montures, bêtes), `remedies` (potions, remèdes).
+Liste fermée, à faire relire (V4-83) : `grain`, `meat` (viande et gibier), `fish`, `produce` (fruits, légumes), `salt`, `spices` (épices, herbes), `drink` (vin, bière), `timber`, `stone`, `iron` (métaux communs), `precious` (métaux précieux, gemmes), `cloth` (laine, lin, cuir, fourrures), `craft` (outils, armes, armures), `luxury`, `livestock` (montures, bêtes), `remedies` (potions, remèdes), `drugs` (drogues, §3.3 ; ajoutée le 21 décembre, V4-213).
 
 Les familles sauvages (`meat`, `fish`, `produce`, `spices`, `timber`, `remedies`) lisent les réserves de la nature (`specs/faune-et-flore.md` §4) : un gibier rare renchérit la viande.
 
@@ -38,6 +38,17 @@ Les plantes cultivées du catalogue de la nature (`specs/faune-et-flore.md` §3.
 ### 3.2 Les denrées altérées
 
 Une ville dont les champs, la forêt ou la mine touchent une terre à forte empreinte magique (`specs/faune-et-flore.md` §3.8) produit une **denrée nommée altérée** : un vin, un grain, un fer, un bois à part. Tirée à graine fixe par monde, une par ville au plus, peu de villes par monde. Elle suit les calculs d'une denrée nommée ; sa propriété vient de la même table que les plantes altérées, avec les chiffres des règles. Dans l'histoire, elle enrichit la ville et attire les convoitises : une cause de guerres, de monopoles (§6) et de contrebande.
+
+### 3.3 La famille « drogues » (Fable, 21 décembre, V4-213)
+
+Demande de l'auteur du 20 décembre. La liste des substances est `docs/economie/substances.md` ; l'histoire et les prix n'en connaissent qu'une famille, `drugs`.
+
+- **Ce qui en est** : les substances que les sociétés règlent d'ordinaire, c'est-à-dire celles dont la dépendance est moyenne ou sévère, les plantes à visions et les substances magiques. Les **excitants ordinaires** (thé, café, kola, tabac, bière, vin, `substances.md` §5) restent dans `drink` et `luxury` : ils ont un degré de dépendance pour les règles, pas de famille à part. Chaque substance du catalogue porte sa famille, comme tout objet.
+- **La production** suit les biomes de chaque plante au catalogue de la nature (V4-74) : une ville produit des drogues si une plante de la famille pousse ou se cultive dans sa région. Les préparations (opium, poudre de coca, liqueur verte) demandent en plus un atelier : une ville de plus de 2 000 âmes, ou la fabrication du personnage (V4-89). Les substances magiques ne viennent que des terres à forte empreinte (`specs/faune-et-flore.md` §3.8) et suivent les denrées altérées (§3.2).
+- **L'abondance** se calcule comme pour toute famille (§4). Une drogue se transporte bien : elle s'amenuise deux fois moins vite avec la distance que le grain, d'où des **routes de la drogue** longues, lisibles sur la carte du trafic (`specs/histoire-du-monde.md` §13.2).
+- **Des denrées nommées** peuvent en être (« la résine de tel pays »), dans la limite de la liste courte du §3.1 : une ou deux par monde, tirées à graine fixe.
+- **Le prix de base** : le SRD ne donne aucun prix de drogue. Ce sont des prix maison, en données dans le ruleset personnel, validés par l'auteur (règle 8). Proposition, par dose : excitant ordinaire, 1 à 5 pc ; drogue commune (chanvre, khat, bétel, eaux-de-vie), 1 à 5 pa ; drogue rare ou préparée (opium, laudanum, poudre de coca, plantes à visions), 1 à 5 po ; substance magique, 25 à 100 po. Le sang de dragon n'a pas de prix affiché : il passe par les connaisseurs (§6.1).
+- **Le facteur de prix** est celui de l'abondance (§4), puis celui du statut légal (§6.2).
 
 ## 4. L'abondance d'une denrée dans une ville
 
@@ -71,6 +82,10 @@ Une liste fermée de politiques, par État et par famille de denrées :
 | Taxe, octroi, péage | Prix plus haut à l'entrée de la ville ou sur la route | Recette pour le trésor ; fraude ; révolte contre l'impôt (V4-48) |
 | Interdit (armes, poisons, magie…) | Rien en vente libre | Marché noir, peine si l'on est pris (V4-47) |
 | Réquisition (en guerre) | La denrée manque pour tout le monde | Colère, baisse de la stabilité |
+| Encadré (permis, quartier réservé, contrôle) | Prix un peu plus haut (le permis se paie) | Recette pour le trésor ; un marché noir faible ; la corruption des contrôleurs |
+| Tenu par l'État (régie) | Un seul vendeur, l'État ; prix plus haut | Recette forte pour le trésor ; l'État a intérêt à ce que le commerce dure |
+
+Les deux dernières lignes ont été ajoutées le 21 décembre (décision de l'auteur du 20 décembre, V4-213). « Tenu par l'État » est un monopole dont le vendeur est l'État lui-même : il se distingue du monopole concédé à une guilde ou à une maison.
 
 - **Qui choisit quoi** : d'après le régime de l'État (emprise, répression), l'état de son trésor et la crise du moment. Un État à forte emprise fixe les prix pendant une famine ; un État endetté crée un monopole ou une taxe ; un État en guerre réquisitionne. Plusieurs réponses restent possibles (V4-36).
 - **Dans l'histoire** : l'édit entre au journal avec sa cause ; il peut nourrir une révolte, une contrebande, une ville marchande qui s'enrichit.
@@ -88,6 +103,25 @@ Choix de l'auteur (9 décembre 2026) : les objets magiques ne suivent pas l'abon
 - **Ce qui le fait baisser ou le cache** : un interdit sur la magie (§6) pousse tout ce marché dans l'ombre ; une provenance douteuse (volé, pillé dans une tombe) fait fuir les uns et attire les autres.
 - Les fossiles, les pièces des bêtes altérées et les œuvres d'art passent par les mêmes connaisseurs.
 - La monnaie (V4-48) pèse sur l'estimation comme sur tout prix.
+
+### 6.2 Les drogues et les commerces du vice (Fable, 21 décembre, V4-213)
+
+Décision de l'auteur du 20 décembre : les drogues, les tripots, les maisons closes et les combats clandestins sont dans la simulation, et un État peut les encadrer ou les tenir lui-même.
+
+- **Quatre commerces de l'ombre**, liste fermée : `drugs` (une famille de denrées, §3.3), `gambling`, `brothels`, `pits`. Les trois derniers ne sont pas des denrées : ce sont des lieux et des métiers de la ville. Ils suivent pourtant les mêmes politiques.
+- **Cinq statuts**, pris dans la liste du §6 : libre (aucune politique), taxé, encadré, tenu par l'État, interdit. Un statut par État et par commerce ; une ville peut avoir le sien quand son État la laisse faire (une ville libre, un port franc).
+
+| Statut | Prix officiel | Marché noir (force) | Trésor | En jeu |
+|---|---|---|---|---|
+| Libre | × 1 | aucun | rien | Étals, fumeries et tripots ouverts |
+| Taxé | × 1,3 | faible (0,3) | recette | Un octroi à l'entrée ; la fraude est un jet (V4-88) |
+| Encadré | × 1,2 | très faible (0,2) | recette | Un quartier réservé, des permis, des contrôles |
+| Tenu par l'État | × 1,5 | faible (0,25) | recette forte | Une régie, des comptoirs officiels ; vendre à côté est un crime |
+| Interdit | rien en vente libre | fort (1) ; prix × 1,5 à × 3 selon la répression | rien ; la répression coûte | Tout passe par le marché noir ; peine si l'on est pris (V4-47) |
+
+- **Qui choisit quoi** : le statut de départ vient des mœurs (V4-35) et de la religion ; il change par une réponse à une crise (V4-36), jamais par un dé nu. Un État endetté taxe ou prend la régie ; un État pieux ou à forte emprise interdit ; un État marchand encadre.
+- **Ce que la simulation garde et calcule** : `specs/histoire-du-monde.md` §13.5 (les deux parts par ville, la crise de la drogue, la guerre pour un commerce).
+- **Bornes** : les maisons closes ne concernent que des adultes ; le récit suit les réglages de contenu de la partie (V4-49, V4-50).
 
 ## 7. Ce qu'on ne fait pas
 

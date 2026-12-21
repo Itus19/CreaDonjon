@@ -256,7 +256,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
 | [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
 | [V4-211](backlog-v4/10-une-grammaire-pour-les-mecaniques/211-les-ressources-de-classe-en-pastilles-communes.md) | ☐ | Sonnet | sans | Les ressources de classe en pastilles, sans fichier par classe | — |
-| [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☐ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |
+| [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |
 | [V4-214](backlog-v4/11-les-flux-et-les-ombres/214-le-trafic-des-routes-dure-au-present.md) | ☐ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route (lignes directrices : Fable) | — |
 | [V4-215](backlog-v4/11-les-flux-et-les-ombres/215-les-gens-qui-passent.md) | ☐ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes (lignes directrices : Fable) | — |
 | [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |

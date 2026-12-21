@@ -10,6 +10,26 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **Le personnage aussi** : son aisance se lit de sa bourse et de son train de vie (V4-97) ; les PNJ la jugent sur ce qu'ils voient (pas sur sa fiche, décision de l'auteur du 27 novembre).
 - **Où la garder** : la condition d'une personne née au wiki est un état qui change ; dire où elle vit (bloc existant, état de jeu du PNJ) ; **s'il faut un bloc nouveau ou une migration, s'arrêter et demander**.
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/vie-du-monde.md` §16.
+
+*Le noyau.* `worldgen/condition.ts`, à côté de `lifeArchetype.ts` : `conditionDe(graine, archetype, ville, date)` rend `{ aisance, dette, faim, travail, dependance, statut }` ; `pression(condition)` rend 0 à 100 ; `pente(condition, psyche, genre)` dit si la personne cède, et `bonusDOffre(condition)` rend 0 à +5. Les chiffres : §16.2 et §16.3. Tout est pur, à graine fixe (`deriveSeed(graine de la personne, "condition")`). `ville` porte ce que le calcul lit : `misere`, famine en cours, richesse, part de consommateurs, part de personnes asservies, classes (V4-39) quand elles existent.
+
+*Ce qui se garde.* Rien pour une condition tirée. Une **exception** quand la partie la change (un PNJ ruiné, payé, endetté, sevré, affranchi). Deux rangements, à proposer à l'auteur avant de coder : pour un PNJ né au wiki, un champ facultatif du bloc `personality` (du Zod) ; pour une personne calculée, une ligne de `life_agenda`, dont la colonne `kind` devrait alors gagner une valeur `condition`. **Cette seconde voie est une migration : s'arrêter et demander, avec le SQL complet.** Sans elle, la condition changée d'une personne calculée ne dure que le temps de la scène ; le dire dans le ticket si c'est le choix retenu.
+
+*Les branchements.* La routine (`specs/vie-du-monde.md` §4.3) lit `travail` et `faim`. Le jet d'une offre d'argent reçoit `bonusDOffre` ; le moteur choisit toujours le DD. Les événements `hour` de vol et de dénonciation tirent leur auteur parmi les personnes dont la pente cède. Les intrigues : une condition de rôle `in_need` dans `intrigues/gabarits.ts`, lue comme les autres conditions.
+
+*Le personnage.* `aisanceApparente(équipement visible, train de vie)` : ce que les PNJ voient. Jamais la bourse ni la fiche (décision de l'auteur du 27 novembre).
+
+*Visibilité.* L'aisance se voit ; la dette, la dépendance et un statut caché passent par les découvertes, filtrées côté serveur (règles 5 et 6).
+
+*Pièges.* La psyché garde le dernier mot : une ligne rouge ne cède jamais, quelle que soit la pression (test). La condition tirée dépend de la date de découverte : la figer à ce moment-là, sinon la même personne change de condition à chaque visite. Ne pas tirer la condition de mille personnes : seulement de celles qu'on matérialise.
+
+*Tests en plus.* Même graine, même ville, même date : même condition. Une personne dont une ligne rouge interdit le vol ne vole pas à 100 de pression.
+
+*Migration.* Peut-être une (voir « Ce qui se garde ») : demander avant.
+
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**

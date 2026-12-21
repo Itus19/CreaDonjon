@@ -10,6 +10,30 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 - **De près** : un groupe qui passe se matérialise à graine fixe (qui, d'où, pourquoi), comme les occupants d'un lieu ; ses membres ont leur peuple et leur religion d'origine.
 - **Dans l'histoire** : une foire qui dure enrichit sa ville et attire les colons ; un pèlerinage répand sa religion le long de sa route.
 
+**Lignes directrices (Fable, 21 décembre).** Modèle commun : `specs/histoire-du-monde.md` §13.1, ADR 0182. Règles de construction : même spec, §12. Une formule est un point de départ, une cible de réglage un engagement.
+
+*Spec.* `specs/histoire-du-monde.md` §13.3.
+
+*État ajouté* (dans la clé `routes` de V4-214) : `foireDepuis[i]` (année, ou vide) et `foireSerie[i]` (les années de suite où la condition tient, ou ne tient plus). Rien d'autre : le calendrier se recalcule.
+
+*Le calendrier.* `passagesDe(monde, instantané, année)` rend une liste triée de passages `{ genre, ville, semaines, liens, facteur }`, selon la table du §13.3. Les semaines fixes viennent d'un tirage sans objet (§12.4) sur la graine du monde et l'indice de la ville ou de la religion, **sans l'année** : la foire revient à la même date. `passagesDeLaSemaine(calendrier, semaine)` filtre ; `traficDuLien` (V4-214) le lit et ne monte que d'un cran au plus.
+
+*Les chemins de pèlerinage.* Calculés une fois par centre de religion, à la naissance du pèlerinage ou quand le centre change, par un parcours en largeur à trois liens au plus ; jamais un plus court chemin par an.
+
+*Dans l'histoire.* Une foire : condition tenue vingt ans (richesse au-dessus de 1,2 et deux liens fréquentés), perdue vingt ans ; revenu de la ville +2 %, attrait +10 %. Événements `fair_founded` et `fair_lost`, famille `economie`, avec leur cause. Le pèlerinage ajoute son poids à la couche des religions par un nombre que cette couche lit dans l'état ; il ne l'appelle pas (§12.1).
+
+*Au présent.* Pendant un passage, les occupants tirés d'un lieu gagnent les archétypes du passage (marchands étrangers, pèlerins, saltimbanques, tire-laine) par un facteur sur les poids existants, et les événements `week` « foire » et « réfugiés » de la ville lisent le calendrier au lieu d'un tirage libre. Un groupe croisé : graine `deriveSeed(graine du monde, "passage", genre, ville, année)` ; ses membres ont le peuple (parts de la ville d'origine) et la religion de cette ville.
+
+*Pièges.* Les réfugiés existent déjà dans le présent de l'histoire (`PresentDeVille.refugies`) : les lire, ne pas les tirer une seconde fois. Une ville en guerre n'a pas de foire cette année-là (lien fermé : pas de passage).
+
+*Tests en plus.* Aucun passage sur un lien fermé. Le calendrier de deux années de suite a les mêmes semaines de foire.
+
+*Banc.* Part des villes à foire (§13.9) ; aucun pèlerinage vers une religion éteinte.
+
+*Budget.* Dans les 40 ms de la couche `routes`.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
