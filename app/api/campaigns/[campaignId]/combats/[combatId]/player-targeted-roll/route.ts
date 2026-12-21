@@ -10,6 +10,10 @@ import { resolveTargetedRoll } from "@/src/server/services/targetedRoll";
 import { temeriteParLaFiche } from "@/src/server/services/barbareSolo";
 import { armeSacreeParLaFiche } from "@/src/server/services/armeSacree";
 import type { Locale } from "@/src/i18n/request";
+import { brancherLesSuitesAutomatiques } from "@/src/server/services/suitesAutomatiquesBranchees";
+
+// V4-197 (Fragilisation occulte) : la suite d'une réaction automatique se joue par l'activation d'aptitude.
+brancherLesSuitesAutomatiques();
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
 

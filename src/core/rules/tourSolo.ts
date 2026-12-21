@@ -21,6 +21,8 @@ export interface CoutDuGeste {
   apresUnSort?: boolean;
   /** V4-197 (Magie de guerre) : ce geste est un sort d'une action ; le tour le date (`ONCE_SORT_D_ACTION`). */
   sortDAction?: true;
+  /** V4-197 (Magie de guerre améliorée) : un sort qui prend deux attaques de l'action Attaque. */
+  attaques?: 2;
   /** V4-197 (Frappes agiles) : une frappe à mains nues, offerte si une Inspiration vient de se dépenser ce tour. */
   frappeAgile?: true;
   /** V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque d'arme se paie par l'action Bonus une fois l'action épuisée. */
@@ -46,7 +48,7 @@ export function depenserGeste(budget: TurnBudget, cout: CoutDuGeste, attacksPerA
     return { budget: { ...depenserBriseurDeHordes(budget, h.cible), gestures: (budget.gestures ?? 0) + 1 }, over: false, hordeBreaker: true };
   }
   const kind = cout.enBonusSi && cout.kind === "action" && actionEpuisee(budget) && budget.bonus > 0 ? "bonus" : cout.kind;
-  const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, kind, attacksPerAction, { lightWeapon: cout.light === "weapon" });
+  const r = cout.light === "extra" ? spendLightExtraAttack(budget) : spendTurnBudget(budget, kind, attacksPerAction, { lightWeapon: cout.light === "weapon", ...(cout.attaques ? { attaques: cout.attaques } : {}) });
   if (r.over && cout.actionLimitee && cout.light === undefined && (kind === "attack" || kind === "action")) {
     const cibleH = h && cout.kind === "attack" ? { derniereCible: h.cible } : {};
     return { budget: { ...budget, ...cibleH, attacks: 0, gestures: (budget.gestures ?? 0) + 1 }, over: false, actionLimitee: true };

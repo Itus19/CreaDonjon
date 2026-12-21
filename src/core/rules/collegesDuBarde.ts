@@ -13,6 +13,21 @@ export function coutDuSortMineur<C extends string>(fiche: { cantripInAttack?: tr
   return fiche.cantripInAttack === true && sort.cantrip && (sort.cost === "action" || sort.cost === "magic") ? "attack" : sort.cost;
 }
 
+/**
+ * V4-197 (Magie de guerre et Magie de guerre améliorée du Chevalier occulte) — ce que coûte un sort d'une action
+ * dans l'action Attaque : un sort mineur prend une attaque (`attack_action.cantrip`) ; un sort de niveau 1 à
+ * `spellInAttack.maxLevel` en prend deux (`attack_action.spell_two_attacks`). Un autre sort garde son coût.
+ */
+export function coutDuSortDansLAttaque<C extends string>(
+  fiche: { cantripInAttack?: true | boolean; spellInAttack?: { maxLevel: number } },
+  sort: { niveau: number; cost: C },
+): { kind: C | "attack"; attaques?: 2 } {
+  const dUneAction = sort.cost === "action" || sort.cost === "magic";
+  if (dUneAction && sort.niveau === 0 && fiche.cantripInAttack === true) return { kind: "attack" };
+  if (dUneAction && sort.niveau >= 1 && fiche.spellInAttack && sort.niveau <= fiche.spellInAttack.maxLevel) return { kind: "attack", attaques: 2 };
+  return { kind: sort.cost };
+}
+
 /** L'usage du tour daté quand un sort d'une action est lancé (Magie de guerre le lit). */
 export const ONCE_SORT_D_ACTION = "sort:action";
 

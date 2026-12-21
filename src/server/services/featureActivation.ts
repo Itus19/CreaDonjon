@@ -73,7 +73,7 @@ import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
-import { coutDuSortMineur, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
+import { coutDuSortDansLAttaque, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
@@ -1331,6 +1331,7 @@ export async function activateFeature(
       ? [{ kind: e.kind, amount: e.amount, ...(e.not_magic ? { notMagic: true } : {}) }]
       : []
   );
+  const coutDansLAttaque = params.spell !== undefined ? coutDuSortDansLAttaque(sheet, { niveau: activation.cost.slot?.level ?? 0, cost: activation.cost.action }) : { kind: activation.cost.action };
   const budget = params.skipBudget
     ? accorde.length > 0
       ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, callerIsGm: params.callerIsGm, callerId: params.callerId, epargner: posesIci })
@@ -1338,8 +1339,9 @@ export async function activateFeature(
     : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,
         actor: { entityId: params.entityId },
-        // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action se paie comme une attaque.
-        kind: coutDuSortMineur(sheet, { cantrip: params.spell !== undefined && !activation.cost.slot, cost: activation.cost.action }),
+        // V4-197 (Attaque supplémentaire de la Vaillance, Magie de guerre) : un sort mineur d'une action se paie comme une attaque ;
+        // (Magie de guerre améliorée) un sort de bas niveau, comme deux.
+        ...coutDansLAttaque,
         // V4-197 (Magie de guerre) : un sort d'une action lancé ce tour, daté.
         sortDAction: params.spell !== undefined && (activation.cost.action === "action" || activation.cost.action === "magic"),
         attacksPerAction: sheet.attacksPerAction,

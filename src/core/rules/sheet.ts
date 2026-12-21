@@ -579,6 +579,10 @@ export interface DerivedSheet {
   empoweredStrikes?: boolean;
   /** V4-197 (Attaque supplémentaire de la Vaillance, cible `attack_action.cantrip`) : un sort mineur d'une action à la place d'une attaque. */
   cantripInAttack?: true;
+  /** V4-197 (Magie de guerre améliorée, cible `attack_action.spell_two_attacks`) : un sort d'une action jusqu'à ce niveau à la place de deux attaques. */
+  spellInAttack?: { maxLevel: number };
+  /** V4-197 (Arme occulte, cible `disarm.immune`) : ne peut être désarmé tant qu'il n'est pas Neutralisé. */
+  disarmImmune?: true;
   /** V4-197 (Magie de guerre, cible `bonus_attack.after_action_spell`) : une attaque d'arme par l'action Bonus après un sort d'une action. */
   bonusAttackAfterSpell?: true;
   /** V4-197 (Frappes agiles, cible `unarmed_strike.after_bardic_inspiration`) : une frappe à mains nues offerte avec l'Inspiration dépensée. */
@@ -1393,6 +1397,8 @@ export function characterSheet(
   const martialArtsDie = desArtsMartiaux.length > 0 ? Math.max(...desArtsMartiaux) : undefined;
   const empoweredStrikes = drapeau("empowered_strikes");
   const cantripInAttack = drapeau("attack_action.cantrip");
+  const niveauxDansLAttaque = allModifiers.filter((m) => m.target === "attack_action.spell_two_attacks" && (m.value ?? 0) > 0).map((m) => m.value ?? 0);
+  const disarmImmune = drapeau("disarm.immune");
   const bonusAttackAfterSpell = drapeau("bonus_attack.after_action_spell");
   const sortsDeConcentrationArmee = [
     ...new Set(features.filter((f) => f.modifiers.some((m) => m.target === "bonus_attack.while_concentrating" && (m.value ?? 0) > 0)).flatMap((f) => (f.spells ?? []).map((sp) => sp.key))),
@@ -1498,6 +1504,8 @@ export function characterSheet(
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
     ...(cantripInAttack ? { cantripInAttack: true as const } : {}),
+    ...(niveauxDansLAttaque.length > 0 ? { spellInAttack: { maxLevel: Math.max(...niveauxDansLAttaque) } } : {}),
+    ...(disarmImmune ? { disarmImmune: true as const } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
     ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),
     ...(agileStrikes ? { agileStrikes: true as const } : {}),

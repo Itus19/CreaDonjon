@@ -19,7 +19,7 @@ import { rodeurSolo } from "@/src/server/services/rodeurSolo";
 import { objetJeteSolo } from "@/src/server/services/objetsJetesSolo";
 import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
-import { coutDuSortMineur } from "@/src/core/rules/collegesDuBarde";
+import { coutDuSortDansLAttaque } from "@/src/core/rules/collegesDuBarde";
 import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
@@ -238,9 +238,11 @@ function coutDuGesteSolo(kind: IntentChoice["kind"], detail: Record<string, unkn
     }
     case "cast_spell": {
       const c = spellCost(detail);
-      // V4-197 (Attaque supplémentaire de la Vaillance) : un sort mineur d'une action à la place d'une attaque.
-      const mineur = (detail.spell as { level?: unknown } | undefined)?.level === 0;
-      if (coutDuSortMineur(ctx.sheet, { cantrip: mineur, cost: c }) === "attack") return { kind: "attack", sortDAction: true };
+      // V4-197 (Attaque supplémentaire de la Vaillance, Magie de guerre) : un sort mineur d'une action à la place d'une attaque ;
+      // (Magie de guerre améliorée) un sort de bas niveau à la place de deux.
+      const niveau = (detail.spell as { level?: unknown } | undefined)?.level;
+      const dansLAttaque = coutDuSortDansLAttaque(ctx.sheet, { niveau: typeof niveau === "number" ? niveau : 99, cost: c });
+      if (dansLAttaque.kind === "attack") return { kind: "attack", sortDAction: true, ...(dansLAttaque.attaques ? { attaques: dansLAttaque.attaques } : {}) };
       return c === "bonus" ? { kind: "bonus" } : c === "reaction" ? { kind: "reaction" } : { kind: "magic", sortDAction: true };
     }
     case "skill_check": {

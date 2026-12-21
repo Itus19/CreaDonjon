@@ -87,6 +87,8 @@ export async function spendTurnBudgetFor(
     apresUnSort?: boolean;
     /** V4-197 (Magie de guerre) : ce geste est un sort d'une action ; le tour le date. */
     sortDAction?: boolean;
+    /** V4-197 (Magie de guerre améliorée) : un sort qui prend deux attaques de l'action Attaque. */
+    attaques?: number;
     /** V4-197 (Maître télékinétique) : concentré sur un sort qui l'accorde, l'attaque se paie par l'action Bonus, l'action épuisée. */
     pendantLaConcentration?: boolean;
     /** V4-197 (Frappes agiles) : une frappe à mains nues, gratuite si une Inspiration bardique l'a offerte ce tour. */
@@ -125,7 +127,7 @@ export async function spendTurnBudgetFor(
       // V4-197 (Magie de guerre) : l'attaque d'arme se paie par l'action Bonus après un sort d'une action.
       const kind =
         params.kind === "attack" && ((params.apresUnSort && attaqueEnBonusApresUnSort(budget, ctx.once, ctx.ownStamp)) || (params.pendantLaConcentration && attaqueEnBonusPendantLaConcentration(budget))) ? "bonus" : params.kind;
-      const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon" });
+      const r = spendTurnBudget(budget, kind, params.attacksPerAction, { lightWeapon: params.light === "weapon", ...(params.attaques ? { attaques: params.attaques } : {}) });
       // V4-195 (Hâte) : l'action épuisée, l'action en plus limitée paie une seule attaque ou une action (pas la Magie).
       if (r.over && params.actionLimitee && params.light === undefined && (kind === "attack" || kind === "action") && ctx.once[ONCE_ACTION_LIMITEE] !== ctx.ownStamp) {
         parLaHate = true;

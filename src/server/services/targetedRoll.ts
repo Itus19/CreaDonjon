@@ -51,7 +51,7 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -2427,6 +2427,7 @@ export async function resolveTargetedRoll(
           : undefined;
       const r = await interveneOnRoll(supabase, {
         callerIsGm: params.callerIsGm ?? true,
+        callerId: params.callerId,
         campaignId: params.campaignId,
         combat,
         roll,
@@ -2618,6 +2619,8 @@ export async function resolveTargetedRoll(
           spellKey: action.spellKey,
           casterId: ctx.entityId,
           targetConditions: conditionsWithSource(etats(c), surCible),
+          // V4-197 (Fragilisation occulte) : les effets qu'elle porte, avec leur source.
+          targetEffects: effetsAvecSource(surCible),
           casterConditions,
           casterEffects,
           withinAurasOf: dansLAura.get(c.id) ?? [],

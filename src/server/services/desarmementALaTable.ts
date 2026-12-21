@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { ResolvedEffect } from "@/src/core/rules/triggers";
-import { armeTenueDuSac, attaqueDesarmee, MARQUE_DESARME } from "@/src/core/rules/desarmement";
+import { armeTenueDuSac, attaqueDesarmee, gardeSonArme, MARQUE_DESARME } from "@/src/core/rules/desarmement";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
@@ -49,7 +49,7 @@ export async function trancherLesDesarmements(
     const nom = ligne?.label ?? "La cible";
     if (entite && p.pcEntityIds.has(entite)) {
       ecartees.add(e);
-      hints.push(await lacherLArmeDuPj(supabase, { entityId: entite, nom, campaignId: p.campaignId, callerId: p.callerId, peutEcrire: !p.ownEntityIds || p.ownEntityIds.has(entite) }));
+      hints.push(await lacherLArmeDuPj(supabase, { entityId: entite, nom, campaignId: p.campaignId, callerId: p.callerId, peutEcrire: !p.ownEntityIds || p.ownEntityIds.has(entite), etats: Array.isArray(ligne?.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [] }));
       continue;
     }
     const actions = ligne ? await actionsDeLaLigne(supabase, ligne, worldId) : null;
@@ -64,8 +64,10 @@ export async function trancherLesDesarmements(
   return { effects: p.effects.filter((e) => !ecartees.has(e)), hints };
 }
 
-async function lacherLArmeDuPj(supabase: TypedClient, p: { entityId: string; nom: string; campaignId: string; callerId: string; peutEcrire: boolean }): Promise<string> {
+async function lacherLArmeDuPj(supabase: TypedClient, p: { entityId: string; nom: string; campaignId: string; callerId: string; peutEcrire: boolean; etats: readonly string[] }): Promise<string> {
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, "fr");
+  // V4-197 (Arme occulte) : une arme liée ne s'arrache pas, sauf au porteur Neutralisé.
+  if (ctx && gardeSonArme(ctx.sheet, p.etats)) return `${p.nom} garde son arme : elle lui est liée.`;
   const sac = await loadInventory(supabase, p.entityId);
   if (!ctx || !sac) return `${p.nom} n'a pas d'arme à lâcher.`;
   const arme = armeTenueDuSac(sac.data.items, (i) => "ref" in i && i.ref.kind === "rule" && Boolean(ctx.weaponByKey[i.ref.key]));
