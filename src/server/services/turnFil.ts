@@ -179,7 +179,7 @@ export function mapReactionPj(
   suivants: readonly { seq: number; payload: Record<string, unknown> }[]
 ): FilItem | null {
   const o = payload.reaction_pj as { pnj_participant_id?: unknown; pnj_label?: unknown; kind?: unknown; label?: unknown; sort?: unknown; cible?: unknown } | undefined;
-  if (!o || typeof o.pnj_participant_id !== "string" || (o.kind !== "contresort" && o.kind !== "represailles" && o.kind !== "rattrapage")) return null;
+  if (!o || typeof o.pnj_participant_id !== "string" || (o.kind !== "contresort" && o.kind !== "represailles" && o.kind !== "rattrapage" && o.kind !== "branches")) return null;
   const reponse = suivants.find((e) => e.seq > base.seq && (e.payload.reprise_reaction as { pnj_participant_id?: unknown } | undefined)?.pnj_participant_id === o.pnj_participant_id);
   const reagi = (reponse?.payload.reprise_reaction as { reagi?: unknown } | undefined)?.reagi === true;
   return {

@@ -259,7 +259,8 @@ export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
  * `targets_self` (V4-197, Voleur de sorts) : seulement un sort qui vise celui qui réagit ou l'inclut dans sa zone.
  */
 /** V4-197 (Déplacement exaltant) : `turn_ended`, une autre créature finit son tour (à `range` de celui qui réagit). */
-export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended"] as const;
+/** V4-197 (Branches de l'arbre) : `turn_started`, une autre créature commence son tour (à `range` de celui qui réagit). */
+export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended", "turn_started"] as const;
 export type ReactionEvent = (typeof REACTION_EVENTS)[number];
 export const EVENT_SUBJECTS = ["self", "ally", "enemy", "any"] as const;
 export type EventSubject = (typeof EVENT_SUBJECTS)[number];
@@ -324,6 +325,12 @@ export const zEventOperation = z.discriminatedUnion("op", [
    * l'autre ne provoque d'attaque d'Opportunité.
    */
   z.object({ op: z.literal("half_move"), allies_within_m: z.number().positive().max(36) }).strict(),
+  /**
+   * V4-197 (Branches de l'arbre) : la créature qui commence son tour fait la sauvegarde `save` (DD dans les nombres de
+   * celui qui réagit) ; sur un échec, elle est téléportée dans un espace inoccupé à `within_m` mètres de lui (sinon le
+   * plus proche), et, avec `speed_zero`, sa Vitesse tombe à 0 jusqu'à la fin de ce tour.
+   */
+  z.object({ op: z.literal("pull_near"), save: zEventSave, within_m: z.number().positive().max(9), speed_zero: z.literal(true).optional() }).strict(),
 ]);
 export type EventOperation = z.infer<typeof zEventOperation>;
 
@@ -333,6 +340,7 @@ const OPERATION_EVENTS: Record<EventOperation["op"], readonly ReactionEvent[]> =
   stay_at_1: ["drops_to_zero"],
   weapon_attack: ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged"],
   half_move: ["turn_ended"],
+  pull_near: ["turn_started"],
 };
 
 /** V4-109 : le refus d'une opération qui n'a pas de sens sur l'événement visé (rester à 1 PV quand un sort est lancé). */

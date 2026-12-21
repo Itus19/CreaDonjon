@@ -376,7 +376,7 @@ export default function FicheJouableSolo({
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
   const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
   // V4-195 : Coup au but, si le sort est connu (jets de la table).
-  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche, connaitLeCoupAuBut(spellcasting));
+  const pastillesDuBarbare = usePastillesDuBarbare(classesDeLaFiche, connaitLeCoupAuBut(spellcasting), sheet?.bottesEnPlus);
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character?.choices);
   const pastillesDuRodeur = usePastillesDuRodeur(classesDeLaFiche, character?.choices);
   const pastillesDuMoine = usePastillesDuMoine(classesDeLaFiche);

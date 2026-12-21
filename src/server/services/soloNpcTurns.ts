@@ -215,6 +215,9 @@ import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { rattrapeursPossibles, reglesDeChute } from "@/src/server/services/chuteAZero";
+import { brancheDeLaFiche, type Branche } from "@/src/server/services/branchesDeLArbre";
+import { opDAttirer, placeAupresDansLaPiece } from "@/src/core/rules/branchesDeLArbre";
+import { voitLEnnemi } from "@/src/core/rules/deplacementExaltant";
 import { reactionsDuPj, type ReactionOfferte } from "@/src/server/services/reactionsDuPj";
 import { decisionDeChute, distanceDeZone } from "@/src/core/rules/reactionsAuxEvenements";
 import { emmenerEnCaptivite, sortDuPersonnageVaincu } from "@/src/server/services/soloDowned";
@@ -400,7 +403,7 @@ async function jouerTourDesPnjSansSelles(
       pret?: { cibleId: string | null };
       /** V4-109 (esquisse A) : la réponse à la réaction offerte (Contresort, Représailles), déjà jouée ; `annule` : le sort est dissipé. */
       /** V4-197 : `seulSurSoi`, le sort n'est annulé que pour le personnage (Voleur de sorts) ; il part pour les autres. */
-      reaction?: { reagi: boolean; annule: boolean; seulSurSoi?: boolean; faits: string[] };
+      reaction?: { reagi: boolean; annule: boolean; seulSurSoi?: boolean; faits: string[]; /** V4-197 (Branches de l'arbre) : la sauvegarde ratée, le PNJ est attiré près du personnage. */ attire?: boolean };
       /** V4-150 : la fenêtre portait sur les dégâts (`npcEnPause.surLesDegats`) : les dégâts après la réaction. */
       degats?: number;
       /** V4-150 : la fenêtre portait sur un test du PNJ (`npcEnPause.degagement`) : son issue après la réaction. */
@@ -5038,6 +5041,34 @@ async function jouerTourDesPnjSansSelles(
     }
   };
 
+  /**
+   * V4-197 (Branches de l'arbre, proposée comme la Revitalisation) — un ennemi commence son tour à portée du personnage
+   * qui le voit : sa réaction `pull_near` (Rage active, Réaction libre) s'offre sur une carte du fil, avant que l'ennemi
+   * agisse. Aucune lecture sans telle réaction sur la fiche du passage.
+   */
+  const brancheReprise = enAttente?.reactionPj?.kind === "branches" ? enAttente.pnjParticipantId : null;
+  const attiresCeTour = new Set<string>();
+  const brancheAuDebut = async (pnj: CombatParticipantRow): Promise<Branche | null> => {
+    if (!pj.entity_id || pnj.is_ally === pj.is_ally || !auCombat(pnj) || (pv.get(pj.id) ?? 0) <= 0) return null;
+    if (ficheDuPj === undefined) ficheDuPj = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+    if (!ficheDuPj || !ficheDuPj.sheet.features.some((f) => f.activation?.activations.some((a) => opDAttirer(a) !== null))) return null;
+    if (!peutReagir({ ...pj, hp_current: pv.get(pj.id) ?? pj.hp_current }, scene, definitions) || !reactionLibreCeRound(usageDe(pj), combat.round)) return null;
+    const distanceM = at[pj.id] && at[pnj.id] ? distance(at[pj.id]!, at[pnj.id]!) : distanceDeZone(present.find((x) => x.entityId === pnj.entity_id)?.zone ?? null);
+    if (distanceM === null || !voitLEnnemi(etatsActuels(pj), etatsActuels(pnj), Object.fromEntries(Object.entries(ficheDuPj.sheet.senses ?? {}).flatMap(([k, v]) => (v && v.value > 0 ? [[k, v.value]] : []))))) return null;
+    return brancheDeLaFiche(ficheDuPj, { relation: "enemy", distanceM }, params.locale ?? "fr");
+  };
+  /** Le PNJ attiré : sa place près du personnage (le plan ; sans plan, au contact), puis la Vitesse 0 de ce tour. */
+  const attirerPresDuPj = (pnj: CombatParticipantRow) => {
+    attiresCeTour.add(pnj.id);
+    if (plan && at[pj.id] && at[pnj.id]) {
+      const place = placeAupresDansLaPiece({ plan, at, presId: pj.id, cibleId: pnj.id, rayonM: 1.5 });
+      if (place) {
+        at[pnj.id] = place;
+        bouges.add(pnj.id);
+      }
+    } else present = present.map((x) => (x.entityId === pnj.entity_id ? { ...x, zone: "engaged" } : x));
+  };
+
   for (const pnj of suite) {
     // V4-188 : montée par son cavalier plus tôt dans ce round, une monture contrôlée n'a plus de tour à elle.
     if (montureControlee(clesDEtats(pnj))) continue;
@@ -5069,6 +5100,12 @@ async function jouerTourDesPnjSansSelles(
         finissant = null;
         continue;
       }
+    } else if (aSauter && enAttente?.reactionPj?.kind === "branches") {
+      // V4-197 (Branches de l'arbre) : la réponse est jouée (sa sauvegarde) ; attiré ou non, le PNJ joue tout son tour.
+      if (pnj.id !== enAttente.pnjParticipantId) continue;
+      aSauter = false;
+      faits.push(...(params.reprise?.reaction?.faits ?? []));
+      if (params.reprise?.reaction?.attire) attirerPresDuPj(pnj);
     } else if (aSauter && enAttente) {
       if (pnj.id !== enAttente.pnjParticipantId) continue;
       aSauter = false;
@@ -5290,6 +5327,18 @@ async function jouerTourDesPnjSansSelles(
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
       continue;
     }
+    // V4-197 (Branches de l'arbre) : avant tout ce qui ouvre son tour, la carte du fil ; le tour des PNJ attend.
+    if (pnj.id !== brancheReprise && !avantLePjSeulement) {
+      const branche = await brancheAuDebut(pnj).catch((err: unknown) => {
+        console.error("[V4-197] Branches de l'arbre impossibles", err);
+        return null;
+      });
+      if (branche) {
+        pause = { combatId: combat.id, pnjParticipantId: pnj.id, naturel: 0, total: 0, degats: 0, critique: false, ca: 0, phrase: "", types: "", reactionPj: { kind: "branches", regle: branche.regle, label: branche.label }, cibleId: pnj.id };
+        faits.push(`${pnj.label} commence son tour : ${pj.label} peut l'attirer (${branche.label}).`);
+        break;
+      }
+    }
     // V4-94 : au début de son tour, le PNJ dans l'émanation d'un malade de Fièvre rieuse fait son jet (positions en mémoire).
     if (emanation && (pv.get(pnj.id) ?? 0) > 0 && at[pnj.id]) {
       faits.push(
@@ -5356,6 +5405,13 @@ async function jouerTourDesPnjSansSelles(
     // V4-66 : son tour commence, son esquive du round d'avant tombe (« jusqu'au début de votre prochain tour »).
     // V4-172 : son Hésitation (Technique de la Paume) aussi.
     for (const key of expiredMasteryMarkers(etatsDe(pnj), { startingSource: pnj.id, endingSource: null, round: combat.round, bearer: pnj.id })) if (key === DODGE_MARKER || key === SHIELD_MARKER || key === MARQUE_HESITATION || key === MARQUE_IMMOBILISE) retirerMarque(pnj, key);
+    // V4-197 (Branches de l'arbre) : attiré au début de ce tour, sa Vitesse tombe à 0 jusqu'à la fin du tour (la marque
+    // tombe au début de son prochain tour), posée après celles qui tombent.
+    if (attiresCeTour.has(pnj.id)) {
+      pnj.conditions = [...etatsDe(pnj).filter((c) => c !== MARQUE_IMMOBILISE), MARQUE_IMMOBILISE];
+      marquesRetirees.delete(`participant:${pnj.id}|${MARQUE_IMMOBILISE}`);
+      effets.push({ action: "apply_condition", who: `participant:${pnj.id}`, key: MARQUE_IMMOBILISE });
+    }
     // V4-119 : ses propres bottes s'éteignent sur les autres : Sape et Ralentissement au début de son tour ; Vexation à la fin
     // de son tour suivant celui où il l'a posée (lue ici, au début du tour d'après : round − 1).
     for (const l of lignes) {

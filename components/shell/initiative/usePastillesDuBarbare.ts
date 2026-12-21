@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { armeSacreeOfferte, choixDuBarbare } from "@/lib/ui/initiative";
-import { PASTILLE_ARME_SACREE, PASTILLE_COUP_AU_BUT, PASTILLE_COUP_AU_BUT_RADIANT, PASTILLE_COUP_BRUTAL, PASTILLE_TEMERITE, PREFIXE_EFFET_BRUTAL } from "@/lib/ui/jetCibleOutil";
+import { PASTILLE_ARME_SACREE, PASTILLE_COUP_AU_BUT, PASTILLE_COUP_AU_BUT_RADIANT, PASTILLE_COUP_BRUTAL, PASTILLE_TEMERITE, PREFIXE_BOTTE_EN_PLUS, PREFIXE_EFFET_BRUTAL } from "@/lib/ui/jetCibleOutil";
+import type { BotteEnPlus } from "@/src/core/rules/botteEnPlus";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 
 /**
@@ -12,8 +13,12 @@ import type { PastilleDeJet } from "@/lib/ui/outilDes";
  * une touche. Partagé par l'outil Initiative du MJ et par la fiche. Rien sans niveau de barbare.
  * V4-146 (esquisse A) : l'Arme sacrée du paladin de dévotion rejoint les pastilles d'attaque.
  * V4-195 (Coup au but, l'option au jet) : le sort connu (`coupAuBut`) rejoint aussi l'attaque d'arme, et ses dégâts radiants.
+ * V4-197 (Rossée de racines) : les bottes en plus que permet la fiche (`bottesEnPlus`), une pastille chacune ; le serveur
+ * vérifie l'arme (lourde ou polyvalente, au corps à corps) et le tour.
  */
-export function usePastillesDuBarbare(classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[], coupAuBut = false): {
+const SANS_BOTTES: readonly BotteEnPlus[] = [];
+
+export function usePastillesDuBarbare(classes: readonly { class: { kind: string; key?: string }; level: number; subclass?: { kind: string; key?: string } | null }[], coupAuBut = false, bottesEnPlus: readonly BotteEnPlus[] = SANS_BOTTES): {
   attaque: PastilleDeJet[];
   coupBrutal: PastilleDeJet[];
 } {
@@ -31,8 +36,9 @@ export function usePastillesDuBarbare(classes: readonly { class: { kind: string;
               { id: PASTILLE_COUP_AU_BUT_RADIANT, libelle: t("coupAuButRadiant"), detail: t("coupAuButRadiantDetail") },
             ]
           : []),
+        ...bottesEnPlus.map((b) => ({ id: `${PREFIXE_BOTTE_EN_PLUS}${b}`, libelle: t(`botteEnPlus.${b}`), detail: t("botteEnPlusDetail") })),
       ],
       coupBrutal: choix.effets.map((e) => ({ id: `${PREFIXE_EFFET_BRUTAL}${e}`, libelle: t(`coupBrutalEffet.${e}`), detail: t("coupBrutalEffetDetail", { n: choix.maxEffets }) })),
     };
-  }, [classes, coupAuBut, t]);
+  }, [classes, coupAuBut, bottesEnPlus, t]);
 }

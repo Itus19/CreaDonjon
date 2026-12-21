@@ -282,6 +282,8 @@ const BARBARE_AU_JET = {
    */
   trueStrike: z.boolean().optional(),
   trueStrikeRadiant: z.boolean().optional(),
+  /** V4-197 (Rossée de racines) : la botte jouée en plus de celle de l'arme, à son tour (arme lourde ou polyvalente). */
+  extraMastery: z.enum(["push", "topple"]).optional(),
 } as const;
 
 /**

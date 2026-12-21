@@ -108,6 +108,7 @@ import { advantageFromMarkers, conditionLabel, effectiveMastery, isWeaponMastere
 import { lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { attackFactForPlayer, describeChangeForPlayer } from "@/src/core/rules/playerFacing";
 import { patchCombatParticipant } from "@/src/server/services/combats";
+import { orderParticipants } from "@/src/server/services/combatOrder";
 import { lycanthropesALaTable } from "@/src/server/services/lycanthropieALaTable";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -116,6 +117,7 @@ import { reductionsALaTable } from "@/src/server/services/reductionsALaTable";
 import { cibleNAPasJoue } from "@/src/server/services/combatOrder";
 import { armeDAptitude, ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
+import { botteEnPlusJouee } from "@/src/core/rules/botteEnPlus";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -2165,6 +2167,28 @@ export async function resolveTargetedRoll(
           if (targetIsPc) {
             hintsBefore.push(`Renversement : ${target.label} fait un jet de sauvegarde de Constitution DD ${botte.toppleSave.dc}, ou tombe À terre.`);
           } else {
+            const { bonus } = await targetSaveBonus(supabase, { target, isPc: false, ability: "con", campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
+            const jet = rollDice(1, 20, serverRng).rolls[0]! + bonus;
+            const renverse = jet < botte.toppleSave.dc;
+            const issue = `Renversement : ${target.label} ${renverse ? "rate" : "réussit"} sa sauvegarde de Constitution`;
+            const suite = `${renverse ? " et tombe À terre" : ""}.`;
+            fait(`${issue} (${jet} contre DD ${botte.toppleSave.dc})${suite}`, `${issue}${suite}`);
+            if (renverse) effects.push({ action: "apply_condition", who: targetKey, key: "prone" });
+          }
+        }
+      }
+      // V4-197 (Rossée de racines) : la botte en plus cochée au jet (Poussée ou Renversement), à son propre tour, avec
+      // une arme lourde ou polyvalente au corps à corps, en plus de la botte de l'arme. La Poussée reste une indication.
+      const sonTour = attaquant !== null && attaquant !== undefined && orderParticipants(tousParticipants)[combat.turn_index]?.id === attaquant.id;
+      const enPlus = arme && verdict === "hit" ? botteEnPlusJouee({ permises: ctx.sheet.bottesEnPlus ?? [], choix: action.extraMastery, arme, sonTour, botteJouee }) : null;
+      if (enPlus && arme) {
+        const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, ctx.sheet.abilities.str.mod, ctx.sheet.abilities.dex.mod, ctx.sheet.abilities.cha.mod, modsDeLaFiche(ctx.sheet.abilities));
+        const botte = masteryOnAttack({ mastery: enPlus, verdict, targetKey, sourceId: attaquant?.id ?? ctx.entityId, round: combat.round, abilityMod: mod, proficiencyBonus: ctx.sheet.proficiencyBonus, damageType: arme.damageType });
+        effects.push(...botte.effects);
+        hintsBefore.push(...botte.hints);
+        if (botte.toppleSave) {
+          if (targetIsPc) hintsBefore.push(`Renversement : ${target.label} fait un jet de sauvegarde de Constitution DD ${botte.toppleSave.dc}, ou tombe À terre.`);
+          else {
             const { bonus } = await targetSaveBonus(supabase, { target, isPc: false, ability: "con", campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale });
             const jet = rollDice(1, 20, serverRng).rolls[0]! + bonus;
             const renverse = jet < botte.toppleSave.dc;

@@ -6,6 +6,7 @@
 import { armesDAptitude, type ArmeDAptitudeJouable } from "@/src/core/rules/armesDAptitude";
 import { budgetForTurn, ownTurnStamp, type TurnBudget } from "@/src/core/rules/turnBudget";
 import { zModifiersBlockData, zSubclassFeaturesBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { BOTTES_EN_PLUS, cibleDeBotteEnPlus, type BotteEnPlus } from "@/src/core/rules/botteEnPlus";
 
 export interface ClasseLue {
   class: { kind: string; key?: string };
@@ -57,4 +58,15 @@ export function secondeLameOuverte(p: { budget: TurnBudget | undefined; sonTour:
 export function secondeLameOuverteAuVolet(tour: { budget: TurnBudget | null; combat: { round: number; turnIndex: number }; rang: number } | null): boolean {
   if (!tour) return false;
   return secondeLameOuverte({ budget: tour.budget ?? undefined, sonTour: tour.combat.turnIndex === tour.rang - 1, tour: ownTurnStamp(tour.combat, tour.rang - 1) });
+}
+
+/** V4-197 (Rossée de racines) : les bottes en plus que permettent ces aptitudes (cibles `weapon_mastery.extra.*` de leurs modificateurs). */
+export function bottesEnPlusDesAptitudes(cles: readonly string[], blocs: BlocsParCle): BotteEnPlus[] {
+  const cibles = new Set(
+    cles.flatMap((cle) => {
+      const lu = zModifiersBlockData.safeParse((blocs[cle] ?? []).find((b) => b.blockType === "modifiers")?.data);
+      return lu.success ? lu.data.modifiers.filter((m) => typeof m.value !== "number" || m.value > 0).map((m) => m.target) : [];
+    })
+  );
+  return BOTTES_EN_PLUS.filter((b) => cibles.has(cibleDeBotteEnPlus(b)));
 }

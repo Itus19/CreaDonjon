@@ -2420,6 +2420,9 @@
     "reaction": {
       "contresort": "{nom} casts {sort}: {label}?",
       "represailles": "{nom} hits you: {label}?",
+      "branches": "{nom} starts its turn. Use {label} to pull it near you?",
+      "reagirBranches": "Pull {nom}",
+      "laisserBranches": "Let it be",
       "rattrapage": "{cible} just dropped to 0 HP. Use {label} to bring them back?",
       "reagirRattrapage": "Bring {cible} back",
       "laisserRattrapage": "Leave them down",
@@ -3200,6 +3203,11 @@
     "coupAuButDetail": "the cantrip: this attack uses your spellcasting ability and costs the Magic action; extra radiant dice from level 5",
     "coupAuButRadiant": "Radiant damage",
     "coupAuButRadiantDetail": "with True Strike: the weapon's damage becomes radiant",
+    "botteEnPlus": {
+      "push": "Extra Push",
+      "topple": "Extra Topple"
+    },
+    "botteEnPlusDetail": "on your turn, heavy or versatile melee weapon: this mastery adds to the weapon's own on a hit",
     "temeriteDetail": "advantage on Strength attacks this turn; attacks against you too, until your next turn",
     "coupBrutal": "Brutal Strike",
     "coupBrutalDetail": "without advantage; on a hit, +1d10 and an effect of your choice with the damage",
@@ -3482,6 +3490,10 @@
     "erreur": "The answer could not be sent. Try again."
   },
   "reactionTable": {
+    "attirer": "{source} starts its turn near you: pull it to your side?",
+    "attirerMj": "{reacteur} can pull {source}, who starts its turn.",
+    "attirerDetail": "Your Reaction: the creature makes a save; on a failure it arrives within 1.5 m of you and its Speed drops to 0 until the end of the turn.",
+    "attirerBouton": "Pull {source}",
     "rattraper": "{source} just dropped to 0 HP: catch them?",
     "rattraperMj": "{reacteur} can catch {source}, who dropped to 0 HP.",
     "rattraperDetail": "Your Reaction and one use of the resource: the creature gets back up with the rule's hit points.",

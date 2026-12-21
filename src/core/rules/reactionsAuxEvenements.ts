@@ -236,3 +236,14 @@ export const regleDeRattrapage = (ruleKey: string): string => `${PREFIXE_RATTRAP
 export function regleQuiRattrape(regle: string): string | null {
   return regle.startsWith(PREFIXE_RATTRAPAGE) && regle.length > PREFIXE_RATTRAPAGE.length ? regle.slice(PREFIXE_RATTRAPAGE.length) : null;
 }
+
+/**
+ * V4-197 (Branches de l'arbre) — l'offre d'attirer la créature qui commence son tour (`attirer--<règle>`), reconnue
+ * de la même façon, sans nommer la règle.
+ */
+const PREFIXE_ATTIRANCE = "attirer--";
+export const regleDAttirance = (ruleKey: string): string => `${PREFIXE_ATTIRANCE}${ruleKey}`;
+/** La règle qui attire, ou `null` si l'offre n'en est pas une. */
+export function regleQuiAttire(regle: string): string | null {
+  return regle.startsWith(PREFIXE_ATTIRANCE) && regle.length > PREFIXE_ATTIRANCE.length ? regle.slice(PREFIXE_ATTIRANCE.length) : null;
+}

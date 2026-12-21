@@ -378,7 +378,8 @@ export interface SceneState {
      */
     reactionPj?: {
       /** V4-197 (Revitalisation) : `rattrapage`, rattraper le compagnon `cibleId` tombé à 0 PV (`pv` : ses PV après). */
-      kind: "contresort" | "represailles" | "rattrapage";
+      /** V4-197 (Branches de l'arbre) : `branches`, attirer le PNJ qui commence son tour, avant qu'il agisse. */
+      kind: "contresort" | "represailles" | "rattrapage" | "branches";
       regle: string;
       label: string;
       pv?: number;
@@ -743,7 +744,7 @@ export const zSceneState = z.object({
       pret: z.object({ declencheur: z.enum(["approche", "attaque", "sort", "sortie"]), cibles: z.array(z.string().min(1)).max(20) }).optional(),
       reactionPj: z
         .object({
-          kind: z.enum(["contresort", "represailles", "rattrapage"]),
+          kind: z.enum(["contresort", "represailles", "rattrapage", "branches"]),
           regle: z.string().min(1).max(120),
           label: z.string().min(1).max(120),
           pv: z.number().int().min(1).max(999).optional(),

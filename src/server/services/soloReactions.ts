@@ -14,6 +14,7 @@ import { contrerLeSortDUnPnj } from "@/src/server/services/contresortDuPj";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
 import { rattraperLaTombee } from "@/src/server/services/rattrapage";
+import { brancheDeLaFiche, sauvegardeContreLesBranches } from "@/src/server/services/branchesDeLArbre";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -51,14 +52,22 @@ export async function repondreReaction(
   let faits: string[] = [];
   let annule = false;
   let seulSurSoi = false;
+  let attire = false;
   if (!params.reagir) {
     const tombee = lignes.find((l) => l.id === pause.cibleId);
-    faits = [offre.kind === "contresort" ? `${pj.label} laisse ${pnj.label} lancer son sort.` : offre.kind === "rattrapage" ? `${pj.label} laisse ${tombee?.label ?? "son compagnon"} à terre.` : `${pj.label} ne rend pas le coup.`];
+    faits = [offre.kind === "contresort" ? `${pj.label} laisse ${pnj.label} lancer son sort.` : offre.kind === "rattrapage" ? `${pj.label} laisse ${tombee?.label ?? "son compagnon"} à terre.` : offre.kind === "branches" ? `${pj.label} laisse ${pnj.label} où il est.` : `${pj.label} ne rend pas le coup.`];
   } else {
     const ctx = await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale);
     if (!ctx) return { ok: false, reason: "plus_en_attente" };
     await depenserReaction(supabase, pj, combat, params.callerId);
-    if (offre.kind === "rattrapage") {
+    if (offre.kind === "branches") {
+      // V4-197 (Branches de l'arbre) : la sauvegarde du PNJ (d20 du serveur) ; ratée, la reprise le pose près du personnage.
+      const branche = brancheDeLaFiche(ctx, { relation: "enemy", distanceM: null }, params.locale);
+      if (!branche || branche.regle !== offre.regle) return { ok: false, reason: "plus_en_attente" };
+      const jet = await sauvegardeContreLesBranches(supabase, { ctx, branche, cible: pnj, isPc: false, campaignId: params.campaignId, worldId: campagne.world_id, locale: params.locale });
+      attire = !jet.reussi;
+      faits = [jet.phrase({ reacteur: pj.label, deplacee: attire })];
+    } else if (offre.kind === "rattrapage") {
       // V4-197 (Revitalisation) : la ressource de sa fiche, puis le compagnon remonte aux PV de la règle.
       const tombee = lignes.find((l) => l.id === pause.cibleId);
       if (!tombee) return { ok: false, reason: "plus_en_attente" };
@@ -105,7 +114,7 @@ export async function repondreReaction(
     callerId: params.callerId,
     pcEntityId: pj.entity_id,
     locale: params.locale,
-    reprise: { pnjParticipantId: pnj.id, touche: false, bonusCaPj: 0, reaction: { reagi: params.reagir, annule, seulSurSoi, faits } },
+    reprise: { pnjParticipantId: pnj.id, touche: false, bonusCaPj: 0, reaction: { reagi: params.reagir, annule, seulSurSoi, faits, ...(attire ? { attire } : {}) } },
   });
   return { ok: true, faits: suite };
 }
