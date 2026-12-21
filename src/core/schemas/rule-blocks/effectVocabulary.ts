@@ -715,6 +715,11 @@ export const zDurableEffect = z.object({
    */
   ends_beyond_m: z.number().positive().max(1000).optional(),
   /**
+   * V4-195 (Crosse des druides) : l'effet se lie à l'arme que le porteur tient, parmi ces clés de règle (un gourdin, un
+   * bâton de combat) ; sans l'une d'elles en main, le sort ne se lance pas. Il tombe quand elle quitte la main (V4-146).
+   */
+  held_weapon: z.array(z.string().min(1).max(40)).min(1).max(6).optional(),
+  /**
    * V4-195 (Clignotement) : à la fin de chacun de ses tours, le porteur lance 1d6 ; sur 4 à 6, il passe sur le Plan
    * Éthéré jusqu'au début de son tour suivant : les créatures de l'autre plan ne le perçoivent ni ne l'affectent
    * (`clignotement.ts`).

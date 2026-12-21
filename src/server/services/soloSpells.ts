@@ -1,7 +1,7 @@
 import "server-only";
 import { ANIMATION_DES_MORTS } from "@/src/server/services/soloMortsAnimes";
 import { repartitionDeLaPhrase } from "@/src/core/rules/repartitionDite";
-import { armeAImpregner, lieAUneArme } from "@/src/core/rules/armeImpregnee";
+import { armeALier } from "@/src/core/rules/armeImpregnee";
 import { dirigerLeVentEnSolo } from "@/src/server/services/dirigerLeVent";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { marquesDeLaCibleSolo } from "@/src/server/services/rodeurEnCombat";
@@ -1318,7 +1318,8 @@ export async function castSoloSpell(
     const variante = nommee ? variantes.find((v) => v.id === nommee) : undefined;
     const def = variante?.def ?? resume?.buff ?? null;
     // V4-192 (Arme magique) : un effet « avec cette arme » se lie à l'arme que le lanceur tient en main ; sans arme, rien n'est dépensé.
-    const armeLiee = def && lieAUneArme(def.modifiers) ? armeAImpregner(ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey))) : undefined;
+    // V4-195 (Crosse des druides) : un effet qui nomme ses armes (`held_weapon`) se lie au gourdin ou au bâton tenu.
+    const armeLiee = def ? armeALier(def, ctx.inventoryData?.items ?? [], new Set(Object.keys(ctx.weaponByKey))) : undefined;
     if (armeLiee === null) return { error: "weapon_not_held" };
     const nommees = target ? [target, ...(params.targets ?? []).filter((t) => t.id !== target.id)].slice(0, resume ? ciblesAuNiveau(resume, slotLevel) : 1) : [];
     // V4-192 : ce que le sort fait en plus de l'effet qui dure (Aide : les points de vie actuels montent aussi), résolu

@@ -118,6 +118,8 @@ export interface ActiveDurableEffect {
   doubles?: number;
   /** V4-195 (Lien de protection) : il tombe quand porteur et source sont à plus de ces mètres. */
   finAuDelaDe?: number;
+  /** V4-195 (Crosse des druides) : les armes auxquelles l'effet se lie à la pose (`held_weapon`) ; lu à la pose seulement, jamais stocké. */
+  armesTenues?: string[];
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
   clignote?: true;
   /** V4-195 (Sanctuaire) : le JS de qui vise le porteur, DD figé à la pose. */
@@ -355,6 +357,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
+    ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
     ...(def.damage_link ? { lieALaSource: true as const } : {}),
