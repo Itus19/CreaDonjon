@@ -695,7 +695,7 @@ export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict
  * V4-93 : `beyond_range` (au-delà de la longue portée de l'arme), `no_ammunition` (plus de munition pour cette arme).
  * V4-116 : `magic_lock`, la chose visée est sous Verrou magique : aucune ouverture sans magie, donc aucun jet.
  */
-export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "no_ammunition" | "magic_lock";
+export type IntentErrorReason = ActionErrorReason | CheckRollErrorReason | TradeErrorReason | SpellErrorReason | "total_cover" | "charmed_by_target" | "beyond_range" | "beyond_reach" | "no_ammunition" | "magic_lock";
 
 /** V4-195 (Coup au but) : l'arme de l'incantation, parmi les armes équipées (celle que la phrase nomme d'abord). */
 function armeDuCoupAuBut(ctx: CharacterActionContext, phrase: string): string | null {

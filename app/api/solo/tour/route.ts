@@ -155,6 +155,7 @@ const REASON_STATUS = {
   total_cover: 409,
   // V4-93 : le tir, refusé avant tout dé.
   beyond_range: 409,
+  beyond_reach: 409,
   no_ammunition: 409,
   // V4-116 : sous Verrou magique, aucun jet pour ouvrir sans magie.
   magic_lock: 409,
@@ -207,6 +208,7 @@ const REASON_MESSAGE = {
   not_a_weapon: "Cet objet n'est pas une arme.",
   total_cover: "La cible est entièrement à l'abri : on ne peut pas la viser d'ici.",
   beyond_range: "La cible est au-delà de la longue portée de ton arme : rapproche-toi d'abord.",
+  beyond_reach: "La cible est hors de l'allonge de ton arme : approche-toi d'abord.",
   no_ammunition: "Tu n'as plus de munitions pour cette arme.",
   magic_lock: "Sous Verrou magique, cela ne s'ouvre pas sans magie : il faut un sort comme Déblocage, ou la personne qui l'a posé.",
   charmed_by_target: "Charmé par cette cible, le personnage ne peut pas l\'attaquer.",

@@ -118,6 +118,7 @@ import { cibleNAPasJoue } from "@/src/server/services/combatOrder";
 import { armeDAptitude, ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDAptitude";
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { botteEnPlusJouee } from "@/src/core/rules/botteEnPlus";
+import { coupHorsDAllonge } from "@/src/server/services/allongeDuPj";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -943,6 +944,8 @@ export type TargetedRollErrorReason =
   | "untargetable"
   /** V4-189 (esquisse A) : au-delà de la longue portée de l'arme, ou plus de munitions dans le sac. */
   | "beyond_range"
+  /** V4-197 : au corps à corps, la cible est hors de l'allonge de l'arme (sur le plan). */
+  | "beyond_reach"
   | "no_ammunition"
   /** V4-161 : un mur sur la ligne, la cible a un abri total. */
   | "total_cover"
@@ -1905,6 +1908,12 @@ export async function resolveTargetedRoll(
       // longue portée ou ennemi au contact du tireur, désavantage ; la munition quitte le sac au lancer.
       const tirDuJet = !panVise ? tirDuPjALaTable({ ctx, itemId: action.itemId, attaquant, cible: target, lignes: tousParticipants }) : null;
       if (tirDuJet && "refus" in tirDuJet) return { ok: false, reason: tirDuJet.refus };
+      // V4-197 : au corps à corps, l'allonge de l'arme mesurée sur le plan (Rossée de racines : 3 m de plus à son tour).
+      if (!tirDuJet && !panVise) {
+        const sonTourAuCoup = attaquant !== null && attaquant !== undefined && orderParticipants(tousParticipants)[combat.turn_index]?.id === attaquant.id;
+        const horsAllonge = await coupHorsDAllonge(supabase, { ctx, itemId: action.itemId, attaquant, cible: target, sonTour: sonTourAuCoup });
+        if (horsAllonge) return { ok: false, reason: horsAllonge.refus };
+      }
       if (tirDuJet && tirDuJet.notes.length > 0) hintsBefore.push(`Tir : ${tirDuJet.notes.join(" ; ")}.`);
       const avantageDuTir = tirDuJet ? combineAdvantage(avantage, tirDuJet.avantage) : avantage;
       // V4-195 (Coup au but) : l'attaque se fonde sur la caractéristique d'incantation, si le sort est connu.
