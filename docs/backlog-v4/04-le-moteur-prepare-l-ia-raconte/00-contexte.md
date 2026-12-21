@@ -20,8 +20,11 @@ Relecture d'origine : `docs/audit/2026-12-08-petit-modele-local.md` (inventaire,
 ```
 V4-16 (mesure) ─▶ V4-20 ─▶ V4-17 ─▶ V4-18 ─▶ V4-19 ─▶ V4-16 rejoué
                                            └─▶ V4-21, 22, 23, 24 (une par une) · V4-25 · V4-26
+V4-225 (sans récit) ─▶ V4-226 (après V4-21) · V4-227 (conception) ─▶ V4-228 (après V4-22) ─▶ V4-229 ─▶ V4-230
 V4-27 (essai du RAG) après V4-16 · V4-28 (essai d'un moteur d'IA du poste) après V4-5
 ```
+
+**Jouer sans IA** (demande de l'auteur du 21 décembre 2026) : un quatrième cran, `aucun`, où le moteur affiche ses faits, dit la scène par gabarits et fait parler les présents par sujets (V4-225 à V4-230). Ce n'est pas une seconde façon de jouer : la même décision du moteur est affichée telle quelle, ou donnée à raconter.
 
 V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « conteuse ».
 
@@ -45,3 +48,9 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-28](28-essayer-un-moteur-d-ia-lance-par-le-poste.md) | ☐ | Opus | **avec** | Essayer un moteur d'IA lancé par le poste, à la place de LM Studio |
 | [V4-29](29-comprendre-une-intention-originale.md) | ☐ | Opus | **avec** | Comprendre une intention originale avec un petit modèle : essai, puis ADR |
 | [V4-31](31-le-moteur-tire-les-traits-l-ia-ecrit-le-portrait.md) | ☐ | Opus | **avec** | Le moteur tire les traits physiques, l'IA écrit le portrait |
+| [V4-225](225-jouer-sans-recit.md) | ☐ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls |
+| [V4-226](226-le-moteur-dit-la-scene.md) | ☐ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) |
+| [V4-227](227-concevoir-la-conversation-par-sujets.md) | ☐ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification |
+| [V4-228](228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) |
+| [V4-229](229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) |
+| [V4-230](230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse |
