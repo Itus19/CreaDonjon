@@ -113,6 +113,7 @@ import { hasSpellbook, MEMORIZE_REFRESH_KEY, PREPARED_SPELLS_REFRESH_KEY } from 
 import { MEMORIZE_SPELL } from "@/src/core/rules/magicien";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
+import { ANIMATION_DES_MORTS, animerDesMortsSolo, echeancesDesMortsAnimes } from "@/src/server/services/soloMortsAnimes";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { convalescenceFaite, minuteDeJeu } from "@/src/core/rules/afflictions";
@@ -1566,6 +1567,29 @@ async function applyResolvedTurn(
         // Le tour passe d'abord ; le familier se rappellera au prochain lancer.
         console.error("Familier non appelé", e);
       }
+    }
+    // V4-195 — Animation des morts : chaque mort-vivant a sa page, suit le personnage et se bat dans son camp ;
+    // relancé sur ceux qu'il tient déjà, le sort prolonge l'emprise de 24 heures. Puis, à chaque tour, l'emprise échue prend fin.
+    if (params.choiceKind !== null) {
+      try {
+        const sort = record.detail.spell as { key?: string; slot_level?: number } | undefined;
+        if (sort?.key === ANIMATION_DES_MORTS && !record.detail.fizzled && !record.detail.countered) {
+          const animes = await animerDesMortsSolo(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, scene, pc: { id: params.entityId, nom: ctx.entityName }, slotLevel: sort.slot_level ?? 3, texte: params.text, locale: params.locale });
+          scene = animes.scene;
+          faitsDuPlan = [...faitsDuPlan, ...animes.faits];
+        }
+      } catch (e) {
+        // Le tour passe d'abord : les cadavres restent des cadavres, l'emplacement est dépensé.
+        console.error("Morts non animés", e);
+      }
+    }
+    try {
+      const echues = await echeancesDesMortsAnimes(supabase, { campaignId: params.campaignId, scene, pc: { id: params.entityId, nom: ctx.entityName } });
+      scene = echues.scene;
+      faitsDuPlan = [...faitsDuPlan, ...echues.faits];
+    } catch (e) {
+      // Le tour passe d'abord : l'emprise échue se relira au prochain.
+      console.error("Emprise des morts-vivants non relue", e);
     }
     // V3.2-219 — la préparation des sorts : ouverte par le repos long de ce tour, refermée par l'action suivante.
     if (params.choiceKind !== null) {
