@@ -129,7 +129,8 @@ export default function EditeurDeFiche({
   // Sous la carte « Ce que la règle fait », ressources, lacunes et échecs forcés n'ont pas de carte à eux.
   const sousLeGroupe = (type: string) => saisis.includes("activation") && BLOCS_SOUS_LE_GROUPE.includes(type);
   const absents = saisis.filter((b) => !blocs.some((x) => x.block_type === b));
-  const apercu = useMemo(() => apercuDeFiche({ entryKey: entryKey ?? "", entryType, name: nom, blocks: blocs }), [entryKey, entryType, nom, blocs]);
+  const noms = useMemo(() => new Map(regles.map((r) => [r.key, r.name])), [regles]);
+  const apercu = useMemo(() => apercuDeFiche({ entryKey: entryKey ?? "", entryType, name: nom, blocks: blocs, noms }), [entryKey, entryType, nom, blocs, noms]);
   const sansClasse = entryType === "subclass" && !entryKey && classeChoisie === "";
   const enErreur = Object.values(erreursLocales).some((e) => e.length > 0) || sansClasse;
   const classeParente = entryKey ? (regles.find((r) => r.key === entryKey)?.parentClassKey ?? "") : classeChoisie;

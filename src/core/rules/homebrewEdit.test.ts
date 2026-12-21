@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  backgroundFormValues,
   blockTypesToRemove,
   weaponFormValues,
 } from "./homebrewEdit";
@@ -18,44 +17,6 @@ describe("blockTypesToRemove (V3.1-2)", () => {
 
   it("ne rend chaque type qu'une fois", () => {
     expect(blockTypesToRemove(["effects", "effects"], [])).toEqual(["effects"]);
-  });
-});
-
-describe("backgroundFormValues (V3.1-2)", () => {
-  it("relit caracteristiques, competences, outil, don et equipement", () => {
-    const values = backgroundFormValues(
-      asBlocks([
-        { block_type: "description", data: { segments: [{ text: "Une vie de guide." }] } },
-        {
-          block_type: "background",
-          data: {
-            ability_scores: ["wis", "con", "str"],
-            feat: { kind: "rule", key: "magic-initiate" },
-            skill_proficiencies: ["survival", "nature"],
-            tool_proficiency: "Outils de cartographe",
-            equipment_options: [
-              { label: "A", items: [{ ref: { kind: "rule", key: "quarterstaff" }, label: "Bâton", quantity: 1 }, { label: "Corde", quantity: 2 }], gold: { value: 3, unit: "gp" } },
-              { label: "B", items: [], gold: { value: 50, unit: "gp" } },
-            ],
-          },
-        },
-      ])
-    );
-    expect(values).toEqual({
-      description: "Une vie de guide.",
-      abilityScores: ["wis", "con", "str"],
-      skillProficiencies: ["survival", "nature"],
-      toolProficiency: "Outils de cartographe",
-      featKey: "magic-initiate",
-      equipmentOptions: [
-        { label: "A", items: [{ key: "quarterstaff", quantity: 1 }, { key: "Corde", quantity: 2 }], gold: "3" },
-        { label: "B", items: [], gold: "50" },
-      ],
-    });
-  });
-
-  it("rend null sans bloc background lisible", () => {
-    expect(backgroundFormValues(asBlocks([]))).toBeNull();
   });
 });
 

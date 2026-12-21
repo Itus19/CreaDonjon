@@ -1,8 +1,4 @@
-import {
-  zBackgroundBlockData,
-  zDescriptionBlockData,
-  zWeaponBlockData,
-} from "../schemas/rule-blocks/blocks";
+import { zDescriptionBlockData, zWeaponBlockData } from "../schemas/rule-blocks/blocks";
 
 /**
  * V3.1-2 — Rouvrir une fiche maison dans son formulaire de creation.
@@ -33,34 +29,6 @@ function descriptionOf(blocks: readonly EditableBlock[]): { description: string;
   const parsed = zDescriptionBlockData.safeParse(dataOf(blocks, "description"));
   if (!parsed.success) return { description: "", pageRef: "" };
   return { description: parsed.data.segments.map((s) => s.text).join("\n\n"), pageRef: parsed.data.page_ref ?? "" };
-}
-
-export interface BackgroundFormValues {
-  description: string;
-  abilityScores: string[];
-  skillProficiencies: string[];
-  toolProficiency: string;
-  featKey: string;
-  /** Un objet relie a une fiche garde sa cle ; un objet en texte libre garde son libelle (meme lecture que le formulaire a l'envoi). */
-  equipmentOptions: { label: string; items: { key: string; quantity: number }[]; gold: string }[];
-}
-
-export function backgroundFormValues(blocks: readonly EditableBlock[]): BackgroundFormValues | null {
-  const parsed = zBackgroundBlockData.safeParse(dataOf(blocks, "background"));
-  if (!parsed.success) return null;
-  const b = parsed.data;
-  return {
-    description: descriptionOf(blocks).description,
-    abilityScores: b.ability_scores,
-    skillProficiencies: b.skill_proficiencies,
-    toolProficiency: b.tool_proficiency ?? "",
-    featKey: b.feat.key,
-    equipmentOptions: b.equipment_options.map((o) => ({
-      label: o.label,
-      items: o.items.map((it) => ({ key: it.ref?.key ?? it.label, quantity: it.quantity })),
-      gold: o.gold ? String(o.gold.value) : "",
-    })),
-  };
 }
 
 export interface WeaponFormValues {

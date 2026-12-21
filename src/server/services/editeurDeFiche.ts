@@ -114,15 +114,19 @@ async function classesInconnues(supabase: TypedClient, rulesetId: string, blocks
   return cles.filter((k) => !classes.has(k));
 }
 
+/** Les types de fiche qui citent des aptitudes, et peuvent en écrire de nouvelles avec eux (PR 3 et 4). */
+const CITENT_DES_APTITUDES = new Set(["subclass", "species"]);
+
 /**
- * V4-63, PR 3 — une sous-classe : sa classe parente (choisie à la création,
- * fixe ensuite), la clé qu'elle prendra, et ses aptitudes nouvelles, écrites
- * comme des fiches `feature` avant elle. Une lecture de la chaîne.
+ * V4-63, PR 3 et 4 — une sous-classe ou une espèce : la clé qu'elle prendra,
+ * ses aptitudes (ou traits) nouvelles, écrites comme des fiches `feature`
+ * avant elle, et pour une sous-classe sa classe parente (choisie à la
+ * création, fixe ensuite). Une lecture de la chaîne.
  */
-async function preparerSousClasse(
+async function preparerAptitudes(
   supabase: TypedClient,
   rulesetId: string,
-  params: { entryKey?: string; name: string; parentClassKey?: string; blocks: readonly BlocDeFiche[] }
+  params: { entryKey?: string; entryType: string; name: string; parentClassKey?: string; blocks: readonly BlocDeFiche[] }
 ): Promise<{ ok: true; cle: string; parent: string | null; blocks: BlocDeFiche[]; aptitudes: ImportRulesetEntryInput[] } | { ok: false; erreurs: ErreurDeFiche[] }> {
   const chaine = await listEntriesInRulesetChain(supabase, rulesetId, "fr");
   const prises = new Set(chaine.map((e) => e.key));
@@ -132,14 +136,16 @@ async function preparerSousClasse(
     cle = params.entryKey;
     parent = chaine.find((e) => e.key === params.entryKey)?.parentClassKey ?? null;
   } else {
-    parent = params.parentClassKey ?? null;
-    if (!parent || !chaine.some((e) => e.key === parent && e.entryType === "class")) return { ok: false, erreurs: [{ bloc: null, message: "Choisis la classe de la sous-classe." }] };
+    parent = params.entryType === "subclass" ? (params.parentClassKey ?? null) : null;
+    if (params.entryType === "subclass" && (!parent || !chaine.some((e) => e.key === parent && e.entryType === "class")))
+      return { ok: false, erreurs: [{ bloc: null, message: "Choisis la classe de la sous-classe." }] };
     const base = slugify(params.name);
     cle = base;
     for (let essai = 1; prises.has(cle); essai++) cle = nextSlugCandidate(base, essai);
   }
   const nouvelles = nouvellesAptitudesDe(params.blocks);
-  const existantes = new Set(chaine.filter((e) => e.entryType === "feature").map((e) => e.key));
+  // Une sous-classe cite des fiches d'aptitude ; une espèce, des traits (des fiches d'aptitude aussi, ou d'autres règles du SRD).
+  const existantes = new Set(chaine.filter((e) => params.entryType === "species" || e.entryType === "feature").map((e) => e.key));
   const erreurs = erreursDesAptitudes(params.blocks, nouvelles, existantes);
   if (erreurs.length > 0) return { ok: false, erreurs };
   const cles = clesDesNouvellesAptitudes(cle, nouvelles, new Set([...prises, cle]));
@@ -153,6 +159,16 @@ async function preparerSousClasse(
   return { ok: true, cle, parent, blocks: avecAptitudesNommees(params.blocks, cles), aptitudes };
 }
 
+/** V4-63, PR 4 : le don d'origine d'un historique doit être une fiche de la chaîne (la création de personnage le lit par clé). */
+async function donDHistoriqueInconnu(supabase: TypedClient, rulesetId: string, blocks: readonly { block_type: string; data: unknown }[]): Promise<string | null> {
+  const bg = blocks.find((b) => b.block_type === "background")?.data as { feat?: { key?: string } } | undefined;
+  if (!bg) return null;
+  const cle = bg.feat?.key?.trim() ?? "";
+  if (cle === "") return "Choisis le don d'origine de l'historique.";
+  const existe = (await listEntriesInRulesetChain(supabase, rulesetId, "fr")).some((e) => e.key === cle);
+  return existe ? null : `Don inconnu dans la variante active : « ${cle} ».`;
+}
+
 export async function enregistrerFiche(
   supabase: TypedClient,
   params: { worldId: string; entryKey?: string; entryType: string; name: string; blocks: readonly BlocDeFiche[]; locale?: string; parentClassKey?: string }
@@ -160,11 +176,11 @@ export async function enregistrerFiche(
   const v = await varianteActive(supabase, params.worldId);
   if (!v.ok) return refus(v.reason);
 
-  // Une sous-classe : ses aptitudes nouvelles deviennent des fiches, citées par leur clé.
+  // Une sous-classe ou une espèce : ses aptitudes nouvelles deviennent des fiches, citées par leur clé.
   let blocks = params.blocks;
   let sousClasse: { cle: string; parent: string | null; aptitudes: ImportRulesetEntryInput[] } | null = null;
-  if (params.entryType === "subclass") {
-    const p = await preparerSousClasse(supabase, v.rulesetId, { ...params, name: params.name.trim() });
+  if (CITENT_DES_APTITUDES.has(params.entryType)) {
+    const p = await preparerAptitudes(supabase, v.rulesetId, { ...params, name: params.name.trim() });
     if (!p.ok) return refus("invalid", p.erreurs);
     blocks = p.blocks;
     sousClasse = p;
@@ -176,6 +192,8 @@ export async function enregistrerFiche(
 
   const inconnues = await classesInconnues(supabase, v.rulesetId, fiche.blocks);
   if (inconnues.length > 0) return refus("invalid", [{ bloc: "spell_casting", message: `Classe inconnue dans la variante active : ${inconnues.join(", ")}.` }]);
+  const donInconnu = await donDHistoriqueInconnu(supabase, v.rulesetId, fiche.blocks);
+  if (donInconnu) return refus("invalid", [{ bloc: "background", message: donInconnu }]);
 
   let courant = v.rulesetId;
 
@@ -188,7 +206,7 @@ export async function enregistrerFiche(
     if (r.errors.length > 0 || r.imported.length < entrees.length) return refus("invalid", [], r.errors[0]?.message);
     const entryKey = r.imported[r.imported.length - 1]!.entryKey;
     courant = r.rulesetId;
-    if (sousClasse?.parent) courant = (await inscrireSousClasseDansSaClasse(supabase, { rulesetId: courant, classKey: sousClasse.parent, subclassKey: entryKey })).rulesetId;
+    if (params.entryType === "subclass" && sousClasse?.parent) courant = (await inscrireSousClasseDansSaClasse(supabase, { rulesetId: courant, classKey: sousClasse.parent, subclassKey: entryKey })).rulesetId;
     return { ok: true, entryKey, rulesetId: courant };
   }
 

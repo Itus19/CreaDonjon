@@ -22,6 +22,8 @@ export const BLOCS_SAISIS: Partial<Record<EntryType, readonly BlockType[]>> = {
   feature: ["feat", "prerequisites", "activation", "modifiers", "granted_spells", "triggers", "description"],
   condition: ["condition_effects", "activation", "description"],
   subclass: ["subclass_features", "subclass_spellcasting", "description"],
+  species: ["species_traits", "description"],
+  background: ["background", "description"],
 };
 
 /**
@@ -84,6 +86,18 @@ export function donneeNeuve(blockType: BlockType, blocs: readonly BlocDeFiche[])
       return { features: [] };
     case "granted_spells":
       return { spells: [] };
+    case "species_traits":
+      return { creature_type: "humanoid", sizes: [{ label: "Medium", size: "medium" }], speed: { value: 30, unit: "ft" }, traits: [] };
+    case "background":
+      return {
+        ability_scores: ["str", "dex", "con"],
+        feat: { kind: "rule", key: "" },
+        skill_proficiencies: [],
+        equipment_options: [
+          { label: "A", items: [] },
+          { label: "B", items: [], gold: { value: 50, unit: "gp" } },
+        ],
+      };
     case "subclass_spellcasting":
       return { ability: "int", caster_weight: { fraction: "third", rounding: "down" }, slots: [{ level: 3, counts: [2] }] };
     case "scaling": {
@@ -119,11 +133,44 @@ const CHARACTER_LEVEL_MAX = 20;
  * Ce que seul le serveur sait (renvois, créatures convoquées, traduction)
  * n'y est pas : l'aperçu montre le brouillon, pas la base.
  */
-export function apercuDeFiche(p: { entryKey: string; entryType: EntryType; name: string; blocks: readonly BlocDeFiche[] }): RuleEntryDetail {
+type Enr = Record<string, unknown>;
+const estEnr = (v: unknown): v is Enr => v !== null && typeof v === "object" && !Array.isArray(v);
+
+/**
+ * V4-63, PR 3 et 4 — ce que le serveur joint à certains blocs pour la page
+ * (noms des aptitudes et traits cités, du don d'un historique, des objets),
+ * posé sur le brouillon d'après la liste des règles du monde (`noms`) et les
+ * aptitudes nouvelles. Seulement pour l'aperçu : rien de cela ne s'écrit.
+ */
+export function blocPourApercu(blockType: string, data: unknown, noms: ReadonlyMap<string, string>): unknown {
+  if (!estEnr(data)) return data;
+  const nouvelles = new Map((Array.isArray(data.nouvelles) ? data.nouvelles : []).filter(estEnr).map((n) => [String(n.ref), { name: String(n.name ?? ""), text: String(n.text ?? "") }]));
+  const nom = (cle: string) => nouvelles.get(cle)?.name || noms.get(cle) || cle;
+  if (blockType === "species_traits") {
+    const traits = (Array.isArray(data.traits) ? data.traits : []).filter(estEnr).map((t) => ({ ...t, resolved_name: nom(String(t.key)), resolved_description: nouvelles.get(String(t.key))?.text ?? "" }));
+    const lignage = estEnr(data.lineage_of) ? { lineage_of_name: nom(String(data.lineage_of.key)) } : {};
+    return { ...data, traits, ...lignage };
+  }
+  if (blockType === "subclass_features" && !Array.isArray(data.resolved)) {
+    const resolved = (Array.isArray(data.features) ? data.features : []).filter(estEnr).map((f) => ({ key: String(f.feature), level: Number(f.level), name: nom(String(f.feature)), description: nouvelles.get(String(f.feature))?.text ?? "" }));
+    return { ...data, resolved };
+  }
+  if (blockType === "background") {
+    const don = estEnr(data.feat) ? String(data.feat.key) : "";
+    const equipment_options = (Array.isArray(data.equipment_options) ? data.equipment_options : []).filter(estEnr).map((o) => ({
+      ...o,
+      items: (Array.isArray(o.items) ? o.items : []).filter(estEnr).map((it) => ({ ...it, resolved_label: estEnr(it.ref) ? nom(String(it.ref.key)) : String(it.label ?? "") })),
+    }));
+    return { ...data, feat_name: don ? nom(don) : "—", feat_description: "", equipment_options };
+  }
+  return data;
+}
+
+export function apercuDeFiche(p: { entryKey: string; entryType: EntryType; name: string; blocks: readonly BlocDeFiche[]; noms?: ReadonlyMap<string, string> }): RuleEntryDetail {
   const valides = p.blocks.filter((b): b is { block_type: BlockType; data: unknown } => isBlockType(b.block_type) && b.data !== null && b.data !== undefined);
   const effets = valides.find((b) => b.block_type === "effects")?.data as EffectsBlockData | undefined;
   const blocks = valides.map((b, i) => {
-    let data = b.data;
+    let data = p.noms ? blocPourApercu(b.block_type, b.data, p.noms) : b.data;
     if (b.block_type === "scaling") {
       const sc = b.data as ScalingBlockData;
       const base = sc.rule ? resolveScalingTarget(sc.rule.target, effets) : undefined;

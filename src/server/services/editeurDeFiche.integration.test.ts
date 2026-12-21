@@ -203,6 +203,33 @@ describe.skipIf(!hasCreds)("éditeur de fiche unique (V4-63, integration, base r
     ]);
   });
 
+  it("crée une espèce avec un trait nouveau, et un historique dont le don existe", async () => {
+    const espece = await enregistrerFiche(client(), {
+      worldId,
+      entryType: "species",
+      name: "Sylvain",
+      blocks: [
+        {
+          block_type: "species_traits",
+          data: { creature_type: "fey", sizes: [{ label: "Medium", size: "medium" }], speed: { value: 30, unit: "ft" }, traits: [{ kind: "rule", key: "nouvelle:1" }], nouvelles: [{ ref: "nouvelle:1", name: "Peau d'écorce", text: "Votre CA vaut au moins 16." }] },
+        },
+      ],
+    });
+    if (!espece.ok) throw new Error(espece.message);
+    const lue = await lireFichePourEditeur(client(), { worldId, entryKey: espece.entryKey });
+    if (!lue.ok) throw new Error(lue.reason);
+    expect((lue.fiche.blocks.find((b) => b.block_type === "species_traits")?.data as { traits: { key: string }[] }).traits).toEqual([{ kind: "rule", key: "sylvain-peau-d-ecorce" }]);
+    expect(await lireFichePourEditeur(client(), { worldId, entryKey: "sylvain-peau-d-ecorce" })).toMatchObject({ ok: true, fiche: { entryType: "feature" } });
+
+    const historique = (feat: string) => [
+      { block_type: "background", data: { ability_scores: ["str", "dex", "con"], feat: { kind: "rule", key: feat }, skill_proficiencies: ["athletics"], equipment_options: [{ label: "A", items: [], gold: { value: 50, unit: "gp" } }] } },
+    ];
+    expect(await enregistrerFiche(client(), { worldId, entryType: "background", name: "Bûcheron", blocks: historique("") })).toMatchObject({ ok: false, reason: "invalid" });
+    const r = await enregistrerFiche(client(), { worldId, entryType: "background", name: "Bûcheron", blocks: historique("alert") });
+    if (!r.ok) throw new Error(r.message);
+    expect(r.entryKey).toBe("bucheron");
+  });
+
   it("lit une fiche du SRD dans la langue de la personne, sans rien écrire si rien ne change", async () => {
     const lue = await lireFichePourEditeur(client(), { worldId, entryKey: "acid-splash", locale: "fr" });
     if (!lue.ok) throw new Error(lue.reason);

@@ -60,4 +60,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Branché : « Créer une sous-classe » (page et fenêtre) et « Modifier » d'une sous-classe, maison ou héritée. Supprimés : `CreateHomebrewSubclassForm.tsx`, `POST /api/rulesets/[rulesetId]/subclasses`, `createHomebrewSubclass`, `buildHomebrewSubclassEntry`, `subclassFormValues`, `createHomebrewSubclassSchema` ; `homebrewSubclass.ts` ne garde que `subclassSlotWrite`.
 - Test contre la vraie base : une sous-classe de guerrier créée avec une aptitude nouvelle, inscrite dans sa classe, puis complétée d'une seconde aptitude.
 
-Reste pour les PR suivantes : espèces et historiques ; objets ; créatures ; la classe entière.
+*PR 4, les espèces et les historiques* :
+- Éditeurs de bloc : identité d'une espèce ou d'un lignage (`species_traits` : lignage de, type de créature, tailles au choix en pastilles avec leur fourchette, vitesse, longévité) et ses traits, cités ou nouveaux comme les aptitudes d'une sous-classe (un trait nouveau devient sa fiche `<espèce>-<nom>`) ; historique (`background` : trois caractéristiques, don d'origine cherché dans les règles du monde, compétences, outil, équipement A / B avec objets cherchés et or ; un objet « au choix » d'une catégorie du SRD se garde).
+- Le noyau des aptitudes nouvelles vaut pour les deux blocs qui citent des aptitudes (`subclass_features`, `species_traits`). Le serveur refuse un historique dont le don n'existe pas dans la chaîne. L'aperçu pose les noms des aptitudes, traits, don et objets cités d'après la liste des règles du monde (`blocPourApercu`), sans rien écrire.
+- Branché : « Créer un historique » (page et fenêtre), « Créer une espèce ou un lignage » (nouveau, page `regles/nouvelle-espece`, fenêtre et menus) et « Modifier » d'une espèce ou d'un historique, maison ou hérité. Supprimés : `CreateHomebrewBackgroundForm.tsx`, `backgroundFormValues`.
+- Test contre la vraie base : une espèce avec un trait nouveau, un historique refusé sans don puis créé avec un don du SRD.
+
+Reste pour les PR suivantes : objets ; créatures ; la classe entière.
