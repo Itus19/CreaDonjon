@@ -68,6 +68,7 @@ import { poserAuSol } from "@/src/core/rules/auSol";
 import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo";
 import { mondeDuTour } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { rangerDansLeSacSolo } from "@/src/server/services/sacSansFondSolo";
+import { tenirEnMainSolo } from "@/src/server/services/tenirEnMainSolo";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
@@ -1518,6 +1519,11 @@ async function applyResolvedTurn(
       try {
         const range = await rangerDansLeSacSolo(supabase, { ctx, text: params.text, callerId: params.callerId, campaignId: params.campaignId });
         if (range) faitsDuPlan = [...faitsDuPlan, range.fait];
+        // V4-197 (Carte stellaire) — « je sors ma carte », « je range ma carte » : prendre en main ou ranger un objet du sac.
+        else {
+          const tenue = await tenirEnMainSolo(supabase, { ctx, text: params.text, callerId: params.callerId, campaignId: params.campaignId });
+          if (tenue) faitsDuPlan = [...faitsDuPlan, tenue.fait];
+        }
       } catch (e) {
         // Le tour passe d'abord : l'objet reste où il était.
         console.error("Objet non rangé dans le sac", e);

@@ -5282,7 +5282,8 @@
       "remplacerFait": "Sort mineur remplacé.",
       "accordes": "Sorts accordés",
       "toujoursPrepare": "toujours préparé",
-      "source": "Source : {source}"
+      "source": "Source : {source}",
+      "aTenir": "À tenir en main pour le lancer"
     },
     "choixOuvertsFiche": "{n, plural, one {Un choix reste ouvert} other {# choix restent ouverts}} : {liste}.",
     "choixRouvertsTitre": "Choisir à nouveau : {libelle}",

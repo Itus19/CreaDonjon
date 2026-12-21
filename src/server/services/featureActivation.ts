@@ -157,6 +157,7 @@ export type ActivateFeatureFailure =
   | "bond_in_combat"
   /** V4-197 (Carte stellaire) : une activation `out_of_combat` (un rite d'une heure) ne se joue pas en plein combat. */
   | "rite_in_combat"
+  | "cost_not_expected"
   /** V4-197 : le lien est refusé (`detail` : l'arme absente, liée à une autre créature, harmonisée, ou trop de liens). */
   | "bond_refused"
   /** V4-197 : l'arme à convoquer n'est liée à personne de ce nom, ou introuvable. */
@@ -283,6 +284,16 @@ export async function activateFeature(
     objetDuSac?: string;
     /** V4-197 : au-delà du nombre de liens permis, l'arme liée à laquelle on renonce. */
     renonce?: string;
+    /**
+     * V4-197 (Courroux offert) : le coût que l'appelant attend (le passage des PNJ joue un jeton à l'étape de l'action
+     * Bonus) ; une activation d'un autre coût est refusée avant toute dépense.
+     */
+    coutAttendu?: "bonus";
+    /**
+     * V4-197 (Courroux offert) : la ligne de combat de l'acteur, quand un jeton a pu s'y poser (un compagnon qui n'est
+     * pas un personnage joueur porte ses effets sur sa ligne) ; ses effets se lisent avec ceux de l'entité.
+     */
+    ligneDuPorteur?: string;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -301,7 +312,7 @@ export async function activateFeature(
   let jetons: GrantedActivation[] | null = null;
   let effetsDuPorteur: ActiveDurableEffect[] = [];
   const lireJetons = async () => {
-    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], participantIds: [] });
+    const lignes = await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [params.entityId], participantIds: params.ligneDuPorteur ? [params.ligneDuPorteur] : [] });
     effetsDuPorteur = lignes.flatMap((row) => {
       const e = effectFromRow(row, params.entityId);
       return e ? [e] : [];
@@ -351,6 +362,7 @@ export async function activateFeature(
   }
   const found = block.activations.find((a) => a.id === params.activationId);
   if (!found) return { ok: false, reason: "unknown_activation" };
+  if (params.coutAttendu && found.cost.action !== params.coutAttendu) return { ok: false, reason: "cost_not_expected" };
   // V4-137 : une activation enchaînée (`follow_up`, À terre de la Frappe occulte) ne se joue qu'après celle qui l'enchaîne.
   if (!params.enchainee && block.activations.some((a) => a.follow_up === found.id)) return { ok: false, reason: "unknown_activation" };
   // V3.1-197 : accordée par un jeton (la réaction de Majesté souveraine, l'Injonction de Mante de majesté) :

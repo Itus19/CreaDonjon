@@ -5278,7 +5278,8 @@
       "remplacerFait": "Cantrip swapped.",
       "accordes": "Granted spells",
       "toujoursPrepare": "always prepared",
-      "source": "Source: {source}"
+      "source": "Source: {source}",
+      "aTenir": "Hold it in hand to cast"
     },
     "choixOuvertsFiche": "{n, plural, one {One choice is still open} other {# choices are still open}}: {liste}.",
     "choixRouvertsTitre": "Choose again: {libelle}",

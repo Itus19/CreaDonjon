@@ -393,8 +393,8 @@ export default function FicheJouableSolo({
 
   // V3.1-118 : les sorts accordés partent dans la même requête de noms que les sorts connus.
   const knownSpellRefs = useMemo(
-    () => [...(spellcasting?.known ?? []).map((k) => k.ref), ...sheet.grantedSpells.map((g): BlockReference => ({ kind: "rule", key: g.key }))],
-    [spellcasting, sheet.grantedSpells]
+    () => [...(spellcasting?.known ?? []).map((k) => k.ref), ...sheet.grantedSpells.map((g): BlockReference => ({ kind: "rule", key: g.key })), ...(sheet.sortsATenir ?? []).map((g): BlockReference => ({ kind: "rule", key: g.key }))],
+    [spellcasting, sheet.grantedSpells, sheet.sortsATenir]
   );
   const spellChips = useReferenceChips(worldSlug, knownSpellRefs);
 
@@ -866,6 +866,7 @@ export default function FicheJouableSolo({
               spellChips={spellChips}
               spellcasting={spellcasting}
               grantedSpells={sheet.grantedSpells}
+              sortsATenir={sheet.sortsATenir ?? []}
               onTogglePrepared={togglePrepared}
               preparation={{
                 entityId,

@@ -53,6 +53,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   effect_not_movable: "L'effet ne peut pas changer de cible : il n'est pas posé, ou sa cible n'est pas tombée.",
   bond_in_combat: "Le lien se noue par un rituel d'une heure : pas en plein combat.",
   rite_in_combat: "Ce rite dure une heure : pas en plein combat.",
+  cost_not_expected: "Cette aptitude ne se joue pas à ce moment du tour.",
   bond_refused: "Cette arme ne peut pas être liée.",
   weapon_not_bonded: "Aucune arme liée à convoquer : choisis-en une.",
 };

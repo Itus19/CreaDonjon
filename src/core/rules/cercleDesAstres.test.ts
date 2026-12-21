@@ -5,6 +5,7 @@ import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { concentrationCheck } from "./spellCast";
 import { grantedFeatureSpells } from "./subclass";
 import { ligneFabriquee } from "./durableEffects";
+import { objetALacherDuSac } from "./desarmement";
 import { zDurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import { zFreeCast } from "../schemas/rule-blocks/choices";
 
@@ -104,8 +105,23 @@ describe("un sort accordé tant qu'un objet fabriqué est tenu (`while_holding`)
     expect(characterSheet(build(14), rsCarte, [ligne(false)], []).grantedSpells).toEqual([]);
     expect(characterSheet(build(14), rsCarte, [], []).grantedSpells).toEqual([]);
   });
+  it("rangé : le sort reste visible, grisé, avec l'aptitude qui l'accorde", () => {
+    expect(characterSheet(build(14), rsCarte, [ligne(false)], []).sortsATenir).toEqual([{ key: "trait-lumineux", featureKey: "carte", label: "Carte" }]);
+    expect(characterSheet(build(14), rsCarte, [ligne(true)], []).sortsATenir).toBeUndefined();
+  });
   it("l'objet fabriqué naît en main quand l'effet le dit", () => {
     const e = { objetAFabriquer: { ac: 11, hp: 1, enMain: true as const }, label: "Carte", effectId: "carte-e" } as unknown as Parameters<typeof ligneFabriquee>[0];
     expect(ligneFabriquee(e, { id: "x", ruleKey: "carte" })).toMatchObject({ equipped: true, slot: "off_hand", crafted: { rule: "carte", effect: "carte-e" } });
+  });
+});
+
+describe("ce qu'un Désarmement fait lâcher (`objetALacherDuSac`)", () => {
+  const arme = (i: { id: string }) => i.id.startsWith("epee");
+  it("l'arme tenue d'abord, sinon l'objet tenu en main, sinon rien", () => {
+    const carte = { id: "carte", equipped: true, slot: "off_hand" };
+    const armure = { id: "cuir", equipped: true, slot: "armor" };
+    expect(objetALacherDuSac([carte, { id: "epee", equipped: true, slot: "main_hand" }], arme)?.id).toBe("epee");
+    expect(objetALacherDuSac([armure, carte], arme)?.id).toBe("carte");
+    expect(objetALacherDuSac([armure, { ...carte, equipped: false }], arme)).toBeNull();
   });
 });

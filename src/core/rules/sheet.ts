@@ -475,6 +475,8 @@ export interface DerivedSheet {
   };
   /** V3.1-116 : sorts accordés par les aptitudes, au niveau atteint. */
   grantedSpells: GrantedSpell[];
+  /** V4-197 (Carte stellaire) : les sorts accordés tant qu'un objet est tenu, retenus faute de l'avoir en main. Absent : aucun. */
+  sortsATenir?: { key: string; featureKey: string; label: string }[];
   /** V3.1-129 : ressources déclarées par les règles du personnage. Seuls les usages consommés vivent dans l'état de jeu. */
   resources: SheetResource[];
   warnings: Warning[];
@@ -1503,12 +1505,19 @@ export function characterSheet(
     ...features,
     ...equipment.filter(objetActif).map((e) => ({ key: `item:${e.key}`, label: e.label, spells: e.spells })),
   ];
+  const sortRetenu = (s: FeatureSpell) => s.whileHolding !== undefined && !equipment.some((e) => e.fabriqueTenu === s.whileHolding);
+  // V4-197 (Carte stellaire, esquisse A) : les sorts retenus tant que l'objet n'est pas en main, montrés grisés.
+  const sortsATenir = sourcesDeSorts.flatMap((f) =>
+    (f.spells ?? [])
+      .filter((s) => sortRetenu(s) && s.atLevel <= (s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel))
+      .map((s) => ({ key: s.key, featureKey: f.key, label: f.label })),
+  );
   const grantedSpells: GrantedSpell[] = sourcesDeSorts.flatMap((f) =>
     (f.spells ?? [])
       .map((s) => ({ s, niveau: s.classKey ? (build.classes.find((c) => c.key === s.classKey)?.level ?? 0) : totalLevel }))
       .filter(({ s, niveau }) => s.atLevel <= niveau)
       // V4-197 (Carte stellaire) : un sort accordé tant qu'un objet est tenu tombe quand il est rangé, perdu ou lâché.
-      .filter(({ s }) => !s.whileHolding || equipment.some((e) => e.fabriqueTenu === s.whileHolding))
+      .filter(({ s }) => !sortRetenu(s))
       .map(({ s, niveau }) => ({
         key: s.key,
         featureKey: f.key,
@@ -1527,7 +1536,7 @@ export function characterSheet(
 
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
-    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, resources, warnings, encumbrance,
+    abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),

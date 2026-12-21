@@ -55,6 +55,14 @@ export function armeTenueDuSac<T extends { id: string; equipped?: boolean }>(ite
   return items.find((i) => i.equipped === true && estUneArme(i)) ?? null;
 }
 
+/**
+ * V4-197 (Carte stellaire) — ce qu'un PJ désarmé lâche (« un objet qu'elle tient ») : son arme équipée d'abord ;
+ * sans arme, un objet tenu à la main (une carte, une torche, un focaliseur). `null` : les mains vides.
+ */
+export function objetALacherDuSac<T extends { id: string; equipped?: boolean; slot?: string }>(items: readonly T[], estUneArme: (i: T) => boolean): T | null {
+  return armeTenueDuSac(items, estUneArme) ?? items.find((i) => i.equipped === true && i.slot !== undefined && /hand/.test(i.slot)) ?? null;
+}
+
 /** Les états qui rendent Neutralisé (règles 2024 : il l'est lui-même, ou l'un de ceux qui l'incluent). */
 const NEUTRALISANTS = ["incapacitated", "paralyzed", "petrified", "stunned", "unconscious"];
 
