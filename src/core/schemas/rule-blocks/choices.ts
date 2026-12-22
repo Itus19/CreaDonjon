@@ -66,6 +66,8 @@ export const zGrantedSpell = z.object({
    * fabriqué par cet effet de cette règle (la ligne du sac `crafted {rule, effect}`, équipée à la main).
    */
   while_holding: z.object({ rule: z.string().min(1), effect: z.string().min(1) }).strict().optional(),
+  /** V4-197 (Orateur animal) : le sort ne se lance que comme rituel (dix minutes de plus, sans emplacement). */
+  ritual_only: z.literal(true).optional(),
 });
 export type GrantedSpellData = z.infer<typeof zGrantedSpell>;
 

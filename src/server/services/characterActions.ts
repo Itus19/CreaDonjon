@@ -1089,7 +1089,9 @@ export async function castSpell(
   if (verbal && params.campaignId && !(params.metamagie?.ids ?? []).includes("subtle") && (await lanceurSousSilence(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerIsGm: false }))) {
     return { error: "mouth_not_free" };
   }
-  const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit || intervention !== null;
+  // V4-197 (Orateur animal) : un sort accordé seulement en rituel ne dépense jamais d'emplacement.
+  const rituelSeul = ctx.sheet.grantedSpells.some((g) => g.key === params.spellKey && g.ritualOnly);
+  const isCantrip = params.slotLevel === 0 || params.free === true || gratuit.gratuit || intervention !== null || rituelSeul;
   let used = 0;
   let state: Awaited<ReturnType<typeof getEntityRuntimeState>> | null = null;
   // V3.1-113 (ADR 0045) : un emplacement ordinaire d'abord ; sinon, la réserve

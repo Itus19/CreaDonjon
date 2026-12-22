@@ -119,6 +119,7 @@ import { armeDAptitude, ouvreUneAttaqueEnPlus } from "@/src/core/rules/armesDApt
 import { CONTACT_METRES } from "@/src/core/rules/geometry";
 import { botteEnPlusJouee } from "@/src/core/rules/botteEnPlus";
 import { coupHorsDAllonge } from "@/src/server/services/allongeDuPj";
+import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
 import { cleesSousLEau, defensesSousLEau, MARQUE_SOUS_L_EAU } from "@/src/core/rules/combatsParticuliers";
 import { annonceDePoussee } from "@/src/server/services/annonceDePoussee";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -1842,12 +1843,15 @@ export async function resolveTargetedRoll(
       (action.kind === "weapon" ? !!(armeDuJet && ctx?.weaponByKey[armeDuJet.key]?.isRanged) : action.kind === "monster_action" && /ranged attack|attaque à distance/i.test(monsterAction?.description ?? "")) &&
       ventFortSurLaScene(await getSceneState(supabase, params.campaignId), null);
     if (tirAuVent) hintsBefore.push(`${RAISON_DU_VENT_FORT[0]!.toUpperCase()}${RAISON_DU_VENT_FORT.slice(1)} : désavantage à ce jet.`);
+    // V4-197 (Loup, Lion) : les effets d'un barbare autour du coup, lus dans les effets du combat déjà chargés.
+    const fauves = fauvesDeLAttaque({ effets: effetsSansFiche, lignes: tousParticipants, pcEntityIds, attaquant, cible: target });
+    if (fauves) hintsBefore.push(`${fauves.raisons.join(", ")} : ${fauves.avantage === "advantage" ? "avantage" : "désavantage"} à ce jet.`);
     const avantageBrut = combineAdvantage(
       combineAdvantage(
         combineAdvantage(vue ? combineAdvantage(marques.advantage, vue.sight === "normal" ? "normal" : vue.sight) : marques.advantage, situation.avantage),
         traitsEnSituation?.avantage ?? "normal"
       ),
-      tirAuVent ? "disadvantage" : "normal"
+      combineAdvantage(tirAuVent ? "disadvantage" : "normal", fauves?.avantage ?? "normal")
     );
     // V4-125 : Insaisissable (roublard 18) — aucun jet d'attaque n'a l'avantage contre ce PJ tant qu'il n'est pas Neutralisé.
     // Sa fiche n'est lue que dans ce cas (avantage contre un PJ).

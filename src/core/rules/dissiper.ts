@@ -18,7 +18,11 @@
  */
 
 /** Les étiquettes qu'un effet qui dure peut porter ; liste fermée (règle des trois). V4-187 : `open_flame`, une flamme nue (torche allumée), que la Bourrasque éteint. */
-export const EFFECT_TAGS = ["curse", "open_flame", "thought_reading"] as const;
+/**
+ * Les étiquettes d'un effet. `disengaged` (V4-197, Rage du prédateur : Aigle) : posé sur soi, l'effet vaut l'action
+ * Se désengager ce tour-ci (le budget du tour le note, comme le Repli), sans dépenser d'action.
+ */
+export const EFFECT_TAGS = ["curse", "open_flame", "thought_reading", "disengaged"] as const;
 export type EffectTag = (typeof EFFECT_TAGS)[number];
 
 export interface EndEffectSpec {

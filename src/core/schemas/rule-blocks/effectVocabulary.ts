@@ -726,6 +726,8 @@ export const zDurableEffect = z.object({
    * (lus sur le plan ; sans positions, il tient). `separation.ts`.
    */
   ends_beyond_m: z.number().positive().max(1000).optional(),
+  /** V4-197 (Rage du prédateur) : l'effet tombe quand l'effet de cet id, porté par le même porteur, prend fin (la Rage). */
+  ends_with: z.string().min(1).max(60).optional(),
   /**
    * V4-195 (Crosse des druides) : l'effet se lie à l'arme que le porteur tient, parmi ces clés de règle (un gourdin, un
    * bâton de combat) ; sans l'une d'elles en main, le sort ne se lance pas. Il tombe quand elle quitte la main (V4-146).

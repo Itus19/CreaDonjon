@@ -564,3 +564,18 @@ describe("V4-195 — Terreur : le JS refait hors de vue de la source", () => {
     expect(e.repeatSave).toEqual({ ability: "wis", dc: 13, siLaSourceNeSeVoitPas: true });
   });
 });
+
+describe("V4-197 — un effet qui tombe avec un autre du même porteur (Rage du prédateur : `ends_with`)", () => {
+  const RAGE: DurableEffect = { id: "rage", label: { fr: "Rage" }, conditions: [], modifiers: [], duration: { unit: "minute", amount: 10 }, concentration: false, ends_on: [{ event: "dismissed" }], token: null };
+  const OURS: DurableEffect = { ...RAGE, id: "ours", label: { fr: "Ours" }, ends_on: [], ends_with: "rage" };
+  const at = (bearer: string) => ({ bearer, source: bearer, activationId: "a", round: 1, currentTurn: bearer });
+
+  it("se garde dans la ligne et tombe quand la Rage du même porteur tombe, pas celle d'un autre", () => {
+    const ours = instantiateDurableEffect(OURS, at("brune"));
+    expect(effectFromRow({ ...effectToRow(ours, "voie"), id: "x" } as never, "brune")?.finitAvec).toBe("rage");
+    const effets = [instantiateDurableEffect(RAGE, at("brune")), ours, instantiateDurableEffect(OURS, at("ari"))];
+    const r = expireEffects(effets, { kind: "dismissed", by: "brune", effectInstanceId: effets[0]!.instanceId });
+    expect(r.expired.map((x) => [x.effect.effectId, x.effect.bearer, x.reason])).toEqual([["rage", "brune", "dismissed"], ["ours", "brune", "ended"]]);
+    expect(r.kept.map((x) => x.bearer)).toEqual(["ari"]);
+  });
+});
