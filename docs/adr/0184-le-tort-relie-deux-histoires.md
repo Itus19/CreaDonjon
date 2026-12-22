@@ -1,7 +1,7 @@
 # 0184 — Le tort relie deux histoires
 
 **Date :** 2026-12-22
-**Statut :** proposée (V4-234, Fable). Prolonge l'ADR 0127 (les intrigues sont des gabarits distribués par le moteur) ; s'appuie sur les ADR 0104, 0122, 0136, 0148 et 0182. Cinq choix reviennent à l'auteur (fin du document).
+**Statut :** acceptée le 22 décembre 2026 : l'auteur a choisi « Fusionner » sur la PR #473, avec les cinq recommandations (V4-234, Fable). Prolonge l'ADR 0127 (les intrigues sont des gabarits distribués par le moteur) ; s'appuie sur les ADR 0104, 0122, 0136, 0148 et 0182. Les cinq choix de l'auteur sont en fin de document.
 
 ## Contexte
 
@@ -49,9 +49,9 @@ Aujourd'hui une intrigue naît d'un gabarit tiré au sort (`specs/intrigues.md` 
 - Jouable sans IA (V4-225) : chaque étape d'une intrigue de suite a sa phrase par défaut.
 - Détail : `specs/intrigues.md` §12 à §20 (le §20 est un exemple suivi sur trois intrigues).
 
-## Choix qui reviennent à l'auteur
+## Choix de l'auteur (22 décembre 2026 : les cinq recommandations retenues)
 
-| # | Question | Recommandation |
+| # | Question | Retenu |
 |---|---|---|
 | 1 | Où vit un tort ? | Un bloc `wrongs` sur la page de la ville, sans migration (plutôt qu'une table) |
 | 2 | Une intrigue née d'un acte du personnage ignore-t-elle la destinée, même en « anonyme » ? | Oui : c'est une conséquence, pas une destinée |
