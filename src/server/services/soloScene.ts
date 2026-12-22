@@ -7,10 +7,7 @@ import { faireConnaitreLesFiguresPubliques } from "@/src/server/services/testimo
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { jaugesDeSurvie } from "@/src/core/rules/survival";
 import type { Database } from "@/src/types/database";
-import { dropRoomsOutsideLocation, dropSketchesOutsideLocation, emptyScene, enterScene, leaveScene, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
-import { formatGameDate } from "@/src/core/calendar/formatDate";
-import { weekdayNameForDate } from "@/src/core/calendar/weekday";
-import type { CalendarConfigInput } from "@/src/core/schemas/calendar";
+import { dropRoomsOutsideLocation, dropSketchesOutsideLocation, emptyScene, enterScene, leaveScene, type SceneState } from "@/src/core/rules/scene";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listCombatsForCampaign } from "@/src/server/repos/combats";
 import { listEntitiesByIds, listEntitiesByKinds } from "@/src/server/repos/entities";
@@ -209,21 +206,6 @@ async function lieuVisible(
   const lecteurs = lecteursDuTour(genericPlayerViewer(params.campaignId), params.campaignId);
   const [page, sorties] = await Promise.all([resolveLocationPage(supabase, params.locationId, lecteurs), resolveMoveTargets(supabase, params.worldId, params.locationId, lecteurs.joueur)]);
   return { description: page.description, pieces: page.rooms.map((r) => r.name), sorties: sorties.map((l) => l.name) };
-}
-
-/**
- * V3-D2 — La date de la scene, formatee ("Mercredi 12 mars 1247"), pour
- * l'en-tete d'etat. `null` si le calendrier du monde n'a pas de date
- * "aujourd'hui" reglee a la precision du jour (`sceneCalendarDate`) : on
- * omet plutot que d'afficher une date inventee, meme principe que la
- * meteo d'avant ME-5.
- */
-export function sceneDateLabel(sceneDay: number, calendar: CalendarConfigInput): string | null {
-  const date = sceneCalendarDate(sceneDay, calendar);
-  if (date === null) return null;
-  const weekday = weekdayNameForDate(date, calendar);
-  const formatted = formatGameDate(date, calendar);
-  return weekday ? `${weekday} ${formatted}` : formatted;
 }
 
 /**

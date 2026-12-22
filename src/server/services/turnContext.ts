@@ -58,7 +58,7 @@ import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
 import { ligneDeRoute } from "@/src/core/voyage/recit";
-import { sceneDateLabel } from "@/src/server/services/soloScene";
+import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
