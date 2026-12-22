@@ -3,7 +3,7 @@ import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
-import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
+import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET } from "@/src/core/rules/targeting";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
@@ -867,7 +867,15 @@ export async function activateFeature(
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
     const decrit = teleport.to === "described";
-    const autreLigne = teleport.swap_with ? (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null) : null;
+    // V4-197 (Troc du filou) : `own_object:<règle>`, l'échange se fait avec l'objet de sort que qui agit a posé par cette règle.
+    const objetVise = teleport.swap_with?.startsWith(PREFIXE_PROPRE_OBJET) ? teleport.swap_with.slice(PREFIXE_PROPRE_OBJET.length) : null;
+    const autreLigne = teleport.swap_with
+      ? objetVise !== null
+        ? moi
+          ? objetDeSortDe(lignesTp, moi.id, objetVise)
+          : null
+        : (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null)
+      : null;
     if (teleport.companions) {
       const aM = (teleport.companions_within_m ?? 1.5).toLocaleString("fr-FR", { minimumFractionDigits: teleport.companions_within_m ? 0 : 2 });
       phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à ${aM} m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);

@@ -233,3 +233,16 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Limites :
   - le Désavantage imposé n'annule pas un Avantage que le jet avait déjà : le jet en attente ne dit pas s'il l'avait (il faudrait le porter dans la trentaine d'endroits qui fabriquent un jet) ;
   - les sauvegardes d'une zone qui dure (Esprits gardiens à chaque tour) ne lisent pas l'Auréole, seulement le lancer du sort.
+
+*Lot clerc, Domaine de la Ruse (22 décembre).*
+
+- Faveur du filou : soi ou une créature à 9 m, l'Avantage aux tests de Discrétion jusqu'au Repos long, un seul à la fois (`unique_per_source`).
+- Invocation de réplique : la réplique est un objet de sort sur le plan (la règle se convoque elle-même), qui tombe avec son effet (1 minute, révoqué, ou le clerc Neutralisé). Briques nouvelles :
+  - `summon.object_move` : la pose et le pas de l'objet viennent de la règle (gardés sur la ligne, `CLE_PAS_OBJET`), plus seulement de la table des sorts ; la réplique se pose à 9 m puis se déplace de 9 m par une action Bonus (jeton `deplacer-la-replique`) ;
+  - `self_attacks.advantage_with_own_object` (Distraction) et `party_attacks.advantage_near_own_object` (Distraction partagée), lus au jet sur le plan comme Loup et Lion (fauvesDuCoup.ts), contre une cible qui n'est pas Aveuglée ; en solo, l'attaque du personnage les lit aussi, dans ses propres effets déjà chargés ;
+  - `spell_origin.own_object` (Incantation) : en solo, une phrase qui dit « depuis » la réplique fait partir la zone du sort de l'objet (`ciblesDeZoneDuPj`, `origineNommee`) ; les objets de sort ne sont plus pris dans une zone ;
+- Troc du filou : `teleport.swap_with: "own_object:<règle>"` échange la place du clerc et de sa réplique (variante du déplacement) ; à la création, une variante téléporte le clerc à 9 m.
+- Réplique améliorée : la Distraction partagée par retouche des modificateurs de l'effet.
+- Limites :
+  - Illusion guérisseuse n'est pas jouée : rendre des PV à la fin de la réplique demande une brique de fin d'effet et le choix de la créature soignée (à esquisser) ;
+  - à la table, le MJ coche les cibles d'une zone : lancer depuis la réplique s'y fait à la main ; la réplique peut s'éloigner à plus de 36 m du clerc.

@@ -184,6 +184,10 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   // V4-197 (Voie du Cœur sauvage : Loup, Lion) : les attaques des autres autour du porteur, à ces mètres (`fauvesDuCoup.ts`).
   { target: "ally_attacks.advantage_near_bearer", category: "defense_trait" },
   { target: "enemy_attacks.disadvantage_vs_others", category: "defense_trait" },
+  // V4-197 (Invocation de réplique) : l'Avantage mesuré depuis l'objet de sort du porteur (fauvesDuCoup.ts).
+  { target: "self_attacks.advantage_with_own_object", category: "defense_trait" },
+  { target: "party_attacks.advantage_near_own_object", category: "defense_trait" },
+  { target: "spell_origin.own_object", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.
