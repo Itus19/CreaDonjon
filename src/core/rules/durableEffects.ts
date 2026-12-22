@@ -118,6 +118,8 @@ export interface ActiveDurableEffect {
   doubles?: number;
   /** V4-195 (Lien de protection) : il tombe quand porteur et source sont à plus de ces mètres. */
   finAuDelaDe?: number;
+  /** V4-197 (Rage du prédateur) : il tombe quand l'effet de cet id que porte le même porteur prend fin (`ends_with`). */
+  finitAvec?: string;
   /** V4-195 (Crosse des druides) : les armes auxquelles l'effet se lie à la pose (`held_weapon`) ; lu à la pose seulement, jamais stocké. */
   armesTenues?: string[];
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
@@ -357,6 +359,7 @@ export function instantiateDurableEffect(
     ...(at.form ? { form: at.form } : {}),
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
+    ...(def.ends_with ? { finitAvec: def.ends_with } : {}),
     ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
@@ -563,7 +566,11 @@ export function expireEffects(effects: readonly ActiveDurableEffect[], ev: Expir
     if ("next" in r) kept.push(r.next);
     else expired.push({ effect: e, reason: r.reason });
   }
-  return { kept, expired };
+  // V4-197 (Rage du prédateur) : ce qui tombe avec un effet fini du même porteur (`ends_with`), sans cascade plus loin.
+  const finis = new Set(expired.map((x) => `${x.effect.bearer}|${x.effect.effectId}`));
+  const avec = kept.filter((e) => e.finitAvec !== undefined && finis.has(`${e.bearer}|${e.finitAvec}`));
+  if (avec.length === 0) return { kept, expired };
+  return { kept: kept.filter((e) => !avec.includes(e)), expired: [...expired, ...avec.map((effect) => ({ effect, reason: "ended" as const }))] };
 }
 
 export type TokenResult =
@@ -755,6 +762,8 @@ export const zStoredEffectPayload = z.object({
   /** V4-195 : absent des lignes antérieures. */
   doubles: z.number().int().min(0).max(5).optional(),
   finAuDelaDe: z.number().positive().max(1000).optional(),
+  /** V4-197 : absent des lignes antérieures. */
+  finitAvec: z.string().min(1).max(60).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
@@ -826,6 +835,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.malediction ? { malediction: e.malediction } : {}),
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
+      ...(e.finitAvec ? { finitAvec: e.finitAvec } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),

@@ -78,7 +78,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortDansLAttaque, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
-import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, poserRepli, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -1296,6 +1296,10 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-197 (Rage du prédateur : Aigle) : un effet étiqueté `disengaged` posé sur soi vaut Se désengager ce tour-ci.
+  if (plan.plan.applied.some((a) => a.bearer === params.entityId && a.tags?.includes("disengaged"))) {
+    await poserRepli(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+  }
   // V4-197 (Vitalité de l'arbre) : des PV temporaires qui tombent avec un effet du donneur (la Rage) : le lien se pose
   // sur cet effet, une fois posé (plus haut, par la même activation, ou plus tôt).
   const finAvec = found.effects.flatMap((e) => (e.action === "temp_hp" && e.ends_with ? [e.ends_with] : []))[0];

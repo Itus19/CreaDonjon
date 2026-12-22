@@ -247,6 +247,7 @@ import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFic
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
 import { attireeEnZones, attireLesTirs, cibleAttireeParUnBouclier } from "@/src/core/rules/maledictions";
@@ -2389,6 +2390,9 @@ async function jouerTourDesPnjSansSelles(
       const effetsDuPnj = (await effetsDeLaLigne(pnj))?.attaque;
       // V4-92 : par vent fort, une attaque à distance avec une arme a le désavantage (la scène dit le vent du personnage).
       const dansLeVent = attaque.ranged && !attaque.melee && ventFortSurLaScene(scene, pj.entity_id);
+      // V4-197 (Loup, Lion) : les effets d'un barbare autour du coup, lus dans les effets du combat (une fois pour le tour des PNJ).
+      effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), callerIsGm: true });
+      const fauves = fauvesDeLAttaque({ effets: effetsDuCombatLus, lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), attaquant: pnj, cible, posDe: (l) => at[l.id] ?? null });
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
         ...(crie ? ["cri de guerre : avantage"] : []),
@@ -2402,6 +2406,7 @@ async function jouerTourDesPnjSansSelles(
         ...marques.notes.map((n) => n.replace(/\.$/, "").replace(/ à ce jet$/, "")),
         ...(enSituation && enSituation.avantage !== "normal" ? [`${enSituation.raisons.join(", ")} : ${enSituation.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
         ...(dansLeVent ? [`${RAISON_DU_VENT_FORT} : désavantage`] : []),
+        ...(fauves ? [`${fauves.raisons.join(", ")} : ${fauves.avantage === "advantage" ? "avantage" : "désavantage"}`] : []),
       ];
       const sape = notes.length > 0 ? ` (${notes.join(" ; ")})` : "";
       // V4-105 (D9, D10) : ce que les états font à cette attaque (au corps à corps, il est au contact) et aux sauvegardes de la cible.
@@ -2435,7 +2440,7 @@ async function jouerTourDesPnjSansSelles(
       const attaqueJouee = affaibli ? { ...attaqueAvecBonus, damage: attaqueAvecBonus.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus - affaibli.malusAuxDegats } : d)) } : attaqueAvecBonus;
       // V4-184 : son avantage par les marques, et le désavantage d'un souffle affaiblissant à ses attaques de Force.
       const avantageDesMarques = affaibli && enForce ? combinerTous(marques.advantage, "disadvantage") : marques.advantage;
-      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : []), ...(dansLeVent ? (["disadvantage"] as const) : [])]);
+      const avantageDuJet = combinerTous(...[situation.avantage, ...(enSituation ? [enSituation.avantage] : []), ...(effetsDuPnj ? [effetsDuPnj.etat] : []), ...(dansLeVent ? (["disadvantage"] as const) : []), ...(fauves ? [fauves.avantage] : [])]);
       const optionsDuJet = {
         attacksAgainst: { advantage: avantageDuJet, critOnHit: situation.critiqueAuContact, noCrit: situation.critiqueJamais },
         saveOutcomes,

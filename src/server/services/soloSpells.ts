@@ -546,7 +546,11 @@ export async function castSoloSpell(
   // V4-171 : « intervention divine » dans la phrase — le sort part à son niveau sans emplacement ; `castSpell` vérifie le droit.
   const intervention = interventionDemandee(params.text ?? "") && ctx.sheet.features.some((f) => f.key === INTERVENTION_DIVINE) && objet === null && params.dejaPaye !== true;
   const granted0 = ctx.sheet.grantedSpells.some((g) => g.key === spell.key) || params.dejaPaye === true || objet !== null || intervention;
-  const mode = granted0
+  // V4-197 (Orateur animal) : un sort accordé seulement en rituel part toujours en rituel, sans emplacement.
+  const enRituelSeulement = ctx.sheet.grantedSpells.some((g) => g.key === spell.key && g.ritualOnly) && objet === null && params.dejaPaye !== true;
+  const mode = enRituelSeulement
+    ? ({ ok: true, ritual: true } as const)
+    : granted0
     ? ({ ok: true, ritual: false } as const)
     : slotCastMode({
         spellcasting: ctx.spellcastingData,

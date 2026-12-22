@@ -201,3 +201,17 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Branches de l'arbre ne s'offre qu'au tour d'un ennemi (accepté par Gab : une offre à chaque tour d'allié encombrerait la table) ;
   - Force vivifiante se joue une fois par tour, pas seulement au début du tour ;
   - une arme qu'on peut lancer (lance) visée au-delà de 1,50 m à la table part en lancer, même dans l'allonge de la Rossée.
+
+*Lot barbare, Voie du Cœur sauvage (22 décembre).*
+
+- Orateur animal et Orateur de la nature : sorts accordés, Sagesse, brique nouvelle `granted_spells[].ritual_only` (`FeatureSpell.ritualOnly`, `GrantedSpell.ritualOnly`). En solo, le sort part toujours en rituel (sans emplacement, dix minutes de plus, refusé en combat) ; à la table, `castSpell` ne dépense aucun emplacement.
+- Rage du prédateur et Puissance de la faune : une activation juste après la Rage (`after_rule`), une utilisation rendue à chaque entrée en Rage, trois variantes. Briques nouvelles :
+  - `ends_with` d'un effet qui dure (`ActiveDurableEffect.finitAvec`) : il tombe avec l'effet de cet id que porte le même porteur ; `expireEffects` le fait tomber dans la même passe que la Rage ;
+  - l'étiquette d'effet `disengaged` : posée sur soi, elle vaut Se désengager ce tour-ci (`poserRepli`), pour l'Aigle (avec la Vitesse en plus pour Foncer, puis `action_as_bonus.dash` et `.disengage`) ;
+  - les cibles `ally_attacks.advantage_near_bearer` (Loup) et `enemy_attacks.disadvantage_vs_others` (Lion), en mètres, lues au jet sur le plan (fauvesDuCoup.ts au noyau et au service) : à la table dans `targetedRoll` (les effets du combat déjà lus quand une créature sans fiche de PJ est en jeu), en solo dans le tour des PNJ (compagnons compris) ;
+  - la référence `armor.worn` des vitesses spéciales (Faucon : vol égal à la Vitesse sans armure).
+  - Ours : Résistances par modificateurs ; Coup de bélier : offert à chaque touche au corps à corps (`when.wielding: melee`), suite sur la cible filtrée `max_size: large`, À terre.
+- Aspect de faune : une activation hors combat, une utilisation par Repos long, trois effets permanents qui se remplacent (Vision dans le noir +18 m, escalade, nage).
+- Limites :
+  - Aspect de faune se change hors combat une fois entre deux Repos longs, pas seulement à la fin d'un Repos long ;
+  - Loup et Lion ne jouent pas quand un personnage attaque un autre personnage à la table (les effets du combat ne sont pas lus dans ce cas).

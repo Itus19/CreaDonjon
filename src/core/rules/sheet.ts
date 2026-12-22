@@ -196,6 +196,8 @@ export interface FeatureSpell {
   inWildShape?: true;
   /** V4-197 (Carte stellaire) : accordé seulement tant que l'objet fabriqué ainsi nommé (`objetFabrique`) est tenu en main. */
   whileHolding?: string;
+  /** V4-197 (Orateur animal) : seulement comme rituel. */
+  ritualOnly?: true;
 }
 
 export interface ResolvedFeature {
@@ -244,6 +246,8 @@ export interface GrantedSpell {
   freeCast?: FreeCastResolu;
   /** V4-197 : se lance aussi sous Forme sauvage. */
   inWildShape?: true;
+  /** V4-197 (Orateur animal) : seulement comme rituel (sans emplacement, dix minutes de plus). */
+  ritualOnly?: true;
 }
 
 export type Warning =
@@ -1340,7 +1344,8 @@ export function characterSheet(
     : vitesseAvantMoitie;
 
   // Temps 3 : les vitesses spéciales, qui peuvent lire la vitesse au sol (« vitesse de vol égale à votre vitesse »).
-  allModifiers.push(...materialize(bruts.filter(pourVitessesSpeciales), { ...abilityRefs, speed: speed.value }));
+  // V4-197 (Faucon) : `armor.worn` (1 en armure, 0 sinon), pour une vitesse « à condition de ne pas porter d'armure ».
+  allModifiers.push(...materialize(bruts.filter(pourVitessesSpeciales), { ...abilityRefs, speed: speed.value, "armor.worn": categorie === "none" ? 0 : 1 }));
   const speeds: DerivedSheet["speeds"] = {};
   for (const sp of SPECIAL_SPEEDS) {
     if (!allModifiers.some((m) => m.target === `speed.${sp}`)) continue;
@@ -1531,6 +1536,7 @@ export function characterSheet(
         label: f.label,
         alwaysPrepared: s.alwaysPrepared,
         ...(s.inWildShape ? { inWildShape: true as const } : {}),
+        ...(s.ritualOnly ? { ritualOnly: true as const } : {}),
         // V4-167 (Ressourcement) : le lancer gratuit peut venir plus tard que le sort.
         ...(s.freeCast && (s.freeCast.from_level ?? 1) <= niveau ? lancerGratuitResolu(s.freeCast, s.classKey ? progressionAt(ruleset.classes[s.classKey]?.progression, niveau) : {}, Object.fromEntries(ABILITIES.map((a) => [a, abilities[a].mod]))) : {}),
         ...(s.ability
