@@ -15,6 +15,30 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Ce qu'elle détruit revient dans la simulation par V4-220.
 - V4-42 fait peser monstres et magie sur l'**histoire passée** ; ce ticket les fait vivre au **présent**. V4-43 donne les lieux où la menace a sa source.
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §17.
+
+*Le noyau.* Un module `src/core/threats/` : `THREAT_KINDS` (cinq genres), `zThreatState` (genre, source, cause, étape, dates, réponse de la ville), `causesDeMenace(instantané, ville, intrigues)` (les causes réelles du §17.2, chacune avec l'identifiant de son fait), `germerUneMenace(causes, réglage, graine)`, `avancerLaMenace(état, ville, semaine)`, `reponseDeLaVille(régime, notables)`, `creaturesDeLaMenace(genre, étape, fiches)`.
+
+*Le stockage.* Une page réservée au MJ avec un bloc `threat`, comme une intrigue (ADR 0127). Aucune table.
+
+*Les créatures.* `creaturesDeLaMenace` reçoit les fiches du ruleset de la partie et choisit par type de créature et indice de dangerosité borné par l'étape. Liste vide : la menace ne naît pas. Aucun chiffre de jeu dans ce module (règle 8).
+
+*Les torts.* Une victime écrit un tort `death` ou `abduction` avec `authorId = null` et `threatId` (V4-235). `reponseAuTort` n'offre alors ni vengeance ni plainte : le porteur demande de l'aide (une offre de quête, `contact.ts`) ou ne fait rien.
+
+*Le serveur.* La menace avance dans `catchUpCity`, après les intrigues. Ses indices et ses demandes d'aide passent par les chemins des intrigues.
+
+*Le retour dans la simulation.* `choc_de_regime`, `reserves_detruites`, `mort_de_notable` (V4-220). Si un village perdu demande un fait absent de la liste fermée, s'arrêter et demander. Tant que V4-220 n'est pas fait, s'en tenir aux deltas du régime.
+
+*Pièges.* Pas de menace sans cause : tester un monde d'essai sans bataille, ruine ni épidémie. Une réponse de la ville ralentit, elle ne détruit pas. Ne pas doubler V4-42 : ce module ne touche pas à l'histoire passée.
+
+*Tests en plus.* Les cinq du ticket, plus : une seule menace active par ville ; le débit moyen par densité tient sur vingt graines.
+
+*Écran.* Aucun.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

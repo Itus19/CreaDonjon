@@ -14,6 +14,26 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Le réglage de densité (`settings.ts`) borne le tout.
 - Le fil rouge (`redThread.ts`) n'est pas touché.
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §13.2, §14, §18.1 (champ `follows`), §18.2, et les cinq gabarits de suite du §18.3.
+
+*Les fonctions.* `reponseAuTort(porteur, tort, ville, graine)` : la table du §13.2 vit dans une constante du noyau, pas dans des `if`. `temoinQuiFaitChanter(tort, vivier)`. `chanceDeTrouver(tort, chercheur, ville)` et `avancerLaRecherche(état, tort, semaine)` (§14). `germerDUnTort(torts, vivier, actives, réglage, graine)` rend l'intrigue à ouvrir ou rien, en appliquant dans l'ordre les bornes du §18.2.
+
+*Le gabarit de suite.* `zIntrigueTemplate` gagne `follows?: { wrongs, answer }`. `castIntrigue` reçoit `fixed: { instigator, target }` : les deux rôles sont posés, le reste se distribue comme d'habitude. `IntrigueState` gagne `wrongId?` et `seeking?` (facultatifs, `__v` inchangé).
+
+*L'issue.* Aboutie : le tort d'origine passe à `avenged` ou `repaired`, et les effets écrivent le tort suivant avec `cause.wrongId` et `rank + 1` (V4-235). Échouée : le tort reste ; `prix_du_sang` refusé multiplie son poids par 1,5.
+
+*Le serveur.* `catchUpCity` appelle `germerDUnTort` avant `chooseIntrigue`. Une seule germination par semaine et par ville, comme aujourd'hui.
+
+*Pièges.* Ne pas tirer la réponse au dé : c'est une note, la graine ne départage que deux notes proches. Un porteur déjà instigateur d'une intrigue active attend. La recherche qui désigne un innocent ne modifie pas `knownBy` : elle fixe une cible fausse dans l'intrigue, et le tort d'origine reste ouvert. Le fil rouge n'est pas touché (`redThread.ts`).
+
+*Tests en plus.* Les quatre cibles de réglage du §13.2 et les trois du §18.2. Au rang 4, aucune vengeance. Au-delà de trois morts en un an, plus de réponse mortelle. Une ville `calm` ne porte jamais deux intrigues de suite.
+
+*Budget.* La germination d'une ville sous 2 ms avec quarante torts vivants.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

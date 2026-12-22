@@ -14,6 +14,24 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Le vengeur devient une personne suivie : sa page, sa psyché, ses propres relations.
 - Annuler le tour défait le tort et tout ce qui en est né.
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §15, §14 pour la recherche ; `specs/reputation.md` §2 pour les hauts faits.
+
+*Le noyau.* `tortDuHautFait(hautFait, témoins)` : table nature du haut fait → nature du tort (§12.2), `knownBy` d'après `witness_ids` et `named` (§15.1). `CastOptions.consequenceOf` place le personnage en cible sans lire `playerMayTakeRoles` (§15.2) ; un test vérifie que `anonymous` n'y change rien. `prixDeLaReparation(tort, trainDeVie)` : une table du noyau, validée par l'auteur (règle 8). `reponseDuPersonnage(geste, tort, porteur)` pour les cinq gestes du §15.4.
+
+*Le serveur.* Le tort s'écrit dans l'écriture qui insère déjà le haut fait (`pc_deeds`), avec `cause = { kind: "deed", id }`. « Annuler ce tour » retire le haut fait par son `source_event_id` et rétablit le bloc `wrongs` par `block_before` : vérifier que les deux partent ensemble. La famille de la victime se matérialise par V4-238 au moment où un porteur est distribué, pas avant.
+
+*Les étapes d'approche* (§15.3) sont des étapes du gabarit de suite, avec leurs indices ; leur phrase par défaut sert au cran « sans récit » (V4-225). Le test de Perception passive est choisi par le moteur (ADR 0104).
+
+*Pièges.* Ne rien lire dans le récit : pas de haut fait, pas de tort. Un haut fait faux (`is_true = false`, une rumeur inventée) n'écrit pas de tort, mais peut désigner le personnage à tort dans une recherche. `victoire` (il se défendait) écrit un tort `death` comme un meurtre : les proches pleurent aussi un agresseur ; la légitimité pousse seulement vers la plainte plutôt que la vengeance. Tuer le vengeur ne ferme pas le tort d'origine.
+
+*Tests en plus.* Les cinq du ticket, plus : en destinée `anonymous`, l'intrigue vise quand même le personnage ; un meurtre devant témoins qui ne savent pas son nom ouvre une recherche ; mentir avec succès relance la recherche.
+
+*Écran.* Aucun écran nouveau : les étapes arrivent par la scène et le journal. Si une demande de réparation réclame un geste à l'écran, c'est une « demande » de la grammaire des mécaniques (ADR 0179), sans esquisse.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

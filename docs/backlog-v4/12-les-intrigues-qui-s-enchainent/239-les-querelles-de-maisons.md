@@ -11,6 +11,26 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Une issue qui change qui règne passe par les faits qui pèsent de V4-220, pour que l'histoire annuelle la reprenne.
 - Les règles de succession par peuple viennent de V4-44 ; sans lui, une règle simple par défaut (aînesse).
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §16.3, §18.1 (conditions `kin`, `house`, `age`), et les sept gabarits de maison du §18.3.
+
+*Le langage.* Les trois conditions entrent dans `zRoleCondition` ; `castIntrigue` les lit sur les liens de famille du vivier (V4-238). `CastPerson` gagne `houseId?`, `houseRank?`, `age?`.
+
+*Les déclencheurs.* `declencheursDeMaison(maison, faits, semaine)` : une mort (état `dead`, `character.death`, tort `death`), un âge atteint, une ruine, une guerre finie dans l'instantané. Un déclencheur ouvre son gabarit par `castIntrigue` avec les rôles de famille fixés ; il passe dans la germination après les torts et avant le hasard (§18.2).
+
+*La succession.* Deux prétendants adultes de droits proches : `succession_disputee`. Un seul héritier adulte : rien. Un héritier trop jeune : `tutelle_d_un_heritier`. Sans V4-44, l'aînesse ; quand V4-44 existe, lire sa règle, sans la recopier.
+
+*Deux villes.* L'intrigue germe dans une ville ; son tort s'écrit dans le bloc `wrongs` de la ville de la maison lésée (une écriture de plus dans le même lot).
+
+*Qui règne.* Une issue qui tue ou écarte une personne régnante écrit `mort_de_notable` (V4-220) ; ne jamais écrire une succession soi-même. Tant que V4-220 n'est pas fait, l'issue s'en tient aux états et aux torts.
+
+*Pièges.* Un tort `legendaire` porté par une maison peut durer des générations : la cible « aucune maison vidée » se tient par la borne de peur et le rang (§18.2), pas par un garde-fou propre.
+
+*Tests en plus.* Les quatre du ticket, plus : un enfant caché ne se révèle qu'adulte ou à la mort du parent ; chaque gabarit de maison trouve preneur dans un vivier d'essai à trois maisons (à écrire dans `vivierEssai.ts`).
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

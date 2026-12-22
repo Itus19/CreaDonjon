@@ -1,4 +1,4 @@
-# ☐ V4-234 — Concevoir les intrigues qui s'enchaînent : ADR et spécification · `M` · sans modèle IA · Modèle conseillé : Fable
+# ☑ V4-234 — Concevoir les intrigues qui s'enchaînent : ADR et spécification · `M` · sans modèle IA · Modèle conseillé : Fable
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -19,9 +19,14 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 
 **Critères d'acceptation**
 - [ ] L'ADR est accepté par l'auteur, chaque point tranché.
-- [ ] La spec donne un exemple suivi sur trois intrigues enchaînées, dont une née d'un acte du personnage.
-- [ ] Tout changement de schéma est nommé ; aucune règle absolue contredite.
+- [x] La spec donne un exemple suivi sur trois intrigues enchaînées, dont une née d'un acte du personnage.
+- [x] Tout changement de schéma est nommé ; aucune règle absolue contredite.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (22 décembre 2026, Fable).
+- **ADR 0184** « Le tort relie deux histoires », proposée : douze points tranchés avec leur recommandation, et cinq choix laissés à l'auteur (stockage, destinée, riposte, contenu dur, réglage des menaces).
+- **`specs/intrigues.md` §12 à §20** : le tort et son bloc `wrongs`, les porteurs et les sept réponses, la recherche de l'auteur, le personnage à l'origine, les familles et les maisons, les menaces, le langage des gabarits et vingt-huit gabarits nouveaux, ce que V4-220, V4-222 et V4-47 prennent et laissent, un exemple suivi sur trois intrigues dont une née d'un acte du personnage.
+- **Lignes directrices** écrites dans V4-235 à V4-241.
+- **Schéma** : aucune migration. Deux types de bloc nouveaux (`wrongs`, `threat`), des champs facultatifs sur l'état d'une intrigue et sur le gabarit. Aucune règle absolue contredite.
+- Le premier critère (l'ADR acceptée) attend la réponse de l'auteur aux cinq choix.
