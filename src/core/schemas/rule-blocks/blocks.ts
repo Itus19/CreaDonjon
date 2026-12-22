@@ -642,6 +642,11 @@ export const zForcedSaveFailuresBlockData = z.object({
         channel_divinity: z.literal(true).optional(),
         /** V4-197 (Fragilisation occulte) : la cible porte cet effet qui dure (son `id`), posé par la lanceuse. */
         target_effect: z.string().min(1).optional(),
+        /**
+         * V4-197 (Auréole) : seulement contre un sort qui inflige l'un de ces types de dégâts. Avec `channel_divinity`,
+         * `spells` nomme alors les activations de Conduit divin visées (Radiance de l'aube).
+         */
+        spell_damage_types: z.array(z.string().min(1)).min(1).max(13).optional(),
       })
       .refine((r) => r.target_condition !== undefined || r.caster_condition !== undefined || r.caster_effect !== undefined || r.within_own_aura !== undefined || r.target_effect !== undefined, {
         message: "Une condition est requise : un état ou un effet de la cible, un état ou un effet de la lanceuse, ou son aura.",

@@ -499,6 +499,14 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: d + bonus, dice });
           break;
         }
+        case "impose_disadvantage": {
+          // V4-197 : un second d20, le plus bas gardé. Le jet ne dit pas s'il avait l'Avantage : il n'est pas annulé.
+          if (roll.natural === null) break;
+          const d = rollDie(20, rng);
+          if (d < roll.natural) roll = { ...roll, total: roll.total - roll.natural + d, natural: d };
+          steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
+          break;
+        }
         case "set_natural": {
           if (roll.natural === null) break;
           roll = { ...roll, total: roll.total - roll.natural + op.value, natural: op.value };
@@ -637,7 +645,7 @@ function attempt<T>(f: () => T): T | Error {
   }
 }
 
-const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
+const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
 
 /**
  * La réaction changerait-elle l'issue ? Seulement quand rien n'est laissé au

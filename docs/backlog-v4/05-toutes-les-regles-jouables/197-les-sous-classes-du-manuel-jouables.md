@@ -223,3 +223,13 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Bénédiction du dieu de la guerre : une activation pour une utilisation de Conduit divin et l'action Bonus, deux variantes (arme spirituelle, bouclier de la foi). Briques nouvelles `cast_spell.no_concentration` et `cast_spell.max_rounds` : les effets du sort lancé ainsi se passent de Concentration, durent au plus 10 rounds, tombent quand le clerc est Neutralisé (la fin `source_incapacitated` de Rempart de force, qui couvre aussi la mort) et quand il relance le sort (traités comme uniques par source).
 - Avatar de la bataille : Résistances par modificateurs.
 - Les sorts du domaine étaient déjà accordés par l'import (table « Sorts du Domaine »).
+
+*Lot clerc, Domaine de la Lumière (22 décembre).*
+
+- Éclat protecteur : une Réaction sur l'attaque d'un ennemi que le clerc voit à 9 m, avant l'issue. Opération de jet nouvelle `impose_disadvantage` : un second d20, le plus bas gardé (proposée aussi dans l'éditeur de briques). Utilisations : le modificateur de Sagesse (minimum 1).
+- Éclat protecteur amélioré : retouche de recharge (Repos court) et retouche nouvelle `activation.<id>.follow_up`, qui branche sur la réaction la suite `eclat-protecteur-pv` (2d6 + Sagesse de points de vie temporaires à la cible de l'attaque).
+- Radiance de l'aube : Émanation de 9 m aux créatures choisies, JS de Constitution, 2d10 + niveau de Clerc radiants, la moitié sur une réussite. Champ nouveau d'activation `dispels_zones` : en combat, les Ténèbres magiques qui touchent le disque autour du clerc sont dissipées, quel que soit leur niveau (`zonesDissipeesDansLeRayon`, que réutilise `zonesDissipees`).
+- Auréole : un effet d'une minute (Lumière vive 18 m, faible 9 m de plus), une aura de 18 m sans modificateur, et deux sauvegardes au Désavantage (`forced_save_failures`) : contre la Radiance de l'aube (avec `channel_divinity`, `spells` nomme désormais les activations visées) et contre les sorts de feu ou radiants (champ nouveau `spell_damage_types`, types lus par `typesDeDegatsDuSort` dans le bloc d'effets du sort, en solo et à la table, seulement quand une règle en dépend).
+- Limites :
+  - le Désavantage imposé n'annule pas un Avantage que le jet avait déjà : le jet en attente ne dit pas s'il l'avait (il faudrait le porter dans la trentaine d'endroits qui fabriquent un jet) ;
+  - les sauvegardes d'une zone qui dure (Esprits gardiens à chaque tour) ne lisent pas l'Auréole, seulement le lancer du sort.

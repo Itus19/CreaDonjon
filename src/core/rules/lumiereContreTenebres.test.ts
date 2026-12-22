@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { zZoneBrick } from "../schemas/rule-blocks/effectVocabulary";
-import { figerZone, zonesDissipees, zZoneFigee, type ZonePosee } from "./zones";
+import { figerZone, zonesDissipees, zonesDissipeesDansLeRayon, zZoneFigee, type ZonePosee } from "./zones";
 
 /**
  * V4-195 — Lumière du jour et Ténèbres : « si une partie de la zone de ce sort
@@ -35,6 +35,13 @@ describe("zonesDissipees", () => {
   it("Ténèbres (niveau 2 au plus) ne dissipe pas Lumière du jour (niveau 3)", () => {
     const ombre = posee("ombre", figerZone(tenebres, { "slot.level": 2 }), 10);
     expect(zonesDissipees(ombre, [posee("soleil", figerZone(jour, { "slot.level": 3 }), 0)])).toEqual([]);
+  });
+
+  it("V4-197 (Radiance de l'aube) : un disque autour de soi dissipe les Ténèbres qu'il touche, quel que soit leur niveau", () => {
+    const haut = posee("haut", figerZone(tenebres, { "slot.level": 5 }), 10);
+    const loin = posee("loin", figerZone(tenebres, { "slot.level": 2 }), 20);
+    const soleil = posee("soleil", figerZone(jour, { "slot.level": 3 }), 5);
+    expect(zonesDissipeesDansLeRayon({ centre: { x: 0, y: 0 }, rayon: 9, what: "magical_darkness" }, [haut, loin, soleil]).map((z) => z.instanceId)).toEqual(["haut"]);
   });
 
   it("une zone sans `dispels` ne dissipe rien", () => {

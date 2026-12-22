@@ -44,7 +44,7 @@ import { spellExplicitTermsFr } from "@/src/i18n/fr";
 import type { IntentAction } from "@/src/core/rules/intent";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { optionEnBonusDuSolo } from "@/src/core/rules/sortsRapides";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
@@ -477,6 +477,8 @@ async function issuesImposeesEnSolo(
   // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
   const casterEffects = params.ctx.activeEffects.map((e) => e.effectId);
   const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles, ctx: params.ctx, lanceuse: lanceur, cibles: visees.map((v) => v.ligne) });
+  // V4-197 (Auréole) : les types de dégâts du sort, lus seulement pour une règle qui en dépend.
+  const spellDamageTypes = regles.some((r) => r.spell_damage_types) ? typesDeDegatsDuSort((await resolveEntryBlocksInRuleset(supabase, params.ctx.rulesetId, params.spellKey))?.blocksByType.get("effects")) : [];
   for (const v of visees) {
     const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === v.ligne.entity_id) || e.combat_participant_id === v.ligne.id);
     const issue = saveRuleOutcome(regles, {
@@ -488,6 +490,7 @@ async function issuesImposeesEnSolo(
       casterConditions,
       casterEffects,
       withinAurasOf: dansLAura.get(v.ligne.id) ?? [],
+      spellDamageTypes,
     });
     if (issue) issues.set(v.id, issue);
   }

@@ -190,6 +190,15 @@ describe("eligibleReactions : qui peut réagir", () => {
 });
 
 describe("applyRollOperations : ce que la réaction fait au jet", () => {
+  it("V4-197 (Éclat protecteur) : le Désavantage imposé garde le plus bas de deux d20", () => {
+    const jet: PendingRoll = { ...attaque(), natural: 15, total: 20 };
+    const bas = applyRollOperations(jet, [{ actorId: "clerc", operations: [{ op: "impose_disadvantage" }], numbers: {} }], des(4));
+    expect([bas.roll.natural, bas.roll.total]).toEqual([5, 10]);
+    const haut = applyRollOperations(jet, [{ actorId: "clerc", operations: [{ op: "impose_disadvantage" }], numbers: {} }], des(17));
+    expect([haut.roll.natural, haut.roll.total]).toEqual([15, 20]);
+    expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "enemy", when: "rolled" }, [{ op: "impose_disadvantage" }]).length).toBeGreaterThan(0);
+  });
+
   it("Chance relance le 1 ; le nouveau dé s'impose", () => {
     const sauv: PendingRoll = { ...attaque(), roller: "lia", kind: "save", target: null, ac: null, dc: 12, natural: 1, total: 3 };
     const r = applyRollOperations(sauv, [{ actorId: "lia", operations: CHANCE.roll_operations!, numbers: {} }], des(13));

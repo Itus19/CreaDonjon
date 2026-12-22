@@ -22,6 +22,23 @@ export interface SaveAgainstSpell {
   channelDivinity?: boolean;
   /** V4-197 (Fragilisation occulte) : les effets qui durent sur la cible, avec leur source (`effetsAvecSource`). */
   targetEffects?: readonly { effectId: string; source: string }[];
+  /** V4-197 (Auréole) : les types de dégâts du sort (`typesDeDegatsDuSort`) ; inconnus, une règle qui en demande ne joue pas. */
+  spellDamageTypes?: readonly string[];
+}
+
+/** V4-197 — les types de dégâts qu'un bloc d'effets peut infliger (effets, branches et variantes), sans doublon. */
+export function typesDeDegatsDuSort(bloc: unknown): string[] {
+  const vus = new Set<string>();
+  const parcourir = (x: unknown): void => {
+    if (Array.isArray(x)) x.forEach(parcourir);
+    else if (x && typeof x === "object") {
+      const o = x as Record<string, unknown>;
+      if ((o.action === "deal_damage" || o.op === "add_damage") && typeof o.damage_type === "string") vus.add(o.damage_type);
+      Object.values(o).forEach(parcourir);
+    }
+  };
+  parcourir(bloc);
+  return [...vus];
 }
 
 /** Une règle s'applique-t-elle à cette sauvegarde ? Toutes ses conditions doivent tenir. */
@@ -29,7 +46,13 @@ function sApplique(r: ForcedSaveFailuresBlockData["failures"][number], save: Sav
   // V4-197 : une option de Conduit divin n'est touchée que par une règle qui le dit ; elle n'a pas de liste de sorts.
   if (save.channelDivinity) {
     if (!r.channel_divinity) return false;
-  } else if (r.spells && !r.spells.includes(save.spellKey)) return false;
+    // V4-197 (Auréole) : une règle qui nomme ses activations ne vaut que pour elles.
+    if (r.spells && !r.spells.includes(save.spellKey)) return false;
+  } else {
+    // Avec `channel_divinity`, `spells` nomme des activations : la règle ne vaut alors pas pour les sorts.
+    if (r.spells && (r.channel_divinity || !r.spells.includes(save.spellKey))) return false;
+    if (r.spell_damage_types && !r.spell_damage_types.some((t) => (save.spellDamageTypes ?? []).includes(t))) return false;
+  }
   if (r.caster_effect !== undefined && !(save.casterEffects ?? []).includes(r.caster_effect)) return false;
   if (r.within_own_aura !== undefined && !(save.withinAurasOf ?? []).includes(r.within_own_aura)) return false;
   if (r.target_condition !== undefined && !save.targetConditions.some((c) => c.key === r.target_condition && (!r.imposed_by_caster || c.sourceId === save.casterId))) return false;

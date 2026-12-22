@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { conditionsWithSource, etatsDeLaLanceuse, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy } from "./forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveAutomaticallyFails, saveRuleOutcome, isCharmedBy, typesDeDegatsDuSort } from "./forcedSaveFailure";
 import { zForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 
 /**
@@ -102,5 +102,36 @@ describe("V3.1-199 — un charmé n'attaque pas celle qui le charme", () => {
     expect(isCharmedBy(["charmed"], [charme], ["participant:p2"])).toBe(false);
     expect(isCharmedBy(["charmed"], [], ["lyra"])).toBe(false);
     expect(isCharmedBy([], [charme], ["lyra"])).toBe(false);
+  });
+});
+
+/**
+ * V4-197 (Auréole) — le Désavantage aux sauvegardes contre les sorts de feu ou radiants de la lanceuse, et contre une
+ * activation de Conduit divin nommée, tant qu'elle porte l'effet et que la cible se tient dans son aura. Données inventées.
+ */
+describe("une sauvegarde changée selon les dégâts du sort ou l'activation nommée", () => {
+  const regles = zForcedSaveFailuresBlockData.parse({
+    failures: [
+      { spell_damage_types: ["fire", "radiant"], caster_effect: "halo", within_own_aura: "halo-regle", imposed_by_caster: false, outcome: "disadvantage" },
+      { channel_divinity: true, spells: ["eclat"], caster_effect: "halo", within_own_aura: "halo-regle", imposed_by_caster: false, outcome: "disadvantage" },
+    ],
+  }).failures;
+  const base = { casterId: "c", targetConditions: [], casterConditions: [], casterEffects: ["halo"], withinAurasOf: ["halo-regle"] };
+
+  it("un sort de feu : Désavantage ; un sort de froid ou aux dégâts inconnus : rien", () => {
+    expect(saveRuleOutcome(regles, { ...base, spellKey: "boule", spellDamageTypes: ["fire"] })).toBe("disadvantage");
+    expect(saveRuleOutcome(regles, { ...base, spellKey: "cone", spellDamageTypes: ["cold"] })).toBeNull();
+    expect(saveRuleOutcome(regles, { ...base, spellKey: "cone" })).toBeNull();
+  });
+
+  it("l'activation de Conduit divin nommée seulement, et rien sans l'effet sur la lanceuse", () => {
+    expect(saveRuleOutcome(regles, { ...base, spellKey: "eclat", channelDivinity: true })).toBe("disadvantage");
+    expect(saveRuleOutcome(regles, { ...base, spellKey: "renvoi", channelDivinity: true })).toBeNull();
+    expect(saveRuleOutcome(regles, { ...base, casterEffects: [], spellKey: "boule", spellDamageTypes: ["radiant"] })).toBeNull();
+  });
+
+  it("les types de dégâts d'un bloc d'effets, branches et variantes comprises", () => {
+    const bloc = { effects: [{ action: "saving_throw", on_fail: [{ action: "deal_damage", damage_type: "fire" }] }], variants: [{ effects: [{ action: "deal_damage", damage_type: "cold" }] }] };
+    expect(typesDeDegatsDuSort(bloc).sort()).toEqual(["cold", "fire"]);
   });
 });
