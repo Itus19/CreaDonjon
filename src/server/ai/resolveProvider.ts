@@ -28,9 +28,22 @@ type TypedClient = SupabaseClient<Database>;
  * aucune route ne construit plus un fournisseur elle-même.
  */
 
-/** Les adresses privées ne sont tolérées que lorsque le serveur tourne sur la machine du joueur. */
-export function adressesPriveesAutorisees(): boolean {
-  return process.env.NODE_ENV !== "production";
+/**
+ * Les adresses privées (LM Studio sur `localhost`, une machine du réseau de la maison)
+ * ne sont tolérées que lorsque le serveur tourne sur la machine du joueur.
+ *
+ * - Hors production (`npm run dev`) : toujours, comme avant.
+ * - En production (`next start` sur le poste, V4-3) : seulement si
+ *   `AI_ALLOW_PRIVATE_ADDRESSES` vaut exactement `1`. Variable serveur uniquement
+ *   (règle 1), absente par défaut, **jamais posée en ligne** : sur un serveur hébergé,
+ *   elle rouvrirait la SSRF vers le réseau privé de l'hébergeur (`docs/SECURITE.md` §4).
+ * - Sur Vercel (`VERCEL` posé par l'hébergeur), la variable est ignorée : une erreur de
+ *   réglage dans le tableau de bord ne suffit pas à ouvrir la porte.
+ */
+export function adressesPriveesAutorisees(env: NodeJS.ProcessEnv = process.env): boolean {
+  if (env.NODE_ENV !== "production") return true;
+  if (env.VERCEL) return false;
+  return env.AI_ALLOW_PRIVATE_ADDRESSES === "1";
 }
 
 function depuisEnv(): AiProvider | null {
