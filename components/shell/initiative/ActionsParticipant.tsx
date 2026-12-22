@@ -38,7 +38,7 @@ import { frappesDuDeluge, frappesRestantes, CREDO_ACCRU } from "@/src/core/rules
 import { turnUsageOf } from "@/src/core/rules/rollWindow";
 import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { aptitudesAtteintes, armesDesAptitudes, secondeLameOuverte, sousClassesDuPersonnage } from "@/lib/ui/armesDAptitudeALaTable";
+import { aptitudesAtteintes, armesDesAptitudes, bottesEnPlusDesAptitudes, secondeLameOuverte, sousClassesDuPersonnage } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
@@ -346,9 +346,6 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   // V4-129 : la sous-classe et le niveau de magicien, pour proposer la Surcharge et l'épargne au lancer.
   const personnage = useMemo(() => zCharacterBlockData.safeParse(blocs.find((b) => b.blockType === "character")?.data), [blocs]);
   const classes = useMemo(() => (personnage.success ? personnage.data.classes : []), [personnage]);
-  // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
-  // V4-195 : Coup au but, si le sort est connu.
-  const barbare = usePastillesDuBarbare(classes, connaitLeCoupAuBut(sorts.success ? sorts.data : null));
   // V4-173 (esquisses 2A et 3A) : Briseur de hordes et Proie supérieure du rôdeur Chasseur.
   const { rodeur } = usePastillesDuRodeur(classes, personnage.success ? personnage.data.choices : undefined);
   // V4-172 (esquisses 1A et 2A) : la rangée « Mains nues » du moine et ses pastilles ; ses techniques aux dégâts de toute arme.
@@ -369,6 +366,10 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   const aptitudes = useMemo(() => aptitudesAtteintes(sousClasses, blocsSousClasses), [sousClasses, blocsSousClasses]);
   const blocsAptitudes = useRuleEntryBlocks(contexte.worldSlug, aptitudes);
   const armesDesRegles = useMemo(() => armesDesAptitudes(aptitudes, blocsAptitudes), [aptitudes, blocsAptitudes]);
+  // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
+  // V4-195 : Coup au but, si le sort est connu. V4-197 (Rossée de racines) : les bottes en plus de ses aptitudes.
+  const bottesEnPlus = useMemo(() => bottesEnPlusDesAptitudes(aptitudes, blocsAptitudes), [aptitudes, blocsAptitudes]);
+  const barbare = usePastillesDuBarbare(classes, connaitLeCoupAuBut(sorts.success ? sorts.data : null), bottesEnPlus);
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
   const lancables = useMemo(() => {
     const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.blockType === "statblock")?.data);

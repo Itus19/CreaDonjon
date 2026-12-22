@@ -2421,6 +2421,9 @@
     "reaction": {
       "contresort": "{nom} lance {sort} : {label} ?",
       "represailles": "{nom} te frappe : {label} ?",
+      "branches": "{nom} commence son tour. Utiliser {label} pour l'attirer près de vous ?",
+      "reagirBranches": "Attirer {nom}",
+      "laisserBranches": "Le laisser",
       "rattrapage": "{cible} vient de tomber à 0 PV. Utiliser {label} pour l'en relever ?",
       "reagirRattrapage": "Relever {cible}",
       "laisserRattrapage": "Laisser à terre",
@@ -3201,6 +3204,11 @@
     "coupAuButDetail": "le sort mineur : cette attaque se fonde sur ta caractéristique d'incantation et coûte l'action Magie ; dés radiants en plus dès le niveau 5",
     "coupAuButRadiant": "Dégâts radiants",
     "coupAuButRadiantDetail": "avec Coup au but : les dégâts de l'arme deviennent radiants",
+    "botteEnPlus": {
+      "push": "Poussée en plus",
+      "topple": "Renversement en plus"
+    },
+    "botteEnPlusDetail": "à votre tour, arme lourde ou polyvalente au corps à corps : la botte s'ajoute à celle de l'arme si vous touchez",
     "temeriteDetail": "avantage aux attaques de Force ce tour ; les attaques contre toi aussi, jusqu'à ton prochain tour",
     "coupBrutal": "Coup brutal",
     "coupBrutalDetail": "sans l'avantage ; si le coup porte, +1d10 et un effet au choix aux dégâts",
@@ -3487,6 +3495,10 @@
     "erreur": "La réponse n'a pas pu partir. Réessaie."
   },
   "reactionTable": {
+    "attirer": "{source} commence son tour près de vous : l'attirer à vos côtés ?",
+    "attirerMj": "{reacteur} peut attirer {source}, qui commence son tour.",
+    "attirerDetail": "Votre Réaction : la créature fait une sauvegarde ; ratée, elle arrive à 1,50 m de vous et sa Vitesse tombe à 0 jusqu'à la fin du tour.",
+    "attirerBouton": "Attirer {source}",
     "rattraper": "{source} vient de tomber à 0 PV : le ou la rattraper ?",
     "rattraperMj": "{reacteur} peut rattraper {source}, tombé·e à 0 PV.",
     "rattraperDetail": "Votre Réaction et une utilisation de la ressource : la créature se relève avec les PV de la règle.",

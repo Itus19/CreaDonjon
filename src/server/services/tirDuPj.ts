@@ -14,6 +14,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { armeDuPersonnage, itemLabel, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { modifierLeSac } from "@/src/server/services/inventoryActions";
+import { coupHorsDAllonge } from "@/src/server/services/allongeDuPj";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -38,6 +39,7 @@ const neutralise = (l: CombatParticipantRow) => (Array.isArray(l.conditions) ? l
 
 export type TirALaPose =
   | { refus: "beyond_range"; fait: string }
+  | { refus: "beyond_reach"; fait: string }
   | { refus: "no_ammunition"; fait: string }
   | { avantage: AdvantageState; notes: string[]; rateDOffice: boolean; munition: { ligne: string; cle: string; label: string } | null; /** Faux : une attaque au corps à corps (sous l'eau). */ estUnTir: boolean; /** V4-189 : une arme lancée, qui restera au sol. */ lancee?: true };
 
@@ -69,6 +71,13 @@ export async function tirALaPose(
   if (!arme.isRanged && !lance) {
     // Au corps à corps, seul le combat sous l'eau change l'attaque (la scène le sait : le souffle du personnage).
     const scene = await getSceneState(supabase, p.campaignId);
+    // V4-197 : en combat sur le plan, l'allonge de l'arme (Rossée de racines : 3 m de plus, c'est son tour).
+    if (scene?.activeCombatId && p.targetId) {
+      const tour = await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.entityId });
+      const cible = tour ? (p.targetId.startsWith("participant:") ? tour.lignes.find((l) => l.id === p.targetId!.slice("participant:".length)) : tour.lignes.find((l) => l.entity_id === p.targetId!.slice("entity:".length))) : undefined;
+      const hors = tour && cible ? await coupHorsDAllonge(supabase, { ctx: p.ctx, itemId: p.itemId, attaquant: tour.ligne, cible, sonTour: true }) : null;
+      if (hors) return hors;
+    }
     if (!scene?.sousLEau?.[p.entityId]) return null;
     const gene = desavantageSousLEau({ vitesseDeNage: p.ctx.sheet.speeds.swim?.value ?? 0, typeDeDegats: arme.damageType });
     return gene ? { avantage: "disadvantage", notes: ["désavantage : sous l'eau, sans vitesse de nage ni arme perforante"], rateDOffice: false, munition: null, estUnTir: false } : null;

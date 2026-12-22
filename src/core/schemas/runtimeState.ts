@@ -93,6 +93,8 @@ const zPendingRequestBase = z.object({
   combat_ref: z.object({ attacker: z.string().uuid(), target: z.string().uuid(), round: z.number().int().min(0) }).optional(),
   /** V4-70 : Botte tactique, choisie par la phrase (« pour le repousser ») ; la résolution vérifie que l'arme est maîtrisée. */
   tactical_mastery: z.enum(["push", "sap", "slow"]).optional(),
+  /** V4-197 (Rossée de racines) : la botte en plus choisie par la phrase (« pour le renverser ») ; la résolution vérifie l'arme. */
+  extra_mastery: z.enum(["push", "topple"]).optional(),
   /**
    * V4-119 (esquisse B) : le d20 vient de tomber, le personnage a l'Inspiration
    * héroïque ; le tour attend « Relancer » ou « Garder ». Le naturel et le total

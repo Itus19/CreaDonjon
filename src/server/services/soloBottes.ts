@@ -19,6 +19,7 @@ import { bonusDeFicheAllegee } from "@/src/server/services/npcSpellCasting";
 import { serverRng } from "@/src/server/services/rng";
 import { deplacerDeForce, metresFr, type DeplacementForceEcrit } from "@/src/server/services/deplacementForceSolo";
 import { tailleDe } from "@/src/core/rules/lutte";
+import { botteEnPlusDeLaPhrase, botteEnPlusJouee } from "@/src/core/rules/botteEnPlus";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -53,7 +54,7 @@ export interface BottesALaPose {
   advantage: Advantage;
   notes: string[];
   /** Ce qui part dans la demande (`pending_request`) pour la résolution. */
-  pending: Pick<PendingRequest, "marks_used" | "combat_ref" | "tactical_mastery">;
+  pending: Pick<PendingRequest, "marks_used" | "combat_ref" | "tactical_mastery" | "extra_mastery">;
 }
 
 export async function bottesALaPose(
@@ -65,6 +66,8 @@ export async function bottesALaPose(
   const { attaquant, cible, round } = lu;
   const marques = advantageFromMarkers({ attackerSource: attaquant.id, attackerConditions: etats(attaquant), targetConditions: etats(cible), chosen: "normal" });
   const tactique: TacticalMastery | null = possede(p.ctx, BOTTE_TACTIQUE) ? tacticalMasteryFromText(p.text) : null;
+  // V4-197 (Rossée de racines) : la botte en plus, lue dans la phrase ; l'arme se vérifie à la résolution.
+  const enPlus = botteEnPlusDeLaPhrase(p.text, p.ctx.sheet.bottesEnPlus ?? []);
   return {
     advantage: marques.advantage,
     notes: marques.notes,
@@ -75,6 +78,7 @@ export async function bottesALaPose(
       ],
       combat_ref: { attacker: attaquant.id, target: cible.id, round },
       ...(tactique ? { tactical_mastery: tactique } : {}),
+      ...(enPlus ? { extra_mastery: enPlus } : {}),
     },
   };
 }
@@ -130,9 +134,23 @@ export async function bottesALaResolution(
     override: p.pending.tactical_mastery ?? null,
     tacticalMaster: possede(p.ctx, BOTTE_TACTIQUE),
   });
-  if (!botte) return { effects, facts };
-  if (p.pending.tactical_mastery && botte === p.pending.tactical_mastery && botte !== arme.masteryKey) facts.push("Botte tactique : la botte de l'arme est remplacée.");
   const mod = weaponAttackAbilityMod(arme.properties, arme.isRanged, p.ctx.sheet.abilities.str.mod, p.ctx.sheet.abilities.dex.mod, p.ctx.sheet.abilities.cha.mod, modsDeLaFiche(p.ctx.sheet.abilities));
+  // V4-197 (Rossée de racines) : la botte en plus, à son tour (le tour du personnage en solo), en plus de celle de l'arme.
+  const enPlus = p.verdict === "hit" ? botteEnPlusJouee({ permises: p.ctx.sheet.bottesEnPlus ?? [], choix: p.pending.extra_mastery, arme, sonTour: true, botteJouee: botte }) : null;
+  let zoneEnPlus: DeplacementForceEcrit["zone"] | undefined;
+  if (enPlus) {
+    const issue = masteryOnAttack({ mastery: enPlus, verdict: p.verdict, targetKey: cible, sourceId: ref.attacker, round: ref.round, abilityMod: mod, proficiencyBonus: p.ctx.sheet.proficiencyBonus, damageType: arme.damageType });
+    effects.push(...issue.effects);
+    facts.push(...(issue.push ? issue.hints.filter((h) => !h.startsWith("Poussée")) : issue.hints));
+    if (issue.push) {
+      const poussee = await pousser(supabase, { campaignId: p.campaignId, attaquantId: ref.attacker, cibleId: ref.target, metres: issue.push.metres });
+      facts.push(...poussee.facts);
+      zoneEnPlus = poussee.zone;
+    }
+    if (issue.toppleSave) facts.push(...(await renversement(supabase, { cibleId: ref.target, dc: issue.toppleSave.dc, effects })));
+  }
+  if (!botte) return { effects, facts, ...(zoneEnPlus ? { zone: zoneEnPlus } : {}) };
+  if (p.pending.tactical_mastery && botte === p.pending.tactical_mastery && botte !== arme.masteryKey) facts.push("Botte tactique : la botte de l'arme est remplacée.");
   const issue = masteryOnAttack({
     mastery: botte,
     verdict: p.verdict,
@@ -152,7 +170,7 @@ export async function bottesALaResolution(
     if (poussee.zone) return { effects, facts, zone: poussee.zone };
   }
   if (issue.toppleSave) facts.push(...(await renversement(supabase, { cibleId: ref.target, dc: issue.toppleSave.dc, effects })));
-  return { effects, facts };
+  return { effects, facts, ...(zoneEnPlus ? { zone: zoneEnPlus } : {}) };
 }
 
 /**

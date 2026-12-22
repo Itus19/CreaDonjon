@@ -19,6 +19,8 @@ import { porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { pvLiesDuPayload } from "@/src/core/rules/pvTemporairesLies";
+import { faireTomberLesPvLies } from "@/src/server/services/pvTemporairesLies";
 import { applySignedEngineChange, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 
 type TypedClient = SupabaseClient<Database>;
@@ -175,6 +177,15 @@ export async function expireFeatureEffects(
       const tenu = effets.some((k) => k.bearer === effect.bearer && k.conditions.includes(key));
       if (!tenu) aRetirer.set(effect.bearer, new Set([...(aRetirer.get(effect.bearer) ?? []), key]));
     }
+  }
+
+  // V4-197 (Vitalité de l'arbre) : les PV temporaires que l'effet fini avait donnés (`temp_hp.ends_with`) tombent avec lui.
+  const finisAvecPv = partis.flatMap(({ effect }) => {
+    const row = parId.get(effect.instanceId);
+    return row && pvLiesDuPayload(row.payload).length > 0 ? [row] : [];
+  });
+  if (finisAvecPv.length > 0) {
+    await faireTomberLesPvLies(supabase, { campaignId: params.campaignId, finis: finisAvecPv, participants, pcIds, gm, callerId: params.callerId, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) });
   }
 
   // V4-108 : une zone qui prend fin lâche les états qu'elle ne tenait que dedans (la Toile disparaît : Entravé tombe),

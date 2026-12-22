@@ -176,6 +176,11 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "opportunity_hit.move_half", category: "defense_trait" },
   // V4-197 (Ange vengeur) : un vol stationnaire, qui ne fait pas tomber (lu par le moteur).
   { target: "fly.hover", category: "defense_trait" },
+  // V4-197 (Rossée de racines) : à son tour, une arme lourde ou polyvalente au corps à corps joue aussi cette botte.
+  { target: "weapon_mastery.extra.push", category: "defense_trait" },
+  { target: "weapon_mastery.extra.topple", category: "defense_trait" },
+  // V4-197 (Rossée de racines) : à son tour, l'allonge d'une arme lourde ou polyvalente grandit de ces mètres.
+  { target: "reach.own_turn.heavy_versatile", category: "defense_trait" },
   { target: "jump.dex", category: "jump" },
   { target: "attunement_slots", category: "attunement" },
   // V4-130 : Sens du danger, Puissance indomptable (des drapeaux lus par le moteur), Savoir primal, Rage aveugle.

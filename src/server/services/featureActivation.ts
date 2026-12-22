@@ -61,6 +61,7 @@ import { auFeuDeLaZone, auFeuDesCibles, brulent, CASE_DE_TOILE } from "@/src/cor
 import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { TAILLES } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
@@ -1295,6 +1296,13 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-197 (Vitalité de l'arbre) : des PV temporaires qui tombent avec un effet du donneur (la Rage) : le lien se pose
+  // sur cet effet, une fois posé (plus haut, par la même activation, ou plus tôt).
+  const finAvec = found.effects.flatMap((e) => (e.action === "temp_hp" && e.ends_with ? [e.ends_with] : []))[0];
+  if (finAvec) {
+    const dons = plan.plan.effects.flatMap((e) => (e.action === "temp_hp" ? [{ who: e.who, amount: e.amount }] : []));
+    await lierLesPvTemporaires(supabase, { campaignId: params.campaignId, entityId: params.entityId, effetId: finAvec, dons, participants, pcIds: pcEntityIds });
+  }
   // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
   for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
     const ajout = lignesFabriquees.filter((x) => x.entityId === entityId).map((x) => x.ligne);

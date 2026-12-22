@@ -331,6 +331,8 @@ export const PASTILLE_ARME_SACREE = "sacred";
 /** V4-195 (Coup au but, l'option au jet) — l'attaque d'arme est le sort ; et ses dégâts radiants, au choix. */
 export const PASTILLE_COUP_AU_BUT = "true-strike";
 export const PASTILLE_COUP_AU_BUT_RADIANT = "true-strike:radiant";
+/** V4-197 (Rossée de racines) — la botte jouée en plus de celle de l'arme (`extra-mastery:push`, `extra-mastery:topple`). */
+export const PREFIXE_BOTTE_EN_PLUS = "extra-mastery:";
 /** V4-173 (esquisse 3A) — la créature qui subit aussi la Marque (Proie supérieure), aux dégâts : `proie:<ligne>`. */
 export const PREFIXE_PROIE = "proie:";
 /** V4-172 (esquisse 1A) — la frappe du moine prise au jet : action Bonus (Arts martiaux) ou Déluge de coups. */
@@ -356,6 +358,8 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
     const effets = cochees.filter((c) => c.startsWith(PREFIXE_EFFET_BRUTAL)).map((c) => c.slice(PREFIXE_EFFET_BRUTAL.length));
     const connus = effets.filter((e): e is (typeof COUPS_BRUTAUX)[number] => (COUPS_BRUTAUX as readonly string[]).includes(e));
     const proie = cochees.find((c) => c.startsWith(PREFIXE_PROIE))?.slice(PREFIXE_PROIE.length);
+    // Une seule botte en plus : le Renversement l'emporte si les deux sont cochées.
+    const enPlus = cochees.includes(`${PREFIXE_BOTTE_EN_PLUS}topple`) ? ("topple" as const) : cochees.includes(`${PREFIXE_BOTTE_EN_PLUS}push`) ? ("push" as const) : null;
     const techniques = cochees
       .filter((c) => c.startsWith(PREFIXE_TECHNIQUE))
       .map((c) => c.slice(PREFIXE_TECHNIQUE.length))
@@ -368,6 +372,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       ...(cochees.includes(PASTILLE_ARME_SACREE) ? { sacred: true } : {}),
       ...(cochees.includes(PASTILLE_COUP_AU_BUT) ? { trueStrike: true, ...(cochees.includes(PASTILLE_COUP_AU_BUT_RADIANT) ? { trueStrikeRadiant: true } : {}) } : {}),
       ...(cochees.includes(PASTILLE_ASSOMMER) ? { knockOut: true } : {}),
+      ...(enPlus ? { extraMastery: enPlus } : {}),
       ...(connus.length > 0 ? { brutalEffects: connus.slice(0, 2) } : {}),
       // Le Déluge l'emporte sur la frappe d'action Bonus si les deux sont cochées.
       ...(cochees.includes(PASTILLE_DELUGE) ? { monkStrike: "flurry" as const } : cochees.includes(PASTILLE_FRAPPE_BONUS) ? { monkStrike: "bonus" as const } : {}),

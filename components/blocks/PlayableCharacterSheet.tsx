@@ -289,7 +289,7 @@ export default function PlayableCharacterSheet({
   const tApres = useTranslations("fiche.activation.apresSort");
   const tIdentification = useTranslations("identification");
   // V4-195 : Coup au but, si le sort est connu.
-  const pastillesDuBarbare = usePastillesDuBarbare(character.classes, connaitLeCoupAuBut(spellcasting));
+  const pastillesDuBarbare = usePastillesDuBarbare(character.classes, connaitLeCoupAuBut(spellcasting), sheet?.bottesEnPlus);
   const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
   const pastillesDuRodeur = usePastillesDuRodeur(character.classes, character.choices);
   const pastillesDuMoine = usePastillesDuMoine(character.classes);

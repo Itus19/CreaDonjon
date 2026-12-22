@@ -29,7 +29,8 @@ import { frappeDuCompagnon } from "@/src/server/services/ordreALAllieTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
-import { regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { attirerALaTable } from "@/src/server/services/branchesDeLArbreTable";
 import { rattrapeursPossibles } from "@/src/server/services/chuteAZero";
 import { rattraperLaTombee } from "@/src/server/services/rattrapage";
 
@@ -120,6 +121,17 @@ export async function repondreReactionALaTable(
     });
     await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
     return { ok: true, faits };
+  }
+  // V4-197 (Branches de l'arbre) : attirer la créature qui commence son tour (sa sauvegarde, puis sa place près de lui).
+  const regleAttire = regleQuiAttire(params.regle);
+  if (regleAttire) {
+    const apres = retirerOffreDeReaction(usage, offre, params.reagir ? stamp : undefined);
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    if (!params.reagir) return { ok: true, faits: [`${reacteur.label} laisse ${source.label} où il est.`] };
+    const r = await attirerALaTable(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, source, regle: regleAttire, callerIsGm, locale: params.locale });
+    if (!r.ok) return r;
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: r.faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
+    return r;
   }
   // V4-197 (Déplacement exaltant, esquisse B) : la danse se joue avec ses places.
   if (params.danse && !params.reagir) {

@@ -59,6 +59,7 @@ const REASON_STATUS = {
   out_of_range: 400,
   // V4-93 : refus du tir, posés avant le dé ; jamais rendus à l'encaissement, nommés pour le type.
   beyond_range: 409,
+  beyond_reach: 409,
   no_ammunition: 409,
   // V4-116 : sous Verrou magique, aucun jet pour ouvrir sans magie.
   magic_lock: 409,
@@ -81,6 +82,7 @@ const REASON_MESSAGE = {
   no_pending_request: "Aucun jet n'est demandé en ce moment.",
   out_of_range: "Un dé annoncé se lit entre 1 et 20.",
   beyond_range: "La cible est au-delà de la portée de cette arme.",
+  beyond_reach: "La cible est hors de l'allonge de cette arme.",
   no_ammunition: "Plus de munitions pour cette arme.",
   magic_lock: "Sous Verrou magique, cela ne s'ouvre pas sans magie : il faut un sort comme Déblocage, ou la personne qui l'a posé.",
 } as const;
