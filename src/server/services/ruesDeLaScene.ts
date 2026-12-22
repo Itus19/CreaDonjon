@@ -11,7 +11,6 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { discoverEntity, listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { grapheDesRues, minutesDeMarche } from "@/src/core/worldgen/ville/ruesDeVille";
 import { lireLaVille } from "@/src/server/services/villeConnue";
-import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -119,21 +118,4 @@ export async function flanerDansLaScene(
     .filter((x): x is string => x !== null)
     .join(" ");
   return { scene: next, fait, bouge: true };
-}
-
-/**
- * V3.2-171 — La flânerie que la narration propose (`walk_street`), APRÈS elle
- * et après l'horloge : la scène est relue, passée par `flanerDansLaScene`, et
- * écrite si le personnage a bougé. Rend vrai s'il a bougé.
- */
-export async function flanerApresLaNarration(
-  supabase: TypedClient,
-  params: { campaignId: string; worldId: string; userId: string; streetId: string; suivent: readonly string[] },
-): Promise<boolean> {
-  const scene = await getSceneState(supabase, params.campaignId);
-  if (!scene) return false;
-  const pas = await flanerDansLaScene(supabase, { scene, cible: { kind: "troncon", id: params.streetId }, worldId: params.worldId, campaignId: params.campaignId, userId: params.userId, suivent: params.suivent });
-  if (!pas.bouge) return false;
-  await putSceneState(supabase, { campaignId: params.campaignId, state: pas.scene, updatedBy: params.userId });
-  return true;
 }

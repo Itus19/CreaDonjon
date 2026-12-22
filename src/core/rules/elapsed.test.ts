@@ -2,11 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   estPhraseDuree,
   minutesDeCombat,
-  ELAPSED_CHOICES,
   dureeExplicite,
   minutesDeParole,
   minutesJusquAuMatin,
-  minutesProposees,
+  minutesDuGeste,
+  MINUTES_PAR_GESTE,
+  MAX_MINUTES_DU_GESTE,
   phraseDuree,
 } from "./elapsed";
 
@@ -56,18 +57,22 @@ describe("minutesJusquAuMatin", () => {
   });
 });
 
-describe("minutesProposees — le moteur valide la durée proposée par l'IA", () => {
-  it("chaque choix fermé a sa durée, une heure au plus", () => {
-    expect(minutesProposees({ kind: "instant" }, false)).toBe(0);
-    expect(minutesProposees({ kind: "quelques_minutes" }, false)).toBe(5);
-    expect(minutesProposees({ kind: "une_heure" }, false)).toBe(60);
+describe("minutesDuGeste — V4-20 : la table du moteur remplace la durée proposée par l'IA", () => {
+  it("un geste simple, une minute ; changer de pièce, une ; aller à un lieu voisin, deux", () => {
+    expect(minutesDuGeste({ texte: "je regarde autour de moi", deplacement: null, enCombat: false })).toBe(1);
+    expect(minutesDuGeste({ texte: "j'entre dans la cuisine", deplacement: "piece", enCombat: false })).toBe(MINUTES_PAR_GESTE.piece);
+    expect(minutesDuGeste({ texte: "je vais à l'écurie", deplacement: "lieu", enCombat: false })).toBe(MINUTES_PAR_GESTE.lieu);
   });
-  it("aucune durée en combat", () => {
-    expect(minutesProposees({ kind: "une_heure" }, true)).toBe(0);
+  it("une parole : son temps de parole, le plus long l'emporte", () => {
+    expect(minutesDuGeste({ texte: "« Bonjour, une chambre pour la nuit ? »", deplacement: null, enCombat: false })).toBe(2);
+    expect(minutesDuGeste({ texte: `je lui raconte : ${"mot ".repeat(250)}`, deplacement: "piece", enCombat: false })).toBe(4);
   });
-  it("aucune ellipse dans la liste : sauter des heures ou une nuit, c'est le joueur qui l'écrit (ADR 0112, amendement)", () => {
-    expect(ELAPSED_CHOICES).not.toContain("jusqu_au_matin");
-    expect(ELAPSED_CHOICES).not.toContain("plusieurs_heures");
+  it("bornée à une heure : jamais une ellipse, qui reste le choix de la personne (ADR 0112)", () => {
+    expect(minutesDuGeste({ texte: `je dis : ${"mot ".repeat(20000)}`, deplacement: null, enCombat: false })).toBe(MAX_MINUTES_DU_GESTE);
+    expect(MAX_MINUTES_DU_GESTE).toBe(60);
+  });
+  it("aucune durée en combat : le round a son propre temps", () => {
+    expect(minutesDuGeste({ texte: "« À l'attaque ! »", deplacement: null, enCombat: true })).toBe(0);
   });
 });
 

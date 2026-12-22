@@ -97,48 +97,18 @@ describe("soloNarrationToolSchema", () => {
   });
 });
 
-describe("V3.2-18 — elapsed, une durée proposée dans une liste fermée", () => {
-  it("accepte un choix de la liste", () => {
-    expect(soloNarrationSchema([]).safeParse({ narration: "La discussion s'étire.", elapsed: { kind: "demi_heure" } }).data?.elapsed).toEqual({ kind: "demi_heure" });
+describe("V4-20 — le moteur lit le déplacement et la durée : six champs quittent le schéma", () => {
+  it("l'outil n'offre plus move_to, walk_street, enter_room, leave_room, room_with ni elapsed", () => {
+    const tool = soloNarrationToolSchema(["mabelle"], ["loc-1"], { offerableQuestIds: ["q1"] }) as unknown as { properties: Record<string, unknown> };
+    for (const champ of ["move_to", "walk_street", "enter_room", "leave_room", "room_with", "elapsed"]) expect(tool.properties[champ], champ).toBeUndefined();
   });
-  it("ignore une durée hors liste, sans perdre la narration : jamais de minutes libres ni d'ellipse décidée par l'IA", () => {
-    const libre = soloNarrationSchema([]).safeParse({ narration: "x", elapsed: { kind: "180 minutes" } });
-    expect(libre.success).toBe(true);
-    expect(libre.data?.elapsed).toBeUndefined();
-    expect(soloNarrationSchema([]).safeParse({ narration: "Tu dors.", elapsed: { kind: "jusqu_au_matin" } }).data?.elapsed).toBeUndefined();
-  });
-  it("l'outil offre la liste fermée, sans ellipse", () => {
-    const tool = soloNarrationToolSchema([]);
-    expect(tool.properties.elapsed.properties.kind.enum).toContain("une_heure");
-    expect(tool.properties.elapsed.properties.kind.enum).not.toContain("jusqu_au_matin");
+  it("un ancien champ envoyé quand même est refusé, comme tout champ inconnu (schéma strict)", () => {
+    expect(soloNarrationSchema(["mabelle"]).safeParse({ narration: "x", move_to: { location_id: "cuisine" } }).success).toBe(false);
+    expect(soloNarrationSchema([]).safeParse({ narration: "x", elapsed: { kind: "une_heure" } }).success).toBe(false);
   });
 });
 
-describe("V3.2-19 — move_to, un déplacement vers un lieu voisin fourni", () => {
-  it("accepte un lieu accessible et des PNJ présents qui suivent", () => {
-    expect(soloNarrationSchema(["mabelle"], [], ["cuisine"]).safeParse({ narration: "x", move_to: { location_id: "cuisine", with: ["mabelle"] } }).success).toBe(true);
-  });
-  it("rejette un lieu inventé ou un PNJ absent", () => {
-    expect(soloNarrationSchema(["mabelle"], [], ["cuisine"]).safeParse({ narration: "x", move_to: { location_id: "cave" } }).success).toBe(false);
-    expect(soloNarrationSchema(["mabelle"], [], ["cuisine"]).safeParse({ narration: "x", move_to: { location_id: "cuisine", with: ["inconnu"] } }).success).toBe(false);
-  });
-  it("sans lieu accessible, l'outil n'offre pas move_to", () => {
-    expect("move_to" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("move_to" in soloNarrationToolSchema([], [], ["cuisine"]).properties).toBe(true);
-  });
-});
-
-describe("V3.2-19 — enter_room et leave_room", () => {
-  it("accepte une pièce avec ou sans description, et la sortie", () => {
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", enter_room: { name: "la cuisine", description: "Basse." } }).success).toBe(true);
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", enter_room: { name: "la cuisine" } }).success).toBe(true);
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", leave_room: true }).success).toBe(true);
-  });
-  it("rejette un nom vide ou trop long", () => {
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", enter_room: { name: "" } }).success).toBe(false);
-    expect(soloNarrationSchema([]).safeParse({ narration: "x", enter_room: { name: "x".repeat(81) } }).success).toBe(false);
-  });
-
+describe("V3.2-52 — tentatives et observations des présents", () => {
   it("V3.2-52 — une tentative de PNJ : une action de la liste fermée et un palier, jamais un nombre", () => {
     const schema = soloNarrationSchema(["mabelle"]);
     expect(schema.safeParse({ narration: "Mabelle s'arc-boute sous le tonneau.", npc_check: { npc_id: "mabelle", action: "soulever", tier: "moyen" } }).success).toBe(true);
@@ -174,48 +144,48 @@ describe("V3.2-94 — new_quest et quest_offer", () => {
   const quete = { giver_id: "mira", title: "L'anneau perdu", objectives: [{ text: "Retrouver l'anneau" }, { text: "Le rapporter à Mira", item: "anneau" }], stakes: "modeste" };
   it("accepte une quête confiée par un présent, ou une quête à confier de la liste", () => {
     expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: quete }).success).toBe(true);
-    expect(soloNarrationSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q1" } }).success).toBe(true);
+    expect(soloNarrationSchema(["mira"], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q1" } }).success).toBe(true);
   });
   it("rejette un donneur absent, un enjeu hors liste, une quête hors liste", () => {
     expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, giver_id: "inconnu" } }).success).toBe(false);
     expect(soloNarrationSchema(["mira"]).safeParse({ narration: "x", new_quest: { ...quete, stakes: "enorme" } }).success).toBe(false);
-    expect(soloNarrationSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q2" } }).success).toBe(false);
+    expect(soloNarrationSchema(["mira"], [], { offerableQuestIds: ["q1"] }).safeParse({ narration: "x", quest_offer: { quest_id: "q2" } }).success).toBe(false);
   });
   it("l'outil n'offre new_quest qu'avec des présents, quest_offer qu'avec des quêtes à confier", () => {
     expect("new_quest" in soloNarrationToolSchema([]).properties).toBe(false);
     expect("new_quest" in soloNarrationToolSchema(["mira"]).properties).toBe(true);
     expect("quest_offer" in soloNarrationToolSchema(["mira"]).properties).toBe(false);
-    expect("quest_offer" in soloNarrationToolSchema(["mira"], [], [], { offerableQuestIds: ["q1"] }).properties).toBe(true);
+    expect("quest_offer" in soloNarrationToolSchema(["mira"], [], { offerableQuestIds: ["q1"] }).properties).toBe(true);
   });
 });
 
 describe("V3.2-95 — quest_step, une étape ouverte par son repère", () => {
   it("accepte un repère d'étape ouverte, rejette un repère inventé", () => {
-    expect(soloNarrationSchema([], [], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E1" } }).success).toBe(true);
-    expect(soloNarrationSchema([], [], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E9" } }).success).toBe(false);
+    expect(soloNarrationSchema([], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E1" } }).success).toBe(true);
+    expect(soloNarrationSchema([], [], { questStepIds: ["E1"] }).safeParse({ narration: "x", quest_step: { step_id: "E9" } }).success).toBe(false);
   });
   it("sans étape ouverte, l'outil n'offre pas quest_step", () => {
     expect("quest_step" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("quest_step" in soloNarrationToolSchema([], [], [], { questStepIds: ["E1"] }).properties).toBe(true);
+    expect("quest_step" in soloNarrationToolSchema([], [], { questStepIds: ["E1"] }).properties).toBe(true);
   });
 });
 
 describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", () => {
   it("accepte un repère connu, refuse un repère inventé", () => {
-    expect(soloNarrationSchema([], [], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I1" } }).success).toBe(true);
-    expect(soloNarrationSchema([], [], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I4" } }).success).toBe(false);
+    expect(soloNarrationSchema([], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I1" } }).success).toBe(true);
+    expect(soloNarrationSchema([], [], { intrigueIds: ["I1"] }).safeParse({ narration: "x", intrigue_help: { intrigue_id: "I4" } }).success).toBe(false);
   });
   it("sans intrigue touchée, l'outil n'offre pas intrigue_help", () => {
     expect("intrigue_help" in soloNarrationToolSchema([]).properties).toBe(false);
-    expect("intrigue_help" in soloNarrationToolSchema([], [], [], { intrigueIds: ["I1"] }).properties).toBe(true);
+    expect("intrigue_help" in soloNarrationToolSchema([], [], { intrigueIds: ["I1"] }).properties).toBe(true);
   });
 });
 
 describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
   it("n'apparaît dans l'outil qu'avec des présents et des absents, l'absent dans une liste fermée", () => {
-    const sans = soloNarrationToolSchema(["mabelle"], [], [], {}).properties as Record<string, unknown>;
+    const sans = soloNarrationToolSchema(["mabelle"], [], {}).properties as Record<string, unknown>;
     expect(sans.testimony).toBeUndefined();
-    const avec = soloNarrationToolSchema(["mabelle"], [], [], { absentIds: ["notable:v:0"] }).properties as unknown as Record<string, { properties: { about_id: { enum: string[] } } }>;
+    const avec = soloNarrationToolSchema(["mabelle"], [], { absentIds: ["notable:v:0"] }).properties as unknown as Record<string, { properties: { about_id: { enum: string[] } } }>;
     expect(avec.testimony!.properties.about_id.enum).toEqual(["notable:v:0"]);
   });
 
@@ -252,25 +222,6 @@ describe("observations — V3.2-64", () => {
   it("l'outil propose les observations seulement quand un PNJ est présent", () => {
     expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"observations"');
     expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"observations"');
-  });
-});
-
-describe("V3.2-171 — walk_street, une flânerie vers une rue voisine fournie", () => {
-  const rues = { streetIds: ["rue-2-0", "place"] };
-  it("accepte une rue voisine fournie, avec ceux qui suivent", () => {
-    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["mabelle"] } }).success).toBe(true);
-  });
-
-  it("refuse une rue inventée ou un PNJ absent", () => {
-    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "rue-9-9" } }).success).toBe(false);
-    expect(soloNarrationSchema(["mabelle"], [], [], rues).safeParse({ narration: "x", walk_street: { street_id: "place", with: ["inconnu"] } }).success).toBe(false);
-  });
-
-  it("hors de la rue, l'outil n'offre pas walk_street ; dans la rue, son enum est fermé", () => {
-    const sans = soloNarrationToolSchema([], [], [], {}) as unknown as { properties: Record<string, unknown> };
-    expect(sans.properties.walk_street).toBeUndefined();
-    const avec = soloNarrationToolSchema([], [], [], rues) as unknown as { properties: Record<string, { properties: { street_id: { enum: string[] } } }> };
-    expect(avec.properties.walk_street!.properties.street_id.enum).toEqual(["rue-2-0", "place"]);
   });
 });
 

@@ -33,7 +33,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { advanceSceneTime, budgetOf, rememberEvent, startTurn, type SceneState } from "@/src/core/rules/scene";
-import { dureeExplicite, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
+import { dureeExplicite, minutesDuGeste, minutesExplicites, phraseDuree } from "@/src/core/rules/elapsed";
+import { ancrerLaPieceEsquissee, appliquerLeDeplacement, lireLeDeplacementDuTour, type LectureDuDeplacement } from "@/src/server/services/deplacementDuTour";
 import { decideLongRest, dureeDuReposLong, phraseRepos, sommeilDemande } from "@/src/core/rules/sleepRest";
 import { estSourd } from "@/src/core/rules/perception";
 import { minutesPourReprendre, valeurReposCourt } from "@/src/core/rules/sleepInterrupt";
@@ -342,8 +343,9 @@ async function finDuTourDuPj(
  * surtout : c'est le CODE qui le decide, jamais un modele (ADR 0009, trou
  * n° 1).
  */
-function minutesForTurn(scene: SceneState): number {
-  return scene.activeCombatId ? 0 : 1;
+function minutesForTurn(scene: SceneState, texte: string, trajet: "piece" | "lieu" | null): number {
+  // V4-20 : la table du moteur (geste, pièce, lieu voisin, parole), à la place de la durée que l'IA proposait.
+  return minutesDuGeste({ texte, deplacement: trajet, enCombat: scene.activeCombatId !== null });
 }
 
 /** V3.2-106 — la rubrique d'un plat ou d'une boisson payés à la carte ce tour (`turnIntent`, payload `trade`), ou `null`. */
@@ -366,7 +368,11 @@ function logementAchete(trade: unknown): number {
  * indices d'intrigue que la Perception passive vient de faire découvrir)
  * sert à la route pour ouvrir une quête, et n'est jamais envoyé au client.
  */
-export type ServerTurnOutcome = TurnOutcome & { indicesRemarques?: { seed: number; text: string }[] };
+export type ServerTurnOutcome = TurnOutcome & {
+  indicesRemarques?: { seed: number; text: string }[];
+  /** V4-20 — le personnage a changé de lieu, de pièce ou de rue ce tour : la route du tour relit la scène pour l'écran (un drapeau sans donnée). */
+  sceneARelire?: true;
+};
 
 export async function playTurn(
   supabase: TypedClient,
@@ -1133,6 +1139,9 @@ async function applyResolvedTurn(
   let reprise: { dormies: number; interruptions: number } | null = null;
   // V3.2-225 (ADR 0139) : un départ ou une reprise de route écrits par le joueur.
   let route: TourDeRoute | null = null;
+  // V4-20 : le déplacement lu dans la phrase, appliqué une fois la scène du tour écrite.
+  let deplacementLu: LectureDuDeplacement | null = null;
+  let sceneDeplacee = false;
   /** V4-116 (G3) : le lieu où mène un voyage lointain lancé ce tour. */
   let lieuLointain: string | null = null;
   let mimiqueTouchee: { apparence: string } | null = null;
@@ -1267,7 +1276,19 @@ async function applyResolvedTurn(
           }
         }
       }
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene)));
+      // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
+      if (!enRoute && !sommeil && !pause && !fabrication && minutesEcrites === null) {
+        try {
+          deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
+        } catch (e) {
+          // Le tour passe d'abord : le personnage reste où il est.
+          console.error("Déplacement de la phrase non lu", e);
+        }
+      }
+      // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
+      if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
+      const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
+      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -1445,7 +1466,8 @@ async function applyResolvedTurn(
     const surLaRoute = route !== null && route.minutes !== null;
     // V4-65 : en combat, « je m'éloigne » est un recul dans la mêlée (attaques d'opportunité), pas une flânerie.
     const reculEnCombat = scene.activeCombatId !== null && estRetraite(params.text, RETREAT_VERBS_FR);
-    const flanerie = params.choiceKind !== null && !surLaRoute && !reculEnCombat && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
+    // V4-20 : un lieu nommé (« je vais à la place du Marché ») l'emporte sur la flânerie.
+    const flanerie = params.choiceKind !== null && !surLaRoute && !reculEnCombat && !deplacementLu && rueDuPlanCourant(scene) ? lireFlanerie(params.text, FLANERIE_FR) : null;
     if (flanerie) {
       try {
         const pas = await flanerDansLaScene(supabase, {
@@ -1458,7 +1480,10 @@ async function applyResolvedTurn(
         });
         scene = pas.scene;
         if (pas.fait) faitsDuPlan = [...faitsDuPlan, pas.fait];
-        if (pas.bouge) planDuTour = null;
+        if (pas.bouge) {
+          planDuTour = null;
+          sceneDeplacee = true;
+        }
       } catch (e) {
         // Le tour passe d'abord : le personnage reste sur son tronçon.
         console.error("Flânerie dans les rues non appliquée", e);
@@ -1641,6 +1666,28 @@ async function applyResolvedTurn(
         scene = await setScene(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, locationId: versLieu, present: [params.entityId], callerId: params.callerId, sessionId, pcEntityId: params.entityId });
       } catch (e) {
         console.error("Voyage : la scène n'a pas changé de lieu", e);
+      }
+    }
+    // V4-20 — le déplacement lu dans la phrase : le récit reçoit l'arrivée comme un fait établi.
+    if (deplacementLu && !(versLieu && versLieu !== sceneBefore?.locationId)) {
+      try {
+        const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
+        const fait = await appliquerLeDeplacement(supabase, { lecture: deplacementLu, scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, sessionEventId: record.eventId, ...(sessionId ? { sessionId } : {}) });
+        faitsDuPlan = [...faitsDuPlan, ...fait.faits];
+        if (fait.bouge) {
+          sceneDeplacee = true;
+          scene = (await getSceneState(supabase, params.campaignId)) ?? scene;
+        }
+      } catch (e) {
+        // Le tour passe d'abord : le personnage reste où il est.
+        console.error("Déplacement de la phrase non appliqué", e);
+      }
+    } else if (params.choiceKind !== null && scene.room?.anchored === false && !scene.activeCombatId) {
+      // V3.2-19 : une esquisse de pièce que la personne nomme, ou visitée deux fois, entre dans le wiki.
+      try {
+        await ancrerLaPieceEsquissee(supabase, { scene, text: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, sessionEventId: record.eventId });
+      } catch (e) {
+        console.error("Esquisse de pièce non ancrée", e);
       }
     }
     // V3.2-228 — à la halte, la scène est au campement ; repartir le quitte (la page de la route n'a pas de pièces).
@@ -1909,6 +1956,7 @@ async function applyResolvedTurn(
     // l'appelant (app/api/solo/tour/route.ts), apres coup, jamais ici.
     narration: null,
     ...(indicesRemarques.length > 0 ? { indicesRemarques } : {}),
+    ...(sceneDeplacee ? { sceneARelire: true as const } : {}),
     ...(embuscade ? { embuscade: true as const } : {}),
     ...(tourDuPj ? { tourDuPj } : {}),
   };

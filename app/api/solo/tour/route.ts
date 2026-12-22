@@ -442,6 +442,9 @@ export async function POST(request: NextRequest) {
   const serveur: ServerTurnOutcome = result;
   const indicesRemarques = serveur.indicesRemarques ?? [];
   delete serveur.indicesRemarques;
+  // V4-20 : un déplacement lu dans la phrase fait relire la scène, avec les suites du tour.
+  const sceneARelire = serveur.sceneARelire === true;
+  delete serveur.sceneARelire;
 
   // La narration : TOUJOURS apres, TOUJOURS best-effort. Le tour ci-dessus
   // est deja complet et journalise — un fournisseur injoignable, une
@@ -467,6 +470,7 @@ export async function POST(request: NextRequest) {
       aTerre: Boolean(aTerre),
       negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
       indicesRemarques,
+      sceneARelire,
       marque,
     });
 

@@ -462,6 +462,25 @@ export const FLANERIE_FR = {
   prepositions: ["vers le", "vers l'", "au", "a l'", "en direction du", "en direction de l'", "cote", "plein"],
 } as const;
 
+/** V4-20 — les mots du déplacement que le moteur lit seul (`lireDeplacement`), sans accents ni majuscules. */
+export const DEPLACEMENT_FR = {
+  verbes: [
+    "je vais", "j'y vais", "je m'en vais", "on va", "on y va", "nous allons", "allons",
+    "je monte", "je remonte", "on monte", "nous montons", "je descends", "je descend", "je redescends", "on descend", "nous descendons",
+    "je sors", "je ressors", "on sort", "nous sortons", "j'entre", "je rentre", "on entre", "on rentre", "nous entrons", "nous rentrons",
+    "je retourne", "on retourne", "nous retournons", "je rejoins", "on rejoint", "nous rejoignons", "je regagne", "je gagne",
+    "je me rends", "on se rend", "nous nous rendons", "je me dirige", "on se dirige", "nous nous dirigeons",
+    "je passe", "on passe", "je file", "on file", "je cours", "je penetre", "je quitte", "on quitte", "nous quittons",
+    "aller", "monter", "descendre", "sortir", "entrer", "rentrer", "retourner", "rejoindre", "regagner", "quitter",
+  ],
+  allers: ["je vais", "on va", "nous allons", "allons", "je m'en vais"],
+  infinitifsDeTrajet: ["voir", "rejoindre", "entrer", "rentrer", "monter", "descendre", "sortir", "retourner", "regagner", "passer"],
+  sortir: ["je sors", "je ressors", "on sort", "nous sortons", "je quitte", "on quitte", "nous quittons", "sortir", "quitter", "je m'en vais"],
+  dehors: ["dehors", "la rue", "a l'exterieur", "l'exterieur", "au grand air"],
+  avec: ["avec", "j'emmene", "emmene", "emmener", "on emmene"],
+  invitations: ["suis-moi", "suivez-moi", "suis moi", "suivez moi", "accompagne-moi", "accompagnez-moi", "m'accompagner", "me suivre", "nous accompagner", "nous suivre", "viens avec moi", "venez avec moi"],
+} as const;
+
 export const TRADE_VERBS_FR: TradeVerb[] = [
   {
     direction: "buy",

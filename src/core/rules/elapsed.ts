@@ -1,4 +1,5 @@
 import { DAY_MINUTES, type GameTime } from "./scene";
+import { contientParole } from "../ai/npcAddressed";
 
 /**
  * V3.2-18 — L'horloge suit l'histoire (ADR 0112).
@@ -8,11 +9,11 @@ import { DAY_MINUTES, type GameTime } from "./scene";
  * 1. **Le joueur l'écrit** (« je fais ces trois heures de travail ») : un
  *    lexique fermé la lit, et l'horloge avance AVANT la narration. Marche
  *    sans aucune IA.
- * 2. **Sinon, l'IA propose la durée naturelle du geste** dans une liste
- *    fermée et courte (`ELAPSED_CHOICES`, une heure au plus) ; le moteur
- *    l'applique après la narration (rien en combat). Une ellipse (des
- *    heures, une nuit) est une décision de la personne qui joue, jamais de
- *    l'IA : décidé par l'auteur le 26 novembre 2026 (ADR 0112, amendement).
+ * 2. **Sinon, la table du moteur** (`minutesDuGeste`, V4-20) : un geste, un
+ *    changement de pièce, un lieu voisin, le temps de parole, une heure au
+ *    plus, avant le récit (rien en combat). Une ellipse (des heures, une
+ *    nuit) est une décision de la personne qui joue, jamais de l'IA :
+ *    décidé par l'auteur le 26 novembre 2026 (ADR 0112, amendement).
  *
  * S'y ajoute le temps de parole : un tour où l'on parle dure au moins deux
  * minutes. Toutes ces fonctions sont pures : aucune ne lit l'heure réelle,
@@ -104,29 +105,30 @@ export function minutesExplicites(duree: DureeExplicite, time: GameTime): number
   return duree.kind === "until_morning" ? minutesJusquAuMatin(time) : duree.minutes;
 }
 
-/** La liste fermée que l'IA choisit (`elapsed` de l'outil de narration). */
-export const ELAPSED_CHOICES = ["instant", "quelques_minutes", "quart_d_heure", "demi_heure", "une_heure"] as const;
-export type ElapsedChoice = (typeof ELAPSED_CHOICES)[number];
-
-export interface ElapsedProposal {
-  kind: ElapsedChoice;
-}
-
-const MINUTES_PAR_CHOIX: Record<ElapsedChoice, number> = {
-  instant: 0,
-  quelques_minutes: 5,
-  quart_d_heure: 15,
-  demi_heure: 30,
-  une_heure: 60,
-};
-
 /**
- * La durée que le moteur ACCEPTE pour une proposition de l'IA. En combat,
- * zéro : un round dure six secondes et le combat a son propre temps.
+ * V4-20 — La durée d'un geste, par type : la table du moteur, à la place de
+ * la durée que l'IA proposait (`elapsed`). La marche dans les rues d'une
+ * ville s'ajoute à part (`marcherEnVille`), comme la fouille de toute la
+ * pièce (`searchMinutes`).
  */
-export function minutesProposees(proposal: ElapsedProposal, inCombat: boolean): number {
-  if (inCombat) return 0;
-  return MINUTES_PAR_CHOIX[proposal.kind];
+export const MINUTES_PAR_GESTE = {
+  /** Un geste simple, un regard, une fouille « ici ». */
+  geste: 1,
+  /** Passer d'une pièce à l'autre du lieu. */
+  piece: 1,
+  /** Aller à un lieu voisin (la forge d'à côté, l'écurie). */
+  lieu: 2,
+} as const;
+
+/** Une heure au plus : une ellipse est toujours le choix de la personne qui joue (ADR 0112). */
+export const MAX_MINUTES_DU_GESTE = 60;
+
+/** Le temps que prend le geste du tour, hors combat : le plus long du trajet et de la parole, borné. */
+export function minutesDuGeste(p: { texte: string; deplacement: "piece" | "lieu" | null; enCombat: boolean }): number {
+  if (p.enCombat) return 0;
+  const trajet = p.deplacement ? MINUTES_PAR_GESTE[p.deplacement] : MINUTES_PAR_GESTE.geste;
+  const parole = contientParole(p.texte) ? minutesDeParole(compterMots(p.texte)) : 0;
+  return Math.min(MAX_MINUTES_DU_GESTE, Math.max(trajet, parole));
 }
 
 /** Un tour où l'on parle : deux minutes au moins, plus une par tranche de cent mots échangés. */

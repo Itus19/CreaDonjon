@@ -67,6 +67,8 @@ export interface ParamsApresTour {
   negociationAutomatique: boolean;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
+  /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
+  sceneARelire?: boolean;
   /** Appelé après chaque phase (mesure par étape, V3.2-246). */
   marque?: (etape: string) => void;
 }
@@ -251,7 +253,7 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   result.record.facts.push(...pieges);
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0) {
+  if (quetes.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;

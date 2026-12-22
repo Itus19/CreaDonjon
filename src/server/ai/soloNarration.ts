@@ -31,9 +31,7 @@ import { appliquerAveu } from "@/src/server/services/aveux";
 import { appliquerDetailDeLaPiece } from "@/src/server/services/detailsDeLaPiece";
 import type { FacadeProposee } from "@/src/core/psyche/attitudeFacade";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
-import { advanceSceneAfterNarration, applyRoomAfterNarration, moveSceneAfterNarration } from "@/src/server/services/narrationScene";
-import { flanerApresLaNarration } from "@/src/server/services/ruesDeLaScene";
-import type { ElapsedProposal } from "@/src/core/rules/elapsed";
+import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
 import type { SceneView } from "@/lib/solo/types";
 import { loadSceneView } from "@/src/server/services/soloScene";
@@ -156,17 +154,6 @@ interface NarrationAttempt {
   pcDeed?: HautFaitPropose;
   /** V3.2-64 — ce que la narration montre des présents (façon de parler, émotion) ; `appliquerObservations` les confronte au wiki. */
   observations?: Observation[];
-  /** V3.2-18 — une durée proposée, jamais appliquée telle quelle : `advanceSceneAfterNarration` la borne. */
-  elapsed?: ElapsedProposal;
-  /** V3.2-19 — un déplacement proposé vers un lieu voisin fourni ; `moveSceneAfterNarration` l'applique. */
-  moveTo?: { locationId: string; with: string[] };
-  /** V3.2-171 — une flânerie proposée vers un tronçon voisin ; `flanerDansLaScene` l'applique. */
-  walkStreet?: { streetId: string; with: string[] };
-  /** V3.2-19 — une pièce proposée ; `applyRoomAfterNarration` la tranche. */
-  enterRoom?: { name: string; description?: string };
-  /** V3.2-28 — ceux qui changent de pièce avec le personnage. */
-  roomWith?: string[];
-  leaveRoom?: boolean;
   /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
   newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
   /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
@@ -193,7 +180,6 @@ async function attemptNarration(
   context: string,
   npcIds: string[],
   knownEntityIds: string[],
-  moveTargetIds: string[],
   userId: string,
   campaignId: string,
   quests: SoloNarrationQuestIds = {}
@@ -207,7 +193,7 @@ async function attemptNarration(
         { role: "system", content: systemPrompt },
         { role: "user", content: context },
       ],
-      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, moveTargetIds, quests) }],
+      tools: [{ name: TOOL_NAME, description: "Raconte ce tour de jeu solo", inputSchema: soloNarrationToolSchema(npcIds, knownEntityIds, quests) }],
       // V3.2-102 : en local, la réponse est contrainte par le schéma de l'outil ; un plafond contre une sortie qui s'emballe.
       structuredOutput: true,
       temperature: NARRATION_TEMPERATURE,
@@ -222,7 +208,7 @@ async function attemptNarration(
     return { ok: false, invalidReason: "aucun appel d'outil", inputTokens: result.inputTokens, outputTokens: result.outputTokens };
   }
 
-  const parsed = soloNarrationSchema(npcIds, knownEntityIds, moveTargetIds, quests).safeParse(call.input);
+  const parsed = soloNarrationSchema(npcIds, knownEntityIds, quests).safeParse(call.input);
   if (!parsed.success) {
     const reason = parsed.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`).join(" ; ");
     return { ok: false, invalidReason: reason, inputTokens: result.inputTokens, outputTokens: result.outputTokens };
@@ -250,12 +236,6 @@ async function attemptNarration(
     npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
     npcFacade: parsed.data.npc_facade ? { npcId: parsed.data.npc_facade.npc_id, proposee: { axis: parsed.data.npc_facade.axis, shows: parsed.data.npc_facade.shows } } : undefined,
     observations: parsed.data.observations?.map((o) => ({ npcId: o.npc_id, kind: o.kind, text: o.text })),
-    elapsed: parsed.data.elapsed,
-    moveTo: parsed.data.move_to ? { locationId: parsed.data.move_to.location_id, with: parsed.data.move_to.with ?? [] } : undefined,
-    walkStreet: parsed.data.walk_street ? { streetId: parsed.data.walk_street.street_id, with: parsed.data.walk_street.with ?? [] } : undefined,
-    enterRoom: parsed.data.enter_room,
-    roomWith: parsed.data.room_with ?? [],
-    leaveRoom: parsed.data.leave_room ?? false,
     newQuest: parsed.data.new_quest
       ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: ENJEU_DUNE_QUETE_LIBRE }
       : undefined,
@@ -347,10 +327,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   ]);
   const systemPrompt = soloSystemPrompt(parseTableSettings(rawSettings).recit, TOOL_NAME);
 
-  const { text: context, npcIds, knownEntityIds, moveTargetIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
-  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id), streetIds: firstContext.streetIds };
+  const { text: context, npcIds, knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs } = firstContext;
+  const questIds = { offerableQuestIds: firstContext.offerableQuestIds, questStepIds: firstContext.questSteps.map((e) => e.token), intrigueIds: firstContext.intrigueTokens.map((t) => t.token), schedulePlaceIds: firstContext.schedulePlaceIds, absentIds: firstContext.absents.map((a) => a.id) };
   marque("contexte de narration");
-  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
+  const first = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
   marque("première narration (IA et application)");
   if (!first.ok) return first;
 
@@ -390,7 +370,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, retry.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id), streetIds: retry.streetIds });
+      const second = await attemptNarration(supabase, provider, systemPrompt, retry.text, retry.npcIds, retry.knownEntityIds, params.userId, params.campaignId, { offerableQuestIds: retry.offerableQuestIds, questStepIds: retry.questSteps.map((e) => e.token), intrigueIds: retry.intrigueTokens.map((t) => t.token), schedulePlaceIds: retry.schedulePlaceIds, absentIds: retry.absents.map((a) => a.id) });
       if (second.ok) {
         chosen = second;
         chosenNpcs = retry.npcs;
@@ -417,7 +397,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         hints: params.hints,
         playerHpMax: params.playerHpMax ?? null,
       });
-      const second = await attemptNarration(supabase, provider, systemPrompt, silent.text, silent.npcIds, silent.knownEntityIds, silent.moveTargetIds, params.userId, params.campaignId, { offerableQuestIds: silent.offerableQuestIds, questStepIds: silent.questSteps.map((e) => e.token), intrigueIds: silent.intrigueTokens.map((t) => t.token), schedulePlaceIds: silent.schedulePlaceIds, absentIds: silent.absents.map((a) => a.id), streetIds: silent.streetIds });
+      const second = await attemptNarration(supabase, provider, systemPrompt, silent.text, silent.npcIds, silent.knownEntityIds, params.userId, params.campaignId, { offerableQuestIds: silent.offerableQuestIds, questStepIds: silent.questSteps.map((e) => e.token), intrigueIds: silent.intrigueTokens.map((t) => t.token), schedulePlaceIds: silent.schedulePlaceIds, absentIds: silent.absents.map((a) => a.id) });
       if (second.ok && !second.newCharacterRequest) {
         chosen = second;
         chosenNpcs = silent.npcs;
@@ -433,10 +413,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     // garde celui où ce PNJ répond ; sinon le premier, déjà valide. Sans
     // question, le silence du PNJ est un choix légitime du narrateur : pas
     // de second essai (V3.2-17).
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
     if (second.ok && second.npcReaction?.npcId === addressedNpcId) chosen = second;
   } else if (recentNarrations.length > 0 && maxSimilarityToRecent(first.narration!, recentNarrations) > SIMILARITY_THRESHOLD) {
-    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, moveTargetIds, params.userId, params.campaignId, questIds);
+    const second = await attemptNarration(supabase, provider, systemPrompt, context, npcIds, knownEntityIds, params.userId, params.campaignId, questIds);
     if (second.ok) {
       const firstScore = maxSimilarityToRecent(first.narration!, recentNarrations);
       const secondScore = maxSimilarityToRecent(second.narration!, recentNarrations);
@@ -849,89 +829,19 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     }
   }
 
-  // V3.2-18 — le temps que ce tour a pris, APRÈS la narration : best-effort,
-  // même discipline que ci-dessus. Le moteur borne la proposition ; une
-  // durée écrite par le joueur a déjà été appliquée par `playTurn`.
+  // V3.2-31 — les allées et venues que cette narration a reçues sont dites. V4-20 : le temps
+  // du tour et le déplacement ont été décidés par le moteur AVANT le récit (`playTurn`).
   let time: GameTime | null = null;
   try {
-    time = await advanceSceneAfterNarration(supabase, {
-      campaignId: params.campaignId,
-      callerId: params.userId,
-      playerAction: params.playerAction,
-      elapsed: chosen.elapsed ?? null,
-      npcReplyText: chosen.npcReaction?.text ?? null,
-    });
+    time = await advanceSceneAfterNarration(supabase, { campaignId: params.campaignId, callerId: params.userId });
   } catch (erreur) {
     // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-    console.error("Avance de l'horloge après la narration impossible", erreur);
+    console.error("Allées et venues non marquées dites après la narration", erreur);
   }
-
-  // V3.2-19 — le déplacement proposé, APRÈS l'horloge : `setScene` relit la
-  // scène, l'heure avancée ci-dessus est donc conservée. Best-effort.
   let scene: SceneView | null = null;
-  if (chosen.moveTo) {
-    try {
-      const moved = await moveSceneAfterNarration(supabase, {
-        sessionId: params.sessionId,
-        campaignId: params.campaignId,
-        worldId: params.worldId,
-        callerId: params.userId,
-        playerEntityId: params.playerEntityId,
-        locationId: chosen.moveTo.locationId,
-        followers: chosen.moveTo.with,
-      });
-      if (moved) scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Déplacement de la scène après la narration impossible", erreur);
-    }
-  }
-
-  // V3.2-171 — une flânerie proposée vers une rue voisine, seulement sans déplacement de lieu. Best-effort.
-  if (!chosen.moveTo && chosen.walkStreet) {
-    try {
-      const bouge = await flanerApresLaNarration(supabase, {
-        campaignId: params.campaignId,
-        worldId: params.worldId,
-        userId: params.userId,
-        streetId: chosen.walkStreet.streetId,
-        suivent: [params.playerEntityId, ...chosen.walkStreet.with],
-      });
-      if (bouge) scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Flânerie proposée par la narration impossible", erreur);
-    }
-  }
-
-  // V3.2-19 — la pièce proposée, seulement si la scène n'a pas changé de
-  // lieu : un déplacement l'emporte, et laisse les pièces derrière.
-  if (!chosen.moveTo && (chosen.enterRoom || chosen.leaveRoom || firstContext.inSketchRoom) && firstContext.locationName) {
-    try {
-      const roomChanged = await applyRoomAfterNarration(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        callerId: params.userId,
-        viewer: params.viewer,
-        sessionEventId: event.id,
-        playerAction: params.playerAction,
-        enter: chosen.enterRoom,
-        leave: chosen.leaveRoom ?? false,
-        playerEntityId: params.playerEntityId,
-        followers: chosen.roomWith ?? [],
-        wikiRooms: firstContext.wikiRooms,
-        locationName: firstContext.locationName,
-        neighbourNames: firstContext.moveTargets.map((l) => l.name),
-      });
-      if (roomChanged) scene = await loadSceneView(supabase, { campaignId: params.campaignId, worldId: params.worldId });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Pièce proposée par la narration impossible à poser", erreur);
-    }
-  }
 
   // V3.2-128 — le détail que la narration montre dans la pièce, confronté au plan : seulement si elle n'a changé ni de lieu ni de pièce.
-  if (chosen.roomFeature && !chosen.moveTo && !chosen.enterRoom && !chosen.leaveRoom) {
+  if (chosen.roomFeature) {
     try {
       const detail = await appliquerDetailDeLaPiece(supabase, {
         worldId: params.worldId,
