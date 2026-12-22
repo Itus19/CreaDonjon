@@ -245,4 +245,5 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Réplique améliorée : la Distraction partagée par retouche des modificateurs de l'effet. Illusion guérisseuse : retouche nouvelle `durable_effect.<id>.frozen_modifiers` (le niveau de Clerc figé à la pose) et cible `on_end.heal_near_own_object` : à la fin de l'effet, avant que l'objet ne parte, le plus blessé parmi le clerc et ses alliés à 1,50 m de la réplique est soigné (soinDeFin.ts au noyau et au service, appelé par `expireFeatureEffects`, phrase au journal).
 - Limites :
   - Illusion guérisseuse soigne d'office le plus blessé (choix pris le 22 décembre, révisable) : le clerc ne choisit pas la créature ;
-  - à la table, le MJ coche les cibles d'une zone : lancer depuis la réplique s'y fait à la main ; la réplique peut s'éloigner à plus de 36 m du clerc.
+  - à la table, une zone qui part du lanceur (cône, ligne) part toujours du clerc, jamais de la réplique : choisir l'origine demanderait un geste à esquisser. La portée d'un sort et une zone posée en un point se mesurent, elles, depuis le clerc ou la réplique, au plus favorable (featureActivation).
+- La réplique tombe à plus de 36 m du clerc : `ends_beyond_m` d'un effet sur soi se mesure à son objet de sort (separation.ts, à la bascule du tour à la table et au tour des PNJ en solo).

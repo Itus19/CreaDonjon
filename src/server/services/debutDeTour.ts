@@ -330,6 +330,10 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
       const rompus = effetsRompusParLaDistance(effets, (cle) => {
         const l = ligneDeLaCle(cle);
         return l && l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null;
+      }, (e) => {
+        const porteur = ligneDeLaCle(e.bearer);
+        const o = porteur && e.ruleKey ? participants.find((l) => estObjetDeSort(l) && l.summoned_by === porteur.id && l.rule_key === e.ruleKey) : undefined;
+        return o && o.pos_x !== null && o.pos_y !== null ? { x: Number(o.pos_x), y: Number(o.pos_y) } : null;
       });
       if (rompus.length > 0) {
         await expireFeatureEffects(supabase, { campaignId: avant.campaign_id, events: [{ kind: "ended", effectInstanceIds: rompus.map((e) => e.instanceId) }], callerId: params.actorUserId, callerIsGm: true, combatId: combat.id, participants });

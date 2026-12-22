@@ -3,7 +3,7 @@ import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
-import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET } from "@/src/core/rules/targeting";
+import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
@@ -514,17 +514,23 @@ export async function activateFeature(
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
+  // V4-197 (Invocation de réplique) : un sort peut partir de la réplique du lanceur. La portée et une zone posée en un
+  // point se mesurent depuis le lanceur ou depuis elle, au plus favorable ; une zone qui part du lanceur reste à lui.
+  const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
   if (deZone && activation.targets.area) {
-    const zone = areaTargets({
-      area: activation.targets.area,
-      caster: { id: lanceur?.id ?? "", pos: posDe(lanceur) },
-      ...(params.area?.point ? { point: params.area.point } : {}),
-      ...(params.area?.aim ? { aim: params.area.aim } : {}),
-      ...(portee !== undefined ? { range: portee } : {}),
-      others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
-    });
+    const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
+      areaTargets({
+        area: activation.targets.area!,
+        caster: { id: lanceur?.id ?? "", pos: posDe(depuis) },
+        ...(params.area?.point ? { point: params.area.point } : {}),
+        ...(params.area?.aim ? { aim: params.area.aim } : {}),
+        ...(portee !== undefined ? { range: portee } : {}),
+        others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
+      });
+    const depuisLeLanceur = zoneDepuis(lanceur);
+    const zone = !depuisLeLanceur.ok && depuisLeLanceur.reason === "out_of_range" && replique && activation.targets.area.origin !== "self" ? zoneDepuis(replique) : depuisLeLanceur;
     // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
     const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;
     // V4-167 (Aval de la terre) : « les créatures que vous choisissez dans la zone » : la joueuse aussi garde celles qu'elle veut.
@@ -543,7 +549,8 @@ export async function activateFeature(
   } else if (portee !== undefined && cibles.length > 0) {
     for (const id of cibles) {
       const cible = participants.find((p) => p.id === id);
-      const verdict = rangeCheck(posDe(origine), posDe(cible), portee);
+      const direct = rangeCheck(posDe(origine), posDe(cible), portee);
+      const verdict = direct === "out_of_range" && replique && !objetDuSort ? rangeCheck(posDe(replique), posDe(cible), portee) : direct;
       if (verdict === "out_of_range") return { ok: false, reason: "out_of_range", detail: cible?.label ?? id };
       // Sans plan (moins de deux jetons posés), rien à dire : la table joue comme avant.
       if (verdict === "unverified" && participants.filter((p) => posDe(p)).length >= 2) avertissements.push(`Portée non vérifiée pour ${cible?.label ?? id} : le MJ tranche.`);
