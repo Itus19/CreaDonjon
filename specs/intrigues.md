@@ -1,6 +1,6 @@
 # Spécification — Les intrigues et la destinée
 
-**Statut :** acceptée le 29 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues/` (V3.2-107 à 115).
+**Statut :** acceptée le 29 novembre 2026 (V3.2-107, ADR 0127). Tickets : `docs/backlog-v3.2/13-intrigues/` (V3.2-107 à 115). Les §12 à §20 (les intrigues qui s'enchaînent, V4-234, ADR 0184) sont acceptés le 22 décembre 2026 ; tickets : `docs/backlog-v4/12-les-intrigues-qui-s-enchainent/` (V4-235 à 241).
 **À lire avec :** `specs/vie-du-monde.md` (§6.1 réserve la place des intrigues, §7 les événements), `specs/generation-du-monde.md` §9 (la chronique), `specs/psyche-pnj.md` (pôles, aspirations), ADR 0104, 0115, 0117, 0118, 0122.
 
 ---
@@ -170,3 +170,343 @@ Décidé par l'ADR 0127 : une intrigue née devient une **entité du wiki** rés
 | Le MJ humain voit-il les intrigues ? | oui, comme tout secret de MJ, et peut en lancer une à la main depuis un gabarit |
 | Les quêtes libres de l'IA restent-elles ? | oui, pour les petites courses : une quête libre est ramenée à « modeste » ; une quête « sérieuse » ou « grande » naît d'une intrigue ou du fil rouge. Tranché par l'auteur le 29 novembre 2026 |
 | Un gabarit par culture ? | un catalogue commun d'abord (règle des trois) |
+
+---
+
+## 12. Le tort : ce qui relie deux histoires (V4-234, ADR 0184)
+
+Les §1 à §11 décrivent une intrigue seule. Les §12 à §19 disent comment une histoire devient la cause de la suivante. Règle de lecture pour tous les chiffres qui suivent : **une formule est un point de départ, une cible de réglage est un engagement** (même convention que `specs/histoire-du-monde.md` §12).
+
+### 12.1 La donnée
+
+Un **tort** (`Wrong`, `src/core/intrigues/wrongs.ts`) est un fait daté : quelqu'un a subi quelque chose de quelqu'un. Le moteur seul l'écrit, d'après ses propres faits (règle 9, ADR 0148) ; le récit n'en crée jamais.
+
+| Champ | Sens |
+|---|---|
+| `id` | Stable : `wrong:<semaine>:<victime>:<nature>` |
+| `kind` | La nature, liste fermée (§12.2) |
+| `gravity` | `notable`, `marquant` ou `legendaire` (les mots des hauts faits, `DEED_GRAVITIES`). Un fait `mineur` n'écrit pas de tort |
+| `week`, `siteId` | La semaine de jeu (l'horloge des intrigues) et la ville de la victime. Un tort ancien, venu de l'histoire, porte aussi `year` |
+| `victimId`, `victimHouseId?` | Qui l'a subi, et sa maison quand elle en a une (§16) |
+| `authorId` | Une personne, le personnage, ou `null` quand personne n'en est l'auteur (une menace : `threatId`) |
+| `knownBy` | **Qui sait qui est l'auteur** : douze identifiants au plus. Que le tort a eu lieu, tous les porteurs le savent ; *qui* l'a commis, seulement ceux-là |
+| `cause` | D'où il vient : `intrigue`, `deed` (un haut fait, `pc_deeds`), `city_event`, `combat`, `history`, `threat`, avec l'identifiant ; et `wrongId` quand il répond à un autre tort |
+| `rank` | Sa place dans la chaîne : 0 sans tort en cause, sinon le rang de sa cause plus un |
+| `status` | `live`, `repaired`, `avenged`, `faded` (usé), `orphaned` (auteur mort par une autre cause) |
+| `answers` | Les réponses déjà données, quatre au plus : porteur, réponse, intrigue née, semaine |
+
+`knownBy` est la **seule** source que lit l'enchaînement. Pour un acte du personnage, il se remplit à l'écriture d'après les témoins du haut fait ; le savoir des PNJ (`npc_knowledge`, ADR 0122) continue d'être écrit par ses chemins, pour le récit et la réputation.
+
+### 12.2 Les natures et ce qui les écrit
+
+| Nature | Écrite par |
+|---|---|
+| `death` | L'état `dead` d'un effet d'intrigue ; un haut fait `meurtre` ; un événement mortel de la ville ; une menace |
+| `injury` | Un haut fait `agression` de gravité notable ou plus ; une blessure grave en combat |
+| `theft` | Un haut fait `vol` ou `escroquerie` ; un effet d'intrigue |
+| `ruin` | L'état `ruined` ; un bien détruit (incendie) |
+| `humiliation` | Un haut fait `humiliation` de gravité notable ou plus ; un effet `wrong` |
+| `betrayal` | Un haut fait `trahison` ; une quête acceptée puis trahie ; un effet `wrong` |
+| `abandonment` | Un effet `wrong` (séduire puis abandonner, laisser un proche) |
+| `imprisonment` | L'état `imprisoned` quand quelqu'un l'a voulu (dénonciation, faux témoignage) |
+| `dishonor` | Un effet `wrong` (adultère su, calomnie aboutie) |
+| `abduction` | L'état `missing` quand quelqu'un l'a voulu |
+| `dispossession` | Un effet `wrong` (héritage pris, charge ou terre ôtée) ; une usurpation de l'histoire |
+| `broken_oath` | Un effet `wrong` (alliance ou fiançailles rompues, serment renié) |
+
+- **Les effets d'état donnent un tort sans qu'on l'écrive** : `tortDeLEffet(effet, distribution)` lit `dead`, `ruined`, `imprisoned`, `missing` et rend le tort, la victime étant le rôle touché et l'auteur l'instigateur. L'état `fled` n'en donne pas.
+- **La gravité** : celle du haut fait pour un acte du personnage ; `marquant` pour un tort né d'un état (une mort, une ruine, une geôle, une disparition) ; `notable` pour un effet `wrong`, sauf si le gabarit en dit une autre ; `legendaire` seulement pour une maison ou un fait de l'histoire.
+- **Les autres natures s'écrivent dans le gabarit** par un effet nouveau, `{ kind: "wrong", wrong, victim, author, gravity? }` (§18.1).
+- **Les rancunes du tamis de l'histoire** (`siftGrudges`, §7) deviennent des torts anciens : `dispossession`, gravité `legendaire`, `cause.kind = "history"`, portés par la maison déchue.
+- **Seuil** : un tort ne s'écrit que si sa victime est une personne à fiche, un notable, ou quelqu'un dont la famille peut se calculer (§16). Un figurant sans graine propre n'en laisse pas.
+
+### 12.3 Où il vit
+
+Un bloc `wrongs` sur la page de la ville de la victime, visibilité MJ, à côté du bloc `regime` : `{ __v: 1, live: Wrong[] (40 au plus), past: WrongTrace[] (60 au plus) }`. Un tort éteint passe dans `past` sous une forme courte (identifiant, nature, victime, auteur, cause, semaine de fin), qui suffit à remonter une chaîne. Quand `live` déborde, les plus légers s'éteignent (`faded`).
+
+Aucune migration : un type de bloc s'enregistre au registre (`src/core/schemas/blocks/registry.ts`). Une alliance entre deux villes (§16.3) écrit le tort dans le bloc de la ville de la maison lésée.
+
+### 12.4 Le secret
+
+Un tort est un secret de MJ (règles 5 et 6). Le personnage n'en apprend que ce qu'il découvre : un indice, un témoignage, une rumeur, une confidence. Le narrateur reçoit les torts que le personnage a appris et, à part et encadrée, l'étape secrète des PNJ présents (ADR 0117, règle 11), comme au §8.
+
+### 12.5 L'annulation
+
+Un tort écrit pendant un tour se défait avec ce tour : le bloc `wrongs` est relevé avant l'écriture (`block_before`), l'intrigue née pendant le tour l'est par `entity_created` (`src/core/rules/turnUndo.ts`, V3.2-145). Aucun relevé nouveau.
+
+## 13. Qui porte un tort, et ce qu'il en fait
+
+### 13.1 Les porteurs
+
+`porteursDuTort(tort, liens, semaine)` est une fonction pure, recalculée à chaque lecture (règle 16). Elle rend la victime si elle vit, puis ses proches, triés par poids :
+
+```
+poids = G × L × U × 0,7^rang
+G (gravité) : notable 1 · marquant 2 · légendaire 3
+L (lien)    : la victime 1 · conjoint, parent, enfant 0,9 · loves 0,8 · fratrie 0,7
+              friend_of 0,5 · serves, mentor_of 0,4 · même maison ou même faction 0,3
+U (usure)   : 0,5 ^ (âge du tort / demi-vie) ; demi-vie : notable 1 an · marquant 10 ans · légendaire 30 ans
+```
+
+- Un porteur ne répond qu'au-dessus d'un poids de 0,5. Les trois premiers seulement sont regardés.
+- **Un enfant porte un tort et attend** : aucune réponse avant l'âge adulte de son espèce (V4-41 ; sans lui, la table des âges par défaut). Le tort s'use entre-temps : un meurtre se venge encore dix ans après, une gifle non.
+- **La transmission** : à la mort d'un porteur, un tort `marquant` ou `legendaire` passe à ses enfants à demi-poids. C'est la seule façon dont un tort traverse une génération.
+- Une personne ne mène qu'une réponse à la fois.
+
+### 13.2 Les sept réponses
+
+Liste fermée (`WRONG_ANSWERS`) : `avenge`, `seek_author`, `complain`, `demand_redress`, `blackmail`, `flee`, `nothing`.
+
+- **`seek_author` n'est pas un choix** : c'est le passage obligé d'un porteur qui n'est pas dans `knownBy` (§14).
+- **`blackmail` n'est pas une réponse de porteur** : elle vient d'un témoin de `knownBy` qui n'est ni porteur ni complice, de motif `wealth` ou `comfort`, et dont `altruism_selfishness` est sous −20.
+- Les cinq autres se notent. `reponseAuTort(porteur, tort, ville, graine)` rend la mieux notée ; la graine (`wrong:answer`, identifiant du tort, identifiant du porteur) ne départage que deux notes à moins de 0,5 l'une de l'autre.
+
+| Réponse | Base | Ce qui la pousse (+1 chacun) | Ce qui la retient (−1 chacun) |
+|---|---|---|---|
+| `avenge` | 0 | `impulse_prudence` > 30 · `empathy_hardness` < −30 · motif `revenge` · tort `death` ou `dishonor` | légitimité de la ville > 30 · auteur bien plus puissant |
+| `complain` | 0 | `authority_independence` > 30 · légitimité > 0 · corruption < 0 | l'auteur est notable et la corruption > 30 · le porteur est hors la loi (`malfrat`) |
+| `demand_redress` | 0 | `impulse_prudence` < −30 · motif `wealth` ou `comfort` · tort `theft`, `ruin` ou `injury` | tort `death` chez un porteur de dureté < −30 |
+| `flee` | −1 | `curiosity_caution` < −30 · auteur bien plus puissant · emprise de la pègre > 30 quand l'auteur en est | motif `protection` ou `duty` |
+| `nothing` | 1 | poids sous 1 · `empathy_hardness` > 30 | poids au-dessus de 2 |
+
+« Bien plus puissant » : l'auteur est notable et le porteur ne l'est pas, ou l'auteur est le personnage et sa renommée dans la ville est `celebre` ou plus (`bandeDeRenommee`).
+
+**La riposte ne dépasse pas le tort.** Le gabarit de suite est choisi dans la bande de la gravité : seul un tort `death` (ou `legendaire`) ouvre un gabarit dont une issue tue. Exception rare, à graine fixe : un porteur dont `impulse_prudence` dépasse 60 monte d'un cran une fois sur cinq (« la colère dépasse le tort »).
+
+**Cibles de réglage**, sur le vivier d'essai et cent graines : entre 35 et 50 % des torts notables ne donnent rien ou la fuite ; entre 10 et 25 % des torts marquants ; la vengeance ne dépasse pas 30 % des réponses aux torts marquants ; deux porteurs de psyché opposée répondent différemment au même tort dans plus de huit cas sur dix.
+
+### 13.3 Ce que devient un tort
+
+| Statut | Quand |
+|---|---|
+| `repaired` | Une réparation a été acceptée (le prix payé, l'aveu reçu par un porteur de `mercy_justice` > 30, le bien rendu) |
+| `avenged` | La réponse a abouti. Elle écrit à son tour un tort, de rang supérieur, dans l'autre sens |
+| `orphaned` | L'auteur est mort d'autre chose : le poids tombe au tiers. Un tort `legendaire` se reporte sur la maison de l'auteur (§16.3) |
+| `faded` | Le poids du premier porteur est passé sous 0,2, ou le bloc a débordé |
+
+## 14. L'auteur inconnu : la recherche
+
+Un porteur qui ne connaît pas l'auteur ne peut ni se venger ni se plaindre de lui. L'intrigue de suite commence alors par une **phase de recherche**, qui n'est pas un gabarit à part : c'est une première étape posée devant celles du gabarit (`seekStage`), et `IntrigueState` gagne `wrongId` et `seeking` (facultatifs, sans changer `__v`).
+
+Chaque semaine, `chanceDeTrouver(tort, chercheur, ville)` :
+
+```
+p = 0,10
+  + 0,15 × témoins qui savent (trois au plus, hors complices)
+  + 0,20 si un indice a été laissé (une arme, un objet reconnaissable)
+  + 0,20 × portée de la rumeur dans la ville (porteeDansLaVille, pour un acte du personnage)
+bornée de 0,05 à 0,80 ; × 1,5 si le chercheur est garde, ou a payé quelqu'un pour chercher
+```
+
+- **Trouvé** : le chercheur entre dans `knownBy`, et la réponse se choisit (§13.2).
+- **Un innocent désigné** : quand la piste passe par la rumeur et que la version entendue est déformée en `mauvais_coupable` ou `mobile_invente` (`src/core/reputation/rumeur.ts`), le chercheur croit tenir quelqu'un d'autre, ou prête à l'auteur un commanditaire. La réponse vise alors la mauvaise personne, et son issue écrit un tort bien réel.
+- **Abandon** : douze semaines sans trouver. La réponse devient `nothing` ; le tort reste vivant et s'use. Il se rouvre si quelqu'un de nouveau entre dans `knownBy` : un maître chanteur qui parle, un aveu, un témoin qui revient.
+- Les indices de la recherche sont des indices ordinaires (V3.2-81 à 87) : le personnage peut aider le chercheur, ou le devancer.
+
+## 15. Le personnage à l'origine d'une intrigue (V4-237)
+
+### 15.1 Ses actes écrivent des torts
+
+Toujours d'après un fait du moteur, jamais d'après le récit : un haut fait (`pc_deeds`), une quête trahie, un bien détruit. `tortDuHautFait(hautFait, témoins)` réemploie les natures de `src/core/reputation/natures.ts` (table du §12.2) ; les natures favorables (`sauvetage`, `charite`…) n'en écrivent pas. Un haut fait proposé par la narration et accepté par le moteur (`set_deed`) compte comme les autres : c'est le moteur qui l'a jugé.
+
+`knownBy` à l'écriture : les témoins à fiche du haut fait, si `named` est vrai ou s'ils connaissaient déjà le personnage. Des témoins anonymes n'y entrent pas, mais comptent dans la recherche (§14). Sans témoin ni indice, l'auteur est inconnu de tous.
+
+### 15.2 Une conséquence n'est pas une destinée
+
+Le §5 dit que le personnage n'entre dans un rôle que si la destinée le permet. **Cette règle ne vaut que pour les intrigues tirées au sort.** Une intrigue née d'un tort dont le personnage est l'auteur le prend pour cible à tous les niveaux de destinée, `anonymous` compris : `CastOptions` gagne `consequenceOf` (le tort), qui place le personnage dans le rôle de cible sans lire `playerMayTakeRoles`. La destinée règle ce que le monde offre au personnage ; elle ne l'abrite pas de ce qu'il a fait.
+
+Si la victime n'a pas de proche connu, sa famille se matérialise à ce moment (§16.2).
+
+### 15.3 Comment l'histoire vient à lui
+
+L'intrigue de suite a des étapes d'approche, chacune un fait du moteur donné à raconter, avec sa phrase par défaut pour jouer sans IA (V4-225) :
+
+| Étape | Ce que le personnage peut en percevoir |
+|---|---|
+| On pose des questions | Un présent lui dit qu'on le cherche ; une rumeur |
+| On le suit | Un test de Perception passive, décidé par le moteur |
+| La réponse | Selon §13.2 : un proche le confronte, lui demande réparation, le dénonce (V4-47), offre une prime, ou lui tend une embuscade |
+
+Ces étapes sont des événements de scène imposés par l'intrigue : elles ne passent pas par le débit du tamis du présent (§19.1).
+
+### 15.4 Ce qu'il peut répondre
+
+| Geste | Effet |
+|---|---|
+| Réparer | Le prix se calcule : le train de vie de la victime (V4-97) sur une durée fixée par la gravité (un mois, un an, dix ans). Accepté d'après la psyché du porteur ; le tort devient `repaired` |
+| Avouer | Le porteur entre dans `knownBy` ; un porteur de `mercy_justice` > 30 peut s'en tenir là, un autre choisit sa réponse en sachant |
+| Mentir | Un jet que le moteur choisit (Tromperie contre Perspicacité) ; réussi, la recherche repart de zéro avec un malus |
+| Fuir la ville | L'intrigue attend. Une prime voyage comme une rumeur (`specs/reputation.md` §3.2) ; aucune poursuite de ville en ville pour l'instant |
+| Tuer le vengeur | Un nouveau tort `death`, de rang supérieur, porté par ceux qui restent |
+
+Le vengeur devient une personne suivie : sa page, sa psyché, ses relations. La table de prix de la réparation est une donnée du noyau que l'auteur valide (règle 8) ; aucun chiffre ne vient de l'IA.
+
+## 16. Les familles au présent (V4-238, V4-239)
+
+### 16.1 Ce qui existe, et ce qui s'ajoute
+
+| Existe ou est prévu ailleurs | Ce que ce thème ajoute |
+|---|---|
+| Les maisons régnantes du passé (`lineages.ts`), leurs usurpations et exils | Les familles de **toute** personne au présent, notables ou non |
+| Les règles de succession par peuple (V4-44) | Les querelles qui en naissent à hauteur de personne ; sans V4-44, l'aînesse |
+| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes |
+| L'hérédité des traits (V4-33) | Rien : l'air de famille la suit quand elle est faite |
+| Le bloc de généalogie et les relations écrites à la main | Rien ne les contredit : le wiki l'emporte toujours |
+
+### 16.2 Le calcul
+
+`familleDe(graineDuMonde, ancre, contexte)` est pure et ne stocke rien (ADR 0104).
+
+- **L'ancre** est la personne dont on part. Un membre calculé a un identifiant qui en dérive : `kin:<ancre>:<lien>:<rang>`.
+- **Se reconnaître** : avant de calculer, on suit les relations de famille écrites au wiki jusqu'à l'ancre d'origine (la personne de plus petit identifiant du foyer déjà écrit), et l'on calcule depuis elle. Deux membres d'une fratrie calculés séparément partent ainsi de la même ancre et rendent le même foyer.
+- **Le foyer** : conjoint (d'après l'âge ; d'après V4-49 quand il existe), parents vivants ou non, fratrie de zéro à cinq, enfants de zéro à six. Les nombres se tirent de la démographie de la ville ; les âges respectent l'espèce (V4-41) : un parent a au moins l'âge adulte de plus que son enfant.
+- **La matérialisation** : un membre devient une page quand une intrigue le distribue ou que le personnage le rencontre. Sa relation est alors écrite, et ne change plus ; le calcul la lit ensuite comme une donnée du wiki.
+- **Les secrets de famille**, tirés rarement (un foyer sur vingt, une maison de notables sur six) : enfant né hors union, parent caché, branche déshéritée. Secrets de MJ, découvrables par indice.
+
+### 16.3 Les maisons
+
+Un notable noble (`notablesOfCity`) a une **maison** : identifiant, rang dans la maison, héritier ou héritière (l'aîné·e adulte par défaut), une alliance par mariage au moins quand la ville ou une voisine a une autre maison. Dans un siège de pouvoir, la maison se raccorde aux lignées de l'histoire (`Lineages.houses`) ; ailleurs elle se tire de la graine de la ville.
+
+Un tort `legendaire` dont la victime a une maison est porté par la maison (lien 0,3 pour chaque membre) : c'est la querelle. Les **déclencheurs** des querelles (V4-239) sont des faits, jamais un dé nu : une mort, un âge atteint, une ruine, une guerre de l'histoire. `declencheursDeMaison(maison, faits, semaine)` rend ceux de la semaine ; chacun ouvre un gabarit de maison (§18.3) s'il trouve preneur.
+
+Une issue qui change qui règne écrit le fait `mort_de_notable` (ADR 0182) : c'est le pas annuel qui installe la succession, jamais l'intrigue.
+
+## 17. Les menaces (V4-240)
+
+### 17.1 Ce qui existe, et ce qui s'ajoute
+
+| Prévu ailleurs | Ce que ce ticket ajoute |
+|---|---|
+| V4-42 : des puissances (dragon, archimage, terre hantée) pèsent sur l'**histoire passée**, par régions et par années | Une menace qui vit **au présent**, par semaines, à hauteur de ville et de personne |
+| V4-43 : les lieux d'aventure naissent de l'histoire | La source d'une menace est un de ces lieux quand il existe ; sinon le site du fait qui la cause |
+| V4-94 : les contagions | Le genre « fléau » les emploie, sans règle nouvelle |
+
+### 17.2 Le modèle
+
+Un module voisin, `src/core/threats/`, et un bloc `threat` sur une page réservée au MJ (comme une intrigue, ADR 0127). Une menace n'a ni instigateur ni casting : elle a une **source**, un genre, une étape.
+
+| Genre | Cause exigée (un fait réel, avec son identifiant) |
+|---|---|
+| `risen_dead` (morts qui se relèvent) | Une bataille ou une fosse d'épidémie de l'histoire à moins de deux liens, depuis moins de cent ans |
+| `lair` (bête ou monstre installé) | Une ruine ou une terre abandonnée à moins de deux liens |
+| `spreading_cult` (culte qui s'étend) | Une intrigue `culte_clandestin` aboutie dans la ville |
+| `cursed_place` (lieu maudit) | Un artefact (`artefacts.ts`) ou un massacre de l'histoire |
+| `blight` (fléau) | Une épidémie ou une famine en cours dans l'instantané |
+
+**Pas de menace sans cause** : un monde qui n'offre aucune de ces causes n'en voit naître aucune.
+
+- **Quatre étapes**, d'une à six semaines chacune : les signes (bêtes mortes, disparitions, rumeurs), les premières victimes, les routes coupées, le lieu perdu. Elle avance au rattrapage de la ville, comme une intrigue.
+- **La ville répond**, selon son régime : une milice (stabilité > 0), une prime (prospérité > 0), l'appel à un temple (un notable `pretre`), la fuite (cohésion < −30), le déni (corruption ou emprise > 30). Une réponse ralentit la menace d'une étape ou ne fait rien ; elle ne la détruit pas.
+- **Elle s'arrête à sa source** : détruire la source l'éteint ; tuer ses créatures la fait reculer d'une étape.
+- **Ses victimes écrivent des torts** `death` ou `abduction` sans auteur (`threatId`) : leurs proches peuvent demander de l'aide, jamais se venger d'une personne. C'est une source de quêtes, par les indices et les demandes d'aide du §6.
+- **Les créatures** viennent des fiches du ruleset, choisies par type et par indice de dangerosité borné par l'étape. Si le ruleset n'a aucune fiche qui convienne, la menace ne naît pas : aucune fiche inventée, aucun chiffre hors des règles (ADR 0104).
+- **Le débit** suit la densité d'intrigues : une menace active par ville au plus ; en moyenne une tous les dix ans de jeu par ville (`calm`), tous les quatre ans (`ordinary`), tous les deux ans (`turbulent`), quand une cause existe.
+- **Ce qu'elle détruit** revient dans la simulation par les faits qui pèsent : `choc_de_regime`, `reserves_detruites`, `mort_de_notable`. Si un lieu perdu demande un fait que la liste fermée n'a pas, V4-240 s'arrête et le demande.
+
+## 18. Le langage des gabarits s'étend, et le catalogue double
+
+### 18.1 Ce que le langage gagne
+
+Tout reste une liste fermée, lue par du code (règle 7).
+
+| Ajout | Forme | Sert à |
+|---|---|---|
+| Condition `kin` | `{ kind: "kin", degrees: [...], to }` ; degrés : `spouse`, `parent`, `child`, `sibling`, `heir`, `house_member` | Les querelles de famille |
+| Condition `house` | `{ kind: "house", same: boolean, as }` | Deux maisons face à face |
+| Condition `age` | `{ kind: "age", adult: true }` ou des bornes en années | Un tuteur, un héritier trop jeune |
+| Effet `wrong` | `{ kind: "wrong", wrong, victim, author, gravity? }` | Les torts qu'aucun état ne dit (§12.2) |
+| Champ `follows` | `{ wrongs: [...], answer }` | Marque un **gabarit de suite** : son instigateur est le porteur, sa cible l'auteur |
+| Champ `hard` | `"durs"` | Le gabarit n'est pas tiré quand « thèmes durs » est coupé |
+
+**Un fait dur existe toujours dans la simulation** ; le récit le montre selon les réglages de contenu (`recit.ts`, ADR 0182). Un meurtre d'intrigue a donc lieu même quand « violence crue » est coupée, et se dit sobrement. Seuls les gabarits dont le cœur est la cruauté portent `hard`.
+
+### 18.2 La germination, dans l'ordre
+
+Au rattrapage hebdomadaire d'une ville (§6) :
+
+1. **Les torts d'abord.** Pour chaque tort vivant, par poids décroissant : le premier porteur libre donne sa réponse. `nothing` et `flee` ne font rien naître (la fuite écrit l'état `fled`). Les autres ouvrent un gabarit de suite (`follows`) par `castIntrigue`, les deux rôles déjà fixés.
+2. **Les bornes.** Intrigues de suite actives par ville : une (`calm`), deux (`ordinary`), trois (`turbulent`). Elles comptent dans la cible du §7, et **une** peut la dépasser d'une unité : une conséquence n'attend pas qu'une place se libère. Au-delà, le tort attend son tour.
+3. **Le rang.** Au rang 4 et au-delà, `avenge` n'est plus offerte : il reste la plainte, la réparation, ou rien. Une chaîne finit devant un juge ou dans la lassitude.
+4. **La peur.** Plus de trois morts d'intrigue en cinquante-deux semaines dans une ville moyenne (au prorata de la population) : les réponses mortelles se rabattent sur `complain` ou `flee`.
+5. **Le hasard ensuite.** S'il reste de la place et qu'aucun tort au-dessus du seuil n'attend, `chooseIntrigue` tire comme aujourd'hui : c'est ce qui ouvre des chaînes neuves dans une ville calme.
+
+Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin.
+
+**Cibles de réglage**, vivier d'essai, cent semaines, vingt graines : au moins une chaîne de trois intrigues liées dans quinze graines sur vingt ; aucune graine où plus d'un quart du vivier est mort, en prison ou en fuite ; la moitié au moins des intrigues nées restent des tirages au sort.
+
+### 18.3 Les gabarits nouveaux
+
+Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize au catalogue (V4-241), sept de maison (V4-239). Chaque ligne donne le motif de l'instigateur, les rôles après lui, les étapes avec le lieu de leurs indices, et les torts de l'issue (réussite / échec). Les libellés par défaut sont en français, épicènes.
+
+**De suite (V4-236).** Instigateur : le porteur. Cible : l'auteur.
+
+| Clé | Répond à | Réponse | Étapes (indices) | Torts de l'issue |
+|---|---|---|---|---|
+| `vengeance_de_sang` | `death`, tort `legendaire` | `avenge` | on se renseigne (taverne) · on épie (rue de la cible) · on s'arme (travail) · l'embuscade | `death` / `injury` subi par le vengeur |
+| `represailles` | `ruin`, `theft`, `humiliation`, `dishonor`, `betrayal`, `injury` | `avenge` | on rumine (logis) · on prépare (marché) · le coup : bien détruit, affront public | `ruin` ou `humiliation` / aucun |
+| `plainte_devant_la_justice` | tous | `complain` | la plainte (rue) · les témoins entendus (taverne) · le jugement | `imprisonment` de l'auteur / `humiliation` du plaignant débouté |
+| `prix_du_sang` | `death`, `injury`, `theft`, `ruin` | `demand_redress` | la demande portée (logis de l'auteur) · le marchandage · le paiement ou le refus | aucun : `repaired` / le tort reste, poids × 1,5 |
+| `chantage_du_temoin` | tous, auteur connu du seul témoin | `blackmail` | la lettre (logis de l'auteur) · le premier paiement (marché) · l'exigence qui monte | `theft` / `death` ou `injury` du témoin |
+
+**Au catalogue (V4-241).**
+
+| Clé | Motifs | Autres rôles | Étapes (indices) | Torts de l'issue |
+|---|---|---|---|---|
+| `meurtre_premedite` | `revenge`, `wealth`, `conquest` | cible (haïe ou gênante), complice ?, témoin ? | le repérage (rue) · l'arme ou le poison (marché) · l'alibi (taverne) · le meurtre | `death` / `imprisonment` de l'instigateur |
+| `meurtre_de_colere` | tous, `impulse_prudence` > 40 | cible (rivale, haïe), témoin | la querelle (taverne) · la menace publique · le coup | `death` ou `injury` / `humiliation` |
+| `adultere_decouvert` | `love` | amant·e, conjoint·e trompé·e, témoin | les rendez-vous (rue) · la lettre trouvée (logis) · l'éclat | `dishonor` et `abandonment` / aucun |
+| `usurpation_d_identite` | `wealth`, `comfort`, `serenity` | la personne imitée (absente ou morte), dupe | l'arrivée (taverne) · les papiers (travail) · la dupe engagée | `theft` / `imprisonment` |
+| `faux_heritier` | `wealth`, `conquest` | maison visée, complice (notaire, prêtre) | la preuve fabriquée (temple) · le témoin acheté · la réclamation | `dispossession` / `dishonor` de l'instigateur |
+| `incendie_criminel` | `revenge`, `wealth` | cible (bien possédé), complice ? | les menaces (travail) · l'huile achetée (marché) · le feu | `ruin` (parfois `death`) / `imprisonment` |
+| `enlevement_contre_rancon` | `wealth` | victime, payeur (proche), complice | la surveillance (rue) · l'enlèvement · la lettre (logis du payeur) · l'échange | `abduction` puis `theft` / `death` ou libération |
+| `corruption_d_un_juge` | `comfort`, `wealth`, `protection` | juge (notable), lésé | l'approche (taverne) · le don (logis du juge) · le verdict acheté | `dispossession` ou `imprisonment` du lésé / `dishonor` du juge |
+| `duel` | `reputation`, `revenge`, `love` | adversaire, témoin (second) | l'offense (taverne) · le défi · le pré | `injury` ou `death` / `humiliation` |
+| `desertion` | `serenity`, `love`, `protection` | l'officier ou le maître quitté, receleur | les préparatifs (travail) · la fuite · la traque | `broken_oath` / `imprisonment` |
+| `pacte_avec_une_puissance` | `ability`, `faith`, `conquest` | victime offerte, témoin | les signes (temple, logis) · le prix demandé · le paiement | `death` ou `abduction` ; peut causer une menace (§17) / `dishonor` |
+| `detournement_d_un_bien_commun` | `wealth`, `comfort` | gardien du bien (guilde, temple, grenier), complice | les comptes faussés (travail) · le manque constaté (marché) · l'accusation | `theft` porté par la faction / `imprisonment` |
+| `lynchage` (`hard`) | `revenge`, `duty`, `reputation` | accusé·e, meneur, témoin | la rumeur (taverne) · l'attroupement (rue) · la foule | `death` porté par les proches contre le meneur / `humiliation` |
+| `evasion_d_un_prisonnier` | `love`, `protection`, `duty` | prisonnier (état `imprisoned`), geôlier, complice | le geôlier approché (taverne) · la clé (travail) · la nuit | `betrayal` du geôlier / `imprisonment` |
+| `dette_de_sang` | `duty`, `protection` | créancier (à qui l'on doit la vie), cible du service exigé | le rappel de la dette (logis) · le service demandé · l'acte | celui de l'acte exigé / `broken_oath` |
+| `temoin_genant` | `serenity`, `comfort` | témoin (dans `knownBy` d'un tort de l'instigateur), complice ? | l'argent offert (taverne) · la menace (logis) · le silence imposé | `death` ou `abduction`, ou la fuite du témoin (état `fled`, sans tort) / le témoin parle : il entre dans `knownBy` des porteurs |
+
+**De maison (V4-239).** Tous exigent des conditions `kin` ou `house`.
+
+| Clé | Déclencheur | Rôles | Étapes | Torts de l'issue |
+|---|---|---|---|---|
+| `succession_disputee` | Mort d'un chef de maison qui laisse deux prétendants adultes | deux prétendants, soutien de chacun | les soutiens comptés · le testament cherché · l'épreuve de force | `dispossession` du perdant |
+| `tutelle_d_un_heritier` | Mort d'un chef dont l'héritier est trop jeune | tuteur, héritier, parent écarté | la tutelle prise · les biens gérés · la majorité approche | `dispossession` ou `death` de l'héritier / `dishonor` du tuteur |
+| `alliance_rompue` | Ruine, défaite ou tort entre deux maisons alliées | chef qui rompt, maison lésée, promis·e | les froideurs · le nouvel accord cherché · la rupture publique | `broken_oath` porté par l'autre maison |
+| `mariage_qui_deplait` | Fiançailles entre deux maisons, une tierce lésée | chef de la tierce maison, promis·es | l'offre concurrente · la calomnie · l'empêchement | `dishonor` ou `abduction` / `humiliation` de la tierce maison |
+| `enfant_cache_qui_se_revele` | Un secret de famille (§16.2), à la mort du parent ou à l'âge adulte | l'enfant, l'héritier en titre, un témoin de la naissance | la preuve cherchée · l'approche · la réclamation | `dispossession` / `dishonor` |
+| `desherite_qui_revient` | Une branche déshéritée, quand la maison faiblit | le déshérité, le chef, un allié du dehors | le retour en ville · les fidélités retournées · le coup | `dispossession` ou `death` / `imprisonment` |
+| `otage_ou_pupille` | Une guerre de l'histoire finie depuis moins de vingt ans | la maison qui garde, la pupille, sa maison d'origine | la garde se durcit · le message passé · la fuite ou l'échange | `abduction` / `broken_oath` |
+
+Une alliance relie deux maisons de villes différentes : l'intrigue germe dans une seule (§11) et écrit son tort dans le bloc `wrongs` de l'autre.
+
+## 19. Ce que les thèmes voisins prennent et laissent
+
+### 19.1 Le tamis du présent (V4-222)
+
+Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Tant que V4-222 n'est pas fait, le contact ordinaire du §6 suffit.
+
+### 19.2 Le retour du jeu dans la simulation (V4-220)
+
+Un tort n'est pas un fait qui pèse. Le tort est local, touche des personnes, vit dans la ville et se lit chaque semaine ; le fait qui pèse est un agrégat appliqué au pas annuel. Le même événement peut écrire les deux (la mort d'une souveraine par une intrigue : un tort `death` et le fait `mort_de_notable`). V4-220 **prend** tout ce qui change un État, une richesse, une réserve ; ce thème **laisse** le pas annuel ignorer les torts. Les années qui passent d'un coup n'ont rien à appliquer : l'usure se calcule à la lecture.
+
+### 19.3 La loi et le crime (V4-47)
+
+V4-47 **prend** : ce qu'une plainte ou une dénonciation vaut dans cette ville (l'interdit, la peine, le zèle, qui échappe à la justice), et la suite d'un acte vu du personnage. Ce thème **laisse** une règle par défaut pour vivre sans lui : la plainte aboutit d'après la légitimité et la corruption du régime, et la peine suit la gravité (amende, geôle). Pour le personnage dénoncé : la garde vient l'arrêter, et la captivité reste racontée avec des jets ordinaires (décision de l'auteur du 28 novembre).
+
+## 20. Un exemple suivi : trois intrigues qui s'enchaînent
+
+À Hornver, densité ordinaire, destinée « anonyme ».
+
+**1. Une intrigue tirée au sort.** `dette_impayee` : Orsa, prêteuse (motif `wealth`), tient le tanneur Bram. L'intrigue aboutit à la semaine 14 : Bram est `ruined`. `tortDeLEffet` écrit le tort **A** : `ruin`, marquant, victime Bram, auteur Orsa, connu de tous les deux, cause l'intrigue, rang 0. Bram, empathique et sans appui face à une notable, n'a pas de meilleure note que `nothing` : rien ne naît. Le tort attend, et s'use.
+
+**2. Un acte du personnage.** Semaine 16 : Bram, ivre, bouscule le personnage devant la taverne. Le personnage le tue dans la rue ; deux passants voient la scène sans savoir qui il est. Le moteur écrit le haut fait `meurtre`, puis le tort **B** : `death`, marquant, victime Bram, auteur le personnage, `knownBy` vide, cause le haut fait, rang 0. Bram n'avait pas de proche connu : sa famille se matérialise. `familleDe` rend Maëlle, sa fille de dix-neuf ans, et Till, son fils de neuf ans. Maëlle devient une page ; Till reste un calcul.
+
+Maëlle porte B (poids 2 × 0,9 = 1,8). Elle ne sait pas qui a tué : l'intrigue `vengeance_de_sang` naît à la semaine 17 en phase de recherche, la destinée « anonyme » n'y changeant rien. Deux témoins et une rumeur qui enfle : elle trouve à la semaine 20. Impulsive et dure, sa réponse est `avenge`. Le personnage entend qu'on pose des questions sur lui, remarque qu'on le suit, puis tombe dans une embuscade à la sortie de la ville. Il blesse Maëlle et s'enfuit : l'intrigue échoue, Maëlle porte un tort `injury` de rang 1, et B reste vivant. Till, lui, porte B et attend : il aura dix-huit ans dans neuf ans, et un meurtre a une demi-vie de dix ans.
+
+**3. Une histoire née des deux premières.** En cherchant, Maëlle a entendu une version déformée (`mobile_invente`) : on dit qu'Orsa a payé pour faire taire son débiteur. Elle a hérité du tort A de son père, à demi-poids (2 × 0,5, à peine usé : il passe le seuil) ; avec ce qu'elle croit savoir, sa réponse à A passe à `avenge`. Pour une ruine, la riposte ne dépasse pas le tort : `represailles` naît à la semaine 24, et à la semaine 27 le comptoir d'Orsa brûle. Tort **C** : `ruin`, victime Orsa, auteur Maëlle, cause le tort A, rang 1.
+
+Orsa, autoritaire dans une ville où la justice se laisse acheter, porte plainte. La chaîne se remonte : la plainte ← C ← A ← la dette ; et sur l'autre branche : l'embuscade ← B ← le coup du personnage. Le personnage, revenu en ville, peut dénoncer Maëlle, la défendre, payer le prix du sang, ou ne rien savoir de ce qu'il a déclenché.

@@ -41,7 +41,7 @@ Liens avec les autres thèmes : V4-220 (ce qui se passe en jeu revient dans la s
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-234](234-concevoir-les-intrigues-qui-s-enchainent.md) | ☐ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification |
+| [V4-234](234-concevoir-les-intrigues-qui-s-enchainent.md) | ☑ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification |
 | [V4-235](235-la-memoire-des-torts.md) | ☐ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) |
 | [V4-236](236-une-intrigue-nait-d-un-tort.md) | ☐ | Opus | sans | Une intrigue naît d'un tort : les histoires s'enchaînent (lignes directrices : Fable) |
 | [V4-237](237-le-personnage-a-l-origine-d-une-intrigue.md) | ☐ | Opus | sans | Le personnage à l'origine d'une intrigue, malgré lui (lignes directrices : Fable) |

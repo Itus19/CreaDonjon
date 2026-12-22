@@ -13,6 +13,26 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Un tort est un secret de MJ tant que le personnage ne l'a pas appris (règle 5).
 - Annuler un tour défait les torts que ce tour a écrits (relevés du journal, comme V3.2-145).
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §12 et §13.1, §13.3.
+
+*Le format.* `src/core/intrigues/wrongs.ts` : `zWrong` (champs du §12.1), `WRONG_KINDS` (douze natures), `zWrongsBlockData` `{ __v: 1, live, past }`, enregistré au registre des blocs sous `wrongs`, visibilité MJ. Aucune table, aucune colonne.
+
+*Les fonctions.* `tortDeLEffet(effet, distribution, semaine)` (un état voulu donne un tort) ; `tortDuHautFait` attend V4-237 ; `tortsDesRancunes(grudges)` (les rancunes du tamis deviennent des torts anciens) ; `porteursDuTort(tort, liens, semaine)` (§13.1) ; `usure(tort, semaine)` ; `eteindre(tort, statut, semaine)` ; `ajouterAuBloc(bloc, tort)` qui borne `live` à quarante et verse les éteints dans `past` ; `chaineDesTorts(bloc, id)` qui remonte par `cause.wrongId`.
+
+*Le langage des gabarits.* L'effet `{ kind: "wrong", … }` entre dans `zIntrigueEffect` (`template.ts`), avec la vérification des rôles cités. Les vingt gabarits existants ne changent pas : leurs états suffisent à écrire leurs torts.
+
+*Le serveur.* `src/server/services/intrigues.ts` écrit le tort dans l'écriture qui applique déjà les effets d'une étape ou d'une issue. Le bloc `wrongs` se lit dans la requête qui lit déjà `regime` (un type de plus dans `listBlocksByTypesForEntities`) : aucun chargement nouveau (`docs/QUOTAS.md`). L'annulation passe par le relevé `block_before` qui existe.
+
+*Pièges.* Ne pas stocker les porteurs ni les poids (règle 16). Les liens de famille calculés (V4-238) arrivent par un paramètre `liens` : sans V4-238, seules les relations écrites comptent, et le module ne dépend pas de lui. Un tort dont la victime est un figurant sans graine ne s'écrit pas. `knownBy` ne contient jamais le personnage ni la victime morte. Une issue `fizzled` n'écrit rien.
+
+*Tests en plus.* Le bloc ne dépasse jamais ses bornes. Un tort `marquant` passe aux enfants d'un porteur mort, à demi-poids ; un tort `notable` non. Un enfant porteur ne répond pas. Relire un bloc écrit par une version sans `past` ne casse rien.
+
+*Budget.* `porteursDuTort` sous 0,2 ms pour un vivier de deux cents personnes.
+
+*Migration.* Aucune. Mettre à jour `docs/SCHEMA.md` §7 (le type de bloc `wrongs`).
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**

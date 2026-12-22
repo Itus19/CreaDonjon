@@ -13,6 +13,26 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - L'air de famille suit V4-33 quand il est fait.
 - Le casting des intrigues (`pool.ts`) reçoit ces liens.
 
+**Lignes directrices (Fable, 22 décembre).** Modèle commun : `specs/intrigues.md` §12 à §20, ADR 0184. Une formule est un point de départ, une cible de réglage un engagement. Tout est dans `src/core`, pur, à graine fixe, tests d'abord.
+
+*Spec.* `specs/intrigues.md` §16.1 à §16.3.
+
+*Le noyau.* Un module `src/core/family/` : `familleDe(graineDuMonde, ancre, contexte)` rend le foyer (conjoint, parents, fratrie, enfants) avec identifiants `kin:<ancre>:<lien>:<rang>`, âges, vivant ou non. `ancreDOrigine(personne, relationsÉcrites)` suit les liens de famille du wiki jusqu'à la personne de plus petit identifiant. `maisonDe(notable, ville, lignées)` pour les notables (§16.3). `secretsDeFamille(foyer, graine)`. `liensDeFamille(vivier, …)` rend des `CastRelation` que `poolFromWiki` ajoute au vivier, et que `porteursDuTort` (V4-235) reçoit.
+
+*La graine.* `deriveSeed(monde, "family", ancre)` : jamais la date ni l'ordre d'appel.
+
+*Les âges.* V4-41 quand il existe ; sinon une table par défaut (adulte à dix-huit ans, écart parent-enfant de dix-huit à quarante-cinq ans). Les bornes de V4-49 valent déjà : aucune union ni liaison pour une personne qui n'a pas la maturité de son espèce et dix-huit ans.
+
+*La matérialisation.* Le serveur crée la page par le chemin des notables (`promoteToEntity`, relevé `entity_created`) et écrit la relation avec un type existant (`parent_of`, `sibling_of`, `married_to`, `half_sibling_of`, `adopted_by`, `partner_of`). Le nom suit le générateur de noms de la ville ; le nom de famille est celui de l'ancre.
+
+*Pièges.* Le wiki l'emporte : une relation ou un bloc `genealogy` écrit à la main remplace la part calculée qu'il contredit (un conjoint écrit supprime le conjoint calculé ; des enfants écrits s'ajoutent sans doublon jusqu'au nombre tiré). Une personne morte au wiki (`character.death`) garde sa famille. Ne rien matérialiser au calcul d'une ville : seulement sur demande d'une intrigue ou d'une rencontre.
+
+*Tests en plus.* Les cinq du ticket, plus : matérialiser un frère ne change pas le reste du foyer ; un secret de famille n'apparaît dans aucune donnée envoyée au client (règle 5).
+
+*Budget.* `familleDe` sous 0,1 ms ; le vivier d'une ville de 5 000 habitants avec ses liens de famille sous 20 ms.
+
+*Migration.* Aucune.
+
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
