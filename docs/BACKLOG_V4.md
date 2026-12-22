@@ -278,7 +278,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-232](backlog-v4/11-les-flux-et-les-ombres/232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage | — |
 | [V4-233](backlog-v4/11-les-flux-et-les-ombres/233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique | — |
 | [V4-234](backlog-v4/12-les-intrigues-qui-s-enchainent/234-concevoir-les-intrigues-qui-s-enchainent.md) | ☑ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification | — |
-| [V4-235](backlog-v4/12-les-intrigues-qui-s-enchainent/235-la-memoire-des-torts.md) | ☐ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) | — |
+| [V4-235](backlog-v4/12-les-intrigues-qui-s-enchainent/235-la-memoire-des-torts.md) | ☑ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) | — |
 | [V4-236](backlog-v4/12-les-intrigues-qui-s-enchainent/236-une-intrigue-nait-d-un-tort.md) | ☐ | Opus | sans | Une intrigue naît d'un tort : les histoires s'enchaînent (lignes directrices : Fable) | — |
 | [V4-237](backlog-v4/12-les-intrigues-qui-s-enchainent/237-le-personnage-a-l-origine-d-une-intrigue.md) | ☐ | Opus | sans | Le personnage à l'origine d'une intrigue, malgré lui (lignes directrices : Fable) | — |
 | [V4-238](backlog-v4/12-les-intrigues-qui-s-enchainent/238-les-familles-au-present.md) | ☐ | Opus | sans | Les familles au présent : parents, enfants, héritiers, alliances (lignes directrices : Fable) | — |

@@ -1,4 +1,4 @@
-# ☐ V4-235 — La mémoire des torts : chaque fait grave laisse une trace datée · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-235 — La mémoire des torts : chaque fait grave laisse une trace datée · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -36,12 +36,19 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une intrigue qui aboutit par une mort écrit un tort porté par les proches de la victime (test).
-- [ ] Un tort dont personne n'a vu l'auteur a un auteur inconnu de tous (test).
-- [ ] La chaîne des causes remonte d'un tort au fait qui l'a causé (test).
-- [ ] Un tort s'use, et une réparation l'éteint (tests).
-- [ ] Le même monde et la même graine donnent les mêmes torts (test).
+- [x] Une intrigue qui aboutit par une mort écrit un tort porté par les proches de la victime (test).
+- [x] Un tort dont personne n'a vu l'auteur a un auteur inconnu de tous (test).
+- [x] La chaîne des causes remonte d'un tort au fait qui l'a causé (test).
+- [x] Un tort s'use, et une réparation l'éteint (tests).
+- [x] Le même monde et la même graine donnent les mêmes torts (test).
 
 **Dépend de.** V4-234.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (22 décembre 2026).
+- `src/core/intrigues/wrongs.ts`, pur, 25 tests (`wrongs.test.ts`) : `zWrong`, `zWrongTrace`, `WRONG_KINDS` (douze), `zWrongsBlockData` `{ __v: 1, live, past }` (`past` facultatif à la lecture), `usure`, `poidsDuTort`, `porteursDuTort` (victime vivante puis proches d'après les relations, la faction et la maison ; auteur et personnage jamais porteurs ; transmission aux enfants d'un porteur mort à demi-poids pour un tort marquant ou légendaire ; un mineur porte et attend), `eteindre`, `ajouterAuBloc` (borné à 40 et 60, les plus légers s'éteignent), `entretenirLeBloc` (auteur mort : `orphaned`, poids sous 0,2 : `faded`), `chaineDesTorts`, `renommerLesPersonnes` (un notable devenu page), `tortDeLEffet` et `tortsDeLEvenement`, `tortsDesRancunes`. Mesure : `porteursDuTort` sous 0,2 ms pour deux cents personnes (test).
+- Le langage des gabarits gagne l'effet `{ kind: "wrong", wrong, victim, author, gravity? }`, avec la vérification des rôles cités (`template.ts`, `progress.ts`, `notables.ts`). Les vingt gabarits ne changent pas.
+- Bloc `wrongs` au registre, réservé au MJ (`GM_ONLY_BLOCK_TYPES`), hors palette, jamais affiché comme bloc, écarté des liens de partage (`publicShare.ts` et son test de couverture).
+- Serveur (`src/server/services/intrigues.ts`) : le bloc se lit avec `settlement` et `regime` (aucune lecture nouvelle) ; `appliquer` écrit les torts des événements d'intrigue et les rancunes du tamis en une écriture au plus, relevée (`block_before`, `block_created`) pour « Annuler ce tour ». Le chemin de la quête réussie (`contrecarrerIntrigueDeQuete`) écrit aussi les morts de l'échec ; il lit le personnage joué une fois, pour le tenir hors de `knownBy`.
+- Règles fixées en codant, écrites au §12.2 de la spec : l'auteur d'un état et `knownBy` d'un tort d'intrigue ; la date stable d'un tort ancien.
+- Reportés, sans choix de l'auteur à faire : les événements de la ville n'écrivent pas de tort tant que leurs victimes sont anonymes (V4-238) ; un combat écrit ses torts par ses hauts faits (V4-237). Aucune vue du bloc pour le MJ : elle demandera des esquisses.
+- Aucune migration. `docs/SCHEMA.md` §7 à jour.

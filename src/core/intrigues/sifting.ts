@@ -155,8 +155,8 @@ function rancunesDuResume(
   return out;
 }
 
-/** Les deux habitants d'une rancune, selon sa source : libellés et identifiants stables. */
-function habitants(g: Grudge, cityId: string): { heir: string; envoy: string; heirLabel: string; envoyLabel: string } {
+/** Les deux habitants d'une rancune, selon sa source : libellés et identifiants stables. V4-235 : relus par `tortsDesRancunes`. */
+export function habitantsDeLaRancune(g: Grudge, cityId: string): { heir: string; envoy: string; heirLabel: string; envoyLabel: string } {
   switch (g.kind) {
     case "usurpation":
       return {
@@ -201,7 +201,7 @@ export function grudgeNotables(grudges: readonly Grudge[], city: { cityId: strin
   const relations: CastRelation[] = [];
   if (!city.siteId) return { people, relations };
   for (const g of grudges.filter((x) => x.exileSiteId === city.siteId)) {
-    const { heir, envoy, heirLabel, envoyLabel } = habitants(g, city.cityId);
+    const { heir, envoy, heirLabel, envoyLabel } = habitantsDeLaRancune(g, city.cityId);
     if (!people.some((p) => p.id === heir)) {
       people.push({ id: heir, siteId: city.cityId, motive: "revenge", archetype: "noble", poles: {}, isPlayer: false, label: heirLabel });
     }

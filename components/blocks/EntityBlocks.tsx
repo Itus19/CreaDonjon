@@ -184,6 +184,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   traps: "Pièges",
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
+  wrongs: "Torts",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -898,7 +899,8 @@ export default function EntityBlocks({
   }
 
   // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
-  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits").sort(
+  // V4-235 : la mémoire des torts d'une ville est une donnée du moteur, sans vue pour l'instant.
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");
