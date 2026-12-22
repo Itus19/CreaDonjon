@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "./patches";
+import { soigneALaFin } from "./soinDeFin";
 import type { ResolvedFeature } from "./sheet";
 import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zPatch } from "../schemas/rule-blocks/primitives";
@@ -41,5 +42,31 @@ describe("lancer depuis son objet de sort (`spell_origin.own_object`)", () => {
     expect(reglesDOrigine([{ modifiers: [{ target: CIBLE_ORIGINE_OBJET }], ruleKey: "double" }, { modifiers: [{ target: "ac" }], ruleKey: "autre" }])).toEqual(["double"]);
     expect(origineNommee("Je lance une vague tonnante depuis mon double", "Invocation du double")).toBe(true);
     expect(origineNommee("Je lance une vague tonnante", "Double ethere")).toBe(false);
+  });
+});
+
+describe("le soin à la fin d'un effet, près de son objet de sort (`on_end.heal_near_own_object`)", () => {
+  const clerc = { cle: "clerc", pv: 20, pvMax: 30, pos: { x: 20, y: 0 } };
+  const ari = { cle: "ari", pv: 5, pvMax: 30, pos: { x: 1.5, y: 0 } };
+  it("le plus blessé parmi le porteur et les alliés près de l'objet ; le porteur à égalité ; personne de blessé : rien", () => {
+    expect(soigneALaFin({ porteur: clerc, allies: [ari], objet: { x: 0, y: 0 }, rayonM: 1.5 })).toBe("ari");
+    expect(soigneALaFin({ porteur: clerc, allies: [{ ...ari, pos: { x: 6, y: 0 } }], objet: { x: 0, y: 0 }, rayonM: 1.5 })).toBe("clerc");
+    expect(soigneALaFin({ porteur: clerc, allies: [{ ...ari, pv: 20 }], objet: { x: 0, y: 0 }, rayonM: 1.5 })).toBe("clerc");
+    expect(soigneALaFin({ porteur: { ...clerc, pv: 30 }, allies: [], objet: null, rayonM: 1.5 })).toBeNull();
+  });
+});
+
+describe("la retouche `durable_effect.<id>.frozen_modifiers`", () => {
+  it("ajoute des valeurs figées à la pose à l'effet de l'autre règle", () => {
+    const bloc: ActivationBlockData = {
+      activations: [],
+      durable_effects: [{ id: "double", label: { fr: "Double" }, conditions: [], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: false, ends_on: [], token: null }],
+    };
+    const patch = zPatch.parse({ rule: "base", field: "durable_effect.double.frozen_modifiers", value: { append: [{ target: "on_end.heal_near_own_object", op: "add", value: { op: "ref", name: "class.level" } }] } });
+    const features: ResolvedFeature[] = [
+      { key: "base", label: "Base", source: "subclass:x", modifiers: [], activation: bloc },
+      { key: "plus", label: "Plus", source: "subclass:x", modifiers: [], patches: [patch] } as ResolvedFeature,
+    ];
+    expect(applyPatches(features)[0]!.activation!.durable_effects[0]!.frozen_modifiers).toEqual([{ target: "on_end.heal_near_own_object", op: "add", value: { op: "ref", name: "class.level" } }]);
   });
 });

@@ -242,7 +242,7 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - `self_attacks.advantage_with_own_object` (Distraction) et `party_attacks.advantage_near_own_object` (Distraction partagée), lus au jet sur le plan comme Loup et Lion (fauvesDuCoup.ts), contre une cible qui n'est pas Aveuglée ; en solo, l'attaque du personnage les lit aussi, dans ses propres effets déjà chargés ;
   - `spell_origin.own_object` (Incantation) : en solo, une phrase qui dit « depuis » la réplique fait partir la zone du sort de l'objet (`ciblesDeZoneDuPj`, `origineNommee`) ; les objets de sort ne sont plus pris dans une zone ;
 - Troc du filou : `teleport.swap_with: "own_object:<règle>"` échange la place du clerc et de sa réplique (variante du déplacement) ; à la création, une variante téléporte le clerc à 9 m.
-- Réplique améliorée : la Distraction partagée par retouche des modificateurs de l'effet.
+- Réplique améliorée : la Distraction partagée par retouche des modificateurs de l'effet. Illusion guérisseuse : retouche nouvelle `durable_effect.<id>.frozen_modifiers` (le niveau de Clerc figé à la pose) et cible `on_end.heal_near_own_object` : à la fin de l'effet, avant que l'objet ne parte, le plus blessé parmi le clerc et ses alliés à 1,50 m de la réplique est soigné (soinDeFin.ts au noyau et au service, appelé par `expireFeatureEffects`, phrase au journal).
 - Limites :
-  - Illusion guérisseuse n'est pas jouée : rendre des PV à la fin de la réplique demande une brique de fin d'effet et le choix de la créature soignée (à esquisser) ;
+  - Illusion guérisseuse soigne d'office le plus blessé (choix pris le 22 décembre, révisable) : le clerc ne choisit pas la créature ;
   - à la table, le MJ coche les cibles d'une zone : lancer depuis la réplique s'y fait à la main ; la réplique peut s'éloigner à plus de 36 m du clerc.
