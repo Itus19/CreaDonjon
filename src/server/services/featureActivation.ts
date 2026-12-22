@@ -61,6 +61,7 @@ import { auFeuDeLaZone, auFeuDesCibles, brulent, CASE_DE_TOILE } from "@/src/cor
 import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
+import { ONCE_ATTAQUE_OFFERTE } from "@/src/core/rules/attaqueOfferte";
 import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { TAILLES } from "@/src/core/rules/tailles";
@@ -238,7 +239,15 @@ export async function activateFeature(
      * l'emplacement dépensé (`slot.level` des formules), et l'option de lancement
      * offerte par l'une de ses aptitudes (Sort accéléré).
      */
-    spell?: { slotLevel: number; castOption?: { ruleKey: string; optionId: string }; /** Lancé par un effet `cast_spell` gratuit : aucun emplacement. */ free?: boolean };
+    spell?: {
+      slotLevel: number;
+      castOption?: { ruleKey: string; optionId: string };
+      /** Lancé par un effet `cast_spell` gratuit : aucun emplacement. */
+      free?: boolean;
+      /** V4-197 (Bénédiction du dieu de la guerre) : ses effets se passent de concentration, durent au plus `maxRounds` et tombent si le lanceur est Neutralisé. */
+      sansConcentration?: true;
+      maxRounds?: number;
+    };
     /** V3.1-165 : déjà payé ailleurs (une réaction jouée par sa fenêtre) : le budget du tour n'est pas touché. */
     skipBudget?: boolean;
     /** V3.1-183 (ADR 0078) : la quantité choisie (Imposition des mains), bornée par l'activation. */
@@ -794,6 +803,16 @@ export async function activateFeature(
       partage: { total, parts: Object.fromEntries(cibles.map((id) => [id, parCible(id)])) },
     };
   }
+  // V4-197 (Bénédiction du dieu de la guerre) : le sort lancé par l'aptitude se passe de concentration, sa durée bornée.
+  if (params.spell?.sansConcentration) {
+    for (const effet of plan.plan.applied) {
+      effet.concentration = false;
+      // « prend fin si vous subissez l'état Neutralisé ou mourez » : la fin que pose déjà Rempart de force.
+      if (!effet.endsOn.some((f) => f.event === "source_incapacitated")) effet.endsOn = [...effet.endsOn, { event: "source_incapacitated" }];
+      const borne = params.spell.maxRounds;
+      if (borne !== undefined) effet.remainingRounds = effet.remainingRounds === null ? borne : Math.min(effet.remainingRounds, borne);
+    }
+  }
   // V4-146 : l'effet posé sur soi se lie à l'arme tenue (Arme sacrée), vérifiée avant toute écriture.
   if (params.armeLiee !== undefined) {
     const objet = ctx.inventoryData?.items.find((i) => i.id === params.armeLiee) as { equipped?: boolean; ref?: { kind: string; key?: string } } | undefined;
@@ -1256,7 +1275,8 @@ export async function activateFeature(
   }
   // V4-197 (Vœu d'hostilité : « jusqu'à ce que vous réutilisiez cette aptitude ») : un effet unique par source tombe
   // de tout autre porteur du combat quand il est reposé. Une lecture des effets du combat, seulement pour un tel effet.
-  const uniques = new Set(block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id));
+  // V4-197 (Bénédiction du dieu de la guerre : « prend fin si vous le relancez ») : le sort lancé sans concentration aussi.
+  const uniques = new Set([...block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id), ...(params.spell?.sansConcentration ? plan.plan.applied.map((e) => e.effectId) : [])]);
   const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
   if (aRetirer.length > 0 && combatRow) {
     const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
@@ -1404,7 +1424,7 @@ export async function activateFeature(
         variantId: null,
         targetParticipantIds: [],
         skipBudget: true,
-        spell: { slotLevel: premiere.cost.slot?.level ?? 0, free: e.free },
+        spell: { slotLevel: premiere.cost.slot?.level ?? 0, free: e.free, ...(e.no_concentration ? { sansConcentration: true as const } : {}), ...(e.max_rounds !== undefined ? { maxRounds: e.max_rounds } : {}) },
       });
       lances.push(...(r.ok ? r.changes : [`Le sort « ${e.spell} » n'a pas pu être lancé (${r.reason}).`]));
     }
@@ -1438,7 +1458,7 @@ export async function activateFeature(
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
         // V4-197 (Frappes agiles) : l'Inspiration dépensée par l'action ou l'action Bonus offre une frappe à mains nues ce tour.
-        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
+        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(activation.offers_attack ? [ONCE_ATTAQUE_OFFERTE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,

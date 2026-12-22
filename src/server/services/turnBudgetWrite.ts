@@ -21,6 +21,7 @@ import { interditParEtats, nomDEtat, profilDEtats, type BriquesDEffet, type Defi
 import { ONCE_PREMIERE_ATTAQUE } from "@/src/core/rules/barbare";
 import { garderLaVitesseDAura, vitesseDAuraGardee } from "@/src/core/rules/auras";
 import { pasSurLeDemiDeplacement, poserDemiDeplacement } from "@/src/core/rules/vengeurImplacable";
+import { attaqueOfferte, attaqueOfferteJouee } from "@/src/core/rules/attaqueOfferte";
 import { attaqueEnBonusApresUnSort, attaqueEnBonusPendantLaConcentration, frappeAgileJouee, frappeAgileOfferte, ONCE_SORT_D_ACTION } from "@/src/core/rules/collegesDuBarde";
 import { applySignedEngineChange, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
@@ -107,6 +108,7 @@ export async function spendTurnBudgetFor(
     ...(params.sortDAction ? [ONCE_SORT_D_ACTION] : []),
   ];
   let parLaHate = false;
+  let offerteJouee = false;
   const r = await updateTurnBudgetFor(
     supabase,
     params,
@@ -119,6 +121,11 @@ export async function spendTurnBudgetFor(
       if (params.light === "extra") return spendLightExtraAttack(budget);
       // V4-197 (Frappes agiles) : la frappe offerte par l'Inspiration dépensée fait partie de ce geste ; rien ne se paie.
       if (params.frappeAgile && frappeAgileOfferte(ctx.once, ctx.ownStamp)) return { budget, over: false };
+      // V4-197 (Prêtre de guerre) : l'attaque qu'une activation a offerte ce tour ne coûte rien, une fois.
+      if (params.kind === "attack" && params.light === undefined && attaqueOfferte(ctx.once, ctx.ownStamp)) {
+        offerteJouee = true;
+        return { budget, over: false };
+      }
       const h = params.horde;
       if (h?.demande) {
         const permis = briseurDeHordesPermis({ aLOption: h.aLOption, budget, cible: h.cible, distanceM: budget.derniereCible ? h.distanceDe(budget.derniereCible) : null });
@@ -136,11 +143,12 @@ export async function spendTurnBudgetFor(
       return h ? { ...r, budget: { ...r.budget, derniereCible: h.cible }, ...(h.demande ? { hordeBreaker: false } : {}) } : r;
     },
     params.limitKey,
-    aDater.length > 0 || params.frappeAgile || params.actionLimitee
+    aDater.length > 0 || params.frappeAgile || params.actionLimitee || params.kind === "attack"
       ? (once, stampDeSonTour) => {
           const aDaterIci = [...aDater, ...(parLaHate ? [ONCE_ACTION_LIMITEE] : [])];
           const datee = aDaterIci.length > 0 ? daterDuTour(once, aDaterIci, stampDeSonTour) : once;
-          return params.frappeAgile ? frappeAgileJouee(datee, stampDeSonTour) : datee;
+          const apresOfferte = offerteJouee ? attaqueOfferteJouee(datee, stampDeSonTour) : datee;
+          return params.frappeAgile ? frappeAgileJouee(apresOfferte, stampDeSonTour) : apresOfferte;
         }
       : undefined,
   );
@@ -602,12 +610,14 @@ export async function depenserGesteSolo(
       ? { kind: "bonus" }
       : coutLimite0;
   // V4-197 (Frappes agiles) : la frappe à mains nues offerte par l'Inspiration dépensée ce tour ne coûte rien.
-  const offerte = coutLimite.frappeAgile === true && frappeAgileOfferte(lu.usage.once, lu.stamp);
+  // V4-197 (Prêtre de guerre) : l'attaque qu'une activation a offerte ce tour ne coûte rien, une fois.
+  const offerteParActivation = coutLimite.kind === "attack" && coutLimite.light === undefined && attaqueOfferte(lu.usage.once, lu.stamp);
+  const offerte = (coutLimite.frappeAgile === true && frappeAgileOfferte(lu.usage.once, lu.stamp)) || offerteParActivation;
   const paye = offerte ? { budget: { ...lu.budget, gestures: (lu.budget.gestures ?? 0) + 1 }, over: false } : depenserGeste(lu.budget, coutLimite, params.attacksPerAction);
   const spent = { ...paye, budget: (params.accorde ?? []).reduce((b, g) => grantTurnBudget(b, g), paye.budget) };
   const aDater = [...(params.once ?? []), ...(params.cout.kind === "attack" || params.cout.light === "extra" ? [ONCE_PREMIERE_ATTAQUE] : []), ...(params.cout.kind === "magic" ? [ONCE_MAGIE] : []), ...(paye.actionLimitee ? [ONCE_ACTION_LIMITEE] : []), ...(params.cout.sortDAction ? [ONCE_SORT_D_ACTION] : [])];
   const datee = aDater.length > 0 ? daterDuTour(lu.usage.once, aDater, lu.stamp) : lu.usage.once;
-  const once = offerte ? frappeAgileJouee(datee, lu.stamp) : datee;
+  const once = offerteParActivation ? attaqueOfferteJouee(datee, lu.stamp) : offerte ? frappeAgileJouee(datee, lu.stamp) : datee;
   await updateCombatParticipant(supabase, lu.ligne.id, { turnUsage: { ...lu.usage, budget: spent.budget, once } as unknown as Json });
   if (params.callerId && actionPrise(lu.budget, spent.budget)) {
     await finirApresUneAction(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, ligne: lu.ligne, participants: lu.lignes });

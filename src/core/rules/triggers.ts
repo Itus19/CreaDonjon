@@ -334,6 +334,10 @@ export type EffectNode =
       attack_bonus?: FormulaNode;
       on_class_list?: boolean;
       too_high_check?: FormulaNode;
+      /** V4-197 (Bénédiction du dieu de la guerre) : le sort lancé ainsi se passe de concentration… */
+      no_concentration?: true;
+      /** …et dure au plus ce nombre de rounds (1 minute = 10). */
+      max_rounds?: number;
     }
   /** V3.1-182 (ADR 0078) — prendre une forme (bloc de stats `form`) ; le service la pose sur la ligne de combat. */
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
@@ -503,7 +507,7 @@ export type ResolvedEffect =
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
-  | { action: "cast_spell"; who: string; spell: string; free: boolean }
+  | { action: "cast_spell"; who: string; spell: string; free: boolean; no_concentration?: true; max_rounds?: number }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
   /**
    * V4-117 : `caster_numbers`, les nombres du lanceur au moment du lancer
@@ -709,6 +713,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       attack_bonus: zFormulaNode.optional(),
       on_class_list: z.boolean().optional(),
       too_high_check: zFormulaNode.optional(),
+      no_concentration: z.literal(true).optional(),
+      max_rounds: z.number().int().positive().max(14400).optional(),
     }),
     z.object({ action: z.literal("transform"), who: z.string().min(1), form: z.string().min(1), mode: z.enum(["overlay", "replace"]) }),
     z.object({
