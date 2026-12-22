@@ -215,3 +215,11 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Limites :
   - Aspect de faune se change hors combat une fois entre deux Repos longs, pas seulement à la fin d'un Repos long ;
   - Loup et Lion ne jouent pas quand un personnage attaque un autre personnage à la table (les effets du combat ne sont pas lus dans ce cas).
+
+*Lot clerc, Domaine de la Guerre (22 décembre).*
+
+- Frappe guidée : deux activations sur une attaque ratée, chacune pour une utilisation de Conduit divin (`channel-divinity`) et un +10 au jet (dix « d1 »). Pour soi, sans coût d'action ; pour une créature alliée à 9 m, une Réaction offerte dans la fenêtre du jet (`subject: ally`).
+- Prêtre de guerre : une ressource, le modificateur de Sagesse (minimum 1), rendue au Repos court. Brique nouvelle `offers_attack` (attaqueOfferte.ts) : l'activation payée (action Bonus) date le tour ; la prochaine attaque d'arme ou à mains nues de ce tour ne coûte rien, une seule fois, à la table (`spendTurnBudgetFor`) comme en solo (`depenserGeste`).
+- Bénédiction du dieu de la guerre : une activation pour une utilisation de Conduit divin et l'action Bonus, deux variantes (arme spirituelle, bouclier de la foi). Briques nouvelles `cast_spell.no_concentration` et `cast_spell.max_rounds` : les effets du sort lancé ainsi se passent de Concentration, durent au plus 10 rounds, tombent quand le clerc est Neutralisé (la fin `source_incapacitated` de Rempart de force, qui couvre aussi la mort) et quand il relance le sort (traités comme uniques par source).
+- Avatar de la bataille : Résistances par modificateurs.
+- Les sorts du domaine étaient déjà accordés par l'import (table « Sorts du Domaine »).

@@ -513,6 +513,8 @@ export const zActivation = z.object({
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
    */
   after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
+  /** V4-197 (Prêtre de guerre) : payée, l'activation offre une attaque d'arme ou à mains nues ce tour, sans coût (`attaqueOfferte.ts`). */
+  offers_attack: z.literal(true).optional(),
   /**
    * V4-197 (Arme occulte) : l'activation lie une arme choisie du sac au personnage (`bonded_to` sur sa ligne), `max`
    * liens au plus ; au-delà, il renonce à l'un d'eux. Refusée en combat (un rituel d'une heure).
