@@ -305,6 +305,8 @@ export async function fenetreSurAttaqueDePnj(
     total: number;
     ac: number;
     critRange: number;
+    /** V4-197 : le d20 du PNJ lancé avec Avantage ou Désavantage. */
+    advantage?: "advantage" | "disadvantage";
     /**
      * V4-65 : le coup est une attaque d'opportunité portée pendant le tour du personnage ; la reprise
      * (origine `solo_opportunity`) tranche ce coup puis joue celles qui restent, sans tour des PNJ.
@@ -329,6 +331,7 @@ export async function fenetreSurAttaqueDePnj(
     dc: null,
     acBonus: 0,
     damage: null,
+    ...(params.advantage ? { advantage: params.advantage } : {}),
   };
   const result = await interveneOnRoll(supabase, {
     callerIsGm,
