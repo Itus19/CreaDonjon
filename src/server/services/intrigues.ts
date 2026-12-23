@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { avecLaFamille, habitantsDesTorts, liensDeFamille, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
-import type { Lignee } from "@/src/core/family/houses";
+import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
 import { nomDuProche } from "@/src/core/family/family";
 import type { CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
@@ -49,7 +49,7 @@ import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/sch
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
-import { rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
+import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
 import { eventPhrase, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
@@ -249,7 +249,13 @@ export async function faireVivreLesIntrigues(
   const regimeDeBase = regime ?? initialRegime(settlement);
   const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
   // V4-238 : la famille de chacun, calculée, jamais stockée ; ses proches n'ont de page qu'en entrant en jeu.
-  const famille = familleDeLaVille({ gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek });
+  const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
+  let famille = familleDeLaVille(entreeFamille);
+  // V4-238 (§16.3) : une maison seule dans sa ville s'allie chez une voisine ; on ne lit les voisines que dans ce cas.
+  if (famille.liens.houses.some((h) => h.alliances.length === 0)) {
+    const voisines = await maisonsVoisines(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed });
+    if (voisines.length > 0) famille = familleDeLaVille({ ...entreeFamille, voisines });
+  }
   const vivier = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
   const out = catchUpCity({
     pool: vivier,
@@ -391,6 +397,7 @@ function familleDeLaVille(p: {
   torts: readonly Wrong[];
   rancunes: { grudges: Grudge[]; lignees: Lignee[] };
   toWeek: number;
+  voisines?: MaisonVoisine[];
 }): { gens: PersonneCalculee[]; liens: LiensDeFamille } {
   const sw = (id: string) => p.materialized.get(id) ?? id;
   const presents = new Set([...p.wikiPool.people.map((x) => x.id), ...p.notables.people.map((n) => sw(n.id))]);
@@ -417,8 +424,42 @@ function familleDeLaVille(p: {
     pages: p.materialized,
     lignees: p.rancunes.lignees,
     connues,
+    ...(p.voisines ? { voisines: p.voisines } : {}),
   });
   return { gens: [...habitants, ...liens.people], liens };
+}
+
+/** Les villes voisines dont une maison peut s'allier : les trois plus proches dans l'arbre « fait partie de ». */
+const VOISINES_MAX = 3;
+
+/**
+ * V4-238 — Les maisons des villes voisines : pour chacune des trois villes
+ * les plus proches qui a un noble, la maison de son premier noble, telle que
+ * cette ville la calcule quand elle n'a pas de lignée de l'histoire
+ * (`house:<ville>:0`, chef : le noble de plus petit identifiant).
+ *
+ * Coût (docs/QUOTAS.md) : une lecture (les blocs `settlement` du monde),
+ * seulement quand une maison de la ville n'a personne avec qui s'allier.
+ */
+async function maisonsVoisines(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number }): Promise<MaisonVoisine[]> {
+  const villes = await listBlocksOfTypeForWorld(supabase, p.worldId, "settlement");
+  return villes
+    .filter((b) => b.entity_id !== p.cityId)
+    .flatMap((b) => {
+      const sauts = distanceEnSauts(b.entity_id, p.cityId, p.edges);
+      return sauts === null ? [] : [{ b, sauts }];
+    })
+    .sort((a, b) => a.sauts - b.sauts || a.b.entity_id.localeCompare(b.b.entity_id))
+    .flatMap(({ b }) => {
+      const parsed = zSettlementBlockData.safeParse(b.data);
+      if (!parsed.success) return [];
+      const chef = notablesOfCity(settlementForGame(parsed.data, p.gameSeed), b.entity_id)
+        .people.filter((n) => n.archetype === "noble")
+        .map((n) => n.id)
+        .sort()[0];
+      return chef ? [{ id: `house:${b.entity_id}:0`, chefId: chef }] : [];
+    })
+    .slice(0, VOISINES_MAX);
 }
 
 /**
