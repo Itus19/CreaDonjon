@@ -22,7 +22,7 @@ V4-83 (la liste, Fable), puis V4-84 (l'abondance), V4-85 (les prix), V4-86 (le c
 |---|---|---|---|---|
 | [V4-82](82-concevoir-l-economie-des-denrees.md) | ☑ | Fable | sans | Concevoir l'économie des denrées : note, ADR et tickets |
 | [V4-83](83-les-familles-de-denrees.md) | ☐ | Fable | sans | Les familles de denrées : la famille de chaque objet, la production de chaque biome |
-| [V4-84](84-l-abondance-d-une-denree-dans-une-ville.md) | ☐ | Opus | sans | L'abondance d'une denrée dans une ville : produire, consommer, recevoir par les routes |
+| [V4-84](84-l-abondance-d-une-denree-dans-une-ville.md) | ☑ | Opus | sans | L'abondance d'une denrée dans une ville : produire, consommer, recevoir par les routes |
 | [V4-85](85-les-prix-suivent-la-rarete.md) | ☐ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout |
 | [V4-86](86-acheter-ici-vendre-la-bas.md) | ☐ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce |
 | [V4-87](87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) |

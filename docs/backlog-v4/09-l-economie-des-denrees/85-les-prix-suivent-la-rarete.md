@@ -6,7 +6,7 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À faire.**
 - Chaque offre de la carte des prix et chaque objet du commerce connaît sa famille (table de V4-83).
-- Le facteur de prix d'une famille d'après son abondance (0,5 à 3), multiplié par les facteurs de crise existants ; l'ensemble reste borné. Les prix de base ne changent pas (règles 8 et 18).
+- Le facteur de prix d'une famille d'après son abondance (0,5 à 3), multiplié par les facteurs de crise existants ; l'ensemble reste borné. L'abondance de V4-84 (`src/core/economie/abondance.ts`) compte déjà la famine et les routes coupées par la guerre : ne pas les compter deux fois avec `multiplicateursDePrix`. Les prix de base ne changent pas (règles 8 et 18).
 - Une denrée en pénurie disparaît de la carte et des étals.
 - Les faits du tour disent la raison d'un écart net, en une phrase que le récit peut reprendre.
 - L'approximation « les boissons viennent d'ailleurs » de `present.ts` laisse la place au vrai calcul.

@@ -180,6 +180,26 @@ describe("azgaarToAbstractWorld — la productivité des terres (V3.2-190)", () 
   it("sans biens, pas de productivité : le noyau prend sa table par biome", () => {
     expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).sites.every((s) => s.productivity === undefined)).toBe(true);
   });
+
+  it("V4-84 : garde le rendement de chaque famille de denrées par biome, rapporté au biome qui en produit le plus", () => {
+    const carte = petiteCarte();
+    const goods = [
+      { name: "Grain", value: 1.5, biomeOutput: { "4": 0.06, "6": 0.03 } },
+      { name: "Wine", value: 8, biomeOutput: { "6": 0.005 } },
+      { name: "Beer", value: 1, biomeOutput: { "4": 0.01 } },
+      { name: "Slaves", value: 2, biomeOutput: { "4": 1 } },
+      { name: "Inconnu", value: 2, biomeOutput: { "4": 1 } },
+      { name: "Stone", value: 1.5 },
+    ];
+    const world = azgaarToAbstractWorld(zAzgaarExport.parse({ ...carte, pack: { ...carte.pack, goods } }));
+    expect(() => zAbstractWorld.parse(world)).not.toThrow();
+    // Grain : prairie 0,09, forêt 0,045 → 4 et 2 ; boissons : forêt 0,04, prairie 0,01 → 4 et 1. Ni « Slaves » ni l'inconnu.
+    expect(world.goodsByBiome).toEqual({ grassland: { grain: 4, drink: 1 }, temperate_deciduous_forest: { grain: 2, drink: 4 } });
+  });
+
+  it("V4-84 : sans biens, pas de rendements par biome", () => {
+    expect(azgaarToAbstractWorld(zAzgaarExport.parse(petiteCarte())).goodsByBiome).toBeUndefined();
+  });
 });
 
 describe("les religions de la carte (V3.2-199)", () => {

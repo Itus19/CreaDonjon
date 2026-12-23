@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { richesseDeLaTaille } from "../history/sim/economie";
 import { BIOMES } from "../biomes";
+import { FAMILLE_DES_BIENS_D_AZGAAR, type FamilleDeDenree } from "../../economie/familles";
 import { dominantTerrain, terrainOfCell, type TravelTerrain } from "../../voyage/terrain";
 import { deriveSeed } from "../seed";
 import type { SettlementTownFeatures, SettlementWealth, SettlementZone } from "../../schemas/blocks/settlement";
@@ -88,7 +89,7 @@ const zAzgaarState = z.object({
 const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional() });
 
 /** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
-const zAzgaarGood = z.object({ value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
+const zAzgaarGood = z.object({ name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
 
 const zAzgaarNameBase = z.object({ name: z.string(), b: z.string() });
 
@@ -192,6 +193,40 @@ function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((bi
   const mediane = tries[Math.floor(tries.length / 2)];
   if (!(mediane > 0)) return undefined;
   return (biome) => Math.round(100 * Math.min(2, Math.max(0.3, brut(biome) / mediane))) / 100;
+}
+
+/**
+ * V4-84 — ce que chaque biome produit de chaque famille de denrées, d'après
+ * les biens de la carte (`docs/economie/denrees.md` §7) : la somme des
+ * rendements (valeur × rendement) des biens de la famille, rapportée au biome
+ * qui en produit le plus, sur 0 à 4. Seuls les biomes et les familles que la
+ * carte nomme y sont ; un bien inconnu de la table est ignoré. `undefined`
+ * sans biens.
+ */
+export function biensParBiomeOf(map: AzgaarExport): AbstractWorld["goodsByBiome"] {
+  const brut = new Map<FamilleDeDenree, Map<number, number>>();
+  for (const g of map.pack.goods ?? []) {
+    const famille = g.name === undefined ? undefined : FAMILLE_DES_BIENS_D_AZGAAR[g.name];
+    if (famille === undefined || g.biomeOutput === undefined) continue;
+    const parBiome = brut.get(famille) ?? new Map<number, number>();
+    for (const [cle, rendement] of Object.entries(g.biomeOutput)) {
+      const b = Number(cle);
+      if (!Number.isInteger(b) || BIOMES[b] === undefined) continue;
+      parBiome.set(b, (parBiome.get(b) ?? 0) + g.value * rendement);
+    }
+    brut.set(famille, parBiome);
+  }
+  const out: NonNullable<AbstractWorld["goodsByBiome"]> = {};
+  for (const [famille, parBiome] of brut) {
+    const max = Math.max(0, ...parBiome.values());
+    if (!(max > 0)) continue;
+    for (const [b, v] of parBiome) {
+      const biome = BIOMES[b];
+      const niveau = Math.round((4 * v) / max);
+      if (niveau > 0) out[biome] = { ...out[biome], [famille]: niveau };
+    }
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
 }
 
 /** Les traits de la ville que donne Azgaar ; `undefined` si l'export n'en a aucun (ancienne version). */
@@ -452,6 +487,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
         .map((b) => b.id),
     }));
 
+  const goodsByBiome = biensParBiomeOf(map);
   return {
     __v: 1,
     seed,
@@ -459,6 +495,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
     ...(pack.markers ? { volcanoes } : {}),
     ...(freeSites.length > 0 ? { freeSites } : {}),
     ...(religions.length > 0 ? { religions } : {}),
+    ...(goodsByBiome ? { goodsByBiome } : {}),
     presentYear,
     cultures,
     states,

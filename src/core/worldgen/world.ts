@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
+import { FAMILLES_DE_DENREES } from "../economie/familles";
+import { BIOMES } from "./biomes";
 
 /**
  * Le monde abstrait (specs/generation-du-monde.md §9.1) : ce que le
@@ -152,6 +154,13 @@ export const zAbstractWorld = z
      * importée avant), le voyage suit `links`.
      */
     travelLinks: z.array(zWorldLink).max(40_000).optional(),
+    /**
+     * V4-84 — ce que chaque biome produit de chaque famille de denrées (0 à 4),
+     * d'après les biens de la carte : seulement les biomes et les familles que
+     * la carte nomme. Absent (monde écrit à la main, carte sans biens ou
+     * importée avant) : la table par biome du noyau (`src/core/economie/familles.ts`) suffit.
+     */
+    goodsByBiome: z.partialRecord(z.enum(BIOMES), z.partialRecord(z.enum(FAMILLES_DE_DENREES), z.number().min(0).max(4))).optional(),
   })
   .superRefine((world, ctx) => {
     const fail = (message: string) => ctx.addIssue({ code: "custom", message });

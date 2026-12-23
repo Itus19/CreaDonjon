@@ -43,4 +43,19 @@ describe("le résumé compact de l'histoire (V3.2-193)", () => {
     for (const [, famine] of present.towns) if (famine) expect(famine[1] === null || famine[1] >= resume.presentYear - 2).toBe(true);
     expect(present.regions.length).toBeGreaterThan(0);
   });
+
+  it("V4-84 : garde les guerres en cours par camps, deux camps disjoints d'États connus", () => {
+    const enGuerre = { ...MONDE_ESSAI, anchors: [{ ...MONDE_ESSAI.anchors[0], startYear: 350, endYear: null }] };
+    const present = simulateHistory(enGuerre, { years: 1_500 }).summary!.present!;
+    expect(present.wars?.length).toBeGreaterThan(0);
+    const connus = new Set(enGuerre.states.map((s) => s.id));
+    for (const [attaquants, defenseurs, prises] of present.wars ?? []) {
+      expect(attaquants.length).toBeGreaterThan(0);
+      expect(defenseurs.length).toBeGreaterThan(0);
+      for (const id of [...attaquants, ...defenseurs]) expect(connus.has(id)).toBe(true);
+      expect(attaquants.some((id) => defenseurs.includes(id))).toBe(false);
+      for (const id of prises) expect(enGuerre.sites.some((s) => s.id === id)).toBe(true);
+    }
+    expect(present.wars?.[0].slice(0, 2)).toEqual([["s-vriia"], ["s-grania"]]);
+  });
 });

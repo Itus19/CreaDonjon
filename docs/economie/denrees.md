@@ -52,6 +52,8 @@ De 0 (rien) à 4 (beaucoup) : ce que la campagne et le sol d'une ville de ce bio
 - `craft` et `luxury` suivent aussi la taille et la richesse de la ville, pas seulement le sol : une capitale fabrique ce qu'un hameau achète.
 - Les familles sauvages (`meat`, `fish`, `produce`, `spices`, `timber`, `remedies`) sont corrigées par les réserves de la nature (`docs/nature/faune.md` §4).
 
+Le code (V4-84, `src/core/economie/familles.ts`) recopie cette table. La famille `drugs`, ajoutée après elle (V4-213), n'y a pas de colonne : elle prend la valeur des remèdes en attendant le catalogue de la nature (V4-74).
+
 Les plantes cultivées donnent un nom à ces chiffres : la table « Les plantes cultivées » de `docs/nature/flore.md` dit, par biome, ce qui se cache derrière `grain` (blé, riz, millet…), `drink` (vigne, houblon, thé…), `produce` et `cloth`.
 
 ## 3. La famille de chaque objet d'équipement du SRD 2024
@@ -132,7 +134,7 @@ Certaines cartes exportent leurs biens ; d'autres non, et les tables ci-dessus s
 | `luxury` | Silk, Dyes, Garments, Perfume, Soap |
 | `livestock` | Cattle, Horses, Camels |
 
-Un bien que la table ne connaît pas est ignoré, sans erreur. L'export contient aussi un bien « Slaves » : il n'entre dans aucune famille. S'il doit exister dans un monde, c'est une affaire de mœurs et de loi (V4-35, V4-47, V4-50), à décider par l'auteur.
+Un bien que la table ne connaît pas est ignoré, sans erreur. À l'import (V4-84), le rendement des biens de chaque famille, par biome, est rapporté au biome qui en produit le plus (0 à 4) et gardé dans le monde ; il ne relève la table que là où il la dépasse. L'export contient aussi un bien « Slaves » : il n'entre dans aucune famille. S'il doit exister dans un monde, c'est une affaire de mœurs et de loi (V4-35, V4-47, V4-50), à décider par l'auteur.
 
 ## 8. À relire par l'auteur
 
