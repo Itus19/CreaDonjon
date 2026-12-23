@@ -410,6 +410,8 @@ export interface SceneState {
    * moteur redit à chaque tour ce qui rayonne autour du personnage. Facultative
    * et sans changer `__v`.
    */
+  /** V4-197 (Illusion guérisseuse, esquisse A) : par personnage, qui sa phrase a nommé pour le soin de fin d'un effet (l'instance de l'effet, le nom). */
+  soinsChoisis?: Record<string, { effet: string; nom: string }>;
   detection?: Record<string, { spellKey: string; until: GameTime; /** V4-112 (C16) : ce que le sort révèle, quand ce n'est pas la magie, et son nom. */ reveal?: { what: "magic" | "creatures" | "poison_disease"; creature_types?: string[]; range_m: number }; label?: string; /** V4-191 (Perception divine) : tenue sans concentration. */ concentration?: false }>;
   /**
    * V4-191 — la question de Vigilant posée après le jet d'Initiative : les plus
@@ -779,6 +781,7 @@ export const zSceneState = z.object({
     .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
     .optional(),
   mortsAnimes: z.record(z.string(), z.array(z.object({ entityId: z.string().min(1), jusqua: z.number().int(), cle: z.string().min(1).max(60) })).max(60)).optional(),
+  soinsChoisis: z.record(z.string(), z.object({ effet: z.string().min(1).max(120), nom: z.string().min(1).max(120) })).optional(),
   detection: z
     .record(
       z.string(),

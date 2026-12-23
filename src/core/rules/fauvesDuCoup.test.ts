@@ -28,3 +28,25 @@ describe("Loup et Lion autour du barbare (V4-197)", () => {
     expect(fauvesDuCoup({ attaquant: { ...gob, pos: { x: 6, y: 0 } }, cible: ari, porteurs: [lion] }).avantage).toBe("normal");
   });
 });
+
+describe("la réplique illusoire sur le plan (V4-197)", () => {
+  const gob = { cle: "gob", pos: { x: 1.5, y: 0 } };
+  const clerc = (p: Partial<PorteurDeFauve> = {}): PorteurDeFauve => ({ cle: "clerc", camp: true, pos: { x: 0, y: 0 }, neutralise: false, objet: { x: 3, y: 0 }, ...p });
+  const lui = { cle: "clerc", camp: true, pos: { x: 0, y: 0 } };
+  const allie = { cle: "ari", camp: true, pos: { x: 1.5, y: 1.5 } };
+
+  it("Distraction : le clerc et sa réplique au contact de la cible ; pas un allié, pas une cible Aveuglée", () => {
+    expect(fauvesDuCoup({ attaquant: lui, cible: gob, porteurs: [clerc({ distractionM: 1.5 })] })).toEqual({ avantage: "advantage", raisons: ["une réplique illusoire qui la distrait"] });
+    expect(fauvesDuCoup({ attaquant: allie, cible: gob, porteurs: [clerc({ distractionM: 1.5 })] }).avantage).toBe("normal");
+    expect(fauvesDuCoup({ attaquant: lui, cible: { ...gob, aveugle: true }, porteurs: [clerc({ distractionM: 1.5 })] }).avantage).toBe("normal");
+    expect(fauvesDuCoup({ attaquant: lui, cible: gob, porteurs: [clerc({ distractionM: 1.5, objet: { x: 6, y: 0 } })] }).avantage).toBe("normal");
+    expect(fauvesDuCoup({ attaquant: lui, cible: gob, porteurs: [clerc({ distractionM: 1.5, objet: null })] }).avantage).toBe("normal");
+  });
+
+  it("Distraction partagée : le clerc et ses alliés contre une créature au contact de la réplique, même loin du clerc", () => {
+    const loin = clerc({ partageeM: 1.5, pos: { x: 20, y: 0 } });
+    expect(fauvesDuCoup({ attaquant: allie, cible: gob, porteurs: [loin] }).avantage).toBe("advantage");
+    expect(fauvesDuCoup({ attaquant: { ...lui, pos: { x: 20, y: 0 } }, cible: gob, porteurs: [loin] }).avantage).toBe("advantage");
+    expect(fauvesDuCoup({ attaquant: { cle: "orc", camp: false, pos: { x: 3, y: 1.5 } }, cible: { cle: "ari", pos: { x: 3, y: 1.5 } }, porteurs: [loin] }).avantage).toBe("normal");
+  });
+});
