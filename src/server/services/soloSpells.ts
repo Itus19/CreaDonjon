@@ -29,7 +29,7 @@ import { activateFeature } from "@/src/server/services/featureActivation";
 import { degatsSortMineurAppuye, emplacementDemande, epargnesDansLaPhrase, freeCastKey, sortAppuye, protegesFaconneur, SCULPT_SPELLS, surchargeDemandee } from "@/src/core/rules/magicien";
 import { castingCost, checkSpellCast, ciblesAuNiveau, slotLevelsAvailable, spellDurationRounds, spellGenre, spellNeedsTarget, spellSummary, type SpellCastRefusal, type SpellSummary } from "@/src/core/rules/spellCast";
 import type { SpellMaterial } from "@/src/core/schemas/rule-blocks/spellBlocks";
-import { attackVerdict } from "@/src/core/rules/targeting";
+import { attackVerdict, reglesDOrigine } from "@/src/core/rules/targeting";
 import { modificateurJetPnj } from "@/src/core/rules/npcRolls";
 import { nomDEtat, profilDEtats, sauvegardeSelonEtats } from "@/src/core/rules/etats";
 import { faitsDeSauvegarde, issueAvecSituation, jetEnSituation, modificateursDesTraits, type SourceDeSauvegarde } from "@/src/core/rules/situation";
@@ -634,7 +634,15 @@ export async function castSoloSpell(
   // et le lanceur s'il s'y tient ; sans plan ni positions, les présents que la phrase nomme.
   const surLePlan =
     target && spell.area && params.campaignId && params.presents
-      ? await ciblesDeZoneDuPj(supabase, { campaignId: params.campaignId, casterEntityId: ctx.entityId, aimId: target.id, zone: spell.area, presents: params.presents }).catch((e: unknown) => {
+      ? await ciblesDeZoneDuPj(supabase, {
+          campaignId: params.campaignId,
+          casterEntityId: ctx.entityId,
+          aimId: target.id,
+          zone: spell.area,
+          presents: params.presents,
+          // V4-197 (Incantation) : un effet de sa règle qui permet de lancer depuis son objet de sort.
+          ...(reglesDOrigine(ctx.activeEffects).length > 0 ? { origine: { phrase: params.text ?? "", regles: reglesDOrigine(ctx.activeEffects) } } : {}),
+        }).catch((e: unknown) => {
           // Le sort passe d'abord : sans plan lisible, la zone se lit comme sans plan.
           console.error("Zone du sort non lue sur le plan", e);
           return null;

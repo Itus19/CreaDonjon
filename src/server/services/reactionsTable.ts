@@ -30,6 +30,8 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { serverRng } from "@/src/server/services/rng";
 import type { ChoixExaltants } from "@/src/core/rules/deplacementExaltant";
 import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxEvenements";
+import { regleQuiSoigne, sansLeSoinEnAttente, soinsEnAttente } from "@/src/core/rules/soinDeFin";
+import { soignerUneLigne } from "@/src/server/services/soinDeFin";
 import { attirerALaTable } from "@/src/server/services/branchesDeLArbreTable";
 import { rattrapeursPossibles } from "@/src/server/services/chuteAZero";
 import { rattraperLaTombee } from "@/src/server/services/rattrapage";
@@ -60,11 +62,30 @@ export async function repondreReactionALaTable(
     /** V4-162 */ tableDice?: readonly DeSaisi[];
     /** V4-197 (Déplacement exaltant) : les places choisies. */
     danse?: { barde: string; allie: { id: string; cle: string } | null; /** V4-197 (Frappes agiles, esquisse A) : frapper d'abord. */ frapper?: boolean };
+    /** V4-197 (Illusion guérisseuse) : la ligne choisie pour le soin. */
+    soigne?: string;
   }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
   const lu = await lireOffreALaTable(supabase, params);
   if (!lu.ok) return lu;
   const { combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre } = lu;
+  // V4-197 (Illusion guérisseuse, esquisse A) : le soin de fin de la réplique, sur la ligne choisie parmi celles figées.
+  const regleSoigne = regleQuiSoigne(params.regle);
+  if (regleSoigne) {
+    const attente = soinsEnAttente(usage.once).find((s) => s.ruleKey === regleSoigne);
+    const choisie = lignes.find((l) => l.id === (params.soigne ?? source.id));
+    if (!attente || !choisie || !attente.ids.includes(choisie.id)) return { ok: false, reason: "plus_en_attente" };
+    const retire = retirerOffreDeReaction(usage, offre);
+    const apres = { ...retire, once: sansLeSoinEnAttente(retire.once, regleSoigne) };
+    if (!(await prendreOffre(supabase, { campaignId: params.campaignId, id: reacteur.id, cle: cleDOffre(offre), usage: apres }))) return { ok: false, reason: "plus_en_attente" };
+    if (!params.reagir) return { ok: true, faits: [`${reacteur.label} ne soigne personne.`] };
+    const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
+    const estPj = choisie.entity_id !== null && pcIds.has(choisie.entity_id);
+    await soignerUneLigne(supabase, { campaignId: params.campaignId, ligne: choisie, soin: attente.montant, estPj, direct: callerIsGm || (choisie.entity_id !== null && choisie.entity_id === reacteur.entity_id), callerId: params.userId, note: `${reacteur.label} : ${attente.montant} PV rendus` });
+    const faits = [`${reacteur.label} soigne ${choisie.label} : ${attente.montant} PV rendus.`];
+    await journalCombatEvent(supabase, combat, { target: "participant", targetId: reacteur.id, before: reacteur, after: { ...reacteur, turn_usage: apres }, note: faits.join(" "), actorUserId: params.userId, actor: callerIsGm ? "gm" : "player", restoreTurnUsage: true });
+    return { ok: true, faits };
+  }
   // V4-109 : Contresort d'un monstre, sur le sort suspendu d'un personnage ; le MJ seul en décide.
   if (params.regle === CONTRESORT) {
     // V4-127 : un personnage contre le sort d'un monstre (le sort attend sur la ligne du monstre) ; la joueuse répond pour le sien.
@@ -175,7 +196,8 @@ async function lireOffreALaTable(supabase: TypedClient, params: { campaignId: st
   const stamp = turnStamp(combat.round, combat.turn_index);
   const offre = { regle: params.regle, sourceId: source.id };
   const ouverte = offresDeReaction(usage.once, stamp).some((o) => o.regle === offre.regle && o.sourceId === offre.sourceId);
-  if (!ouverte || !reactionLibreCeRound(usage, combat.round)) return { ok: false as const, reason: "plus_en_attente" as const };
+  // V4-197 (Illusion guérisseuse) : le soin de fin n'est pas une réaction, il ne la demande pas libre.
+  if (!ouverte || (regleQuiSoigne(params.regle) === null && !reactionLibreCeRound(usage, combat.round))) return { ok: false as const, reason: "plus_en_attente" as const };
   return { ok: true as const, combat, callerIsGm, lignes, reacteur, source, usage, stamp, offre };
 }
 
@@ -195,6 +217,26 @@ export async function placesDeLaDanseALaTable(
   if (!ctx || !activation) return { ok: false, reason: "not_found" };
   const pcEntityIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   return { ok: true, frappe: ctx.sheet.agileStrikes === true && !estUnOrdreDeDeplacement(params.regle), label: activation.label[params.locale] ?? activation.label.fr ?? params.regle, places: await placesDeLaDanse(supabase, { campaignId: params.campaignId, combat: lu.combat, lignes: lu.lignes, reacteur: lu.reacteur, source: lu.source, ctx, activation, pcEntityIds, locale: params.locale }) };
+}
+
+/**
+ * V4-197 (Illusion guérisseuse, esquisse A) — les lignes que le soin de fin peut viser (figées quand l'effet a pris
+ * fin, la plus blessée en tête) et ses PV, pour la demande. Lecture seule ; mêmes droits que la réponse.
+ */
+export async function candidatsDuSoinALaTable(
+  supabase: TypedClient,
+  params: { campaignId: string; combatId: string; userId: string; reactorId: string; sourceId: string; regle: string },
+): Promise<{ ok: true; montant: number; candidats: { id: string; label: string }[] } | { ok: false; reason: RefusReactionTable }> {
+  const regle = regleQuiSoigne(params.regle);
+  if (!regle) return { ok: false, reason: "not_found" };
+  const lu = await lireOffreALaTable(supabase, params);
+  if (!lu.ok) return lu;
+  const attente = soinsEnAttente(lu.usage.once).find((s) => s.ruleKey === regle);
+  if (!attente) return { ok: false, reason: "plus_en_attente" };
+  return { ok: true, montant: attente.montant, candidats: attente.ids.flatMap((id) => {
+    const l = lu.lignes.find((x) => x.id === id);
+    return l ? [{ id, label: l.label }] : [];
+  }) };
 }
 
 /** V4-109 : la riposte (Représailles) ou son refus, après la lecture de l'offre. */

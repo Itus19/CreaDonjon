@@ -52,8 +52,14 @@ export const WRONG_CAUSES = ["intrigue", "deed", "city_event", "combat", "histor
 export const WRONG_STATUSES = ["live", "orphaned", "repaired", "avenged", "faded"] as const;
 export type WrongStatus = (typeof WRONG_STATUSES)[number];
 
-/** Les sept réponses à un tort (§13.2). V4-236 les choisit ; ce ticket ne fait que les garder. */
+/** Les sept réponses à un tort (§13.2), choisies par `reponseAuTort` (V4-236, `germination.ts`). */
 export const WRONG_ANSWERS = ["avenge", "seek_author", "complain", "demand_redress", "blackmail", "flee", "nothing"] as const;
+export type WrongAnswer = (typeof WRONG_ANSWERS)[number];
+/** V4-236 — Les réponses qui ouvrent un gabarit de suite (`follows.answer`). */
+export const FOLLOW_UP_ANSWERS = ["avenge", "complain", "demand_redress", "blackmail"] as const;
+export type FollowUpAnswer = (typeof FOLLOW_UP_ANSWERS)[number];
+/** V4-236 — Comment une réponse a fini : aboutie, échouée, ou recherche abandonnée (douze semaines sans trouver). */
+export const ANSWER_OUTCOMES = ["succeeded", "failed", "abandoned"] as const;
 
 const zId = z.string().min(1).max(200);
 
@@ -95,11 +101,13 @@ export const zWrong = z.object({
   status: z.enum(WRONG_STATUSES),
   /** La semaine où il a changé de statut. */
   statusWeek: z.number().int().optional(),
-  /** Les réponses déjà données (V4-236) : quatre au plus. */
+  /** Les réponses déjà données (V4-236) : quatre au plus ; un tort qui les a eues ne fait plus rien naître. */
   answers: z
-    .array(z.object({ carrierId: zId, answer: z.enum(WRONG_ANSWERS), intrigueId: zId.optional(), week: z.number().int() }))
+    .array(z.object({ carrierId: zId, answer: z.enum(WRONG_ANSWERS), intrigueId: zId.optional(), week: z.number().int(), outcome: z.enum(ANSWER_OUTCOMES).optional() }))
     .max(4)
     .default([]),
+  /** V4-236 — Un prix du sang refusé rend le tort plus lourd : ×1,5 par refus, deux fois au plus (§18.3). */
+  aggravation: z.number().min(1).max(2.25).optional(),
 });
 export type Wrong = z.infer<typeof zWrong>;
 
@@ -147,10 +155,10 @@ export function usure(tort: Pick<Wrong, "gravity" | "week">, semaine: number): n
   return Math.pow(0.5, ans / DEMI_VIE[tort.gravity]);
 }
 
-/** Le poids du tort pour sa victime (lien 1) : gravité × usure × 0,7^rang, au tiers si l'auteur est mort. */
-export function poidsDuTort(tort: Pick<Wrong, "gravity" | "week" | "rank" | "status">, semaine: number): number {
+/** Le poids du tort pour sa victime (lien 1) : gravité × usure × 0,7^rang, au tiers si l'auteur est mort, × l'aggravation d'un prix du sang refusé. */
+export function poidsDuTort(tort: Pick<Wrong, "gravity" | "week" | "rank" | "status" | "aggravation">, semaine: number): number {
   const orphelin = tort.status === "orphaned" ? 1 / 3 : 1;
-  return G[tort.gravity] * usure(tort, semaine) * Math.pow(RANG, tort.rank) * orphelin;
+  return G[tort.gravity] * usure(tort, semaine) * Math.pow(RANG, tort.rank) * orphelin * (tort.aggravation ?? 1);
 }
 
 // ——— Qui porte un tort (§13.1) ———
@@ -384,6 +392,10 @@ export function chaineDesTorts(bloc: WrongsBlockData, id: string): (Wrong | Wron
 }
 
 /** Un identifiant de tort, dont la victime a changé de nom (`wrong:<semaine>:<victime>:<nature>`). */
+export function renommerLIdentifiantDuTort(id: string, sw: (id: string) => string): string {
+  return renommerLIdentifiant(id, sw);
+}
+
 function renommerLIdentifiant(id: string, sw: (id: string) => string): string {
   const m = /^wrong:(-?\d+):(.+):([a-z_]+)$/.exec(id);
   return m ? `wrong:${m[1]}:${sw(m[2]!)}:${m[3]}` : id;
@@ -419,6 +431,22 @@ export function renommerLesPersonnes(bloc: WrongsBlockData, pages: ReadonlyMap<s
     authorId: t.authorId === null ? null : sw(t.authorId),
     cause: t.cause.wrongId ? { ...t.cause, wrongId: renommerLIdentifiant(t.cause.wrongId, sw) } : t.cause,
   }));
+  const next = { ...bloc, live, past };
+  return JSON.stringify(next) === JSON.stringify(bloc) ? bloc : next;
+}
+
+/**
+ * V4-236 — Une intrigue née pendant le rattrapage porte un identifiant
+ * provisoire, que le serveur remplace par sa fiche : dans la cause des torts
+ * qu'elle a écrits et dans les réponses qui la nomment. Rend le bloc lui-même
+ * quand rien ne change.
+ */
+export function renommerLesIntrigues(bloc: WrongsBlockData, fiches: ReadonlyMap<string, string>): WrongsBlockData {
+  if (fiches.size === 0) return bloc;
+  const sw = (id: string) => fiches.get(id) ?? id;
+  const cause = <C extends Wrong["cause"]>(c: C): C => (c.kind === "intrigue" && fiches.has(c.id) ? { ...c, id: sw(c.id) } : c);
+  const live = bloc.live.map((t) => ({ ...t, cause: cause(t.cause), answers: t.answers.map((a) => (a.intrigueId && fiches.has(a.intrigueId) ? { ...a, intrigueId: sw(a.intrigueId) } : a)) }));
+  const past = bloc.past.map((t) => ({ ...t, cause: cause(t.cause) }));
   const next = { ...bloc, live, past };
   return JSON.stringify(next) === JSON.stringify(bloc) ? bloc : next;
 }
