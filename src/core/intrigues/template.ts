@@ -3,7 +3,7 @@ import { MOTIVES } from "../psyche/motives";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { RELATION_TYPES } from "../relations/inverses";
 import { REGIME_AGGREGATES, type RegimeAggregate } from "../worldgen/regime";
-import { WRONG_GRAVITIES, WRONG_KINDS } from "./wrongs";
+import { FOLLOW_UP_ANSWERS, WRONG_GRAVITIES, WRONG_KINDS } from "./wrongs";
 
 /**
  * V3.2-108 — Le gabarit d'une intrigue (specs/intrigues.md §4, ADR 0127).
@@ -149,6 +149,12 @@ export const zIntrigueTemplate = z
       success: z.array(zIntrigueEffect).max(6),
       failure: z.array(zIntrigueEffect).max(6),
     }),
+    /**
+     * V4-236 (specs/intrigues.md §18.1) — Un gabarit de SUITE : il ne se tire
+     * jamais au sort, il naît d'un tort (`germerDUnTort`). Son instigateur est
+     * le porteur du tort, sa première cible en est l'auteur.
+     */
+    follows: z.object({ wrongs: z.array(z.enum(WRONG_KINDS)).min(1).max(WRONG_KINDS.length), answer: z.enum(FOLLOW_UP_ANSWERS) }).optional(),
   })
   .superRefine((t, ctx) => {
     const roleKeys = t.roles.map((r) => r.key);
@@ -157,6 +163,9 @@ export const zIntrigueTemplate = z
     }
     if (t.roles[0]?.kind !== "instigator" || t.roles[0].optional) {
       ctx.addIssue({ code: "custom", message: "le premier rôle est l'instigateur, et il est obligatoire" });
+    }
+    if (t.follows && !t.roles.some((r) => r.kind === "target")) {
+      ctx.addIssue({ code: "custom", message: "un gabarit de suite a une cible : l'auteur du tort" });
     }
     // Un rôle ne cite qu'un rôle distribué AVANT lui.
     t.roles.forEach((role, index) => {
