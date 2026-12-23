@@ -20,6 +20,7 @@ import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { advanceCombatTurn, journalCombatEvent, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
 import { getCombatById, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { soinsSansReponse } from "@/src/server/services/soinDeFin";
 import { chutesDeSelleALaTable } from "@/src/server/services/selleALaTable";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
@@ -149,6 +150,19 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
   const combat = await advanceCombatTurn(supabase, params);
   const [lus, personnages] = await Promise.all([listCombatParticipants(supabase, combat.id), listCampaignCharacters(supabase, combat.campaign_id)]);
   let participants = lus;
+  // V4-197 (Illusion guérisseuse, esquisse A) : une demande de soin restée sans réponse ce tour : la créature cochée est soignée.
+  if (combat.status === "running") {
+    try {
+      const pcIds = new Set(personnages.filter((c) => c.is_pc).map((c) => c.entity_id));
+      const soins = await soinsSansReponse(supabase, { campaignId: combat.campaign_id, combat, lignes: participants, pcIds, callerId: params.actorUserId });
+      if (soins.length > 0) {
+        await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: soins.join(" ; "), actorUserId: params.actorUserId, actor: "gm" });
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
+    } catch (err) {
+      console.error("Soins de fin sans réponse impossibles", combat.id, err);
+    }
+  }
   // V4-188 (esquisse 1A) : en filet, les chutes de selle que rien n'a encore demandées (un état posé ailleurs). Lignes déjà lues.
   if (combat.status === "running") {
     try {

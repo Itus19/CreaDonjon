@@ -276,7 +276,7 @@ export async function activateFeature(
      * sont calculées ici ; `targetParticipantIds` dit alors, pour le MJ
      * seulement, celles qu'il garde (il en retire, n'en ajoute jamais).
      */
-    area?: { point?: { x: number; y: number }; aim?: { x: number; y: number } };
+    area?: { point?: { x: number; y: number }; aim?: { x: number; y: number }; /** V4-197 (esquisse A) : partir de son objet de sort. */ origin?: "own_object" };
     /**
      * V4-113 (brique C12) : le point d'arrivée d'une téléportation, sur le plan
      * du combat. Vérifié ici (portée, espace inoccupé, vu) avant toute dépense ;
@@ -515,7 +515,8 @@ export async function activateFeature(
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
   // V4-197 (Invocation de réplique) : un sort peut partir de la réplique du lanceur. La portée et une zone posée en un
-  // point se mesurent depuis le lanceur ou depuis elle, au plus favorable ; une zone qui part du lanceur reste à lui.
+  // point se mesurent depuis le lanceur ou depuis elle, au plus favorable ; une zone qui part du lanceur (cône, ligne)
+  // part d'elle quand la pose le demande (`area.origin`, esquisse A : les pastilles « Depuis »).
   const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
@@ -523,13 +524,13 @@ export async function activateFeature(
     const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
       areaTargets({
         area: activation.targets.area!,
-        caster: { id: lanceur?.id ?? "", pos: posDe(depuis) },
+        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: posDe(depuis) },
         ...(params.area?.point ? { point: params.area.point } : {}),
         ...(params.area?.aim ? { aim: params.area.aim } : {}),
         ...(portee !== undefined ? { range: portee } : {}),
         others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
       });
-    const depuisLeLanceur = zoneDepuis(lanceur);
+    const depuisLeLanceur = zoneDepuis(activation.targets.area.origin === "self" && params.area?.origin === "own_object" && replique ? replique : lanceur);
     const zone = !depuisLeLanceur.ok && depuisLeLanceur.reason === "out_of_range" && replique && activation.targets.area.origin !== "self" ? zoneDepuis(replique) : depuisLeLanceur;
     // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
     const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;

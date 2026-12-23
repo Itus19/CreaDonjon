@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyPatches } from "./patches";
-import { soigneALaFin } from "./soinDeFin";
+import { candidatsAuSoin, clesDuSoinEnAttente, regleDeSoin, regleQuiSoigne, sansLeSoinEnAttente, soigneALaFin, soinNommeDansLaPhrase, soinsEnAttente } from "./soinDeFin";
 import type { ResolvedFeature } from "./sheet";
 import type { ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { zPatch } from "../schemas/rule-blocks/primitives";
@@ -68,5 +68,30 @@ describe("la retouche `durable_effect.<id>.frozen_modifiers`", () => {
       { key: "plus", label: "Plus", source: "subclass:x", modifiers: [], patches: [patch] } as ResolvedFeature,
     ];
     expect(applyPatches(features)[0]!.activation!.durable_effects[0]!.frozen_modifiers).toEqual([{ target: "on_end.heal_near_own_object", op: "add", value: { op: "ref", name: "class.level" } }]);
+  });
+});
+
+describe("le soin de fin au choix du porteur (esquisse A)", () => {
+  const porteur = { cle: "ilsa", pv: 20, pvMax: 38, pos: { x: 0, y: 0 } };
+  const brann = { cle: "brann", pv: 12, pvMax: 40, pos: { x: 9, y: 1.5 } };
+  const ysolde = { cle: "ysolde", pv: 30, pvMax: 34, pos: { x: 10.5, y: 0 } };
+  const loin = { cle: "loin", pv: 1, pvMax: 40, pos: { x: 20, y: 0 } };
+
+  it("les candidats : le porteur partout, ses alliés à portée de l'objet, le plus blessé en tête", () => {
+    expect(candidatsAuSoin({ porteur, allies: [ysolde, brann, loin], objet: { x: 9, y: 0 }, rayonM: 1.5 }).map((c) => c.cle)).toEqual(["brann", "ilsa", "ysolde"]);
+  });
+
+  it("le soin en attente se pose en clés courtes, se relit dans l'ordre et se retire", () => {
+    const once = { autre: "1:0", ...clesDuSoinEnAttente({ ruleKey: "double", stamp: "3:1", montant: 17, ids: ["b", "a"] }) };
+    expect(Object.values(once).every((v) => v.length <= 40)).toBe(true);
+    expect(soinsEnAttente(once)).toEqual([{ ruleKey: "double", stamp: "3:1", montant: 17, ids: ["b", "a"] }]);
+    expect(sansLeSoinEnAttente(once, "double")).toEqual({ autre: "1:0" });
+    expect(regleQuiSoigne(regleDeSoin("double"))).toBe("double");
+    expect(regleQuiSoigne("rattraper--x")).toBeNull();
+  });
+
+  it("solo : la phrase nomme qui soigner", () => {
+    expect(soinNommeDansLaPhrase("À la fin, je soignerai Ysolde", ["Brann", "Ysolde la Rousse"])).toBe("Ysolde la Rousse");
+    expect(soinNommeDansLaPhrase("j'attaque Ysolde", ["Ysolde"])).toBeNull();
   });
 });

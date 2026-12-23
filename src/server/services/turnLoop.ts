@@ -70,6 +70,7 @@ import { revelationSolo } from "@/src/server/services/revelerReleverDissiperSolo
 import { mondeDuTour } from "@/src/server/services/mondeRepondAuxSortsSolo";
 import { rangerDansLeSacSolo } from "@/src/server/services/sacSansFondSolo";
 import { tenirEnMainSolo } from "@/src/server/services/tenirEnMainSolo";
+import { soinNommeEnSolo } from "@/src/server/services/soinDeFin";
 import type { RevealSpec } from "@/src/core/rules/reveler";
 import { aurasMagiquesAPortee } from "@/src/server/services/spellDetection";
 import { detectionHolds, detectionUntil, magicAurasFact } from "@/src/core/rules/spellCastChoices";
@@ -1548,6 +1549,14 @@ async function applyResolvedTurn(
         else {
           const tenue = await tenirEnMainSolo(supabase, { ctx, text: params.text, callerId: params.callerId, campaignId: params.campaignId });
           if (tenue) faitsDuPlan = [...faitsDuPlan, tenue.fait];
+          // V4-197 (Illusion guérisseuse, esquisse A) — « je soignerai Ysolde » : qui le soin de fin ira trouver.
+          else if (params.campaignId) {
+            const nomme = await soinNommeEnSolo(supabase, { ctx, text: params.text, campaignId: params.campaignId, scene });
+            if (nomme) {
+              scene = nomme.scene;
+              faitsDuPlan = [...faitsDuPlan, nomme.fait];
+            }
+          }
         }
       } catch (e) {
         // Le tour passe d'abord : l'objet reste où il était.

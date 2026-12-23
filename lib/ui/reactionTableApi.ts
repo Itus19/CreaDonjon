@@ -11,7 +11,7 @@ import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 export async function repondreReactionTable(
   campaignId: string,
   combatId: string,
-  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[]; danse?: ChoixDeDanse },
+  corps: { reactorId: string; sourceId: string; regle: string; reagir: boolean; tableDice?: readonly DeSaisiUi[]; danse?: ChoixDeDanse; /** V4-197 (Illusion guérisseuse) */ soigne?: string },
   parDefaut: string
 ): Promise<string[]> {
   const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reaction`, {
@@ -80,4 +80,28 @@ export async function placesDeDanse(campaignId: string, combatId: string, corps:
       })
     : [];
   return { label: typeof o.label === "string" ? o.label : "", frappe: o.frappe === true, barde, allies };
+}
+
+/** V4-197 (Illusion guérisseuse, esquisse A) : les créatures que le soin de fin peut viser, la plus blessée en tête. */
+export interface ChoixDuSoin {
+  montant: number;
+  candidats: { id: string; label: string }[];
+}
+
+/** La même lecture que les places de la danse, pour une offre `soigner--…` ; `null` si elle n'est plus ouverte. */
+export async function candidatsDuSoin(campaignId: string, combatId: string, corps: { reactorId: string; sourceId: string; regle: string }): Promise<ChoixDuSoin | null> {
+  const res = await fetch(`/api/campaigns/${campaignId}/combats/${combatId}/reaction/places`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(corps),
+  });
+  if (!res.ok) return null;
+  const lu: unknown = await res.json().catch(() => null);
+  const soin = lu && typeof lu === "object" ? (lu as { soin?: { montant?: unknown; candidats?: unknown } }).soin : undefined;
+  if (!soin || typeof soin.montant !== "number" || !Array.isArray(soin.candidats)) return null;
+  const candidats = soin.candidats.flatMap((c: unknown) => {
+    const x = c as { id?: unknown; label?: unknown };
+    return typeof x.id === "string" && typeof x.label === "string" ? [{ id: x.id, label: x.label }] : [];
+  });
+  return candidats.length > 0 ? { montant: soin.montant, candidats } : null;
 }
