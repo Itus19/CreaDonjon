@@ -18,4 +18,14 @@ L'app en ligne (Vercel) ne peut pas joindre LM Studio sur ton PC. Pour jouer ave
 
 ## Réglage de l'IA
 
-Dans la page Compte de l'app locale, l'adresse du fournisseur doit finir par `/v1`, par exemple `http://127.0.0.1:1234/v1`. Les adresses privées ne sont acceptées que sous `npm run dev` (pas en production), c'est pourquoi le script lance ce mode.
+Dans la page Compte de l'app locale, l'adresse du fournisseur doit finir par `/v1`, par exemple `http://127.0.0.1:1234/v1`. Sous `npm run dev`, les adresses privées sont toujours acceptées ; c'est le mode que lance le script.
+
+## Jouer en mode production (plus léger)
+
+Le mode développement prend environ 1,4 Go de mémoire pour Node, contre 0,3 Go en production, et peut mettre jusqu'à une minute à ouvrir chaque page la première fois. En production, l'app refuse par défaut toute adresse privée de fournisseur d'IA, donc LM Studio. Pour l'accepter sur ta machine :
+
+1. Ajoute à `.env.local` la ligne `AI_ALLOW_PRIVATE_ADDRESSES=1`. La valeur doit être exactement `1`.
+2. Dans une invite de commandes, dans le dossier du dépôt : `npm run build` (quelques minutes, à refaire après chaque mise à jour), puis `npm run start`.
+3. Ouvre http://localhost:3000.
+
+Ne pose **jamais** cette variable sur Vercel ni sur un serveur hébergé : elle laisserait le serveur appeler son propre réseau privé sur ordre de n'importe quel compte (`docs/SECURITE.md` §4). L'app l'ignore d'ailleurs quand elle tourne sur Vercel. L'installateur (V4-5) posera ce réglage lui-même.

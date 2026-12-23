@@ -13,7 +13,19 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 // Tout ce qui n'est PAS `NEXT_PUBLIC_` et ne doit jamais quitter le serveur.
-const SECRETS = ["SUPABASE_SERVICE_ROLE_KEY", "ANTHROPIC_API_KEY", "VOYAGE_API_KEY", "MANUAL_TEST_PASSWORD", "ENGINE_SIGNING_KEY"];
+// AI_ALLOW_PRIVATE_ADDRESSES (V4-3) n'est pas un secret, mais un fichier client
+// qui la lirait serait une erreur : seul son nom compte (sa valeur, `1`, est trop
+// courte pour être cherchée).
+const SECRETS = [
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "ANTHROPIC_API_KEY",
+  "VOYAGE_API_KEY",
+  "MANUAL_TEST_PASSWORD",
+  "ENGINE_SIGNING_KEY",
+  "AI_SECRETS_KEY",
+  "AI_LOCAL_API_KEY",
+  "AI_ALLOW_PRIVATE_ADDRESSES",
+];
 const DOSSIER = ".next/static";
 
 function fichiers(dossier) {

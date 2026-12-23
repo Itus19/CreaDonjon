@@ -58,7 +58,7 @@ import { loadWeatherContext } from "@/src/server/services/sceneWeather";
 import { weatherForScene } from "@/src/core/weather/sceneWeather";
 import { describeWeatherForAi } from "@/src/core/ai/weatherText";
 import { ligneDeRoute } from "@/src/core/voyage/recit";
-import { sceneDateLabel } from "@/src/server/services/soloScene";
+import { sceneDateLabel } from "@/src/core/calendar/sceneDateLabel";
 import { estQuestionDirecte } from "@/src/core/ai/npcAddressed";
 import { undoneEventIds } from "@/src/core/rules/turnUndo";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -726,7 +726,12 @@ export async function resolveLocationPage(
  * visibilité des blocs, les noms.
  */
 export async function resolveMoveTargets(supabase: TypedClient, worldId: string, locationId: string, viewer: Viewer): Promise<{ id: string; name: string }[]> {
-  const voisins = lieuxVoisins(locationId, await listPartOfRelationsForWorld(supabase, worldId));
+  return resolveMoveTargetsFromEdges(supabase, locationId, viewer, await listPartOfRelationsForWorld(supabase, worldId));
+}
+
+/** V4-20 — la même liste, quand l'appelant a déjà lu les arêtes `part_of` (une lecture de moins). */
+export async function resolveMoveTargetsFromEdges(supabase: TypedClient, locationId: string, viewer: Viewer, edges: Awaited<ReturnType<typeof listPartOfRelationsForWorld>>): Promise<{ id: string; name: string }[]> {
+  const voisins = lieuxVoisins(locationId, edges);
   if (voisins.length === 0) return [];
   const [rows, entities] = await Promise.all([listBlockVisibilityForEntities(supabase, voisins), listEntitiesByIds(supabase, voisins)]);
   const visibles = new Set(
@@ -764,10 +769,6 @@ export interface SoloTurnContext {
   recentNarrations: string[];
   /** Le PNJ à qui le joueur parle, s'il est clairement désigné. */
   addressedNpcId: string | null;
-  /** V3.2-19 — les ids des lieux accessibles : ce qui borne l'enum `location_id` de `move_to`. */
-  moveTargetIds: string[];
-  /** V3.2-171 — dans la rue, les tronçons voisins : ce qui borne l'enum `street_id` de `walk_street`. */
-  streetIds: string[];
   /** V3.2-19 — les mêmes avec leur nom : le contrôle d'une pièce inventée refuse le nom d'un lieu voisin. */
   moveTargets: { id: string; name: string }[];
   /** V3.2-32 — les lieux où un présent peut se donner rendez-vous : le lieu courant et les lieux accessibles. Borne `schedule`. */
@@ -776,8 +777,6 @@ export interface SoloTurnContext {
   wikiRooms: Room[];
   /** V3.2-19 — le nom du lieu courant, pour le même contrôle. */
   locationName: string | null;
-  /** V3.2-19 — vrai si l'on est dans une esquisse de pièce : le joueur qui la nomme la fait entrer dans le wiki. */
-  inSketchRoom: boolean;
   /** V3.2-80 — le nom du personnage joué, pour les faits sur ce que les PNJ savent de lui. */
   playerName: string | null;
   /** V3.2-94 — les quêtes du wiki qu'un présent peut confier : ce qui borne l'enum `quest_id` de `quest_offer`. */
@@ -1053,7 +1052,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargetIds: moveTargets.map((l) => l.id), moveTargets, streetIds: rue ? rue.neighbours.map((n) => n.id) : [], schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, inSketchRoom: scene?.room?.anchored === false, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**

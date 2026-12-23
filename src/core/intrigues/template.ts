@@ -3,6 +3,7 @@ import { MOTIVES } from "../psyche/motives";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { RELATION_TYPES } from "../relations/inverses";
 import { REGIME_AGGREGATES, type RegimeAggregate } from "../worldgen/regime";
+import { WRONG_GRAVITIES, WRONG_KINDS } from "./wrongs";
 
 /**
  * V3.2-108 — Le gabarit d'une intrigue (specs/intrigues.md §4, ADR 0127).
@@ -100,6 +101,8 @@ export const zIntrigueEffect = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("regime"), aggregate: z.enum(REGIME_AGGREGATES), delta: zDelta }),
   z.object({ kind: z.literal("state"), role: zKey, state: z.enum(PERSON_STATES) }),
   z.object({ kind: z.literal("relation"), from: zKey, type: z.enum(RELATION_TYPES), to: zKey }),
+  // V4-235 (specs/intrigues.md §18.1) : un tort qu'aucun état ne dit (une trahison, un déshonneur…).
+  z.object({ kind: z.literal("wrong"), wrong: z.enum(WRONG_KINDS), victim: zKey, author: zKey, gravity: z.enum(WRONG_GRAVITIES).optional() }),
 ]);
 export type IntrigueEffect = z.infer<typeof zIntrigueEffect>;
 
@@ -169,7 +172,7 @@ export const zIntrigueTemplate = z
     const known = new Set(roleKeys);
     const effects = [...t.stages.flatMap((s) => s.effects), ...t.outcomes.success, ...t.outcomes.failure];
     for (const e of effects) {
-      const cited = e.kind === "attitude" ? [e.from, e.toward] : e.kind === "state" ? [e.role] : e.kind === "relation" ? [e.from, e.to] : [];
+      const cited = e.kind === "attitude" ? [e.from, e.toward] : e.kind === "state" ? [e.role] : e.kind === "relation" ? [e.from, e.to] : e.kind === "wrong" ? [e.victim, e.author] : [];
       for (const k of cited) {
         if (!known.has(k)) ctx.addIssue({ code: "custom", message: `un effet cite le rôle inconnu « ${k} »` });
       }

@@ -54,7 +54,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 |---|---|---|---|---|---|
 | [V4-1](backlog-v4/01-le-poste-et-l-installateur/01-concevoir-l-installateur.md) | ☑ | Fable | sans | Concevoir l'app installée sur le poste du MJ : ADR et tickets | V3.2-253 |
 | [V4-2](backlog-v4/01-le-poste-et-l-installateur/02-vercel-ne-deploie-que-la-version-publiee.md) | ☑ | Sonnet | sans | Vercel ne déploie plus que la version publiée | V3.2-257 |
-| [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☐ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
+| [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☐ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
 | [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
@@ -65,7 +65,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-recit-se-regle-par-cran.md) | ☐ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine | — |
 | [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
 | [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
-| [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
+| [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
 | [V4-21](backlog-v4/04-le-moteur-prepare-l-ia-raconte/21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent | — |
 | [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
 | [V4-23](backlog-v4/04-le-moteur-prepare-l-ia-raconte/23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage | — |
@@ -278,7 +278,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-232](backlog-v4/11-les-flux-et-les-ombres/232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage | — |
 | [V4-233](backlog-v4/11-les-flux-et-les-ombres/233-tenir-le-budget-de-l-histoire.md) | ☐ | Opus | sans | Tenir le budget de l'histoire : catastrophes, récoltes, population et politique | — |
 | [V4-234](backlog-v4/12-les-intrigues-qui-s-enchainent/234-concevoir-les-intrigues-qui-s-enchainent.md) | ☑ | Fable | sans | Concevoir les intrigues qui s'enchaînent : ADR et spécification | — |
-| [V4-235](backlog-v4/12-les-intrigues-qui-s-enchainent/235-la-memoire-des-torts.md) | ☐ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) | — |
+| [V4-235](backlog-v4/12-les-intrigues-qui-s-enchainent/235-la-memoire-des-torts.md) | ☑ | Opus | sans | La mémoire des torts : chaque fait grave laisse une trace datée (lignes directrices : Fable) | — |
 | [V4-236](backlog-v4/12-les-intrigues-qui-s-enchainent/236-une-intrigue-nait-d-un-tort.md) | ☐ | Opus | sans | Une intrigue naît d'un tort : les histoires s'enchaînent (lignes directrices : Fable) | — |
 | [V4-237](backlog-v4/12-les-intrigues-qui-s-enchainent/237-le-personnage-a-l-origine-d-une-intrigue.md) | ☐ | Opus | sans | Le personnage à l'origine d'une intrigue, malgré lui (lignes directrices : Fable) | — |
 | [V4-238](backlog-v4/12-les-intrigues-qui-s-enchainent/238-les-familles-au-present.md) | ☐ | Opus | sans | Les familles au présent : parents, enfants, héritiers, alliances (lignes directrices : Fable) | — |
@@ -341,6 +341,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Le résultat avant le récit : V3.2-273 (ADR 0146 ; sur l'app en ligne avec LM Studio, jouer « je fouille la pièce » puis lancer la pastille, et un tour libre de parole : le jet et l'heure s'affichent en quelques secondes, les trois points restent jusqu'au récit, la barre ne permet pas de rejouer avant. Couper LM Studio pendant l'attente : le tour reste, la pastille d'état de l'IA dit pourquoi le récit manque).
 - Les défauts de l'essai local : V3.2-278 (au prochain essai local, lancer un jet depuis la pastille : le récit arrive ; s'il répond encore 404, relever la ligne « Récit du jet refusé » de la console du serveur, ou « Le serveur a répondu 404. » à l'écran, qui dit alors que c'est Next et non la route) ; V3.2-281 (ouvrir le solo d'une partie neuve : « Chargement… » puis les vrais PV, jamais 0/0).
 - Le banc de cohérence : V4-223 et V4-233 (sur le portable, `npm run apercu:coherence -- anteau.json` avec l'export « Complet » d'Anteau : le banc tient en moins d'une minute ; relever les lignes `temps_*` et les reporter dans V4-233).
+- L'IA locale en production : V4-3 (sur la Surface, ajouter `AI_ALLOW_PRIVATE_ADDRESSES=1` à `.env.local`, `npm run build` puis `npm run start`, LM Studio allumé : un tour solo est narré ; retirer la ligne, relancer `npm run start` : la page Compte refuse l'adresse `http://localhost:1235/v1` et le tour reste sans récit, la pastille de l'IA dit pourquoi).
 - La conversion assistée : V3.2-270 (avec LM Studio, dans une variante, ouvrir l'éditeur de briques d'une aptitude non jouable, « Proposer depuis le texte » : en moins d'une minute les cartes se remplissent, citations surlignées ; corriger une brique, Enregistrer : la règle devient jouable et `ai_proposals` garde la proposition `applied` avec `applied` ; recommencer et Rejeter : rien ne change. Essayer Second souffle, Rage et Inspiration bardique).
 
 ---

@@ -3,11 +3,8 @@ import { suiveursAvecFamilier } from "@/src/core/rules/familier";
 import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { advanceSceneTime, type GameTime } from "@/src/core/rules/scene";
+import type { GameTime } from "@/src/core/rules/scene";
 import { marquerDites } from "@/src/core/rules/sceneLife";
-import { departEcrit, marcheForcee, repriseEcrite } from "@/src/core/voyage/depart";
-import { compterMots, dureeExplicite, minutesDeParole, minutesProposees, type ElapsedProposal } from "@/src/core/rules/elapsed";
-import { contientParole } from "@/src/core/ai/npcAddressed";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { setScene } from "@/src/server/services/soloScene";
 import type { Viewer } from "@/src/core/visibility";
@@ -21,58 +18,26 @@ import type { Json } from "@/src/types/database";
 
 type TypedClient = SupabaseClient<Database>;
 
-/** Ce que `playTurn` a déjà compté pour une action hors combat (`minutesForTurn`) : retiré pour ne pas compter deux fois. */
-const MINUTES_DEJA_COMPTEES = 1;
-
 /**
- * V3.2-18 (ADR 0112) — Le temps que la narration fait passer, APRÈS elle :
- * la durée proposée par l'IA (`elapsed`, liste fermée) ou le temps de
- * parole, la plus longue des deux, bornée par le moteur (`minutesProposees`).
+ * V3.2-31 — Après la narration : les allées et venues qu'elle a reçues sont
+ * dites ; celles que le temps d'après va produire attendront le tour suivant.
  *
- * Rien quand le joueur a écrit une durée : `playTurn` l'a déjà appliquée
- * avant la narration, et elle l'emporte toujours sur une proposition de
- * l'IA. Rien en combat. Une lecture de la scène, une écriture seulement si
- * l'horloge bouge.
- *
- * Rend la nouvelle heure, ou `null` si rien n'a bougé. L'annulation du tour
- * (V3-F2) restaure la scène d'avant le tour : ce temps-là est défait avec
- * le reste.
+ * V4-20 : le temps du tour n'est plus fixé ici. La table du moteur
+ * (`minutesDuGeste`) l'a compté avant le récit, avec la parole ; la durée
+ * que l'IA proposait (`elapsed`) a quitté le schéma. Rend toujours `null`
+ * (l'heure n'a pas bougé après le récit). Une lecture, une écriture
+ * seulement s'il y avait quelque chose à dire.
  */
-export async function advanceSceneAfterNarration(
-  supabase: TypedClient,
-  params: { campaignId: string; callerId: string; playerAction: string; elapsed: ElapsedProposal | null; npcReplyText: string | null }
-): Promise<GameTime | null> {
+export async function advanceSceneAfterNarration(supabase: TypedClient, params: { campaignId: string; callerId: string }): Promise<GameTime | null> {
   const lue = await getSceneState(supabase, params.campaignId);
   if (!lue) return null;
-  // V3.2-31 : cette narration a reçu les allées et venues en attente ; elles sont dites.
-  // Celles que le temps d'après va produire attendront le tour suivant.
   const scene = marquerDites(lue);
-  const ecrireSiDites = async () => {
-    if (scene !== lue) await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
-  };
-  // V3.2-231 — un tour de route : le moteur a déjà compté le chemin, la narration n'ajoute pas de temps.
-  const tourDeRoute = scene.voyage !== undefined && (departEcrit(params.playerAction) || repriseEcrite(params.playerAction) || marcheForcee(params.playerAction));
-  if (dureeExplicite(params.playerAction) || scene.activeCombatId || tourDeRoute) {
-    await ecrireSiDites();
-    return null;
-  }
-
-  const proposees = params.elapsed ? minutesProposees(params.elapsed, false) : 0;
-  const parle = contientParole(params.playerAction) || params.npcReplyText !== null;
-  const parole = parle ? minutesDeParole(compterMots(params.playerAction) + compterMots(params.npcReplyText ?? "")) : 0;
-  const minutes = Math.max(proposees, parole) - MINUTES_DEJA_COMPTEES;
-  if (minutes <= 0) {
-    await ecrireSiDites();
-    return null;
-  }
-
-  const next = advanceSceneTime(scene, minutes);
-  await putSceneState(supabase, { campaignId: params.campaignId, state: next, updatedBy: params.callerId });
-  return next.time;
+  if (scene !== lue) await putSceneState(supabase, { campaignId: params.campaignId, state: scene, updatedBy: params.callerId });
+  return null;
 }
 
 /**
- * V3.2-19 — Le déplacement que la narration propose (`move_to`), appliqué
+ * V3.2-19 — Un déplacement vers un lieu voisin, appliqué
  * par la même fonction que le panneau de scène (`setScene` : découverte du
  * lieu, météo fraîche, esquisses laissées derrière). Le lieu a déjà été
  * borné par le schéma (un des `lieuxVoisins` visibles) ; ici, le moteur
@@ -98,7 +63,7 @@ export async function moveSceneAfterNarration(
 }
 
 /**
- * V3.2-19 — La pièce que la narration propose (`enter_room`, `leave_room`),
+ * V3.2-19 — Une pièce où entrer, ou d'où ressortir (V4-20 : lue dans la phrase par le moteur),
  * tranchée par le moteur (`deciderPiece`) : une pièce du wiki, une esquisse
  * déjà vue, ou une pièce nouvelle qui passe le contrôle. Quand une esquisse
  * doit entrer dans le wiki (seconde visite, ou le joueur la nomme), elle

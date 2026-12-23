@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ELAPSED_CHOICES } from "../rules/elapsed";
 import { WORLD_NOTE_ASPECTS } from "./npcPortrait";
 import { CHECK_TIERS } from "../rules/checkDifficulty";
 import { NPC_CHECK_ACTION_KEYS } from "../rules/npcRolls";
@@ -23,8 +22,6 @@ export interface SoloNarrationQuestIds {
   schedulePlaceIds?: string[];
   /** V3.2-38 — les absents de la ville dont un présent peut parler (repère du tour) : ce qui borne `testimony`. */
   absentIds?: string[];
-  /** V3.2-171 — dans la rue, les tronçons voisins du tronçon courant : ce qui borne `walk_street`. */
-  streetIds?: string[];
 }
 
 /**
@@ -57,13 +54,12 @@ export interface SoloNarrationQuestIds {
  * toute `npc_reaction` quand `npcIds` est vide, plutot que de laisser Zod
  * ignorer silencieusement une cle inconnue.
  */
-export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
+export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const npcIdSet = new Set(npcIds);
   const offerableSet = new Set(quests.offerableQuestIds ?? []);
   const stepSet = new Set(quests.questStepIds ?? []);
   const intrigueSet = new Set(quests.intrigueIds ?? []);
   const knownEntityIdSet = new Set(knownEntityIds);
-  const moveTargetIdSet = new Set(moveTargetIds);
   return z
     .object({
       /** V3.2-17 — 1 800 caractères : deux paragraphes, pour une activité longue racontée en accéléré. */
@@ -138,20 +134,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
         .max(3)
         .optional()
         .catch(undefined),
-      /** V3.2-18 — une durée PROPOSÉE dans une liste fermée ; le moteur la borne (`minutesProposees`) et peut la refuser. */
-      // ADR 0112, amendement du 26 novembre : une durée hors liste (une ellipse que l'IA tenterait
-      // encore, « jusqu_au_matin ») est ignorée, pas fatale : la narration reste bonne, seul le temps ne passe pas.
-      elapsed: z.object({ kind: z.enum(ELAPSED_CHOICES) }).optional().catch(undefined),
-      /** V3.2-19 — un déplacement PROPOSÉ vers un lieu voisin fourni ; `with` : les PNJ présents qui suivent. Le moteur l'applique comme le panneau de scène. */
-      move_to: z.object({ location_id: z.string().min(1), with: z.array(z.string().min(1)).max(10).optional() }).optional(),
-      /** V3.2-171 — dans la rue, une flânerie PROPOSÉE vers un tronçon voisin fourni ; `with` : les PNJ présents qui suivent. Le moteur l'applique comme la phrase du joueur. */
-      walk_street: z.object({ street_id: z.string().min(1), with: z.array(z.string().min(1)).max(10).optional() }).optional().catch(undefined),
-      /** V3.2-19 — entrer dans une pièce du lieu, connue ou nouvelle ; le moteur contrôle le nom (`validerNouvellePiece`) avant de l'accepter. */
-      enter_room: z.object({ name: z.string().trim().min(1).max(80), description: z.string().trim().max(600).optional() }).optional(),
-      /** V3.2-19 — ressortir de la pièce, dans le lieu lui-même. */
-      leave_room: z.boolean().optional(),
-      /** V3.2-28 — les PNJ présents qui accompagnent le personnage quand il entre dans une pièce ou en ressort ; les autres restent où ils sont. */
-      room_with: z.array(z.string().min(1)).max(10).optional(),
       /** V3.2-94 — un PNJ présent confie une tâche : le moteur valide (`offrirQuete`), crée la quête et chiffre l'XP selon l'enjeu. */
       new_quest: z
         .object({
@@ -242,25 +224,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       if (value.quest_offer && !offerableSet.has(value.quest_offer.quest_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["quest_offer", "quest_id"], message: "quete hors des quetes a confier — jamais inventee" });
       }
-      for (const id of value.room_with ?? []) {
-        if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["room_with"], message: "PNJ absent de la piece — jamais invente" });
-      }
-      if (value.walk_street) {
-        if (!(quests.streetIds ?? []).includes(value.walk_street.street_id)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["walk_street", "street_id"], message: "rue hors des rues voisines — jamais inventee" });
-        }
-        for (const id of value.walk_street.with ?? []) {
-          if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["walk_street", "with"], message: "PNJ absent de la scene — jamais invente" });
-        }
-      }
-      if (value.move_to) {
-        if (!moveTargetIdSet.has(value.move_to.location_id)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["move_to", "location_id"], message: "lieu hors des lieux accessibles — jamais invente" });
-        }
-        for (const id of value.move_to.with ?? []) {
-          if (!npcIdSet.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["move_to", "with"], message: "PNJ absent de la scene — jamais invente" });
-        }
-      }
       if (value.world_note) {
         if (knownEntityIdSet.size === 0) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["world_note"], message: "aucune entite connue de ce tour, aucune suggestion possible" });
@@ -272,7 +235,7 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
 }
 export type SoloNarrationProposal = z.infer<ReturnType<typeof soloNarrationSchema>>;
 
-export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], moveTargetIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
+export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string[] = [], quests: SoloNarrationQuestIds = {}) {
   const offerableQuestIds = quests.offerableQuestIds ?? [];
   const questStepIds = quests.questStepIds ?? [];
   const intrigueIds = quests.intrigueIds ?? [];
@@ -438,45 +401,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             },
           }
         : {}),
-      ...((quests.streetIds ?? []).length > 0
-        ? {
-            walk_street: {
-              type: "object",
-              description:
-                "Optionnel : dans la rue, ta narration emmene le personnage, a sa demande, sur une rue voisine (son id est dans piece-actuelle). Le moteur le deplace et fait passer le temps de marche. Les PNJ presents qui le suivent vont dans with.",
-              properties: {
-                street_id: { type: "string", enum: quests.streetIds, description: "Identifiant EXACT d'une rue voisine, jamais invente" },
-                ...(npcIds.length > 0 ? { with: { type: "array", items: { type: "string", enum: npcIds }, description: "Les PNJ presents qui suivent le personnage" } } : {}),
-              },
-              required: ["street_id"],
-            },
-          }
-        : {}),
-      ...(moveTargetIds.length > 0
-        ? {
-            move_to: {
-              type: "object",
-              description:
-                "Optionnel : ta narration emmene le personnage dans un des lieux accessibles (la cuisine, la rue). Le moteur deplace la scene. Les PNJ presents qui le suivent vont dans with.",
-              properties: {
-                location_id: { type: "string", enum: moveTargetIds, description: "Identifiant EXACT d'un lieu accessible, jamais invente" },
-                ...(npcIds.length > 0 ? { with: { type: "array", items: { type: "string", enum: npcIds }, description: "Les PNJ presents qui suivent le personnage" } } : {}),
-              },
-              required: ["location_id"],
-            },
-          }
-        : {}),
-      enter_room: {
-        type: "object",
-        description:
-          "Optionnel : ta narration fait entrer le personnage dans une piece de ce lieu (la cuisine, une chambre, la cave). Reprends le nom exact d'une piece de pieces-du-lieu, ou donne un nom court pour une piece nouvelle avec sa description en deux phrases. Le moteur controle et memorise.",
-        properties: {
-          name: { type: "string", description: "Le nom de la piece, court, sans chiffre (ex: \"la cuisine\")" },
-          description: { type: "string", description: "Seulement pour une piece nouvelle : deux phrases concretes (lumiere, odeurs, ce qui s'y trouve)" },
-        },
-        required: ["name"],
-      },
-      leave_room: { type: "boolean", description: "Optionnel : vrai si le personnage ressort de la piece ou il etait, dans le lieu lui-meme" },
       pc_deed: {
         type: "object",
         description:
@@ -498,15 +422,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
         },
         required: ["title", "deed_kind"],
       },
-      ...(npcIds.length > 0
-        ? {
-            room_with: {
-              type: "array",
-              items: { type: "string", enum: npcIds },
-              description: "Optionnel, avec enter_room ou leave_room : les PNJ presents qui accompagnent le personnage. Les autres restent ou ils sont.",
-            },
-          }
-        : {}),
       ...(npcIds.length > 0
         ? {
             new_quest: {
@@ -620,15 +535,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
             },
           }
         : {}),
-      elapsed: {
-        type: "object",
-        description:
-          "Optionnel : la duree naturelle de ce que le personnage vient de faire (une conversation, un trajet court, une fouille), une heure au plus. Jamais une ellipse : sauter des heures ou une nuit, c'est le joueur qui le decide en l'ecrivant. Ne le remplis pas si les changements disent deja combien de temps passe.",
-        properties: {
-          kind: { type: "string", enum: [...ELAPSED_CHOICES], description: "La duree, choisie dans la liste" },
-        },
-        required: ["kind"],
-      },
     },
     required: ["narration"],
   } as const;

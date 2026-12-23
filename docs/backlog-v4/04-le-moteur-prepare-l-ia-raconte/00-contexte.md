@@ -37,7 +37,7 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-17](17-le-recit-se-regle-par-cran.md) | ☐ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine |
 | [V4-18](18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux |
 | [V4-19](19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) |
-| [V4-20](20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☐ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée |
+| [V4-20](20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée |
 | [V4-21](21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent |
 | [V4-22](22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent |
 | [V4-23](23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage |

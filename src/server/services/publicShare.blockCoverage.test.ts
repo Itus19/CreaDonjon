@@ -123,6 +123,9 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // world_magic (V4-196) : objets et illusions d'un lieu (noms, états, identifiants
   // de qui a percé). Toujours réservé au MJ, et écarté de la réponse publique avant tout filtrage.
   "world_magic",
+  // wrongs (V4-235) : la mémoire des torts d'une ville (victimes, auteurs, témoins
+  // par identifiant). Toujours réservée au MJ, et écartée de la réponse publique avant tout filtrage.
+  "wrongs",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",
