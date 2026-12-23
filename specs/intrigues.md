@@ -347,6 +347,20 @@ Ces étapes sont des événements de scène imposés par l'intrigue : elles ne p
 
 Le vengeur devient une personne suivie : sa page, sa psyché, ses relations. La table de prix de la réparation est une donnée du noyau que l'auteur valide (règle 8) ; aucun chiffre ne vient de l'IA.
 
+### 15.5 Ce que le code a fixé (V4-237, 23 décembre 2026)
+
+Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la rumeur, le prix) et `src/core/intrigues/approche.ts` (les étapes d'approche, la face, les réponses) ; le serveur dans `consignerLesTortsDuPersonnage` (`intrigues.ts`) et `repondreALaConfrontation` (`confrontation.ts`).
+
+- **Natures.** `meurtre` et `victoire` → `death`, `agression` → `injury`, `vol` et `escroquerie` → `theft`, `trahison` → `betrayal`, `humiliation` → `humiliation`. Un haut fait `mineur`, sans victime ou faux n'écrit rien. La victime vivante d'une blessure, d'une humiliation ou d'une trahison sait qui ; elle ne porte jamais son propre meurtre.
+- **Témoins sans nom** (`seenBy`) : + 0,05 par témoin à la chance de trouver, trois au plus ; un indice (`clue`) compte comme un indice de la recherche. La rumeur apporte sa portée ; déformée en « mauvais coupable », elle désigne un innocent, de préférence quelqu'un de passage (voyageur, marchand ambulant, pèlerin, messager, journalier, malfrat). Une rumeur fausse qui accuse le personnage le désigne à tort.
+- **Renommée.** La bande de renommée du personnage dans la ville (`specs/reputation.md` §3) entre dans le calcul de puissance du §13.2.
+- **Les approches**, par gabarit de suite : `vengeance_de_sang` (on se renseigne : signe ; on l'épie : filature, Perception passive DD 14 ; embuscade : face), `represailles` (préparatifs : signe ; affront : face), `plainte` (plainte et témoins : signes ; jugement : face), `prix_du_sang` (demande : face), `chantage` (lettre : signe ; premier paiement : face). Une filature qu'il ne remarque pas ne se dit pas.
+- **La face** arrête l'intrigue : elle ne se dénoue jamais hors de la scène. Le porteur entre dans la scène, la scène retient `confrontation`, et la réponse se lit dans la phrase du tour suivant, par une liste fermée de tournures (`reponseALaFace`), comme le racket des brigands. Une embuscade n'attend pas : le combat s'ouvre, surpris si sa Perception passive est sous 14. Quitter le lieu sans répondre, c'est se dérober ; à la deuxième dérobade, c'est un refus. Absent de la ville, il est attendu : l'étape ne court pas.
+- **Les réponses** : payer débite la bourse si le porteur accepte l'argent (une vengeance de sang pour un mort ne s'achète pas auprès d'un porteur dur ou vengeur) ; une bourse trop maigre ne note rien. Avouer suffit devant un porteur clément (`mercy_justice` > 30, à défaut `empathy_hardness` > 30). Mentir : Tromperie contre DD 12 ; réussi, la recherche repart avec un malus (chance divisée par deux). On ne ment pas au maître chanteur. Refuser : la demande échoue (la rancune s'alourdit), l'affront est rendu, le jugement reste pendant (la loi vient avec V4-47), le maître chanteur parle (les porteurs savent). Une issue ne frappe jamais le personnage hors de la scène (ni geôle, ni ruine sur le papier).
+- **Le prix de la réparation** : le train de vie de la victime (palier tiré de son archétype, `modeste` par défaut) multiplié par 30 jours (`marquant`), 365 (`grave`) ou 3 650 (`legendaire`). À valider par l'auteur.
+- **Annuler le tour** retire le haut fait par `source_event_id`, remet le bloc `wrongs` par son relevé et la réponse notée sur l'intrigue par `intrigue_before`.
+- **En attente** : la famille de la victime (§16.2) arrive avec V4-238.
+
 ## 16. Les familles au présent (V4-238, V4-239)
 
 ### 16.1 Ce qui existe, et ce qui s'ajoute
