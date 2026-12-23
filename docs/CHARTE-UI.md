@@ -277,7 +277,7 @@ Déplacé dans [`historique/charte-ui-correctifs.md`](historique/charte-ui-corre
 
 **Pour trouver une section**, lis [`catalogue/SOMMAIRE.md`](catalogue/SOMMAIRE.md) (toutes les sections, avec leur composant), puis affiche-la seule : `npm run catalogue:section -- <Planche> <identifiant>`. Une planche ne se lit jamais en entier (V3.2-153).
 
-Neuf planches, en deux rangées sur le canevas : les briques (1 à 7), puis les éléments d'écran riches (8, 9). Chaque section d'une planche porte une ancre (`#boutons`, `#jauges`…) et nomme le composant à utiliser.
+Onze planches, en deux rangées sur le canevas : les briques (1 à 7), puis les éléments d'écran riches (8 à 11). Chaque section d'une planche porte une ancre (`#boutons`, `#jauges`…) et nomme le composant à utiliser.
 
 | Planche | Éléments |
 |---|---|
@@ -291,6 +291,7 @@ Neuf planches, en deux rangées sur le canevas : les briques (1 à 7), puis les 
 | 8 · Wiki visuel | épingles et calques de carte, carte et liste par couches (V3.1-78), Généalogie (grands portraits, traits arrondis, barre) et Réseau (vignettes, filtres, survol), blocs Personnalité et Convictions (radar à bandes, barres, comparer avec), bloc Relation (face-à-face, fils à perle), frise, blocs Encadré, Tableau, Image et Chronologie (V3.1-66, 67, 68, 70, 71, 72, 73), bloc Carte et tarifs (V3.2-9), bloc Pièces (V3.2-19), bloc « Magie du lieu » du MJ et fenêtre de Téléportation (`WorldMagicBlockEditor`, V4-196) |
 | 9 · Outils du MJ | suivi d'initiative, attaque d'opportunité offerte sous la ligne (`OffreOpportunite`, V4-65), table aléatoire et dé animé (V3.1-75), quête repliable (V3.1-76), musique : platine, bornes, fondus (V3.1-77), progression YouTube (V3.1-146), fiche de créature hors combat et en combat (V3.1-79), repaire et défenses (V3.1-147), budget de rencontre, assistant de création (chemin qui se ramifie, V3.1-49 ; caractéristiques, V3.1-52 ; équipement, V3.1-53 ; don de niveau, V3.1-118), accueil et personnalisation, statistiques du joueur (V3.1-91), éditeur des titres des joueurs (V3.1-92), onglet « Malédiction » du formulaire « Exposer à… » et puce rouge « Lever » au panneau des afflictions (`OngletMalediction`, V4-95), éditeur de fiche unique en deux colonnes, pastilles de portée, de zone (dessin à l'échelle) et de durée, palette « Ajouter ▸ » en familles (V4-63) |
 | 10 · Téléphone | feuille du bas (`FeuilleDuBas`), barre flottante, accueil du lecteur (`AccueilLecteur`) et consultées récemment, éditeur plein écran (`EditeurPleinEcran`) |
+| 11 · Mécaniques | les sept formes d'une mécanique (`specs/grammaire-des-mecaniques.md`, ADR 0179), deux exemples chacune, avec le composant à réutiliser |
 
 **Écarts relevés en le construisant**, à corriger par tickets (jamais en passe globale) :
 - ~~émojis dans `InitiativeTracker.tsx` et `SpellSelectionStep.tsx`~~ — retirés par V3.1-18 ;
