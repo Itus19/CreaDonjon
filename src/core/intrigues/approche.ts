@@ -287,3 +287,28 @@ export function denouerLaFace(
     }
   }
 }
+
+// ——— La phrase du personnage (§15.4) ———
+
+const ATTAQUER = /\b(j'attaque|on attaque|nous attaquons|je frappe|je d[eé]gaine|je tire (mon|ma|l')|je charge|je bande mon arc|je lance un sort|je le tue|je la tue|je l'abats)\b/;
+const MENTIR = /\b(je mens|je nie|je d[eé]mens|je pr[eé]tends|je jure que ce n'[eé]tait pas moi)\b|\bce n'(est|[eé]tait) pas moi\b|\bje n'y suis pour rien\b|\bje n'ai rien fait\b|\bvous vous trompez de personne\b/;
+const AVOUER = /\bj'(avoue|admets|assume)\b|\bje (confesse|reconnais|plaide coupable)\b|\bc'[eé]tait moi\b|\bc'est moi qui\b/;
+const REPARER = /\b(je|on|nous) (paie|paye|payons|verse|versons|r[eé]pare|d[eé]dommage|rembourse|indemnise|donne|tends?)\b|\bj'(accepte|indemnise)\b|\bje m'acquitte\b/;
+const FUIR = /\b(je fuis|je m'enfuis|je prends la fuite|je m'en vais|je pars|je quitte la ville|je tourne les talons|je m'esquive|je file)\b/;
+const REFUSER = /\b(je refuse|on refuse|nous refusons|jamais|je ne (paierai|donnerai|verserai) rien|je l'ignore|je les ignore|allez au diable)\b|^non\b/;
+
+/**
+ * Ce que le personnage répond à la face, lu dans sa phrase ; `null` : rien de
+ * tout cela, la face attend. Même manière que la réponse au racket des
+ * brigands (`reponseAuRacket`) : une liste fermée de tournures, sans tirage.
+ */
+export function reponseALaFace(texte: string): GesteDeReponse | null {
+  const t = texte.toLowerCase().replace(/[’]/g, "'").replace(/[«»"“”]/g, " ").trim();
+  if (ATTAQUER.test(t)) return "attaquer";
+  if (MENTIR.test(t)) return "mentir";
+  if (AVOUER.test(t)) return "avouer";
+  if (REPARER.test(t)) return "reparer";
+  if (FUIR.test(t)) return "fuir";
+  if (REFUSER.test(t)) return "refuser";
+  return null;
+}

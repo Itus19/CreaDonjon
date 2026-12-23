@@ -72,6 +72,8 @@ export const zIntrigueState = z.object({
     .object({
       since: z.number().int(),
       tries: z.number().int().min(0).max(5).optional(),
+      /** La dernière semaine où le porteur est venu à lui : une fois par semaine au plus, même s'il se dérobe. */
+      metWeek: z.number().int().optional(),
       answer: z
         .object({
           geste: z.enum(["reparer", "avouer", "mentir", "refuser", "attaquer", "fuir"]),

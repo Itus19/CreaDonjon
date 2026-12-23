@@ -36,9 +36,11 @@ import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { deleteBlock, getBlockById } from "@/src/server/repos/blocks";
-import { getAttitude, upsertAttitude } from "@/src/server/repos/psyche";
+import { getAttitude, listAttitudesTowardTarget, upsertAttitude } from "@/src/server/repos/psyche";
+import { NATURE_DU_TORT, tortAuquelIlRepond, tortDuHautFait } from "@/src/core/intrigues/personnage";
+import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
-import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -1566,4 +1568,71 @@ async function renommerLaFiche(supabase: TypedClient, p: { callerId: string; ent
     isPublic: entity.is_public,
   });
   if (!res.ok) console.error("Fiche d'intrigue non renommée après son habillage", p.entityId, res.reason);
+}
+
+/** V4-237 — Un haut fait tel qu'il vient d'être écrit (`pc_deeds`), pour le tort qu'il laisse. */
+export interface HautFaitEcrit {
+  id: string;
+  kind: DeedKind;
+  gravity: DeedGravity;
+  victimId: string | null;
+  witnessIds: readonly string[];
+  anonymousWitnesses: number;
+  named: boolean;
+}
+
+/**
+ * V4-237 (specs/intrigues.md §15.1) — Les actes du personnage écrivent des
+ * torts dans la mémoire de la ville de leur lieu, dans le même tour que leur
+ * haut fait : c'est le moteur qui les a jugés, jamais le récit.
+ *
+ * Un témoin sait que c'est lui si son nom a été dit, ou s'il le connaissait
+ * déjà : il l'a déjà vu faire (`npc_knowledge`, source `observation`) ou il a
+ * une attitude envers lui (`entity_attitudes`). Frapper qui menait contre lui
+ * une intrigue de suite (le vengeur) écrit un tort de rang supérieur, qui
+ * répond au premier.
+ *
+ * « Annuler ce tour » défait le tort avec le haut fait : le bloc `wrongs` est
+ * relevé avant l'écriture (`block_before`, ou `block_created`), comme le
+ * reste du tour, et le haut fait part par son `source_event_id`.
+ *
+ * Coût, seulement pour un acte qui écrit un tort (rare) : l'arbre des lieux,
+ * les blocs de la ville, ce que les témoins savent du personnage et leurs
+ * attitudes, les intrigues du monde ; une écriture du bloc et un relevé.
+ */
+export async function consignerLesTortsDuPersonnage(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; callerId: string; sessionEventId: string; pcEntityId: string; placeId: string | null; hour: number; faits: readonly HautFaitEcrit[] }
+): Promise<number> {
+  const utiles = p.faits.filter((f) => f.victimId !== null && f.gravity !== "mineur" && NATURE_DU_TORT[f.kind] !== undefined);
+  if (utiles.length === 0 || !p.placeId) return 0;
+  const edges = await listPartOfRelationsForWorld(supabase, p.worldId);
+  const city = await findCity(supabase, p.placeId, edges);
+  if (!city) return 0;
+  const avant = lireLesTorts(city.wrongs);
+  if (avant === null) return 0;
+  const temoins = [...new Set(utiles.flatMap((f) => f.witnessIds))];
+  const [savoirs, attitudes, intrigueBlocks, evenement] = await Promise.all([
+    listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: temoins }),
+    listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: temoins, targetEntityId: p.pcEntityId }),
+    listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"),
+    getSessionEventById(supabase, p.sessionEventId),
+  ]);
+  const connaissent = new Set([...savoirs.filter((k) => k.source === "observation").map((k) => k.knowerId), ...attitudes.map((a) => a.source_entity_id)]);
+  const intrigues = intrigueBlocks.flatMap((b) => {
+    const lu = zIntrigueBlockData.safeParse(b.data);
+    const template = lu.success ? templateByKey(lu.data.templateKey) : undefined;
+    return lu.success && template ? [{ state: lu.data, template }] : [];
+  });
+  const semaine = weekOfDay(Math.floor(p.hour / 24));
+  let bloc = avant;
+  for (const f of utiles) {
+    const repondA = tortAuquelIlRepond(f.victimId!, intrigues, bloc, p.pcEntityId);
+    const tort = tortDuHautFait({ ...f, isTrue: true }, { semaine, siteId: city.cityId, pcId: p.pcEntityId, connaissentLePersonnage: connaissent, repondA });
+    if (tort) bloc = ajouterAuBloc(bloc, tort, semaine);
+  }
+  if (bloc === avant) return 0;
+  const releve = evenement ? releveDuTour(supabase, { campaignId: p.campaignId, sessionId: evenement.session_id, callerId: p.callerId }) : undefined;
+  await ecrireTorts(supabase, { callerId: p.callerId, city, bloc, week: semaine, pages: new Map(), intrigues: intrigues.map((i) => i.state), releve });
+  return bloc.live.length - avant.live.length;
 }
