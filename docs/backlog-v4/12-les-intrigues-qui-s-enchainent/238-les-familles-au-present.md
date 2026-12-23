@@ -1,4 +1,4 @@
-# ☐ V4-238 — Les familles au présent : parents, enfants, héritiers, alliances · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-238 — Les familles au présent : parents, enfants, héritiers, alliances · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -38,12 +38,19 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] La même personne a la même famille à chaque calcul (test).
-- [ ] Aucun parent plus jeune que son enfant, aucune relation qui contredit le wiki (tests).
-- [ ] Deux membres d'une même fratrie calculés séparément se reconnaissent l'un l'autre (test).
-- [ ] Un notable a une maison, un héritier et au moins une alliance quand la ville a d'autres maisons (test).
-- [ ] Le calcul d'une ville de 5 000 habitants ne matérialise aucune page tant que personne n'entre en jeu (test).
+- [x] La même personne a la même famille à chaque calcul (test).
+- [x] Aucun parent plus jeune que son enfant, aucune relation qui contredit le wiki (tests).
+- [x] Deux membres d'une même fratrie calculés séparément se reconnaissent l'un l'autre (test).
+- [x] Un notable a une maison, un héritier et au moins une alliance quand la ville a d'autres maisons (test).
+- [x] Le calcul d'une ville de 5 000 habitants ne matérialise aucune page tant que personne n'entre en jeu (test).
 
 **Dépend de.** V4-234. S'enrichit avec V4-44 (règles de succession) et V4-49 (usages du mariage), sans en dépendre.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (23 décembre 2026, sans migration).
+- `src/core/family/` (nouveau, testé par `family.test.ts` et `links.test.ts`) : `familleDe`, `creerCalculFamilial` (index et mémoire pour un passage), `ancreDOrigine`, `kinId` et `parseKinId`, `nomDuProche` (`family.ts`) ; `maisonsDeLaVille` et `heritierDe` (`houses.ts`) ; `liensDeFamille`, `avecLaFamille`, `habitantsDesTorts` (`links.ts`) ; la table des âges par défaut (`ages.ts`).
+- La projection : la famille d'un proche calculé est celle de son ancre vue depuis lui (fratrie et parents partagés, conjoint et enfants tirés de sa propre graine). C'est ce qui fait qu'une fratrie se reconnaît, et qu'un frère devenu page garde la même famille.
+- Casting (`casting.ts`) : une personne calculée (`familyOnly`) ne tient un rôle que par un lien (condition `relation` du rôle, ou rôle posé par un tort). Le frein d'épuisement ne la compte pas.
+- Torts (`wrongs.ts`) : `tortsDesCrimesDeLaVille`, le cambriolage écrit un vol dont la victime et l'auteur sont des habitants tirés à graine fixe ; `catchUpCity` les reçoit (`crimes`) avec ce que la famille dit des porteurs (`familles` : mineurs, morts, maisons).
+- Serveur (`src/server/services/intrigues.ts`) : la famille de la ville entre au vivier à chaque rattrapage (aucune lecture de plus) ; un proche distribué reçoit sa page par le chemin des notables (`metadata.notable` = son identifiant `kin:`), son nom de famille est celui de l'ancre, et sa relation à l'ancre est écrite (MJ), même quand l'ancre est déjà une page.
+- Règles fixées en codant (consignées dans `specs/intrigues.md` §16.2) : âge d'un notable tiré dans les bornes de son libellé ; nombre d'enfants par couple 3,2 / 2,8 / 2,3 selon la taille de la ville ; une maison noble a toujours un adulte qui peut hériter ou s'allier ; seule la fratrie écrite au wiki ramène à une autre ancre (pas un parent ni un conjoint écrit, qui remplissent seulement leur place) ; un incendie ou une émeute n'écrit pas de tort, faute d'auteur.
+- Laissé aux tickets voisins : le personnage joué n'a pas encore de famille calculée (son historique écrit par la personne qui joue pourrait la contredire ; V4-237 en décidera) ; les âges par espèce (V4-41), les usages du mariage (V4-49), la succession (V4-44), l'air de famille (V4-33) ; les déclencheurs de querelles et les secrets qui deviennent des intrigues (V4-239) ; les maisons voisines ne sont pas encore lues par le serveur (le noyau les prend, `voisines`), une ville d'une seule maison n'a donc pas encore d'alliance au loin.

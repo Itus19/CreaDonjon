@@ -1,0 +1,408 @@
+import { SeededRng } from "../dice/rng";
+import { deriveSeed } from "../worldgen/seed";
+import { AGE_ADULTE, DUREE_DE_VIE_MAX, DUREE_DE_VIE_MIN, ECART_PARENT_ENFANT_MAX, ECART_PARENT_ENFANT_MIN } from "./ages";
+
+/**
+ * V4-238 — La famille de n'importe qui, au présent (`specs/intrigues.md`
+ * §16.2, ADR 0184).
+ *
+ * Méthode des agrégats (ADR 0104) : la famille d'une personne se CALCULE à
+ * graine fixe (graine du monde, ancre) et ne se stocke pas. Un membre ne
+ * devient une page qu'en entrant en jeu ; sa relation est alors écrite au
+ * wiki et le calcul la relit comme une donnée.
+ *
+ * - **L'ancre** est la personne dont on part ; ses proches calculés portent
+ *   un identifiant qui en dérive, `kin:<ancre>:<lien>:<rang>`.
+ * - **Se reconnaître** : la famille d'un proche calculé est celle de son
+ *   ancre, vue depuis lui (la projection). Deux membres d'une fratrie
+ *   calculés séparément partent ainsi du même foyer. Deux personnes écrites
+ *   frères ou sœurs au wiki partent de celle de plus petit identifiant.
+ * - **Le wiki l'emporte** : une relation de famille écrite remplace la part
+ *   calculée qu'elle contredit (un conjoint écrit ôte le conjoint calculé ;
+ *   des enfants écrits prennent la place des enfants calculés, sans doublon,
+ *   jusqu'au nombre tiré, puis s'ajoutent).
+ *
+ * Module PUR.
+ */
+
+export const KIN_LINKS = ["spouse", "parent", "sibling", "child"] as const;
+export type KinLink = (typeof KIN_LINKS)[number];
+
+const KIN = "kin:";
+
+/** L'identifiant d'un proche calculé. `hidden_*` : les membres d'un secret de famille. */
+export const kinId = (ancre: string, lien: KinLink | "hidden_child" | "hidden_parent", rang: number) => `${KIN}${ancre}:${lien}:${rang}`;
+
+export function isKinId(id: string): boolean {
+  return parseKinId(id) !== null;
+}
+
+/** L'ancre, le lien et le rang d'un proche calculé ; `null` pour tout autre identifiant (et pour un membre de secret). */
+export function parseKinId(id: string): { ancre: string; lien: KinLink; rang: number } | null {
+  if (!id.startsWith(KIN)) return null;
+  const parts = id.slice(KIN.length).split(":");
+  if (parts.length < 3) return null;
+  const rang = Number(parts[parts.length - 1]);
+  const lien = parts[parts.length - 2]!;
+  if (!Number.isInteger(rang) || rang < 0 || !(KIN_LINKS as readonly string[]).includes(lien)) return null;
+  return { ancre: parts.slice(0, -2).join(":"), lien: lien as KinLink, rang };
+}
+
+export interface Proche {
+  id: string;
+  lien: KinLink;
+  /** Son âge au début de la partie ; `null` pour un proche écrit au wiki dont l'âge n'est pas connu. */
+  age: number | null;
+  vivant: boolean;
+  /** Calculé (pas encore de page) ; `false` : une page du wiki. */
+  calcule: boolean;
+}
+
+export type SecretDeFamille =
+  | { kind: "enfant_hors_union"; parentId: string; enfantId: string; age: number }
+  | { kind: "parent_cache"; parentConnuId: string; vraiParentId: string }
+  | { kind: "branche_desheritee"; membreId: string };
+
+export interface Foyer {
+  /** La personne dont c'est le foyer. */
+  personneId: string;
+  /** Son âge au début de la partie. */
+  age: number;
+  proches: Proche[];
+  /** Secrets de MJ (règle 5) : jamais dans une donnée envoyée au client. */
+  secrets: SecretDeFamille[];
+}
+
+/** Une relation écrite, dans son sens stocké. */
+export interface RelationEcrite {
+  from: string;
+  type: string;
+  to: string;
+}
+
+export interface ContexteFamilial {
+  /** La population de la ville : la démographie dit le nombre d'enfants. */
+  population: number;
+  /** Les relations écrites au wiki (et celles des notables calculés), dans leur sens stocké. */
+  relations?: readonly RelationEcrite[];
+  /** Les proches calculés devenus pages : identifiant `kin:` → page. */
+  pages?: ReadonlyMap<string, string>;
+  /** Les âges connus (au début de la partie). */
+  ages?: ReadonlyMap<string, number>;
+  /** Ceux qui sont morts au wiki (`character.death`). */
+  morts?: ReadonlySet<string>;
+  /** Les notables nobles : une maison sur six a un secret, et leur maison a toujours un adulte de plus. */
+  nobles?: ReadonlySet<string>;
+  /** Les mariages d'alliance entre maisons (§16.3), dans les deux sens : ils valent un conjoint écrit. */
+  unions?: ReadonlyMap<string, string>;
+}
+
+/** Le nombre moyen d'enfants d'un couple, selon la taille de la ville (point de départ, à régler). */
+export function enfantsParCouple(population: number): number {
+  if (population < 1000) return 3.2;
+  if (population < 10_000) return 2.8;
+  return 2.3;
+}
+
+/** La part des foyers qui cachent quelque chose : un sur vingt, une maison noble sur six (§16.2). */
+const SECRET_SUR = 20;
+const SECRET_NOBLE_SUR = 6;
+
+const PROJETES = new Set(["married_to", "partner_of", "parent_of", "adopted_by", "sibling_of", "half_sibling_of"]);
+
+/** Ce que l'autre est pour moi, d'après une relation écrite entre nous. */
+function lienEcrit(type: string, moiSource: boolean): KinLink | null {
+  switch (type) {
+    case "married_to":
+    case "partner_of":
+      return "spouse";
+    case "parent_of":
+      return moiSource ? "child" : "parent";
+    case "adopted_by":
+      return moiSource ? "parent" : "child";
+    case "sibling_of":
+    case "half_sibling_of":
+      return "sibling";
+    default:
+      return null;
+  }
+}
+
+interface Tirage {
+  age: number;
+  parents: Proche[];
+  siblings: Proche[];
+  spouse: Proche | null;
+  children: Proche[];
+  /** Les conjoints écrits au-delà du premier. */
+  extraConjoints?: Proche[];
+}
+
+export interface CalculFamilial {
+  /** Le foyer d'une personne (page, notable, habitant, ou proche calculé). */
+  familleDe(personne: string): Foyer;
+  /** L'ancre dont la famille de cette personne est la projection ; elle-même si elle est sa propre ancre. */
+  ancreDOrigine(personne: string): string;
+}
+
+/**
+ * Le calcul des familles d'un contexte, avec son index des relations et sa
+ * mémoire : à créer une fois par passage (une ville), puis interroger.
+ */
+export function creerCalculFamilial(graine: number, ctx: ContexteFamilial): CalculFamilial {
+  const pages = ctx.pages ?? new Map<string, string>();
+  const versCle = new Map<string, string>();
+  for (const [k, page] of pages) versCle.set(page, k);
+  /** L'identifiant stable (l'identifiant `kin:` d'une page matérialisée). */
+  const cle = (id: string) => versCle.get(id) ?? id;
+  /** Le nom à rendre : la page d'un proche matérialisé. */
+  const nom = (id: string) => pages.get(id) ?? id;
+  const morts = ctx.morts ?? new Set<string>();
+  const estMort = (k: string) => morts.has(nom(k)) || morts.has(k);
+
+  // L'index des relations de famille écrites, dans l'espace des clés.
+  const ecrits = new Map<string, { autre: string; lien: KinLink }[]>();
+  const ajoute = (k: string, autre: string, lien: KinLink) => {
+    const l = ecrits.get(k);
+    if (l) {
+      if (!l.some((e) => e.autre === autre && e.lien === lien)) l.push({ autre, lien });
+    } else ecrits.set(k, [{ autre, lien }]);
+  };
+  for (const r of ctx.relations ?? []) {
+    if (!PROJETES.has(r.type)) continue;
+    const a = cle(r.from);
+    const b = cle(r.to);
+    if (a === b) continue;
+    ajoute(a, b, lienEcrit(r.type, true)!);
+    ajoute(b, a, lienEcrit(r.type, false)!);
+  }
+  for (const [a, b] of ctx.unions ?? []) {
+    ajoute(cle(a), cle(b), "spouse");
+    ajoute(cle(b), cle(a), "spouse");
+  }
+
+  const memo = new Map<string, Foyer>();
+  const enCours = new Set<string>();
+  const m = enfantsParCouple(ctx.population);
+
+  function tirer(key: string, ageDonne: number | null): Tirage {
+    const rng = new SeededRng(deriveSeed(graine, "family", key));
+    const u = (n: number) => rng.nextInt(n);
+    const vie = () => DUREE_DE_VIE_MIN + u(DUREE_DE_VIE_MAX - DUREE_DE_VIE_MIN + 1);
+    const binom = (n: number, p: number) => {
+      let k = 0;
+      for (let i = 0; i < n; i++) if (u(1000) < p * 1000) k++;
+      return k;
+    };
+    const tire = AGE_ADULTE + u(53);
+    const age = ageDonne ?? tire;
+    const proche = (lien: KinLink, rang: number, a: number, vivant: boolean): Proche => ({ id: kinId(key, lien, rang), lien, age: a, vivant, calcule: true });
+
+    const parents: Proche[] = [];
+    for (let i = 0; i < 2; i++) {
+      const a = age + ECART_PARENT_ENFANT_MIN + u(ECART_PARENT_ENFANT_MAX - ECART_PARENT_ENFANT_MIN + 1);
+      parents.push(proche("parent", i, a, a < vie()));
+    }
+    const cadet = Math.min(...parents.map((p) => p.age!));
+    const plafondFratrie = cadet - ECART_PARENT_ENFANT_MIN;
+
+    const nFratrie = binom(5, Math.max(0, Math.min(1, (m - 1) / 5)));
+    const ages: [number, boolean][] = [];
+    for (let i = 0; i < nFratrie; i++) {
+      const a = Math.max(0, Math.min(plafondFratrie, age + u(31) - 15));
+      ages.push([a, a < vie() && u(100) >= 3]);
+    }
+
+    const pMarie = age < AGE_ADULTE ? 0 : age < 25 ? 35 : age < 40 ? 75 : 85;
+    const jet = u(100);
+    const ageConjoint = Math.max(AGE_ADULTE, age + u(17) - 8);
+    const vieConjoint = vie();
+    const spouse = jet < pMarie ? proche("spouse", 0, ageConjoint, ageConjoint < vieConjoint) : null;
+
+    let nEnfants = binom(6, Math.min(1, m / 6));
+    if (!spouse) nEnfants = Math.floor(nEnfants / 2);
+    const fertile = age >= AGE_ADULTE + 1 ? Math.min(6, Math.floor((Math.min(age, 50) - AGE_ADULTE) / 2) + 1) : 0;
+    nEnfants = Math.min(nEnfants, fertile);
+    const plafondEnfants = Math.min(age, spouse?.age ?? age) - ECART_PARENT_ENFANT_MIN;
+    const agesEnfants: [number, boolean][] = [];
+    for (let i = 0; i < nEnfants && plafondEnfants >= 0; i++) agesEnfants.push([u(plafondEnfants + 1), u(100) >= 3]);
+
+    // Une maison noble a toujours un adulte qui pourra hériter ou s'allier (§16.3).
+    if (ctx.nobles?.has(nom(key)) && ![...ages, ...agesEnfants].some(([a, v]) => v && a >= AGE_ADULTE)) {
+      ages.push([Math.max(AGE_ADULTE, Math.min(plafondFratrie, age + u(11) - 5)), true]);
+    }
+    const parAge = (l: [number, boolean][]) => [...l].sort((a, b) => b[0] - a[0]);
+    return {
+      age,
+      parents,
+      siblings: parAge(ages).map(([a, v], i) => proche("sibling", i, a, v)),
+      spouse,
+      children: parAge(agesEnfants).map(([a, v], i) => proche("child", i, a, v)),
+    };
+  }
+
+  /** Le wiki l'emporte (§16.2) : les relations écrites de `key` remplacent ou complètent son foyer. */
+  function appliquerLeWiki(key: string, t: Tirage): Tirage {
+    const miens = ecrits.get(key) ?? [];
+    if (miens.length === 0) return t;
+    const presents = new Set([key, ...t.parents.map((p) => p.id), ...t.siblings.map((p) => p.id), ...t.children.map((p) => p.id), ...(t.spouse ? [t.spouse.id] : [])]);
+    const ecrit = (lien: KinLink) => miens.filter((e) => e.lien === lien && !presents.has(e.autre)).map((e) => e.autre).sort();
+    const page = (id: string, lien: KinLink): Proche => ({ id, lien, age: ctx.ages?.get(nom(id)) ?? null, vivant: true, calcule: false });
+    /** Les écrits prennent la place des calculés pas encore devenus pages, du dernier au premier, puis s'ajoutent. */
+    const remplir = (calcules: Proche[], nouveaux: string[], lien: KinLink) => {
+      const out = [...calcules];
+      for (const id of nouveaux) {
+        let i = -1;
+        for (let k = out.length - 1; k >= 0; k--) if (out[k]!.calcule && !pages.has(out[k]!.id)) { i = k; break; }
+        if (i >= 0) out.splice(i, 1, page(id, lien));
+        else out.push(page(id, lien));
+      }
+      return out;
+    };
+    const conjoints = miens.filter((e) => e.lien === "spouse").map((e) => e.autre).sort();
+    let spouse = t.spouse;
+    const extraConjoints: Proche[] = [];
+    if (conjoints.length > 0) {
+      const garde = spouse && conjoints.includes(spouse.id) ? spouse : null;
+      const autres = conjoints.filter((id) => id !== garde?.id);
+      spouse = garde ?? page(autres.shift()!, "spouse");
+      extraConjoints.push(...autres.map((id) => page(id, "spouse")));
+    }
+    return {
+      age: t.age,
+      parents: remplir(t.parents, ecrit("parent"), "parent"),
+      siblings: remplir(t.siblings, ecrit("sibling"), "sibling"),
+      spouse,
+      children: remplir(t.children, ecrit("child"), "child"),
+      ...(extraConjoints.length > 0 ? { extraConjoints } : {}),
+    };
+  }
+
+  function secretsDe(key: string, t: Tirage): SecretDeFamille[] {
+    const rng = new SeededRng(deriveSeed(graine, "family-secret", key));
+    const noble = ctx.nobles?.has(nom(key)) ?? false;
+    if (rng.nextInt(noble ? SECRET_NOBLE_SUR : SECRET_SUR) !== 0) return [];
+    const possibles: SecretDeFamille[] = [];
+    if (t.age >= AGE_ADULTE + 2) possibles.push({ kind: "enfant_hors_union", parentId: key, enfantId: kinId(key, "hidden_child", 0), age: rng.nextInt(t.age - AGE_ADULTE - 1) });
+    const parent = t.parents.find((p) => p.calcule);
+    if (parent) possibles.push({ kind: "parent_cache", parentConnuId: parent.id, vraiParentId: kinId(key, "hidden_parent", 0) });
+    const frere = t.siblings.find((p) => p.vivant);
+    if (noble && frere) possibles.push({ kind: "branche_desheritee", membreId: frere.id });
+    return possibles.length === 0 ? [] : [possibles[rng.nextInt(possibles.length)]!];
+  }
+
+  const enFoyer = (key: string, t: Tirage, secrets: SecretDeFamille[]): Foyer => ({
+    personneId: key,
+    age: t.age,
+    proches: [...(t.spouse ? [t.spouse] : []), ...(t.extraConjoints ?? []), ...t.parents, ...t.siblings, ...t.children].map((p) => ({ ...p, vivant: p.vivant && !estMort(p.id) })),
+    secrets,
+  });
+
+  /** L'ancre d'origine, dans l'espace des clés. */
+  function origine(key: string): string {
+    const kin = parseKinId(key);
+    if (kin) return kin.ancre;
+    // La fratrie écrite : la personne de plus petit identifiant.
+    const vus = new Set([key]);
+    const file = [key];
+    while (file.length > 0 && vus.size < 64) {
+      const k = file.pop()!;
+      for (const e of ecrits.get(k) ?? []) {
+        if (e.lien !== "sibling" || vus.has(e.autre)) continue;
+        vus.add(e.autre);
+        file.push(e.autre);
+      }
+    }
+    // Un frère déjà matérialisé dit l'ancre de toute la fratrie.
+    for (const k of [...vus].sort()) {
+      const p = parseKinId(k);
+      if (p && p.lien === "sibling") return p.ancre;
+    }
+    return [...vus].sort()[0]!;
+  }
+
+  /** La famille de `moi`, vue depuis le foyer `h` où il tient la place `lui`. */
+  function projeter(h: Foyer, lui: Proche): Tirage {
+    const ego: Proche = { id: h.personneId, lien: "sibling", age: h.age, vivant: !estMort(h.personneId), calcule: false };
+    const propre = tirer(lui.id, lui.age ?? ctx.ages?.get(nom(lui.id)) ?? null);
+    const de = (lien: KinLink) => h.proches.filter((p) => p.lien === lien && p.id !== lui.id);
+    const comme = (p: Proche, lien: KinLink): Proche => ({ ...p, lien });
+    switch (lui.lien) {
+      case "sibling":
+        return { ...propre, parents: de("parent"), siblings: [comme(ego, "sibling"), ...de("sibling")] };
+      case "child":
+        return { ...propre, parents: [comme(ego, "parent"), ...de("spouse").slice(0, 1).map((p) => comme(p, "parent"))], siblings: de("child").map((p) => comme(p, "sibling")) };
+      case "parent":
+        return { ...propre, spouse: de("parent").slice(0, 1).map((p) => comme(p, "spouse"))[0] ?? null, children: [comme(ego, "child"), ...de("sibling").map((p) => comme(p, "child"))] };
+      case "spouse":
+        return { ...propre, spouse: comme(ego, "spouse"), children: de("child") };
+    }
+  }
+
+  function foyerCle(key: string): Foyer {
+    const deja = memo.get(key);
+    if (deja) return deja;
+    let t: Tirage | null = null;
+    if (!enCours.has(key)) {
+      enCours.add(key);
+      const o = origine(key);
+      if (o !== key) {
+        const h = foyerCle(o);
+        const lui = h.proches.find((p) => p.id === key);
+        if (lui) t = projeter(h, lui);
+      }
+      enCours.delete(key);
+    }
+    const base = tirer(key, ctx.ages?.get(nom(key)) ?? null);
+    t ??= base;
+    // Le secret se tire du foyer tel qu'il est né, avant que le wiki n'y touche.
+    const out = enFoyer(key, appliquerLeWiki(key, t), secretsDe(key, t));
+    memo.set(key, out);
+    return out;
+  }
+
+  const renommer = (f: Foyer): Foyer => ({
+    personneId: nom(f.personneId),
+    age: f.age,
+    proches: f.proches.map((p) => ({ ...p, id: nom(p.id), calcule: p.calcule && !pages.has(p.id) })),
+    secrets: f.secrets.map((s) => {
+      switch (s.kind) {
+        case "enfant_hors_union":
+          return { ...s, parentId: nom(s.parentId) };
+        case "parent_cache":
+          return { ...s, parentConnuId: nom(s.parentConnuId) };
+        case "branche_desheritee":
+          return { ...s, membreId: nom(s.membreId) };
+      }
+    }),
+  });
+
+  return {
+    familleDe: (personne) => renommer(foyerCle(cle(personne))),
+    ancreDOrigine: (personne) => nom(origine(cle(personne))),
+  };
+}
+
+/** Le foyer d'une personne, à graine fixe (§16.2). Pour plusieurs personnes d'un même passage, `creerCalculFamilial`. */
+export function familleDe(graineDuMonde: number, ancre: string, contexte: ContexteFamilial): Foyer {
+  return creerCalculFamilial(graineDuMonde, contexte).familleDe(ancre);
+}
+
+/** Suit les liens de famille du wiki jusqu'à l'ancre d'origine (§16.2). */
+export function ancreDOrigine(personne: string, relationsEcrites: readonly RelationEcrite[], pages?: ReadonlyMap<string, string>): string {
+  return creerCalculFamilial(0, { population: 0, relations: relationsEcrites, ...(pages ? { pages } : {}) }).ancreDOrigine(personne);
+}
+
+/**
+ * Le nom d'un proche qui devient page : le prénom tiré par le générateur de
+ * la ville, le nom de famille de l'ancre. Une ancre sans nom de famille (un
+ * seul mot, ou le libellé d'un notable) laisse le nom tiré.
+ */
+export function nomDuProche(nomTire: string, nomDeLAncre: string | null): string {
+  const tire = nomTire.trim().split(/\s+/);
+  const ancre = (nomDeLAncre ?? "").trim();
+  if (!ancre || /[,«»]/.test(ancre)) return nomTire.trim();
+  const mots = ancre.split(/\s+/);
+  if (mots.length < 2 || tire.length === 0 || !tire[0]) return nomTire.trim();
+  return `${tire[0]} ${mots[mots.length - 1]}`;
+}

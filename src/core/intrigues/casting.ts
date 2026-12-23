@@ -26,6 +26,13 @@ export interface CastPerson {
   archetype: string | null;
   poles: Partial<Record<PersonalityPoleKey, number>>;
   isPlayer: boolean;
+  /**
+   * V4-238 — Une personne calculée par la famille (un proche, un habitant
+   * d'un tort) : elle ne tient un rôle que par un lien, une condition
+   * `relation` du rôle ou un rôle posé par un tort. Sans quoi les centaines
+   * de proches d'une ville noieraient les notables au hasard des rôles.
+   */
+  familyOnly?: boolean;
 }
 
 /** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
@@ -207,6 +214,7 @@ export function castIntrigue(
 /** Les filtres qui ne dépendent d'aucun autre rôle : on les applique une fois, avant la recherche. */
 function eligible(person: CastPerson, role: IntrigueRole, pool: CastPool, options: CastOptions): boolean {
   if (person.isPlayer && !(options.playerMayTakeRoles && role.playerEligible)) return false;
+  if (person.familyOnly && !role.conditions.some((c) => c.kind === "relation")) return false;
   if (role.kind === "instigator") {
     if (person.isPlayer) return false;
     if (person.siteId !== pool.siteId) return false;
