@@ -1,6 +1,6 @@
 # La flore, biome par biome
 
-**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-72), relue et validée par l'auteur le même jour. Format : `specs/faune-et-flore.md` §3.3. Ce document est la source de `data/nature/flore.json` (V4-74).
+**Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-72), relue et validée par l'auteur le même jour. Retouche V4-74 : six plantes ont des périodes de plus (églantier, cochléaire, harmal, grande ciguë, lédon, ciguë aquatique) pour que chaque biome ait de quoi manger, se soigner et s'empoisonner à chaque saison. Format : `specs/faune-et-flore.md` §3.3. Ce document est la source de `data/nature/flore.json` (V4-74).
 
 - **200 plantes sauvages** et **37 plantes cultivées**, toutes des espèces réelles. Chaque identifiant Wikidata a été vérifié le 9 décembre 2026 par le nom latin (propriété « nom scientifique du taxon »).
 - Les noms sont les noms réels : en jeu, chaque monde tire son propre nom, et la page garde le rappel « Dans notre monde : … » (spec §3.7).
@@ -48,7 +48,7 @@ Sosies : mancenillier ↔ goyavier ; coloquinte ↔ pastèque sauvage ; grande c
 | Cocotier | *Cocos nucifera* | Q13187 | fruits | forêt tropicale humide, forêt tropicale à saison sèche | chaud | côte | toute l'année | commune | noix | comestible, fibre, bois | grand palmier penché vers la mer, grosses noix vertes ou brunes |  |
 | Palétuvier rouge | *Rhizophora mangle* | Q853914 | bois et fibres | marais et zones humides | chaud | côte | toute l'année | commune | bois, écorce | bois, teinture | racines en échasses plantées dans la vase, feuilles épaisses |  |
 | Mancenillier | *Hippomane mancinella* | Q636480 | fruits | forêt tropicale humide | chaud | côte | toute l'année | rare | fruit | toxique | petites pommes vertes à l'odeur douce, sève laiteuse ; même la pluie sous l'arbre brûle | goyavier |
-| Cochléaire | *Cochlearia officinalis* | Q160191 | racines et pousses | toundra | froid | côte | été | peu commune | feuille | comestible, médicinale | rosette de feuilles en cuillère, petites fleurs blanches, goût piquant |  |
+| Cochléaire | *Cochlearia officinalis* | Q160191 | racines et pousses | toundra | froid | côte | printemps, été | peu commune | feuille | comestible, médicinale | rosette de feuilles en cuillère, petites fleurs blanches, goût piquant |  |
 
 On y trouve aussi : argousier.
 
@@ -88,7 +88,7 @@ On y trouve aussi : harmal, peuplier du désert, jujubier.
 | Réglisse | *Glycyrrhiza glabra* | Q257106 | racines et pousses | prairie |  | eau douce | automne | peu commune | racine | médicinale, aromatique | plante à feuilles poisseuses, longues racines jaunes et sucrées |  |
 | Ail des steppes | *Allium mongolicum* | Q15224974 | racines et pousses |  |  |  | été | commune | bulbe, feuille | comestible | touffes de fines feuilles rondes, boules de fleurs roses, forte odeur d'ail |  |
 | Caragana | *Caragana arborescens* | Q162124 | bois et fibres | taïga |  |  | été | commune | gousse, bois | comestible, fourrage | arbuste à fleurs jaunes de pois, petites gousses qui claquent en séchant |  |
-| Harmal | *Peganum harmala* | Q94857 | herbes | désert chaud |  |  | été | commune | graine | toxique, teinture, médicinale | touffe de feuilles en lanières, fleurs blanches, capsules de graines noires ; teint en rouge |  |
+| Harmal | *Peganum harmala* | Q94857 | herbes | désert chaud |  |  | printemps, été, automne | commune | graine | toxique, teinture, médicinale | touffe de feuilles en lanières, fleurs blanches, capsules de graines noires ; teint en rouge |  |
 | Peuplier du désert | *Populus euphratica* | Q1374188 | bois et fibres | désert chaud |  | eau douce | toute l'année | peu commune | bois | bois | peuplier des lits de rivière à feuilles toutes différentes sur le même arbre |  |
 | Stipe plumeuse | *Stipa pennata* | Q160008 | bois et fibres | prairie |  |  | été | commune | tige | fourrage | herbe aux longues plumes argentées qui ondulent au vent |  |
 | Jusquiame noire | *Hyoscyamus niger* | Q161058 | herbes | prairie |  |  | été | peu commune | feuille, graine | toxique, médicinale | plante velue et malodorante, fleurs jaune sale veinées de violet |  |
@@ -128,7 +128,7 @@ On y trouve aussi : figuier de barbarie, acacia parasol, pastèque sauvage, sén
 | Pissenlit | *Taraxacum officinale* | Q131219 | racines et pousses | forêt tempérée de feuillus |  |  | printemps, été, automne | commune | feuille, racine | comestible, médicinale | rosette de feuilles dentées, fleur jaune puis boule de graines plumeuses |  |
 | Oseille | *Rumex acetosa* | Q26297 | racines et pousses |  |  |  | printemps, été | commune | feuille | comestible | feuilles en fer de flèche au goût acide, épis rougeâtres |  |
 | Achillée millefeuille | *Achillea millefolium* | Q25408 | herbes | forêt tempérée de feuillus, taïga |  |  | été | commune | feuille, fleur | médicinale | feuilles découpées comme des plumes, plateaux de petites fleurs blanches ; arrête le sang |  |
-| Grande ciguë | *Conium maculatum* | Q218041 | herbes | marais et zones humides |  |  | été | peu commune | plante entière | toxique | haute tige tachée de pourpre, ombelles blanches, odeur d'urine de souris | carotte sauvage |
+| Grande ciguë | *Conium maculatum* | Q218041 | herbes | marais et zones humides |  |  | été, automne, hiver | peu commune | plante entière | toxique | haute tige tachée de pourpre, ombelles blanches, odeur d'urine de souris | carotte sauvage |
 | Carotte sauvage | *Daucus carota* | Q30056 | racines et pousses |  |  |  | été, automne | commune | racine | comestible | ombelle blanche avec une fleur sombre au centre, racine pâle qui sent la carotte |  |
 | Plantain | *Plantago major* | Q157154 | herbes | forêt tempérée de feuillus |  |  | printemps, été, automne | commune | feuille | médicinale, comestible | rosette de feuilles ovales à nervures en cordes, épi vert dressé ; calme les piqûres |  |
 | Millepertuis | *Hypericum perforatum* | Q158289 | herbes | forêt tempérée de feuillus |  |  | été | commune | fleur | médicinale, teinture | fleurs jaunes qui tachent les doigts de rouge, feuilles comme percées de trous |  |
@@ -136,7 +136,7 @@ On y trouve aussi : figuier de barbarie, acacia parasol, pastèque sauvage, sén
 | Rosé des prés | *Agaricus campestris* | Q234529 | champignons |  |  |  | été, automne | commune | chapeau | comestible | chapeau blanc, lames roses puis brunes, dans l'herbe rase | agaric jaunissant |
 | Agaric jaunissant | *Agaricus xanthodermus* | Q1349044 | champignons | forêt tempérée de feuillus |  |  | été, automne | peu commune | chapeau | toxique | chapeau blanc qui jaunit vif au frottement, odeur d'encre |  |
 | Mousseron | *Marasmius oreades* | Q752492 | champignons |  |  |  | printemps, été, automne | commune | chapeau | comestible | petits chapeaux fauves en cercles dans l'herbe, pied coriace |  |
-| Églantier | *Rosa canina* | Q146066 | fruits | forêt tempérée de feuillus |  |  | automne | commune | fruit | comestible, médicinale | rosier sauvage épineux, fruits rouges allongés pleins de poils qui grattent |  |
+| Églantier | *Rosa canina* | Q146066 | fruits | forêt tempérée de feuillus |  |  | automne, hiver | commune | fruit | comestible, médicinale | rosier sauvage épineux, fruits rouges allongés pleins de poils qui grattent |  |
 | Prunellier | *Prunus spinosa* | Q129018 | fruits | forêt tempérée de feuillus |  |  | automne | commune | fruit | comestible | buisson noir très épineux, petites prunes bleues âpres avant les gelées |  |
 | Colchique | *Colchicum autumnale* | Q152553 | herbes |  |  |  | printemps, automne | peu commune | bulbe, feuille | toxique | fleurs mauves sans feuilles à l'automne ; au printemps, des feuilles larges et luisantes | ail des ours |
 | Bouillon-blanc | *Verbascum thapsus* | Q160095 | herbes |  |  |  | été | commune | fleur, feuille | médicinale | grandes feuilles laineuses, haute chandelle de fleurs jaunes ; calme la toux |  |
@@ -255,7 +255,7 @@ On y trouve aussi : ortie, cèpe, girolle, digitale, if.
 | Myrtille | *Vaccinium myrtillus* | Q5413585 | fruits | forêt tempérée de feuillus |  |  | été | commune | baie | comestible, teinture | petit arbrisseau, baies bleu-noir à chair violette qui tache, coiffées d'un petit cercle |  |
 | Airelle rouge | *Vaccinium vitis-idaea* | Q93235 | fruits | toundra |  |  | automne | commune | baie | comestible | tapis de petites feuilles luisantes, grappes de baies rouges qui se gardent tout l'hiver |  |
 | Chaga | *Inonotus obliquus* | Q1956937 | champignons |  |  |  | toute l'année | rare | chair | médicinale | masse noire et craquelée comme du charbon sur un tronc de bouleau |  |
-| Lédon des marais | *Rhododendron tomentosum* | Q247714 | herbes | toundra, marais et zones humides |  |  | été | commune | feuille | toxique, médicinale, aromatique | arbrisseau à feuilles étroites rousses dessous, odeur entêtante ; donne le vertige |  |
+| Lédon des marais | *Rhododendron tomentosum* | Q247714 | herbes | toundra, marais et zones humides |  |  | printemps, été, automne | commune | feuille | toxique, médicinale, aromatique | arbrisseau à feuilles étroites rousses dessous, odeur entêtante ; donne le vertige |  |
 | Framboisier | *Rubus idaeus* | Q12252383 | fruits | forêt tempérée de feuillus |  |  | été | commune | baie | comestible | cannes peu épineuses, framboises rouges qui se détachent en dé à coudre |  |
 | Sorbier des oiseleurs | *Sorbus aucuparia* | Q146198 | fruits | forêt tempérée de feuillus |  |  | automne | commune | baie | comestible | feuilles en plumes, lourdes grappes de baies rouge orangé, âpres crues |  |
 | Genévrier | *Juniperus communis* | Q26325 | fruits | toundra, prairie |  | collines | automne | commune | baie | aromatique, médicinale | buisson d'aiguilles piquantes, baies bleu-noir au parfum de résine |  |
@@ -304,7 +304,7 @@ On y trouve aussi : cochléaire, airelle rouge, lédon des marais, genévrier, l
 | Cresson de fontaine | *Nasturtium officinale* | Q150452 | racines et pousses |  | tempéré | eau douce | printemps, été, automne | commune | feuille | comestible | tapis de petites feuilles rondes sur l'eau courante, goût poivré |  |
 | Canneberge | *Vaccinium oxycoccos* | Q374399 | fruits | taïga, toundra |  |  | automne | commune | baie | comestible | tiges fines comme des fils sur la mousse, baies rouges très acides |  |
 | Saule blanc | *Salix alba* | Q156918 | bois et fibres | forêt tempérée de feuillus |  | eau douce | toute l'année | commune | écorce, rameau | médicinale, fibre, bois | feuilles étroites argentées, rameaux souples ; l'écorce calme la fièvre et la douleur |  |
-| Ciguë aquatique | *Cicuta virosa* | Q27609 | racines et pousses |  | tempéré, froid |  | été | peu commune | racine | toxique | ombelles blanches les pieds dans l'eau, racine creuse à cloisons, suc jaune ; mortelle |  |
+| Ciguë aquatique | *Cicuta virosa* | Q27609 | racines et pousses |  | tempéré, froid |  | été, automne | peu commune | racine | toxique | ombelles blanches les pieds dans l'eau, racine creuse à cloisons, suc jaune ; mortelle |  |
 | Aulne | *Alnus glutinosa* | Q156904 | bois et fibres |  | tempéré, froid |  | toute l'année | commune | bois, écorce | bois, teinture | arbre des berges à petits cônes noirs, bois qui rougit à la coupe et durcit dans l'eau |  |
 | Menthe aquatique | *Mentha aquatica* | Q161232 | herbes |  | tempéré |  | été | commune | feuille | aromatique, médicinale | tiges carrées, boules de fleurs lilas, forte odeur de menthe |  |
 | Reine-des-prés | *Filipendula ulmaria* | Q147176 | herbes | prairie | tempéré, froid |  | été | commune | fleur | médicinale, aromatique | panaches de fleurs crème à odeur d'amande ; calme fièvre et douleurs |  |
