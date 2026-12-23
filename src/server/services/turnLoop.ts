@@ -143,6 +143,7 @@ import { faireSurgirLaRencontre } from "@/src/server/services/embuscade";
 import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { repondreAuRacket } from "@/src/server/services/racket";
+import { repondreALaConfrontation } from "@/src/server/services/confrontation";
 import { apportDeCueillette, cueilletteEcrite, ddDeCueillette, MINUTES_DE_CUEILLETTE, phraseDeCueillette } from "@/src/core/voyage/cueillette";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -1153,6 +1154,9 @@ async function applyResolvedTurn(
   // V3.2-233 : ce que la cueillette a rapporté ce tour, et sa phrase.
   let cueillette: { apport: Apport | null; fait: string } | null = null;
   let faitsDuRacket: string[] = [];
+  let confrontationEnAttente = false;
+  const faitsDesIntrigues: string[] = [];
+  let sessionDuTour: string | undefined;
   // V3.2-106 : ce que la faim et la soif ont compté ce tour, à écrire après la scène.
   let repas: ReturnType<typeof repasEcrit> = null;
   let survie: { etat: SurvieEtat; epuisement: number; faits: string[] } | null = null;
@@ -1180,6 +1184,8 @@ async function applyResolvedTurn(
       // Le tour dure alors le temps de route, et ni la durée écrite ni le sommeil ne s'en mêlent.
       // V3.2-234 — des brigands attendent une réponse : la route ne repart pas tant qu'on ne leur a pas répondu.
       racketEnAttente = scene.voyage?.racket !== undefined;
+      // V4-237 — quelqu'un attend sa réponse pour un tort qu'il a commis.
+      confrontationEnAttente = scene.confrontation !== undefined;
       try {
         // V4-97 : un guide à gages aide (action Aider) au jet de Survie qui retrouve le chemin.
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
@@ -1349,7 +1355,8 @@ async function applyResolvedTurn(
         try {
           // V3.2-145 : la session du tour, pour que « Annuler ce tour » défasse ce que les intrigues ont écrit.
           const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
-          scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, callerId: params.callerId, playerEntityId: params.entityId, scene, sessionId });
+          sessionDuTour = sessionId;
+          scene = await faireVivreLesIntrigues(supabase, { campaignId: params.campaignId, worldId: ctx.worldId, callerId: params.callerId, playerEntityId: params.entityId, scene, sessionId, perceptionPassive: ctx.sheet.passives.perception.value, faits: faitsDesIntrigues });
         } catch (e) {
           // Le tour du joueur passe d'abord : les intrigues rattraperont au prochain passage de semaine.
           console.error("Rattrapage des intrigues interrompu", e);
@@ -1745,6 +1752,32 @@ async function applyResolvedTurn(
     }
   }
 
+  // V4-237 — la réponse à qui est venu pour un tort du personnage (ou l'embuscade qu'il tend), une fois la scène du tour écrite.
+  if (scene?.confrontation && !embuscade) {
+    try {
+      if (confrontationEnAttente && sessionDuTour === undefined && record.eventId) sessionDuTour = (await getSessionEventById(supabase, record.eventId))?.session_id;
+      const issue = await repondreALaConfrontation(supabase, {
+        scene,
+        enAttente: confrontationEnAttente,
+        text: params.text,
+        campaignId: params.campaignId,
+        worldId: ctx.worldId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        locale: params.locale,
+        sessionId: sessionDuTour,
+        perceptionPassive: ctx.sheet.passives.perception.value,
+        jetDeCompetence: jetDeCompetenceDuServeur(ctx.sheet.skills),
+      });
+      if (issue) {
+        faitsDesIntrigues.push(...issue.faits);
+        embuscade = embuscade || issue.combat;
+      }
+    } catch (e) {
+      console.error("Réponse à la confrontation non appliquée", e);
+    }
+  }
+
   marque("vie du monde (horloge, route, sommeil, survie, vols, intrigues, rues, plan, scène)");
   // V3.2-229 — une attaque dans la nuit : les créatures prennent corps et attaquent le personnage réveillé en sursaut.
   if (nuit?.rencontre) {
@@ -1932,7 +1965,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

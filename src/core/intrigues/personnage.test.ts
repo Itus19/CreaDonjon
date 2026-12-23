@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CastPerson, CastPool, CastRelation } from "./casting";
 import { catchUpCity, idProvisoire, type CityCatchUpInput } from "./catchUp";
-import { APPROCHES, accepteLaReparation, denouerLaFace, faitDApproche, faitDeLaFace, gesteRecevable, visePersonnage } from "./approche";
+import { APPROCHES, accepteLaReparation, denouerLaFace, faitDApproche, faitDeLaFace, gesteRecevable, porteurDeLaFace, reponseALaFace, visePersonnage } from "./approche";
 import { chanceDeTrouver } from "./germination";
 import { templateByKey } from "./gabaritsDeSuite";
 import { innocentDeLaRumeur, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDuHautFait, type HautFaitDuTort } from "./personnage";
@@ -342,5 +342,41 @@ describe("le vivier d'essai reste lisible avec le personnage", () => {
     const t = tortDuHautFait(meurtre({ victimId: "marchand_osric", witnessIds: ["aubergiste_greta"] }), { semaine: 0, siteId: VIVIER_ESSAI.siteId, pcId: PJ })!;
     const { wrongs } = simuler(pool, { ...DEFAULT_WRONGS_BLOCK_DATA, live: [t] }, 20, { templates: undefined });
     expect(wrongs.live.length + wrongs.past.length).toBeGreaterThan(0);
+  });
+});
+
+describe("reponseALaFace : la phrase du personnage", () => {
+  it.each([
+    ["J'attaque le frère de Bram.", "attaquer"],
+    ["Je dégaine sans un mot.", "attaquer"],
+    ["Ce n'était pas moi, vous vous trompez de personne.", "mentir"],
+    ["Je nie tout en bloc.", "mentir"],
+    ["J'avoue, c'était moi.", "avouer"],
+    ["Je reconnais ce que j'ai fait.", "avouer"],
+    ["Je paie ce qu'il demande.", "reparer"],
+    ["Je lui tends la bourse.", "reparer"],
+    ["Je tourne les talons.", "fuir"],
+    ["Je quitte la ville sur-le-champ.", "fuir"],
+    ["Je refuse.", "refuser"],
+    ["Non.", "refuser"],
+  ])("« %s » → %s", (phrase, geste) => {
+    expect(reponseALaFace(phrase)).toBe(geste);
+  });
+
+  it("une phrase qui n'y répond pas laisse la face attendre", () => {
+    expect(reponseALaFace("Je regarde autour de moi.")).toBeNull();
+    expect(reponseALaFace("Je lui demande son nom.")).toBeNull();
+  });
+
+  it("un mensonge qui se dit en payant reste un mensonge (l'ordre des tournures)", () => {
+    expect(reponseALaFace("Je n'y suis pour rien, mais je paie pour la paix.")).toBe("mentir");
+  });
+});
+
+describe("porteurDeLaFace", () => {
+  it("lit le porteur dans le vivier, un inconnu sans pôle ni motif", () => {
+    const vivier = { people: [{ id: "a", motive: "revenge", poles: { empathy_hardness: 40 }, valeurs: { mercy_justice: 20 } }] };
+    expect(porteurDeLaFace(vivier, "a")).toEqual({ id: "a", motive: "revenge", poles: { empathy_hardness: 40 }, valeurs: { mercy_justice: 20 } });
+    expect(porteurDeLaFace(vivier, "b")).toEqual({ id: "b", motive: null, poles: {} });
   });
 });

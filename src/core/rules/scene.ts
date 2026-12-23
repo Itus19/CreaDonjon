@@ -491,6 +491,19 @@ export interface SceneState {
   streetsWalked?: Record<string, string[]>;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
   voyage?: Voyage;
+  /**
+   * V4-237 (specs/intrigues.md §15.3) — quelqu'un est venu au personnage pour
+   * un tort qu'il a commis ; sa réponse se lit dans la phrase du tour suivant.
+   */
+  confrontation?: {
+    blockId: string;
+    porteurId: string;
+    sorte: "embuscade" | "demande" | "jugement" | "chantage" | "affront";
+    prixCp: number | null;
+    /** Le porteur accepte-t-il de l'argent (`accepteLaReparation`) ? Sinon payer ne débite rien. */
+    accepteLArgent: boolean;
+    locationId: string;
+  };
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -845,6 +858,7 @@ export const zSceneState = z.object({
       porteurId: z.string().min(1).max(64),
       sorte: z.enum(["embuscade", "demande", "jugement", "chantage", "affront"]),
       prixCp: z.number().int().nonnegative().max(1_000_000_000).nullable(),
+      accepteLArgent: z.boolean(),
       locationId: z.string().min(1).max(64),
     })
     .optional(),

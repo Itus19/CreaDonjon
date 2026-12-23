@@ -293,7 +293,7 @@ export function denouerLaFace(
 const ATTAQUER = /\b(j'attaque|on attaque|nous attaquons|je frappe|je d[eé]gaine|je tire (mon|ma|l')|je charge|je bande mon arc|je lance un sort|je le tue|je la tue|je l'abats)\b/;
 const MENTIR = /\b(je mens|je nie|je d[eé]mens|je pr[eé]tends|je jure que ce n'[eé]tait pas moi)\b|\bce n'(est|[eé]tait) pas moi\b|\bje n'y suis pour rien\b|\bje n'ai rien fait\b|\bvous vous trompez de personne\b/;
 const AVOUER = /\bj'(avoue|admets|assume)\b|\bje (confesse|reconnais|plaide coupable)\b|\bc'[eé]tait moi\b|\bc'est moi qui\b/;
-const REPARER = /\b(je|on|nous) (paie|paye|payons|verse|versons|r[eé]pare|d[eé]dommage|rembourse|indemnise|donne|tends?)\b|\bj'(accepte|indemnise)\b|\bje m'acquitte\b/;
+const REPARER = /\b(je|on|nous) (paie|paye|payons|verse|versons|r[eé]pare|d[eé]dommage|rembourse|indemnise|donne|tends?)\b|\bje (lui|leur) (tends|donne|verse|remets)\b|\bj'(accepte|indemnise)\b|\bje m'acquitte\b/;
 const FUIR = /\b(je fuis|je m'enfuis|je prends la fuite|je m'en vais|je pars|je quitte la ville|je tourne les talons|je m'esquive|je file)\b/;
 const REFUSER = /\b(je refuse|on refuse|nous refusons|jamais|je ne (paierai|donnerai|verserai) rien|je l'ignore|je les ignore|allez au diable)\b|^non\b/;
 
@@ -312,3 +312,15 @@ export function reponseALaFace(texte: string): GesteDeReponse | null {
   if (REFUSER.test(t)) return "refuser";
   return null;
 }
+
+/** Le porteur d'une face, lu dans le vivier de la ville (un inconnu : sans pôle ni motif). */
+export function porteurDeLaFace(vivier: { people: readonly { id: string; motive: string | null; poles: PorteurDeLaFace["poles"]; valeurs?: PorteurDeLaFace["valeurs"] }[] }, id: string): PorteurDeLaFace {
+  const x = vivier.people.find((p) => p.id === id);
+  return { id, motive: x?.motive ?? null, poles: x?.poles ?? {}, ...(x?.valeurs ? { valeurs: x.valeurs } : {}) };
+}
+
+/**
+ * Le DD d'un mensonge au porteur : sa Perspicacité passive d'habitant
+ * ordinaire (10, Sagesse moyenne), plus 2 parce qu'il est venu sûr de lui.
+ */
+export const DD_DU_MENSONGE = 12;
