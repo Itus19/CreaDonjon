@@ -1,4 +1,4 @@
-# ☐ V4-236 — Une intrigue naît d'un tort : les histoires s'enchaînent · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-236 — Une intrigue naît d'un tort : les histoires s'enchaînent · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -37,11 +37,18 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une ville qui porte un tort grave fait naître une intrigue liée à ce tort avant toute intrigue tirée au sort (test).
-- [ ] Sur cent semaines simulées, au moins une chaîne de trois intrigues liées par leurs causes, et aucune ville où tout le monde est mort ou en prison (test sur le vivier d'essai).
-- [ ] Un tort à l'auteur inconnu donne une recherche, jamais une vengeance directe (test).
-- [ ] Deux personnes de psyché différente répondent différemment au même tort (test).
+- [x] Une ville qui porte un tort grave fait naître une intrigue liée à ce tort avant toute intrigue tirée au sort (test).
+- [x] Sur cent semaines simulées, au moins une chaîne de trois intrigues liées par leurs causes, et aucune ville où tout le monde est mort ou en prison (test sur le vivier d'essai).
+- [x] Un tort à l'auteur inconnu donne une recherche, jamais une vengeance directe (test).
+- [x] Deux personnes de psyché différente répondent différemment au même tort (test).
 
 **Dépend de.** V4-235.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (23 décembre 2026, sans migration).
+- `src/core/intrigues/germination.ts` (nouveau, testé par `germination.test.ts`) : la table des réponses en constante (`TABLE_DES_REPONSES`), `noterLesReponses`, `reponseAuTort`, `temoinQuiFaitChanter`, `chanceDeTrouver`, `avancerLaRecherche`, `germerDUnTort` (les freins dans l'ordre du §18.2), `issueDeLaSuite`, `apresLeDenouement`, `chainer`.
+- `src/core/intrigues/gabaritsDeSuite.ts` (nouveau) : les cinq gabarits de suite, à part de la banque tirée au sort ; `templateByKey` cherche dans les deux (serveur et `contact.ts` le prennent).
+- `template.ts` : champ `follows` ; `casting.ts` : option `fixed` (rôles posés) ; `progress.ts` : `wrongId`, `seeking` (`__v` inchangé), raison `search_abandoned` ; `wrongs.ts` : `answers[].outcome`, `aggravation`, `renommerLesIntrigues`.
+- `catchUp.ts` : le rattrapage tient la mémoire des torts semaine après semaine (`consignerLesTorts`), fait avancer les recherches, tranche l'issue d'une suite, puis germe d'un tort avant tout tirage au sort ; rend `wrongs` et `fuites`.
+- Serveur (`src/server/services/intrigues.ts`) : le bloc `wrongs` (avec les torts anciens de la chronique) entre dans le rattrapage ; les identifiants provisoires des intrigues nées deviennent leur fiche ; une fuite s'écrit sur la fiche (MJ, relevée pour « Annuler ce tour »).
+- Réglages pour tenir les sept cibles (consignés dans `specs/intrigues.md` §13.2 et §18.2) : seuils de `nothing`, `avenge` retenue par la prudence et l'empathie, une réponse refusée n'est pas redonnée, la riposte prend la gravité du tort, quatre réponses par tort, et un frein d'épuisement (15 % de hors-jeu).
+- Laissé aux tickets voisins : l'innocent désigné par une rumeur déformée et la renommée du personnage (paramètres prêts, `PisteDeRecherche.innocentId` et `renommeeDuJoueur`) viennent avec V4-237 ; l'âge adulte des porteurs (`mineurs`) avec V4-41 et V4-238.
