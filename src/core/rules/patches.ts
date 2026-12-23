@@ -23,6 +23,7 @@ import { rollOperationProblems, zRemovableConditions, zRollOperation, type Activ
  * un nombre de mètres : Aura étendue porte le Nimbe sacré à 9 m).
  * V4-197 (Formes du cercle) : la quantité des PV temporaires qu'une activation donne à celui qui l'active
  * (`activation.<id>.temp_hp`, une formule), dans ses effets et ceux de ses variantes : le triple du niveau de Druide.
+ * V4-197 (Éclat protecteur amélioré) : la suite d'une activation (`activation.<id>.follow_up`, l'id d'une activation).
  */
 const zAppendModifiers = z.object({ append: z.array(zModifier).min(1).max(12) });
 const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
@@ -306,6 +307,10 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
             },
           };
         }
+      } else if (kind === "activation" && rest.length === 2 && rest[1] === "follow_up" && typeof p.value === "string" && p.value.length > 0 && out.activation) {
+        // V4-197 (Éclat protecteur amélioré) : la réaction enchaîne désormais cette activation sur la cible du jet.
+        const suite = p.value;
+        out = { ...out, activation: { ...out.activation, activations: out.activation.activations.map((a) => (a.id === rest[0] ? { ...a, follow_up: suite } : a)) } };
       } else if (kind === "activation" && rest.length === 2 && rest[1] === "removable_conditions" && out.activation) {
         // V4-146 : Toucher réparateur — les états que l'Imposition des mains retire aussi, d'un même geste.
         const lu = zRemovableConditions.safeParse(p.value);

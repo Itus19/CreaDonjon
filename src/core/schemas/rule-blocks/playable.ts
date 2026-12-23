@@ -359,6 +359,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** `advantage` (V4-145, Contre-charme) : la relance a l'Avantage — deux d20, le meilleur gardé. */
   z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional(), advantage: z.literal(true).optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
+  /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet — un second d20, le plus bas gardé. */
+  z.object({ op: z.literal("impose_disadvantage") }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
@@ -412,6 +414,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   add_die: REACTION_ROLLS,
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
+  impose_disadvantage: ["attack", "save", "check", "d20"],
   floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
@@ -515,6 +518,11 @@ export const zActivation = z.object({
   after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
   /** V4-197 (Prêtre de guerre) : payée, l'activation offre une attaque d'arme ou à mains nues ce tour, sans coût (`attaqueOfferte.ts`). */
   offers_attack: z.literal(true).optional(),
+  /**
+   * V4-197 (Radiance de l'aube) : jouée en combat, l'activation dissipe les zones de Ténèbres (ou de lumière) magiques
+   * qui chevauchent le disque de `radius_m` autour de qui agit, quel que soit le niveau de leur sort.
+   */
+  dispels_zones: z.object({ what: z.enum(["magical_darkness", "magical_light"]), radius_m: z.number().positive().max(36) }).strict().optional(),
   /**
    * V4-197 (Arme occulte) : l'activation lie une arme choisie du sac au personnage (`bonded_to` sur sa ligne), `max`
    * liens au plus ; au-delà, il renonce à l'un d'eux. Refusée en combat (un rituel d'une heure).

@@ -10,6 +10,7 @@ import { ABILITY_LABELS } from "@/src/core/rules/abilities";
 import { sauvegardeSelonEtats } from "@/src/core/rules/etats";
 import type { Ability } from "@/src/core/rules/abilities";
 import { issueAvecSituation } from "@/src/core/rules/situation";
+import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones";
 import { EMPTY_TURN_USAGE, turnStamp, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { ancreDeLaZone, campDeLaLigne, lireLesZones, posOf, zonesDitesPour, type ScèneDesZones } from "@/src/server/services/zonesLecture";
@@ -164,6 +165,8 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
   /** V4-187 : les créatures repoussées le long d'une ligne de vent (Bourrasque). */
   const pousses: { ligne: CombatParticipantRow; point: Point }[] = [];
   const rompues: CombatParticipantRow[] = [];
+  // V4-197 (Auréole) : ce que le lanceur de la zone impose encore à chaque sauvegarde.
+  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: p.callerIsGm });
   for (const { ligne, du } of p.coups) {
     // V4-132 : un piège refermé plus tôt dans ce lot ne prend plus personne.
     if (refermees.has(du.zone.instanceId) && du.coup.springs) continue;
@@ -175,7 +178,9 @@ async function resoudreLesCoups(supabase: TypedClient, p: ParamsDesCoups): Promi
     if (du.coup.save) {
       const ability = du.coup.save.ability;
       const lu = await targetSaveBonus(supabase, { target: ligne, isPc: estPj, ability, campaignId: p.campaignId, worldId: p.worldId, locale: "fr", source: { sort: true, etats: du.coup.conditions ?? [] } });
-      const issue = issueAvecSituation(sauvegardeSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId)), ability as Ability), lu.situation.avantage);
+      const imposee = await imposeeParLaZone(du, ligne);
+      const selonLesEtats = issueAvecSituation(sauvegardeSelonEtats(etatsDeLaLigne(ligne, undefined, await definitionsDEtatsDeLaCampagne(supabase, p.campaignId)), ability as Ability), lu.situation.avantage);
+      const issue = imposee === "fail" ? "fail" : imposee === "disadvantage" ? issueAvecSituation(selonLesEtats, "disadvantage") : selonLesEtats;
       const d1 = serverRng.nextInt(20) + 1;
       const d2 = issue === "advantage" || issue === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
       const de = issue === "advantage" ? Math.max(d1, d2) : issue === "disadvantage" ? Math.min(d1, d2) : d1;

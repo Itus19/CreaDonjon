@@ -81,6 +81,8 @@ const zPendingRoll = z.object({
   // V3.1-207 : sauvegardes de l'assaillant (Majesté souveraine) et l'attaque ratée qui en résulte.
   rollerSaves: z.partialRecord(z.enum(["str", "dex", "con", "int", "wis", "cha"]), z.number()).optional(),
   forcedMiss: z.boolean().optional(),
+  /** V4-197 (Éclat protecteur) : le d20 lancé avec Avantage ou Désavantage. */
+  advantage: z.enum(["advantage", "disadvantage"]).optional(),
   /** V4-197 : sauvegardes de la cible (Coup meurtrier) et le premier round du combat (Assassin). */
   targetSaves: z.partialRecord(z.enum(["str", "dex", "con", "int", "wis", "cha"]), z.number()).optional(),
   firstRound: z.boolean().optional(),

@@ -367,6 +367,7 @@ async function porterLesCoups(
         total: jet.total,
         ac: pj.ac,
         critRange: 20,
+        ...(jet.avantage ? { advantage: jet.avantage } : {}),
         opportunite: { degats: jet.degats, types, critique: jet.critique, phrase: `${phrase} contre CA ${pj.ac}`, restants: ids.slice(i + 1) },
       });
       if (fenetre.kind === "window") {

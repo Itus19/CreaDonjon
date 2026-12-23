@@ -52,7 +52,7 @@ import type { FiredEvent, ResolvedEffect } from "@/src/core/rules/triggers";
 import { attackVerdict, damageAfterSave, estObjetDeSort, isOutOfFight, type AttackVerdict } from "@/src/core/rules/targeting";
 import { creatureTypeOf, etiquettesDeCreature, isValidTarget, typeDeCreatureSrd, type TargetProfile, type TargetRefusal } from "@/src/core/rules/targetRestriction";
 import { effectsForSaveOutcome, etatsEnJeuDeLaDemande, zSaveRequestEffect, type SaveRequestEffect } from "@/src/core/rules/saveRequest";
-import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource } from "@/src/core/rules/forcedSaveFailure";
+import { conditionsWithSource, etatsDeLaLanceuse, saveRuleOutcome, effetsAvecSource, typesDeDegatsDuSort } from "@/src/core/rules/forcedSaveFailure";
 import { cleDansLesDefinitions, critiqueSelonEtats, estAuContact, immunitesDEtat, nomDEtat, profilDEtats, rompLaConcentration, sauvegardeSelonEtats, situationDAttaque } from "@/src/core/rules/etats";
 import { breakConcentration } from "@/src/server/services/concentration";
 import { listFeatureEffectsForBearers, listItemCurseEffectsForEntity } from "@/src/server/repos/activeEffects";
@@ -2050,6 +2050,8 @@ export async function resolveTargetedRoll(
         natural: attack.trace[0]?.value ?? 0,
         total: attack.total,
         critRange,
+        // V4-197 (Éclat protecteur) : l'expression du d20 dit l'Avantage (`2d20kh1`) ou le Désavantage (`2d20kl1`).
+        ...(attack.expression.startsWith("2d20kh1") ? { advantage: "advantage" as const } : attack.expression.startsWith("2d20kl1") ? { advantage: "disadvantage" as const } : {}),
         ac: caCible ?? target.ac,
         dc: null,
         acBonus: 0,
@@ -2685,6 +2687,8 @@ export async function resolveTargetedRoll(
       // V4-197 (Adversité diminuée) : ses effets qui durent, et les cibles dans son aura.
       const casterEffects = ctx.activeEffects.map((e) => e.effectId);
       const dansLAura = await aurasDeLaLanceusePourSauvegardes(supabase, { campaignId: params.campaignId, regles: echecsImposes, ctx, lanceuse, cibles });
+      // V4-197 (Auréole) : les types de dégâts du sort, lus seulement pour une règle qui en dépend.
+      const spellDamageTypes = echecsImposes.some((r) => r.spell_damage_types) ? typesDeDegatsDuSort((await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, action.spellKey))?.blocksByType.get("effects")) : [];
       for (const c of cibles) {
         const surCible = effets.filter((e) => (e.entity_id !== null && e.entity_id === c.entity_id) || e.combat_participant_id === c.id);
         const issue = saveRuleOutcome(echecsImposes, {
@@ -2696,6 +2700,7 @@ export async function resolveTargetedRoll(
           casterConditions,
           casterEffects,
           withinAurasOf: dansLAura.get(c.id) ?? [],
+          spellDamageTypes,
         });
         if (issue) issues.set(c.id, issue);
       }

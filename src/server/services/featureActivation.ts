@@ -62,6 +62,8 @@ import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { ONCE_ATTAQUE_OFFERTE } from "@/src/core/rules/attaqueOfferte";
+import { zonesDissipeesDansLeRayon } from "@/src/core/rules/zones";
+import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
 import { TAILLES } from "@/src/core/rules/tailles";
@@ -1343,6 +1345,21 @@ export async function activateFeature(
     phrasesTransferts.push(`${t.moved.label} passe de ${nom(t.from)} à ${nom(t.moved.bearer)}.`);
   }
 
+  // V4-197 (Radiance de l'aube) : les Ténèbres magiques autour de qui agit sont dissipées (une lecture des zones, seulement pour elle).
+  const phrasesDissipees: string[] = [];
+  if (activation.dispels_zones && combatRow && combatRow.status === "running") {
+    const sienne = participants.find((l) => l.entity_id === params.entityId);
+    const centre = sienne && sienne.pos_x !== null && sienne.pos_y !== null ? { x: Number(sienne.pos_x), y: Number(sienne.pos_y) } : null;
+    if (centre) {
+      const scene = await lireLesZones(supabase, { campaignId: params.campaignId, combatId: combatRow.id, lignes: participants, pcEntityIds, callerIsGm: true });
+      for (const z of zonesDissipeesDansLeRayon({ centre, rayon: activation.dispels_zones.radius_m, what: activation.dispels_zones.what }, scene.zones)) {
+        if (params.callerIsGm) await deleteFeatureEffect(supabase, z.instanceId);
+        else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "effect_remove", id: z.instanceId }] });
+        phrasesDissipees.push(`${cause} dissipe ${z.label}.`);
+      }
+    }
+  }
+
   // V4-108 : une zone posée touche la ligne de son lanceur (un geste daté dans `turn_usage.once`) ;
   // la base date alors le combat, et chaque écran ouvert sur le plan relit ses zones sans attendre un pas.
   const zonePosee = plan.plan.applied.find((a) => a.zone);
@@ -1534,7 +1551,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

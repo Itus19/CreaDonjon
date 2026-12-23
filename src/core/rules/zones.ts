@@ -509,12 +509,22 @@ export function zonesDissipees(nouvelle: ZonePosee, zones: readonly ZonePosee[])
   const d = nouvelle.zone.dispels;
   const r1 = rayonDeLaZone(nouvelle);
   if (!d || r1 === null) return [];
+  return zonesDissipeesDansLeRayon({ centre: nouvelle.centre, rayon: r1, ...d }, zones.filter((z) => z.instanceId !== nouvelle.instanceId));
+}
+
+/**
+ * V4-197 (Radiance de l'aube : « toutes les Ténèbres magiques de cette zone sont dissipées ») — les zones qui font
+ * `what`, lancées au niveau `max_level` ou moins (absent : tout niveau), et qui chevauchent le disque donné.
+ */
+export function zonesDissipeesDansLeRayon(
+  d: { centre: Point; rayon: number; what: "magical_darkness" | "magical_light"; max_level?: number },
+  zones: readonly ZonePosee[],
+): ZonePosee[] {
   return zones.filter((z) => {
-    if (z.instanceId === nouvelle.instanceId) return false;
     const fait = d.what === "magical_darkness" ? z.zone.scene?.darkness === "magical" : z.zone.scene?.light !== undefined;
-    if (!fait || (z.zone.level ?? 0) > d.max_level) return false;
+    if (!fait || (d.max_level !== undefined && (z.zone.level ?? 0) > d.max_level)) return false;
     const r2 = rayonDeLaZone(z);
-    return r2 !== null && Math.hypot(z.centre.x - nouvelle.centre.x, z.centre.y - nouvelle.centre.y) < r1 + r2;
+    return r2 !== null && Math.hypot(z.centre.x - d.centre.x, z.centre.y - d.centre.y) < d.rayon + r2;
   });
 }
 
