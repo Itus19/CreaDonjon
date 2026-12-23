@@ -1,4 +1,4 @@
-# ☐ V4-3 — L'IA locale acceptée quand l'app tourne en production sur la machine · `S` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V4-3 — L'IA locale acceptée quand l'app tourne en production sur la machine · `S` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-249
 
@@ -12,10 +12,15 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lancer les vérifications et résumer.
 
 **Critères d'acceptation**
-- [ ] Sous `next start` avec la variable, un tour solo est narré par LM Studio (vérification à la main).
-- [ ] Sous `next start` sans la variable, l'adresse privée est refusée (test).
-- [ ] La variable n'apparaît dans aucun fichier client.
+- [ ] Sous `next start` avec la variable, un tour solo est narré par LM Studio (vérification à la main, reportée aux « Vérifications de l'auteur » de `docs/BACKLOG_V4.md`).
+- [x] Sous `next start` sans la variable, l'adresse privée est refusée (test).
+- [x] La variable n'apparaît dans aucun fichier client.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (22 décembre 2026).
+- `adressesPriveesAutorisees()` (`src/server/ai/resolveProvider.ts`) : toujours vrai hors production ; en production, vrai seulement si `AI_ALLOW_PRIVATE_ADDRESSES` vaut exactement `1`, et jamais quand `VERCEL` est posé (une erreur de réglage du tableau de bord ne suffit pas à ouvrir la porte). La fonction sert aux deux moments, à l'enregistrement de l'adresse (`aiProviders.ts`) et avant chaque appel.
+- Test `resolveProvider.adressesPrivees.test.ts` : production sans variable refuse `http://localhost:1235/v1` ; `1` l'accepte ; `0`, `true`, vide refusent ; Vercel refuse ; et la variable ouvre aussi `169.254.169.254`, d'où « jamais en ligne ».
+- La variable n'est lue que dans un module `server-only` ; `npm run verifier:secrets` cherche désormais son nom dans `.next/static` (avec `AI_SECRETS_KEY` et `AI_LOCAL_API_KEY`, qui manquaient à la liste).
+- `docs/SECURITE.md` §4 (ligne du tableau, exception à la SSRF), `.env.example`, `docs/LANCER-EN-LOCAL.md` (section « Jouer en mode production »). Le script `lancer-en-local.bat` lance toujours `npm run dev` : le passage en production est l'affaire de l'installateur (V4-5).
+- Reste la vérification à la main sous `next start` avec LM Studio.
