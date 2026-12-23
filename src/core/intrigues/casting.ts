@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import type { PersonalityPoleKey } from "../psyche/keys";
+import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
@@ -25,6 +25,8 @@ export interface CastPerson {
   /** Son archétype de vie (V3.2-29), s'il est connu. */
   archetype: string | null;
   poles: Partial<Record<PersonalityPoleKey, number>>;
+  /** V4-237 — Ses convictions (bloc `worldview`), quand il en a : la clémence pardonne un aveu. */
+  valeurs?: Partial<Record<WorldviewPoleKey, number>>;
   isPlayer: boolean;
 }
 

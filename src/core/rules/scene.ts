@@ -493,6 +493,19 @@ export interface SceneState {
   streetsWalked?: Record<string, string[]>;
   /** V3.2-225 (ADR 0139) — le voyage en cours, quand le personnage est sur la route. */
   voyage?: Voyage;
+  /**
+   * V4-237 (specs/intrigues.md §15.3) — quelqu'un est venu au personnage pour
+   * un tort qu'il a commis ; sa réponse se lit dans la phrase du tour suivant.
+   */
+  confrontation?: {
+    blockId: string;
+    porteurId: string;
+    sorte: "embuscade" | "demande" | "jugement" | "chantage" | "affront";
+    prixCp: number | null;
+    /** Le porteur accepte-t-il de l'argent (`accepteLaReparation`) ? Sinon payer ne débite rien. */
+    accepteLArgent: boolean;
+    locationId: string;
+  };
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -836,6 +849,22 @@ export const zSceneState = z.object({
   street: zRueDeLaScene.optional(),
   streetsWalked: zTronconsParcourus.optional(),
   voyage: zVoyage.optional(),
+  /**
+   * V4-237 (specs/intrigues.md §15.3) — Quelqu'un est venu au personnage pour
+   * un tort qu'il a commis (une intrigue de suite arrivée à sa face) : sa
+   * réponse se lit dans la phrase du tour suivant (`repondreALaConfrontation`).
+   * `prixCp` : le prix de la réparation, de l'amende ou du silence.
+   */
+  confrontation: z
+    .object({
+      blockId: z.string().min(1).max(64),
+      porteurId: z.string().min(1).max(64),
+      sorte: z.enum(["embuscade", "demande", "jugement", "chantage", "affront"]),
+      prixCp: z.number().int().nonnegative().max(1_000_000_000).nullable(),
+      accepteLArgent: z.boolean(),
+      locationId: z.string().min(1).max(64),
+    })
+    .optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   hantises: z
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))

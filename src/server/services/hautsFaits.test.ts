@@ -43,6 +43,15 @@ vi.mock("@/src/server/repos/aiProposals", () => ({
   },
 }));
 
+// V4-237 : le tort s'écrit avec le haut fait, dans le même tour (testé dans `intrigues.tortsDuPersonnage.test.ts`).
+const torts: { sessionEventId: string; faits: { id: string; victimId: string | null }[] }[] = [];
+vi.mock("@/src/server/services/intrigues", () => ({
+  consignerLesTortsDuPersonnage: async (_s: unknown, p: (typeof torts)[number]) => {
+    torts.push(p);
+    return 1;
+  },
+}));
+
 const { proposerHautFait, releverLesCoups } = await import("./hautsFaits");
 const supabase = {} as SupabaseClient<Database>;
 const scene = { worldId: "w", campaignId: "c", sessionEventId: "tour-1", callerId: "u", pcEntityId: PJ, pcName: "Ash", placeId: "place", hour: 100, presentIds: [BRAM, ILSE, MIRA], anonymousWitnesses: 1 };
@@ -52,6 +61,7 @@ beforeEach(() => {
   hautsFaits.length = 0;
   savoirs.length = 0;
   propositions.length = 0;
+  torts.length = 0;
 });
 
 describe("releverLesCoups — V3.2-166", () => {
@@ -69,6 +79,11 @@ describe("releverLesCoups — V3.2-166", () => {
         sourceEventId: "tour-1",
       },
     ]);
+  });
+
+  it("V4-237 : le meurtre écrit aussi son tort, avec l'identifiant du haut fait et l'événement du tour", async () => {
+    await releverLesCoups(supabase, scene, { combatId: "cb", agresseurId: PJ, coups: [{ who: "participant:a", from: 4, to: 0 }] });
+    expect(torts).toMatchObject([{ sessionEventId: "tour-1", faits: [{ id: "d0", victimId: BRAM }] }]);
   });
 
   it("sans témoin, le haut fait existe quand même, mais personne ne le sait", async () => {
