@@ -277,6 +277,8 @@ Liste fermée (`WRONG_ANSWERS`) : `avenge`, `seek_author`, `complain`, `demand_r
 
 **La riposte ne dépasse pas le tort.** Le gabarit de suite est choisi dans la bande de la gravité : seul un tort `death` (ou `legendaire`) ouvre un gabarit dont une issue tue. Exception rare, à graine fixe : un porteur dont `impulse_prudence` dépasse 60 monte d'un cran une fois sur cinq (« la colère dépasse le tort »).
 
+**Réglages faits en codant (V4-236, `TABLE_DES_REPONSES`, `src/core/intrigues/germination.ts`).** Trois écarts de la table ci-dessus, pour tenir les cibles qui suivent : `nothing` est retenue au-dessus d'un poids de **1,2** (et non 2 : un tort marquant tout frais pèse 2 pour sa victime, qui restait les bras croisés une fois sur deux) et par un motif `revenge` ou `reputation` ; `avenge` est aussi retenue par la prudence (`impulse_prudence` < −30) et l'empathie (`empathy_hardness` > 30), sans quoi deux psychés opposées se vengeaient autant l'une que l'autre. On ne redemande pas ce qu'on vous a refusé : une réponse qui a échoué n'est plus offerte au même porteur pour le même tort. Une riposte prend la gravité du tort auquel elle répond (ni plus, ni moins). Un tort a quatre réponses au plus ; après, il ne fait plus rien naître. « Notable », pour la puissance d'un auteur : noble, marchand établi, prêtre (`ARCHETYPES_NOTABLES`).
+
 **Cibles de réglage**, sur le vivier d'essai et cent graines : entre 35 et 50 % des torts notables ne donnent rien ou la fuite ; entre 10 et 25 % des torts marquants ; la vengeance ne dépasse pas 30 % des réponses aux torts marquants ; deux porteurs de psyché opposée répondent différemment au même tort dans plus de huit cas sur dix.
 
 ### 13.3 Ce que devient un tort
@@ -434,7 +436,11 @@ Au rattrapage hebdomadaire d'une ville (§6) :
 4. **La peur.** Plus de trois morts d'intrigue en cinquante-deux semaines dans une ville moyenne (au prorata de la population) : les réponses mortelles se rabattent sur `complain` ou `flee`.
 5. **Le hasard ensuite.** S'il reste de la place et qu'aucun tort au-dessus du seuil n'attend, `chooseIntrigue` tire comme aujourd'hui : c'est ce qui ouvre des chaînes neuves dans une ville calme.
 
-Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin.
+6. **L'épuisement** (ajouté par V4-236, `villeEpuisee`). Une ville dont 15 % des gens sont hors jeu (morts, en prison, disparus, en fuite) a peur, quel que soit le compte des morts : plus de réponse mortelle ni de fuite, et le tirage au sort écarte les gabarits qui ôtent quelqu'un. La banque tirée au sort, à elle seule, menait le vivier d'essai au-delà d'un quart de hors-jeu en deux ans ; la peur s'étend aussi au tirage (plus de gabarit qui tue).
+
+Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin, et ne tirent jamais un gabarit de suite (`FOLLOW_UP_TEMPLATES` est une liste à part ; `templateByKey` cherche dans les deux).
+
+**L'issue d'une suite sans le personnage.** La vengeance et le chantage aboutissent, comme toute intrigue. La plainte aboutit d'après le régime (`issueDeLaSuite` : 0,5 + légitimité/200 − corruption/200, −0,2 contre un notable dans une ville corrompue, borné de 0,1 à 0,9), règle par défaut tant que V4-47 n'est pas fait. Le prix du sang est refusé par un auteur égoïste (`altruism_selfishness` < −20) ou bien plus puissant ; refusé, le tort pèse 1,5 fois plus (deux fois au plus, `aggravation`).
 
 **Cibles de réglage**, vivier d'essai, cent semaines, vingt graines : au moins une chaîne de trois intrigues liées dans quinze graines sur vingt ; aucune graine où plus d'un quart du vivier est mort, en prison ou en fuite ; la moitié au moins des intrigues nées restent des tirages au sort.
 

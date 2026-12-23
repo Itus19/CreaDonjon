@@ -129,9 +129,44 @@ export const DEPLACEMENT_DES_OBJETS_DE_SORT: Readonly<Record<string, { placement
 /** La clé de `turn_usage.once` posée sur l'objet au lancer : la date du tour du lanceur où il apparaît. */
 export const CLE_PLACEMENT_OBJET = "spell_object:placement";
 
+/** V4-197 (Troc du filou) — `teleport.swap_with: "own_object:<règle>"` : l'échange se fait avec l'objet de sort de cette règle. */
+export const PREFIXE_PROPRE_OBJET = "own_object:";
+
+/** V4-197 — la clé de `turn_usage.once` où l'objet garde le pas que sa règle lui donne (`object_move`) : « pose|pas ». */
+export const CLE_PAS_OBJET = "spell_object:pas";
+
+export function pasDeLObjet(m: { placement_m: number; per_turn_m: number }): string {
+  return `${m.placement_m}|${m.per_turn_m}`;
+}
+
+function pasLu(valeur: string | undefined): { placement: number; parTour: number } | undefined {
+  const [a, b] = (valeur ?? "").split("|").map(Number);
+  return a !== undefined && b !== undefined && Number.isFinite(a) && Number.isFinite(b) && (valeur ?? "").includes("|") ? { placement: a, parTour: b } : undefined;
+}
+
 /** Les mètres permis ce tour-ci à l'objet : la pose au tour du lancer, le pas ensuite ; `null` : non compté. */
 export function vitesseDeLObjetDeSort(ruleKey: string | null, once: Readonly<Record<string, string>>, tourDuLanceur: string): number | null {
-  const d = ruleKey ? DEPLACEMENT_DES_OBJETS_DE_SORT[ruleKey] : undefined;
+  const d = (ruleKey ? DEPLACEMENT_DES_OBJETS_DE_SORT[ruleKey] : undefined) ?? pasLu(once[CLE_PAS_OBJET]);
   if (!d) return null;
   return once[CLE_PLACEMENT_OBJET] === tourDuLanceur ? d.placement : d.parTour;
 }
+
+/**
+ * V4-197 (Invocation de réplique, Incantation) — `spell_origin.own_object` : tant que l'effet dure, le porteur peut lancer
+ * ses sorts comme s'il se tenait à la place de l'objet de sort posé par la règle de l'effet. Les règles concernées.
+ */
+export const CIBLE_ORIGINE_OBJET = "spell_origin.own_object";
+
+export function reglesDOrigine(effets: readonly { modifiers: readonly { target: string }[]; ruleKey?: string }[]): string[] {
+  return [...new Set(effets.flatMap((e) => (e.ruleKey && e.modifiers.some((m) => m.target === CIBLE_ORIGINE_OBJET) ? [e.ruleKey] : [])))];
+}
+
+/** V4-197 — la phrase dit-elle « depuis » l'objet nommé (l'un des mots de cinq lettres ou plus de son nom, sans accents ni casse) ? */
+export function origineNommee(phrase: string, nom: string): boolean {
+  const plat = (t: string) => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const i = plat(phrase).indexOf("depuis ");
+  if (i < 0) return false;
+  const apres = plat(phrase).slice(i).split(/[^a-z0-9]+/);
+  return plat(nom).split(/[^a-z0-9]+/).some((mot) => mot.length >= 5 && apres.includes(mot));
+}
+

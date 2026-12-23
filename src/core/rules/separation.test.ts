@@ -23,3 +23,20 @@ describe("V4-195 — Lien de protection : fin à plus de 18 m", () => {
     expect(phraseDeLaSeparation(pose, "Brann")).toBe("Lien de protection prend fin : Brann et son lanceur sont à plus de 18 m l'un de l'autre.");
   });
 });
+
+describe("V4-197 — un effet sur soi lié à son objet de sort (la réplique à plus de 36 m)", () => {
+  const double: DurableEffect = { id: "double", label: { fr: "Double" }, conditions: [], modifiers: [], duration: { unit: "minute", amount: 1 }, concentration: false, ends_on: [], token: null, ends_beyond_m: 36 };
+  const soi = instantiateDurableEffect(double, { bearer: "pj", source: "pj", activationId: "double", currentTurn: null, round: 1 });
+  const pos = () => ({ x: 0, y: 0 });
+
+  it("sans mesure de l'objet, un effet sur soi n'est jamais rompu", () => {
+    expect(effetsRompusParLaDistance([soi], pos)).toEqual([]);
+  });
+
+  it("se mesure à l'objet : 36 m tient, 37,5 m tombe, sans objet il tient", () => {
+    expect(effetsRompusParLaDistance([soi], pos, () => ({ x: 36, y: 0 }))).toEqual([]);
+    expect(effetsRompusParLaDistance([soi], pos, () => ({ x: 37.5, y: 0 }))).toEqual([soi]);
+    expect(effetsRompusParLaDistance([soi], pos, () => null)).toEqual([]);
+    expect(phraseDeLaSeparation(soi, "Ilsa")).toBe("Double prend fin : son objet est à plus de 36 m de Ilsa.");
+  });
+});

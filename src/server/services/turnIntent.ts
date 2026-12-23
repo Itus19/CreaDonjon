@@ -1,3 +1,4 @@
+import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { etatsVusPar } from "@/src/core/rules/reveleALaSource";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
@@ -326,8 +327,11 @@ async function etatsPourLAttaque(
     // La fiche du personnage ne porte pas encore les modificateurs de ses états : ils sont lus ici.
     jetsPropres: true,
   });
+  // V4-197 (Invocation de réplique) : sa réplique sur le plan distrait la cible ; ses propres effets, déjà lus, sans lecture de plus.
+  const distraite = lignePj ? fauvesDeLAttaque({ effets: params.ctx.activeEffects, lignes, pcEntityIds: new Set([params.entityId]), attaquant: lignePj, cible: ligneCible }) : null;
+  const avecLaReplique = distraite ? { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, distraite.avantage), raisons: [...parSesEtats.raisons, ...distraite.raisons] } : parSesEtats;
   // V4-106 (E7) : les modificateurs en situation de sa fiche (cible À terre, allié au contact de la cible sur le plan).
-  if (params.ctx.sheet.situationalModifiers.length === 0 || !lignePj) return parSesEtats;
+  if (params.ctx.sheet.situationalModifiers.length === 0 || !lignePj) return avecLaReplique;
   const posDe = (row: CombatParticipantRow) => (row.pos_x !== null && row.pos_y !== null ? { x: Number(row.pos_x), y: Number(row.pos_y) } : null);
   const allies = lignes.filter((p) => p.id !== lignePj.id && p.id !== ligneCible.id && p.is_ally === lignePj.is_ally && (p.hp_current ?? 1) > 0);
   // V4-173 : Chasseur précis, les marques qu'il a posées sur sa cible (Marque du chasseur), lues seulement si sa fiche en demande une.
@@ -356,8 +360,8 @@ async function etatsPourLAttaque(
       ? { typesDeCible: await (await import("@/src/server/services/targetedRoll")).etiquettesDeLaCible(supabase, { target: ligneCible, isPc: false, worldId: params.ctx.worldId, locale: "fr" }) }
       : {}),
   });
-  if (enSituation.avantage === "normal") return parSesEtats;
-  return { ...parSesEtats, avantage: combinerTous(parSesEtats.avantage, enSituation.avantage), raisons: [...parSesEtats.raisons, ...enSituation.raisons] };
+  if (enSituation.avantage === "normal") return avecLaReplique;
+  return { ...avecLaReplique, avantage: combinerTous(avecLaReplique.avantage, enSituation.avantage), raisons: [...avecLaReplique.raisons, ...enSituation.raisons] };
 }
 
 /** V4-197 (Assassinat) : la cible n'a pas encore joué au premier round ; le combat n'est lu que si la fiche le demande. */

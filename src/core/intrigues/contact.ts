@@ -1,6 +1,6 @@
 import type { AnnonceProposee, NouvelleQueteProposee, QuestStakes } from "../rules/soloQuests";
 import type { Destiny } from "./settings";
-import { INTRIGUE_TEMPLATES } from "./gabarits";
+import { templateByKey } from "./gabaritsDeSuite";
 import type { IntrigueState } from "./progress";
 
 /**
@@ -70,7 +70,7 @@ export function intrigueSecrets(intrigues: readonly IntrigueState[], presents: r
   const out: { name: string; text: string }[] = [];
   for (const state of intrigues) {
     if (state.status !== "active") continue;
-    const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+    const template = templateByKey(state.templateKey);
     const stage = template?.stages[state.stage];
     if (!template || !stage) continue;
     const name = state.dressing?.name ?? template.label;
@@ -105,7 +105,7 @@ export function helpSeeker(
   const minStage = destiny === "notable" ? 1 : 0;
   for (const state of intrigues) {
     if (state.status !== "active" || state.questBlockId || state.stage < minStage) continue;
-    const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+    const template = templateByKey(state.templateKey);
     if (!template) continue;
     for (const role of template.roles) {
       if (!HELP_KINDS.has(role.kind)) continue;

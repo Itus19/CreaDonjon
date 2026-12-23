@@ -1604,6 +1604,10 @@ async function jouerTourDesPnjSansSelles(
   const separes = effetsRompusParLaDistance([...effetsDuPj, ...effetsDesPnj.map((x) => x.e)], (cle) => {
     const l = ligneDeLaCle(cle);
     return l ? (at[l.id] ?? posOf(l)) : null;
+  }, (e) => {
+    const porteur = ligneDeLaCle(e.bearer);
+    const o = porteur && e.ruleKey ? lignes.find((l) => estObjetDeSort(l) && l.summoned_by === porteur.id && l.rule_key === e.ruleKey) : undefined;
+    return o ? (at[o.id] ?? posOf(o)) : null;
   });
   if (separes.length > 0) {
     await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: separes.map((e) => e.instanceId) }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });

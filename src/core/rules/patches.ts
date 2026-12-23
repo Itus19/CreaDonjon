@@ -26,6 +26,8 @@ import { rollOperationProblems, zRemovableConditions, zRollOperation, type Activ
  * V4-197 (Éclat protecteur amélioré) : la suite d'une activation (`activation.<id>.follow_up`, l'id d'une activation).
  */
 const zAppendModifiers = z.object({ append: z.array(zModifier).min(1).max(12) });
+/** V4-197 : des ajouts figés à la pose ajoutés à un effet qui dure (`durable_effect.<id>.frozen_modifiers`). */
+const zAppendFrozen = z.object({ append: z.array(z.object({ target: z.string().min(1).max(60), op: z.enum(["add", "max"]), value: zFormulaNode })).min(1).max(4) });
 const zAppendEffects = z.object({ append: z.array(zEffect).min(1).max(8) });
 /** V4-125 : des variantes ajoutées à une activation (Coups vicieux, Furtivité suprême : des effets de plus pour la Frappe malicieuse). */
 const zAppendVariants = z.object({
@@ -206,6 +208,18 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
             activation: {
               ...out.activation,
               durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] ? { ...d, modifiers: [...d.modifiers, ...lu.data.append] } : d)),
+            },
+          };
+        }
+      } else if (kind === "durable_effect" && rest.length === 2 && rest[1] === "frozen_modifiers" && out.activation) {
+        // V4-197 (Illusion guérisseuse) : des ajouts figés à la pose (`frozen_modifiers`), au plus quatre en tout.
+        const lu = zAppendFrozen.safeParse(p.value);
+        if (lu.success) {
+          out = {
+            ...out,
+            activation: {
+              ...out.activation,
+              durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] ? { ...d, frozen_modifiers: [...(d.frozen_modifiers ?? []), ...lu.data.append].slice(0, 4) } : d)),
             },
           };
         }

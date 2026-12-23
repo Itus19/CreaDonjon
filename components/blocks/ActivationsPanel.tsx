@@ -37,6 +37,7 @@ import { choixDesEffets } from "@/src/core/rules/convocation";
 import { SEUIL_COMPTEUR } from "@/lib/ui/egaliseur";
 import { ErreurLancer, type CibleDeJet } from "@/lib/ui/outilDes";
 import PoseZone from "./PoseZone";
+import { reglesDOrigine } from "@/src/core/rules/targeting";
 import RangeeFormesSauvages from "./RangeeFormesSauvages";
 import CarteArmeDePacte, { type ArmeTenue } from "./CarteArmeDePacte";
 import CartePageDesNoms from "./CartePageDesNoms";
@@ -256,7 +257,7 @@ function CarteCapacite(
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.
-  const [zone, setZone] = useState<{ jetons: JetonPlan[]; lanceurId: string } | "lecture" | "aucunCombat" | "aucunJeton" | null>(null);
+  const [zone, setZone] = useState<{ jetons: JetonPlan[]; lanceurId: string; /** V4-197 (esquisse A) : son objet de sort d'où une zone peut partir. */ objetDOrigine?: string } | "lecture" | "aucunCombat" | "aucunJeton" | null>(null);
   // V4-147 : ce que l'activation a fait bouger ; le combat et le plan ne sont connus que s'ils ont déjà été lus au toucher (aucun chargement de plus).
   const [contexteCombat, setContexteCombat] = useState<{ combatId: string; jetons: JetonPlan[] | null } | null>(null);
   const [annonces, setAnnonces] = useState<AnnonceDeDeplacement[] | null>(null);
@@ -364,7 +365,7 @@ function CarteCapacite(
     ? apercuDeReserve(variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects, nombres, choisies.flatMap((id) => cibles.filter((c) => c.id === id)))
     : null;
 
-  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point }, destination?: Point, epargnees?: string[], parts?: Record<string, number>) {
+  async function jouer(ciblesVisees: string[], area?: { point?: Point; aim?: Point; origin?: "own_object" }, destination?: Point, epargnees?: string[], parts?: Record<string, number>) {
     if (campaignId === null) return;
     setEnvoi(true);
     setErreur(null);
@@ -483,7 +484,9 @@ function CarteCapacite(
       else {
         const jetons = jetonsDepuisLignes(combat.participants, null);
         setContexteCombat({ combatId: combat.combatId, jetons });
-        setZone({ jetons, lanceurId: lanceur.id });
+        // V4-197 (esquisse A) : l'objet de sort du lanceur d'où le sort peut partir (la réplique).
+        const objet = reglesDOrigine(p.effets).length > 0 ? combat.participants.find((x) => x.summoned_by === lanceur.id && x.rule_key !== null && reglesDOrigine(p.effets).includes(x.rule_key) && x.pos_x !== null) : undefined;
+        setZone({ jetons, lanceurId: lanceur.id, ...(objet ? { objetDOrigine: objet.id } : {}) });
       }
       return;
     }
@@ -494,7 +497,9 @@ function CarteCapacite(
     else {
       const jetons = jetonsDepuisVue(combat.participants);
       setContexteCombat({ combatId: combat.combatId, jetons });
-      setZone({ jetons, lanceurId: moi.id });
+      // V4-197 (esquisse A) : la joueuse ne voit que ses objets de sort (`mine`) ; le serveur retrouve le sien.
+      const objet = reglesDOrigine(p.effets).length > 0 ? combat.participants.find((x) => x.spellObject === true && x.mine && x.position !== null) : undefined;
+      setZone({ jetons, lanceurId: moi.id, ...(objet ? { objetDOrigine: objet.id } : {}) });
     }
   }
 
@@ -763,6 +768,7 @@ function CarteCapacite(
         <PoseZone
           jetons={zone.jetons}
           lanceurId={zone.lanceurId}
+          {...(zone.objetDOrigine ? { objetDOrigine: zone.objetDOrigine } : {})}
           spec={zoneActivation}
           portee={porteeDeLaZone}
           estMj={estMj}

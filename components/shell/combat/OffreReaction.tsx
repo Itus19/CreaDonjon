@@ -7,7 +7,8 @@ import { regleQuiAttire, regleQuiRattrape } from "@/src/core/rules/reactionsAuxE
 import SaisieDeLaTable from "@/components/shell/SaisieDeLaTable";
 import type { DeSaisiUi } from "@/lib/ui/deDeLaTable";
 import { ErreurDeReponse, estUnRefusDejaRepondu } from "@/lib/ui/demandesDeReponse";
-import { placesDeDanse, repondreReactionTable, type ChoixDeDanse, type PlacesDeDanse } from "@/lib/ui/reactionTableApi";
+import { candidatsDuSoin, placesDeDanse, repondreReactionTable, type ChoixDeDanse, type ChoixDuSoin, type PlacesDeDanse } from "@/lib/ui/reactionTableApi";
+import { regleQuiSoigne } from "@/src/core/rules/soinDeFin";
 import CarteDeDanse from "@/components/shell/combat/CarteDeDanse";
 
 /**
@@ -56,12 +57,28 @@ export default function OffreReaction({
   const rattrapage = regleQuiRattrape(regle) !== null;
   // V4-197 (Branches de l'arbre) : attirer la créature qui commence son tour (sa sauvegarde, lancée par le serveur).
   const attirance = regleQuiAttire(regle) !== null;
+  // V4-197 (Illusion guérisseuse, esquisse A) : un effet du personnage prend fin et soigne la créature qu'il choisit.
+  const soinDeFin = regleQuiSoigne(regle) !== null;
+  const [soin, setSoin] = useState<ChoixDuSoin | null>(null);
+  const [soignee, setSoignee] = useState<string>(sourceId);
+  useEffect(() => {
+    if (!soinDeFin) return;
+    let vivant = true;
+    candidatsDuSoin(campaignId, combatId, { reactorId, sourceId, regle })
+      .then((c) => {
+        if (vivant) setSoin(c);
+      })
+      .catch((e: unknown) => console.error("Choix du soin illisibles", e));
+    return () => {
+      vivant = false;
+    };
+  }, [campaignId, combatId, reactorId, sourceId, regle, soinDeFin]);
   const [busy, setBusy] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   // V4-197 (Déplacement exaltant, esquisse B) : une offre qui est une danse porte ses places (une lecture à l'ouverture).
   const [danse, setDanse] = useState<PlacesDeDanse | null>(null);
   useEffect(() => {
-    if (contresort || rattrapage || attirance) return;
+    if (contresort || rattrapage || attirance || soinDeFin) return;
     let vivant = true;
     placesDeDanse(campaignId, combatId, { reactorId, sourceId, regle })
       .then((p) => {
@@ -71,7 +88,7 @@ export default function OffreReaction({
     return () => {
       vivant = false;
     };
-  }, [campaignId, combatId, reactorId, sourceId, regle, contresort, rattrapage, attirance]);
+  }, [campaignId, combatId, reactorId, sourceId, regle, contresort, rattrapage, attirance, soinDeFin]);
 
   // V4-197 (Frappes agiles, esquisse A) : aux vrais dés, la danse qui frappe attend le d20 de la table.
   const [danseEnAttente, setDanseEnAttente] = useState<ChoixDeDanse | null>(null);
@@ -80,7 +97,7 @@ export default function OffreReaction({
     setBusy(true);
     setErreur(null);
     try {
-      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir, ...(tableDice ? { tableDice } : {}), ...(choixDeDanse ? { danse: choixDeDanse } : {}) }, t("erreur"));
+      await repondreReactionTable(campaignId, combatId, { reactorId, sourceId, regle, reagir, ...(tableDice ? { tableDice } : {}), ...(choixDeDanse ? { danse: choixDeDanse } : {}), ...(soinDeFin ? { soigne: soignee } : {}) }, t("erreur"));
       onRepondu?.();
     } catch (e) {
       if (e instanceof ErreurDeReponse && estUnRefusDejaRepondu(e.statut) && onDejaRepondu) {
@@ -111,6 +128,34 @@ export default function OffreReaction({
           <p className="text-sm font-semibold text-accent">{t("questionJoueuseContresort", { source })}</p>
           <p className="text-xs text-ink-muted">{t("detailJoueuseContresort")}</p>
         </>
+      ) : soinDeFin ? (
+        <>
+          <p className="text-sm font-semibold text-accent">{vue === "mj" ? t("soinMj", { reacteur, pv: soin?.montant ?? 0 }) : t("soin", { pv: soin?.montant ?? 0 })}</p>
+          <div className="flex flex-wrap gap-1.5" role="radiogroup">
+            {(soin?.candidats ?? [{ id: sourceId, label: source }]).map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                role="radio"
+                aria-checked={soignee === c.id}
+                onClick={() => setSoignee(c.id)}
+                disabled={busy}
+                className={`min-h-9 rounded-full border px-3 text-xs transition-colors ${soignee === c.id ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-ink-muted">{t("soinDetail")}</p>
+          <button
+            type="button"
+            onClick={() => void repondre(true)}
+            disabled={busy}
+            className="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50"
+          >
+            {t("soinBouton", { cible: soin?.candidats.find((c) => c.id === soignee)?.label ?? source })}
+          </button>
+        </>
       ) : attirance ? (
         <>
           <p className="text-sm font-semibold text-accent">{vue === "mj" ? t("attirerMj", { source, reacteur }) : t("attirer", { source })}</p>
@@ -138,7 +183,7 @@ export default function OffreReaction({
           <p className="text-xs text-ink-muted">{t("detailJoueuse")}</p>
         </>
       )}
-      {!danse && (
+      {!danse && !soinDeFin && (
       <div className="grid grid-cols-2 gap-1.5">
         <button
           type="button"
@@ -159,7 +204,7 @@ export default function OffreReaction({
       </div>
       )}
       {danse && danseEnAttente && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des, danseEnAttente)} />}
-      {deDeLaTable && !contresort && !rattrapage && !attirance && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
+      {deDeLaTable && !contresort && !rattrapage && !attirance && !soinDeFin && !danse && <SaisieDeLaTable saisie={{ faces: 20, nombre: 1, d20: true }} avantage="normal" desactive={busy} onValider={(des) => void repondre(true, des)} />}
       {erreur && (
         <p role="alert" className="text-xs text-danger">
           {erreur}

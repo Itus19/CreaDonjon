@@ -355,6 +355,8 @@ export const activateFeatureSchema = z.object({
     .object({
       point: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
       aim: z.object({ x: z.number().finite().min(-1000).max(1000), y: z.number().finite().min(-1000).max(1000) }).strict().optional(),
+      /** V4-197 (esquisse A) : une zone qui part du lanceur part de son propre objet de sort (la réplique). */
+      origin: z.literal("own_object").optional(),
     })
     .strict()
     .optional(),

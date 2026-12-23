@@ -53,6 +53,14 @@ export const zIntrigueState = z.object({
   placedClues: z.record(z.string(), z.string().min(1)).optional(),
   /** V3.2-114 — un chapitre du fil rouge (son indice, à partir de 0) : l'intrigue est menée par l'ennemi du fil. */
   redThreadChapter: z.number().int().min(0).max(20).optional(),
+  /** V4-236 — le tort dont naît une intrigue de suite (specs/intrigues.md §18.2). Sans changer `__v`. */
+  wrongId: z.string().min(1).max(200).optional(),
+  /**
+   * V4-236 — la phase de recherche (§14) : le porteur ne sait pas qui est
+   * l'auteur. La cible reste vide et l'intrigue n'avance pas tant qu'il ne
+   * l'a pas trouvé ; `since` est la semaine où il a commencé à chercher.
+   */
+  seeking: z.object({ since: z.number().int() }).optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
@@ -87,7 +95,7 @@ export interface IntrigueEvent {
   effects: ResolvedEffect[];
   clues: ResolvedClue[];
   /** Pour `fizzled` : qui manquait. */
-  reason?: "instigator_lost" | "target_lost";
+  reason?: "instigator_lost" | "target_lost" | "search_abandoned";
 }
 
 export interface IntrigueStep {

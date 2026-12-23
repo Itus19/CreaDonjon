@@ -10,7 +10,7 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { sortByInitiative } from "@/src/core/rules/combat";
-import { CLE_PLACEMENT_OBJET } from "@/src/core/rules/targeting";
+import { CLE_PAS_OBJET, CLE_PLACEMENT_OBJET, pasDeLObjet } from "@/src/core/rules/targeting";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
 import type { TurnUsage } from "@/src/core/rules/rollWindow";
 import type { Locale } from "@/src/i18n/request";
@@ -97,7 +97,14 @@ export async function playFormsAndSummons(
     // Le même tri que l'écran du MJ (`orderParticipants`), sans importer le service des combats (cycle).
     const ordre = objet ? sortByInitiative(params.participants.map((p) => ({ id: p.id, initiative: p.initiative, displayOrder: p.display_order }))) : [];
     const pose: TurnUsage | null = objet
-      ? { reaction_at: null, once: { [CLE_PLACEMENT_OBJET]: ownTurnStamp({ round: params.combat.round, turnIndex: params.combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id))) } }
+      ? {
+          reaction_at: null,
+          once: {
+            [CLE_PLACEMENT_OBJET]: ownTurnStamp({ round: params.combat.round, turnIndex: params.combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id))),
+            // V4-197 : le pas que la règle donne à son objet (`object_move`), à la place de la table des sorts.
+            ...(e.action === "summon" && e.object_move ? { [CLE_PAS_OBJET]: pasDeLObjet(e.object_move) } : {}),
+          },
+        }
       : null;
     for (let i = 0; i < e.count; i++) {
       const nom = e.count > 1 ? `${nomDeBase} ${i + 1}` : nomDeBase;
