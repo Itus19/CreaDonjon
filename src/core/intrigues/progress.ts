@@ -66,7 +66,8 @@ export type ResolvedEffect =
   | { kind: "attitude"; from: string; toward: string; trust?: number; affinity?: number; respect?: number; fear?: number }
   | { kind: "regime"; aggregate: Extract<IntrigueEffect, { kind: "regime" }>["aggregate"]; delta: number }
   | { kind: "state"; person: string; state: (typeof PERSON_STATES)[number] }
-  | { kind: "relation"; from: string; type: Extract<IntrigueEffect, { kind: "relation" }>["type"]; to: string };
+  | { kind: "relation"; from: string; type: Extract<IntrigueEffect, { kind: "relation" }>["type"]; to: string }
+  | { kind: "wrong"; wrong: Extract<IntrigueEffect, { kind: "wrong" }>["wrong"]; victim: string; author: string; gravity?: Extract<IntrigueEffect, { kind: "wrong" }>["gravity"] };
 
 /** Un indice posé sur une personne ou dans un type de lieu de la ville. */
 export interface ResolvedClue {
@@ -108,6 +109,13 @@ function resolveEffect(e: IntrigueEffect, roles: Record<string, string | null>):
       const from = who(e.from);
       const to = who(e.to);
       return from && to ? { kind: "relation", from, type: e.type, to } : null;
+    }
+    case "wrong": {
+      // V4-235 : le tort s'écrit au bloc `wrongs` de la ville (`tortsDeLEvenement`), rien d'autre.
+      const victim = who(e.victim);
+      const author = who(e.author);
+      if (!victim || !author) return null;
+      return e.gravity ? { kind: "wrong", wrong: e.wrong, victim, author, gravity: e.gravity } : { kind: "wrong", wrong: e.wrong, victim, author };
     }
     case "attitude": {
       const from = who(e.from);

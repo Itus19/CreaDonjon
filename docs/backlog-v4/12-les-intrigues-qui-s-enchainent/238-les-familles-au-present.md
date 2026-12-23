@@ -27,6 +27,8 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 
 *Pièges.* Le wiki l'emporte : une relation ou un bloc `genealogy` écrit à la main remplace la part calculée qu'il contredit (un conjoint écrit supprime le conjoint calculé ; des enfants écrits s'ajoutent sans doublon jusqu'au nombre tiré). Une personne morte au wiki (`character.death`) garde sa famille. Ne rien matérialiser au calcul d'une ville : seulement sur demande d'une intrigue ou d'une rencontre.
 
+*Repris de V4-235.* Les événements de la ville (`events.ts` : cambriolage, incendie, émeute…) n'écrivent pas encore de tort, leurs victimes étant des anonymes sans graine (`specs/intrigues.md` §12.2). Quand la famille de n'importe qui se calcule, tirer une victime à graine fixe (`deriveSeed(ville, "event_victim", id de l'événement)`) et écrire son tort par `ajouterAuBloc`.
+
 *Tests en plus.* Les cinq du ticket, plus : matérialiser un frère ne change pas le reste du foyer ; un secret de famille n'apparaît dans aucune donnée envoyée au client (règle 5).
 
 *Budget.* `familleDe` sous 0,1 ms ; le vivier d'une ville de 5 000 habitants avec ses liens de famille sous 20 ms.

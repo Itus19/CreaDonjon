@@ -219,6 +219,10 @@ Un **tort** (`Wrong`, `src/core/intrigues/wrongs.ts`) est un fait daté : quelqu
 - **Les autres natures s'écrivent dans le gabarit** par un effet nouveau, `{ kind: "wrong", wrong, victim, author, gravity? }` (§18.1).
 - **Les rancunes du tamis de l'histoire** (`siftGrudges`, §7) deviennent des torts anciens : `dispossession`, gravité `legendaire`, `cause.kind = "history"`, portés par la maison déchue.
 - **Seuil** : un tort ne s'écrit que si sa victime est une personne à fiche, un notable, ou quelqu'un dont la famille peut se calculer (§16). Un figurant sans graine propre n'en laisse pas.
+- **L'auteur d'un état** (V4-235, `tortDeLEffet`) : pour une étape ou la réussite, l'instigateur ; l'instigateur touché par sa propre intrigue n'est pas une victime. À l'échec, seule une mort écrit un tort, et son auteur est la cible ou la victime de l'intrigue (le maître chanteur tué par celui qu'il faisait chanter) : une geôle ou une fuite à l'échec est la justice, pas un tort.
+- **`knownBy` d'un tort d'intrigue** : les complices et les témoins distribués, plus la victime vivante, sauf pour une mort, un enlèvement, un vol ou une geôle (elle ne sait pas qui l'a frappée). Jamais l'auteur, qui le sait, jamais le personnage joué.
+- **Les événements de la ville** (`events.ts`) n'écrivent pas encore de tort : leurs victimes sont des anonymes sans graine. Ils en écriront quand la famille de n'importe qui pourra se calculer (V4-238). **Un combat** écrit ses torts par ses hauts faits (`pc_deeds`), c'est-à-dire par `tortDuHautFait` (V4-237).
+- **Un tort ancien** venu d'une rancune du tamis est daté de la semaine `−52 × (année du présent − année de la rancune)` : la semaine 0 est le début de la partie, et la date reste stable d'un passage à l'autre. Il ne s'écrit que si son poids passe encore 0,2 (moins de cent dix-sept ans pour une dépossession légendaire).
 
 ### 12.3 Où il vit
 

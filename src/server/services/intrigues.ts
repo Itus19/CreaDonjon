@@ -5,7 +5,9 @@ import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
-import { grudgeNotables, siftGrudges } from "@/src/core/intrigues/sifting";
+import { grudgeNotables, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
+import { personStatesOf } from "@/src/core/intrigues/catchUp";
+import { ajouterAuBloc, entretenirLeBloc, renommerLesPersonnes, renommerUnTort, tortsDeLEvenement, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
 import { zHistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
@@ -79,7 +81,10 @@ type TypedClient = SupabaseClient<Database>;
  *   `regime` de la ville naît de `initialRegime` s'il n'existait pas ;
  * - un effet d'attitude passe par le journal de psyché (`applyDelta`) ;
  * - une relation ajoutée naît réservée au MJ ;
- * - un dénouement s'écrit dans la frise du monde, réservé au MJ.
+ * - un dénouement s'écrit dans la frise du monde, réservé au MJ ;
+ * - V4-235 : une mort, une ruine, une geôle, une disparition voulues, ou un
+ *   effet `wrong`, écrivent un tort dans le bloc `wrongs` de la ville
+ *   (ADR 0184), avec les rancunes de la chronique devenues torts anciens.
  *
  * L'état d'une personne (morte, disparue…) ne s'écrit pas : il se relit des
  * intrigues (`personStatesOf`, règle 16).
@@ -106,12 +111,14 @@ interface CityFound {
   cityName: string;
   settlementRaw: unknown;
   regime: BlockRow | null;
+  /** V4-235 : la mémoire des torts de la ville, lue avec le régime. */
+  wrongs: BlockRow | null;
 }
 
 /** La ville du lieu : le premier lieu de la chaîne `part_of` qui porte un bloc « Ville ». */
 async function findCity(supabase: TypedClient, locationId: string, edges: PartOfEdge[]): Promise<CityFound | null> {
   const chain = placeChain(locationId, edges);
-  const blocks = await listBlocksByTypesForEntities(supabase, chain, ["settlement", "regime"]);
+  const blocks = await listBlocksByTypesForEntities(supabase, chain, ["settlement", "regime", "wrongs"]);
   const cityId = chain.find((id) => blocks.some((b) => b.entity_id === id && b.block_type === "settlement"));
   if (!cityId) return null;
   const [city] = await listEntitiesByIds(supabase, [cityId]);
@@ -120,6 +127,7 @@ async function findCity(supabase: TypedClient, locationId: string, edges: PartOf
     cityName: city?.name ?? "la ville",
     settlementRaw: blocks.find((b) => b.entity_id === cityId && b.block_type === "settlement")!.data,
     regime: blocks.find((b) => b.entity_id === cityId && b.block_type === "regime") ?? null,
+    wrongs: blocks.find((b) => b.entity_id === cityId && b.block_type === "wrongs") ?? null,
   };
 }
 
@@ -214,7 +222,8 @@ export async function faireVivreLesIntrigues(
 
   // Décision de l'auteur (29 novembre) : les habitants calculés de la ville tiennent aussi des rôles.
   // V3.2-115 : les rancunes que le tamis trouve dans la chronique vivent aussi dans la ville d'exil, en notables.
-  const notables = avecRancunes(notablesOfCity(settlement, city.cityId), await rancunesDeLaVille(supabase, { worldId: params.worldId, cityId: city.cityId, siteId: settlement.siteId }));
+  const rancunes = await rancunesDeLaVille(supabase, { worldId: params.worldId, cityId: city.cityId, siteId: settlement.siteId });
+  const notables = avecRancunes(notablesOfCity(settlement, city.cityId), rancunes);
   const wikiPool = poolFromWiki({
     siteId: city.cityId,
     placeIds: places,
@@ -247,7 +256,23 @@ export async function faireVivreLesIntrigues(
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations, releve });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
-  await appliquer(supabase, { ...params, city, places, out: resolved, stored, regime, regimeTouched: semaines.touched, settlement, calendar, relations: wikiRelations, clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId), releve });
+  // V4-235 : les rancunes de la chronique, torts anciens de la ville (leurs notables suivent leur page).
+  const anciens = rancunes.presentYear === null ? [] : tortsDesRancunes(rancunes.grudges, { cityId: city.cityId, siteId: settlement.siteId }, rancunes.presentYear, toWeek);
+  await appliquer(supabase, {
+    ...params,
+    city,
+    places,
+    out: resolved,
+    stored,
+    regime,
+    regimeTouched: semaines.touched,
+    settlement,
+    calendar,
+    relations: wikiRelations,
+    clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId),
+    releve,
+    torts: { week: toWeek, playerId: player, anciens, pages },
+  });
   await arrive(wikiRelations);
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
@@ -317,8 +342,11 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
  * Coût : les blocs `timeline` du monde et son bloc `generated_world` (deux
  * lectures en parallèle), à chaque rattrapage d'une ville tirée d'une carte.
  */
-async function rancunesDeLaVille(supabase: TypedClient, p: { worldId: string; cityId: string; siteId: string | undefined }): Promise<ReturnType<typeof grudgeNotables>> {
-  if (!p.siteId) return { people: [], relations: [] };
+async function rancunesDeLaVille(
+  supabase: TypedClient,
+  p: { worldId: string; cityId: string; siteId: string | undefined }
+): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null }> {
+  if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null };
   const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, "generated_world")]);
   const entries = rows.flatMap((r) => {
     const parsed = zTimelineBlockData.safeParse(r.data);
@@ -327,10 +355,13 @@ async function rancunesDeLaVille(supabase: TypedClient, p: { worldId: string; ci
   // V3.2-193 : le résumé de l'histoire simulée, quand le monde en a un (rancunes d'États, royaumes disparus, villes perdues).
   const brut = generes[0]?.data;
   const resume = typeof brut === "object" && brut !== null && "history" in brut ? zHistorySummary.safeParse(brut.history) : null;
-  return grudgeNotables(siftGrudges(entries, resume?.success ? resume.data : null), { cityId: p.cityId, siteId: p.siteId });
+  const grudges = siftGrudges(entries, resume?.success ? resume.data : null);
+  // V4-235 : l'année du présent date les torts anciens ; sans résumé, la plus récente entrée de la chronique.
+  const presentYear = resume?.success ? resume.data.presentYear : entries.reduce<number | null>((m, e) => (m === null || e.date.year > m ? e.date.year : m), null);
+  return { ...grudgeNotables(grudges, { cityId: p.cityId, siteId: p.siteId }), grudges, presentYear };
 }
 
-function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: ReturnType<typeof grudgeNotables>): T {
+function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: Pick<ReturnType<typeof grudgeNotables>, "people" | "relations">): T {
   return rancunes.people.length === 0 ? base : { ...base, people: [...base.people, ...rancunes.people], relations: [...base.relations, ...rancunes.relations] };
 }
 
@@ -443,6 +474,11 @@ async function appliquer(
     clueWorld: ClueWorld;
     /** V3.2-112 : pendant un tour (intrigue déjouée), chaque effet de bord est relevé pour « Annuler ce tour ». */
     releve?: Releve;
+    /**
+     * V4-235 : la semaine du passage, le personnage joué (jamais dans `knownBy`), les torts
+     * anciens à ajouter (rancunes de la chronique) et les notables devenus pages.
+     */
+    torts: { week: number; playerId: string | null; anciens?: readonly Wrong[]; pages?: ReadonlyMap<string, string> };
   }
 ): Promise<void> {
   const known = new Set(p.relations.map((r) => `${r.source}\u001f${r.type}\u001f${r.target}`));
@@ -450,14 +486,17 @@ async function appliquer(
   let regimeTouched = p.regimeTouched ?? false;
   const dateOf = (week: number) => sceneCalendarDate(week * 7 + 1, p.calendar);
   const clues: { seed: number; clue: ResolvedClue }[] = [];
+  const nouveauxTorts: Wrong[] = [];
 
   for (const change of p.out.changed) {
     const template = INTRIGUE_TEMPLATES.find((t) => t.key === change.state.templateKey);
     if (!template) continue;
 
     // 1. Le bloc de l'intrigue : mis à jour, ou né avec sa fiche.
+    let intrigueId: string;
     if (change.index !== null) {
       const { block } = p.stored[change.index]!;
+      intrigueId = block.entity_id;
       if (p.releve) await p.releve.intrigue(block.id, p.stored[change.index]!.state);
       const saved = await updateBlockContent(supabase, {
         id: block.id,
@@ -478,6 +517,7 @@ async function appliquer(
       if (change.state.dressing && !before.dressing) await renommerLaFiche(supabase, { callerId: p.callerId, entityId: block.entity_id, name: nomDeLaFiche(change.state, template, p.city.cityName) });
     } else {
       const entity = await createEntity(supabase, { worldId: p.worldId, createdBy: p.callerId, name: nomDeLaFiche(change.state, template, p.city.cityName), entityKind: "event", aliases: [] });
+      intrigueId = entity.id;
       if (p.releve) await p.releve.ecrire({ kind: "entity_created", entity_id: entity.id });
       const created = await createBlockWithData(supabase, {
         entityId: entity.id,
@@ -496,7 +536,10 @@ async function appliquer(
 
     // 2. Ce qui s'est passé, dans l'ordre.
     for (const event of change.events) {
+      // V4-235 : les torts de l'événement, écrits plus bas en une fois dans le bloc de la ville.
+      nouveauxTorts.push(...tortsDeLEvenement(event, change.state, template, intrigueId, p.torts.playerId));
       for (const effect of event.effects) {
+        if (effect.kind === "wrong") continue;
         if (effect.kind === "regime") {
           regime = applyRegimeEffect(regime ?? initialRegime(p.settlement), event.week, effect.aggregate, effect.delta);
           regimeTouched = true;
@@ -513,6 +556,15 @@ async function appliquer(
   }
 
   if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime, releve: p.releve });
+  await ecrireTorts(supabase, {
+    callerId: p.callerId,
+    city: p.city,
+    torts: [...(p.torts.anciens ?? []), ...nouveauxTorts],
+    week: p.torts.week,
+    pages: p.torts.pages ?? new Map(),
+    intrigues: [...p.stored.map((x) => x.state), ...p.out.changed.map((c) => c.state)],
+    releve: p.releve,
+  });
   if (clues.length > 0) await poserLesIndices(supabase, { callerId: p.callerId, world: p.clueWorld, clues, releve: p.releve });
 }
 
@@ -521,7 +573,7 @@ async function appliquerEffet(
   p: {
     worldId: string;
     callerId: string;
-    effect: Exclude<ResolvedEffect, { kind: "regime" }>;
+    effect: Exclude<ResolvedEffect, { kind: "regime" | "wrong" }>;
     event: IntrigueEvent;
     template: IntrigueTemplate;
     known: Set<string>;
@@ -698,6 +750,70 @@ async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: 
   });
   if (!created.ok) console.error("Régime de la ville non créé", p.city.cityId);
   else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "regime" });
+}
+
+/**
+ * V4-235 — La mémoire des torts de la ville (bloc `wrongs`, ADR 0184) : les
+ * notables devenus pages y prennent leur identifiant, les torts nouveaux s'y
+ * ajoutent (un tort déjà connu ne s'ajoute pas deux fois), puis l'entretien
+ * de la semaine (auteur mort : orphelin ; usé : éteint). Rien ne s'écrit
+ * quand rien ne change. L'écriture est relevée (`block_before` ou
+ * `block_created`) : « Annuler ce tour » défait les torts du tour.
+ *
+ * Coût : aucune lecture (le bloc est lu avec le régime) ; une écriture au plus.
+ */
+async function ecrireTorts(
+  supabase: TypedClient,
+  p: {
+    callerId: string;
+    city: CityFound;
+    torts: readonly Wrong[];
+    week: number;
+    pages: ReadonlyMap<string, string>;
+    intrigues: readonly IntrigueState[];
+    releve?: Releve;
+  }
+): Promise<void> {
+  const existing = p.city.wrongs;
+  const parsed = existing ? zWrongsBlockData.safeParse(existing.data) : null;
+  if (existing && !parsed?.success) {
+    console.error("Mémoire des torts illisible, rien n'y est écrit", existing.id);
+    return;
+  }
+  const avant: WrongsBlockData = parsed?.success ? parsed.data : DEFAULT_WRONGS_BLOCK_DATA;
+  const sw = (id: string) => p.pages.get(id) ?? id;
+  let bloc = renommerLesPersonnes(avant, p.pages);
+  for (const t of p.torts) bloc = ajouterAuBloc(bloc, renommerUnTort(t, sw), p.week);
+  const morts = new Set(Object.entries(personStatesOf(p.intrigues)).filter(([, s]) => s === "dead").map(([id]) => sw(id)));
+  bloc = entretenirLeBloc(bloc, p.week, morts);
+  if (bloc === avant) return;
+
+  if (existing) {
+    if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: existing.id, data: existing.data });
+    const saved = await updateBlockContent(supabase, {
+      id: existing.id,
+      expectedVersion: existing.version,
+      display: existing.display,
+      data: bloc,
+      visibilityLevel: "gm",
+      visibilityScopeId: null,
+      changedBy: p.callerId,
+    });
+    if (!saved.ok) console.error("Mémoire des torts non mise à jour", existing.id, saved.reason);
+    return;
+  }
+  if (bloc.live.length === 0 && bloc.past.length === 0) return;
+  const created = await createBlockWithData(supabase, {
+    entityId: p.city.cityId,
+    blockType: "wrongs",
+    label: "Torts",
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    createdBy: p.callerId,
+    data: bloc,
+  });
+  if (!created.ok) console.error("Mémoire des torts non créée", p.city.cityId);
+  else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "wrongs" });
 }
 
 /**
@@ -1058,7 +1174,7 @@ export async function contrecarrerIntrigueDeQuete(
   const step = thwartIntrigue(state, template, week);
 
   const [cityBlocks, cities, edges, relations, gameSeed, calendar] = await Promise.all([
-    listBlocksByTypesForEntities(supabase, [state.siteId], ["settlement", "regime"]),
+    listBlocksByTypesForEntities(supabase, [state.siteId], ["settlement", "regime", "wrongs"]),
     listEntitiesByIds(supabase, [state.siteId]),
     listPartOfRelationsForWorld(supabase, p.worldId),
     listAllRelationsForWorld(supabase, p.worldId),
@@ -1070,7 +1186,7 @@ export async function contrecarrerIntrigueDeQuete(
   if (!settlementParsed?.success) return false;
   const regimeRow = cityBlocks.find((b) => b.block_type === "regime") ?? null;
   const regimeParsed = regimeRow ? zRegimeBlockData.safeParse(regimeRow.data) : null;
-  const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow };
+  const city: CityFound = { cityId: state.siteId, cityName: cities[0]?.name ?? "la ville", settlementRaw: settlementRow!.data, regime: regimeRow, wrongs: cityBlocks.find((b) => b.block_type === "wrongs") ?? null };
   const wikiRelations = relations.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }));
 
   // L'état d'avant de l'intrigue est relevé par `appliquer`, comme pour toute intrigue changée pendant un tour.
@@ -1088,6 +1204,8 @@ export async function contrecarrerIntrigueDeQuete(
     calendar,
     relations: wikiRelations,
     clueWorld: mondeDesIndices(wikiRelations, edges, state.siteId),
+    // V4-235 : une mort à l'échec écrit son tort ; le personnage joué n'entre pas dans `knownBy`.
+    torts: { week, playerId: await personnageDeLaPartie(supabase, p.campaignId) },
   });
   return true;
 }

@@ -185,6 +185,8 @@ export function replacePeople<T extends { state: IntrigueState; events: Intrigue
           return { ...e, from: sw(e.from), to: sw(e.to) };
         case "state":
           return { ...e, person: sw(e.person) };
+        case "wrong":
+          return { ...e, victim: sw(e.victim), author: sw(e.author) };
         case "regime":
           return e;
       }
