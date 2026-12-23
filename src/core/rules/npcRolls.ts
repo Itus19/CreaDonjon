@@ -380,6 +380,8 @@ export interface AttaquePnjResolue {
   sauvegardes: { ability: string; dc: number; total: number; passed: boolean; /** V4-154 : le d20 gardé (0 d'office). */ roll?: number; automatic?: true }[];
   /** V4-115 (F5) : les types de dégâts que la touche a portés (montant > 0), pour la mémoire des dégâts subis. */
   typesPortes: string[];
+  /** V4-197 : le d20 a été lancé avec Avantage ou Désavantage (absent : un seul). */
+  avantage?: "advantage" | "disadvantage";
 }
 
 /**
@@ -442,6 +444,7 @@ export function resoudreAttaquePnj(
     etats: r.effects.flatMap((e) => (e.action === "apply_condition" ? [e.key] : [])),
     sauvegardes: r.effects.flatMap((e) => (e.action === "saving_throw" ? [{ ability: e.ability, dc: e.dc, total: e.total, passed: e.passed, roll: e.roll, ...(e.automatic ? { automatic: true as const } : {}) }] : [])),
     typesPortes: jet.hit ? [...new Set(attack.damage.flatMap((d, i) => ((coups[i]?.amount ?? 0) > 0 && d.type ? [d.type.toLowerCase()] : [])))] : [],
+    ...(combine !== "normal" ? { avantage: combine } : {}),
   };
 }
 

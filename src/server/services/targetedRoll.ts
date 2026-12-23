@@ -2050,6 +2050,8 @@ export async function resolveTargetedRoll(
         natural: attack.trace[0]?.value ?? 0,
         total: attack.total,
         critRange,
+        // V4-197 (Éclat protecteur) : l'expression du d20 dit l'Avantage (`2d20kh1`) ou le Désavantage (`2d20kl1`).
+        ...(attack.expression.startsWith("2d20kh1") ? { advantage: "advantage" as const } : attack.expression.startsWith("2d20kl1") ? { advantage: "disadvantage" as const } : {}),
         ac: caCible ?? target.ac,
         dc: null,
         acBonus: 0,

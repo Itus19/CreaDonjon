@@ -211,7 +211,7 @@ export async function repondreOpportuniteALaTable(
             callerIsGm,
             campaignId: params.campaignId,
             combat,
-            roll: { kind: "attack", roller: `participant:${attaquant.id}`, target: partant.entity_id, natural: jet.naturel, total: jet.total, critRange: 20, ac: partant.ac, dc: null, acBonus: 0, damage: null },
+            roll: { kind: "attack", roller: `participant:${attaquant.id}`, target: partant.entity_id, natural: jet.naturel, total: jet.total, critRange: 20, ac: partant.ac, dc: null, acBonus: 0, damage: null, ...(jet.avantage ? { advantage: jet.avantage } : {}) },
             pool: await gatherReactors(supabase, { campaignId: params.campaignId, participants: lignes, pcs: pjsDeLaCampagne, loaded: [], locale: params.locale }),
             label: `${attaquant.label} : attaque d'opportunité sur ${partant.label}, ${jet.total}`,
             resume: { campaignId: params.campaignId, combatId: combat.id, attaquantId: attaquant.id, partantId: partant.id, degats: jet.degats, types, critique: jet.critique, phrase: `${phrase} contre CA ${partant.ac}` },

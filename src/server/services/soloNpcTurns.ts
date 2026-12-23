@@ -9,6 +9,7 @@ import { DEFENSE_MULTIATTAQUE, defensesMultiattaqueEteintes, lireDefenseMultiatt
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { MARQUE_HESITATION, modDeLutte } from "@/src/core/rules/moine";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { issuesImposeesParLesZones } from "@/src/server/services/issuesDesZones";
 import { deriveDesZones, zonesAuMomentEnSolo } from "@/src/server/services/zonesALaTable";
 import { arretAvantLeMur, briquesDesZones, defensesAvecLesZones, dansLaZone, liberationsDesEffets, estUnProjectile, ventsContraires, etatsDeLaScene, murQuiDevie, type Passant, type ZonePosee } from "@/src/core/rules/zones";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
@@ -2499,6 +2500,7 @@ async function jouerTourDesPnjSansSelles(
           total: jet.total,
           ac: ca,
           critRange: 20,
+        ...(jet.avantage ? { advantage: jet.avantage } : {}),
         });
         if (fenetre.kind === "window") {
           const suite = attaques.slice(i + 1).map((a) => a.name);
@@ -2963,6 +2965,7 @@ async function jouerTourDesPnjSansSelles(
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
    * de dégâts radiants), dés et sauvegardes du serveur (règle 8). Rend les phrases du journal.
    */
+  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
   const coupsDeZoneAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
     const { zones: autour, pos, campDe } = await zonesAutourDe(pnj);
     if (!pos || autour.length === 0) return [];
@@ -2973,7 +2976,10 @@ async function jouerTourDesPnjSansSelles(
       let total: number | null = null;
       if (du.coup.save) {
         const carac = du.coup.save.ability;
-        const parSesEtats = sauvegardeSelonEtats(profilDe(pnj), carac);
+        // V4-197 (Auréole) : ce que le personnage qui a posé la zone impose encore à chaque sauvegarde.
+        const imposee = await imposeeParLaZone(du, pnj);
+        const selonLesEtats = sauvegardeSelonEtats(profilDe(pnj), carac);
+        const parSesEtats = imposee === "fail" ? "fail" : imposee === "disadvantage" ? issueAvecSituation(selonLesEtats, "disadvantage") : selonLesEtats;
         if (parSesEtats !== "fail") {
           const d1 = serverRng.nextInt(20) + 1;
           const d2 = parSesEtats === "advantage" || parSesEtats === "disadvantage" ? serverRng.nextInt(20) + 1 : d1;
