@@ -91,6 +91,15 @@
       "w": 1280,
       "x": 2720,
       "y": 8600
+    },
+    "Mecaniques.dc.html": {
+      "expand": "fill",
+      "h": 3100,
+      "is_interactive": true,
+      "title": "11 · Mécaniques",
+      "w": 1280,
+      "x": 4080,
+      "y": 8600
     }
   },
   "createdOnFiles": {
@@ -129,7 +138,8 @@
     "Solo.dc.html",
     "WikiVisuel.dc.html",
     "OutilsMJ.dc.html",
-    "Telephone.dc.html"
+    "Telephone.dc.html",
+    "Mecaniques.dc.html"
   ],
   "pages": [],
   "title": "Catalogue d'interface"

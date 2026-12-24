@@ -1,4 +1,4 @@
-# ☐ V4-201 — La planche « Mécaniques » du catalogue : les sept formes côte à côte · `S` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V4-201 — La planche « Mécaniques » du catalogue : les sept formes côte à côte · `S` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [10-une-grammaire-pour-les-mecaniques](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Grammaire : [grammaire-des-mecaniques.md](../../../specs/grammaire-des-mecaniques.md)
 
@@ -12,10 +12,10 @@ Thème : [10-une-grammaire-pour-les-mecaniques](00-contexte.md) · Index : [BACK
 **Sous-tâches Haiku** : libellés ; planche du catalogue ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] La planche montre les sept formes, deux exemples chacune, avec le nom du composant.
-- [ ] Aucun composant de l'app n'est modifié.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] La planche montre les sept formes, deux exemples chacune, avec le nom du composant.
+- [x] Aucun composant de l'app n'est modifié.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-200.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (23 décembre 2026). Planche `docs/catalogue/Mecaniques.dc.html` (11 · Mécaniques) : les sept formes, deux exemples chacune avec le composant nommé, reprises du balisage des planches existantes et des classes du code. Lien ajouté dans la navigation des autres planches, `canvas.json`, sommaire et `docs/CHARTE-UI.md` §9. Aucun composant de l'app modifié. Les exemples montrent le code actuel (« Laisser partir » et non « Passer ») : l'alignement vient avec V4-202 à V4-211.

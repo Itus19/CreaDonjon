@@ -22,6 +22,7 @@ const BOUTON_SECONDAIRE = "min-h-11 rounded-full border border-edge px-3 py-1 te
 export default function PoseZone({
   jetons,
   lanceurId,
+  objetDOrigine,
   spec,
   portee,
   estMj,
@@ -32,13 +33,15 @@ export default function PoseZone({
 }: {
   jetons: readonly JetonPlan[];
   lanceurId: string;
+  /** V4-197 (esquisse A) : le jeton de l'objet de sort du lanceur (la réplique) ; une zone qui part du lanceur peut partir de lui. */
+  objetDOrigine?: string;
   spec: AreaPlacement;
   portee?: number;
   estMj: boolean;
   /** V4-167 (Aval de la terre) : décocher des créatures du dedans, pour la joueuse aussi quand la zone vise « les créatures choisies ». Par défaut : le MJ seul. */
   choisir?: boolean;
   envoi: boolean;
-  onValider: (area: { point?: Point; aim?: Point }, ciblesRetenues: string[]) => void;
+  onValider: (area: { point?: Point; aim?: Point; origin?: "own_object" }, ciblesRetenues: string[]) => void;
   onAnnuler: () => void;
 }) {
   const t = useTranslations("planCombat");
@@ -46,10 +49,14 @@ export default function PoseZone({
   const [aim, setAim] = useState<Point | undefined>(undefined);
   const [choix, setChoix] = useState<EtapeZone | null>(null);
   const [retirees, setRetirees] = useState<string[]>([]);
+  // V4-197 (esquisse A) : « Depuis : moi · <objet> », pour une zone qui part du lanceur, quand son objet est posé.
+  const origines = spec.origin === "self" && objetDOrigine && jetons.some((j) => j.id === objetDOrigine && j.pos) ? objetDOrigine : null;
+  const [depuisObjet, setDepuisObjet] = useState(false);
+  const depart = origines && depuisObjet ? origines : lanceurId;
 
   const etapes = etapesZone(spec);
   const etape = choix && etapes.includes(choix) ? choix : etapeSuivante(spec, { point, aim });
-  const zone = { spec, lanceurId, ...(portee !== undefined ? { portee } : {}) };
+  const zone = { spec, lanceurId: depart, ...(portee !== undefined ? { portee } : {}) };
   const apercu = apercuZone({ zone, jetons, point, aim });
   const dedans = apercu.etat === "ok" ? apercu.ids : [];
   const gardees = dedans.filter((id) => !retirees.includes(id));
@@ -77,6 +84,25 @@ export default function PoseZone({
               className={`min-h-11 rounded-full border px-3 py-1 text-xs ${etape === e ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
             >
               {t(`poser.${e}`)}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {origines && (
+        <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={t("depuis")}>
+          <span className="text-xs text-ink-muted">{t("depuis")}</span>
+          {[false, true].map((objet) => (
+            <button
+              key={String(objet)}
+              type="button"
+              role="radio"
+              aria-checked={depuisObjet === objet}
+              onClick={() => setDepuisObjet(objet)}
+              disabled={envoi}
+              className={`min-h-11 rounded-full border px-3 py-1 text-xs ${depuisObjet === objet ? "border-accent text-accent" : "border-edge text-ink-muted"}`}
+            >
+              {objet ? nom(origines) : t("depuisMoi")}
             </button>
           ))}
         </div>
@@ -116,7 +142,7 @@ export default function PoseZone({
           type="button"
           className={BOUTON_PRINCIPAL}
           disabled={envoi || apercu.etat !== "ok" || !envoyer.valide}
-          onClick={() => onValider({ ...(point ? { point } : {}), ...(aim ? { aim } : {}) }, envoyer.ids)}
+          onClick={() => onValider({ ...(point ? { point } : {}), ...(aim ? { aim } : {}), ...(origines && depuisObjet ? { origin: "own_object" as const } : {}) }, envoyer.ids)}
         >
           {t("validerZone")}
         </button>

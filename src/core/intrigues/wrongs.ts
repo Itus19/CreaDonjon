@@ -112,6 +112,14 @@ export const zWrong = z.object({
     .default([]),
   /** V4-236 — Un prix du sang refusé rend le tort plus lourd : ×1,5 par refus, deux fois au plus (§18.3). */
   aggravation: z.number().min(1).max(2.25).optional(),
+  /**
+   * V4-237 — Ceux qui ont vu l'acte sans savoir qui l'a commis : des figurants,
+   * des témoins à qui le nom de l'auteur ne dit rien. Ils ne sont pas dans
+   * `knownBy`, mais aident la recherche (§14).
+   */
+  seenBy: z.number().int().min(0).max(999).optional(),
+  /** V4-237 — Un indice a été laissé (une arme, un objet reconnaissable) : la recherche en est plus facile (§14). */
+  clue: z.boolean().optional(),
 });
 export type Wrong = z.infer<typeof zWrong>;
 
@@ -312,7 +320,8 @@ export function porteursDuTort(tort: Wrong, liens: LiensDuTort, semaine: number)
   }
 
   const out: Porteur[] = [];
-  if (!morts.has(victime) && !exclus.has(victime)) out.push({ id: victime, lien: "victim", poids: base, attend: liens.mineurs?.has(victime) ?? false, herite: false });
+  // Un tort de mort dit lui-même que sa victime n'est plus (V4-237 : un meurtre du personnage n'a pas d'état d'intrigue qui le dise).
+  if (tort.kind !== "death" && !morts.has(victime) && !exclus.has(victime)) out.push({ id: victime, lien: "victim", poids: base, attend: liens.mineurs?.has(victime) ?? false, herite: false });
   for (const [id, m] of meilleur) out.push({ id, lien: m.lien, poids: base * m.l, attend: liens.mineurs?.has(id) ?? false, herite: m.herite });
   return out.sort((a, b) => b.poids - a.poids || a.id.localeCompare(b.id));
 }

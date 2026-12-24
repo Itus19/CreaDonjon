@@ -230,7 +230,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
-| [V4-74](backlog-v4/08-la-faune-et-la-flore/74-le-catalogue-de-la-nature-en-donnees.md) | ☐ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture | — |
+| [V4-74](backlog-v4/08-la-faune-et-la-flore/74-le-catalogue-de-la-nature-en-donnees.md) | ☑ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture | — |
 | [V4-75](backlog-v4/08-la-faune-et-la-flore/75-la-reserve-d-une-contree.md) | ☐ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise | — |
 | [V4-76](backlog-v4/08-la-faune-et-la-flore/76-cueillir-chasser-pecher.md) | ☐ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom | — |
 | [V4-77](backlog-v4/08-la-faune-et-la-flore/77-reconnaitre-une-plante-et-s-en-servir.md) | ☐ | Opus | sans | Reconnaître une plante et s'en servir | — |
@@ -252,7 +252,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-102](backlog-v4/09-l-economie-des-denrees/102-le-marche-des-connaisseurs.md) | ☐ | Opus | sans | Le marché des connaisseurs : objets magiques, fossiles et pièces rares | — |
 | [V4-103](backlog-v4/09-l-economie-des-denrees/103-les-denrees-alterees.md) | ☐ | Opus | sans | Les denrées altérées par la magie | — |
 | [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |
-| [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☐ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
+| [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
 | [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☐ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
 | [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
 | [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |

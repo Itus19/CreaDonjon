@@ -35,12 +35,16 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Le personnage tue un passant devant témoin : un proche porte le tort et une intrigue naît dans les semaines qui suivent, avec le personnage pour cible (test).
-- [ ] Le même meurtre sans témoin ni indice : le proche cherche, et l'intrigue ne vise le personnage qu'une fois l'auteur trouvé (test).
+- [x] Le personnage tue un passant devant témoin : un proche porte le tort et une intrigue naît dans les semaines qui suivent, avec le personnage pour cible (test).
+- [x] Le même meurtre sans témoin ni indice : le proche cherche, et l'intrigue ne vise le personnage qu'une fois l'auteur trouvé (test).
 - [ ] Une victime sans famille connue en reçoit une, la même à chaque fois pour la même graine (test).
-- [ ] Réparer éteint le tort ; tuer le vengeur en écrit un autre (tests).
-- [ ] Annuler le tour du meurtre défait le tort et l'intrigue (test).
+- [x] Réparer éteint le tort ; tuer le vengeur en écrit un autre (tests).
+- [x] Annuler le tour du meurtre défait le tort et l'intrigue (test).
 
 **Dépend de.** V4-235, V4-236, V4-238.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (23 décembre 2026, première PR ; le détail des règles est dans `specs/intrigues.md` §15.5).
+- Noyau : `src/core/intrigues/personnage.ts` (`tortDuHautFait`, `tortAuquelIlRepond` pour le rang d'une riposte, `pisteDuTort` et l'innocent d'une rumeur déformée, `prixDeLaReparation`) et `src/core/intrigues/approche.ts` (les étapes d'approche des cinq gabarits de suite, la face, `denouerLaFace` pour les six gestes, `reponseALaFace` qui lit la phrase). Le rattrapage (`catchUp.ts`) arrête une suite qui vise le personnage à sa face, l'attend quand il est hors de la ville, dit ses approches (filature selon sa Perception passive) et dénoue sa réponse. Témoins sans nom et indice aident la recherche ; la renommée entre dans le calcul de puissance.
+- Serveur : le tort s'écrit avec le haut fait (`consignerLesTortsDuPersonnage`, appelé par `hautsFaits.ts`), relevé dans la session du tour ; le porteur arrivé à sa face vient au personnage (`scene.confrontation`, son prix) ; `repondreALaConfrontation` (`confrontation.ts`) lit sa réponse comme le racket des brigands : payer débite la bourse, mentir lance la Tromperie (DD 12), attaquer ou une embuscade ouvre le combat, partir sans répondre c'est se dérober.
+- Tests : `personnage.test.ts` (43), `confrontation.test.ts` (10), `intrigues.tortsDuPersonnage.test.ts` (3), un test de câblage dans `hautsFaits.test.ts`.
+- Reste : la famille de la victime (critère 3) attend V4-238 et son `familleDe`. La table du prix de réparation attend la validation de l'auteur.

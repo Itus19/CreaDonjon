@@ -21,6 +21,8 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { pvLiesDuPayload } from "@/src/core/rules/pvTemporairesLies";
 import { faireTomberLesPvLies } from "@/src/server/services/pvTemporairesLies";
+import { CIBLE_SOIN_DE_FIN } from "@/src/core/rules/soinDeFin";
+import { soignerALaFin } from "@/src/server/services/soinDeFin";
 import { applySignedEngineChange, readCombatEffectsForEngine, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 
 type TypedClient = SupabaseClient<Database>;
@@ -204,6 +206,12 @@ export async function expireFeatureEffects(
     }
   }
 
+  // V4-197 (Illusion guérisseuse) : un effet qui soigne en finissant, près de son objet de sort, avant que l'objet ne parte.
+  const soins =
+    combatId && partis.some(({ effect }) => effect.modifiers.some((m) => m.target === CIBLE_SOIN_DE_FIN))
+      ? await soignerALaFin(supabase, { campaignId: params.campaignId, finis: partis.map((x) => x.effect), participants, pcIds, gm, callerId: params.callerId, ...(params.ownEntityId ? { ownEntityId: params.ownEntityId } : {}) })
+      : [];
+
   // V3.1-183 (ADR 0078) : la fin d'un effet d'une règle ôte la forme qu'elle donnait et renvoie les créatures qu'elle avait invoquées.
   if (combatId) {
     for (const { effect } of partis) {
@@ -241,7 +249,7 @@ export async function expireFeatureEffects(
   }
 
   const resultat = partis.map(({ effect, reason }) => ({ bearer: effect.bearer, label: consumees.has(effect.instanceId) ? `${effect.label} (consumée)` : effect.label, reason }));
-  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}`;
+  const note = `Fin d'effet : ${resultat.map((r) => r.label).join(", ")}${soins.length > 0 ? `. ${soins.join(" ")}` : ""}`;
   const sessionId = await getOrOpenSessionForCampaign(supabase, params.campaignId);
 
   // V4-195 (Hâte) : ce qui suit la fin d'un effet (la léthargie), posé sur le même porteur ; ses états s'ajoutent plus bas.

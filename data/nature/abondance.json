@@ -1,0 +1,179 @@
+{
+  "base": {
+    "marine": {
+      "small_game": 1,
+      "big_game": 0,
+      "predators": 1,
+      "fish": 4,
+      "fruits": 0,
+      "roots": 3,
+      "mushrooms": 0,
+      "herbs": 1,
+      "wood": 0
+    },
+    "hot_desert": {
+      "small_game": 1,
+      "big_game": 1,
+      "predators": 1,
+      "fish": 0,
+      "fruits": 1,
+      "roots": 0,
+      "mushrooms": 0,
+      "herbs": 1,
+      "wood": 0
+    },
+    "cold_desert": {
+      "small_game": 1,
+      "big_game": 1,
+      "predators": 1,
+      "fish": 0,
+      "fruits": 1,
+      "roots": 1,
+      "mushrooms": 0,
+      "herbs": 2,
+      "wood": 1
+    },
+    "savanna": {
+      "small_game": 3,
+      "big_game": 4,
+      "predators": 3,
+      "fish": 1,
+      "fruits": 2,
+      "roots": 1,
+      "mushrooms": 1,
+      "herbs": 2,
+      "wood": 1
+    },
+    "grassland": {
+      "small_game": 3,
+      "big_game": 3,
+      "predators": 2,
+      "fish": 1,
+      "fruits": 2,
+      "roots": 2,
+      "mushrooms": 2,
+      "herbs": 3,
+      "wood": 1
+    },
+    "tropical_seasonal_forest": {
+      "small_game": 3,
+      "big_game": 3,
+      "predators": 3,
+      "fish": 2,
+      "fruits": 3,
+      "roots": 2,
+      "mushrooms": 2,
+      "herbs": 3,
+      "wood": 4
+    },
+    "temperate_deciduous_forest": {
+      "small_game": 3,
+      "big_game": 3,
+      "predators": 2,
+      "fish": 2,
+      "fruits": 3,
+      "roots": 2,
+      "mushrooms": 4,
+      "herbs": 3,
+      "wood": 4
+    },
+    "tropical_rainforest": {
+      "small_game": 3,
+      "big_game": 2,
+      "predators": 3,
+      "fish": 3,
+      "fruits": 4,
+      "roots": 3,
+      "mushrooms": 2,
+      "herbs": 4,
+      "wood": 4
+    },
+    "temperate_rainforest": {
+      "small_game": 2,
+      "big_game": 3,
+      "predators": 2,
+      "fish": 4,
+      "fruits": 3,
+      "roots": 2,
+      "mushrooms": 4,
+      "herbs": 2,
+      "wood": 4
+    },
+    "taiga": {
+      "small_game": 3,
+      "big_game": 3,
+      "predators": 3,
+      "fish": 3,
+      "fruits": 3,
+      "roots": 1,
+      "mushrooms": 3,
+      "herbs": 2,
+      "wood": 4
+    },
+    "tundra": {
+      "small_game": 2,
+      "big_game": 2,
+      "predators": 2,
+      "fish": 2,
+      "fruits": 2,
+      "roots": 1,
+      "mushrooms": 1,
+      "herbs": 2,
+      "wood": 1
+    },
+    "glacier": {
+      "small_game": 0,
+      "big_game": 0,
+      "predators": 1,
+      "fish": 1,
+      "fruits": 0,
+      "roots": 0,
+      "mushrooms": 0,
+      "herbs": 0,
+      "wood": 0
+    },
+    "wetland": {
+      "small_game": 3,
+      "big_game": 1,
+      "predators": 2,
+      "fish": 4,
+      "fruits": 2,
+      "roots": 3,
+      "mushrooms": 1,
+      "herbs": 3,
+      "wood": 2
+    }
+  },
+  "relief": {
+    "river": {
+      "add": {
+        "fish": 1,
+        "small_game": 1
+      },
+      "desertAdd": {
+        "fruits": 1,
+        "roots": 1
+      }
+    },
+    "coast": {
+      "min": {
+        "fish": 3
+      },
+      "add": {
+        "roots": 1
+      }
+    },
+    "hill": {},
+    "mountain": {
+      "add": {
+        "small_game": -1,
+        "predators": -1,
+        "fish": -1,
+        "fruits": -1,
+        "roots": -1,
+        "mushrooms": -1,
+        "wood": -1
+      }
+    }
+  }
+}

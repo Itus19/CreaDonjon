@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Catalogue — Mécaniques</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="/_blob/a9862d2e87defb58154373bec53a4c7a">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&amp;family=Geist+Mono:wght@400;500;600&amp;family=Outfit:wght@400;600;700;800&amp;display=swap" rel="stylesheet">
+<style>
+:root{--font-geist-sans:'Geist';--font-outfit:'Outfit';--font-geist-mono:'Geist Mono';}
+body{margin:0}
+a{color:inherit}
+code{font-family:'Geist Mono',ui-monospace,monospace;font-size:0.92em}
+</style>
+</helmet>
+<div class="wiki-bg-scope cat-scope bg-bg font-chrome text-ink" data-mode="{{modeAttr}}" data-contrast="{{contrastAttr}}">
+<header class="sticky top-0 z-30 border-b border-edge backdrop-blur-[var(--blur)]" style="background: linear-gradient(var(--panel), var(--panel)), var(--bg)">
+<div class="mx-auto flex max-w-[1200px] flex-col gap-3 px-6 py-4">
+<div class="flex flex-wrap items-center justify-between gap-4">
+<div><h1 class="font-display text-2xl font-extrabold text-ink" style="letter-spacing:-0.02em">Catalogue d'interface — Mécaniques</h1><p class="text-xs text-ink-muted">Les sept formes d'une mécanique, côte à côte.</p></div>
+<div class="flex items-center gap-2"><span class="text-xs text-ink-muted">Mode</span>
+<div class="flex items-center gap-1 rounded-full border border-edge p-0.5 text-xs">
+<sc-for list="{{modes}}" as="m" hint-placeholder-count="5"><button type="button" onClick="{{m.pick}}" class="rounded-full px-3 py-1 text-center transition-colors {{m.cls}}">{{m.label}}</button></sc-for>
+</div></div>
+</div>
+<div class="flex flex-wrap items-center gap-3">
+<nav class="flex flex-wrap items-center gap-1 rounded-full border border-edge p-0.5" aria-label="Planches du catalogue"><a href="Main.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Fondations</a><a href="Controles.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Boutons et champs</a><a href="Navigation.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Onglets, puces, menus</a><a href="Surfaces.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Surfaces et retours</a><a href="Ecrans.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Éléments d'écran</a><a href="Fiche.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Fiche de personnage</a><a href="Solo.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Mode solo</a><a href="WikiVisuel.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Wiki visuel</a><a href="OutilsMJ.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Outils du MJ</a><a href="Telephone.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors text-ink-muted hover:text-ink">Téléphone</a><a href="Mecaniques.dc.html" class="rounded-full px-3 py-1 text-xs no-underline transition-colors bg-panel-raised text-ink">Mécaniques</a></nav>
+<nav class="flex flex-wrap gap-1.5" aria-label="Sections"><a href="#demande" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">La demande</a><a href="#rangee" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">La rangée d'action</a><a href="#plan" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">Le geste sur le plan</a><a href="#capsule" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">La capsule du tour</a><a href="#option" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">L'option au jet</a><a href="#pastille" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">La pastille sur la créature</a><a href="#outil-mj" class="rounded-full border border-edge px-3 py-1 text-xs text-ink-muted no-underline transition-colors hover:bg-panel-raised hover:text-ink">L'outil du MJ hors combat</a></nav>
+</div>
+</div>
+</header>
+<main class="mx-auto flex max-w-[1200px] flex-col gap-6 px-6 pb-16 pt-6">
+<div class="rounded-2xl border border-edge bg-panel-sunken p-5 text-sm text-ink-soft"><strong class="text-ink">La mécanique ne choisit pas son interface, sa brique la choisit</strong> (ADR 0179, <code>specs/grammaire-des-mecaniques.md</code>). Avant de dessiner une mécanique, trouve sa forme ici et réutilise le composant nommé. Les exemples montrent le code d'aujourd'hui ; là où la spécification demande autre chose (« Passer » au lieu de « Laisser partir »), le composant commun à venir l'appliquera.</div>
+<section id="demande" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">La demande</h2>
+<span class="text-xs text-ink-muted">FenetreDeDemande (la coque à garder) · à venir : V4-202 à V4-204</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Le jeu pose une question à quelqu'un hors de son propre geste. Quatre étages : le genre et la personne, l'enjeu en une phrase, la réponse principale à gauche et le refus à droite, le « vrai dé » à côté quand un dé est lancé.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une sauvegarde</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div class="flex w-full max-w-[26rem] flex-col gap-3 rounded-[18px] border border-accent bg-panel p-4 shadow-2xl"><div><p class="text-xs uppercase tracking-wider text-ink-muted">Sauvegarde demandée</p><h2 class="font-chrome text-base font-semibold text-ink">Résiste à Moquerie cruelle · JS Sagesse DD 13</h2></div><div class="flex flex-col gap-2"><button type="button" class="w-full rounded-lg border border-accent bg-accent py-3 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-60">Lancer</button><div class="grid grid-cols-2 gap-2"><button type="button" class="rounded-lg border border-edge px-3 py-2 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-60">J'ai un vrai dé</button><button type="button" class="rounded-lg border border-edge px-3 py-2 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-60">Laisser le MJ saisir</button></div></div></div></div><span class="text-xs text-ink-muted"><code>sauvegarde/BandeauSauvegarde.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une attaque d'opportunité</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div role="group" class="flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2"><p class="text-sm font-semibold text-accent">Gobelin 1 quitte ton allonge</p><p class="text-xs text-ink-muted">Attaque d'opportunité · ta réaction de ce round</p><div class="grid grid-cols-2 gap-1.5"><button type="button" class="min-h-11 rounded-lg bg-accent px-3 py-1 text-sm font-semibold text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">Frapper au passage</button><button type="button" class="min-h-11 rounded-lg border border-edge px-3 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">Le laisser partir</button></div></div></div><span class="text-xs text-ink-muted"><code>combat/OffreOpportunite.tsx</code></span></div></div>
+</section>
+<section id="rangee" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">La rangée d'action</h2>
+<span class="text-xs text-ink-muted">RangeesLancer (le modèle à recopier) · à venir : V4-205, V4-206</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Quelqu'un fait quelque chose : nom, coût en puce, bouton « Verbe ▸ ». Le clic déplie le choix sous la rangée, le résultat s'écrit sous la rangée. Sans choix, pas de « ▸ ».</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Se dégager d'une prise</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><ul class="flex flex-col gap-1.5"><li class="flex flex-col gap-1"><div class="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5"><span class="flex min-w-0 flex-1 flex-col"><span class="flex flex-wrap items-center gap-1.5"><b class="truncate text-sm font-semibold text-ink">Se dégager</b><span class="rounded-full border border-edge px-2 text-xs text-ink-muted">Empoigné par Ysolde</span></span><small class="truncate text-xs text-ink-muted">Athlétisme +6 contre DD 13</small></span><button type="button" class="rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent">Tenter ▸</button></div><p role="status" class="ml-3.5 text-xs text-ink-muted">L'ogre tente de se dégager (prise d'Ysolde) : Athlétisme : 15 contre DD 13, en attente des réactions.</p></li></ul></div><span class="text-xs text-ink-muted"><code>initiative/RangeeDegager.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Un sort à cibles, déplié</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><ul class="flex flex-col gap-1.5"><li class="flex flex-col gap-1"><div class="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5"><span class="flex min-w-0 flex-1 flex-col"><b class="truncate text-sm font-semibold text-ink">Fireball</b><small class="truncate text-xs text-ink-muted">Niv. 3 · 1/1 par jour · Sauvegarde DD 14</small></span><button type="button" aria-expanded="true" class="rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent">Lancer ▸</button></div>
+<div role="group" class="ml-3.5 flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2 text-sm"><p class="text-xs text-ink-muted">Cibles de Fireball</p><div class="flex flex-wrap gap-x-3 gap-y-1"><label class="inline-flex items-center gap-1 text-ink"><input type="checkbox" checked />Kaëlis</label><label class="inline-flex items-center gap-1 text-ink"><input type="checkbox" checked />Brann</label><label class="inline-flex items-center gap-1 text-ink"><input type="checkbox" />Gobelin 1</label></div><div class="flex gap-2"><button type="button" class="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-accent-ink transition-colors hover:bg-accent-hover">Lancer sur 2 cibles</button><button type="button" class="rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent">Annuler</button></div></div></li></ul></div><span class="text-xs text-ink-muted"><code>initiative/RangeesLancer.tsx</code></span></div></div>
+</section>
+<section id="plan" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">Le geste sur le plan</h2>
+<span class="text-xs text-ink-muted">PlanCombat et ses modes · en solo PlanDeLaPiece · à venir : V4-208 à V4-210</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Tout ce qui se pose, se trace ou se déplace : un mode de pose, l'aperçu de ce qui est touché avant de valider, « Annuler » à gauche, « Valider » à droite.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une zone en cône</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div class="relative h-56 w-full overflow-hidden rounded-xl border border-edge bg-panel-sunken"><svg width="320" height="224" class="absolute inset-0"><polygon points="70,112 190,52 190,172" class="fill-accent/15 stroke-accent" stroke-width="2" stroke-linejoin="round"/><g transform="translate(70 112)"><circle r="15" class="fill-accent stroke-accent" stroke-width="3"/><text text-anchor="middle" dominant-baseline="central" class="fill-accent-ink text-xs font-semibold">AE</text></g><g transform="translate(150 100)"><circle r="20" class="fill-none stroke-success" stroke-width="3"/><circle r="15" class="fill-danger stroke-danger"/><text text-anchor="middle" dominant-baseline="central" class="fill-accent-ink text-xs font-semibold">GO</text></g><g transform="translate(260 150)"><circle r="15" class="fill-danger stroke-danger"/><text text-anchor="middle" dominant-baseline="central" class="fill-accent-ink text-xs font-semibold">GO</text></g></svg></div></div><span class="text-xs text-ink-muted"><code>blocks/PoseZone.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une téléportation</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div class="relative h-56 w-full overflow-hidden rounded-xl border border-edge bg-panel-sunken"><svg width="320" height="224" class="absolute inset-0"><circle cx="110" cy="112" r="90" class="fill-none stroke-accent" stroke-width="2" stroke-dasharray="6 5"/><g transform="translate(110 112)"><circle r="15" class="fill-accent stroke-accent" stroke-width="3"/><text text-anchor="middle" dominant-baseline="central" class="fill-accent-ink text-xs font-semibold">AE</text></g><g transform="translate(140 112)"><circle r="15" class="fill-danger stroke-danger"/><text text-anchor="middle" dominant-baseline="central" class="fill-accent-ink text-xs font-semibold">GO</text></g><circle cx="175" cy="60" r="5" class="fill-accent"/></svg><p class="absolute bottom-2 right-2 text-xs text-ink-soft">Espace libre, à portée.</p></div></div><span class="text-xs text-ink-muted"><code>blocks/PoseTeleportation.tsx</code></span></div></div>
+</section>
+<section id="capsule" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">La capsule du tour</h2>
+<span class="text-xs text-ink-muted">CapsuleDuTour · à venir : V4-207 (le même composant à la table et en solo)</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Ce qui reste du tour : une pastille dépensée reste visible, barrée. « Finir le tour » est à droite du nom.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">À la table</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><section class="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 rounded-full border border-edge bg-panel-sunken px-3 py-1.5 text-xs"><span class="inline-flex items-center gap-1 text-ink"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full border border-accent bg-accent"></span>Action</span><span class="rounded-full border border-accent px-2 text-accent">1 attaque</span><span class="inline-flex items-center gap-1 text-ink-muted line-through"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full border border-edge"></span>Bonus<span class="sr-only"> (dépensée)</span></span><span class="inline-flex items-center gap-1 text-ink"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full border border-accent bg-accent"></span>Réaction</span><span class="inline-flex items-center gap-1 text-ink"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-full border border-accent bg-accent"></span>Interaction</span><span class="flex-1"></span><span role="img" aria-label="Mouvement restant" class="h-1.5 w-12 overflow-hidden rounded-full bg-panel"><span class="block h-full rounded-full bg-accent" style="width: 43%"></span></span><b class="font-medium tabular-nums text-ink">4,5 / 10,5 m</b></section></div><span class="text-xs text-ink-muted"><code>combat/BandeauDeCombat.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">En solo</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><section class="flex flex-wrap items-center gap-1.5"><h3 class="text-xs font-semibold uppercase tracking-wide text-ink-muted">Ton tour :</h3><ul class="flex min-w-0 flex-1 flex-wrap items-center gap-1.5"><li class="inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-sm leading-tight border-edge text-ink">Action</li><li class="inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-sm leading-tight border-accent bg-accent/10 text-accent">1 attaque</li><li class="inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-sm leading-tight border-edge text-ink-muted line-through">Action bonus<span class="sr-only"> (dépensée)</span></li><li class="inline-flex min-h-8 items-center rounded-full border px-3 py-1 text-sm leading-tight border-edge text-ink">4,5 m</li></ul><button type="button" class="shrink-0 rounded-full border border-edge px-4 py-1.5 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50">Finir le tour</button></section></div><span class="text-xs text-ink-muted"><code>solo/BandeauDuTour.tsx</code></span></div></div>
+</section>
+<section id="option" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">L'option au jet</h2>
+<span class="text-xs text-ink-muted">OutilDes, pastilles de rangeesDePastilles (déjà commun)</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Une règle qui change un jet au moment de le lancer : une pastille à cocher dans la fenêtre du jet, avec son coût. Jamais un bouton de plus sur la fiche ni une question après le jet.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une option à cocher</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><ul class="flex flex-col gap-1.5"><li class="flex flex-wrap items-center gap-2"><span class="flex items-center gap-2"><button type="button" aria-pressed="true" class="shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors border-accent bg-accent/10 text-accent">Surcharge</button><span class="text-xs text-ink-muted">dégâts maximum</span></span></li></ul></div><span class="text-xs text-ink-muted"><code>shell/OutilDes.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Une pastille parmi un groupe</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><ul class="flex flex-col gap-1.5"><li class="flex flex-wrap items-center gap-2"><span class="text-xs font-bold uppercase tracking-wide text-ink-muted">Proie supérieure</span><span class="flex items-center gap-2"><button type="button" aria-pressed="false" class="shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors border-edge text-ink hover:border-edge-strong">Kaëlis</button></span><span class="flex items-center gap-2"><button type="button" aria-pressed="true" class="shrink-0 whitespace-nowrap rounded-full border px-2.5 py-1 text-xs transition-colors border-accent bg-accent/10 text-accent">Gobelin 1</button></span></li></ul></div><span class="text-xs text-ink-muted"><code>shell/OutilDes.tsx</code></span></div></div>
+</section>
+<section id="pastille" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">La pastille sur la créature</h2>
+<span class="text-xs text-ink-muted">CapsuleDesEtats · à venir : V4-211 (ressources par classe)</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Ce qu'une créature porte : état, marque, concentration, ressource en cours. « × » retire quand on en a le droit. Une pastille ne porte pas de bouton d'action.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Des états et une concentration</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><section class="flex shrink-0 flex-wrap items-center gap-1.5 rounded-2xl border border-edge bg-panel-sunken px-3 py-1.5 text-xs"><span class="font-bold uppercase tracking-wide text-ink-muted">États</span><span class="inline-flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1.5 border-accent text-accent">Concentration : Bénédiction<button type="button" class="relative flex h-4 w-4 items-center justify-center rounded-full text-xs leading-none text-ink-muted transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:text-danger disabled:opacity-40">×</button></span><span class="inline-flex items-center gap-1 rounded-full border py-0.5 pl-2.5 pr-1.5 border-danger text-danger">Empoigné<button type="button" class="relative flex h-4 w-4 items-center justify-center rounded-full text-xs leading-none text-ink-muted transition-colors after:absolute after:-inset-1.5 after:content-[''] hover:text-danger disabled:opacity-40">×</button></span></section></div><span class="text-xs text-ink-muted"><code>combat/BandeauDeCombat.tsx (CapsuleDesEtats)</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Le budget d'une créature légendaire</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><span class="flex flex-wrap gap-1"><span class="whitespace-nowrap rounded-full border border-accent/60 px-1.5 text-xs text-accent">Légendaire <span class="font-mech tracking-[0.15em]">◆◆◇</span></span><span class="whitespace-nowrap rounded-full border border-accent/60 px-1.5 text-xs text-accent">Résistance <span class="font-mech tracking-[0.15em]">◆◆◆</span></span></span></div><span class="text-xs text-ink-muted"><code>initiative/LigneParticipant.tsx</code></span></div></div>
+</section>
+<section id="outil-mj" class="flex scroll-mt-28 flex-col gap-4 rounded-2xl border border-edge bg-panel p-6">
+<div class="flex flex-wrap items-baseline justify-between gap-3">
+<h2 class="font-display text-2xl font-bold text-ink">L'outil du MJ hors combat</h2>
+<span class="text-xs text-ink-muted">PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun)</span>
+</div>
+<p class="max-w-3xl text-sm text-ink-soft">Ce que le MJ pose sur le monde ou sur plusieurs personnes : une page des Outils du MJ (personnes à cocher, pastilles, un bouton de temps qui passe). En solo, rien à l'écran.</p>
+<div class="grid gap-3" style="grid-template-columns: repeat(2, minmax(0, 1fr))"><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Exposer à une affliction</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div class="flex flex-col gap-2 rounded-xl border border-edge bg-panel-sunken p-2.5" style="width: 100%"><p class="text-xs font-bold uppercase tracking-wide text-ink-muted">Exposer à…</p><div class="flex flex-wrap gap-1.5" role="tablist"><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-accent bg-accent/10 text-accent">Poison</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-edge text-ink-soft hover:bg-panel-raised">Contagion</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-edge text-ink-soft hover:bg-panel-raised">Peur</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-edge text-ink-soft hover:bg-panel-raised">Grand stress</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-edge text-ink-soft hover:bg-panel-raised">Soigner</button></div><select class="rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink outline-none"><option>Sang d'assassin</option></select><label class="flex items-center gap-2 text-xs text-ink-soft">DD<input class="w-16 text-center rounded-md border border-edge bg-transparent px-2 py-1 text-sm text-ink outline-none" placeholder="10" /><span class="text-ink-muted">DD de la règle : 10</span></label><label class="flex items-start gap-2 text-xs text-ink-soft"><input type="checkbox" class="mt-0.5" /><span>À son insu<span class="block text-ink-muted">Sa fiche dira « Un mal inconnu » ; vous voyez le vrai nom.</span></span></label><button type="button" class="self-start rounded-full bg-accent px-3 py-1 text-xs font-medium text-accent-ink transition-colors hover:bg-accent-hover disabled:opacity-50">Lancer les sauvegardes</button></div></div><span class="text-xs text-ink-muted"><code>afflictions/ExposerAUneAffliction.tsx</code></span></div><div class="flex min-w-0 flex-col gap-1.5"><span class="text-xs font-semibold uppercase tracking-wider text-ink-muted">Les dangers du milieu</span><div class="flex min-h-[64px] flex-col gap-2 rounded-lg bg-panel-sunken p-4"><div class="rounded-xl border border-edge bg-panel p-2.5" style="width: 100%"><p class="text-xs font-bold uppercase tracking-wide text-ink-muted">Milieu · Col de Varn</p><p class="mt-0.5 text-xs text-ink-muted">Météo du lieu : -22 °C, neige, vent de tempête · 3200 m</p><div class="mt-2 flex flex-wrap gap-1.5"><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-dashed border-gm bg-panel-raised text-gm">Froid extrême</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-dashed border-gm bg-panel-raised text-gm">Haute altitude</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-gm bg-panel-raised text-gm">Verglas</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-dashed border-edge text-ink-soft">Vent fort</button><button type="button" class="rounded-full border px-2 py-0.5 text-xs border-edge text-ink-soft">Chaleur extrême</button></div><p class="mt-1.5 text-xs text-ink-muted">Pointillés : lu dans la météo. Plein : en jeu. Un geste allume ou éteint.</p></div></div><span class="text-xs text-ink-muted"><code>milieu/PanneauDuMilieu.tsx</code></span></div></div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":3100}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'dark', ddOpen: false, ddValue: 'player', cb: true, sw: false, seg: 0, binder: 0,
+      amOpen: false, confirmOpen: false, diceOpen: false, hp: 15, drawerOpen: false, adv: 'normal', equipped: true, eye: true, fold: false, ringPct: {}, treeEye: false, turn: 0, fighters: [7, 15, 11], species: 'elfe', bg: 1 };
+  }
+  componentWillUnmount() { clearTimeout(this._t1); clearTimeout(this._t2); }
+  renderVals() {
+    const s = this.state;
+    const MODES = [['dark', 'Sombre'], ['dim', 'Tamisé'], ['soft', 'Doux'], ['light', 'Clair'], ['high', 'Contraste élevé']];
+    const DD = [['gm', 'MJ'], ['player', 'Joueur'], ['viewer', 'Spectateur']];
+    const SEG = ['Monde', 'Règles', 'MJ'];
+    const BINDER = ['Actions', 'Inventaire', 'Magie'];
+    const segOn = 'bg-panel-raised text-ink';
+    const segOff = 'text-ink-muted hover:text-ink';
+    const btOn = 'border-edge-strong border-b-transparent bg-panel-raised pb-2 pt-2.5 font-medium text-ink shadow-[inset_0_3px_0_0_var(--accent)]';
+    const btOff = 'border-transparent border-b-edge-strong bg-panel-sunken py-2 text-ink-muted hover:text-ink';
+    const ddLabel = (DD.find((d) => d[0] === s.ddValue) || DD[1])[1];
+    const hpPct = Math.round((100 * s.hp) / 15);
+    return {
+      modeAttr: s.mode === 'high' ? '' : s.mode,
+      contrastAttr: s.mode === 'high' ? 'high' : '',
+      modes: MODES.map((m) => ({ label: m[1], cls: s.mode === m[0] ? segOn : segOff, pick: () => this.setState({ mode: m[0] }) })),
+      ddOpen: s.ddOpen,
+      ddLabel: ddLabel,
+      toggleDd: () => this.setState({ ddOpen: !s.ddOpen }),
+      ddOptions: DD.map((d) => ({ label: d[1], cls: d[0] === s.ddValue ? 'text-accent' : 'text-ink', pick: () => this.setState({ ddValue: d[0], ddOpen: false }) })),
+      cbAria: s.cb ? 'true' : 'false',
+      cbCls: s.cb ? 'border-accent bg-accent text-accent-ink' : 'border-edge bg-transparent text-transparent hover:border-edge-strong',
+      toggleCb: () => this.setState({ cb: !s.cb }),
+      swTrack: s.sw ? 'border-accent bg-accent' : 'border-edge-strong bg-edge',
+      swKnob: s.sw ? 'left-[13px]' : 'left-0.5',
+      swText: s.sw ? 'font-semibold text-accent' : 'text-ink-muted',
+      swLabel: s.sw ? 'DD visible des joueurs' : 'DD privé',
+      toggleSw: () => this.setState({ sw: !s.sw }),
+      replaySw: () => {
+        clearTimeout(this._t1);
+        this.setState({ sw: false });
+        this._t1 = setTimeout(() => this.setState({ sw: true }), 450);
+      },
+      segItems: SEG.map((l, i) => ({ label: l, cls: s.seg === i ? segOn : segOff, pick: () => this.setState({ seg: i }) })),
+      binderItems: BINDER.map((l, i) => ({ label: l, cls: s.binder === i ? btOn : btOff, pick: () => this.setState({ binder: i }) })),
+      amOpen: s.amOpen,
+      toggleAm: () => this.setState({ amOpen: !s.amOpen }),
+      confirmOpen: s.confirmOpen,
+      openConfirm: () => this.setState({ confirmOpen: true, amOpen: false }),
+      closeConfirm: () => this.setState({ confirmOpen: false }),
+      diceBtnCls: s.diceOpen ? 'pointer-events-none scale-50 opacity-0' : 'scale-100 opacity-100',
+      dicePanelCls: s.diceOpen ? 'scale-100 opacity-100' : 'pointer-events-none scale-[0.12] opacity-0',
+      openDice: () => this.setState({ diceOpen: true }),
+      closeDice: () => this.setState({ diceOpen: false }),
+      replayDice: () => {
+        clearTimeout(this._t2);
+        this.setState({ diceOpen: false });
+        this._t2 = setTimeout(() => this.setState({ diceOpen: true }), 500);
+      },
+      hpWidth: hpPct + '%',
+      hpCls: hpPct <= 30 ? 'bg-danger' : 'bg-accent',
+      hpText: s.hp + ' / 15',
+      hit: () => this.setState({ hp: Math.max(0, s.hp - 4) }),
+      heal: () => this.setState({ hp: 15 }),
+      drawerOpen: s.drawerOpen,
+      drawerCls: s.drawerOpen ? 'translate-x-0' : '-translate-x-full',
+      toggleDrawer: () => this.setState({ drawerOpen: !s.drawerOpen }),
+      advItems: [['dis', 'Désavantage'], ['normal', 'Normal'], ['adv', 'Avantage']].map((a) => ({ label: a[1], cls: s.adv === a[0] ? 'border-accent text-accent' : 'border-edge text-ink-muted', pick: () => this.setState({ adv: a[0] }) })),
+      toggleEquip: () => this.setState({ equipped: !s.equipped }),
+      equipCls: s.equipped ? 'border-accent/50 bg-accent/20 text-accent' : 'border-edge/60 bg-panel text-ink-muted hover:bg-panel-raised',
+      equipLabel: s.equipped ? 'Équipé' : 'Équiper',
+      eyeOpen: s.eye,
+      eyeShut: !s.eye,
+      eyeLabel: s.eye ? 'Visible au wiki public' : 'Masqué au wiki public',
+      toggleEye: () => this.setState({ eye: !s.eye }),
+      foldDeg: s.fold ? -90 : 0,
+      toggleFold: () => this.setState({ fold: !s.fold }),
+      treeEyeOpen: s.treeEye,
+      treeEyeShut: !s.treeEye,
+      treeEyeLabel: s.treeEye ? 'Lien visible au wiki public' : 'Lien caché au wiki public',
+      treeEdgeStroke: s.treeEye ? 'var(--edge-strong)' : 'var(--ink-muted)',
+      treeEdgeDash: s.treeEye ? 'none' : '4 3',
+      toggleTreeEye: () => this.setState({ treeEye: !s.treeEye }),
+      turnName: ['Gobelin', 'Candide', 'Loup'][s.turn],
+      prevTurn: () => this.setState({ turn: (s.turn + 2) % 3 }),
+      nextTurn: () => this.setState({ turn: (s.turn + 1) % 3 }),
+      fighters: [['Gobelin', 7], ['Candide', 15], ['Loup', 11]].map((f, i) => {
+        const hp = s.fighters[i];
+        const r = hp / f[1];
+        return { name: f[0], hpText: hp + ' / ' + f[1], width: Math.round(100 * Math.max(0, r)) + '%',
+          bar: r <= 0 ? 'bg-ink-muted' : r <= 0.33 ? 'bg-danger' : r <= 0.66 ? 'bg-gm' : 'bg-accent',
+          cls: s.turn === i ? 'border-accent bg-panel-raised' : 'border-edge/60',
+          hit: () => { const next = s.fighters.slice(); next[i] = Math.max(0, hp - 3); this.setState({ fighters: next }); } };
+      }),
+      speciesItems: [['elfe', 'Elfe', 'Taille M · 9 m'], ['nain', 'Nain', 'Taille M · 9 m'], ['halfelin', 'Halfelin', 'Taille P · 9 m']].map((x) => ({ name: x[1], info: x[2],
+        cls: s.species === x[0] ? 'border-accent bg-accent/10' : 'border-edge/60 bg-panel-raised hover:bg-panel', pick: () => this.setState({ species: x[0] }) })),
+      bgItems: [66, 152, 250, 25].map((h, i) => ({ bg: 'linear-gradient(135deg, oklch(0.45 0.08 ' + h + '), oklch(0.2 0.04 ' + h + '))',
+        cls: s.bg === i ? 'ring-2 ring-accent' : 'ring-1 ring-edge hover:ring-edge-strong', pick: () => this.setState({ bg: i }) })),
+      rings: [['pv', 'PV', s.hp, 15, false], ['niv', 'Niv. 2', 360, 900, false], ['epuis', 'Épuis.', 2, 6, true]].map((r) => {
+        const pct = Math.max(0, Math.min(100, Math.round((100 * r[2]) / r[3])));
+        const asPct = !!s.ringPct[r[0]];
+        return { label: r[1], cap: pct === 0 ? 'butt' : 'round', dash: pct + ' ' + (100 - pct), tone: r[4] ? 'stroke-danger' : 'stroke-accent',
+          text: asPct ? pct + ' %' : (r[0] === 'niv' ? String(r[2]) : r[2] + '/' + r[3]),
+          pick: () => this.setState({ ringPct: Object.assign({}, s.ringPct, { [r[0]]: !asPct }) }) };
+      }),
+    };
+  }
+}
+</script>
+</body>
+</html>

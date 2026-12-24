@@ -273,14 +273,21 @@ export interface PisteDeRecherche {
    * `mobile_invente`) : le chercheur croit tenir cette personne.
    */
   innocentId?: string;
+  /** V4-237 — Le personnage a menti avec succès : la recherche repart, moitié moins sûre (§15.4). */
+  malus?: boolean;
 }
+
+/** V4-237 — Un témoin qui a vu sans savoir qui : la moitié d'un témoin qui sait, bornée à trois aussi (réglage, §14). */
+const PAR_TEMOIN_SANS_NOM = 0.05;
 
 /** Les complices de l'auteur : ils savent, mais ne parlent pas. */
 export function chanceDeTrouver(tort: Wrong, chercheur: Pick<CastPerson, "archetype">, piste: PisteDeRecherche = {}, complices: ReadonlySet<string> = new Set()): number {
   const temoins = Math.min(3, tort.knownBy.filter((id) => !complices.has(id)).length);
-  const p = 0.1 + 0.15 * temoins + (piste.indice ? 0.2 : 0) + 0.2 * Math.max(0, Math.min(1, piste.portee ?? 0));
+  const sansNom = Math.min(3, tort.seenBy ?? 0);
+  const p = 0.1 + 0.15 * temoins + PAR_TEMOIN_SANS_NOM * sansNom + (piste.indice || tort.clue ? 0.2 : 0) + 0.2 * Math.max(0, Math.min(1, piste.portee ?? 0));
   const bornee = Math.max(0.05, Math.min(0.8, p));
-  return chercheur.archetype === "garde" || piste.paye ? Math.min(1, bornee * 1.5) : bornee;
+  const aide = chercheur.archetype === "garde" || piste.paye ? Math.min(1, bornee * 1.5) : bornee;
+  return piste.malus ? aide / 2 : aide;
 }
 
 /** Douze semaines sans trouver : la recherche s'arrête. */
@@ -307,7 +314,7 @@ export function avancerLaRecherche(
   ctx: { template: IntrigueTemplate; chercheur: Pick<CastPerson, "archetype">; piste?: PisteDeRecherche; complices?: ReadonlySet<string> },
 ): PasDeRecherche {
   if (!etat.seeking || etat.status !== "active" || tort.authorId === null) return { kind: "searching" };
-  const p = chanceDeTrouver(tort, ctx.chercheur, ctx.piste, ctx.complices);
+  const p = chanceDeTrouver(tort, ctx.chercheur, { ...ctx.piste, ...(etat.seeking.malus ? { malus: true } : {}) }, ctx.complices);
   const tirage = new SeededRng(deriveSeed(etat.seed, "recherche", semaine)).nextInt(10_000) / 10_000;
   if (tirage < p) {
     const cle = cleDeLaCible(ctx.template);
