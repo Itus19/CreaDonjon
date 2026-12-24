@@ -77,9 +77,11 @@ const LIBELLE: Record<KinLink, string> = {
   child: "enfant",
 };
 
-/** Le nom d'un proche tant qu'il n'a pas de page : « enfant de « noble, d'âge mûr » ». */
+/** Le nom d'un proche tant qu'on ne connaît pas le vrai : « enfant de Mira Valois », « enfant de « noble, d'âge mûr » ». */
 export function libelleDuProche(lien: KinLink, ancre: string | null | undefined): string {
-  return `${LIBELLE[lien]} de ${ancre ? `« ${ancre} »` : "quelqu'un de la ville"}`;
+  if (!ancre) return `${LIBELLE[lien]} de quelqu'un de la ville`;
+  // Un libellé de notable se cite ; un nom se dit tel quel.
+  return `${LIBELLE[lien]} de ${ancre.includes(",") ? `« ${ancre} »` : ancre}`;
 }
 
 function personne(graine: number, id: string, siteId: string, label: string, extra: Partial<PersonneCalculee>): PersonneCalculee {

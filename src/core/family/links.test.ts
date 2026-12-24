@@ -9,7 +9,7 @@ import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { villeDEvenements } from "../worldgen/events";
 import { creerCalculFamilial } from "./family";
 import { heritierDe, maisonsDeLaVille } from "./houses";
-import { habitantsDesTorts, liensDeFamille, type EntreeDesLiens } from "./links";
+import { habitantsDesTorts, libelleDuProche, liensDeFamille, type EntreeDesLiens } from "./links";
 
 const GRAINE = 777;
 const VILLE: SettlementBlockData = { __v: 1, seed: 1234, population: 5_000, zone: "ville", wealth: "correcte", biome: "temperate_deciduous_forest", peoples: [], trades: [] };
@@ -184,5 +184,22 @@ describe("V4-238 — les victimes des événements de la ville", () => {
     const liens = liensDeFamille({ graine: GRAINE, cityId: "ville", population: 5000, semaine: 12, ancres: gens.map((g) => ({ id: g.id })), relations: [], dejaAuVivier: new Set(gens.map((g) => g.id)) });
     const porteurs = porteursDuTort(torts[0]!, { relations: liens.relations, mineurs: liens.mineurs, morts: liens.morts }, 12);
     expect(porteurs[0]!.id).toBe(torts[0]!.victimId);
+  });
+});
+
+describe("V4-238 — le nom de page d'un proche", () => {
+  it("dit le lien par le nom public de l'ancre, et cite un libellé de notable", () => {
+    expect(libelleDuProche("child", "Mira Valois")).toBe("enfant de Mira Valois");
+    expect(libelleDuProche("sibling", "noble, d'âge mûr")).toBe("membre de la fratrie de « noble, d'âge mûr »");
+    expect(libelleDuProche("spouse", null)).toBe("conjoint·e de quelqu'un de la ville");
+  });
+
+  it("le personnage joué a sa famille comme tout le monde, et ses liens écrits l'emportent", () => {
+    const pj = "pj-1";
+    const libre = liensDeFamille({ graine: GRAINE, cityId: "ville", population: 5000, semaine: 0, ancres: [{ id: pj }], relations: [], dejaAuVivier: new Set([pj]) });
+    expect(libre.relations.some((r) => r.from === pj || r.to === pj)).toBe(true);
+    const ecrit = liensDeFamille({ graine: GRAINE, cityId: "ville", population: 5000, semaine: 0, ancres: [{ id: pj }], relations: [{ from: "mere-ecrite", type: "parent_of", to: pj }, { from: "pere-ecrit", type: "parent_of", to: pj }], dejaAuVivier: new Set([pj]) });
+    expect(libre.relations.some((r) => r.from.startsWith(`kin:${pj}:parent:`))).toBe(true);
+    expect(ecrit.relations.some((r) => r.from.startsWith(`kin:${pj}:parent:`))).toBe(false);
   });
 });

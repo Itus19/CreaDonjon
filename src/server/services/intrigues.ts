@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp } from "@/src/core/intrigues/catchUp";
-import { avecLaFamille, habitantsDesTorts, liensDeFamille, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
+import { avecLaFamille, habitantsDesTorts, libelleDuProche, liensDeFamille, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
 import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
 import { nomDuProche } from "@/src/core/family/family";
 import type { CastPool } from "@/src/core/intrigues/casting";
@@ -403,7 +403,8 @@ function familleDeLaVille(p: {
   const presents = new Set([...p.wikiPool.people.map((x) => x.id), ...p.notables.people.map((n) => sw(n.id))]);
   const habitants = habitantsDesTorts(p.gameSeed, p.city.cityId, p.torts, presents);
   const ancres = [
-    ...p.wikiPool.people.filter((x) => !x.isPlayer).map((x) => ({ id: x.id, archetype: x.archetype })),
+    // Le personnage joué a aussi sa famille, réservée au MJ : ses liens écrits sur sa fiche l'emportent.
+    ...p.wikiPool.people.map((x) => ({ id: x.id, archetype: x.archetype })),
     ...p.notables.people.filter((n) => !p.materialized.has(n.id)).map((n) => ({ id: n.id, label: n.label, archetype: n.archetype })),
     ...habitants.map((h) => ({ id: h.id })),
   ];
@@ -1011,7 +1012,12 @@ async function donnerUnePageAuxNotables(
     const page = pages.get(ancre) ?? ancre;
     return vrais.find((v) => v.entityId === page)?.trueName ?? fiches.find((f) => f.id === page)?.name ?? null;
   };
-  for (const n of choisis.filter(proche)) await creer(n, nomDe((n as PersonneCalculee).ancreId!));
+  for (const n of choisis.filter(proche)) {
+    const pc = n as PersonneCalculee;
+    // Le nom de page dit le lien par le nom public de l'ancre (jamais son vrai nom, qui reste secret).
+    const nomPublic = fiches.find((f) => f.id === (pages.get(pc.ancreId!) ?? pc.ancreId))?.name;
+    await creer(nomPublic && pc.lien ? { ...pc, label: libelleDuProche(pc.lien, nomPublic) } : pc, nomDe(pc.ancreId!));
+  }
 
   // Les liens calculés entre notables devenus pages, une fois chacun.
   const known = new Set(p.relations.map((r) => `${r.source}|${r.type}|${r.target}`));
