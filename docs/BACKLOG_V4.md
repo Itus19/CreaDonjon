@@ -282,7 +282,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-236](backlog-v4/12-les-intrigues-qui-s-enchainent/236-une-intrigue-nait-d-un-tort.md) | ☑ | Opus | sans | Une intrigue naît d'un tort : les histoires s'enchaînent (lignes directrices : Fable) | — |
 | [V4-237](backlog-v4/12-les-intrigues-qui-s-enchainent/237-le-personnage-a-l-origine-d-une-intrigue.md) | ☑ | Opus | sans | Le personnage à l'origine d'une intrigue, malgré lui (lignes directrices : Fable) | — |
 | [V4-238](backlog-v4/12-les-intrigues-qui-s-enchainent/238-les-familles-au-present.md) | ☑ | Opus | sans | Les familles au présent : parents, enfants, héritiers, alliances (lignes directrices : Fable) | — |
-| [V4-239](backlog-v4/12-les-intrigues-qui-s-enchainent/239-les-querelles-de-maisons.md) | ☐ | Opus | sans | Les querelles de maisons : successions, mariages et enfants cachés (lignes directrices : Fable) | — |
+| [V4-239](backlog-v4/12-les-intrigues-qui-s-enchainent/239-les-querelles-de-maisons.md) | ☑ | Opus | sans | Les querelles de maisons : successions, mariages et enfants cachés (lignes directrices : Fable) | — |
 | [V4-240](backlog-v4/12-les-intrigues-qui-s-enchainent/240-les-menaces-nees-de-l-histoire.md) | ☐ | Opus | sans | Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux (lignes directrices : Fable) | — |
 | [V4-241](backlog-v4/12-les-intrigues-qui-s-enchainent/241-de-nouveaux-gabarits-d-intrigue.md) | ☑ | Opus | sans | De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang (lignes directrices : Fable) | — |
 

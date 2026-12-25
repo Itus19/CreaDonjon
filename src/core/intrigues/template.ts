@@ -33,6 +33,14 @@ export { REGIME_AGGREGATES, type RegimeAggregate };
 export const ROLE_KINDS = ["instigator", "target", "accomplice", "victim", "witness", "ally"] as const;
 export type RoleKind = (typeof ROLE_KINDS)[number];
 
+/**
+ * V4-239 — Les faits qui ouvrent une querelle de maison (§16.3) : une mort, un
+ * âge atteint, une ruine, un tort entre maisons alliées, une défaite de
+ * l'État, une guerre de l'histoire finie. Jamais un dé nu.
+ */
+export const HOUSE_TRIGGERS = ["death", "coming_of_age", "ruin", "wrong", "defeat", "war"] as const;
+export type HouseTrigger = (typeof HOUSE_TRIGGERS)[number];
+
 /** Un intervalle de −100 à +100 ; une borne absente ne limite pas. */
 const zBounds = {
   min: z.number().int().min(-100).max(100).optional(),
@@ -52,6 +60,13 @@ export const PERSON_STATES = ["dead", "missing", "imprisoned", "ruined", "fled"]
 
 /** V4-241 — Ce qui rend une personne absente de la ville : un état qui l'ôte du jeu, ou `away`, une vie ailleurs. */
 export const ABSENCES = ["dead", "missing", "imprisoned", "fled", "away"] as const;
+
+/**
+ * V4-239 — Les degrés de parenté d'une condition `kin`. `heir` : l'héritier
+ * désigné de la maison du rôle cité ; `house_member` : quelqu'un de sa maison.
+ */
+export const KIN_DEGREES = ["spouse", "parent", "child", "sibling", "heir", "house_member"] as const;
+export type KinDegree = (typeof KIN_DEGREES)[number];
 
 export const zRoleCondition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("motive"), in: z.array(z.enum(MOTIVES)).min(1) }),
@@ -76,6 +91,12 @@ export const zRoleCondition = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("knows_wrong_of"), author: zKey }),
   // V4-241 — Elle a commis un tort que le rôle cité porte, et dont il connaît l'auteur.
   z.object({ kind: z.literal("wronged"), bearer: zKey }),
+  // V4-239 (specs/intrigues.md §18.1) — Les querelles de maisons : ce que la personne testée est pour le rôle cité.
+  z.object({ kind: z.literal("kin"), degrees: z.array(z.enum(KIN_DEGREES)).min(1), to: zKey }),
+  // `same: false` : elle a une maison, et pas celle du rôle cité (qui peut n'en avoir aucune, comme un enfant caché).
+  z.object({ kind: z.literal("house"), same: z.boolean(), as: zKey }),
+  // L'âge en années ; `adult` : à partir de l'âge adulte. Un âge inconnu vaut celui d'un adulte.
+  z.object({ kind: z.literal("age"), adult: z.literal(true).optional(), min: z.number().int().min(0).max(1000).optional(), max: z.number().int().min(0).max(1000).optional() }),
 ]);
 export type RoleCondition = z.infer<typeof zRoleCondition>;
 
@@ -174,6 +195,11 @@ export const zIntrigueTemplate = z
      * meurtre ordinaire ne le porte pas : il existe toujours, et se dit sobrement.
      */
     hard: z.literal("durs").optional(),
+    /**
+     * V4-239 — Un gabarit de MAISON : il ne se tire jamais au sort, un de ces
+     * faits l'ouvre (`declencheursDeMaison`), avec ses rôles de famille posés.
+     */
+    opensOn: z.array(z.enum(HOUSE_TRIGGERS)).min(1).optional(),
   })
   .superRefine((t, ctx) => {
     const roleKeys = t.roles.map((r) => r.key);
@@ -186,11 +212,23 @@ export const zIntrigueTemplate = z
     if (t.follows && !t.roles.some((r) => r.kind === "target")) {
       ctx.addIssue({ code: "custom", message: "un gabarit de suite a une cible : l'auteur du tort" });
     }
+    if (t.opensOn && !t.roles.some((r) => r.conditions.some((c) => c.kind === "kin" || c.kind === "house"))) {
+      ctx.addIssue({ code: "custom", message: "un gabarit de maison a au moins une condition `kin` ou `house`" });
+    }
     // Un rôle ne cite qu'un rôle distribué AVANT lui.
     t.roles.forEach((role, index) => {
       const before = new Set(roleKeys.slice(0, index));
       for (const c of role.conditions) {
-        const cited = c.kind === "relation" || c.kind === "no_relation" ? c.to : c.kind === "same_site" || c.kind === "other_site" ? c.as : c.kind === "knows_wrong_of" ? c.author : c.kind === "wronged" ? c.bearer : null;
+        const cited =
+          c.kind === "relation" || c.kind === "no_relation" || c.kind === "kin"
+            ? c.to
+            : c.kind === "same_site" || c.kind === "other_site" || c.kind === "house"
+              ? c.as
+              : c.kind === "knows_wrong_of"
+                ? c.author
+                : c.kind === "wronged"
+                  ? c.bearer
+                  : null;
         if (cited !== null && !before.has(cited)) {
           ctx.addIssue({ code: "custom", message: `le rôle « ${role.key} » cite « ${cited} », qui n'est pas distribué avant lui` });
         }

@@ -3,7 +3,8 @@ import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
-import type { IntrigueRole, IntrigueTemplate, PERSON_STATES, RegimeAggregate, RoleCondition } from "./template";
+import { AGE_ADULTE } from "../family/ages";
+import type { IntrigueRole, KinDegree, IntrigueTemplate, PERSON_STATES, RegimeAggregate, RoleCondition } from "./template";
 import type { Wrong } from "./wrongs";
 
 /**
@@ -36,6 +37,10 @@ export interface CastPerson {
    * de proches d'une ville noieraient les notables au hasard des rôles.
    */
   familyOnly?: boolean;
+  /** V4-239 — Sa maison, son rang dans la maison (le chef 0, l'héritier 1) et son âge à la semaine du passage, quand on les connaît. */
+  houseId?: string;
+  houseRank?: number;
+  age?: number;
 }
 
 /** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
@@ -122,6 +127,27 @@ function inBounds(value: number, min: number | undefined, max: number | undefine
   return (min === undefined || value >= min) && (max === undefined || value <= max);
 }
 
+/** V4-239 — Ce que `person` est pour `other`, lu dans les relations de famille du vivier et dans les maisons. */
+function estParente(person: CastPerson, degree: KinDegree, other: CastPerson, index: Set<string>): boolean {
+  switch (degree) {
+    case "spouse":
+      return related(index, person.id, ["married_to"], other.id) || related(index, other.id, ["married_to"], person.id);
+    case "parent":
+      return related(index, person.id, ["parent_of"], other.id) || related(index, other.id, ["adopted_by"], person.id);
+    case "child":
+      return related(index, other.id, ["parent_of"], person.id) || related(index, person.id, ["adopted_by"], other.id);
+    case "sibling":
+      return related(index, person.id, ["sibling_of", "half_sibling_of"], other.id) || related(index, other.id, ["sibling_of", "half_sibling_of"], person.id);
+    case "heir":
+      return person.houseId !== undefined && person.houseId === other.houseId && person.houseRank === 1;
+    case "house_member":
+      return person.houseId !== undefined && person.houseId === other.houseId;
+  }
+}
+
+/** Un mineur au vivier : il ne tient un rôle que si ce rôle demande un âge. */
+const estMineur = (p: CastPerson) => p.age !== undefined && p.age < AGE_ADULTE;
+
 function meets(
   person: CastPerson,
   condition: RoleCondition,
@@ -168,6 +194,20 @@ function meets(
     case "wronged": {
       const porteur = cast.get(condition.bearer);
       return porteur ? (pool.torts ?? []).some((t) => t.authorId === person.id && t.knownBy.includes(porteur.id) && t.porteurs.includes(porteur.id)) : false;
+    }
+    case "kin": {
+      const other = cast.get(condition.to);
+      return other ? condition.degrees.some((d) => estParente(person, d, other, index)) : false;
+    }
+    case "house": {
+      const other = cast.get(condition.as);
+      if (!other || person.houseId === undefined) return false;
+      return (person.houseId === other.houseId) === condition.same;
+    }
+    case "age": {
+      if (condition.adult && estMineur(person)) return false;
+      if (person.age === undefined) return condition.max === undefined || condition.max >= AGE_ADULTE;
+      return inBounds(person.age, condition.min, condition.max);
     }
   }
 }
@@ -259,9 +299,10 @@ export function castIntrigue(
 /** Les filtres qui ne dépendent d'aucun autre rôle : on les applique une fois, avant la recherche. */
 function eligible(person: CastPerson, role: IntrigueRole, pool: CastPool, options: CastOptions): boolean {
   if (person.isPlayer && !(options.playerMayTakeRoles && role.playerEligible)) return false;
-  if (person.familyOnly && !role.conditions.some((c) => c.kind === "relation" || c.kind === "knows_wrong_of" || c.kind === "wronged")) return false;
-  // V4-241 : un enfant ne tient aucun rôle ; une intrigue peut blesser ou tuer (les proches mineurs, eux, ne sont pas au vivier).
-  if (person.archetype === "enfant") return false;
+  if (person.familyOnly && !role.conditions.some((c) => c.kind === "relation" || c.kind === "kin" || c.kind === "house" || c.kind === "knows_wrong_of" || c.kind === "wronged")) return false;
+  // V4-239 : un enfant devenu page (un héritier sous tutelle) n'est ni un amant, ni un complice ;
+  // V4-241 : un enfant écrit au wiki non plus, dont on ne connaît que l'archétype.
+  if ((estMineur(person) || person.archetype === "enfant") && !role.conditions.some((c) => c.kind === "age")) return false;
   if (role.kind === "instigator") {
     if (person.isPlayer) return false;
     if (person.siteId !== pool.siteId) return false;

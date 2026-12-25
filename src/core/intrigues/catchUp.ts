@@ -3,6 +3,8 @@ import { chooseIntrigue, type CastAbsent, type CastPool, type TortDuVivier } fro
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { FOLLOW_UP_TEMPLATES, isLethalTemplate } from "./gabaritsDeSuite";
 import { apresLeDenouement, avancerLaRecherche, chainer, cleDeLaCible, departsAnnonces, germerDUnTort, issueDeLaSuite, mortsDIntrigueDeLAnnee, noterLaReponse, oteQuelquUn, plusUnDepart, seuilDeLaPeur, suitesTropNombreuses, villeEpuisee, type PisteDeRecherche, type VilleDuTort } from "./germination";
+import { faitsDeMaison, issueDeLaQuerelle, ouvrirUneQuerelle, reporterSurLesMaisons, type MaisonsDuRattrapage } from "./querelles";
+import { HOUSE_TEMPLATES } from "./gabaritsDeMaison";
 import { advanceIntrigue, effectsSoFar, outcomeEffects, startIntrigue, thwartIntrigue, type IntrigueEvent, type IntrigueState, type ResolvedEffect } from "./progress";
 import { approcheDeLEtape, denouerLaFace, faitDApproche, visePersonnage } from "./approche";
 import type { BandeDeRenommee } from "../reputation/rumeur";
@@ -79,6 +81,10 @@ export interface CityCatchUpInput {
    * transmettent, la maison de chacun.
    */
   familles?: { mineurs: ReadonlySet<string>; morts: ReadonlySet<string>; maisons: Readonly<Record<string, string>> };
+  /** V4-239 — Les maisons de la ville, avec leurs foyers et leurs secrets : ce qui ouvre une querelle (`declencheursDeMaison`). */
+  maisons?: MaisonsDuRattrapage;
+  /** V4-239 — Les morts écrites sur une fiche (`character.death`) : personne → semaine de jeu, `null` sans date utilisable. */
+  mortsDatees?: ReadonlyMap<string, number | null>;
   /** V4-238 — Les torts des crimes de la ville (`tortsDesCrimesDeLaVille`) : chacun entre dans la mémoire à sa semaine. */
   crimes?: readonly Wrong[];
 }
@@ -109,6 +115,8 @@ export interface CityCatchUp {
   weeksSimulated: number;
   /** V4-236 — La mémoire des torts après le rattrapage. */
   wrongs: WrongsBlockData;
+  /** V4-239 — Les torts dont la victime vit dans une autre ville : ils s'écrivent dans le bloc `wrongs` de LA SIENNE (§12.3). */
+  tortsAilleurs: Wrong[];
   /** V4-236 — Ceux qui ont fui un tort (réponse `flee`) : leur fiche porte leur départ. */
   fuites: { personId: string; week: number }[];
   /**
@@ -147,7 +155,7 @@ function porterLEtat(states: Record<string, PersonState>, e: ResolvedEffect): vo
 }
 
 /** L'état de chaque personne touchée par une intrigue, relu des intrigues elles-mêmes. */
-export function personStatesOf(intrigues: readonly IntrigueState[], templates: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES]): Record<string, PersonState> {
+export function personStatesOf(intrigues: readonly IntrigueState[], templates: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES, ...HOUSE_TEMPLATES]): Record<string, PersonState> {
   const out: Record<string, PersonState> = {};
   const ordered = [...intrigues].sort((a, b) => a.startedWeek - b.startedWeek);
   for (const state of ordered) {
@@ -176,6 +184,8 @@ export function consignerLesTorts(
   template: IntrigueTemplate,
   intrigueId: string,
   playerId: string | null,
+  /** V4-239 — La ville de chacun, et où verser les torts dont la victime vit ailleurs. */
+  ailleurs?: { villeDe: (id: string) => string | undefined; torts: Wrong[] },
   /** V4-241 — Les relations connues, pour savoir qui apprend l'auteur d'un tort quand un témoin parle (effet `reveal`). */
   relations: readonly LienEcrit[] = [],
 ): WrongsBlockData {
@@ -189,7 +199,11 @@ export function consignerLesTorts(
       if (res.origine) out = { ...out, live: out.live.map((t) => (t.id === res.origine!.id ? res.origine! : t)) };
       ecrits = res.nouveaux;
     }
-    for (const t of ecrits) out = ajouterAuBloc(out, t, ev.week);
+    for (const t of ecrits) {
+      const ville = ailleurs?.villeDe(t.victimId);
+      if (ailleurs && ville !== undefined && ville !== change.state.siteId) ailleurs.torts.push({ ...t, siteId: ville });
+      else out = ajouterAuBloc(out, t, ev.week);
+    }
     for (const e of ev.effects) if (e.kind === "reveal") out = revelerLAuteur(out, { temoin: e.witness, auteur: e.author }, { relations, joueur: playerId }, ev.week);
   }
   return out;
@@ -198,7 +212,7 @@ export function consignerLesTorts(
 export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   const templates = input.templates ?? INTRIGUE_TEMPLATES;
   const followUps = input.followUps ?? FOLLOW_UP_TEMPLATES;
-  const lookup = [...templates, ...followUps];
+  const lookup = [...templates, ...followUps, ...HOUSE_TEMPLATES];
   const siteId = input.pool.siteId;
   const last = input.lastWeek ?? input.toWeek - FIRST_VISIT_WEEKS;
   const semaines = semainesDuRattrapage(input.lastWeek, input.toWeek);
@@ -215,10 +229,15 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   }));
   let bloc: WrongsBlockData = input.wrongs ?? DEFAULT_WRONGS_BLOCK_DATA;
   const states = { ...personStatesOf(input.intrigues, lookup), ...fuyards(bloc), ...(input.outOfPlay ?? {}) };
+  // V4-239 : les morts et leur semaine, d'où qu'elles viennent (une fiche, une intrigue, un tort de mort).
+  const mortsDatees = new Map<string, number | null>(input.mortsDatees ?? []);
+  for (const id of mortsDatees.keys()) states[id] = "dead";
+  for (const [id, s] of Object.entries(states)) if (s === "dead" && !mortsDatees.has(id)) mortsDatees.set(id, null);
   const target = intrigueTarget(input.density, input.population, input.pool.regime);
   const castOptions = destinyCastOptions(input.destiny);
   const joueur = input.pool.people.find((p) => p.isPlayer)?.id ?? null;
-  const gens = new Map(input.pool.people.map((p) => [p.id, p]));
+  const gens = new Map([...(input.maisons?.reserve ?? []), ...input.pool.people].map((p) => [p.id, p]));
+  const tortsAilleurs: Wrong[] = [];
   const renommee = input.joueur?.renommee;
   const ville: VilleDuTort = { regime: input.pool.regime, gens, ...(renommee ? { renommeeDuJoueur: renommee } : {}) };
   const fuites: CityCatchUp["fuites"] = [];
@@ -245,8 +264,11 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   };
 
   const ecrireLesTorts = (item: (typeof all)[number], template: IntrigueTemplate, ev: IntrigueEvent) => {
-    bloc = consignerLesTorts(bloc, { state: item.state, events: [ev] }, template, item.id, joueur, input.pool.relations as readonly LienEcrit[]);
-    for (const e of ev.effects) porterLEtat(states, e);
+    bloc = consignerLesTorts(bloc, { state: item.state, events: [ev] }, template, item.id, joueur, { villeDe: (id) => gens.get(id)?.siteId, torts: tortsAilleurs }, input.pool.relations as readonly LienEcrit[]);
+    for (const e of ev.effects) {
+      porterLEtat(states, e);
+      if (e.kind === "state" && e.state === "dead" && (mortsDatees.get(e.person) ?? null) === null) mortsDatees.set(e.person, ev.week);
+    }
   };
 
   for (let week = from + 1; week <= input.toWeek; week++) {
@@ -294,9 +316,10 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       if (step.events.length === 0) continue;
       let events = step.events;
       let state = step.state;
-      // V4-236 : une plainte peut être déboutée, un prix du sang refusé.
+      // V4-236 : une plainte peut être déboutée, un prix du sang refusé. V4-239 : une succession, perdue.
       const fin = events.at(-1)!;
-      if (template.follows && fin.kind === "succeeded" && issueDeLaSuite(state, template, ville) === "failure") {
+      const juge = template.follows ? issueDeLaSuite(state, template, ville) : template.opensOn ? issueDeLaQuerelle(state, input.pool.regime) : "success";
+      if (fin.kind === "succeeded" && juge === "failure") {
         const echec = thwartIntrigue({ ...state, status: "active", endedWeek: null }, template, fin.week);
         events = [...events.slice(0, -1), ...echec.events];
         state = echec.state;
@@ -309,6 +332,11 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
 
     // 2. L'entretien de la mémoire : un auteur mort laisse son tort orphelin, un tort usé s'éteint.
     const morts = new Set(Object.entries(states).filter(([, s]) => s === "dead").map(([id]) => id));
+    const faits = input.maisons
+      ? faitsDeMaison({ intrigues: all.map((i) => i.state), bloc, morts: mortsDatees, horsJeu: new Set(Object.keys(outOfPlayOnly(states))) })
+      : null;
+    // V4-239 : un tort légendaire dont l'auteur est mort se reporte sur sa maison, avant d'être orphelin.
+    if (faits && input.maisons) bloc = reporterSurLesMaisons(bloc, input.maisons, input.familles?.maisons ?? {}, faits, week);
     bloc = entretenirLeBloc(bloc, week, morts);
 
     // 3. Une intrigue peut germer. Pas sur une semaine déjà passée au crible :
@@ -377,9 +405,22 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       entrer(item, n.template, week);
       continue;
     }
+    // 3b. V4-239 : les querelles de maisons, ouvertes par un fait (§16.3), avant tout hasard ; un tort qui attend sa place ne les retient pas.
+    if (faits && input.maisons) {
+      const q = ouvrirUneQuerelle(input.maisons, faits, pool, actives, { density: input.density, semaine: week, occupes: busyInstigators, playerMayTakeRoles: castOptions.playerMayTakeRoles }, deriveSeed(input.gameSeed, "germe-querelle", siteId, week));
+      if (q) {
+        const born = startIntrigue(q.casting, q.template, week);
+        const state: IntrigueState = { ...born.state, houseTrigger: { houseId: q.declencheur.houseId, about: q.declencheur.about }, ...(q.declencheur.wrongId ? { wrongId: q.declencheur.wrongId } : {}) };
+        const item = { index: null, state, events: born.events, id: idProvisoire(state), touched: true };
+        all.push(item);
+        for (const ev of born.events) ecrireLesTorts(item, q.template, ev);
+        continue;
+      }
+    }
+
     if (germe.attend && !auHasard) continue;
 
-    // 3b. Le hasard ensuite : ce qui ouvre des chaînes neuves dans une ville calme.
+    // 3c. Le hasard ensuite : ce qui ouvre des chaînes neuves dans une ville calme.
     const lastEnd = ofCity.reduce<number | null>((m, i) => (i.state.endedWeek === null ? m : Math.max(m ?? -Infinity, i.state.endedWeek)), null);
     if (!canGerminate(input.density, actives.length, target, lastEnd === null ? null : week - lastEnd)) continue;
     // Frein 4, étendu au tirage : une ville qui a peur ne voit pas naître de complot qui tue ; épuisée, plus rien qui ôte quelqu'un.
@@ -390,7 +431,7 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       authorId: t.authorId,
       victimId: t.victimId,
       knownBy: t.knownBy,
-      porteurs: porteursDuTort(t, { relations: input.pool.relations as readonly LienEcrit[], morts, joueur }, week).map((p) => p.id),
+      porteurs: porteursDuTort(t, { relations: input.pool.relations as readonly LienEcrit[], morts, joueur, ...(input.familles ? { maisons: input.familles.maisons } : {}) }, week).map((p) => p.id),
     }));
     const casting = chooseIntrigue(tirables, { ...pool, absents, torts }, deriveSeed(input.gameSeed, "germe", siteId, week), { ...castOptions, busyInstigators, ...(input.themesDurs ? { themesDurs: true } : {}) });
     if (!casting) continue;
@@ -435,6 +476,7 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
     lastWeek: Math.max(input.toWeek, last),
     weeksSimulated,
     wrongs: bloc,
+    tortsAilleurs,
     fuites,
     approches,
   };

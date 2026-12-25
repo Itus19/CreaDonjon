@@ -484,6 +484,12 @@ export function renommerLesIntrigues(bloc: WrongsBlockData, fiches: ReadonlyMap<
 
 // ——— Ce qui écrit un tort (§12.2) ———
 
+/** La semaine que dit un identifiant de tort ; `null` s'il n'en est pas un. */
+export function semaineDuTort(id: string): number | null {
+  const m = /^wrong:(-?\d+):/.exec(id);
+  return m ? Number(m[1]) : null;
+}
+
 export const wrongId = (semaine: number, victime: string, nature: WrongKind) => `wrong:${semaine}:${victime}:${nature}`;
 
 /** Les états voulus qui donnent un tort. `fled` n'en donne pas. */
@@ -560,10 +566,11 @@ export function tortDeLEffet(effet: ResolvedEffect, d: DistributionDuTort, semai
   if (!auteur || auteur === victime) return null;
 
   const temoins = d.template.roles
-    .filter((r) => r.kind === "accomplice" || r.kind === "witness")
+    // V4-239 : une querelle de maison se fait au grand jour, la maison visée sait qui la mène.
+    .filter((r) => r.kind === "accomplice" || r.kind === "witness" || (d.template.opensOn !== undefined && r.kind === "target"))
     .map((r) => d.state.roles[r.key] ?? null)
     .filter((id): id is string => id !== null);
-  const victimeSait = !LA_VICTIME_IGNORE.has(nature);
+  const victimeSait = d.template.opensOn !== undefined || !LA_VICTIME_IGNORE.has(nature);
   const knownBy = [...new Set([...(victimeSait ? [victime] : []), ...temoins])].filter((id) => id !== auteur && id !== d.playerId).slice(0, 12);
 
   return {

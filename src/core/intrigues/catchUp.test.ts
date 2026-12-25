@@ -136,7 +136,7 @@ describe("V4-241 : rendre une personne, faire parler un témoin, borner les suit
     const autre: Wrong = { ...tort, id: "wrong:91:mort2:death", victimId: "mort2", knownBy: [] };
     const bloc = { __v: 1 as const, live: [tort, autre], past: [] };
     const relations = [{ from: "veuve", type: "married_to", to: "mort" }, { from: "frere", type: "sibling_of", to: "mort2" }];
-    const out = consignerLesTorts(bloc, thwartIntrigue(state, template, 101), template, "i", null, relations);
+    const out = consignerLesTorts(bloc, thwartIntrigue(state, template, 101), template, "i", null, undefined, relations);
     expect(out.live[0]!.knownBy).toEqual([temoin, "veuve"]);
     // Ce que le témoin ne savait pas reste ignoré.
     expect(out.live[1]!.knownBy).toEqual([]);

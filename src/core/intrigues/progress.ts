@@ -56,6 +56,12 @@ export const zIntrigueState = z.object({
   /** V4-236 — le tort dont naît une intrigue de suite (specs/intrigues.md §18.2). Sans changer `__v`. */
   wrongId: z.string().min(1).max(200).optional(),
   /**
+   * V4-239 — une querelle de maison : la maison, et le fait qui l'a ouverte
+   * (`about` : la personne morte ou devenue adulte, la paire de maisons
+   * alliées, la guerre). Un même fait n'ouvre pas deux fois le même gabarit.
+   */
+  houseTrigger: z.object({ houseId: z.string().min(1).max(200), about: z.string().min(1).max(500) }).optional(),
+  /**
    * V4-236 — la phase de recherche (§14) : le porteur ne sait pas qui est
    * l'auteur. La cible reste vide et l'intrigue n'avance pas tant qu'il ne
    * l'a pas trouvé ; `since` est la semaine où il a commencé à chercher.

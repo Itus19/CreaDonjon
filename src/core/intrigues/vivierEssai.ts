@@ -1,4 +1,6 @@
 import type { CastPerson, CastPool, CastRelation } from "./casting";
+import type { MaisonDetaillee, MembreDeMaison } from "../family/houses";
+import type { MaisonsDuRattrapage } from "./querelles";
 
 /**
  * Le vivier de test des intrigues (V3.2-110) : Hornver, la capitale du monde
@@ -118,3 +120,108 @@ export const VIVIER_DES_GABARITS: CastPool = {
   absents: [p("prisonnier_joss", "journalier", "comfort"), p("disparu_noll", "voyageur", "knowledge")].map((x) => ({ ...x, etat: x.id === "prisonnier_joss" ? ("imprisoned" as const) : ("missing" as const) })),
   torts: [{ authorId: "coupable_ruben", victimId: "spolie_garin", knownBy: ["spolie_garin", "servante_nele"], porteurs: ["spolie_garin"] }],
 };
+
+// ——— V4-239 : trois maisons, et une quatrième dans une autre ville ———
+
+const AILLEURS = "v-ostral";
+const noble = (id: string, houseId: string, houseRank: number, age: number, extra: Partial<CastPerson> = {}): CastPerson => ({ id, siteId: SITE, motive: "reputation", archetype: houseRank === 0 ? "noble" : null, poles: {}, isPlayer: false, houseId, houseRank, age, ...(houseRank === 0 ? {} : { familyOnly: true }), ...extra });
+const membre = (id: string, lien: MembreDeMaison["lien"], age: number, extra: Partial<MembreDeMaison> = {}): MembreDeMaison => ({ id, lien, age, naissance: 0, vivant: true, marie: false, ...extra });
+
+const DES_MAISONS: CastPerson[] = [
+  noble("orso", "valombre", 0, 58),
+  noble("renaud", "valombre", 1, 24),
+  noble("isaure", "valombre", 2, 21),
+  noble("blanche", "valombre", 3, 40),
+  noble("aude", "valombre", 4, 52),
+  noble("mahaut", "corvault", 0, 55),
+  noble("lucan", "corvault", 1, 26),
+  noble("eudes", "corvault", 2, 47),
+  noble("garin", "corvault", 3, 44),
+  noble("bertin", "serre", 0, 41),
+  noble("alix", "serre", 3, 35),
+  noble("odile", "serre", 4, 38),
+];
+
+/** Ceux qu'une querelle fait entrer en jeu : deux mineurs, un enfant caché, une maison d'ailleurs. */
+const EN_RESERVE: CastPerson[] = [
+  noble("clio", "serre", 1, 9),
+  noble("odon", "serre", 2, 6),
+  { id: "sylvain", siteId: SITE, motive: "wealth", archetype: null, poles: {}, isPlayer: false, familyOnly: true, age: 19 },
+  noble("aymar", "ostral", 0, 50, { siteId: AILLEURS }),
+  noble("nolwenn", "ostral", 1, 14, { siteId: AILLEURS }),
+  noble("aymeric", "ostral", 2, 36, { siteId: AILLEURS }),
+];
+
+const LIENS_DES_MAISONS: CastRelation[] = [
+  ...["renaud", "isaure"].map((e) => rel("orso", "parent_of", e)),
+  rel("aude", "married_to", "orso"),
+  rel("aude", "parent_of", "renaud"),
+  rel("aude", "parent_of", "isaure"),
+  rel("isaure", "sibling_of", "renaud"),
+  rel("blanche", "sibling_of", "orso"),
+  rel("blanche", "married_to", "eudes"),
+  rel("mahaut", "parent_of", "lucan"),
+  rel("eudes", "sibling_of", "mahaut"),
+  rel("garin", "sibling_of", "mahaut"),
+  rel("eudes", "sibling_of", "garin"),
+  ...["clio", "odon"].flatMap((e) => [rel("bertin", "parent_of", e), rel("odile", "parent_of", e)]),
+  rel("clio", "sibling_of", "odon"),
+  rel("bertin", "married_to", "odile"),
+  rel("alix", "sibling_of", "bertin"),
+  rel("alix", "married_to", "aymeric"),
+  rel("aymar", "parent_of", "nolwenn"),
+  rel("capitaine_brann", "serves", "renaud"),
+  rel("garde_tobin", "friend_of", "isaure"),
+];
+
+const maison = (id: string, chefId: string, rangs: string[], heritierId: string, alliances: MaisonDetaillee["alliances"], foyers: MaisonDetaillee["foyers"], secrets: Partial<Pick<MaisonDetaillee, "desherites" | "enfantsCaches">> = {}): MaisonDetaillee => ({
+  id,
+  name: null,
+  cityId: SITE,
+  chefId,
+  rangs: Object.fromEntries(rangs.map((x, i) => [x, i])),
+  heritierId,
+  alliances,
+  foyers,
+  desherites: [],
+  enfantsCaches: [],
+  ...secrets,
+});
+
+export const TROIS_MAISONS: readonly MaisonDetaillee[] = [
+  maison("valombre", "orso", ["orso", "renaud", "isaure", "blanche", "aude"], "renaud", [{ maisonId: "corvault", parId: "blanche", avecId: "eudes" }], {
+    orso: [membre("aude", "spouse", 52, { marie: true }), membre("renaud", "child", 24), membre("isaure", "child", 21), membre("blanche", "sibling", 40, { marie: true })],
+    renaud: [membre("isaure", "sibling", 21)],
+    isaure: [membre("renaud", "sibling", 24)],
+  }, { enfantsCaches: [{ id: "sylvain", parentId: "orso", age: 19, naissance: 0 }] }),
+  maison("corvault", "mahaut", ["mahaut", "lucan", "eudes", "garin"], "lucan", [{ maisonId: "valombre", parId: "eudes", avecId: "blanche" }], {
+    mahaut: [membre("lucan", "child", 26), membre("eudes", "sibling", 47, { marie: true }), membre("garin", "sibling", 44)],
+    lucan: [],
+  }, { desherites: ["garin"] }),
+  maison("serre", "bertin", ["bertin", "clio", "odon", "alix", "odile"], "clio", [{ maisonId: "ostral", parId: "alix", avecId: "aymeric" }], {
+    bertin: [membre("odile", "spouse", 38, { marie: true }), membre("clio", "child", 9), membre("odon", "child", 6), membre("alix", "sibling", 35, { marie: true })],
+    clio: [membre("odon", "sibling", 6)],
+  }),
+];
+
+/** Ce que le serveur sait des maisons de Hornver : la guerre qu'elle a gagnée contre l'État d'Ostral il y a six ans. */
+export const MAISONS_ESSAI: MaisonsDuRattrapage = {
+  houses: TROIS_MAISONS,
+  reserve: EN_RESERVE,
+  voisines: [
+    {
+      id: "ostral",
+      chefId: "aymar",
+      cityId: AILLEURS,
+      stateId: "s-vriia",
+      foyer: { personneId: "aymar", age: 50, secrets: [], proches: [{ id: "nolwenn", lien: "child", age: 14, vivant: true, calcule: true }, { id: "aymeric", lien: "sibling", age: 36, vivant: true, calcule: true }] },
+    },
+  ],
+  guerres: [{ id: "history:war_end:348:s-vriia+s-grania", annees: 6, camp: "vainqueur", ennemis: ["s-vriia"] }],
+};
+
+/** Le vivier de Hornver avec ses trois maisons ; ceux de la réserve n'y sont pas. */
+export const VIVIER_TROIS_MAISONS: CastPool = { ...VIVIER_ESSAI, people: [...people, ...DES_MAISONS], relations: [...relations, ...LIENS_DES_MAISONS] };
+/** La maison de chacun, comme `liensDeFamille` la rend. */
+export const MAISON_DE_CHACUN: Readonly<Record<string, string>> = Object.fromEntries(TROIS_MAISONS.flatMap((m) => Object.keys(m.rangs).map((id) => [id, m.id])));
+export const MINEURS_ESSAI: ReadonlySet<string> = new Set(["clio", "odon", "nolwenn"]);

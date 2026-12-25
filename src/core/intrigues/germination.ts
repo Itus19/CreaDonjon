@@ -12,6 +12,7 @@ import {
   chaineDesTorts,
   eteindre,
   porteursDuTort,
+  semaineDuTort,
   SEUIL_DE_REPONSE,
   type FollowUpAnswer,
   type LienEcrit,
@@ -407,9 +408,9 @@ export const FENETRE_DE_L_ALTERNANCE = 6;
  * un tort, les suites l'emportaient (55 %) et la ville ne faisait plus que
  * ressasser. Le tort n'est pas perdu : il attend son tour.
  */
-export function suitesTropNombreuses(deLaVille: readonly Pick<IntrigueState, "startedWeek" | "wrongId">[]): boolean {
+export function suitesTropNombreuses(deLaVille: readonly Pick<IntrigueState, "startedWeek" | "wrongId" | "houseTrigger">[]): boolean {
   const dernieres = [...deLaVille].sort((a, b) => b.startedWeek - a.startedWeek).slice(0, FENETRE_DE_L_ALTERNANCE);
-  return dernieres.length === FENETRE_DE_L_ALTERNANCE && dernieres.filter((i) => i.wrongId !== undefined).length > FENETRE_DE_L_ALTERNANCE / 2;
+  return dernieres.length === FENETRE_DE_L_ALTERNANCE && dernieres.filter((i) => i.wrongId !== undefined && !i.houseTrigger).length > FENETRE_DE_L_ALTERNANCE / 2;
 }
 
 /** Un gabarit qui ôte quelqu'un de la ville : une mort, une geôle, une disparition, une fuite, à une étape ou à la réussite. */
@@ -417,16 +418,11 @@ export function oteQuelquUn(t: IntrigueTemplate): boolean {
   return [...t.stages.flatMap((s) => s.effects), ...t.outcomes.success].some((e) => e.kind === "state" && e.state !== "ruined");
 }
 
-const semaineDeLIdentifiant = (id: string): number | null => {
-  const m = /^wrong:(-?\d+):/.exec(id);
-  return m ? Number(m[1]) : null;
-};
-
 /** Les morts d'intrigue de la ville dans les cinquante-deux dernières semaines, lues dans la mémoire des torts. */
 export function mortsDIntrigueDeLAnnee(bloc: WrongsBlockData, semaine: number): number {
   const dansLAnnee = (w: number | null) => w !== null && w > semaine - 52 && w <= semaine;
   const vivants = bloc.live.filter((t) => t.kind === "death" && t.cause.kind === "intrigue" && dansLAnnee(t.week)).map((t) => t.id);
-  const passes = bloc.past.filter((t) => t.kind === "death" && t.cause.kind === "intrigue" && dansLAnnee(semaineDeLIdentifiant(t.id))).map((t) => t.id);
+  const passes = bloc.past.filter((t) => t.kind === "death" && t.cause.kind === "intrigue" && dansLAnnee(semaineDuTort(t.id))).map((t) => t.id);
   return new Set([...vivants, ...passes]).size;
 }
 
@@ -517,7 +513,7 @@ export function germerDUnTort(torts: readonly Wrong[], vivier: CastPool, actives
   const gens = new Map(vivier.people.map((p) => [p.id, p]));
   const ville: VilleDuTort = { regime: vivier.regime, gens, ...(reglage.renommeeDuJoueur ? { renommeeDuJoueur: reglage.renommeeDuJoueur } : {}) };
   const liens = { relations: vivier.relations as readonly LienEcrit[], morts: reglage.morts ?? new Set<string>(), mineurs: reglage.mineurs ?? new Set<string>(), ...(reglage.maisons ? { maisons: reglage.maisons } : {}), joueur: reglage.joueurId ?? null };
-  const suitesActives = actives.filter((s) => s.status === "active" && s.wrongId !== undefined).length;
+  const suitesActives = actives.filter((s) => s.status === "active" && s.wrongId !== undefined && !s.houseTrigger).length;
   const actifs = actives.filter((s) => s.status === "active").length;
   const borne = suitesActives < BORNE_DES_SUITES[reglage.density] && actifs < reglage.cible + 1;
   const peur = reglage.epuisee === true || reglage.mortsDeLAnnee > seuilDeLaPeur(reglage.population);
