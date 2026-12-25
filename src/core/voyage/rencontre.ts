@@ -14,6 +14,9 @@ import { TERRAIN_RULES, type TravelTerrain } from "./terrain";
  * 2024 ; les PX aussi (`source_raw.xp`). Fonctions pures.
  */
 
+/** Une bête du terrain, des brigands, ou (V4-240) les créatures d'une menace née de l'histoire. */
+export type GenreDeRencontre = "bete" | "brigands" | "menace";
+
 export interface Creature {
   key: string;
   xp: number;
@@ -75,22 +78,26 @@ export interface CreatureTiree extends Creature {
  * manque ou si rien ne tient dans le budget.
  */
 export function compositionDeRencontre(p: {
-  genre: "bete" | "brigands";
+  genre: GenreDeRencontre;
   terrain: TravelTerrain;
   levels: readonly number[];
   danger: RoadDanger;
   seed: number;
   table: readonly EncounterBudgetRow[] | null;
+  /** V4-240 — les créatures de la menace, prises aux fiches du ruleset (`creaturesDeLaMenace`) ; seul le genre `menace` les lit. */
+  menace?: readonly Creature[];
 }): CreatureTiree[] {
   if (!p.table || p.levels.length === 0) return [];
   const band = difficulteTiree(p.danger, p.seed);
   // Un niveau hors table : pas de rencontre plutôt qu'un budget inventé.
   if (p.levels.some((l) => !p.table?.some((r) => r.level === l))) return [];
   const budget = encounterBudget(p.levels, band, p.table);
-  const pool = (p.genre === "brigands" ? BRIGANDS : FAUNE[p.terrain]).filter((c) => c.xp <= budget);
+  const pool = (p.genre === "menace" ? (p.menace ?? []) : p.genre === "brigands" ? BRIGANDS : FAUNE[p.terrain]).filter((c) => c.xp <= budget);
   // Une bête d'une seule espèce : une meute de loups, pas un loup, un ours et un serpent ensemble.
   const rng = new SeededRng(deriveSeed(p.seed, "composition"));
-  const choix = p.genre === "bete" && pool.length > 0 ? [pool[rng.nextInt(pool.length)]] : pool;
+  // V4-240 : une menace envoie une ou deux espèces, sinon ses morts, ses nuées et ses vases se mêleraient au hasard.
+  const uneEspece = () => pool[rng.nextInt(pool.length)]!;
+  const choix = pool.length === 0 || p.genre === "brigands" ? pool : p.genre === "bete" ? [uneEspece()] : [...new Set([uneEspece(), uneEspece()])];
   const tirage = generateRandomEncounter(budget, choix.map((c) => ({ entryKey: c.key, xp: c.xp })), rng);
   const out: CreatureTiree[] = [];
   for (const { entryKey, count } of tirage) {

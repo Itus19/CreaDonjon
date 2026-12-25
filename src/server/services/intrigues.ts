@@ -54,6 +54,7 @@ import { formatCpFr } from "@/src/i18n/fr";
 import { lireLaReserveDeRumeurs } from "@/src/server/services/reputation";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
+import { ecrireDansLaFrise, ecrireRegime, releveDuTour, releverIntrigue, weekOfDay, type Releve } from "@/src/server/services/effetsDIntrigue";
 import { getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
@@ -83,6 +84,8 @@ import { readGameSeed, readTableSettings } from "@/src/server/services/tableSett
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
 
+export { weekOfDay };
+
 type TypedClient = SupabaseClient<Database>;
 
 /**
@@ -111,11 +114,6 @@ type TypedClient = SupabaseClient<Database>;
  * bloc ; les écritures suivent ce qui s'est passé (le plus souvent aucune ou
  * une ou deux).
  */
-
-/** La semaine de jeu d'un jour de la scène (jour 1 = semaine 0). */
-export function weekOfDay(day: number): number {
-  return Math.floor(Math.max(0, day - 1) / 7);
-}
 
 const STATUS_LABEL: Record<"succeeded" | "thwarted" | "fizzled", string> = {
   succeeded: "aboutie",
@@ -970,54 +968,14 @@ async function ecrireDenouement(
     releve?: Releve;
   }
 ): Promise<void> {
-  // Sans date de départ au calendrier, la frise ne sait pas placer l'entrée.
-  if (!p.date) return;
-  const entryId = crypto.randomUUID();
-  const res = await addTimelineEvent(supabase, {
+  await ecrireDansLaFrise(supabase, {
     worldId: p.worldId,
-    userId: p.callerId,
-    target: { kind: "world" },
-    entryId,
-    event: {
-      date: p.date,
-      kind: "custom",
-      title: `${p.dressing?.name ?? p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
-      summary: p.dressing?.summary ?? p.template.summary,
-      visibility: { level: "gm", scopeId: null },
-      scope: "detail",
-    },
+    callerId: p.callerId,
+    title: `${p.dressing?.name ?? p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
+    summary: p.dressing?.summary ?? p.template.summary,
+    date: p.date,
+    releve: p.releve,
   });
-  if (!res.ok) console.error("Dénouement d'intrigue absent de la frise", p.template.key, res.reason);
-  else if (p.releve) await p.releve.ecrire({ kind: "timeline_entry_added", entry_id: entryId });
-}
-
-async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: CityFound; regime: RegimeBlockData; releve?: Releve }): Promise<void> {
-  const existing = p.city.regime;
-  if (existing) {
-    if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: existing.id, data: existing.data });
-    const saved = await updateBlockContent(supabase, {
-      id: existing.id,
-      expectedVersion: existing.version,
-      display: existing.display,
-      data: p.regime,
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      changedBy: p.callerId,
-    });
-    if (!saved.ok) console.error("Régime de la ville non mis à jour", existing.id, saved.reason);
-    return;
-  }
-  const created = await createBlockWithData(supabase, {
-    entityId: p.city.cityId,
-    blockType: "regime",
-    label: "Régime",
-    visibilityLevel: "gm",
-    visibilityScopeId: null,
-    createdBy: p.callerId,
-    data: p.regime,
-  });
-  if (!created.ok) console.error("Régime de la ville non créé", p.city.cityId);
-  else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "regime" });
 }
 
 /** V4-236 — La mémoire des torts de la ville, lue ; `null` si le bloc est illisible (rien n'y sera écrit). */
@@ -1680,23 +1638,6 @@ export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string;
 }
 
 /**
- * V3.2-112 — Le relevé d'une intrigue avant qu'un tour la change : un
- * `world_update` sans note (le fil ne le montre pas, la ligne du tour non
- * plus), dont « Annuler ce tour » remet le bloc (`restaurerIntrigues`). Le
- * fil n'envoie jamais le payload au client : le relevé reste un secret du MJ.
- */
-async function releverIntrigue(supabase: TypedClient, p: { sessionId: string; callerId: string; blockId: string; data: IntrigueState }): Promise<void> {
-  await insertSessionEvent(supabase, {
-    sessionId: p.sessionId,
-    seq: await nextEventSeq(supabase, p.sessionId),
-    kind: "world_update",
-    actor: "system",
-    actorUserId: p.callerId,
-    payload: { __v: 1, note: "", intrigue_before: { block_id: p.blockId, data: p.data } } as unknown as Json,
-  });
-}
-
-/**
  * V3.2-112 — « Annuler ce tour » remet les intrigues que le tour a changées
  * telles qu'elles étaient (relevés `intrigue_before`). L'état des personnes se
  * relit des intrigues : il revient avec elles. Rend le nombre de blocs remis.
@@ -1723,48 +1664,6 @@ export async function restaurerIntrigues(supabase: TypedClient, p: { avant: read
     else console.error("Intrigue non restaurée à l'annulation", r.block_id, ecrit.reason);
   }
   return n;
-}
-
-/** V3.2-112 — Ce qui relève les effets de bord d'une intrigue pendant un tour. */
-interface Releve {
-  campaignId: string;
-  ecrire: (effet: IntrigueSideEffect) => Promise<void>;
-  /** V3.2-145 : l'état d'un bloc `intrigue` avant que le tour le change. */
-  intrigue: (blockId: string, data: IntrigueState) => Promise<void>;
-  /** V3.2-145 : un relevé vide du tour, dont l'identifiant marque ce que la table `npc_knowledge` apprend pendant ce tour. */
-  evenement: () => Promise<string>;
-}
-
-/** V3.2-145 — Le relevé d'un tour : chaque écriture du moteur des intrigues pendant ce tour est notée, pour que « Annuler ce tour » la défasse. */
-function releveDuTour(supabase: TypedClient, p: { campaignId: string; sessionId: string; callerId: string }): Releve {
-  return {
-    campaignId: p.campaignId,
-    ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }),
-    intrigue: (blockId, data) => releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId, data }),
-    evenement: async () =>
-      (
-        await insertSessionEvent(supabase, {
-          sessionId: p.sessionId,
-          seq: await nextEventSeq(supabase, p.sessionId),
-          kind: "world_update",
-          actor: "system",
-          actorUserId: p.callerId,
-          payload: { __v: 1, note: "" } as unknown as Json,
-        })
-      ).id,
-  };
-}
-
-/** Un effet de bord relevé : un `world_update` sans note, invisible dans le fil, payload jamais envoyé au client. */
-async function releverEffet(supabase: TypedClient, p: { sessionId: string; callerId: string; effet: IntrigueSideEffect }): Promise<void> {
-  await insertSessionEvent(supabase, {
-    sessionId: p.sessionId,
-    seq: await nextEventSeq(supabase, p.sessionId),
-    kind: "world_update",
-    actor: "system",
-    actorUserId: p.callerId,
-    payload: { __v: 1, note: "", intrigue_effect: p.effet } as unknown as Json,
-  });
 }
 
 /**

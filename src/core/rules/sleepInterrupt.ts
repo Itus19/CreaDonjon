@@ -1,3 +1,4 @@
+import type { GenreDeRencontre } from "../voyage/rencontre";
 import { advanceTime, type GameTime } from "./scene";
 
 /**
@@ -17,7 +18,7 @@ export interface EvenementDeNuit {
   /** DD de Perception passive pour qu'il réveille ; `null` : il réveille toujours (une attaque). */
   reveil: number | null;
   /** Une rencontre hostile de la route, à faire prendre corps (V3.2-227). */
-  rencontre?: { genre: "bete" | "brigands"; seed: number };
+  rencontre?: { genre: GenreDeRencontre; seed: number };
 }
 
 export interface NuitCoupee {

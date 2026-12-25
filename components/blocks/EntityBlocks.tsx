@@ -185,6 +185,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   place_traits: "Particularités du lieu",
   world_magic: "Magie du lieu",
   wrongs: "Torts",
+  threat: "Menace",
 };
 
 /** V3.1-189 : les blocs image de la fiche, par identifiant, pour les images posees dans le texte. */
@@ -645,6 +646,9 @@ export function BarreAjoutBloc({
               type !== "generated_world" &&
               // V3.2-109 : seul le moteur fait naître une intrigue.
               type !== "intrigue" &&
+              // V4-235, V4-240 : ni un tort, ni une menace.
+              type !== "wrongs" &&
+              type !== "threat" &&
               // V3.2-124 : seul le moteur retouche un plan.
               type !== "space_plan" &&
               type !== "map_geometry" &&
@@ -899,8 +903,8 @@ export default function EntityBlocks({
   }
 
   // V4-196 : les « Particularités du lieu » s'affichent dans l'en-tête (pastilles), jamais comme un bloc de la liste.
-  // V4-235 : la mémoire des torts d'une ville est une donnée du moteur, sans vue pour l'instant.
-  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs").sort(
+  // V4-235 : la mémoire des torts d'une ville est une donnée du moteur, sans vue pour l'instant. V4-240 : une menace aussi.
+  const sortedBlocks = blocks.filter((b) => b.blockType !== "place_traits" && b.blockType !== "wrongs" && b.blockType !== "threat").sort(
     (a, b) => a.displayOrder - b.displayOrder,
   );
   const characterBlock = blocks.find((b) => b.blockType === "character");

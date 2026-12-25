@@ -42,6 +42,8 @@ export interface TypeImprevu {
   retard?: readonly [number, number];
   /** Le jet que le moteur demande (ADR 0113) et d'où vient le DD. */
   jet?: { competence: Skill; dd: "navigation" | "search" | number };
+  /** V4-240 — n'arrive que sur un tronçon où une menace rôde. */
+  menace?: true;
   /** V3.2-229 — n'arrive que pendant le sommeil (un bruit dans la nuit). */
   sommeil?: true;
   /** V3.2-229 — DD de Perception passive pour qu'il réveille le personnage endormi. */
@@ -64,7 +66,12 @@ export const TYPES_IMPREVUS: readonly TypeImprevu[] = [
   { key: "intemperie", genre: "intemperie", base: 0.1, sensitivity: {}, phrase: "Une averse violente oblige à s'abriter un moment.", retard: [1, 2] },
   { key: "bruit_nocturne", genre: "alerte", base: 0.4, sommeil: true, reveil: 10, sensitivity: {}, phrase: "Un bruit dans la nuit, tout près du campement : une branche qui craque." },
   { key: "egarement", genre: "egarement", base: 0.3, liens: { road: 0, trail: 1 }, sensitivity: {}, phrase: "Le sentier se perd ; il faut retrouver son chemin.", jet: { competence: "survival", dd: "navigation" } },
+  // V4-240 : la menace née de l'histoire, sur les routes qui touchent la ville menacée ou sa source ; ses créatures viennent du ruleset.
+  { key: "menace", genre: "hostile", base: 0.15, menace: true, sensitivity: {}, phrase: "Ce qui rôde dans la région coupe le chemin." },
 ];
+
+/** V4-240 — Ce que chaque étape d'une menace fait au taux de ses rencontres : rares aux premiers signes, les routes coupées à la troisième. */
+export const FACTEUR_DE_LA_MENACE = [0.5, 1, 4, 4] as const;
 
 /**
  * V3.2-232 — Les imprévus en mer : le navire vogue jour et nuit, le taux
@@ -91,6 +98,8 @@ export interface LieuDeRoute {
   kmDeLaVille: number;
   /** L'ordre du régime au départ ; `null` : neutre. */
   regime: RegimeValues | null;
+  /** V4-240 — l'étape de la menace qui rôde sur ce tronçon (0 à 3) ; absente : aucune. */
+  menace?: number;
 }
 
 export interface ImprevuTire {
@@ -134,9 +143,11 @@ function possible(type: TypeImprevu, dort: boolean): boolean {
 /** Le taux horaire d'un type sur ce lieu de route. */
 export function tauxHoraire(type: TypeImprevu, lieu: LieuDeRoute, danger: RoadDanger): number {
   if (type.terrains && !type.terrains.includes(lieu.terrain)) return 0;
+  if (type.menace && lieu.menace === undefined) return 0;
+  const menace = type.menace ? FACTEUR_DE_LA_MENACE[Math.min(lieu.menace!, FACTEUR_DE_LA_MENACE.length - 1)]! : 1;
   const lien = lieu.kind === "sea" ? 1 : (type.liens?.[lieu.kind] ?? 1);
   const eloignement = lieu.kind === "sea" ? 1 : facteurEloignement(lieu.kmDeLaVille);
-  return (type.base / 8) * lien * facteurRegime(type, lieu.regime) * eloignement * DANGER_FACTOR[danger];
+  return (type.base / 8) * lien * facteurRegime(type, lieu.regime) * eloignement * menace * DANGER_FACTOR[danger];
 }
 
 /**
@@ -161,6 +172,11 @@ export function imprevuALHeure(p: { worldSeed: number; lieu: LieuDeRoute; danger
     return tire;
   }
   return null;
+}
+
+/** V4-240 — La menace la plus avancée qui rôde sur un tronçon : celles dont la ville ou la source en est un bout. */
+export function menaceDuTroncon<M extends { stage: number; siteIds: readonly string[] }>(menaces: readonly M[] | undefined, troncon: { from: string; to: string }): M | null {
+  return (menaces ?? []).filter((m) => m.siteIds.includes(troncon.from) || m.siteIds.includes(troncon.to)).reduce<M | null>((pire, m) => (pire === null || m.stage > pire.stage ? m : pire), null);
 }
 
 /** Un imprévu arrête-t-il la route ? Les obstacles, l'intempérie et l'égarement la retardent seulement. */
