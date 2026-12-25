@@ -133,6 +133,12 @@ describe("stateSegment", () => {
     expect("concealed" in s).toBe(false);
   });
 
+  it("V4-241 : une personne rendue à la ville reçoit sa propre trace, à côté de celle de sa disparition", () => {
+    const rendue = stateSegment(42, "p", "released", "L'enlèvement contre rançon", null);
+    expect(rendue.content).toEqual([{ t: "text", v: "A retrouvé la liberté (L'enlèvement contre rançon)." }]);
+    expect(rendue.id).not.toBe(stateSegment(42, "p", "missing", "L'enlèvement contre rançon", null).id);
+  });
+
   it("son identifiant ne dépend que de l'intrigue, de l'état et de la personne", () => {
     expect(stateSegment(42, "p", "fled", "a", null).id).toBe(stateSegment(42, "p", "fled", "b", "x").id);
     expect(stateSegment(42, "p", "fled", "a", null).id).not.toBe(stateSegment(42, "p", "dead", "a", null).id);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
-import { castIntrigue, type CastPool, type IntrigueCasting } from "./casting";
+import { castIntrigue, permisParLesReglages, type CastPool, type IntrigueCasting } from "./casting";
 import { destinyHasThread, type Destiny } from "./settings";
 import type { IntrigueTemplate } from "./template";
 import type { QuestStakes } from "../rules/soloQuests";
@@ -189,13 +189,15 @@ export function castChapter(p: {
   templates: readonly IntrigueTemplate[];
   pool: CastPool;
   playerId: string;
+  /** V4-241 — Le réglage « thèmes durs » : coupé, un chapitre n'ouvre pas de gabarit `hard`. */
+  themesDurs?: boolean;
 }): IntrigueCasting | null {
   const enemy = p.thread.enemyId && p.pool.people.some((x) => x.id === p.thread.enemyId && x.siteId === p.pool.siteId) ? p.thread.enemyId : null;
   // Pour que l'ennemi mène le chapitre, tous les autres instigateurs possibles sont « occupés ».
   const busy = enemy ? new Set(p.pool.people.filter((x) => x.id !== enemy).map((x) => x.id)) : undefined;
   const seed = deriveSeed(p.thread.seed, "chapitre", String(p.chapter));
   const ranked = p.templates
-    .filter((t) => t.roles.some((r) => r.playerEligible))
+    .filter((t) => t.roles.some((r) => r.playerEligible) && permisParLesReglages(t, p))
     .map((t) => ({ t, severity: templateSeverity(t) }))
     .sort((a, b) => a.severity - b.severity || a.t.key.localeCompare(b.t.key));
   const bandOf = (i: number) => Math.min(2, Math.floor((i * 3) / Math.max(1, ranked.length)));

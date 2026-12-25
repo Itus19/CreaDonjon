@@ -201,7 +201,10 @@ export function replacePeople<T extends { state: IntrigueState; events: Intrigue
         case "relation":
           return { ...e, from: sw(e.from), to: sw(e.to) };
         case "state":
+        case "release":
           return { ...e, person: sw(e.person) };
+        case "reveal":
+          return { ...e, witness: sw(e.witness), author: sw(e.author) };
         case "wrong":
           return { ...e, victim: sw(e.victim), author: sw(e.author) };
         case "regime":

@@ -104,7 +104,9 @@ export type ResolvedEffect =
   | { kind: "regime"; aggregate: Extract<IntrigueEffect, { kind: "regime" }>["aggregate"]; delta: number }
   | { kind: "state"; person: string; state: (typeof PERSON_STATES)[number] }
   | { kind: "relation"; from: string; type: Extract<IntrigueEffect, { kind: "relation" }>["type"]; to: string }
-  | { kind: "wrong"; wrong: Extract<IntrigueEffect, { kind: "wrong" }>["wrong"]; victim: string; author: string; gravity?: Extract<IntrigueEffect, { kind: "wrong" }>["gravity"] };
+  | { kind: "wrong"; wrong: Extract<IntrigueEffect, { kind: "wrong" }>["wrong"]; victim: string; author: string; gravity?: Extract<IntrigueEffect, { kind: "wrong" }>["gravity"] }
+  | { kind: "release"; person: string }
+  | { kind: "reveal"; witness: string; author: string };
 
 /** Un indice posé sur une personne ou dans un type de lieu de la ville. */
 export interface ResolvedClue {
@@ -141,6 +143,15 @@ function resolveEffect(e: IntrigueEffect, roles: Record<string, string | null>):
     case "state": {
       const person = who(e.role);
       return person ? { kind: "state", person, state: e.state } : null;
+    }
+    case "release": {
+      const person = who(e.role);
+      return person ? { kind: "release", person } : null;
+    }
+    case "reveal": {
+      const witness = who(e.witness);
+      const author = who(e.author);
+      return witness && author ? { kind: "reveal", witness, author } : null;
     }
     case "relation": {
       const from = who(e.from);

@@ -55,6 +55,12 @@ const zBounds = {
  */
 export const RELATION_DIRECTIONS = ["out", "in", "any"] as const;
 
+/** Les états qu'un effet peut donner à une personne (V3.2-109 les applique). */
+export const PERSON_STATES = ["dead", "missing", "imprisoned", "ruined", "fled"] as const;
+
+/** V4-241 — Ce qui rend une personne absente de la ville : un état qui l'ôte du jeu, ou `away`, une vie ailleurs. */
+export const ABSENCES = ["dead", "missing", "imprisoned", "fled", "away"] as const;
+
 /**
  * V4-239 — Les degrés de parenté d'une condition `kin`. `heir` : l'héritier
  * désigné de la maison du rôle cité ; `house_member` : quelqu'un de sa maison.
@@ -79,6 +85,12 @@ export const zRoleCondition = z.discriminatedUnion("kind", [
   }),
   z.object({ kind: z.literal("same_site"), as: zKey }),
   z.object({ kind: z.literal("other_site"), as: zKey }),
+  // V4-241 (specs/intrigues.md §18.1) — Une personne qu'on ne croise plus en ville : le prisonnier d'une évasion, la personne qu'on imite.
+  z.object({ kind: z.literal("absent"), in: z.array(z.enum(ABSENCES)).min(1) }),
+  // V4-241 — Elle a vu un tort commis par le rôle cité, et sait qui l'a commis (`knownBy`), sans en être la victime.
+  z.object({ kind: z.literal("knows_wrong_of"), author: zKey }),
+  // V4-241 — Elle a commis un tort que le rôle cité porte, et dont il connaît l'auteur.
+  z.object({ kind: z.literal("wronged"), bearer: zKey }),
   // V4-239 (specs/intrigues.md §18.1) — Les querelles de maisons : ce que la personne testée est pour le rôle cité.
   z.object({ kind: z.literal("kin"), degrees: z.array(z.enum(KIN_DEGREES)).min(1), to: zKey }),
   // `same: false` : elle a une maison, et pas celle du rôle cité (qui peut n'en avoir aucune, comme un enfant caché).
@@ -108,9 +120,6 @@ export const zRole = z.object({
 });
 export type IntrigueRole = z.infer<typeof zRole>;
 
-/** Les états qu'un effet peut donner à une personne (V3.2-109 les applique). */
-export const PERSON_STATES = ["dead", "missing", "imprisoned", "ruined", "fled"] as const;
-
 /**
  * Les effets, appliqués par V3.2-109 par les chemins existants : attitude
  * (`applyDelta`), agrégat du régime, état d'une personne, relation ajoutée.
@@ -124,6 +133,10 @@ export const zIntrigueEffect = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("relation"), from: zKey, type: z.enum(RELATION_TYPES), to: zKey }),
   // V4-235 (specs/intrigues.md §18.1) : un tort qu'aucun état ne dit (une trahison, un déshonneur…).
   z.object({ kind: z.literal("wrong"), wrong: z.enum(WRONG_KINDS), victim: zKey, author: zKey, gravity: z.enum(WRONG_GRAVITIES).optional() }),
+  // V4-241 : une personne disparue ou emprisonnée est rendue à la ville (une rançon payée, un enlèvement déjoué).
+  z.object({ kind: z.literal("release"), role: zKey }),
+  // V4-241 : le témoin parle ; les porteurs des torts de l'auteur qu'il connaît apprennent qui les a commis.
+  z.object({ kind: z.literal("reveal"), witness: zKey, author: zKey }),
 ]);
 export type IntrigueEffect = z.infer<typeof zIntrigueEffect>;
 
@@ -177,6 +190,12 @@ export const zIntrigueTemplate = z
      */
     follows: z.object({ wrongs: z.array(z.enum(WRONG_KINDS)).min(1).max(WRONG_KINDS.length), answer: z.enum(FOLLOW_UP_ANSWERS) }).optional(),
     /**
+     * V4-241 (specs/intrigues.md §18.1, ADR 0184 point 11) — Un gabarit dont le
+     * cœur est la cruauté : jamais tiré quand « thèmes durs » est coupé. Un
+     * meurtre ordinaire ne le porte pas : il existe toujours, et se dit sobrement.
+     */
+    hard: z.literal("durs").optional(),
+    /**
      * V4-239 — Un gabarit de MAISON : il ne se tire jamais au sort, un de ces
      * faits l'ouvre (`declencheursDeMaison`), avec ses rôles de famille posés.
      */
@@ -200,7 +219,16 @@ export const zIntrigueTemplate = z
     t.roles.forEach((role, index) => {
       const before = new Set(roleKeys.slice(0, index));
       for (const c of role.conditions) {
-        const cited = c.kind === "relation" || c.kind === "no_relation" || c.kind === "kin" ? c.to : c.kind === "same_site" || c.kind === "other_site" || c.kind === "house" ? c.as : null;
+        const cited =
+          c.kind === "relation" || c.kind === "no_relation" || c.kind === "kin"
+            ? c.to
+            : c.kind === "same_site" || c.kind === "other_site" || c.kind === "house"
+              ? c.as
+              : c.kind === "knows_wrong_of"
+                ? c.author
+                : c.kind === "wronged"
+                  ? c.bearer
+                  : null;
         if (cited !== null && !before.has(cited)) {
           ctx.addIssue({ code: "custom", message: `le rôle « ${role.key} » cite « ${cited} », qui n'est pas distribué avant lui` });
         }
@@ -210,7 +238,7 @@ export const zIntrigueTemplate = z
     const known = new Set(roleKeys);
     const effects = [...t.stages.flatMap((s) => s.effects), ...t.outcomes.success, ...t.outcomes.failure];
     for (const e of effects) {
-      const cited = e.kind === "attitude" ? [e.from, e.toward] : e.kind === "state" ? [e.role] : e.kind === "relation" ? [e.from, e.to] : e.kind === "wrong" ? [e.victim, e.author] : [];
+      const cited = e.kind === "attitude" ? [e.from, e.toward] : e.kind === "state" || e.kind === "release" ? [e.role] : e.kind === "reveal" ? [e.witness, e.author] : e.kind === "relation" ? [e.from, e.to] : e.kind === "wrong" ? [e.victim, e.author] : [];
       for (const k of cited) {
         if (!known.has(k)) ctx.addIssue({ code: "custom", message: `un effet cite le rôle inconnu « ${k} »` });
       }
