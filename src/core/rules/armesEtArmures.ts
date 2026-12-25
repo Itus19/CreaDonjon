@@ -179,8 +179,8 @@ export const ARME_IMPROVISEE = {
  * V4-189 — l'allonge du personnage pour l'attaque d'opportunité qu'il porte : la plus grande de ses armes de corps à
  * corps tenues (Allonge : 3 m), 1,5 m les mains vides ou avec seulement une arme à distance.
  */
-export function allongeDesArmesTenues(armes: readonly Pick<WeaponData, "properties" | "isRanged">[]): number {
-  return Math.max(allongeEnMetres([]), ...armes.filter((a) => !a.isRanged).map((a) => allongeEnMetres(a.properties)));
+export function allongeDesArmesTenues(armes: readonly Pick<WeaponData, "properties" | "isRanged">[], /** V4-197 (`reach.unarmed`) : l'allonge en plus à mains nues. */ mainsNuesM = 0): number {
+  return Math.max(allongeEnMetres([]) + mainsNuesM, ...armes.filter((a) => !a.isRanged).map((a) => allongeEnMetres(a.properties)));
 }
 
 /** V4-189 — les armes du sac que le personnage tient en main (équipées, dont la fiche résout). */

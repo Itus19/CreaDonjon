@@ -10,6 +10,7 @@ import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
+import { CREDO, frappesDuDeluge, frappesRestantes, frapperDuDeluge, ouvrirLeDeluge, ONCE_DELUGE } from "@/src/core/rules/moine";
 import { viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
@@ -81,7 +82,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortDansLAttaque, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
-import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, poserRepli, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, poserRepli, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, reecrireLesUsagesDuTour, spendTurnBudgetFor, usagesDuTour } from "@/src/server/services/turnBudgetWrite";
 import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
@@ -621,6 +622,30 @@ export async function activateFeature(
   if (activation.after_rule) {
     const apres = await faitCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cles: activation.after_rule.map(onceApresLaRegle), callerIsGm: params.callerIsGm });
     if (apres === false) return { ok: false, reason: "requires_not_met" };
+  }
+  // V4-197 (Main guérisseuse) : à la place d'une frappe du Déluge de coups ; pas encore ouvert ce tour, il s'ouvre d'abord
+  // (son activation paie l'action Bonus et le point de Credo), toutes ses frappes comptées, puis celle-ci en est retirée.
+  if (activation.uses_flurry_strike) {
+    const lu = await usagesDuTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
+    if (!lu) return { ok: false, reason: "requires_not_met" };
+    const ouvert = (lu.once[ONCE_DELUGE] ?? "").startsWith(`${lu.stamp}|`);
+    if (ouvert && frappesRestantes(lu.once, lu.stamp) <= 0) return { ok: false, reason: "requires_not_met" };
+    if (!ouvert) {
+      const deluge = await activateFeature(supabase, {
+        entityId: params.entityId,
+        campaignId: params.campaignId,
+        ruleKey: CREDO,
+        activationId: "flurry-of-blows",
+        variantId: null,
+        targetParticipantIds: [],
+        callerId: params.callerId,
+        callerIsGm: params.callerIsGm,
+        locale: params.locale,
+      });
+      if (!deluge.ok) return deluge;
+      const total = frappesDuDeluge(ctx.sheet.features.map((f) => f.key));
+      await reecrireLesUsagesDuTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm }, (once, stamp) => ouvrirLeDeluge(once, stamp, total));
+    }
   }
   // V4-197 (Vœu d'hostilité) : « lorsque vous entreprenez l'action Attaque » — prise ou encore possible ce tour ; hors combat, permis.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.attack_action"')) {
@@ -1491,12 +1516,17 @@ export async function activateFeature(
         // V4-130 : entrer en Rage la tient jusqu'à la fin du tour ; imposer une sauvegarde la prolonge.
         effets: ctx.activeEffects.map(briquesDeLEffet),
         // V4-197 (Frappes agiles) : l'Inspiration dépensée par l'action ou l'action Bonus offre une frappe à mains nues ce tour.
-        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(activation.offers_attack ? [ONCE_ATTAQUE_OFFERTE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features)],
+        once: [...(ouvreUneFrappeAgile(sheet, { cost: activation.cost.action, spend: plan.plan.spend }) ? [ONCE_FRAPPE_AGILE] : []), ...(activation.offers_attack ? [ONCE_ATTAQUE_OFFERTE] : []), ...(params.ruleKey === RAGE ? [ONCE_RAGE_ENTREE] : []), ...(abilities.length > 0 ? [ONCE_RAGE_PROLONGEE] : []), ...onceAJouer(params.ruleKey, sheet.features, activation.id)],
         callerIsGm: params.callerIsGm,
         // V4-133 (ADR 0161) : payer l'action fait tomber ce qui finit quand on entreprend une action, sauf l'effet que pose cette règle.
         callerId: params.callerId,
         epargner: posesIci,
       });
+
+  // V4-197 (Main guérisseuse) : jouée, elle prend la place d'une frappe du Déluge.
+  if (activation.uses_flurry_strike) {
+    await reecrireLesUsagesDuTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm }, (once, stamp) => frapperDuDeluge(once, stamp).once);
+  }
 
   // V3.1-163 (ADR 0101) : l'activation accordée a été jouée ; son jeton perd un usage, le dernier retire l'effet.
   if (jeton) await consumeGrantedToken(supabase, effetsDuPorteur, { instanceId: jeton.instanceId, bearer: params.entityId });

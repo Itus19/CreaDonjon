@@ -243,7 +243,7 @@ import { concentrationDeLaLigne, jetsDeConcentration } from "@/src/server/servic
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { dansePnjFinissant } from "@/src/server/services/deplacementExaltantSolo";
 import { vitesseDeDeplacement } from "@/src/core/rules/vitessesCreature";
-import { allongeDesArmesTenues, allongeEnMetres, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
+import { allongeDesArmesTenues, armesEnMain, ASSOMMER, MARQUE_ASSOMME } from "@/src/core/rules/armesEtArmures";
 import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFiche";
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
@@ -294,6 +294,9 @@ import { MARQUE_REGENERE_A_ZERO, dansSonAntre, usesLegendaires, attaquesCitees, 
 import { deplacementDuTexte, idDeCreature } from "@/src/core/rules/actionDeCreature";
 
 type TypedClient = SupabaseClient<Database>;
+
+/** V4-189, V4-197 : la plus longue allonge d'un personnage (une arme Allonge, ou 3 m de plus à mains nues sous Harmonisation élémentaire). */
+const ALLONGE_LA_PLUS_LONGUE_M = 4.5;
 
 const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
 /** V4-184 : la clé de l'objet et de l'effet du Nuage d'encre (zone posée par une réaction de pieuvre). */
@@ -1895,9 +1898,9 @@ async function jouerTourDesPnjSansSelles(
   // fiche n'est lue que sur le plan, quand un ennemi se tient à une telle portée de lui.
   let allongeDuPj = CONTACT_METRES;
   const posDuPj = at[pj.id];
-  if (pjPeutFrapper && plan && pj.entity_id && posDuPj && lignes.some((l) => l.is_ally !== pj.is_ally && at[l.id] && distance(at[l.id]!, posDuPj) <= allongeEnMetres(["reach"]) + 0.01)) {
+  if (pjPeutFrapper && plan && pj.entity_id && posDuPj && lignes.some((l) => l.is_ally !== pj.is_ally && at[l.id] && distance(at[l.id]!, posDuPj) <= ALLONGE_LA_PLUS_LONGUE_M + 0.01)) {
     ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
-    if (ficheDuPj) allongeDuPj = allongeDesArmesTenues(armesEnMain(ficheDuPj));
+    if (ficheDuPj) allongeDuPj = allongeDesArmesTenues(armesEnMain(ficheDuPj), ficheDuPj.sheet.allongeAMainsNues ?? 0);
   }
   const reponseOpportunite = enAttente?.opportunite ? (params.reprise?.opportunite ?? { frappe: false, faits: [] }) : null;
   if (reponseOpportunite) faits.push(...reponseOpportunite.faits);

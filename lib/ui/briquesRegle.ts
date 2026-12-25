@@ -365,6 +365,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "reduce_damage"; formule: string }
   /** V4-197 (Défense glorieuse) : une attaque en retour contre l'auteur du jet, si son attaque rate quand `siRate`. */
   | { op: "weapon_attack"; siRate: boolean; auContact: boolean }
+  /** V4-197 (Frappes élémentaires) : la somme du coup dans un autre type ; lue et réécrite telle quelle, pas encore proposée. */
+  | { op: "convert_damage"; brute: Extract<RollOperation, { op: "convert_damage" }> }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -736,6 +738,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, formule: "1d10" };
     case "weapon_attack":
       return { ...base, op, siRate: false, auContact: false };
+    case "convert_damage":
+      return { ...base, op, brute: { op, damage_type: "fire" } };
   }
 }
 
@@ -1045,6 +1049,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
     case "weapon_attack":
       return { ...base, op: "weapon_attack", siRate: o.if_missed === true, auContact: o.reach === "melee" };
+    case "convert_damage":
+      return { ...base, op: "convert_damage", brute: o };
   }
 }
 
@@ -1561,6 +1567,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
     case "weapon_attack":
       return { op: "weapon_attack", against: "roller", ...(o.siRate ? { if_missed: true as const } : {}), ...(o.auContact ? { reach: "melee" as const } : {}) };
+    case "convert_damage":
+      return o.brute;
   }
 }
 
