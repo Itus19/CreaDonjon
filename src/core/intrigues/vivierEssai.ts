@@ -82,3 +82,39 @@ export const VIVIER_ESSAI: CastPool = {
   people,
   relations,
 };
+
+// ——— V4-241 : de quoi distribuer tout le catalogue ———
+
+/**
+ * Hornver, avec ce que les gabarits de V4-241 demandent en plus : un juge, une
+ * tête brûlée et sa rivale, un prisonnier et sa sœur, un couple riche, une
+ * personne au loin dont on peut prendre le nom, et deux torts vivants (l'un vu
+ * par une servante, l'autre porté par qui réclame une dette de sang).
+ * À part du vivier de base, dont dépendent les réglages mesurés de la germination.
+ */
+export const VIVIER_DES_GABARITS: CastPool = {
+  ...VIVIER_ESSAI,
+  people: [
+    ...people,
+    p("juge_othon", "noble", "duty"),
+    p("tete_brulee_rok", "journalier", "comfort", { poles: { impulse_prudence: 70 } }),
+    p("rivale_sanne", "artisan", "ability"),
+    p("soeur_maud", "artisan", "protection"),
+    p("orfevre_tancred", "marchand_etabli", "reputation"),
+    p("orfevre_livia", "artisan", "ability"),
+    p("coupable_ruben", "marchand_etabli", "serenity"),
+    p("servante_nele", "personnel_de_lieu", "faith"),
+    p("spolie_garin", "artisan", "ability"),
+    p("oblige_wim", "garde", "duty"),
+  ],
+  relations: [
+    ...relations,
+    rel("servante_nele", "serves", "sire_corvin"),
+    rel("tete_brulee_rok", "rival_of", "rivale_sanne"),
+    rel("soeur_maud", "sibling_of", "prisonnier_joss"),
+    rel("orfevre_tancred", "married_to", "orfevre_livia"),
+    rel("oblige_wim", "friend_of", "spolie_garin"),
+  ],
+  absents: [p("prisonnier_joss", "journalier", "comfort"), p("disparu_noll", "voyageur", "knowledge")].map((x) => ({ ...x, etat: x.id === "prisonnier_joss" ? ("imprisoned" as const) : ("missing" as const) })),
+  torts: [{ authorId: "coupable_ruben", victimId: "spolie_garin", knownBy: ["spolie_garin", "servante_nele"], porteurs: ["spolie_garin"] }],
+};

@@ -137,12 +137,14 @@ export function clueSegment(intrigueSeed: number, clue: Pick<ResolvedClue, "key"
 }
 
 /** Ce qu'un état durable dit d'une personne, en tournure épicène. */
-const STATE_PHRASE: Record<(typeof PERSON_STATES)[number], string> = {
+const STATE_PHRASE: Record<(typeof PERSON_STATES)[number] | "released", string> = {
   dead: "A trouvé la mort",
   missing: "A disparu",
   imprisoned: "Est en prison",
   ruined: "A tout perdu",
   fled: "A fui la ville",
+  // V4-241 : la fin d'une disparition ou d'une geôle (effet `release`).
+  released: "A retrouvé la liberté",
 };
 
 /**
@@ -153,7 +155,7 @@ const STATE_PHRASE: Record<(typeof PERSON_STATES)[number], string> = {
  * narrative. Son identifiant vient de l'intrigue, de l'état et de la
  * personne : le reposer ne le double pas, et il ne passe jamais pour un indice.
  */
-export function stateSegment(intrigueSeed: number, person: string, state: (typeof PERSON_STATES)[number], intrigueName: string, dateLabel: string | null): Segment {
+export function stateSegment(intrigueSeed: number, person: string, state: (typeof PERSON_STATES)[number] | "released", intrigueName: string, dateLabel: string | null): Segment {
   const when = dateLabel ? `, ${dateLabel}` : "";
   return {
     id: `intrigue-${intrigueSeed}-etat-${state}-${person}`,

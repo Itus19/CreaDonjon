@@ -290,6 +290,7 @@ export async function faireVivreLesIntrigues(
     intrigues: stored.map((s) => (s.state.wrongId ? { ...s.state, wrongId: renommerLIdentifiantDuTort(s.state.wrongId, swMat) } : s.state)),
     density: settings.solo_intrigue_density,
     destiny: settings.solo_destiny,
+    themesDurs: settings.recit.themes_durs,
     gameSeed,
     lastWeek,
     toWeek,
@@ -303,7 +304,7 @@ export async function faireVivreLesIntrigues(
   // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
   const chapitre =
     redThread && player && redThreadStatus(settings.solo_destiny) === "active"
-      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
+      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek, themesDurs: settings.recit.themes_durs })
       : null;
   if (chapitre) out.changed.push(chapitre);
 
@@ -553,7 +554,7 @@ async function personnageDeLaPartie(supabase: TypedClient, campaignId: string): 
  */
 async function chapitreDu(
   supabase: TypedClient,
-  p: { thread: StoredRedThread; playerEntityId: string; pool: Parameters<typeof castChapter>[0]["pool"]; intrigues: readonly IntrigueState[]; week: number }
+  p: { thread: StoredRedThread; playerEntityId: string; pool: Parameters<typeof castChapter>[0]["pool"]; intrigues: readonly IntrigueState[]; week: number; themesDurs: boolean }
 ): Promise<CityCatchUp["changed"][number] | null> {
   if ((p.thread.chaptersOpened ?? 0) >= p.thread.chapters.length) return null;
   if (p.intrigues.some((i) => i.status === "active" && i.redThreadChapter !== undefined)) return null;
@@ -562,7 +563,7 @@ async function chapitreDu(
   const level = Math.max(1, parsed?.success ? parsed.data.classes.reduce((sum, c) => sum + c.level, 0) : 1);
   const chapter = nextChapter(p.thread, level);
   if (chapter === null) return null;
-  const casting = castChapter({ thread: p.thread, chapter, templates: INTRIGUE_TEMPLATES, pool: p.pool, playerId: p.playerEntityId });
+  const casting = castChapter({ thread: p.thread, chapter, templates: INTRIGUE_TEMPLATES, pool: p.pool, playerId: p.playerEntityId, themesDurs: p.themesDurs });
   const template = casting ? templateByKey(casting.templateKey) : undefined;
   if (!casting || !template) return null;
   const step = startIntrigue(casting, template, p.week);
@@ -712,12 +713,12 @@ async function appliquer(
     // V4-235/236 : les torts de ses événements, écrits plus bas en une fois dans le bloc de la ville. Le rattrapage
     // a déjà consigné les siens (ils ont un identifiant) ; il reste ceux d'un chapitre ou d'une intrigue contrecarrée.
     if (change.id) fiches.set(change.id, intrigueId);
-    if (torts && (!p.torts.bloc || !change.id)) torts = consignerLesTorts(torts, change, template, intrigueId, p.torts.playerId);
+    if (torts && (!p.torts.bloc || !change.id)) torts = consignerLesTorts(torts, change, template, intrigueId, p.torts.playerId, p.relations.map((r) => ({ from: r.source, type: r.type, to: r.target })));
 
     // 2. Ce qui s'est passé, dans l'ordre.
     for (const event of change.events) {
       for (const effect of event.effects) {
-        if (effect.kind === "wrong") continue;
+        if (effect.kind === "wrong" || effect.kind === "reveal") continue;
         if (effect.kind === "regime") {
           regime = applyRegimeEffect(regime ?? initialRegime(p.settlement), event.week, effect.aggregate, effect.delta);
           regimeTouched = true;
@@ -751,7 +752,7 @@ async function appliquerEffet(
   p: {
     worldId: string;
     callerId: string;
-    effect: Exclude<ResolvedEffect, { kind: "regime" | "wrong" }>;
+    effect: Exclude<ResolvedEffect, { kind: "regime" | "wrong" | "reveal" }>;
     event: IntrigueEvent;
     template: IntrigueTemplate;
     known: Set<string>;
@@ -809,7 +810,7 @@ async function ecrireEtatSurLaFiche(
   supabase: TypedClient,
   p: {
     callerId: string;
-    effect: Extract<ResolvedEffect, { kind: "state" }>;
+    effect: Extract<ResolvedEffect, { kind: "state" | "release" }>;
     seed: number;
     name: string;
     date: ReturnType<typeof sceneCalendarDate>;
@@ -817,7 +818,8 @@ async function ecrireEtatSurLaFiche(
     releve?: Releve;
   }
 ): Promise<void> {
-  const { person, state } = p.effect;
+  const { person } = p.effect;
+  const state = p.effect.kind === "release" ? ("released" as const) : p.effect.state;
   const segment = stateSegment(p.seed, person, state, p.name, p.date ? formatGameDate(p.date, p.calendar) : null);
   const blocks = await listBlocksByTypesForEntities(supabase, [person], ["text", "character"]);
   const text = blocks.filter((b) => b.block_type === "text").sort((a, b) => a.display_order - b.display_order)[0];

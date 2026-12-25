@@ -84,6 +84,8 @@ Un petit langage fermé, lu par du code, jamais interprété (règle 7). Un rôl
 | `no_relation` | aucune relation de ces types ne la lie à ce rôle |
 | `same_site` / `other_site` | elle vit dans la même ville que ce rôle, ou dans une autre |
 
+Les conditions ajoutées depuis sont au §18.1.
+
 ### 4.2 Les effets
 
 Une liste fermée, appliquée par le moteur (V3.2-109) par les chemins existants : attitude d'un rôle envers un autre (`applyDelta`), agrégat du régime de la ville, état d'une personne (`dead`, `missing`, `imprisoned`, `ruined`, `fled`), relation ajoutée entre deux rôles. Une mort ou un changement durable d'un PNJ du wiki passe par l'onglet « Changements » (ADR 0114). Chaque effet est borné et amorti (`specs/vie-du-monde.md` §7.4).
@@ -446,6 +448,11 @@ Tout reste une liste fermée, lue par du code (règle 7).
 | Effet `wrong` | `{ kind: "wrong", wrong, victim, author, gravity? }` | Les torts qu'aucun état ne dit (§12.2) |
 | Champ `follows` | `{ wrongs: [...], answer }` | Marque un **gabarit de suite** : son instigateur est le porteur, sa cible l'auteur |
 | Champ `hard` | `"durs"` | Le gabarit n'est pas tiré quand « thèmes durs » est coupé |
+| Condition `absent` (V4-241) | `{ kind: "absent", in: [...] }` : `dead`, `missing`, `imprisoned`, `fled`, `away` (vit ailleurs) | Le prisonnier d'une évasion, la personne dont on prend le nom |
+| Condition `knows_wrong_of` (V4-241) | `{ kind: "knows_wrong_of", author }` : dans `knownBy` d'un tort vivant de ce rôle, sans en être la victime | Le témoin gênant |
+| Condition `wronged` (V4-241) | `{ kind: "wronged", bearer }` : auteur d'un tort vivant que ce rôle porte, et dont il connaît l'auteur | La cible d'une dette de sang |
+| Effet `release` (V4-241) | `{ kind: "release", role }` : la personne disparue ou emprisonnée est rendue à la ville | La fin d'un enlèvement |
+| Effet `reveal` (V4-241) | `{ kind: "reveal", witness, author }` : les porteurs des torts de l'auteur que ce témoin connaît entrent dans `knownBy` | Le témoin qu'on n'a pas fait taire |
 
 **Un fait dur existe toujours dans la simulation** ; le récit le montre selon les réglages de contenu (`recit.ts`, ADR 0182). Un meurtre d'intrigue a donc lieu même quand « violence crue » est coupée, et se dit sobrement. Seuls les gabarits dont le cœur est la cruauté portent `hard`.
 
@@ -460,6 +467,9 @@ Au rattrapage hebdomadaire d'une ville (§6) :
 5. **Le hasard ensuite.** S'il reste de la place et qu'aucun tort au-dessus du seuil n'attend, `chooseIntrigue` tire comme aujourd'hui : c'est ce qui ouvre des chaînes neuves dans une ville calme.
 
 6. **L'épuisement** (ajouté par V4-236, `villeEpuisee`). Une ville dont 15 % des gens sont hors jeu (morts, en prison, disparus, en fuite) a peur, quel que soit le compte des morts : plus de réponse mortelle ni de fuite, et le tirage au sort écarte les gabarits qui ôtent quelqu'un. La banque tirée au sort, à elle seule, menait le vivier d'essai au-delà d'un quart de hors-jeu en deux ans ; la peur s'étend aussi au tirage (plus de gabarit qui tue).
+
+7. **L'alternance** (ajoutée par V4-241, `suitesTropNombreuses`). Quand plus de la moitié des six dernières intrigues nées dans la ville répondaient à un tort, le tort suivant laisse d'abord passer un tirage au sort. Presque chaque issue des seize nouveaux gabarits écrit un tort : sans cela, les suites montaient à 55 % des naissances. Ce qui vise le personnage joué n'attend jamais.
+8. **Le quart** (ajouté par V4-241, `plusUnDepart`). Au-delà d'un quart des gens hors jeu, plus aucune suite n'ôte quelqu'un, pas même un jugement ; et l'épuisement compte déjà ceux que les intrigues en cours vont ôter (`departsAnnonces`). Mesuré sur cent cinquante graines de cent semaines : aucune ville au-delà du quart (quatre avant), une chaîne de trois dans 87 % des graines, 49 % de suites.
 
 Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin, et ne tirent jamais un gabarit de suite (`FOLLOW_UP_TEMPLATES` est une liste à part ; `templateByKey` cherche dans les deux).
 
@@ -501,6 +511,14 @@ Vingt gabarits existent. Vingt-huit s'ajoutent : cinq de suite (V4-236), seize a
 | `evasion_d_un_prisonnier` | `love`, `protection`, `duty` | prisonnier (état `imprisoned`), geôlier, complice | le geôlier approché (taverne) · la clé (travail) · la nuit | `betrayal` du geôlier / `imprisonment` |
 | `dette_de_sang` | `duty`, `protection` | créancier (à qui l'on doit la vie), cible du service exigé | le rappel de la dette (logis) · le service demandé · l'acte | celui de l'acte exigé / `broken_oath` |
 | `temoin_genant` | `serenity`, `comfort` | témoin (dans `knownBy` d'un tort de l'instigateur), complice ? | l'argent offert (taverne) · la menace (logis) · le silence imposé | `death` ou `abduction`, ou la fuite du témoin (état `fled`, sans tort) / le témoin parle : il entre dans `knownBy` des porteurs |
+
+**Ce que le code a fixé (V4-241, 25 décembre 2026).** Quand la table laisse un choix entre deux torts, un seul est écrit : `meurtre_de_colere` tue, `duel` blesse, `corruption_d_un_juge` dépossède, `pacte_avec_une_puissance` et `temoin_genant` font disparaître (`abduction`), `dette_de_sang` blesse. Neuf gabarits sur trente-six ont ainsi une issue qui tue.
+- `enlevement_contre_rancon` rend la victime à ses deux issues (effet `release`) ; `disparition`, déjouée, la rend aussi.
+- `lynchage` : l'instigateur est le meneur, puisque c'est contre lui que les proches portent la mort ; la première voix de la foule est un complice facultatif.
+- `corruption_d_un_juge`, déjouée : le déshonneur est subi par le juge, contre qui l'a acheté. `evasion_d_un_prisonnier` : la trahison est subie par le geôlier.
+- `detournement_d_un_bien_commun` sert aussi le motif `equipment`, sans quoi ce motif n'avait qu'un gabarit.
+- `evasion_d_un_prisonnier`, `temoin_genant` et `dette_de_sang` pèsent 30 à 40 : ils demandent un fait déjà arrivé dans la ville, et restent rares même ainsi. Les gabarits mortels pèsent 5 à 7.
+- Aucun enfant (archétype `enfant`) ne tient de rôle, dans aucun gabarit.
 
 **De maison (V4-239).** Tous exigent des conditions `kin` ou `house`.
 

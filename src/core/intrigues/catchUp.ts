@@ -1,14 +1,14 @@
 import { deriveSeed } from "../worldgen/seed";
-import { chooseIntrigue, type CastPool } from "./casting";
+import { chooseIntrigue, type CastAbsent, type CastPool, type TortDuVivier } from "./casting";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { FOLLOW_UP_TEMPLATES, isLethalTemplate } from "./gabaritsDeSuite";
-import { apresLeDenouement, avancerLaRecherche, chainer, cleDeLaCible, germerDUnTort, issueDeLaSuite, mortsDIntrigueDeLAnnee, noterLaReponse, oteQuelquUn, seuilDeLaPeur, villeEpuisee, type PisteDeRecherche, type VilleDuTort } from "./germination";
-import { advanceIntrigue, effectsSoFar, outcomeEffects, startIntrigue, thwartIntrigue, type IntrigueEvent, type IntrigueState } from "./progress";
+import { apresLeDenouement, avancerLaRecherche, chainer, cleDeLaCible, departsAnnonces, germerDUnTort, issueDeLaSuite, mortsDIntrigueDeLAnnee, noterLaReponse, oteQuelquUn, plusUnDepart, seuilDeLaPeur, suitesTropNombreuses, villeEpuisee, type PisteDeRecherche, type VilleDuTort } from "./germination";
+import { advanceIntrigue, effectsSoFar, outcomeEffects, startIntrigue, thwartIntrigue, type IntrigueEvent, type IntrigueState, type ResolvedEffect } from "./progress";
 import { approcheDeLEtape, denouerLaFace, faitDApproche, visePersonnage } from "./approche";
 import type { BandeDeRenommee } from "../reputation/rumeur";
 import { canGerminate, destinyCastOptions, intrigueTarget, type Destiny, type IntrigueDensity } from "./settings";
 import { PERSON_STATES, type IntrigueTemplate } from "./template";
-import { ajouterAuBloc, DEFAULT_WRONGS_BLOCK_DATA, entretenirLeBloc, porteursDuTort, tortsDeLEvenement, type LienEcrit, type Wrong, type WrongsBlockData } from "./wrongs";
+import { ajouterAuBloc, DEFAULT_WRONGS_BLOCK_DATA, entretenirLeBloc, porteursDuTort, revelerLAuteur, tortsDeLEvenement, type LienEcrit, type Wrong, type WrongsBlockData } from "./wrongs";
 
 /**
  * V3.2-109, étape 2 — Le rattrapage hebdomadaire des intrigues d'une ville
@@ -55,6 +55,8 @@ export interface CityCatchUpInput {
   intrigues: readonly IntrigueState[];
   density: IntrigueDensity;
   destiny: Destiny;
+  /** V4-241 — Le réglage « thèmes durs » de la partie (`recit.themes_durs`) : coupé, un gabarit `hard` ne se tire pas. */
+  themesDurs?: boolean;
   gameSeed: number;
   /** La dernière semaine déjà rattrapée pour cette ville ; `null` à la première visite. */
   lastWeek: number | null;
@@ -138,6 +140,12 @@ function fuyards(bloc: WrongsBlockData): Record<string, PersonState> {
   return out;
 }
 
+/** Porte un effet d'état dans la table des états ; une personne rendue à la ville (`release`) n'en a plus. */
+function porterLEtat(states: Record<string, PersonState>, e: ResolvedEffect): void {
+  if (e.kind === "state") states[e.person] = e.state;
+  else if (e.kind === "release") delete states[e.person];
+}
+
 /** L'état de chaque personne touchée par une intrigue, relu des intrigues elles-mêmes. */
 export function personStatesOf(intrigues: readonly IntrigueState[], templates: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES]): Record<string, PersonState> {
   const out: Record<string, PersonState> = {};
@@ -145,7 +153,7 @@ export function personStatesOf(intrigues: readonly IntrigueState[], templates: r
   for (const state of ordered) {
     const template = templateOf(templates, state.templateKey);
     if (!template) continue;
-    for (const e of effectsSoFar(state, template)) if (e.kind === "state") out[e.person] = e.state;
+    for (const e of effectsSoFar(state, template)) porterLEtat(out, e);
   }
   return out;
 }
@@ -168,6 +176,8 @@ export function consignerLesTorts(
   template: IntrigueTemplate,
   intrigueId: string,
   playerId: string | null,
+  /** V4-241 — Les relations connues, pour savoir qui apprend l'auteur d'un tort quand un témoin parle (effet `reveal`). */
+  relations: readonly LienEcrit[] = [],
 ): WrongsBlockData {
   let out = bloc;
   for (const ev of change.events) {
@@ -180,6 +190,7 @@ export function consignerLesTorts(
       ecrits = res.nouveaux;
     }
     for (const t of ecrits) out = ajouterAuBloc(out, t, ev.week);
+    for (const e of ev.effects) if (e.kind === "reveal") out = revelerLAuteur(out, { temoin: e.witness, auteur: e.author }, { relations, joueur: playerId }, ev.week);
   }
   return out;
 }
@@ -234,8 +245,8 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   };
 
   const ecrireLesTorts = (item: (typeof all)[number], template: IntrigueTemplate, ev: IntrigueEvent) => {
-    bloc = consignerLesTorts(bloc, { state: item.state, events: [ev] }, template, item.id, joueur);
-    for (const e of ev.effects) if (e.kind === "state") states[e.person] = e.state;
+    bloc = consignerLesTorts(bloc, { state: item.state, events: [ev] }, template, item.id, joueur, input.pool.relations as readonly LienEcrit[]);
+    for (const e of ev.effects) porterLEtat(states, e);
   };
 
   for (let week = from + 1; week <= input.toWeek; week++) {
@@ -317,7 +328,9 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
     const actives = ofCity.filter((i) => i.state.status === "active").map((i) => i.state);
 
     const mortsDeLAnnee = mortsDIntrigueDeLAnnee(bloc, week);
-    const epuisee = villeEpuisee(input.pool, outOfPlay);
+    // V4-241 : ceux qui sont partis, et ceux que les intrigues en cours vont ôter.
+    const departs = { ...Object.fromEntries([...departsAnnonces(actives, (cle) => templateOf(lookup, cle))].map((id) => [id, true])), ...outOfPlay };
+    const epuisee = villeEpuisee(input.pool, departs);
     const peur = epuisee || mortsDeLAnnee > seuilDeLaPeur(input.population);
     // 3a. Les torts d'abord (§18.2).
     const complices = new Map<string, Set<string>>();
@@ -347,7 +360,10 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       states[f.personId] = "fled";
       fuites.push({ personId: f.personId, week });
     }
-    if (germe.nee) {
+    // V4-241 : l'alternance ; ce qui vise le personnage joué, lui, n'attend jamais.
+    const viseLeJoueur = germe.nee !== null && joueur !== null && Object.values(germe.nee.casting.roles).includes(joueur);
+    const auHasard = !viseLeJoueur && (suitesTropNombreuses(ofCity.map((i) => i.state)) || (germe.nee !== null && oteQuelquUn(germe.nee.template) && plusUnDepart(input.pool, departs)));
+    if (germe.nee && !auHasard) {
       const n = germe.nee;
       const cle = cleDeLaCible(n.template);
       // L'auteur inconnu : la cible reste vide le temps de la recherche, ses effets et ses indices attendent.
@@ -361,14 +377,22 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       entrer(item, n.template, week);
       continue;
     }
-    if (germe.attend) continue;
+    if (germe.attend && !auHasard) continue;
 
     // 3b. Le hasard ensuite : ce qui ouvre des chaînes neuves dans une ville calme.
     const lastEnd = ofCity.reduce<number | null>((m, i) => (i.state.endedWeek === null ? m : Math.max(m ?? -Infinity, i.state.endedWeek)), null);
     if (!canGerminate(input.density, actives.length, target, lastEnd === null ? null : week - lastEnd)) continue;
     // Frein 4, étendu au tirage : une ville qui a peur ne voit pas naître de complot qui tue ; épuisée, plus rien qui ôte quelqu'un.
     const tirables = epuisee ? templates.filter((t) => !oteQuelquUn(t)) : peur ? templates.filter((t) => !isLethalTemplate(t)) : templates;
-    const casting = chooseIntrigue(tirables, pool, deriveSeed(input.gameSeed, "germe", siteId, week), { ...castOptions, busyInstigators });
+    // V4-241 : une évasion cherche un prisonnier, un témoin gênant et une dette de sang lisent les torts vivants.
+    const absents: CastAbsent[] = input.pool.people.flatMap((p) => (outOfPlay[p.id] && !p.isPlayer ? [{ ...p, etat: outOfPlay[p.id]! }] : []));
+    const torts: TortDuVivier[] = bloc.live.map((t) => ({
+      authorId: t.authorId,
+      victimId: t.victimId,
+      knownBy: t.knownBy,
+      porteurs: porteursDuTort(t, { relations: input.pool.relations as readonly LienEcrit[], morts, joueur }, week).map((p) => p.id),
+    }));
+    const casting = chooseIntrigue(tirables, { ...pool, absents, torts }, deriveSeed(input.gameSeed, "germe", siteId, week), { ...castOptions, busyInstigators, ...(input.themesDurs ? { themesDurs: true } : {}) });
     if (!casting) continue;
     const template = templateOf(templates, casting.templateKey)!;
     const born = startIntrigue(casting, template, week);

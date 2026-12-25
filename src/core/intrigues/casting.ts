@@ -3,7 +3,8 @@ import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
-import type { IntrigueRole, IntrigueTemplate, RegimeAggregate, RoleCondition } from "./template";
+import type { IntrigueRole, IntrigueTemplate, PERSON_STATES, RegimeAggregate, RoleCondition } from "./template";
+import type { Wrong } from "./wrongs";
 
 /**
  * V3.2-108 — La distribution des rôles d'une intrigue (specs/intrigues.md §5,
@@ -44,6 +45,16 @@ export interface CastRelation {
   to: string;
 }
 
+/** V4-241 — Une personne de la ville qui n'y est plus : morte, disparue, en prison, en fuite. */
+export interface CastAbsent extends CastPerson {
+  etat: (typeof PERSON_STATES)[number];
+}
+
+/** V4-241 — Un tort vivant de la ville, avec ceux qui le portent (`porteursDuTort`). */
+export interface TortDuVivier extends Pick<Wrong, "authorId" | "victimId" | "knownBy"> {
+  porteurs: readonly string[];
+}
+
 export interface CastPool {
   /** La ville où l'intrigue germe : l'instigateur y vit. */
   siteId: string;
@@ -52,6 +63,10 @@ export interface CastPool {
   /** Les habitants de la ville, et les gens d'ailleurs qui leur sont liés. */
   people: readonly CastPerson[];
   relations: readonly CastRelation[];
+  /** V4-241 — Ceux qui sont hors jeu : ils ne tiennent qu'un rôle qui demande une personne absente (condition `absent`). */
+  absents?: readonly CastAbsent[];
+  /** V4-241 — Les torts vivants de la ville (conditions `knows_wrong_of` et `wronged`). Absents : personne ne remplit ces rôles. */
+  torts?: readonly TortDuVivier[];
 }
 
 export interface CastOptions {
@@ -74,6 +89,13 @@ export interface CastOptions {
    * (destinée, instigateur occupé) ne s'appliquent à lui : le tort est le lien.
    */
   fixed?: Readonly<Record<string, string>>;
+  /** V4-241 — Le réglage « thèmes durs » de la partie. Sans lui, un gabarit `hard` ne se tire pas. */
+  themesDurs?: boolean;
+}
+
+/** V4-241 — Ce gabarit peut-il se tirer avec ces réglages de contenu ? */
+export function permisParLesReglages(template: Pick<IntrigueTemplate, "hard">, options: Pick<CastOptions, "themesDurs">): boolean {
+  return template.hard !== "durs" || options.themesDurs === true;
 }
 
 export interface IntrigueCasting {
@@ -105,6 +127,7 @@ function meets(
   condition: RoleCondition,
   cast: ReadonlyMap<string, CastPerson | null>,
   index: Set<string>,
+  pool: CastPool,
 ): boolean {
   switch (condition.kind) {
     case "motive":
@@ -134,7 +157,25 @@ function meets(
       const other = cast.get(condition.as);
       return other ? other.siteId !== person.siteId : false;
     }
+    case "absent": {
+      const etat = etatDAbsence(person, pool);
+      return etat !== null && condition.in.some((a) => a === etat);
+    }
+    case "knows_wrong_of": {
+      const auteur = cast.get(condition.author);
+      return auteur ? (pool.torts ?? []).some((t) => t.authorId === auteur.id && t.victimId !== person.id && t.knownBy.includes(person.id)) : false;
+    }
+    case "wronged": {
+      const porteur = cast.get(condition.bearer);
+      return porteur ? (pool.torts ?? []).some((t) => t.authorId === person.id && t.knownBy.includes(porteur.id) && t.porteurs.includes(porteur.id)) : false;
+    }
   }
+}
+
+/** L'état d'une personne hors jeu, `away` pour qui vit ailleurs, `null` pour qui est en ville. */
+function etatDAbsence(person: CastPerson | CastAbsent, pool: CastPool): string | null {
+  if ("etat" in person) return person.etat;
+  return person.siteId === pool.siteId ? null : "away";
 }
 
 /** Mélange de Fisher-Yates avec le générateur à graine fixe. */
@@ -177,7 +218,9 @@ export function castIntrigue(
   const orders = template.roles.map((role) => {
     const posee = options.fixed?.[role.key];
     if (posee !== undefined) return pool.people.filter((p) => p.id === posee);
-    const order = shuffle(pool.people.filter((p) => eligible(p, role, pool, options)), rng);
+    // V4-241 : ceux qui sont hors jeu ne sont candidats qu'aux rôles d'absent.
+    const candidats: readonly CastPerson[] = role.conditions.some((c) => c.kind === "absent") ? [...pool.people, ...(pool.absents ?? [])] : pool.people;
+    const order = shuffle(candidats.filter((p) => eligible(p, role, pool, options)), rng);
     const fated = role.playerEligible && options.fated ? order.find((p) => p.id === options.fated) : undefined;
     return fated ? [fated, ...order.filter((p) => p !== fated)] : order;
   });
@@ -192,7 +235,7 @@ export function castIntrigue(
       if (++steps > maxSteps) return false;
       if (used.has(person.id)) continue;
       const isFated = (role.playerEligible && person.id === options.fated) || options.fixed?.[role.key] === person.id;
-      if (!isFated && !role.conditions.every((c) => meets(person, c, cast, index))) continue;
+      if (!isFated && !role.conditions.every((c) => meets(person, c, cast, index, pool))) continue;
       cast.set(role.key, person);
       used.add(person.id);
       if (search(i + 1)) return true;
@@ -216,7 +259,9 @@ export function castIntrigue(
 /** Les filtres qui ne dépendent d'aucun autre rôle : on les applique une fois, avant la recherche. */
 function eligible(person: CastPerson, role: IntrigueRole, pool: CastPool, options: CastOptions): boolean {
   if (person.isPlayer && !(options.playerMayTakeRoles && role.playerEligible)) return false;
-  if (person.familyOnly && !role.conditions.some((c) => c.kind === "relation")) return false;
+  if (person.familyOnly && !role.conditions.some((c) => c.kind === "relation" || c.kind === "knows_wrong_of" || c.kind === "wronged")) return false;
+  // V4-241 : un enfant ne tient aucun rôle ; une intrigue peut blesser ou tuer (les proches mineurs, eux, ne sont pas au vivier).
+  if (person.archetype === "enfant") return false;
   if (role.kind === "instigator") {
     if (person.isPlayer) return false;
     if (person.siteId !== pool.siteId) return false;
@@ -237,6 +282,7 @@ export function chooseIntrigue(
   options: CastOptions,
 ): IntrigueCasting | null {
   const castable = templates
+    .filter((t) => permisParLesReglages(t, options))
     .map((t) => ({ weight: t.weight, casting: castIntrigue(t, pool, seed, options) }))
     .filter((c): c is { weight: number; casting: IntrigueCasting } => c.casting !== null);
   if (castable.length === 0) return null;

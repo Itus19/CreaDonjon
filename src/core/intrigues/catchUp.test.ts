@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { castIntrigue } from "./casting";
-import { catchUpCity, effectsSoFar, personStatesOf, MAX_CATCH_UP_WEEKS, type CityCatchUpInput } from "./catchUp";
+import { catchUpCity, consignerLesTorts, effectsSoFar, personStatesOf, MAX_CATCH_UP_WEEKS, type CityCatchUpInput } from "./catchUp";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
-import { startIntrigue, type IntrigueState } from "./progress";
-import { VIVIER_ESSAI } from "./vivierEssai";
+import { departsAnnonces, plusUnDepart, suitesTropNombreuses } from "./germination";
+import { startIntrigue, thwartIntrigue, type IntrigueState } from "./progress";
+import { VIVIER_DES_GABARITS, VIVIER_ESSAI } from "./vivierEssai";
+import type { Wrong } from "./wrongs";
 
 const base = (over: Partial<CityCatchUpInput> = {}): CityCatchUpInput => ({
   pool: VIVIER_ESSAI,
@@ -112,5 +114,73 @@ describe("personStatesOf et effectsSoFar", () => {
     const touches = effectsSoFar(finie, template).filter((e) => e.kind === "state");
     expect(touches.length).toBeGreaterThan(0);
     for (const e of touches) if (e.kind === "state") expect(etats[e.person]).toBe(e.state);
+  });
+});
+
+describe("V4-241 : rendre une personne, faire parler un témoin, borner les suites", () => {
+  it("la personne enlevée est hors jeu pendant l'affaire, et rendue à la ville à chacune des deux issues", () => {
+    const template = tpl("enlevement_contre_rancon");
+    const { state } = startIntrigue(castIntrigue(template, VIVIER_DES_GABARITS, 1, { playerMayTakeRoles: false })!, template, 100);
+    const victime = state.roles.victime!;
+    const cachee = { ...state, stage: 2 };
+    expect(personStatesOf([cachee])[victime]).toBe("missing");
+    expect(personStatesOf([{ ...cachee, status: "succeeded" }])[victime]).toBeUndefined();
+    expect(personStatesOf([{ ...cachee, status: "thwarted" }])[victime]).toBeUndefined();
+  });
+
+  it("le témoin qu'on n'a pas su faire taire parle : qui porte le tort apprend l'auteur", () => {
+    const template = tpl("temoin_genant");
+    const { state } = startIntrigue(castIntrigue(template, VIVIER_DES_GABARITS, 1, { playerMayTakeRoles: false })!, template, 100);
+    const { instigateur, temoin } = state.roles as Record<string, string>;
+    const tort: Wrong = { id: "wrong:90:mort:death", kind: "death", gravity: "marquant", week: 90, siteId: state.siteId, victimId: "mort", authorId: instigateur!, knownBy: [temoin!], cause: { kind: "deed", id: "d" }, rank: 0, status: "live", answers: [] };
+    const autre: Wrong = { ...tort, id: "wrong:91:mort2:death", victimId: "mort2", knownBy: [] };
+    const bloc = { __v: 1 as const, live: [tort, autre], past: [] };
+    const relations = [{ from: "veuve", type: "married_to", to: "mort" }, { from: "frere", type: "sibling_of", to: "mort2" }];
+    const out = consignerLesTorts(bloc, thwartIntrigue(state, template, 101), template, "i", null, relations);
+    expect(out.live[0]!.knownBy).toEqual([temoin, "veuve"]);
+    // Ce que le témoin ne savait pas reste ignoré.
+    expect(out.live[1]!.knownBy).toEqual([]);
+  });
+
+  it("plus de la moitié des dernières naissances répondaient à un tort : le hasard passe d'abord", () => {
+    const nee = (startedWeek: number, wrongId?: string) => ({ startedWeek, ...(wrongId ? { wrongId } : {}) });
+    expect(suitesTropNombreuses([1, 2, 3, 4].map((w) => nee(w, "w")))).toBe(false);
+    expect(suitesTropNombreuses([nee(1), nee(2), nee(3), nee(4, "w"), nee(5, "w"), nee(6, "w")])).toBe(false);
+    expect(suitesTropNombreuses([nee(1), nee(2), nee(3, "w"), nee(4, "w"), nee(5, "w"), nee(6, "w")])).toBe(true);
+  });
+
+  it("une ville dont le quart des gens manque ne perd plus personne ; ceux qu'une intrigue en cours va ôter comptent déjà", () => {
+    const vivier = { siteId: "v", people: Array.from({ length: 12 }, (_, i) => ({ id: `p${i}`, siteId: "v", motive: null, archetype: null, poles: {}, isPlayer: false })) };
+    expect(plusUnDepart(vivier, { p0: "dead", p1: "dead" })).toBe(false);
+    expect(plusUnDepart(vivier, { p0: "dead", p1: "dead", p2: "fled" })).toBe(true);
+    expect([...departsAnnonces([{ templateKey: "meurtre_premedite", roles: { instigateur: "a", cible: "b" } }], (k) => tpl(k))]).toEqual(["b"]);
+  });
+
+  it("le rattrapage n'ouvre pas de lynchage quand « thèmes durs » est coupé", () => {
+    const vus = (themesDurs: boolean) => {
+      const cles = new Set<string>();
+      for (let gameSeed = 1; gameSeed <= 40; gameSeed++) {
+        const out = catchUpCity({ ...base(), templates: [tpl("lynchage"), tpl("duel")], gameSeed, density: "turbulent", themesDurs, lastWeek: 0, toWeek: 20 });
+        for (const c of out.changed) cles.add(c.state.templateKey);
+      }
+      return cles;
+    };
+    expect(vus(false).has("lynchage")).toBe(false);
+    expect(vus(true).has("lynchage")).toBe(true);
+  });
+
+  it("à la longue, une ville tire les trois gabarits qui lisent son passé : une évasion, un témoin gênant, une dette de sang", () => {
+    const vus = new Set<string>();
+    for (let gameSeed = 1; gameSeed <= 60 && vus.size < 3; gameSeed++) {
+      let intrigues: IntrigueState[] = [];
+      let wrongs: CityCatchUpInput["wrongs"];
+      for (let w = 26; w <= 104; w += 26) {
+        const out = catchUpCity({ ...base(), intrigues, gameSeed, density: "ordinary", lastWeek: w - 26, toWeek: w, ...(wrongs ? { wrongs } : {}) });
+        intrigues = [...intrigues.map((s, i) => out.changed.find((c) => c.index === i)?.state ?? s), ...out.changed.filter((c) => c.index === null).map((c) => c.state)];
+        wrongs = out.wrongs;
+      }
+      for (const i of intrigues) if (["evasion_d_un_prisonnier", "temoin_genant", "dette_de_sang"].includes(i.templateKey)) vus.add(i.templateKey);
+    }
+    expect([...vus].sort()).toEqual(["dette_de_sang", "evasion_d_un_prisonnier", "temoin_genant"]);
   });
 });
