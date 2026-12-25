@@ -1,4 +1,26 @@
-import { NOMBRES } from "./elapsed";
+/** Les nombres écrits en lettres qu'une phrase de jeu emploie (durées, quantités). */
+export const NOMBRES: Record<string, number> = {
+  un: 1,
+  une: 1,
+  deux: 2,
+  trois: 3,
+  quatre: 4,
+  cinq: 5,
+  six: 6,
+  sept: 7,
+  huit: 8,
+  neuf: 9,
+  dix: 10,
+  onze: 11,
+  douze: 12,
+  quinze: 15,
+  vingt: 20,
+  trente: 30,
+  quarante: 40,
+  "quarante-cinq": 45,
+  cinquante: 50,
+  soixante: 60,
+};
 
 /** Au-delà, une faute de frappe plutôt qu'une commande ; la même borne que la route du tour. */
 export const QUANTITE_MAX = 50;

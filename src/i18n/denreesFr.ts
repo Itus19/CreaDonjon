@@ -91,7 +91,7 @@ export const LOTS_FR: Readonly<Record<string, MotsDUnLot>> = {
   biere: { un: "Tonnelet de bière", plusieurs: "Tonnelets de bière", denree: "la bière", termes: [] },
   vin_repute: { un: "Caisse de vin réputé", plusieurs: "Caisses de vin réputé", denree: "le vin réputé", termes: ["vin réputé"] },
   planches: { un: "Lot de planches", plusieurs: "Lots de planches", denree: "le bois d'œuvre", termes: ["planches"] },
-  fer: { un: "Lot de lingots de fer", plusieurs: "Lots de lingots de fer", denree: "le fer", termes: ["lingots de fer", "fer"] },
+  fer: { un: "Lot de fer", plusieurs: "Lots de fer", denree: "le fer", termes: ["fer"] },
   laine: { un: "Ballot de laine", plusieurs: "Ballots de laine", denree: "la laine", termes: ["laine"] },
   fourrures: { un: "Ballot de fourrures", plusieurs: "Ballots de fourrures", denree: "les fourrures", pluriel: true, termes: ["fourrures"] },
   verrerie: { un: "Caisse de verrerie", plusieurs: "Caisses de verrerie", denree: "la verrerie", termes: ["verrerie"] },
@@ -105,9 +105,16 @@ export const LOTS_FR: Readonly<Record<string, MotsDUnLot>> = {
   ivoire: { un: "Défense d'ivoire", plusieurs: "Défenses d'ivoire", denree: "l'ivoire", termes: ["ivoire"] },
 };
 
+/** La denrée seule ne se lit qu'avec son article (« du sel », « ma laine ») : « un manteau de laine » n'est pas un ballot. */
+function avecArticle(mot: string, pluriel: boolean): string[] {
+  if (pluriel) return [`les ${mot}`, `des ${mot}`, `mes ${mot}`];
+  if (/^[aeéiouyh]/i.test(mot)) return [`l'${mot}`, `de l'${mot}`, `mon ${mot}`, `ma ${mot}`];
+  return [`le ${mot}`, `du ${mot}`, `mon ${mot}`, `la ${mot}`, `de la ${mot}`, `ma ${mot}`];
+}
+
 export function termesDuLotFr(cle: string): string[] {
   const m = LOTS_FR[cle];
-  return m ? [m.un, m.plusieurs, ...m.termes] : [];
+  return m ? [m.un, m.plusieurs, ...m.termes.flatMap((t) => avecArticle(t, m.pluriel === true || t.endsWith("s")))] : [];
 }
 
 /** « 3 × Sac de sel » ; le nom seul pour un. */
@@ -134,4 +141,30 @@ export function etatDeLaDenreeFr(cle: string, niveau: NiveauDAbondance): string 
 /** Une rumeur de prix, en fait établi : elle nomme la ville, la denrée et l'âge de la nouvelle. */
 export function rumeurDePrixFr(p: { ville: string; cle: string; niveau: NiveauDAbondance; ilYA: number }): string {
   return `On dit au marché que ${etatDeLaDenreeFr(p.cle, p.niveau).replace(/^./, (c) => c.toLowerCase())} à ${p.ville} (la nouvelle a ${p.ilYA} jour${p.ilYA > 1 ? "s" : ""}).`;
+}
+
+/** V4-86 — ce que le jet d'un marchandage a donné, en fait établi. */
+export function issueDuMarchandageFr(sens: "achat" | "vente", issue: "belle" | "reussite" | "tenu" | "vexe", facteur: number): string {
+  const pour = Math.round(Math.abs(facteur - 1) * 100);
+  if (issue === "tenu") return "Le marchandage n'aboutit pas : les prix ne bougent pas aujourd'hui.";
+  if (sens === "achat") return issue === "vexe" ? `Le marchandage a vexé : tout coûte ${pour} % de plus ici, jusqu'à demain.` : `Le marchandage aboutit : tout coûte ${pour} % de moins ici, jusqu'à demain.`;
+  return issue === "vexe" ? `Le marchandage a vexé : on reprend ses marchandises ${pour} % moins cher ici, jusqu'à demain.` : `Le marchandage aboutit : on reprend ses marchandises ${pour} % plus cher ici, jusqu'à demain.`;
+}
+
+/** « Le sel », « Les fourrures » : la denrée seule, en tête de ligne. */
+export function nomDeLaDenreeFr(cle: string): string {
+  const nom = LOTS_FR[cle]?.denree ?? "";
+  return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+
+/** « manque », « sont rares » : l'état seul, quand la denrée est déjà nommée à côté. */
+export function niveauSeulFr(cle: string, niveau: NiveauDAbondance): string {
+  return NIVEAU_FR[niveau][LOTS_FR[cle]?.pluriel ? 1 : 0];
+}
+
+/** La phrase qu'écrit une ligne du comptoir : « J'achète un sac de sel », « Je vends une caisse de verrerie ». */
+export function phraseDuLotFr(cle: string, sens: "achat" | "vente"): string {
+  const un = LOTS_FR[cle]?.un ?? "";
+  const article = /^(Caisse|Botte|Défense)\b/.test(un) ? "une" : "un";
+  return `${sens === "achat" ? "J'achète" : "Je vends"} ${article} ${un.charAt(0).toLowerCase()}${un.slice(1)}`;
 }

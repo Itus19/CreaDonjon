@@ -4,6 +4,8 @@ import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
 import { quantiteAvant } from "./quantite";
+import type { NiveauDAbondance } from "../economie/familles";
+import type { ComptoirVue } from "../economie/comptoir";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
@@ -49,7 +51,7 @@ export interface TradeOfferEntry {
   /** V4-85 : pourquoi le prix s'écarte nettement de l'ordinaire, en une phrase prête pour les faits du tour. */
   raisonDuPrix?: string;
   /** V4-86 : un lot de denrée en gros ; il entre dans le sac avec son poids (en livres). */
-  lot?: { cle: string; poidsLb: number };
+  lot?: { cle: string; poidsLb: number; niveau: NiveauDAbondance };
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -65,6 +67,8 @@ export interface TradeItemEntry {
   resaleCp: number | null;
   /** V4-86 : de quoi compter plusieurs unités, chacune un peu moins chère. Absent : `resaleCp` pour chacune. */
   reprise?: Reprise;
+  /** V4-86 : où et sous quelle clé noter la vente, pour que le marché s'en lasse. Absent : rien à noter. */
+  vente?: { lieu: string; cle: string };
   /** V4-86 : combien le sac en tient, pour « je vends tout le sel ». */
   qty?: number;
   /** V4-86 : la clé du lot de denrée, quand c'en est un. */
@@ -119,6 +123,8 @@ export interface TradeCatalog {
   engages?: TradeHireEntry[];
   /** V4-97 : les sorts que les lanceurs présents vendent. */
   spellServices?: TradeSpellServiceEntry[];
+  /** V4-86 : le comptoir des denrées en gros, quand quelqu'un ici en fait commerce. */
+  comptoir?: ComptoirVue;
 }
 
 /** L'identifiant de l'ardoise comme objet d'un règlement : elle n'a pas d'autre entrée au catalogue. */
@@ -134,6 +140,8 @@ export interface TradeReading {
   priceCp: number | null;
   /** V4-86 : combien (« deux sacs de sel »). Absent : un seul. */
   qty?: number;
+  /** V4-86 : ce que pèse un achat de denrée en gros, en livres. */
+  poidsLb?: number;
   target: IntentTarget | null;
   matched: { verb: string; object: string; target: string | null };
   /** V4-97 : la tâche d'une personne engagée, le lanceur d'un sort payé, ou pourquoi ce sort ne s'achète pas ici. */
@@ -232,6 +240,7 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
     label: entry.label,
     priceCp,
     ...(qty > 1 ? { qty } : {}),
+    ...(direction === "buy" && (entry as TradeOfferEntry).lot ? { poidsLb: (entry as TradeOfferEntry).lot!.poidsLb * qty } : {}),
     target: targetHit?.item ?? null,
     matched: { verb: verbHit.matchedText, object: objectHit.matchedText, target: targetHit?.matchedText ?? null },
   };

@@ -8,6 +8,9 @@ import type { WorldExport } from "../schemas/worldExport";
  * (découvertes, scène, journal, membres) n'est déjà jamais lu par la copie
  * (ADR 0058).
  *
+ * Les « Cours connus » d'une ville (V4-86) restent aussi : c'est ce que le
+ * personnage de la partie source a appris, à une date de cette partie-là.
+ *
  * Une mention d'un PJ laissé, écrite dans le texte d'un autre bloc, garde son
  * identifiant d'origine : elle s'affiche comme un lien mort, ce qui vaut
  * mieux que réécrire la prose de l'auteur.
@@ -20,7 +23,7 @@ export function gameWorldCopy(source: WorldExport, params: { name: string; leave
     ...source,
     world: { ...source.world, name: params.name },
     entities: source.entities.filter((e) => !out.has(e.ref)),
-    blocks: source.blocks.filter((b) => !out.has(b.entityRef)),
+    blocks: source.blocks.filter((b) => !out.has(b.entityRef) && b.blockType !== "known_prices"),
     relations: source.relations.filter((r) => !out.has(r.sourceRef) && !out.has(r.targetRef)),
     mechanicalRevisions: source.mechanicalRevisions.filter((r) => !out.has(r.entityRef)),
   };

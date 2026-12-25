@@ -6,6 +6,8 @@ import Dropdown from "@/components/shared/Dropdown";
 import { interpretIntent, looksLikeQuestion, type IntentAction, type MechanicalIntentKind } from "@/src/core/rules/intent";
 import { z } from "zod";
 import { GM_QUESTION_MARKERS_FR, SPEECH_STARTERS_FR, TRADE_LODGING_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
+import { lotsFr } from "@/src/i18n/denreesFr";
+import { lbToKg } from "@/src/core/rules/encumbrance";
 import { interpretTrade, tradeOffersFromPriceList, type TradeDirection, type TradeOfferEntry, type TradeReading } from "@/src/core/rules/tradeIntent";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { AdvantageState } from "@/src/core/rules/action";
@@ -152,7 +154,9 @@ function tradeSentence(trade: TradeReading): string {
     const qui = trade.target ? `${trade.target.label} lance ` : "";
     return `${qui}« ${trade.label} »${trade.priceCp === null ? ` — ${trade.detail ?? "pas ici"}` : ` — ${formatCpFr(trade.priceCp)}`}`;
   }
-  const what = trade.direction === "buy" ? `« ${trade.label} »` : trade.direction === "settle" ? trade.label.toLowerCase() : trade.label;
+  const nom = trade.direction === "buy" ? `« ${trade.label} »` : trade.direction === "settle" ? trade.label.toLowerCase() : trade.label;
+  // V4-86 : combien, et ce que pèsent des lots de denrée (« 2 × « Sac de sel », 45 kg »).
+  const what = `${lotsFr(nom, trade.qty ?? 1)}${trade.poidsLb ? `, ${Math.round(lbToKg(trade.poidsLb))} kg` : ""}`;
   const to = trade.target ? `, à ${trade.target.label}` : "";
   const price = trade.direction === "give" ? "" : trade.priceCp === null ? " — prix inconnu" : ` — ${trade.priceCp === 0 ? "gratuit" : formatCpFr(trade.priceCp)}`;
   return `${what}${to}${price}`;
@@ -255,7 +259,7 @@ export default function IntentBar({
   const tradeBlocked = trade?.direction === "sell" && trade.priceCp === null;
   // V3.2-11 : ce qui se consomme sur place (une offre sans fiche de règle) peut aller sur l'ardoise, en campagne seulement.
   const canPutOnTab =
-    campaignId !== null && trade?.direction === "buy" && tradeCatalog.offers.some((o) => o.id === trade.entryId && o.ruleKey === null);
+    campaignId !== null && trade?.direction === "buy" && tradeCatalog.offers.some((o) => o.id === trade.entryId && o.ruleKey === null && !o.lot);
 
   /**
    * Une correction porte sur LA phrase corrigee. Reecrire la phrase repart
@@ -430,7 +434,7 @@ export default function IntentBar({
       const choice = data.aTerre || phraseToutePrete !== undefined
         ? { kind: "free" as const }
         : trade
-        ? { kind: "trade" as const, direction: trade.direction, entryId: trade.entryId, targetId: trade.target?.id ?? null, ...(onTab ? { onTab: true } : {}) }
+        ? { kind: "trade" as const, direction: trade.direction, entryId: trade.entryId, targetId: trade.target?.id ?? null, ...(onTab ? { onTab: true } : {}), ...(trade.qty ? { qty: trade.qty } : {}) }
         : chosenAction
         ? chosenAction.kind === "weapon_attack"
           ? { kind: "weapon_attack" as const, actionId: chosenAction.id, targetId: chosenTargetId, advantage, ...(chosenAction.lightExtra ? { extra: "light" as const } : {}) }

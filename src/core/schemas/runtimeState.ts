@@ -125,6 +125,8 @@ const zPendingRequestBase = z.object({
   object_hit: z.boolean().optional(),
   /** V4-183 : un test d'Influence (la créature, la demande lue) ; raté, la même demande de la même manière attendra 24 heures. */
   influence: z.object({ npc_id: z.string().uuid(), demande: z.string().max(40).nullable() }).optional(),
+  /** V4-86 : ce jet est un marchandage ; sa marge fixe les prix du jour dans le lieu. */
+  marchandage: z.literal(true).optional(),
 });
 
 /**

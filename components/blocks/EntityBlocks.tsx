@@ -117,6 +117,8 @@ import IntrigueView from "./IntrigueView";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry";
 import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
+import KnownPricesView from "@/components/blocks/KnownPricesView";
+import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
@@ -174,6 +176,7 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   session_journal_meta: "Séance",
   equippable: "Objet équipable",
   price_list: "Carte et tarifs",
+  known_prices: "Cours connus",
   rooms: "Pièces",
   settlement: "Ville",
   regime: "Régime",
@@ -349,6 +352,9 @@ export function BlockDataEditor({
           onChange={(d) => onChange(d)}
         />
       );
+    case "known_prices":
+      // V4-86 : le moteur l'écrit quand le personnage apprend un prix ; il se lit, il ne s'édite pas.
+      return <KnownPricesView data={block.data as KnownPricesBlockData} />;
     case "price_list":
       return <PriceListBlockEditor data={block.data as PriceListBlockData} onChange={(d) => onChange(d)} blockId={block.id} />;
     case "settlement": {

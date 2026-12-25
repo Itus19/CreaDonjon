@@ -71,6 +71,14 @@ abondance = production(biome, relief, côte, fleuve, ressources, réserves de la
 - **Acheter ici, vendre là-bas** : une personne qui joue peut vivre du commerce. Le prix de vente suit l'abondance du lieu ; les rumeurs disent où une denrée manque ; la charge et la route (ADR 0139) font le reste.
 - Une denrée en pénurie disparaît des étals ; elle peut se trouver au marché noir (§6).
 
+**Le négoce, tel qu'il est codé (V4-86, ADR 0186).**
+
+- **Vingt lots** (`src/core/economie/negoce.ts`), chacun avec son poids et son prix de base : ceux du SRD quand il en donne un, un prix maison sinon. Ils s'achètent et se vendent à un comptoir : un marché, de 6 h à 20 h, ou une personne présente qui fait commerce, dans une ville de la carte.
+- **La revente** : un lot se reprend à 80 % du prix d'ici, un objet ordinaire à 50 % de son prix au cours de sa famille. Chaque vente récente de la même chose dans la même ville baisse la suivante (1, 2 ou 5 % selon la taille de la ville, jusqu'à la moitié) ; le marché oublie une vente par jour.
+- **Le marchandage** : Persuasion (Intimidation si la phrase menace), DD 15, un essai par jour et par lieu. Réussite 5 %, réussite de 5 ou plus 10 %, échec de 5 ou plus 10 % dans l'autre sens. Acheter et revendre au même comptoir ne rapporte jamais rien.
+- **Les rumeurs** : une ville à 600 km de route au plus, une denrée rare ou en pénurie là-bas, de préférence une denrée qui rapporterait. La nouvelle porte le jour où elle est partie, au pas d'une personne à pied ; si l'année a tourné entre-temps, elle se tait plutôt que de parler d'un monde qui a changé.
+- **La charge** : trop chargé, le personnage ne prend pas la route. Les bêtes et les véhicules du sac portent leur part ; une monture ou une charrette demandée dans la phrase compte comme louée.
+
 ## 6. Les États règlent les prix
 
 Une liste fermée de politiques, par État et par famille de denrées :

@@ -1,7 +1,11 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { appliquerLeMarche, familleDeLOffre, marchesDuMonde, type CarteAuMarche, type Marche } from "@/src/core/economie/prix";
+import { appliquerLeMarche, commerceDuMonde, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { facteurDeLaScene } from "@/src/core/economie/comptoir";
+import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { prixMultiplie } from "@/src/core/rules/priceList";
+import type { AbstractWorld } from "@/src/core/worldgen/world";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
@@ -31,8 +35,10 @@ type TypedClient = SupabaseClient<Database>;
  * carte est fermée, `publicShare.ts` appelle ce module avec la clé service et
  * n'en laisse sortir que les prix (ADR 0185).
  */
-interface MarchesGardes {
-  marche: (siteId: string) => Marche | null;
+export interface MarchesGardes {
+  /** V4-86 : la carte du monde elle-même, pour les nouvelles qui courent d'une ville à l'autre. Jamais envoyée au client. */
+  world: AbstractWorld;
+  commerce: CommerceDuMonde;
   /** La ville de la carte dont chaque page est née. */
   siteDeLaPage: ReadonlyMap<string, string>;
 }
@@ -47,18 +53,23 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
     console.error("Marché : carte du monde illisible, les prix restent ceux de base", blockId, lu.error.issues.slice(0, 3));
     return null;
   }
-  const marches = marchesDuMonde(lu.data.world, lu.data.history);
+  const commerce = commerceDuMonde(lu.data.world, lu.data.history);
   const parVille = new Map<string, Marche | null>();
   return {
-    marche: (siteId) => {
-      if (!parVille.has(siteId)) parVille.set(siteId, marches(siteId));
-      return parVille.get(siteId) ?? null;
+    world: lu.data.world,
+    commerce: {
+      ...commerce,
+      marche: (siteId) => {
+        if (!parVille.has(siteId)) parVille.set(siteId, commerce.marche(siteId));
+        return parVille.get(siteId) ?? null;
+      },
     },
     siteDeLaPage: new Map(lu.data.places.map((p) => [p.entity.id, p.siteId])),
   };
 }
 
-async function marchesDe(supabase: TypedClient, worldId: string): Promise<MarchesGardes | null> {
+/** Le commerce du monde, gardé en mémoire ; `null` pour qui ne peut pas lire la carte, ou sans carte. */
+export async function marchesDe(supabase: TypedClient, worldId: string): Promise<MarchesGardes | null> {
   const tete = await getBlockVersionForWorld(supabase, worldId, "generated_world");
   if (!tete) return null;
   const cle = `${tete.id}:${tete.version}`;
@@ -96,7 +107,14 @@ export async function carteAuMarche(
     const chaine = placeChain(p.locationId, await listPartOfRelationsForWorld(supabase, p.worldId));
     siteId = chaine.map((id) => marches.siteDeLaPage.get(id)).find((id) => id !== undefined);
   }
-  return siteId ? appliquerLeMarche(p.offers, marches.marche(siteId)) : deBase;
+  return siteId ? appliquerLeMarche(p.offers, marches.commerce.marche(siteId)) : deBase;
+}
+
+/** V4-86 : la carte du lieu de la scène, au prix de sa ville et du marchandage du jour. */
+export async function carteDeLaScene(supabase: TypedClient, p: { worldId: string; offers: readonly PriceListOffer[]; scene: SceneState }): Promise<CarteAuMarche> {
+  const carte = await carteAuMarche(supabase, { worldId: p.worldId, offers: p.offers, siteId: villeDeLaScene(p.scene) });
+  const facteur = facteurDeLaScene(p.scene, "achat");
+  return facteur === 1 ? carte : { ...carte, offers: carte.offers.map((o) => ({ ...o, price: prixMultiplie(o.price, facteur) })) };
 }
 
 /**

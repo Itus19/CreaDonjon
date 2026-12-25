@@ -40,6 +40,8 @@ import SettlementView from "@/components/blocks/SettlementView";
 import RegimeView from "@/components/blocks/RegimeView";
 import IntrigueView from "@/components/blocks/IntrigueView";
 import type { IntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
+import KnownPricesView from "@/components/blocks/KnownPricesView";
+import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsView from "@/components/blocks/RoomsView";
 
@@ -661,6 +663,7 @@ export default function PublicBlockView({
       )}
       {block.blockType === "equippable" && <PublicEquippableBlock data={block.data as unknown as EquippableBlockData} />}
       {block.blockType === "price_list" && <PriceListView data={block.data as unknown as PriceListBlockData} />}
+      {block.blockType === "known_prices" && <KnownPricesView data={block.data as unknown as KnownPricesBlockData} />}
       {block.blockType === "settlement" && <SettlementView data={block.data as unknown as SettlementBlockData} />}
       {/* V3.2-33 : réservé au MJ, la RLS ne l'envoie jamais à un joueur ni à un lien public. */}
       {block.blockType === "regime" && <RegimeView data={block.data as unknown as RegimeBlockData} />}

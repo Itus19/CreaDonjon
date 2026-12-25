@@ -173,3 +173,30 @@ describe("V3.2-11 — régler l'ardoise", () => {
     expect(tradeForTab(34)).toEqual({ give: [{ kind: "coins", coin: "sp", amount: 3 }, { kind: "coins", coin: "cp", amount: 4 }], receive: [] });
   });
 });
+
+describe("les quantités et les denrées en gros (V4-86)", () => {
+  const sel = { id: "gros:sel", label: "Sac de sel", terms: ["Sac de sel", "Sacs de sel", "du sel", "le sel", "mon sel"], priceCp: 130, ruleKey: null, lot: { cle: "sel", poidsLb: 50, niveau: "abondant" as const } };
+  const reprise = { valeurCp: 750, reprise: 0.8, dejaVendues: 0, pas: 0.02 };
+  const catalogue: TradeCatalog = { ...CATALOG, offers: [...CATALOG.offers, sel], items: [...CATALOG.items, { id: "inv-sel", label: "Sac de sel", terms: sel.terms, resaleCp: 600, reprise, qty: 3, lot: "sel" }] };
+
+  it("« j'achète deux sacs de sel » : deux lots, leur prix et leur poids", () => {
+    expect(interpretTrade("j'achete deux sacs de sel", catalogue, TARGETS)).toMatchObject({ direction: "buy", entryId: "gros:sel", qty: 2, priceCp: 260, poidsLb: 100 });
+    expect(interpretTrade("j'achete du sel", catalogue, TARGETS)).toMatchObject({ entryId: "gros:sel", priceCp: 130 });
+  });
+
+  it("« je vends tout le sel » : ce que tient le sac, chacun un peu moins cher", () => {
+    expect(interpretTrade("je vends tout le sel", catalogue, TARGETS)).toMatchObject({ direction: "sell", entryId: "inv-sel", qty: 3, priceCp: 600 + 588 + 576 });
+  });
+
+  it("marchander n'est pas acheter", () => {
+    expect(interpretTrade("je marchande pour acheter du sel", catalogue, TARGETS)).toBeNull();
+  });
+
+  it("le lot acheté entre dans le sac avec son poids et sa clé ; plusieurs se paient et se vendent d'un coup", () => {
+    expect(tradeForOffer(sel, 2)).toEqual({
+      give: [{ kind: "coins", coin: "gp", amount: 2 }, { kind: "coins", coin: "sp", amount: 6 }],
+      receive: [{ kind: "item", item: { label: "Sac de sel", weight: { value: 50, unit: "lb" }, trade_good: "sel" }, qty: 2 }],
+    });
+    expect(tradeForSale("inv-sel", 1_200, 2)).toEqual({ give: [{ kind: "item", itemId: "inv-sel", qty: 2 }], receive: [{ kind: "coins", coin: "gp", amount: 12 }] });
+  });
+});

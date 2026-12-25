@@ -10,6 +10,7 @@ import ScenePanel from "@/components/solo/ScenePanel";
 import IntentBar from "@/components/solo/IntentBar";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
+import Comptoir from "@/components/solo/Comptoir";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
@@ -584,6 +585,12 @@ export default function SoloScreen({
           voyage={sceneView?.voyage}
           occupe={tourEnCours || pending !== null}
           onEnvoyer={(texte) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
+        />
+        {/* V4-86 (esquisse A) : devant un marché, les denrées en gros, et ce qu'on sait des prix ailleurs. */}
+        <Comptoir
+          comptoir={pending !== null || mort ? undefined : donneesBarre.trade.comptoir}
+          occupe={tourEnCours}
+          onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
         />
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}

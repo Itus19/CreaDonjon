@@ -8,6 +8,7 @@ import type { AbstractWorld } from "../worldgen/world";
 import type { OfferPrice } from "../schemas/blocks/priceList";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
 import type { CommerceDuMonde, DenreeAuMarche } from "./prix";
+import { VENTES_SUIVIES_MAX, type Marchandage, type SensDuMarchandage, type VentesRecentes } from "./memoire";
 
 /**
  * V4-86 (specs/economie-des-denrees.md §5) — acheter ici, vendre là-bas : les
@@ -100,19 +101,6 @@ export function lassitudeParVente(population: number): number {
   return population >= 20_000 ? 0.01 : population >= 2_000 ? 0.02 : 0.05;
 }
 
-/** Des ventes encore présentes à l'esprit des marchands d'une ville (`SceneState.ventes`). */
-export interface VentesRecentes {
-  /** La ville de la carte, ou la page du lieu hors de la carte. */
-  lieu: string;
-  /** `gros:<denrée>` ou `famille:<famille>`. */
-  cle: string;
-  unites: number;
-  /** Le jour où `unites` a été compté. */
-  jour: number;
-}
-
-export const VENTES_SUIVIES_MAX = 60;
-
 export function ventesEncoreSenties(ventes: readonly VentesRecentes[], lieu: string, cle: string, jour: number): number {
   const v = ventes.find((x) => x.lieu === lieu && x.cle === cle);
   return v ? Math.max(0, v.unites - Math.max(0, jour - v.jour)) : 0;
@@ -147,16 +135,6 @@ export function prixDeVente(p: Reprise, qty: number): number {
 }
 
 // ——— Marchander ———
-
-export type SensDuMarchandage = "achat" | "vente";
-
-/** Le marchandage du jour dans un lieu : un seul essai, sa réussite comme son échec tiennent jusqu'au lendemain. */
-export interface Marchandage {
-  lieu: string;
-  jour: number;
-  sens: SensDuMarchandage;
-  facteur: number;
-}
 
 /** Le DD d'un marchand : celui d'une demande ordinaire (SRD 5.2.1, action Influence). */
 export const DD_DU_MARCHANDAGE = 15;
@@ -292,3 +270,17 @@ export function chargeDesBetes(objets: readonly { key: string; qty: number }[]):
   return { capaciteLb: capaciteLb + betes.reduce((s, n) => s + n, 0), vehiculesLb };
 }
 
+
+/** Ce que le personnage porte et peut porter en route, en livres. */
+export interface ChargeEnRoute {
+  porteeLb: number;
+  capaciteLb: number;
+  /** Une bête ou un véhicule du sac porte déjà sa part. */
+  aDesBetes: boolean;
+}
+
+/** Une monture ou une charrette demandée pour la route sans être dans le sac : un cheval de selle, ou une charrette et son cheval de trait. */
+export function chargeDuMoyenLoue(moyen: "pied" | "monture" | "charrette", aDesBetes: boolean): number {
+  if (aDesBetes || moyen === "pied") return 0;
+  return moyen === "monture" ? BETES_DE_SOMME["horse-riding"] : chargeDesBetes([{ key: "horse-draft", qty: 1 }, { key: "cart", qty: 1 }]).capaciteLb;
+}

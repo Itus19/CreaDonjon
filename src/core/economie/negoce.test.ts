@@ -6,8 +6,9 @@ import { DENREES_NOMMEES } from "./familles";
 import { commerceDuMonde } from "./prix";
 import {
   DENREES_EN_GROS, FACTEURS_DE_MARCHANDAGE, REPRISE_D_UN_OBJET, REPRISE_EN_GROS, chargeDesBetes, coursDe, coursDeLaVille, demandeLesPrix, denreeEnGros,
-  facteurDuJour, issueDuMarchandage, lassitudeParVente, marchandageDansLaPhrase, noterDesVentes, prixDeVente, rumeurDePrix, ventesEncoreSenties, type VentesRecentes,
+  facteurDuJour, issueDuMarchandage, lassitudeParVente, marchandageDansLaPhrase, noterDesVentes, prixDeVente, rumeurDePrix, ventesEncoreSenties,
 } from "./negoce";
+import type { VentesRecentes } from "./memoire";
 import { priceCp, prixMultiplie } from "../rules/priceList";
 import { itineraire } from "../voyage/itineraire";
 import { kmDuJour } from "../voyage/vitesse";
@@ -87,7 +88,7 @@ describe("acheter ici, vendre là-bas", () => {
     for (let i = 1; i < 10; i++) expect(prix[i]).toBeLessThan(prix[i - 1]);
     expect(prix[9]).toBe(656);
     // Dix d'un coup donnent la même somme que dix ventes à la suite.
-    expect(prixDeVente({ valeurCp: 1_000, reprise: REPRISE_EN_GROS, dejaVendues: 0, pas: 0.05 }, 10)).toBe(prix.reduce((s, n) => s + n, 0));
+    expect(prixDeVente({ valeurCp: 1_000, reprise: REPRISE_EN_GROS, dejaVendues: 0, pas: lassitudeParVente(3_000) }, 10)).toBe(prix.reduce((s, n) => s + n, 0));
     // Ailleurs, ou une autre denrée : rien n'a bougé. Dix jours plus tard, le marché a oublié.
     expect(ventesEncoreSenties(ventes, "port", "gros:sel", 5)).toBe(0);
     expect(ventesEncoreSenties(ventes, "mont", "gros:laine", 5)).toBe(0);
