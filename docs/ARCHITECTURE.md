@@ -126,7 +126,7 @@ Trois choses à remarquer :
 
 | Fichier | Pourquoi | ADR |
 |---|---|---|
-| `src/server/services/publicShare.ts` | lire une page partagée publiquement, sans compte | [0018](adr/0018-visibilite-publique-anonyme.md) |
+| `src/server/services/publicShare.ts` | lire une page partagée publiquement, sans compte ; calculer les prix d'un lieu pour qui ne voit pas la carte du monde (seuls les prix sortent) | [0018](adr/0018-visibilite-publique-anonyme.md), [0185](adr/0185-les-prix-d-ici-pour-qui-ne-voit-pas-la-carte.md) |
 | `src/server/services/accountProvisioning.ts` | rattacher un compte à une campagne, « voir comme » | [0015](adr/0015-provisioning-comptes-invites.md), [0052](adr/0052-agir-sur-le-compte-d-un-membre.md) |
 | `src/server/services/accountAuth.ts` | tout ce qui touche un mot de passe | [0031](adr/0031-comptes-tag-et-mots-de-passe-natifs.md) |
 

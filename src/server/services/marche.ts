@@ -10,7 +10,7 @@ import { faitDuPrixFr } from "@/src/i18n/denreesFr";
 import { TRADE_LODGING_TERMS_FR } from "@/src/i18n/fr";
 import { getBlockById, getBlockVersionForWorld } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
-import { placeChain } from "@/src/server/services/sceneGeneration";
+import { placeChain } from "@/src/core/entity-tree/placeChain";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -27,7 +27,9 @@ type TypedClient = SupabaseClient<Database>;
  *
  * Sécurité : cette première lecture passe par la RLS de l'appelant, à chaque
  * fois. Qui ne peut pas lire la carte du monde (bloc du MJ) n'atteint jamais
- * la mémoire, et voit les prix de base.
+ * la mémoire, et voit les prix de base. Pour les lecteurs du wiki à qui la
+ * carte est fermée, `publicShare.ts` appelle ce module avec la clé service et
+ * n'en laisse sortir que les prix (ADR 0185).
  */
 interface MarchesGardes {
   marche: (siteId: string) => Marche | null;

@@ -41,8 +41,6 @@ import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { asSoloPlayer } from "@/src/core/visibility/soloPlayer";
 import { readNpcDisplayView, readNpcPsycheView, type NpcDisplayView } from "@/src/server/services/facetDiscoveries";
 import type { PsycheDecouverte } from "@/src/core/psyche/psycheDecouverte";
-import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
-import { carteAuMarche } from "@/src/server/services/marche";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { personalityForNonGm, zPersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -53,7 +51,7 @@ import { getRelationsGraph } from "@/src/server/services/relationsGraph";
 import { getCalendar } from "@/src/server/services/worlds";
 import { listVisibleRelations } from "@/src/server/services/relations";
 import { listEntitiesForWorld, listEntitiesByIds, type EntitySummary } from "@/src/server/repos/entities";
-import type { PublicBlock, PublicRelation } from "./publicShare";
+import { carteDuLieuPourLecteur, type PublicBlock, type PublicRelation } from "./publicShare";
 import { lairEntityIds, resolveLair } from "@/src/server/services/statblockLair";
 import { listPlayerVisibleEntityIds } from "@/src/server/services/entities";
 import { isJournalDraftHiddenFrom, SESSION_JOURNAL_KIND } from "@/src/server/services/sessionJournal";
@@ -234,15 +232,9 @@ const getPlayerVisibleBlocks = cache(async function getPlayerVisibleBlocks(
   const deguises = await Promise.all(
     visible.map(async (b) => (b.blockType === "inventory" ? { ...b, data: await inventaireVisible(supabase, { worldId, entityId: entity.id, userId, data: b.data }) } : b))
   );
-  // V4-85 : la carte d'un lieu se lit au prix de sa ville, comme en jeu. Qui ne peut pas lire la carte du monde voit les prix de base.
+  // V4-85 (ADR 0185) : la carte d'un lieu se lit au prix de sa ville, comme en jeu, même quand la carte du monde est fermée à ce lecteur.
   const auMarche = await Promise.all(
-    deguises.map(async (b) => {
-      if (b.blockType !== "price_list") return b;
-      const carte = zPriceListBlockData.safeParse(b.data);
-      if (!carte.success) return b;
-      const { offers } = await carteAuMarche(supabase, { worldId, offers: carte.data.offers, locationId: entity.id });
-      return { ...b, data: { ...carte.data, offers } as unknown as Json };
-    })
+    deguises.map(async (b) => (b.blockType === "price_list" ? { ...b, data: await carteDuLieuPourLecteur(supabase, entity.id, b.data) } : b))
   );
   return applyInlineImageVisibility(rawInlineIds, auMarche);
 });

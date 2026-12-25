@@ -35,9 +35,6 @@ vi.mock("@/src/server/repos/relations", () => ({
     ];
   },
 }));
-vi.mock("@/src/server/services/sceneGeneration", () => ({
-  placeChain: (id: string, edges: { source_entity_id: string; target_entity_id: string }[]) => [id, ...edges.filter((e) => e.source_entity_id === id).map((e) => e.target_entity_id)],
-}));
 
 const supabase = {} as SupabaseClient<Database>;
 const CARTE: PriceListOffer[] = [

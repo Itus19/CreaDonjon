@@ -34,5 +34,5 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **À savoir**
 - Une carte tirée avant ce ticket n'a pas de famille : ses prix restent ceux écrits. La vider et la retirer la fait suivre le marché.
-- La carte du monde est réservée au MJ : à une table, une joueuse voit les prix de base sur la page du lieu, et un lien de partage aussi. En solo, la personne qui joue voit les prix d'ici.
+- Une joueuse à la table et un lien de partage voient aussi les prix d'ici : le portail les calcule avec sa clé serveur et n'envoie que les prix, la carte du monde reste réservée au MJ (ADR 0185).
 - Les dix denrées nommées (un vin réputé, la soie…) ne sont pas encore vendues à part, et la revente reste à la moitié du prix de base : c'est V4-86.

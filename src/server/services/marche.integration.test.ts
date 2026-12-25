@@ -8,6 +8,7 @@ import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
 import { cleanupCreated } from "../testUtils/cleanupCreated";
 import { getPlayerEntityDetail } from "./playerEntityDetail";
+import { carteDuLieuPourLecteur, getPublicEntityDetail } from "./publicShare";
 import { importWorld } from "./worldExport";
 
 /**
@@ -17,7 +18,7 @@ import { importWorld } from "./worldExport";
  * prix de base, même après que le calcul a été gardé en mémoire.
  *
  * Coût (docs/QUOTAS.md T1-T2) : un import de la petite carte, deux fiches,
- * quatre lectures de page, puis la suppression du monde.
+ * huit lectures de page, puis la suppression du monde.
  */
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -39,12 +40,14 @@ describe.skipIf(!hasCreds)("la carte d'un lieu au prix de sa ville (integration,
   let admin: SupabaseClient<Database>;
   let gm: { id: string; client: SupabaseClient };
   let player: { id: string; client: SupabaseClient };
+  let outsider: { id: string; client: SupabaseClient };
   let worldId: string;
 
   beforeAll(async () => {
     admin = createSupabaseClient<Database>(SUPABASE_URL!, SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
     gm = await getReusableTestAccount(admin, "gm");
     player = await getReusableTestAccount(admin, "player");
+    outsider = await getReusableTestAccount(admin, "outsider");
 
     const carte = azgaarFileToWorldExport(petiteCarte()).data;
     const bloc = carte.blocks.find((b) => b.blockType === "generated_world")!;
@@ -95,8 +98,24 @@ describe.skipIf(!hasCreds)("la carte d'un lieu au prix de sa ville (integration,
     for (const c of [mine, marais]) expect(c.find((o) => o.id === "lodging-1")?.price).toEqual({ amount: 5, coin: "sp" });
   });
 
-  it("une joueuse sans accès à la carte du monde lit les prix de base", async () => {
-    expect(await offres(player, "auberge-mine")).toEqual(CARTE.offers);
-    expect(await offres(player, "auberge-marais")).toEqual(CARTE.offers);
+  it("une joueuse lit les mêmes prix que le MJ, sans que la carte du monde lui soit ouverte", async () => {
+    for (const slug of ["auberge-mine", "auberge-marais"]) expect(await offres(player, slug)).toEqual(await offres(gm, slug));
+    const { data } = await player.client.from("blocks").select("id, entities!inner(world_id)").eq("block_type", "generated_world").eq("entities.world_id", worldId);
+    expect(data).toEqual([]);
+  });
+
+  it("un lien de partage montre les mêmes prix", async () => {
+    const { error } = await admin.from("entities").update({ is_public: true }).eq("world_id", worldId).eq("slug", "auberge-marais");
+    if (error) throw new Error(error.message);
+    const detail = await getPublicEntityDetail(worldId, "auberge-marais");
+    expect((detail!.blocks.find((b) => b.blockType === "price_list")!.data as unknown as PriceListBlockData).offers).toEqual(await offres(gm, "auberge-marais"));
+  });
+
+  it("un compte d'un autre monde ne tire aucun prix de ce lieu", async () => {
+    const { data: lieu, error } = await admin.from("entities").select("id").eq("world_id", worldId).eq("slug", "auberge-mine").single();
+    if (error) throw new Error(error.message);
+    const carte = CARTE as unknown as Json;
+    expect(await carteDuLieuPourLecteur(outsider.client as SupabaseClient<Database>, lieu.id, carte)).toEqual(CARTE);
+    expect(await carteDuLieuPourLecteur(player.client as SupabaseClient<Database>, lieu.id, carte)).not.toEqual(CARTE);
   });
 });
