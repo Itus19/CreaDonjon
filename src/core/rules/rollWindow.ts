@@ -1,5 +1,6 @@
 import { distance, type Point } from "./geometry";
 import { wieldingAllows } from "../schemas/rule-blocks/primitives";
+import { ONCE_DELUGE } from "./moine";
 import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
@@ -57,6 +58,8 @@ export interface PendingRoll {
      * part de la somme pour que les défenses de la cible les lisent selon leur type. Le facteur s'y applique aussi.
      */
     ajouts?: { damageType: string; amount: number }[];
+    /** V4-197 (Frappes élémentaires) : la somme convertie dans ce type (`convert_damage`) ; les dégâts sans type ajoutés ensuite y vont. */
+    converti?: string;
   } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
@@ -387,6 +390,8 @@ export function eligibleReactions(p: {
     if (t.last_move_into_contact && p.roll.elan !== true) continue;
     // V4-197 (Frappe psionique) : seulement les dégâts d'une arme ; un jet sans arme connue (un sort) n'en ouvre pas.
     if (t.weapon_only && p.roll.weaponProperties === undefined) continue;
+    // V4-197 (Déluge de soins et de meurtrissure) : seulement le Déluge de coups ouvert ce tour (sa dernière frappe comprise).
+    if (t.during_flurry && !(p.stamp !== null && (c.usage.once[ONCE_DELUGE] ?? "").startsWith(`${p.stamp}|`))) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
@@ -478,6 +483,13 @@ export function partsDesDegats(roll: Pick<PendingRoll, "damage" | "total">): { b
   };
 }
 
+/** Des dégâts ajoutés à ceux de ce type déjà à part, ou une part neuve à la fin. */
+function ajouterAuType(ajouts: readonly { damageType: string; amount: number }[], damageType: string, amount: number): { damageType: string; amount: number }[] {
+  return ajouts.some((x) => x.damageType === damageType)
+    ? ajouts.map((x) => (x.damageType === damageType ? { ...x, amount: x.amount + amount } : x))
+    : [...ajouts, { damageType, amount }];
+}
+
 /** Applique les réponses dans l'ordre donné (auteur, cible, autres : l'appelant ordonne). */
 export function applyRollOperations(start: PendingRoll, applications: readonly ReactionApplication[], rng: Rng): { roll: PendingRoll; steps: OperationStep[] } {
   let roll = { ...start, damage: start.damage ? { ...start.damage } : null };
@@ -557,11 +569,15 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           const vise = op.extra_vs && roll.targetCreatureType ? op.extra_vs.creature_types.includes(roll.targetCreatureType.toLowerCase()) : false;
           const valeur = evaluate(auCritique(op.formula), a.numbers, rng, "roll").value + (vise && op.extra_vs ? evaluate(auCritique(op.extra_vs.formula), a.numbers, rng, "roll").value : 0);
           // V4-146 : typés, ils restent à part (le radiant face aux défenses) ; sans type, ils sont du type du jet.
+          // V4-197 : sans type après une conversion, ils sont du type choisi (`convert_damage`).
+          const converti = op.damage_type ? undefined : roll.damage.converti;
           roll = withDamageTotal({
             ...roll,
             damage: op.damage_type
               ? { ...roll.damage, ajouts: [...(roll.damage.ajouts ?? []), { damageType: op.damage_type, amount: valeur }] }
-              : { ...roll.damage, base: roll.damage.base + valeur },
+              : converti
+                ? { ...roll.damage, ajouts: ajouterAuType(roll.damage.ajouts ?? [], converti, valeur) }
+                : { ...roll.damage, base: roll.damage.base + valeur },
           });
           steps.push({ actorId: a.actorId, op: op.op, value: valeur, dice: [] });
           break;
@@ -604,6 +620,14 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
         // V4-197 : l'attaque en retour ne change pas le jet ; le service la joue après (`attaquesEnRetour`).
         case "weapon_attack":
           break;
+        case "convert_damage": {
+          // V4-197 (Frappes élémentaires) : la somme du coup part dans le type choisi, à part (les défenses lisent ce type).
+          if (!roll.damage) break;
+          const ajouts = ajouterAuType(roll.damage.ajouts ?? [], op.damage_type, roll.damage.base);
+          roll = withDamageTotal({ ...roll, damageType: op.damage_type, damage: { ...roll.damage, base: 0, ajouts, converti: op.damage_type } });
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
         case "reduce_damage": {
           // V4-172 : retirer d'abord de la somme du jet, puis des ajouts typés ; jamais sous 0.
           if (!roll.damage) break;

@@ -203,6 +203,11 @@ export const zRollTrigger = z
      * fenêtre s'ouvre, prise ou non ; il faut une limite « une fois par tour » (`limit`).
      */
     first_hit: z.literal(true).optional(),
+    /**
+     * V4-197 (Déluge de soins et de meurtrissure) : seulement quand le Déluge de coups de qui réagit est ouvert ce
+     * tour (`moine:deluge` daté de son tour) : une frappe à mains nues qui suit le Déluge en est une. Hors combat : non.
+     */
+    during_flurry: z.literal(true).optional(),
   })
   .superRefine((t, ctx) => {
     const valeurs = (t.natural !== undefined ? 1 : 0) + (t.natural_at_most !== undefined ? 1 : 0);
@@ -217,6 +222,7 @@ export const zRollTrigger = z
     if (t.against_conditions && t.roll !== "save") ctx.addIssue({ code: "custom", message: "« contre un effet qui impose un état » ne se dit que d'une sauvegarde." });
     if (t.roll === "damage" && t.when !== "rolled") ctx.addIssue({ code: "custom", message: "Un jet de dégâts n'a qu'un moment : quand il est lancé." });
     if (t.last_move_into_contact && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« après un élan » ne se dit que d'une attaque ou de ses dégâts." });
+    if (t.during_flurry && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« pendant le Déluge de coups » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.first_hit && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« la première touche du tour » ne se dit que d'un jet de dégâts." });
     if (t.target_wounded && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« contre une cible blessée » ne se dit que d'une attaque ou de ses dégâts." });
     if (t.edge && t.roll !== "attack" && t.roll !== "damage") ctx.addIssue({ code: "custom", message: "« avec l'avantage ou un allié au contact » ne se dit que d'une attaque ou de ses dégâts." });
@@ -406,6 +412,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
    * l'attaque visée rate finalement ; `reach: "melee"` : une arme de corps à corps.
    */
   z.object({ op: z.literal("weapon_attack"), against: z.literal("roller"), if_missed: z.literal(true).optional(), reach: z.literal("melee").optional() }),
+  /**
+   * V4-197 (Frappes élémentaires) : la somme du coup passe dans ce type (« au lieu de ses dégâts normaux »), gardée à
+   * part comme les dégâts typés ; des dégâts sans type ajoutés ensuite la suivent. Les ajouts déjà typés ne changent pas.
+   */
+  z.object({ op: z.literal("convert_damage"), damage_type: z.string().min(1).max(40) }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -427,6 +438,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   force_hit: ["attack"],
   reduce_damage: ["damage"],
   weapon_attack: ["attack"],
+  convert_damage: ["damage"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */
@@ -514,8 +526,14 @@ export const zActivation = z.object({
   /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
+   * Foulée destructrice : `<règle>#<activation>`, une seule activation de la règle (Porté par le vent du Credo).
    */
   after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
+  /**
+   * V4-197 (Main guérisseuse) : jouée à la place d'une frappe du Déluge de coups (une frappe de moins ce tour) ; le Déluge
+   * pas encore ouvert ce tour, l'activation l'ouvre d'abord (action Bonus et point de Credo). Hors combat : refusée.
+   */
+  uses_flurry_strike: z.literal(true).optional(),
   /** V4-197 (Prêtre de guerre) : payée, l'activation offre une attaque d'arme ou à mains nues ce tour, sans coût (`attaqueOfferte.ts`). */
   offers_attack: z.literal(true).optional(),
   /**

@@ -974,7 +974,8 @@
           "force_hit": "The missed attack hits",
           "impose_disadvantage": "The roll has Disadvantage",
           "reduce_damage": "Reduce damage",
-          "weapon_attack": "Counterattack the roller"
+          "weapon_attack": "Counterattack the roller",
+          "convert_damage": "Change the hit's damage type"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
         "relancerDesArmeAide": "The weapon's damage dice are rolled again; the engine keeps the better of the two rolls. Nothing to set.",

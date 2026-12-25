@@ -44,7 +44,7 @@ export async function coupHorsDAllonge(
   if ("error" in tenue || tenue.weapon.isRanged) return null;
   const de = p.attaquant ? pos(p.attaquant) : null;
   const vers = pos(p.cible);
-  const allongeM = allongeDuCoup({ arme: tenue.weapon, sonTour: p.sonTour, bonusASonTourM: p.ctx.sheet.allongeASonTour ?? 0 });
+  const allongeM = allongeDuCoup({ arme: tenue.weapon, sonTour: p.sonTour, bonusASonTourM: p.ctx.sheet.allongeASonTour ?? 0, bonusMainsNuesM: p.ctx.sheet.allongeAMainsNues ?? 0 });
   if (!horsDAllonge({ de, vers, allongeM })) return null;
   const hors = horsDAllonge({ de, vers, allongeM, rayonCibleM: rayonDeLEspace(await tailleDeLaCible(supabase, p.cible, p.ctx.worldId)) });
   if (!hors) return null;

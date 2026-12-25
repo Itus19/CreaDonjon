@@ -181,6 +181,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "weapon_mastery.extra.topple", category: "defense_trait" },
   // V4-197 (Rossée de racines) : à son tour, l'allonge d'une arme lourde ou polyvalente grandit de ces mètres.
   { target: "reach.own_turn.heavy_versatile", category: "defense_trait" },
+  // V4-197 (Harmonisation élémentaire) : l'allonge des attaques à mains nues grandit de ces mètres.
+  { target: "reach.unarmed", category: "defense_trait" },
   // V4-197 (Voie du Cœur sauvage : Loup, Lion) : les attaques des autres autour du porteur, à ces mètres (`fauvesDuCoup.ts`).
   { target: "ally_attacks.advantage_near_bearer", category: "defense_trait" },
   { target: "enemy_attacks.disadvantage_vs_others", category: "defense_trait" },

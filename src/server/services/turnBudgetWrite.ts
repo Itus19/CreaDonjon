@@ -357,6 +357,23 @@ export async function faitCeTour(supabase: TypedClient, params: { campaignId: st
 }
 
 /**
+ * V4-197 (Main guérisseuse dans le Déluge) — les usages « une fois » du compte de tour du personnage et le timbre de son
+ * tour, à lire avant d'agir ; `null` hors combat ou sans ligne. Coût : le combat et ses lignes.
+ */
+export async function usagesDuTour(supabase: TypedClient, params: { campaignId: string; actor: { entityId: string }; callerIsGm: boolean }): Promise<{ once: TurnUsage["once"]; stamp: string } | null> {
+  const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
+  if (!combat || combat.status !== "running") return null;
+  const participants = params.callerIsGm
+    ? await listCombatParticipants(supabase, combat.id)
+    : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+  const row = participants.find((p) => p.entity_id === params.actor.entityId);
+  if (!row) return null;
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, orderParticipants(participants).findIndex((o) => o.id === row.id)));
+  const lu = zTurnUsage.safeParse(row.turn_usage);
+  return { once: (lu.success ? lu.data : EMPTY_TURN_USAGE).once, stamp };
+}
+
+/**
  * V4-197 (Châtiment d'exaltation) — un total tiré gardé sur le compte de tour du personnage (`cle` → `<son tour>|<total>`),
  * pour le répartir au geste suivant sans relancer : lu (`null` s'il n'est pas de son dernier tour), ou posé.
  * Coût : le combat et ses lignes ; une écriture pour poser.

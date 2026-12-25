@@ -727,3 +727,38 @@ describe("V4-146 — Châtiment divin : les dégâts en plus à la touche, doubl
     expect(zActivationBlockData.safeParse({ activations: [CHATIMENT], durable_effects: [] }).success).toBe(true);
   });
 });
+
+describe("V4-197 — Frappes élémentaires : les dégâts du coup changent de type (`convert_damage`)", () => {
+  const degats = (p: Partial<PendingRoll> = {}): PendingRoll => ({ ...attaque(), kind: "damage", roller: "mo", natural: null, total: 7, ac: null, damage: { base: 7, multiplier: 1 }, damageType: "bludgeoning", ...p });
+  const convertir = { actorId: "mo", operations: [{ op: "convert_damage" as const, damage_type: "fire" }], numbers: {} };
+
+  it("la somme du coup passe au type choisi, à part, et le type du jet le dit", () => {
+    const apres = applyRollOperations(degats(), [convertir], des()).roll;
+    expect(apres.total).toBe(7);
+    expect(partsDesDegats(apres)).toEqual({ base: 0, extras: [{ damageType: "fire", total: 7 }] });
+    expect(apres.damageType).toBe("fire");
+  });
+
+  it("des dégâts sans type ajoutés après (Frappes renforcées) suivent le type choisi ; ajoutés avant, ils sont convertis avec la somme", () => {
+    const renfort = { actorId: "mo", operations: [{ op: "add_damage" as const, formula: n(4) }], numbers: {} };
+    expect(partsDesDegats(applyRollOperations(degats(), [convertir, renfort], des()).roll)).toEqual({ base: 0, extras: [{ damageType: "fire", total: 4 + 7 }] });
+    expect(partsDesDegats(applyRollOperations(degats(), [renfort, convertir], des()).roll)).toEqual({ base: 0, extras: [{ damageType: "fire", total: 11 }] });
+  });
+
+  it("des dégâts déjà typés à part ne changent pas ; le facteur (½) vaut toujours pour tout", () => {
+    const radiant = { actorId: "x", operations: [{ op: "add_damage" as const, formula: n(3), damage_type: "radiant" }], numbers: {} };
+    const moitie = { actorId: "x", operations: [{ op: "damage_multiplier" as const, factor: 0.5 }], numbers: {} };
+    expect(partsDesDegats(applyRollOperations(degats(), [radiant, convertir, moitie], des()).roll)).toEqual({
+      base: 0,
+      extras: [
+        { damageType: "radiant", total: 1 },
+        { damageType: "fire", total: 3 },
+      ],
+    });
+  });
+
+  it("n'a de sens que sur des dégâts", () => {
+    expect(rollOperationProblems({ on: "roll", roll: "attack", subject: "self", when: "hit" }, [{ op: "convert_damage", damage_type: "fire" }])).toHaveLength(1);
+    expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "convert_damage", damage_type: "fire" }])).toHaveLength(0);
+  });
+});

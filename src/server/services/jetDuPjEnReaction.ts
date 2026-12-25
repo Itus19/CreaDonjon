@@ -42,7 +42,7 @@ export async function jetAuPassageDuPj(
   const ctx = await resolveCharacterActionContext(supabase, p.entityId, p.campaignId, p.locale);
   if (!ctx) throw new Error(`Fiche introuvable pour l'attaque d'opportunité : ${p.entityId}`);
   const items = ctx.inventoryData?.items ?? [];
-  const horsDAllonge = p.retour?.distanceM != null && p.retour.distanceM > allongeDesArmesTenues(armesEnMain(ctx)) + 1e-9;
+  const horsDAllonge = p.retour?.distanceM != null && p.retour.distanceM > allongeDesArmesTenues(armesEnMain(ctx), ctx.sheet.allongeAMainsNues ?? 0) + 1e-9;
   if (horsDAllonge && p.retour?.contactSeulement) return { phrase: `${p.cible.label} est hors d'allonge de ${p.label} : pas d'attaque en retour.`, degats: 0, sansArme: true };
   const aDistance = p.preparee?.distance === true || horsDAllonge;
   const auContact = (i: (typeof items)[number]) => {
