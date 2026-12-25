@@ -301,5 +301,6 @@ describe("deux cents semaines", () => {
     }
     expect(querelles).toBeGreaterThan(40);
     expect(vues.size).toBeGreaterThanOrEqual(4);
-  });
+    // Vingt mondes sur deux cents semaines : près de cinq secondes sur une machine chargée.
+  }, 30_000);
 });
