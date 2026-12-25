@@ -185,5 +185,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     (state.climat.secheresseReste[r] ?? 0) > 0 ? 1 : 0,
   ]);
 
-  return { towns, states, regions };
+  // V4-84 : les guerres en cours, par camps, et les villes prises depuis un an (le commerce n'y passe plus).
+  const id = (e: number) => state.states[e]?.id;
+  const ids = (es: readonly number[]) => es.flatMap((e) => (id(e) === undefined ? [] : [id(e) as string]));
+  const wars: NonNullable<HistorySummary["present"]>["wars"] = state.guerres.enCours.map((w) => [
+    ids([w.chefs[0], ...w.allies[0]]),
+    ids([w.chefs[1], ...w.allies[1]]),
+    w.occupees.filter((_, k) => (w.prisesEn[k] ?? -Infinity) >= present - 1).flatMap((i) => (monde.siteIds[i] === undefined ? [] : [monde.siteIds[i]])),
+  ]);
+
+  return { towns, states, regions, wars };
 }

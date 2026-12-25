@@ -1,0 +1,425 @@
+import type { HistorySummary } from "../schemas/blocks/historySummary";
+import { villeDuResume } from "../schemas/blocks/historySummary";
+import { kmDuJour } from "../voyage/vitesse";
+import { ouvertureDuLien } from "../worldgen/history/sim/economie";
+import { deriveSeed } from "../worldgen/seed";
+import type { AbstractWorld, WorldSite } from "../worldgen/world";
+import {
+  DENREES_NOMMEES,
+  FAMILLES_DE_DENREES,
+  FAMILLES_NOURRICIERES,
+  NIVEAUX_D_ABONDANCE,
+  corrigerDuRelief,
+  productionDuBiome,
+  reliefDe,
+  type DenreeNommee,
+  type FamilleDeDenree,
+  type NiveauDAbondance,
+  type Relief,
+} from "./familles";
+
+/**
+ * V4-84 (specs/economie-des-denrees.md §4) — l'abondance de chaque famille de
+ * denrées, et de chaque denrée nommée, dans chaque ville du monde de la
+ * partie, au présent. Pur, et rien n'est stocké (règle 16) : tout part du
+ * monde et de son présent, et se recalcule.
+ *
+ * Le calcul se fait en « crans », la même unité que les cinq niveaux :
+ *
+ * - la production locale (0 à 4, tables de V4-83) moins le besoin de la ville
+ *   (2 d'ordinaire) donne un solde : 0 ordinaire, +1 abondant, −2 pénurie ;
+ * - une ville peut aussi se fournir chez une autre : elle reçoit le solde de
+ *   cette ville, moins un cran tous les cinq jours de route, et moins un cran
+ *   chaque fois que l'ouverture d'un lien est divisée par deux (la même
+ *   ouverture que le commerce de l'histoire, `ouvertureDuLien`) ; un lien
+ *   fermé n'apporte rien ;
+ * - la ville garde le meilleur des deux, puis l'arrondi donne le niveau.
+ *
+ * Le volume d'un lien de l'histoire baisse de moitié à 80 km ; ici la pente
+ * est plus douce (un cran par cinq jours, ~193 km) parce qu'on ne mesure pas
+ * la richesse qui passe, mais si une denrée arrive encore au marché.
+ */
+
+/** Un cran par cinq jours de marche au rythme normal (SRD : 24 milles par jour). */
+export const CRAN_KM = 5 * kmDuJour("normal", "pied");
+/** La mer porte loin et pour pas cher ; le sentier moins bien que la route. */
+const FACTEUR_MER = 0.5;
+const FACTEUR_SENTIER = 1.5;
+/** Une drogue se transporte bien : elle s'amenuise deux fois moins vite (spec §3.3). */
+const PORTEE: Partial<Record<FamilleDeDenree, number>> = { drugs: 2 };
+
+/** Le besoin ordinaire d'une ville, en crans de la table de production. */
+const BESOIN = 2;
+const GRANDE_VILLE = 20_000;
+const VILLE = 2_000;
+/** Ce qu'une grande ville mange plus que sa campagne : la nourriture et le bois. */
+const MANGE_PLUS: ReadonlySet<FamilleDeDenree> = new Set([...FAMILLES_NOURRICIERES, "timber"]);
+/** Ce qu'une ville riche cherche plus, et qu'une ville modeste n'achète guère. */
+const CHERCHE_RICHE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious", "spices"]);
+const DEDAIGNE_MODESTE: ReadonlySet<FamilleDeDenree> = new Set(["luxury", "precious"]);
+/** Une famine en cours retire 1 cran plus sa force (0 à 1) à la nourriture ; finie, la moitié. */
+const FAMINE_CRAN = 1;
+/** Une denrée nommée : 3 dans sa zone, 4 là où elle a été tirée (sa réputation). */
+const NOMMEE_ZONE = 3;
+const NOMMEE_TIREE = 4;
+
+/**
+ * Le présent de l'histoire qui pèse sur le commerce. Tout est facultatif : un
+ * monde sans histoire est un monde en paix.
+ */
+export interface PresentDuCommerce {
+  /** Les villes en famine (en cours, ou finie depuis peu). */
+  famines?: ReadonlyMap<string, { force: number; finie: boolean }>;
+  /** Les guerres en cours, par camps d'États : `[attaquants, défenseurs]`. */
+  guerres?: ReadonlyArray<readonly [readonly string[], readonly string[]]>;
+  /** Des États en guerre dont on ne connaît pas les camps (résumé d'avant V4-84) : leurs routes se resserrent sans se fermer. */
+  enGuerre?: ReadonlySet<string>;
+  /** Les villes assiégées ou prises cette année : plus rien n'y entre ni n'en sort. */
+  assiegees?: ReadonlySet<string>;
+  /** Les paires d'États sous embargo. */
+  embargos?: ReadonlyArray<readonly [string, string]>;
+  /** Les ports abîmés : leurs routes de mer se resserrent. */
+  portsAbimes?: ReadonlySet<string>;
+  /** Le maître de chaque ville au présent de l'histoire, quand il n'est plus celui de la carte. */
+  maitres?: ReadonlyMap<string, string | null>;
+}
+
+export interface OptionsAbondance {
+  /** La graine des tirages (lieux des denrées nommées) ; par défaut celle du monde. Une partie passe `seedForGame`. */
+  graine?: number;
+  present?: PresentDuCommerce;
+}
+
+export interface OrigineDUneDenree {
+  /** La ville d'où la denrée arrive. */
+  siteId: string;
+  /** La route parcourue, en km. */
+  km: number;
+}
+
+export interface AbondanceDuMonde {
+  /** Le solde en crans (0 : ordinaire) ; 0 pour une ville inconnue. */
+  valeur(siteId: string, famille: FamilleDeDenree): number;
+  niveau(siteId: string, famille: FamilleDeDenree): NiveauDAbondance;
+  /** D'où vient ce qu'on trouve au marché ; `null` : de la ville même (ou ville inconnue). */
+  origine(siteId: string, famille: FamilleDeDenree): OrigineDUneDenree | null;
+  valeurNommee(siteId: string, cle: string): number;
+  niveauNommee(siteId: string, cle: string): NiveauDAbondance;
+  origineNommee(siteId: string, cle: string): OrigineDUneDenree | null;
+  /** Les villes tirées pour une denrée nommée (triées), là où elle fait la réputation du lieu. */
+  lieuxTires(cle: string): readonly string[];
+}
+
+/** Le niveau d'un solde en crans : l'arrondi, borné aux cinq niveaux. */
+export function niveauDuSolde(valeur: number): NiveauDAbondance {
+  const rang = Math.min(2, Math.max(-2, Math.round(valeur)));
+  return NIVEAUX_D_ABONDANCE[rang + 2];
+}
+
+interface Lieu {
+  site: WorldSite;
+  relief: Relief;
+  cotiere: boolean;
+  region: string;
+}
+
+function lieuDe(site: WorldSite): Lieu {
+  const climate = site.settlement.climate;
+  return {
+    site,
+    relief: reliefDe(climate?.elevation_m),
+    cotiere: climate?.coastal === true || site.settlement.townFeatures?.port === true,
+    region: site.regionId ?? site.id,
+  };
+}
+
+/** Ce que la campagne et les ateliers d'une ville produisent de chaque famille, de 0 à 4. */
+function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Record<FamilleDeDenree, number> {
+  const { site } = l;
+  const biome = site.settlement.biome;
+  const base = productionDuBiome(biome);
+  // Les biens de la carte affinent la table : là où la carte voit plus que la table, on prend la moyenne des
+  // deux. Jamais moins : les rendements par biome d'Azgaar ignorent les gisements et le relief (son fer n'est
+  // « que » dans les marais), un bien absent d'un biome n'y est donc pas forcément introuvable.
+  const duBiome = biens?.[biome];
+  for (const f of FAMILLES_DE_DENREES) {
+    const bien = duBiome?.[f];
+    if (bien !== undefined && bien > base[f]) base[f] = (base[f] + bien) / 2;
+  }
+  const p = corrigerDuRelief(base, { relief: l.relief, cotiere: l.cotiere, fleuve: site.river === true, desert: biome === "hot_desert" || biome === "cold_desert" });
+  // Une capitale fabrique ce qu'un hameau achète (denrees.md §2).
+  const pop = site.settlement.population;
+  const ateliers = pop >= GRANDE_VILLE ? 2 : pop >= VILLE ? 1 : 0;
+  p.craft = Math.min(4, p.craft + ateliers);
+  p.luxury = Math.min(4, p.luxury + ateliers);
+  return p;
+}
+
+function besoinDe(site: WorldSite, f: FamilleDeDenree): number {
+  let b = BESOIN;
+  if (site.settlement.population >= GRANDE_VILLE && MANGE_PLUS.has(f)) b += 1;
+  if (site.settlement.wealth === "reputee" && CHERCHE_RICHE.has(f)) b += 1;
+  if (site.settlement.wealth === "modeste" && DEDAIGNE_MODESTE.has(f)) b -= 1;
+  return b;
+}
+
+function famineDe(present: PresentDuCommerce | undefined, siteId: string): number {
+  const f = present?.famines?.get(siteId);
+  if (!f) return 0;
+  const plein = FAMINE_CRAN + Math.min(1, Math.max(0, f.force));
+  return f.finie ? plein / 2 : plein;
+}
+
+/** Un lien à plat : la voisine, ses km, et ce qu'il coûte en crans (`Infinity` : fermé). */
+interface Arc {
+  vers: number;
+  km: number;
+  crans: number;
+}
+
+function arcsDuMonde(world: AbstractWorld, lieux: readonly Lieu[], indice: ReadonlyMap<string, number>, present: PresentDuCommerce | undefined): Arc[][] {
+  const arcs: Arc[][] = lieux.map(() => []);
+  const etatDe = (i: number): string | null => {
+    const id = lieux[i].site.id;
+    const m = present?.maitres;
+    return m?.has(id) ? (m.get(id) ?? null) : lieux[i].site.stateId;
+  };
+  const ennemis = new Set<string>();
+  const enGuerre = new Set(present?.enGuerre ?? []);
+  for (const [attaquants, defenseurs] of present?.guerres ?? []) {
+    for (const a of attaquants) {
+      enGuerre.add(a);
+      for (const d of defenseurs) {
+        ennemis.add(`${a}|${d}`);
+        ennemis.add(`${d}|${a}`);
+      }
+    }
+    for (const d of defenseurs) enGuerre.add(d);
+  }
+  const embargo = new Set((present?.embargos ?? []).flatMap(([a, b]) => [`${a}|${b}`, `${b}|${a}`]));
+  const assiegees = present?.assiegees;
+  const ports = present?.portsAbimes;
+
+  for (const link of world.links) {
+    const a = indice.get(link.a);
+    const b = indice.get(link.b);
+    if (a === undefined || b === undefined || a === b) continue;
+    const ea = etatDe(a);
+    const eb = etatDe(b);
+    const entre = ea !== null && eb !== null && ennemis.has(`${ea}|${eb}`);
+    const ailleurs = !entre && ((ea !== null && enGuerre.has(ea)) || (eb !== null && enGuerre.has(eb)));
+    const mer = link.kind === "sea";
+    const abime = mer && ports !== undefined && (ports.has(link.a) || ports.has(link.b));
+    const hostile = ea !== null && eb !== null && embargo.has(`${ea}|${eb}`);
+    const siege = assiegees !== undefined && (assiegees.has(link.a) || assiegees.has(link.b));
+    const ouverture = siege ? 0 : ouvertureDuLien(entre, ailleurs, abime, hostile);
+    const route = (link.distanceKm * (mer ? FACTEUR_MER : link.kind === "trail" ? FACTEUR_SENTIER : 1)) / CRAN_KM;
+    const crans = ouverture > 0 ? route - Math.log2(ouverture) : Infinity;
+    arcs[a].push({ vers: b, km: link.distanceKm, crans });
+    arcs[b].push({ vers: a, km: link.distanceKm, crans });
+  }
+  for (const liste of arcs) liste.sort((x, y) => x.vers - y.vers || x.km - y.km);
+  return arcs;
+}
+
+/**
+ * Chaque ville garde le meilleur de son solde et de ce que ses voisines lui
+ * apportent, de proche en proche (un Dijkstra à sources multiples, où l'on
+ * garde le plus grand : les coûts sont positifs, le premier tiré est le bon).
+ * Écrit dans `valeur`, `origine` (−1 : la ville même) et `km`.
+ */
+function repandre(solde: Float64Array, arcs: readonly Arc[][], portee: number, valeur: Float64Array, origine: Int32Array, km: Float64Array): void {
+  const n = solde.length;
+  valeur.set(solde);
+  origine.fill(-1);
+  km.fill(0);
+  const fait = new Uint8Array(n);
+  const tas = new TasMax();
+  for (let i = 0; i < n; i++) tas.pousser(i, valeur[i]);
+  while (tas.taille > 0) {
+    const [i, v] = tas.tirer();
+    if (fait[i] === 1 || v !== valeur[i]) continue;
+    fait[i] = 1;
+    for (const arc of arcs[i]) {
+      const j = arc.vers;
+      if (fait[j] === 1) continue;
+      const candidat = v - arc.crans / portee;
+      if (candidat > valeur[j] + 1e-9) {
+        valeur[j] = candidat;
+        origine[j] = origine[i] < 0 ? i : origine[i];
+        km[j] = km[i] + arc.km;
+        tas.pousser(j, candidat);
+      }
+    }
+  }
+}
+
+/** Un tas binaire (plus grand d'abord, à égalité le plus petit indice) : déterministe. */
+class TasMax {
+  private ids: number[] = [];
+  private cles: number[] = [];
+  get taille(): number {
+    return this.ids.length;
+  }
+  private avant(a: number, b: number): boolean {
+    return this.cles[a] > this.cles[b] || (this.cles[a] === this.cles[b] && this.ids[a] < this.ids[b]);
+  }
+  private echanger(a: number, b: number): void {
+    [this.ids[a], this.ids[b]] = [this.ids[b], this.ids[a]];
+    [this.cles[a], this.cles[b]] = [this.cles[b], this.cles[a]];
+  }
+  pousser(id: number, cle: number): void {
+    this.ids.push(id);
+    this.cles.push(cle);
+    let k = this.ids.length - 1;
+    while (k > 0) {
+      const p = (k - 1) >> 1;
+      if (!this.avant(k, p)) break;
+      this.echanger(k, p);
+      k = p;
+    }
+  }
+  tirer(): [number, number] {
+    const sortie: [number, number] = [this.ids[0], this.cles[0]];
+    const dernier = this.ids.length - 1;
+    this.echanger(0, dernier);
+    this.ids.pop();
+    this.cles.pop();
+    let k = 0;
+    for (;;) {
+      const g = 2 * k + 1;
+      const d = g + 1;
+      let m = k;
+      if (g < this.ids.length && this.avant(g, m)) m = g;
+      if (d < this.ids.length && this.avant(d, m)) m = d;
+      if (m === k) break;
+      this.echanger(k, m);
+      k = m;
+    }
+    return sortie;
+  }
+}
+
+function dansLaZone(d: DenreeNommee, l: Lieu): boolean {
+  return d.biomes.includes(l.site.settlement.biome) || (d.cote === true && l.cotiere) || (d.reliefs?.includes(l.relief) ?? false);
+}
+
+/** Les villes tirées pour une denrée nommée : leur nombre et leur choix à graine fixe, parmi les candidates triées par identifiant. */
+function tirerLesLieux(d: DenreeNommee, lieux: readonly Lieu[], graine: number): number[] {
+  const t = d.tirage;
+  if (!t) return [];
+  const parmi = (avecRelief: boolean): number[] => {
+    const out: number[] = [];
+    lieux.forEach((l, i) => {
+      const biomeOk = t.biomes.length === 0 || t.biomes.includes(l.site.settlement.biome);
+      const reliefOk = !avecRelief || t.reliefs === undefined || t.reliefs.includes(l.relief);
+      if (biomeOk && reliefOk) out.push(i);
+    });
+    return out;
+  };
+  let candidates = parmi(true);
+  if (candidates.length === 0 && t.reliefs !== undefined && t.biomes.length > 0) candidates = parmi(false);
+  if (candidates.length === 0) return [];
+  const [min, max] = t.combien;
+  const combien = Math.min(candidates.length, min + (deriveSeed(graine, "denree", d.cle, "combien") % (max - min + 1)));
+  const rang = new Map(candidates.map((i) => [i, deriveSeed(graine, "denree", d.cle, lieux[i].site.id)]));
+  return [...candidates].sort((a, b) => (rang.get(a) ?? 0) - (rang.get(b) ?? 0) || a - b).slice(0, combien);
+}
+
+export function calculerAbondance(world: AbstractWorld, options: OptionsAbondance = {}): AbondanceDuMonde {
+  const { present } = options;
+  const graine = options.graine ?? world.seed;
+  const lieux = [...world.sites].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).map(lieuDe);
+  const n = lieux.length;
+  const indice = new Map(lieux.map((l, i) => [l.site.id, i]));
+  const arcs = arcsDuMonde(world, lieux, indice, present);
+  const famine = lieux.map((l) => famineDe(present, l.site.id));
+
+  const solde = new Float64Array(n);
+  const valeurs = new Map<string, Float64Array>();
+  const origines = new Map<string, Int32Array>();
+  const kms = new Map<string, Float64Array>();
+  const calculer = (cle: string, portee: number) => {
+    const v = new Float64Array(n);
+    const o = new Int32Array(n);
+    const k = new Float64Array(n);
+    repandre(solde, arcs, portee, v, o, k);
+    valeurs.set(cle, v);
+    origines.set(cle, o);
+    kms.set(cle, k);
+  };
+
+  const productions = lieux.map((l) => productionDe(l, world.goodsByBiome));
+  for (const f of FAMILLES_DE_DENREES) {
+    const nourriture = FAMILLES_NOURRICIERES.has(f);
+    for (let i = 0; i < n; i++) solde[i] = productions[i][f] - besoinDe(lieux[i].site, f) - (nourriture ? famine[i] : 0);
+    calculer(`f:${f}`, PORTEE[f] ?? 1);
+  }
+
+  const tires = new Map<string, readonly string[]>();
+  for (const d of DENREES_NOMMEES) {
+    const elus = tirerLesLieux(d, lieux, graine);
+    tires.set(d.cle, elus.map((i) => lieux[i].site.id).sort());
+    const regions = d.tirage?.region ? new Set(elus.map((i) => lieux[i].region)) : null;
+    const elu = new Set(elus);
+    const nourriture = FAMILLES_NOURRICIERES.has(d.famille);
+    for (let i = 0; i < n; i++) {
+      const tire = elu.has(i) || (regions?.has(lieux[i].region) ?? false);
+      const zone = tire ? NOMMEE_TIREE : dansLaZone(d, lieux[i]) ? NOMMEE_ZONE : 0;
+      const prod = d.suitLaFamille ? Math.max(zone, productions[i][d.famille]) : zone;
+      solde[i] = prod - d.besoin - (nourriture ? famine[i] : 0);
+    }
+    calculer(`n:${d.cle}`, PORTEE[d.famille] ?? 1);
+  }
+
+  const lire = (cle: string, siteId: string): number => {
+    const i = indice.get(siteId);
+    const v = valeurs.get(cle);
+    return i === undefined || v === undefined ? 0 : v[i];
+  };
+  const origineDe = (cle: string, siteId: string): OrigineDUneDenree | null => {
+    const i = indice.get(siteId);
+    const o = origines.get(cle);
+    const k = kms.get(cle);
+    if (i === undefined || o === undefined || k === undefined || o[i] < 0) return null;
+    return { siteId: lieux[o[i]].site.id, km: k[i] };
+  };
+
+  return {
+    valeur: (siteId, f) => lire(`f:${f}`, siteId),
+    niveau: (siteId, f) => niveauDuSolde(lire(`f:${f}`, siteId)),
+    origine: (siteId, f) => origineDe(`f:${f}`, siteId),
+    valeurNommee: (siteId, cle) => lire(`n:${cle}`, siteId),
+    niveauNommee: (siteId, cle) => niveauDuSolde(lire(`n:${cle}`, siteId)),
+    origineNommee: (siteId, cle) => origineDe(`n:${cle}`, siteId),
+    lieuxTires: (cle) => tires.get(cle) ?? [],
+  };
+}
+
+/**
+ * Le présent du commerce, lu dans le résumé de l'histoire : les famines, les
+ * guerres en cours et leurs camps, les villes prises cette année, le maître
+ * de chaque ville. Un résumé d'avant V4-84 n'a pas les camps : chaque État
+ * en guerre y resserre ses routes sans les fermer.
+ */
+export function presentDuCommerce(resume: HistorySummary | undefined): PresentDuCommerce {
+  const p = resume?.present;
+  if (!resume || !p) return {};
+  const famines = new Map<string, { force: number; finie: boolean }>();
+  for (const [siteId, famine] of p.towns) if (famine) famines.set(siteId, { force: famine[2], finie: famine[1] !== null });
+  const maitres = new Map<string, string | null>();
+  for (const brut of resume.towns) {
+    const v = villeDuResume(brut);
+    const dernier = v.masters[v.masters.length - 1];
+    if (dernier) maitres.set(v.siteId, dernier[1]);
+  }
+  const out: PresentDuCommerce = { famines, maitres };
+  if (p.wars) {
+    out.guerres = p.wars.map(([a, d]) => [a, d] as const);
+    out.assiegees = new Set(p.wars.flatMap((w) => w[2]));
+  } else {
+    out.guerres = [];
+    out.enGuerre = new Set(p.states.filter((s) => s[2] !== null).map((s) => s[0]));
+  }
+  return out;
+}

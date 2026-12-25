@@ -91,10 +91,19 @@ export const zPresentEtat = z.tuple([zId, z.number().min(0).max(1), z.string().m
 /** V3.2-195 — une région au présent : `[région, écart de température de l'année en °C, sécheresse en cours (0 ou 1)]`. */
 export const zPresentRegion = z.tuple([zId, z.number(), z.union([z.literal(0), z.literal(1)])]);
 
+/**
+ * V4-84 — une guerre en cours au présent : `[attaquants, défenseurs, villes
+ * prises dans l'année]`. Le commerce en a besoin pour savoir quelles routes
+ * elle ferme : l'identifiant de la guerre (`zPresentEtat`) ne dit pas les camps.
+ */
+export const zPresentGuerre = z.tuple([z.array(zId).max(200), z.array(zId).max(200), z.array(zId).max(500)]);
+
 export const zHistoryPresent = z.object({
   towns: z.array(zPresentVille).max(5_000),
   states: z.array(zPresentEtat).max(2_000),
   regions: z.array(zPresentRegion).max(5_000),
+  /** V4-84 — absent d'un résumé écrit avant ce ticket : chaque État en guerre resserre alors ses routes sans les fermer. */
+  wars: z.array(zPresentGuerre).max(500).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 
