@@ -99,10 +99,12 @@ import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import type { CarteAuMarche } from "@/src/core/economie/prix";
-import { carteAuMarche, offresAuCatalogue } from "@/src/server/services/marche";
-import { itemCostPrice, priceCp, resaleCp } from "@/src/core/rules/priceList";
+import { commerceDIci, marchander, type CommerceDIci } from "@/src/server/services/comptoir";
+import { noterDesVentes } from "@/src/core/economie/negoce";
+import { carteDeLaScene, offresAuCatalogue } from "@/src/server/services/marche";
 import { totalValueCp } from "@/src/core/rules/currency";
-import { splitCp, tradeForGift, tradeForOffer, tradeForSale, tradeForTab, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
+import { lotsFr } from "@/src/i18n/denreesFr";
+import { prixDeRevente, splitCp, tradeForGift, tradeForOffer, tradeForSale, tradeForTab, type TradeCatalog, type TradeDirection } from "@/src/core/rules/tradeIntent";
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -463,7 +465,7 @@ async function loadTargets(
  * la RLS de la personne qui joue : une carte qu'elle ne peut pas voir n'existe
  * pas pour elle. Une lecture ciblée par affichage de l'écran (docs/QUOTAS.md).
  * Une carte illisible est signalée et traitée comme absente, jamais devinée.
- * V4-85 : les prix rendus sont ceux de la ville (`carteAuMarche`, une lecture
+ * V4-85 : les prix rendus sont ceux de la ville (`carteDeLaScene`, une lecture
  * légère de plus quand une offre suit une denrée).
  */
 async function readPriceList(supabase: TypedClient, worldId: string, scene: SceneState): Promise<CarteAuMarche | null> {
@@ -475,37 +477,32 @@ async function readPriceList(supabase: TypedClient, worldId: string, scene: Scen
     console.error("Carte du lieu illisible", locationId, parsed.error.issues);
     return null;
   }
-  return carteAuMarche(supabase, { worldId, offers: parsed.data.offers, siteId: villeDeLaScene(scene) });
+  return carteDeLaScene(supabase, { worldId, offers: parsed.data.offers, scene });
 }
 
 /**
- * V3.2-10 — ce qui s'achète ici (la carte), ce qui se vend ou se donne (le
- * sac), et la bourse. Le prix de revente vient du bloc `cost` de la fiche de
- * règle, déjà lu avec l'équipement ; un objet libre ou un artéfact n'en a pas.
+ * V3.2-10 — ce qui s'achète ici (la carte, et V4-86 les denrées en gros du
+ * comptoir), ce qui se vend ou se donne (le sac), et la bourse. Le prix de
+ * revente vient du bloc `cost` de la fiche de règle, déjà lu avec
+ * l'équipement, au cours d'ici (`commerceDIci`) ; un objet libre ou un
+ * artéfact n'en a pas.
  * La bourse est comptée au système par défaut, pour l'affichage seulement :
  * le règlement relit le vrai système monétaire (`executeTrade`).
  */
 function buildTradeCatalog(
   ctx: CharacterActionContext,
-  nameOf: (item: InventoryItem) => string,
+  commerce: CommerceDIci,
   priceList: CarteAuMarche | null,
   scene: SceneState | null
 ): TradeCatalog {
-  const offers = offresAuCatalogue(priceList);
-  const items: TradeItemEntry[] = (ctx.inventoryData?.items ?? []).map((item) => {
-    const ref = itemRef(item);
-    const cost = ref?.kind === "rule" ? ctx.costByKey[ref.key] : null;
-    const price = cost ? itemCostPrice({ value: cost.quantity, unit: cost.unit }) : null;
-    const name = nameOf(item);
-    return { id: item.id, label: name, terms: name ? [name] : [], resaleCp: price ? resaleCp(priceCp(price)) : null };
-  });
   return {
     verbs: TRADE_VERBS_FR,
-    offers,
-    items,
+    offers: [...offresAuCatalogue(priceList), ...commerce.offers],
+    items: commerce.items,
+    ...(commerce.comptoir ? { comptoir: commerce.comptoir } : {}),
     purseCp: ctx.inventoryData ? totalValueCp(ctx.inventoryData.currency) : 0,
     // Hors scène, il n'y a pas de lieu où tirer une carte : on ne le propose pas.
-    hasPriceList: priceList !== null || scene === null,
+    hasPriceList: priceList !== null || scene === null || commerce.comptoir !== null,
     // V3.2-11 : l'ardoise de CE lieu, relue par le serveur au règlement.
     tabCp: scene ? tabTotalCp(tabAt(scene, scene.locationId)) : 0,
     tabTerms: TRADE_TAB_TERMS_FR,
@@ -617,12 +614,22 @@ export async function buildIntentBarData(
     }),
   ]);
   const targets: IntentTarget[] = targetDetails.map((t) => ({ id: t.id, label: t.label, terms: targetTerms(t.label) }));
+  // V4-86 : après la vague, parce que le comptoir s'ouvre d'après le métier des présents.
+  const commerce = await commerceDIci(supabase, {
+    worldId: params.world.id,
+    scene,
+    archetypes: services?.archetypes ?? new Map(),
+    items,
+    costByKey: ctx.costByKey,
+    nameOf,
+    sheet: ctx.sheet,
+  });
 
   return {
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
     actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
-    trade: { ...buildTradeCatalog(ctx, nameOf, priceList, scene), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
+    trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
     targetDetails,
     // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.
     ruleKeys: [...ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")), ...spells.map((s) => s.key)],
@@ -672,7 +679,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -685,6 +692,8 @@ export type IntentChoice =
       targetId: TargetId | null;
       /** V3.2-11 : un achat consommé sur place, mis sur l'ardoise du lieu plutôt que payé. */
       onTab?: boolean;
+      /** V4-86 : combien ; un seul par défaut. */
+      qty?: number;
     }
   /** V3.2-101 (ADR 0125) : `oracle`, posé par la route d'après le classement, jamais reçu du navigateur ; le d20 se lance ici. */
   | { kind: "free"; sansJet?: SansJet; oracle?: OracleLikelihood };
@@ -698,7 +707,7 @@ export type IntentChoice =
 /** Un choix qui se résout par un jet (posé, puis encaissé en campagne) : ni l'action libre, ni l'échange. */
 export type RollChoice = Exclude<IntentChoice, { kind: "free" } | { kind: "trade" } | { kind: "cast_spell" }>;
 
-export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "conflict" | "trade_refused" | "no_tab_here" | "tab_full" | "tab_services_only";
+export type TradeErrorReason = "offer_not_found" | "no_resale_price" | "no_buyer_here" | "conflict" | "trade_refused" | "no_tab_here" | "tab_full" | "tab_services_only";
 
 /** Les raisons des deux resolveurs reutilises, sans en inventer une : `characterActions` pour les armes, `checkRolls` pour les tests. */
 /** V3.2-127 : `total_cover`, la cible est entièrement à l'abri du mobilier. V4-105 (D10) : `charmed_by_target`, le personnage est charmé par sa cible. */
@@ -881,6 +890,7 @@ async function executeTrade(
   let trade: Trade | null = null;
   let label: string;
   let priceCp: number | null = null;
+  const qty = choice.direction === "settle" ? 1 : (choice.qty ?? 1);
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
   /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
@@ -897,29 +907,31 @@ async function executeTrade(
   } else if (choice.direction === "buy") {
     const offer = data.trade.offers.find((o) => o.id === choice.entryId);
     if (!offer) return { error: "offer_not_found" };
-    label = quoted(offer.label);
-    priceCp = offer.priceCp;
+    label = lotsFr(quoted(offer.label), qty);
+    priceCp = offer.priceCp * qty;
     group = offer.group ?? null;
     raisonDuPrix = offer.raisonDuPrix ?? null;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
-      if (offer.ruleKey) return { error: "tab_services_only" };
+      if (offer.ruleKey || offer.lot) return { error: "tab_services_only" };
       if (!sceneBefore) return { error: "no_tab_here" };
-      sceneAfter = addToTab(sceneBefore, { label: offer.label, priceCp: offer.priceCp, creditor });
+      sceneAfter = addToTab(sceneBefore, { label: lotsFr(offer.label, qty), priceCp, creditor });
       if (!sceneAfter) return { error: "tab_full" };
     } else {
-      trade = tradeForOffer(offer);
+      trade = tradeForOffer(offer, qty);
     }
   } else {
     const item = data.trade.items.find((i) => i.id === choice.entryId);
     if (!item) return { error: "item_not_found" };
-    label = item.label;
+    label = lotsFr(item.label, qty);
     if (choice.direction === "sell") {
-      if (item.resaleCp === null) return { error: "no_resale_price" };
-      trade = tradeForSale(item.id, item.resaleCp);
-      priceCp = item.resaleCp;
+      priceCp = prixDeRevente(item, qty);
+      if (priceCp === null) return { error: item.lot ? "no_buyer_here" : "no_resale_price" };
+      trade = tradeForSale(item.id, priceCp, qty);
+      // V4-86 : le marché d'ici s'en souvient quelques jours, et la prochaine se vendra moins cher.
+      if (item.vente && sceneBefore) sceneAfter = { ...sceneBefore, ventes: noterDesVentes(sceneBefore.ventes ?? [], { ...item.vente, jour: sceneBefore.time.day, qty }) };
     } else {
-      trade = tradeForGift(item.id);
+      trade = tradeForGift(item.id, qty);
     }
   }
 
@@ -952,7 +964,7 @@ async function executeTrade(
             : `${who} n'a aucune pièce pour payer ${label}${cost}${to}. Rien n'est payé.`
         );
       } else {
-        facts.push(`${who} n'a plus ${label} sur soi. Rien n'est échangé.`);
+        facts.push(qty > 1 ? `${who} n'a pas ${label} sur soi. Rien n'est échangé.` : `${who} n'a plus ${label} sur soi. Rien n'est échangé.`);
       }
     }
   } else if (status === "tab") {
@@ -976,6 +988,7 @@ async function executeTrade(
       entry_id: choice.entryId,
       label,
       price_cp: priceCp,
+      ...(qty > 1 ? { qty } : {}),
       target_label: creditor,
       status,
       ...(group ? { group } : {}),
@@ -1586,6 +1599,7 @@ function buildPendingBasis(
       // V4-130 : l'avantage de la fiche (la Rage aux tests de Force, Savoir primal) compte.
       advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
       ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
+      ...(choice.marchandage ? { marchandage: true as const } : {}),
     };
   }
 
@@ -2605,6 +2619,10 @@ async function finishResolution(
     }
   }
 
+  // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
+  const sceneAvantMarchandage = pending.marchandage ? await getSceneState(supabase, params.campaignId) : null;
+  const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
+
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
   const facts = [
@@ -2616,6 +2634,7 @@ async function finishResolution(
       (verdict === null ? "" : verdict === "success" ? " — réussite" : " — échec") +
       ".",
     ...(cache ? [cache] : []),
+    ...(marchandage ? [marchandage] : []),
   ];
   const intent = {
     text: pending.player_action_text,
@@ -2631,7 +2650,7 @@ async function finishResolution(
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
     origin,
   };
-  const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}) });
+  const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });
   await clearPendingRequest(supabase, params.entityId, params.campaignId, sessionId);
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: firedTriggers }, chained: null, ...(ctx ? { ctx } : {}) };
 }

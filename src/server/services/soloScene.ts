@@ -31,6 +31,7 @@ import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
 import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireNaitreAlentour } from "@/src/server/services/lieuxAlentour";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
+import { rumeurDePrixALArrivee } from "@/src/server/services/comptoir";
 import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import type { SceneView } from "@/lib/solo/types";
@@ -319,6 +320,12 @@ export async function setScene(
       } catch (e) {
         console.error("Réputation à l'arrivée non lue", e);
       }
+    }
+    // V4-86 — à l'auberge, à la taverne ou au marché, on y parle parfois des prix d'ailleurs.
+    try {
+      scene = await rumeurDePrixALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
+    } catch (e) {
+      console.error("Rumeur de prix à l'arrivée non lue", e);
     }
   }
 

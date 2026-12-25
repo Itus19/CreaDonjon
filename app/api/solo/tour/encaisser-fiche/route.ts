@@ -55,6 +55,7 @@ const REASON_STATUS = {
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
   offer_not_found: 404,
   no_resale_price: 400,
+  no_buyer_here: 400,
   conflict: 409,
   trade_refused: 400,
   no_tab_here: 409,
@@ -79,6 +80,7 @@ const REASON_MESSAGE = {
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",
   no_resale_price: "Cet objet n'a pas de prix connu : il ne se vend pas au prix de la table.",
+  no_buyer_here: "Personne ici n'achète de denrées en gros : il faut un marché, ou quelqu'un qui en fait commerce, dans une ville de la carte.",
   conflict: "L'inventaire a changé entre-temps : réessaie.",
   trade_refused: "Le système monétaire du monde ne connaît pas la pièce de ce prix.",
   no_tab_here: "Rien n'est dû sur l'ardoise de ce lieu.",

@@ -2148,6 +2148,30 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "coursConnus": {
+      "vide": "Nothing learnt about prices here.",
+      "denree": "Good",
+      "savoir": "What you know",
+      "date": "Date",
+      "prix": "{prix} ({lot})",
+      "jour": "day {jour}",
+      "vu": "seen on the spot",
+      "entendu": "from hearsay"
+    },
+    "comptoir": {
+      "aria": "Bulk goods",
+      "pastille": "Goods",
+      "titre": "Bulk goods",
+      "acheter": "Write the purchase: {lot}",
+      "vendre": "Write the sale: {lot}",
+      "poids": "{kg} kg",
+      "manque": "Not to be found here: {denrees}.",
+      "sac": "In your bag",
+      "puis": "{premier}, then {suivant}",
+      "ailleurs": "Elsewhere, as far as you know",
+      "charge": "You carry {portee} kg out of {capacite} kg.",
+      "tropCharge": "You carry {portee} kg out of {capacite} kg: too much to take the road."
+    },
     "sansRecit": {
       "bandeau": "No narration · engine facts",
       "lieu": "The place",

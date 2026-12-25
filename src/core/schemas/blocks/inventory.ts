@@ -54,6 +54,11 @@ const zItemCommon = z.object({
    */
   taken_from: z.object({ location_id: z.string().min(1).max(64), site_id: z.string().min(1).max(64).optional(), day: z.number().int() }).optional(),
   /**
+   * V4-86 : un lot de denrée en gros (`DENREES_EN_GROS`, `src/core/economie/negoce.ts`), par sa clé : il se revend au
+   * cours de la ville où l'on est, chez un marchand. Absent : un objet ordinaire.
+   */
+  trade_good: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/).optional(),
+  /**
    * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.
    */

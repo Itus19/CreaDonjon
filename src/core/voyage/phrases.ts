@@ -1,3 +1,4 @@
+import { lbToKg } from "../rules/encumbrance";
 import type { Itineraire } from "./itineraire";
 import type { PasDeRoute, Voyage } from "./route";
 import { kmRestants } from "./route";
@@ -98,4 +99,10 @@ export function phraseDeChangement(p: { genre: "demi_tour" | "cap" | "moyen" | "
   if (p.genre === "cap") return `Nouveau cap : ${p.voyage.destinationName}, à ${reste}.`;
   if (p.genre === "moyen") return `Le personnage continue ${MOYEN_FR[p.voyage.moyen]}${vitesse ? `, ${vitesse}` : ""} ; ${reste} jusqu'à ${p.voyage.destinationName}.`;
   return `Le personnage change d'allure : rythme ${RYTHME_FR[t?.rythme ?? "normal"]}${vitesse ? `, ${vitesse}` : ""}.`;
+}
+
+/** V4-86 — trop chargé pour prendre la route : combien en trop, et ce qui aiderait. */
+export function phraseTropCharge(c: { porteeLb: number; capaciteLb: number }): string {
+  const kg = (lb: number) => Math.round(lbToKg(lb)).toLocaleString("fr-FR");
+  return `Le personnage est trop chargé pour prendre la route : ${kg(c.porteeLb)} kg pour ${kg(c.capaciteLb)} kg portés au plus. Une bête de somme, une charrette ou des porteurs y aideraient ; sinon, il faut alléger le sac.`;
 }

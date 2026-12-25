@@ -34,10 +34,11 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { ligneDuMarcheFr } from "@/src/i18n/denreesFr";
-import { carteAuMarche } from "@/src/server/services/marche";
+import { lotsPourLeRecit } from "@/src/server/services/comptoir";
+import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
-import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { type SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
@@ -823,7 +824,7 @@ function purseText(currency: Currency | null): string {
  * `price_list` du lieu) et l'ardoise du lieu (dans la scène, déjà lue). Une
  * seule lecture de plus par tour narré, sous la RLS de la personne qui joue :
  * une carte qu'elle ne voit pas n'entre pas dans le contexte (règle 11).
- * V4-85 : les prix sont ceux de la ville (`carteAuMarche`), suivis d'une ligne
+ * V4-85 : les prix sont ceux de la ville (`carteDeLaScene`), suivis d'une ligne
  * par denrée dont le prix s'écarte nettement ou qui manque, avec la raison.
  */
 async function resolveMoney(
@@ -840,12 +841,15 @@ async function resolveMoney(
   if (inventory && !inventory.success) console.error("Inventaire illisible, bourse omise du contexte", params.playerEntityId, inventory.error.issues);
   if (priceList && !priceList.success) console.error("Carte du lieu illisible, omise du contexte", locationId, priceList.error.issues);
 
-  const carte = priceList?.success ? await carteAuMarche(supabase, { worldId: params.worldId, offers: priceList.data.offers, siteId: villeDeLaScene(params.scene) }) : null;
+  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, offers: priceList.data.offers, scene: params.scene }) : null;
+
+  // V4-86 : devant un comptoir, une ligne de plus : les denrées en gros qui sortent de l'ordinaire.
+  const lots = await lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene });
 
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
-    priceList: carte
-      ? [...carte.offers.slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...carte.ecarts.map(ligneDuMarcheFr)]
+    priceList: carte || lots.length > 0
+      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lots]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };
@@ -1010,8 +1014,8 @@ export async function buildSoloTurnContext(
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
   const { intrigueStates, menaceStates } = scene ? await lireLesIntrigues(supabase, params.worldId) : { intrigueStates: [], menaceStates: [] };
   // V4-240 : la menace qui pèse sur la ville où l'on se trouve, et le proche présent d'une victime.
-  const villeDeLaScene = scene?.life && scene.life.locationId === scene.locationId ? (scene.life.cityId ?? null) : null;
-  const intrigues = [...intrigueSecrets(intrigueStates, presents.npcs), ...secretsDesMenaces(menaceStates, presents.npcs, villeDeLaScene)];
+  const pageDeLaVille = scene?.life && scene.life.locationId === scene.locationId ? (scene.life.cityId ?? null) : null;
+  const intrigues = [...intrigueSecrets(intrigueStates, presents.npcs), ...secretsDesMenaces(menaceStates, presents.npcs, pageDeLaVille)];
   // V3.2-268 (ADR 0144) : le vrai nom d'une esquisse inconnue, en secret du MJ, comme celui d'une fiche voilée.
   const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
@@ -1080,7 +1084,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: villeDeLaScene, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**

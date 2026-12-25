@@ -228,3 +228,20 @@ describe("V3.2-235 — changer de plan en route", () => {
     expect(tour?.faits[0]).toMatch(/^Le personnage continue à cheval, 5\.4 km\/h ; 146 km jusqu'à Ostral\.$/);
   });
 });
+
+describe("la charge au départ (V4-86)", () => {
+  const charge = { porteeLb: 600, capaciteLb: 150, aDesBetes: false };
+  it("trop chargé à pied, on ne part pas, et le fait dit de combien", async () => {
+    const r = await preparerLaRoute(supabase, { ...p(aHornver(), "je pars pour Ostral"), charge });
+    expect(r?.minutes).toBeNull();
+    expect(r?.faits[0]).toContain("272 kg pour 68 kg");
+  });
+  it("en charrette, la même charge prend la route", async () => {
+    const r = await preparerLaRoute(supabase, { ...p(aHornver(), "je pars pour Ostral en charrette"), charge });
+    expect(r?.minutes).toBeGreaterThan(0);
+  });
+  it("sans règle de charge, rien ne retient", async () => {
+    const r = await preparerLaRoute(supabase, { ...p(aHornver(), "je pars pour Ostral"), charge: null });
+    expect(r?.minutes).toBeGreaterThan(0);
+  });
+});

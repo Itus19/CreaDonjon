@@ -24,6 +24,7 @@ import { zMapBlockData, DEFAULT_MAP_BLOCK_DATA } from "./map";
 import { zSessionJournalMetaBlockData } from "./sessionJournalMeta";
 import { zEquippableBlockData, DEFAULT_EQUIPPABLE_BLOCK_DATA } from "./equippable";
 import { zPriceListBlockData, DEFAULT_PRICE_LIST_BLOCK_DATA } from "./priceList";
+import { zKnownPricesBlockData, DEFAULT_KNOWN_PRICES_BLOCK_DATA } from "./knownPrices";
 import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
 import { DEFAULT_SPACE_PLAN_BLOCK_DATA, zSpacePlanBlockData } from "./spacePlan";
@@ -154,6 +155,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * dans la liste des blocs.
  * V4-240 : threat — « Menace », l'état d'une menace née de l'histoire
  * (specs/intrigues.md §17), sur sa page réservée au MJ, comme wrongs.
+ * V4-86 : known_prices — « Cours connus » d'une ville, ce que le personnage a
+ * appris du prix des denrées là-bas et quand. Écrit par le moteur, lisible
+ * par la personne qui joue, jamais dans la palette.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -192,6 +196,7 @@ export const BLOCK_TYPES = [
   "world_magic",
   "wrongs",
   "threat",
+  "known_prices",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -235,6 +240,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   session_journal_meta: "key_values",
   equippable: "key_values",
   price_list: "table",
+  known_prices: "table",
   rooms: "key_values",
   settlement: "key_values",
   regime: "key_values",
@@ -275,6 +281,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   session_journal_meta: zSessionJournalMetaBlockData,
   equippable: zEquippableBlockData,
   price_list: zPriceListBlockData,
+  known_prices: zKnownPricesBlockData,
   rooms: zRoomsBlockData,
   settlement: zSettlementBlockData,
   regime: zRegimeBlockData,
@@ -375,6 +382,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   },
   equippable: DEFAULT_EQUIPPABLE_BLOCK_DATA,
   price_list: DEFAULT_PRICE_LIST_BLOCK_DATA,
+  known_prices: DEFAULT_KNOWN_PRICES_BLOCK_DATA,
   rooms: DEFAULT_ROOMS_BLOCK_DATA,
   settlement: {
     __v: 1,

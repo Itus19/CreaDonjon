@@ -129,6 +129,9 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // threat (V4-240) : l'état d'une menace (sa source, ses victimes par identifiant).
   // Toujours réservé au MJ, et écarté de la réponse publique avant tout filtrage.
   "threat",
+  // known_prices (V4-86) : denrées, niveaux, prix et dates que le personnage a
+  // appris. Aucun identifiant d'entité ni secret du monde : la visibilité du bloc suffit.
+  "known_prices",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",

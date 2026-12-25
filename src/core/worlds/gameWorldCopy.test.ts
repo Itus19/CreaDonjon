@@ -44,6 +44,12 @@ describe("la copie du monde d'une partie (V3.2-89, ADR 0126)", () => {
     expect(gameWorldCopy(monde, { name: "Ma partie", leaveOut: [] })).toEqual({ ...monde, world: { ...monde.world, name: "Ma partie" } });
   });
 
+  it("laisse les prix appris par le personnage de la partie source (V4-86)", () => {
+    const appris = { ...monde.blocks[2], ref: "b-cours", blockType: "known_prices" } as WorldExport["blocks"][number];
+    const avec = { ...monde, blocks: [...monde.blocks, appris] };
+    expect(gameWorldCopy(avec, { name: "Ma partie", leaveOut: [] }).blocks.map((b) => b.ref)).toEqual(["b-pj", "b-pnj", "b-ville"]);
+  });
+
   it("ne touche pas au monde source", () => {
     expect(monde.entities).toHaveLength(3);
     expect(monde.world.name).toBe("Anteau");

@@ -19,7 +19,7 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { familleDuPlat } from "@/src/core/economie/plats";
 import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
 import { villeDeLaScene } from "@/src/core/rules/scene";
-import { carteAuMarche } from "@/src/server/services/marche";
+import { carteDeLaScene } from "@/src/server/services/marche";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -153,7 +153,7 @@ export async function drawPriceListForScene(
 
   const auPrixDIci = async (carte: PriceListBlockData): Promise<PriceListBlockData> => ({
     ...carte,
-    offers: (await carteAuMarche(supabase, { worldId: params.worldId, offers: carte.offers, siteId: villeDeLaScene(scene) })).offers,
+    offers: (await carteDeLaScene(supabase, { worldId: params.worldId, offers: carte.offers, scene })).offers,
   });
 
   const existing = await listBlocksByTypeForEntities(supabase, [location.id], "price_list");

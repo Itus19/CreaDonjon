@@ -32,6 +32,8 @@ import { jouerApresTour } from "@/src/server/services/apresTour";
 import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
+import { ddPourMarchander } from "@/src/server/services/comptoir";
+import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import { decideClassement } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
@@ -112,6 +114,8 @@ const bodySchema = z.object({
       targetId: targetField,
       // V3.2-11 : « Mettre sur l'ardoise » — un achat consommé sur place, dû plutôt que payé.
       onTab: z.boolean().optional(),
+      // V4-86 : combien (« deux sacs de sel ») ; le prix de chacun reste celui du serveur.
+      qty: z.number().int().min(1).max(QUANTITE_MAX).optional(),
     }),
     // V3.2-24 : « Sans jet » sur la pastille — la demande posée est abandonnée, la phrase se joue sans dé.
     z.object({ kind: z.literal("free"), sansJet: z.literal(true).optional() }),
@@ -164,6 +168,7 @@ const REASON_STATUS = {
   // V3.2-10 : les refus d'un échange (turnIntent.ts, `TradeErrorReason`).
   offer_not_found: 404,
   no_resale_price: 400,
+  no_buyer_here: 400,
   conflict: 409,
   trade_refused: 400,
   no_tab_here: 409,
@@ -215,6 +220,7 @@ const REASON_MESSAGE = {
   not_a_spellcaster: "Cette fiche ne lance pas de sorts.",
   offer_not_found: "Cette offre n'est plus à la carte du lieu.",
   no_resale_price: "Cet objet n'a pas de prix connu : il ne se vend pas au prix de la table.",
+  no_buyer_here: "Personne ici n'achète de denrées en gros : il faut un marché, ou quelqu'un qui en fait commerce, dans une ville de la carte.",
   conflict: "L'inventaire a changé entre-temps : réessaie.",
   trade_refused: "Le système monétaire du monde ne connaît pas la pièce de ce prix.",
   no_tab_here: "Rien n'est dû sur l'ardoise de ce lieu.",
@@ -303,6 +309,11 @@ export async function POST(request: NextRequest) {
   const competenceNegociation = !reponseQuete && !aTerre && campaignId && received.kind === "free" && !parsed.data.corrected ? negociationDansLaPhrase(parsed.data.text) : null;
   const ddNegociation =
     competenceNegociation && campaignId ? await ddPourNegocier(supabase, { worldId: world.id, campaignId, sessionId: await getOrOpenSessionForCampaign(supabase, campaignId) }) : null;
+  // V4-86 : « je marchande » devant un comptoir ou une carte — Persuasion ou Intimidation, un essai par jour et par lieu.
+  const marchandage =
+    !reponseQuete && !aTerre && ddNegociation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
+      ? await ddPourMarchander(supabase, { campaignId, phrase: parsed.data.text })
+      : null;
   marque("avant le tour (à terre, quête, négociation)");
   if (aTerre) {
     choice = { kind: "free" };
@@ -310,6 +321,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (competenceNegociation && ddNegociation !== null) {
     choice = { kind: "skill_check", actionId: competenceNegociation, targetId: null, advantage: "normal", dc: ddNegociation };
+  } else if (marchandage === "deja") {
+    choice = { kind: "free" };
+  } else if (marchandage !== null) {
+    choice = { kind: "skill_check", actionId: marchandage.competence, targetId: null, advantage: "normal", dc: marchandage.dc, marchandage: true };
   } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
     // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
     choice = { kind: "free" };
@@ -469,6 +484,7 @@ export async function POST(request: NextRequest) {
       reponseQuete,
       aTerre: Boolean(aTerre),
       negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
+      marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       indicesRemarques,
       sceneARelire,
       marque,
