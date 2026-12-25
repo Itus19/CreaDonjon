@@ -557,6 +557,8 @@ export interface DerivedSheet {
   bottesEnPlus?: BotteEnPlus[];
   /** V4-197 (Rossée de racines, cible `reach.own_turn.heavy_versatile`) : les mètres d'allonge en plus à son tour, arme lourde ou polyvalente. */
   allongeASonTour?: number;
+  /** V4-197 (Harmonisation élémentaire, cible `reach.unarmed`) : les mètres d'allonge en plus des attaques à mains nues. */
+  allongeAMainsNues?: number;
   /** V4-152 : l'abri reçu d'une règle (cible `cover`) : 0, 2 (partiel) ou 5 (important) ; ajouté à la CA au moment de l'attaque. */
   cover: number;
   /** V4-125 (Insaisissable, cible `attacks_against.no_advantage`) : aucune attaque contre lui n'a l'avantage, sauf s'il est Neutralisé. */
@@ -1409,6 +1411,7 @@ export function characterSheet(
   const hover = drapeau("fly.hover");
   const bottesEnPlus = BOTTES_EN_PLUS.filter((b) => drapeau(cibleDeBotteEnPlus(b)));
   const allongeASonTour = Math.max(0, ...allModifiers.filter((m) => m.target === "reach.own_turn.heavy_versatile" && typeof m.value === "number").map((m) => m.value as number));
+  const allongeAMainsNues = Math.max(0, ...allModifiers.filter((m) => m.target === "reach.unarmed" && typeof m.value === "number").map((m) => m.value as number));
   const elusive = drapeau("attacks_against.no_advantage");
   // V4-126 : le décalage du second tour du round 1 (10 pour le Voleur), le plus grand l'emporte.
   const secondTurnOffset = Math.max(0, ...allModifiers.filter((m) => m.target === "initiative.second_turn" && m.value !== undefined).map((m) => m.value!));
@@ -1553,7 +1556,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),

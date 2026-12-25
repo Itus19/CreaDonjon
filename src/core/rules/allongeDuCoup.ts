@@ -1,6 +1,7 @@
 import { allongeEnMetres } from "./armesEtArmures";
 import type { Point } from "./geometry";
 import type { Taille } from "./tailles";
+import { PROPRIETE_MAINS_NUES } from "./moine";
 
 /**
  * V4-197 — l'allonge d'une attaque au corps à corps du personnage, mesurée sur le plan : 1,50 m, 3 m avec la propriété
@@ -16,10 +17,14 @@ export function rayonDeLEspace(taille: Taille | null | undefined): number {
   return ((cases - 1) / 2) * 1.5;
 }
 
-/** L'allonge de cette arme pour ce coup : la propriété Allonge, et le bonus de la fiche à son tour pour une arme lourde ou polyvalente. */
-export function allongeDuCoup(p: { arme: { properties: readonly string[]; isRanged: boolean }; sonTour: boolean; bonusASonTourM: number }): number {
+/**
+ * L'allonge de cette arme pour ce coup : la propriété Allonge, et le bonus de la fiche à son tour pour une arme lourde
+ * ou polyvalente. V4-197 (Harmonisation élémentaire, `reach.unarmed`) : `bonusMainsNuesM` pour une frappe à mains nues.
+ */
+export function allongeDuCoup(p: { arme: { properties: readonly string[]; isRanged: boolean }; sonTour: boolean; bonusASonTourM: number; bonusMainsNuesM?: number }): number {
   const lourdeOuPolyvalente = p.arme.properties.some((x) => x === "heavy" || x === "versatile" || x.startsWith("versatile"));
-  return allongeEnMetres(p.arme.properties) + (p.sonTour && lourdeOuPolyvalente && !p.arme.isRanged ? p.bonusASonTourM : 0);
+  const mainsNues = p.arme.properties.includes(PROPRIETE_MAINS_NUES) ? (p.bonusMainsNuesM ?? 0) : 0;
+  return allongeEnMetres(p.arme.properties) + (p.sonTour && lourdeOuPolyvalente && !p.arme.isRanged ? p.bonusASonTourM : 0) + mainsNues;
 }
 
 /** La distance du coup, en cases du quadrillage (mètres), jusqu'au bord de l'espace de la cible. */

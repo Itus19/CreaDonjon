@@ -91,7 +91,39 @@ export function allegerLesActivations(bloc: ActivationBlockData, a: Allegement):
 const zAppendTokenGrants = z.object({ append: z.array(z.object({ rule: z.string().min(1), activation: z.string().min(1) })).min(1).max(4) });
 
 export function applyPatches(features: readonly ResolvedFeature[]): ResolvedFeature[] {
-  return suivreLesRayons(retoucher(features));
+  return deplierLesVariantesDuJet(suivreLesRayons(retoucher(features)));
+}
+
+/** V4-197 — le séparateur de l'identifiant d'une variante dépliée (`frappes-elementaires~fire`). */
+export const SEPARATEUR_DE_VARIANTE = "~";
+
+/**
+ * V4-197 (Fureur divine, Frappes élémentaires) — une activation qui intervient sur un jet et porte des variantes : la
+ * fenêtre du jet offre une réponse par activation, et chaque variante a ses opérations. Chaque variante devient donc une
+ * activation sœur (`<id>~<variante>`, « Libellé (variante) »), avec ses opérations, son coût et ses effets ; leur
+ * limite est partagée (le groupe de l'activation, sinon son identifiant). Une variante choisie d'office par le type des
+ * dégâts subis (`damage_type`, Défense du chasseur supérieure) reste telle quelle.
+ */
+function deplierLesVariantesDuJet(features: ResolvedFeature[]): ResolvedFeature[] {
+  const aDeplier = (a: ActivationBlockData["activations"][number]) =>
+    a.trigger?.on === "roll" && (a.variants ?? []).length > 0 && !(a.variants ?? []).some((v) => v.damage_type !== undefined);
+  return features.map((f) => {
+    if (!f.activation?.activations.some(aDeplier)) return f;
+    const activations = f.activation.activations.flatMap((a) => {
+      if (!aDeplier(a)) return [a];
+      return (a.variants ?? []).map((v) => ({
+        ...a,
+        id: `${a.id}${SEPARATEUR_DE_VARIANTE}${v.id}`,
+        label: Object.fromEntries(Object.entries(a.label).map(([l, t]) => [l, `${t} (${(v.label as Record<string, string>)[l] ?? v.label.fr ?? v.id})`])) as typeof a.label,
+        cost: v.cost ?? a.cost,
+        effects: v.effects,
+        ...(v.roll_operations ?? a.roll_operations ? { roll_operations: v.roll_operations ?? a.roll_operations } : {}),
+        ...(a.limit ? { limit: { ...a.limit, group: a.limit.group ?? a.id } } : {}),
+        variants: null,
+      }));
+    });
+    return { ...f, activation: { ...f.activation, activations } };
+  });
 }
 
 /**

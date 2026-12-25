@@ -226,6 +226,13 @@ describe("V4-197 — une activation qui suit une autre règle (after_rule)", () 
     expect(onceAJouer("autre", features)).toEqual([]);
     expect(onceAJouer("chatiment", [{}])).toEqual([]);
   });
+
+  it("`<règle>#<activation>` ne date que cette activation de la règle (Foulée destructrice après Porté par le vent)", () => {
+    const features = [{ activation: { activations: [{ after_rule: ["credo#vent", "credo#vent-credo"] }] } }];
+    expect(onceAJouer("credo", features, "vent")).toEqual([onceApresLaRegle("credo#vent")]);
+    expect(onceAJouer("credo", features, "deluge")).toEqual([]);
+    expect(onceAJouer("credo", features)).toEqual([]);
+  });
 });
 
 describe("V4-197 — Aura d'entrain jusqu'à la fin du tour suivant", () => {

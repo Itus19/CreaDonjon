@@ -406,6 +406,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
    * l'attaque visée rate finalement ; `reach: "melee"` : une arme de corps à corps.
    */
   z.object({ op: z.literal("weapon_attack"), against: z.literal("roller"), if_missed: z.literal(true).optional(), reach: z.literal("melee").optional() }),
+  /**
+   * V4-197 (Frappes élémentaires) : la somme du coup passe dans ce type (« au lieu de ses dégâts normaux »), gardée à
+   * part comme les dégâts typés ; des dégâts sans type ajoutés ensuite la suivent. Les ajouts déjà typés ne changent pas.
+   */
+  z.object({ op: z.literal("convert_damage"), damage_type: z.string().min(1).max(40) }),
 ]);
 export type RollOperation = z.infer<typeof zRollOperation>;
 
@@ -427,6 +432,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   force_hit: ["attack"],
   reduce_damage: ["damage"],
   weapon_attack: ["attack"],
+  convert_damage: ["damage"],
 };
 
 /** V3.1-159 : le refus d'une opération qui n'a pas de sens sur le jet visé (`ac_bonus` sur une sauvegarde). */
@@ -514,6 +520,7 @@ export const zActivation = z.object({
   /**
    * V4-197 (Châtiment d'exaltation) : « immédiatement après avoir lancé Châtiment divin » — permise seulement si le
    * personnage a joué l'une de ces règles (leurs clés) pendant son tour ; hors combat, il n'y a pas de tour : permise.
+   * Foulée destructrice : `<règle>#<activation>`, une seule activation de la règle (Porté par le vent du Credo).
    */
   after_rule: z.array(z.string().min(1)).min(1).max(4).optional(),
   /** V4-197 (Prêtre de guerre) : payée, l'activation offre une attaque d'arme ou à mains nues ce tour, sans coût (`attaqueOfferte.ts`). */
