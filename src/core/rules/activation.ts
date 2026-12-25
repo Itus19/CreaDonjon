@@ -370,9 +370,15 @@ export function coverageState(p: { blockTypes: readonly string[]; gaps: readonly
 /** V4-197 — la clé d'usage du tour qui date une règle jouée, pour une activation qui la suit (`after_rule`). */
 export const onceApresLaRegle = (ruleKey: string): string => `apres:${ruleKey}`;
 
-/** V4-197 — les clés à dater quand on joue `ruleKey` : seulement si l'une des règles du personnage dit la suivre. */
-export function onceAJouer(ruleKey: string, features: readonly { activation?: { activations: readonly { after_rule?: readonly string[] }[] } }[]): string[] {
-  return features.some((f) => (f.activation?.activations ?? []).some((a) => a.after_rule?.includes(ruleKey))) ? [onceApresLaRegle(ruleKey)] : [];
+/**
+ * V4-197 — les clés à dater quand on joue `ruleKey` : seulement si l'une des règles du personnage dit la suivre.
+ * Foulée destructrice (« lorsque vous recourez à Porté par le vent ») : `<règle>#<activation>` ne suit que cette
+ * activation de la règle, datée quand `activationId` est celle-là.
+ */
+export function onceAJouer(ruleKey: string, features: readonly { activation?: { activations: readonly { after_rule?: readonly string[] }[] } }[], activationId?: string): string[] {
+  const suivies = new Set(features.flatMap((f) => (f.activation?.activations ?? []).flatMap((a) => a.after_rule ?? [])));
+  const precise = activationId === undefined ? null : `${ruleKey}#${activationId}`;
+  return [...(suivies.has(ruleKey) ? [onceApresLaRegle(ruleKey)] : []), ...(precise !== null && suivies.has(precise) ? [onceApresLaRegle(precise)] : [])];
 }
 
 /**

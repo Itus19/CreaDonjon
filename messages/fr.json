@@ -975,7 +975,8 @@
           "force_hit": "L'attaque ratée touche",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "reduce_damage": "Réduire les dégâts",
-          "weapon_attack": "Attaque en retour contre l'auteur du jet"
+          "weapon_attack": "Attaque en retour contre l'auteur du jet",
+          "convert_damage": "Changer le type des dégâts du coup"
         },
         "interposeAide": "L'attaque vise désormais celui qui réagit. Rien à régler.",
         "relancerDesArmeAide": "Les dés de dégâts de l'arme sont relancés ; le moteur garde le meilleur des deux jets. Rien à régler.",
