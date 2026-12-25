@@ -37,6 +37,8 @@ export interface AncreDuVivier {
   /** Le libellé d'un notable (« noble, d'âge mûr ») : il dit l'âge, et nomme les proches. */
   label?: string | null;
   archetype?: string | null;
+  /** Son nom, pour nommer ses proches (« enfant de Mira Valois ») ; ne dit rien de son âge, à l'inverse du libellé. */
+  nom?: string | null;
 }
 
 export interface EntreeDesLiens {
@@ -100,7 +102,7 @@ function ageDuLibelle(graine: number, id: string, label: string | null | undefin
 }
 
 /** La relation qu'un proche tient de son ancre, dans le sens stocké (SCHEMA.md §8). */
-function relationDuProche(ego: string, autre: string, lien: KinLink): CastRelation {
+export function relationDuProche(ego: string, autre: string, lien: KinLink): CastRelation {
   switch (lien) {
     case "parent":
       return { from: autre, type: "parent_of", to: ego };
@@ -146,7 +148,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
   const calc = creerCalculFamilial(e.graine, { ...base, unions });
 
   const ancres = new Set(e.ancres.map((a) => a.id));
-  const labelOf = new Map(e.ancres.map((a) => [a.id, a.label ?? null]));
+  const labelOf = new Map(e.ancres.map((a) => [a.id, a.nom ?? a.label ?? null]));
   const vu = new Set(e.relations.map(cleDeRelation));
   const relations: CastRelation[] = [];
   const people = new Map<string, PersonneCalculee>();
@@ -227,4 +229,52 @@ export function avecLaFamille(pool: CastPool, gens: readonly PersonneCalculee[],
     return true;
   });
   return { ...pool, people: [...pool.people, ...ajoutes], relations: [...pool.relations, ...liens] };
+}
+
+/**
+ * V4-238 (choix de Gab, 25 décembre) — Les proches des personnes présentes,
+ * dont elles peuvent parler : le même calcul que le vivier des intrigues
+ * (`liensDeFamille`, même graine, mêmes notables et mêmes maisons), vu de
+ * la scène. Les ancres sont les notables (devenus pages ou non, avec leur
+ * archétype) et les présents ; un présent nomme ses proches de son nom.
+ *
+ * Une différence assumée avec le vivier : un noble écrit à la main, qui
+ * n'est pas un notable, n'est noble ici que si l'archétype est donné.
+ */
+export function prochesDesPresents(e: {
+  graine: number;
+  cityId: string;
+  population: number;
+  semaine: number;
+  notables: readonly { id: string; label: string; archetype: string | null }[];
+  /** Les personnes calculées devenues pages (notables et proches), identifiant calculé → page. */
+  pages: ReadonlyMap<string, string>;
+  relations: readonly RelationEcrite[];
+  /** Les relations calculées entre notables (`notablesOfCity`), avec leurs identifiants de notable. */
+  relationsDesNotables: readonly RelationEcrite[];
+  presents: readonly { id: string; nom: string }[];
+}): Map<string, PersonneCalculee[]> {
+  const sw = (id: string) => e.pages.get(id) ?? id;
+  const presents = new Set(e.presents.map((p) => p.id));
+  const ancres: AncreDuVivier[] = [
+    // Un notable devenu page est une page du wiki pour le vivier : son âge se tire, son libellé ne le dit plus.
+    ...e.notables.map((n) => (e.pages.has(n.id) ? { id: sw(n.id), archetype: n.archetype } : { id: n.id, label: n.label, archetype: n.archetype })),
+    ...e.presents.filter((p) => !e.notables.some((n) => sw(n.id) === p.id)).map((p) => ({ id: p.id })),
+  ].map((a) => {
+    const present = e.presents.find((p) => p.id === a.id);
+    return present ? { ...a, nom: present.nom } : a;
+  });
+  const liens = liensDeFamille({
+    graine: e.graine,
+    cityId: e.cityId,
+    population: e.population,
+    semaine: e.semaine,
+    ancres,
+    relations: [...e.relations, ...e.relationsDesNotables.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
+    dejaAuVivier: new Set(ancres.map((a) => a.id)),
+    pages: e.pages,
+  });
+  const out = new Map<string, PersonneCalculee[]>();
+  for (const k of liens.people) if (k.ancreId && presents.has(k.ancreId)) out.set(k.ancreId, [...(out.get(k.ancreId) ?? []), k]);
+  return out;
 }

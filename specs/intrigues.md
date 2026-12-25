@@ -388,7 +388,7 @@ Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la r
   - *Les nombres* : enfants par couple 3,2 sous mille habitants, 2,8 sous dix mille, 2,3 au-delà ; fratrie et enfants tirés en loi binomiale (cinq et six essais) ; un célibataire a moitié moins d'enfants ; aucune union avant dix-huit ans ; le mariage d'autant plus probable que l'on avance en âge (35 %, 75 %, 85 %). Un notable prend un âge dans les bornes de son libellé (jeune 18-30, mûr 31-55, âgé·e 56-80).
   - *Au vivier* : les proches adultes et vivants entrent au vivier (`familyOnly`) mais ne tiennent un rôle que par un lien ; les mineurs et les morts n'y sont que par leurs relations (ils portent et attendent, ou transmettent). Le frein d'épuisement ne compte pas les proches.
   - *Les événements de la ville* : seul le cambriolage (crime de gravité 2, avec victime et coupable) écrit un tort, un vol `notable` que personne n'a vu commettre. Un incendie, une émeute n'ont pas d'auteur à qui répondre ; le vol à la tire et la rixe sont mineurs.
-  - *Le personnage joué* a sa famille calculée, réservée au MJ ; une relation écrite sur sa fiche l'emporte. *Pas encore* : la rencontre d'un proche par le personnage hors d'une intrigue.
+  - *Le personnage joué* a sa famille calculée, réservée au MJ ; une relation écrite sur sa fiche l'emporte. *La rencontre hors d'une intrigue* (choix de Gab) : un présent interrogé peut parler de ses proches (trois par présent, huit en tout, parmi les absents du témoignage) ; le premier témoignage sur l'un d'eux le matérialise. V4-228 en fera un sujet de conversation.
 
 ### 16.3 Les maisons
 

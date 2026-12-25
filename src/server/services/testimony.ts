@@ -4,7 +4,13 @@ import type { Database, Json } from "@/src/types/database";
 import { listBlocksForEntity } from "@/src/server/repos/blocks";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
-import { listNotablePagesForCity } from "@/src/server/repos/relations";
+import { insertRelation, listNotablePagesForCity } from "@/src/server/repos/relations";
+import { listEntitiesByIds } from "@/src/server/repos/entities";
+import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
+import { parseKinId, type KinLink } from "@/src/core/family/family";
+import { relationDuProche } from "@/src/core/family/links";
+import type { SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { appendNoteSegment } from "@/src/server/services/aiProposals";
@@ -100,20 +106,61 @@ async function blocDesTemoignages(supabase: TypedClient, p: { entityId: string; 
   return cree.ok ? cree.block.id : null;
 }
 
-/** La page d'un notable de la ville du lieu, créée si besoin. */
+/** La page d'un notable de la ville du lieu, ou d'un proche calculé d'un présent (V4-238), créée si besoin. */
 async function pageDuNotable(
   supabase: TypedClient,
   p: { worldId: string; campaignId: string; callerId: string; notableId: string; nomPublic: boolean }
 ): Promise<string | null> {
   // La scène n'est relue que pour un notable encore sans page : sa ville et sa graine sont dans la vie du lieu.
-  const life = (await getSceneState(supabase, p.campaignId))?.life;
-  if (!life?.cityId) return null;
+  const scene = await getSceneState(supabase, p.campaignId);
+  const life = scene?.life;
+  if (!scene || !life?.cityId) return null;
   const pages = await listNotablePagesForCity(supabase, p.worldId, life.cityId);
   const deja = pages.get(p.notableId);
   if (deja) return deja;
+  const kin = parseKinId(p.notableId);
+  if (kin) return pageDuProche(supabase, { ...p, kinId: p.notableId, ancre: kin.ancre, lien: kin.lien, life: { cityId: life.cityId, settlement: life.settlement }, day: scene.time.day, pages });
   const notable = notablesOfCity(life.settlement, life.cityId).people.find((n) => n.id === p.notableId);
   if (!notable) return null;
   return creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: life.cityId, notable, nomPublic: p.nomPublic });
+}
+
+/**
+ * V4-238 (choix de Gab, 25 décembre) — Un présent a parlé de l'un de ses
+ * proches calculés : le proche reçoit sa page par le chemin des notables
+ * (réservée au MJ, vrai nom secret au nom de famille de l'ancre), et sa
+ * relation à l'ancre est écrite, réservée au MJ. Elle ne change plus : le
+ * calcul la relit ensuite comme une donnée du wiki.
+ *
+ * Coût : les lectures de `prochesDontParler`, puis la page, son lien et la
+ * relation ; seulement au premier témoignage sur ce proche.
+ */
+async function pageDuProche(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; callerId: string; nomPublic: boolean; kinId: string; ancre: string; lien: KinLink; life: { cityId: string; settlement: SettlementBlockData }; day: number; pages: ReadonlyMap<string, string> }
+): Promise<string | null> {
+  const ancrePage = p.pages.get(p.ancre) ?? p.ancre;
+  if (!UUID.test(ancrePage)) return null;
+  const [fiches, vrais] = await Promise.all([listEntitiesByIds(supabase, [ancrePage]), listTrueNamesForEntities(supabase, [ancrePage])]);
+  const nomPublic = fiches[0]?.name;
+  if (!nomPublic) return null;
+  const { proches } = await prochesDontParler(supabase, { worldId: p.worldId, campaignId: p.campaignId, cityId: p.life.cityId, settlement: p.life.settlement, day: p.day, presents: [{ id: ancrePage, nom: nomPublic }], pages: p.pages });
+  const proche = proches.get(ancrePage)?.find((k) => k.id === p.kinId);
+  if (!proche) return null;
+  const entityId = await creerPageDeNotable(supabase, {
+    campaignId: p.campaignId,
+    worldId: p.worldId,
+    callerId: p.callerId,
+    cityId: p.life.cityId,
+    notable: proche,
+    nomPublic: p.nomPublic,
+    nomDeLAncre: vrais[0]?.trueName ?? nomPublic,
+  });
+  if (!entityId) return null;
+  const r = relationDuProche(ancrePage, entityId, p.lien);
+  const lien = await insertRelation(supabase, { worldId: p.worldId, sourceEntityId: r.from, targetEntityId: r.to, relationType: r.type, visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.callerId });
+  if (!lien.ok && lien.reason !== "duplicate") console.error("Lien du proche à son ancre non créé", p.kinId, lien.reason);
+  return entityId;
 }
 
 /**

@@ -22,6 +22,8 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 
 **Sous-tâches Haiku** : rien.
 
+*Repris de V4-238.* Les proches calculés d'un présent (`prochesDesPresents`, `src/server/services/famillesDeLaScene.ts`) deviennent un sujet « sa famille » : la réponse en vérité nomme un proche, qui reçoit sa page comme au témoignage (`pageDuProche`, `testimony.ts`). Le chemin du témoignage par l'appel structuré s'arrête alors pour eux.
+
 **Critères d'acceptation**
 - [ ] Un PNJ ne propose aucun sujet sur une personne que le personnage n'a jamais entendue nommer (test).
 - [ ] Un PNJ hostile refuse un sujet gardé ; amical, il le dit ; indifférent, un test d'Influence décide (tests).
