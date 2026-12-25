@@ -556,8 +556,24 @@ export function rollRepeatSave(
  * (« jusqu'à ce qu'il attaque ou lance un sort ») ? Le service ne fait tomber
  * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
  */
+/**
+ * V4-197 (Linceul d'ombre : Intangibilité partielle) — le modificateur `move.through_creatures` d'un effet qui dure :
+ * son porteur traverse les espaces occupés comme un terrain difficile (la table le compte déjà ainsi), et finit son
+ * tour hors de l'espace d'une autre créature (`placeHorsDesEspaces`).
+ */
+export const CIBLE_TRAVERSE_LES_CREATURES = "move.through_creatures";
+export function traverseLesCreatures(effects: readonly { modifiers: readonly { target: string }[] }[]): boolean {
+  return effects.some((e) => e.modifiers.some((m) => m.target === CIBLE_TRAVERSE_LES_CREATURES));
+}
+
+/** V4-197 (Linceul d'ombre) : les effets du porteur qui tombent parce qu'il finit son tour dans cette lumière (la Lumière vive). */
+export function finissentEnPleineLumiere(effects: readonly ActiveDurableEffect[], porteur: string, lumiere: "bright" | "dim" | "dark"): ActiveDurableEffect[] {
+  if (lumiere !== "bright") return [];
+  return effects.filter((e) => e.bearer === porteur && e.endsOn.some((f) => f.event === "turn_end_in_bright_light"));
+}
+
 export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[], melee = false): boolean {
-  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.event !== "source_incapacitated" && f.subject === "bearer" && gestes.includes(f.event) && (!f.melee || melee)));
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.event !== "source_incapacitated" && f.event !== "turn_end_in_bright_light" && f.subject === "bearer" && gestes.includes(f.event) && (!f.melee || melee)));
 }
 
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {

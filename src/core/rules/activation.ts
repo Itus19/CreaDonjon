@@ -390,3 +390,13 @@ export function viseSoiFauteDeCible(targets: { kind: string; self_if_none?: true
   if (nombreDeCibles > 0 || (targets.kind !== "creature" && targets.kind !== "ally")) return false;
   return !enCombat || targets.self_if_none === true;
 }
+
+/**
+ * V4-197 (Linceul d'ombre : Déluge ombreux) — un effet qui dure sur le personnage rend une activation gratuite :
+ * le modificateur `free_activation.<règle>#<activation>` (op `set`) ; elle garde son coût d'action, sans ressource.
+ */
+export const PREFIXE_ACTIVATION_GRATUITE = "free_activation.";
+export function activationSansRessource(effets: readonly { modifiers: readonly { target: string }[] }[], ruleKey: string, activationId: string): boolean {
+  const cible = `${PREFIXE_ACTIVATION_GRATUITE}${ruleKey}#${activationId}`;
+  return effets.some((e) => e.modifiers.some((m) => m.target === cible));
+}

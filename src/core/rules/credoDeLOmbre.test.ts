@@ -3,7 +3,9 @@ import type { SpacePlan } from "../worldgen/spacePlan";
 import { distance } from "./geometry";
 import { arriveeDansLaPiece, objetDeSortDit } from "./teleportation";
 import { canSee, lumiereQuiRegne, type Perceiver } from "./perception";
-import { effetsQuiFinissentAuGeste, expireEffects, type ActiveDurableEffect } from "./durableEffects";
+import { effetsQuiFinissentAuGeste, expireEffects, finissentEnPleineLumiere, traverseLesCreatures, type ActiveDurableEffect } from "./durableEffects";
+import { placeHorsDesEspaces } from "./clignotement";
+import { activationSansRessource } from "./activation";
 import { zEndsOn } from "../schemas/rule-blocks/effectVocabulary";
 import { zEffect } from "./triggers";
 import type { ZonePosee } from "./zones";
@@ -85,5 +87,36 @@ describe("V4-197 — déplacer son objet de sort par la phrase (solo)", () => {
     expect(objetDeSortDit("Je frappe le gobelin dans les ténèbres", objets)).toBeNull();
     expect(objetDeSortDit("Je me déplace près du gobelin", objets)).toBeNull();
     expect(objetDeSortDit("Je me déplace dans les ombres", [{ id: "o1", noms: ["Ténèbres"] }])).toBeNull();
+  });
+});
+
+describe("V4-197 — une activation sans ressource tant qu'un effet dure (Linceul d'ombre : Déluge ombreux)", () => {
+  const effets = [{ modifiers: [{ target: "free_activation.monk-monks-focus#flurry-of-blows", op: "set", value: 1 }] }];
+  it("la cible nomme la règle et l'activation", () => {
+    expect(activationSansRessource(effets, "monk-monks-focus", "flurry-of-blows")).toBe(true);
+    expect(activationSansRessource(effets, "monk-monks-focus", "patient-defense")).toBe(false);
+    expect(activationSansRessource([], "monk-monks-focus", "flurry-of-blows")).toBe(false);
+  });
+});
+
+describe("V4-197 — un effet qui tombe à la fin du tour en Lumière vive", () => {
+  const effet = { instanceId: "e1", effectId: "linceul", bearer: "moine", source: "moine", endsOn: [{ event: "turn_end_in_bright_light" }] } as unknown as ActiveDurableEffect;
+  it("le schéma l'accepte ; seul le porteur, et seulement en Lumière vive", () => {
+    expect(zEndsOn.safeParse({ event: "turn_end_in_bright_light" }).success).toBe(true);
+    expect(finissentEnPleineLumiere([effet], "moine", "bright").map((e) => e.instanceId)).toEqual(["e1"]);
+    expect(finissentEnPleineLumiere([effet], "moine", "dim")).toEqual([]);
+    expect(finissentEnPleineLumiere([effet], "autre", "bright")).toEqual([]);
+  });
+});
+
+describe("V4-197 — finir son tour dans l'espace d'une autre créature", () => {
+  it("dedans : l'espace libre le plus proche ; au contact seulement : rien", () => {
+    const p = placeHorsDesEspaces({ x: 5, y: 5 }, [{ x: 5.2, y: 5 }])!;
+    expect(distance(p, { x: 5.2, y: 5 })).toBeGreaterThanOrEqual(1.5 - 1e-9);
+    expect(placeHorsDesEspaces({ x: 5, y: 5 }, [{ x: 6.5, y: 5 }])).toBeNull();
+  });
+  it("le modificateur `move.through_creatures` le dit", () => {
+    expect(traverseLesCreatures([{ modifiers: [{ target: "move.through_creatures" }] }])).toBe(true);
+    expect(traverseLesCreatures([{ modifiers: [] }])).toBe(false);
   });
 });

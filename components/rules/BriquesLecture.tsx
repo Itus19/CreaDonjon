@@ -33,7 +33,7 @@ function dureeTexte(d: DurableEffect["duration"], t: Traduire): string {
 }
 
 function finTexte(f: DurableEffect["ends_on"][number], t: Traduire): string {
-  return f.event === "dismissed" || f.event === "shaken" || f.event === "source_incapacitated" ? t(`evenements.${f.event}`) : `${t(`evenements.${f.event}`)} (${t(`sujet.${f.subject}`)})`;
+  return f.event === "dismissed" || f.event === "shaken" || f.event === "source_incapacitated" || f.event === "turn_end_in_bright_light" ? t(`evenements.${f.event}`) : `${t(`evenements.${f.event}`)} (${t(`sujet.${f.subject}`)})`;
 }
 
 /** V4-55 : le DD de sorts se dit en mots, une formule se lit telle quelle. */

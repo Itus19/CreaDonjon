@@ -1155,7 +1155,8 @@
         "dies": "Dies",
         "dismissed": "At the source's choice",
         "shaken": "An action by a creature next to it",
-        "source_incapacitated": "Its source is Incapacitated"
+        "source_incapacitated": "Its source is Incapacitated",
+        "turn_end_in_bright_light": "Its bearer ends its turn in Bright Light"
       },
       "titreEditeur": "Rule bricks · {nom}",
       "annuler": "Cancel",

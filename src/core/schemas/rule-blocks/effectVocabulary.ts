@@ -171,6 +171,8 @@ export const zEndsOn = z.union([
   z.object({ event: z.literal("shaken") }),
   /** V4-197 (Rempart de force) : l'effet tombe quand celui qui l'a posé devient Neutralisé (ou pire). */
   z.object({ event: z.literal("source_incapacitated") }),
+  /** V4-197 (Linceul d'ombre) : l'effet tombe quand son porteur finit son tour dans la Lumière vive (lue à sa place, les zones comprises). */
+  z.object({ event: z.literal("turn_end_in_bright_light") }),
 ]);
 export type DurableEffectEnd = z.infer<typeof zEndsOn>;
 
