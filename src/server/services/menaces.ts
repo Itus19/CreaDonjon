@@ -6,7 +6,7 @@ import type { IntrigueState } from "@/src/core/intrigues/progress";
 import type { Destiny, IntrigueDensity } from "@/src/core/intrigues/settings";
 import type { NouvelleDeLaVille } from "@/src/core/threats/contact";
 import { demandeurPresent, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche, rumeurDeLaMenace } from "@/src/core/threats/contact";
-import { creaturesDeLaMenace, genresPossibles } from "@/src/core/threats/creatures";
+import { genresPossibles } from "@/src/core/threats/creatures";
 import { causesDeMenace, detruireLaSource, THREAT_KINDS, tuerSesCreatures, type EntreeDesMenaces, type InstantaneDesMenaces, type MenaceDuRattrapage, type ThreatEvent, type ThreatKind, type ThreatState, type ThreatStep } from "@/src/core/threats/threats";
 import type { SceneState } from "@/src/core/rules/scene";
 import { sceneCalendarDate } from "@/src/core/rules/scene";
@@ -14,21 +14,15 @@ import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { zThreatBlockData } from "@/src/core/schemas/blocks/threat";
 import type { MenaceSurLeTrajet } from "@/src/core/voyage/etat";
-import { BIOME_TERRAIN, type TravelTerrain } from "@/src/core/voyage/terrain";
-import type { RoadDanger } from "@/src/core/voyage/imprevus";
 import { applyRegimeEffect, initialRegime, type RegimeAggregate, type RegimeValues, zRegimeBlockData } from "@/src/core/worldgen/regime";
-import { deriveSeed } from "@/src/core/worldgen/seed";
-import type { Locale } from "@/src/i18n/request";
 import { getBlockById, listBlocksByTypesForEntities, listBlocksOfTypeForWorld, type BlockRow } from "@/src/server/repos/blocks";
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
 import { ecrireDansLaFrise, ecrireRegime, releveDuTour, weekOfDay, type Releve } from "@/src/server/services/effetsDIntrigue";
-import { faireSurgirLaRencontre, type RencontreSurgie } from "@/src/server/services/embuscade";
 import { listMonstersForRuleset } from "@/src/server/services/encounters";
 import { createEntity } from "@/src/server/services/entities";
-import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { getCalendar } from "@/src/server/services/worlds";
@@ -44,7 +38,9 @@ type TypedClient = SupabaseClient<Database>;
  * intrigue (ADR 0127). Elle avance au rattrapage de sa ville (`intrigues.ts`,
  * `faireVivreLesIntrigues`), ses créatures se rencontrent sur les routes qui
  * touchent la ville ou à sa source, et chaque écriture faite pendant un tour
- * est relevée pour « Annuler ce tour ».
+ * est relevée pour « Annuler ce tour ». Ce qui fait surgir ses créatures est
+ * dans `rencontresDeMenace.ts` : le voyage lit les menaces d'ici, et les
+ * rencontres passent par le combat, qui dépend du voyage (cycle d'import).
  */
 
 export interface MenaceLue {
@@ -64,7 +60,7 @@ export function menacesDesBlocs(rows: readonly BlockRow[]): MenaceLue[] {
 }
 
 /** Coût : une requête. */
-const lireLesMenaces = async (supabase: TypedClient, worldId: string): Promise<MenaceLue[]> => menacesDesBlocs(await listBlocksOfTypeForWorld(supabase, worldId, "threat"));
+export const lireLesMenaces = async (supabase: TypedClient, worldId: string): Promise<MenaceLue[]> => menacesDesBlocs(await listBlocksOfTypeForWorld(supabase, worldId, "threat"));
 
 // ——— Le rattrapage ———
 
@@ -107,7 +103,7 @@ export function entreeDesMenaces(p: {
 }
 
 /** Les fiches de monstre du ruleset de la partie. Coût : le catalogue des monstres, seulement quand une menace naît ou se rencontre. */
-async function fichesDeLaPartie(supabase: TypedClient, campaignId: string) {
+export async function fichesDeLaPartie(supabase: TypedClient, campaignId: string) {
   const campaign = await getCampaignById(supabase, campaignId);
   return campaign ? listMonstersForRuleset(supabase, campaign.ruleset_id, "fr") : [];
 }
@@ -346,48 +342,4 @@ export async function menacesSurLesRoutes(supabase: TypedClient, p: { worldId: s
     })
     .filter((m) => m.siteIds.length > 0)
     .slice(0, 20);
-}
-
-interface Surgissement {
-  worldId: string;
-  campaignId: string;
-  callerId: string;
-  pcEntityId: string;
-  locale: Locale;
-  terrain: TravelTerrain;
-  danger: RoadDanger;
-  seed: number;
-  pcLevel: number;
-  perceptionPassive: number;
-}
-
-const RIEN: RencontreSurgie = { faits: [], creatures: [], noms: [], combat: false };
-
-/** Les créatures d'une menace prennent corps et attaquent. Toutes ont leur fiche dans le ruleset ; sans fiche, rien ne surgit. */
-export async function faireSurgirLaMenace(supabase: TypedClient, p: Surgissement & { blockId: string; aLaSource: boolean }): Promise<RencontreSurgie> {
-  const block = await getBlockById(supabase, p.blockId);
-  const [m] = block ? menacesDesBlocs([block]) : [];
-  if (!m || m.state.status === "destroyed") return RIEN;
-  const creatures = creaturesDeLaMenace(m.state.kind, m.state.stage, await fichesDeLaPartie(supabase, p.campaignId)).map((c) => ({ key: c.key, xp: c.xp, nom: c.name }));
-  if (creatures.length === 0) return RIEN;
-  return faireSurgirLaRencontre(supabase, { ...p, genre: "menace", attaque: true, menace: { blockId: m.block.id, aLaSource: p.aLaSource, creatures } });
-}
-
-/**
- * Le personnage arrive dans la ruine où une menace a sa source : ses
- * créatures défendent le lieu. La source d'une ville qui vit (un culte, un
- * fléau) ne se prend pas d'assaut en y entrant : elle se cherche, par la quête.
- *
- * Coût : une lecture à chaque changement de lieu ; la carte (deux lectures)
- * seulement s'il existe une menace dont la source est une ruine.
- */
-export async function defendreLaSource(supabase: TypedClient, p: Omit<Surgissement, "terrain" | "danger" | "seed"> & { locationId: string; day: number }): Promise<RencontreSurgie> {
-  const menaces = (await lireLesMenaces(supabase, p.worldId)).filter((m) => m.state.status !== "destroyed" && m.state.source.ruin && m.state.source.siteId !== null);
-  if (menaces.length === 0) return RIEN;
-  const carte = await lireLaCarte(supabase, p.worldId);
-  const siteId = [...(carte?.map.ruinPages ?? []), ...(carte?.map.places ?? [])].find((x) => x.entity.id === p.locationId)?.siteId;
-  const m = siteId ? menaces.find((x) => x.state.source.siteId === siteId) : undefined;
-  if (!m) return RIEN;
-  const biome = carte?.map.world.sites.find((s) => s.id === siteId)?.settlement.biome;
-  return faireSurgirLaMenace(supabase, { ...p, blockId: m.block.id, aLaSource: true, terrain: biome ? BIOME_TERRAIN[biome] : "hill", danger: "normal", seed: deriveSeed(m.state.seed, "source", p.day) });
 }

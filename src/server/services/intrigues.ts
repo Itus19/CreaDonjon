@@ -58,7 +58,7 @@ import { detruireMenaceDeQuete, ecrireLesMenaces, entreeDesMenaces, genresDuRule
 import { indicesALArrivee, indicesOuverts, type NouvelleDeLaVille } from "@/src/core/threats/contact";
 import type { InstantaneDesMenaces } from "@/src/core/threats/threats";
 import { ecrireDansLaFrise, ecrireRegime, releveDuTour, releverIntrigue, weekOfDay, type Releve } from "@/src/server/services/effetsDIntrigue";
-import { getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { getSessionEventById } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -82,7 +82,6 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
-import { addTimelineEvent } from "@/src/server/services/timeline";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";

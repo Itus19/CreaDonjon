@@ -148,7 +148,8 @@ vi.mock("@/src/server/services/soloQuests", async (orig) => ({
 }));
 
 const { faireVivreLesIntrigues, defaireEffetsDIntrigue } = await import("./intrigues");
-const { apresLeCombatDeLaMenace, defendreLaSource, demanderDeLAideContreUneMenace, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
+const { defendreLaSource } = await import("./rencontresDeMenace");
+const { apresLeCombatDeLaMenace, demanderDeLAideContreUneMenace, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
 const supabase = {} as SupabaseClient<Database>;
 const OSTRAL = "ville-ostral";
 const ruine = ["vieille-tour", "Vieille-Tour", ["v-ostral", 12], 40, 200, null, null];

@@ -55,5 +55,5 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Le bloc `threat`, sur une page réservée au MJ, hors palette et écarté des liens de partage.
 - Le rattrapage (`catchUp.ts`) : les menaces avancent après les intrigues, leurs victimes entrent dans la mémoire des torts, un proche peut demander de l'aide.
 - Les rencontres : le genre « menace » des imprévus de la route et du campement ; la source défendue quand le personnage entre dans la ruine ; après un combat gagné, la menace recule ou s'éteint.
-- `src/server/services/menaces.ts` lit et écrit ; `effetsDIntrigue.ts` réunit les écritures que les intrigues et les menaces partagent. « Annuler ce tour » défait tout. `menaces.test.ts` suit un repaire de bout en bout dans un monde en mémoire.
+- `src/server/services/menaces.ts` lit et écrit, `rencontresDeMenace.ts` fait surgir les créatures ; `effetsDIntrigue.ts` réunit les écritures que les intrigues et les menaces partagent. « Annuler ce tour » défait tout. `menaces.test.ts` suit un repaire de bout en bout dans un monde en mémoire.
 - Laissé aux tickets voisins : la mort d'un notable et les réserves détruites (V4-220) ; les lieux d'aventure comme source (V4-43).
