@@ -193,6 +193,7 @@ import {
   evasionAuDesavantage,
 } from "@/src/core/rules/declencheursDeMonstre";
 import { TAILLES, TAILLES_FR } from "@/src/core/rules/tailles";
+import { renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
 import { fractionnerEnDebutDePassage } from "@/src/server/services/divisionSolo";
 import { facteurDesZonesPour, lireZonesDuTerrain, solDifficileDuLieu, type ZonesDuTerrain } from "@/src/server/services/deplacementSolo";
 import { FACTEUR_TERRAIN_DIFFICILE, terrainPourLePas, vaPrudemment, type AutreSurLePlan } from "@/src/core/rules/deplacement";
@@ -5508,14 +5509,29 @@ async function jouerTourDesPnjSansSelles(
         const marquee = convoque.marqueDuMaitre !== undefined && effetsDuCombatLus !== undefined && marquesSurLaCible(effetsDuCombatLus, cible, convoque.maitreId, pcIds).marques.includes(MARQUE_DU_CHASSEUR);
         let interrompu = false;
         let marqueDonnee = !marquee;
+        // V4-197 (Charge de la bête des terres) : sur l'ordre de charger, sa première frappe prend l'élan, si elle a la
+        // place de courir 6 m en ligne droite jusqu'à sa cible (sur le plan ; sans plan, la phrase suffit).
+        const placeDElan = !at[pnj.id] || !at[cible.id] || distance(at[pnj.id]!, at[cible.id]!) + 1e-9 >= (convoque.charge?.minM ?? 0);
+        let elan = convoque.charge !== undefined && convoque.ordre?.charge === true && placeDElan;
+        if (convoque.charge && convoque.ordre?.charge && !placeDElan) faits.push(`${pnj.label} n'a pas la place de prendre son élan : elle frappe sans charger.`);
         for (const a of sequence) {
           const avantLeCoup = pv.get(cible.id) ?? 0;
-          const coup = marqueDonnee ? a : { ...a, damage: [...a.damage, { count: convoque.marqueDuMaitre!.count, faces: convoque.marqueDuMaitre!.faces, bonus: 0, type: "force" }] };
+          const avecMarque = marqueDonnee ? a : { ...a, damage: [...a.damage, { count: convoque.marqueDuMaitre!.count, faces: convoque.marqueDuMaitre!.faces, bonus: 0, type: "force" }] };
+          const coup = elan && convoque.charge ? { ...avecMarque, damage: [...avecMarque.damage, { count: convoque.charge.des.count, faces: convoque.charge.des.faces, bonus: 0, type: a.damage[0]?.type ?? "bludgeoning" }] } : avecMarque;
           if (await frapper(pnj, cible, [coup], "", bonusC)) {
             interrompu = true;
             break;
           }
-          if ((pv.get(cible.id) ?? 0) < avantLeCoup) marqueDonnee = true;
+          const touche = (pv.get(cible.id) ?? 0) < avantLeCoup;
+          if (touche) marqueDonnee = true;
+          if (elan && convoque.charge) {
+            elan = false;
+            if (touche && (pv.get(cible.id) ?? 0) > 0 && renverseeParLaCharge(convoque.charge, tailleSansLecture(cible)) && !etatsDe(cible).includes("prone")) {
+              cible.conditions = [...etatsDe(cible), "prone"];
+              effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: "prone" });
+              faits.push(`${pnj.label} charge ${cible.label}, qui tombe À terre.`);
+            }
+          }
           if ((pv.get(cible.id) ?? 0) <= 0) break;
         }
         if (interrompu) break;

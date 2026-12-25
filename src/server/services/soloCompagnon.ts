@@ -5,7 +5,7 @@ import type { Locale } from "@/src/i18n/request";
 import { enterScene, leaveScene, type ConvoqueEnScene, type SceneState } from "@/src/core/rules/scene";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { attaquesDuConvoque, creatureProfile, entreesDeLaVariante, nomsDuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
-import { appelDuCompagnon, chiffrerLeTexte, ficheDuCompagnon, motsDuNom, pvAuCombat, rappelDuCompagnon, restaurable, type CompagnonDuPj } from "@/src/core/rules/compagnonPrimitif";
+import { appelDuCompagnon, chargeDuTexte, chiffrerLeTexte, ficheDuCompagnon, motsDuNom, pvAuCombat, rappelDuCompagnon, restaurable, type CompagnonDuPj } from "@/src/core/rules/compagnonPrimitif";
 import { enMinutesDuMonde } from "@/src/core/rules/mortsAnimes";
 import { distance } from "@/src/core/rules/geometry";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
@@ -154,6 +154,8 @@ export async function convoquesDesCompagnonsEntres(
     const pv = pvAuCombat(c, profil.hit_points);
     await updateCombatParticipant(supabase, ligne.id, { ac: profil.armor_class, hpMax: profil.hit_points, hpCurrent: pv, ...(maitre.initiative !== null ? { initiative: maitre.initiative } : {}) });
     const { attaques } = attaquesDuConvoque(entreesDeLaVariante(lue.actions, lue.stat, c.variante ?? null), profil, refs, varianteDuProfil(lue.stat, c.variante ?? null));
+    // La charge de sa frappe (la bête des terres), lue dans le texte de sa première action.
+    const charge = chargeDuTexte(entreesDeLaVariante(lue.actions, lue.stat, c.variante ?? null)[0]?.description ?? "");
     // Fureur bestiale : le dé de la Marque du chasseur (1d10 avec Tueur d'ennemis, 1d6 sinon).
     const marque = offert.markBonus ? { count: 1, faces: ctx.sheet.features.some((f) => f.key === "ranger-foe-slayer") ? 10 : 6 } : undefined;
     out.push({
@@ -166,6 +168,7 @@ export async function convoquesDesCompagnonsEntres(
       parTour: Math.max(1, Math.min(10, offert.strikes)),
       compagnon: true,
       ...(marque ? { marqueDuMaitre: marque } : {}),
+      ...(charge ? { charge } : {}),
     });
   }
   return out;

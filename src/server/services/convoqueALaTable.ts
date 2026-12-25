@@ -2,7 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { actionsChiffrees, varianteDeLEtiquette } from "@/src/core/rules/convocation";
+import { actionsChiffrees, creatureProfile, varianteDeLEtiquette } from "@/src/core/rules/convocation";
+import { ficheDuCompagnon } from "@/src/core/rules/compagnonPrimitif";
 import type { ActionEntry, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -27,5 +28,10 @@ export async function chiffrerLeConvoque<A extends Pick<ActionEntry, "name" | "a
   const ctx = maitre?.entity_id ? await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale) : null;
   if (!ctx) return monstre;
   const refs = actorNumbersFor(ctx, p.ligne.source_rule_key ?? "");
-  return { ...monstre, actions: actionsChiffrees(monstre.actions, monstre.statBlock, refs, varianteDeLEtiquette(monstre.statBlock, p.ligne.label)) };
+  const variante = varianteDeLEtiquette(monstre.statBlock, p.ligne.label);
+  // V4-197 (Lien primal) : la bête du rôdeur ajoute le bonus de maîtrise à ses sauvegardes et à ses tests ; sa fiche
+  // prend aussi la CA, les PV et la maîtrise du profil (les sauvegardes et compétences de l'écran du MJ et des jets).
+  const offert = ctx.sheet.compagnon;
+  const statBlock = offert && p.ligne.rule_key && offert.creatures.includes(p.ligne.rule_key) ? ficheDuCompagnon(monstre.statBlock, creatureProfile(monstre.statBlock, refs, variante), offert.primalBond) : monstre.statBlock;
+  return { ...monstre, statBlock, actions: actionsChiffrees(monstre.actions, monstre.statBlock, refs, variante) };
 }

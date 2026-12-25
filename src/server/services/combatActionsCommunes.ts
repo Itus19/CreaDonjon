@@ -1,4 +1,5 @@
 import "server-only";
+import { compagnonALaTable, estUnFamilier } from "@/src/server/services/familierALaTable";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { DODGE_MARKER, aideMarker, type ActionCommune } from "@/src/core/rules/actionsCommunes";
@@ -60,8 +61,11 @@ export async function playCommonAction(
     if (!mine) return { ok: false, reason: "no_character" };
     const vue = (await listPlayerCombatViewRows(supabase, combat.id))?.find((r) => r.id === params.participantId);
     if (!vue) return { ok: false, reason: "not_found" };
-    if (vue.side !== "ally" || vue.entity_id !== mine) return { ok: false, reason: "not_yours" };
+    if (vue.side !== "ally") return { ok: false, reason: "not_yours" };
     lignes = await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: combat.id });
+    // V4-197 (Coordination facilitée) : la créature qu'elle pilote (la bête de son rôdeur) prend aussi une action commune.
+    const pilotee = lignes.find((l) => l.id === params.participantId)?.controlled_by === params.userId;
+    if (vue.entity_id !== mine && !pilotee) return { ok: false, reason: "not_yours" };
   }
   const row = lignes.find((l) => l.id === params.participantId);
   if (!row) return { ok: false, reason: "not_found" };
@@ -69,12 +73,15 @@ export async function playCommonAction(
   if (params.action === "help" && (!allie || allie.is_ally !== row.is_ally || allie.id === row.id)) return { ok: false, reason: "not_ally" };
 
   const ctx = row.entity_id ? await resolveCharacterActionContext(supabase, row.entity_id, params.campaignId, params.locale) : null;
+  // V4-197 (Coordination facilitée) : la bête du Belluaire prend Esquiver, Se désengager, Foncer ou Aider par son action Bonus.
+  const compagnon = !ctx && row.summoned_by && !estUnFamilier(row) ? await compagnonALaTable(supabase, { ligne: row, participants: lignes, campaignId: params.campaignId, locale: params.locale }) : null;
+  const enBonusDuCompagnon: ActionCommune[] = compagnon?.commune ? ["dodge", "disengage", "dash", "help"] : [];
   const joue = await jouerActionCommunePour(supabase, {
     campaignId: params.campaignId,
     actor: { participantId: row.id },
     action: params.action,
     vitesseMetres: ctx ? feetToPlanMetres(ctx.sheet.speed.value) : 0,
-    enBonusPermis: ctx?.sheet.bonusActionOptions ?? [],
+    enBonusPermis: ctx?.sheet.bonusActionOptions ?? enBonusDuCompagnon,
     attacksPerAction: ctx?.sheet.attacksPerAction ?? 1,
     callerIsGm,
     callerId: params.userId,

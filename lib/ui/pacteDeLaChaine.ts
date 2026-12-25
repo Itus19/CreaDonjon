@@ -14,7 +14,7 @@ export interface FamilierDuPacte {
   pacte: boolean;
   engagement: boolean;
   /** V4-197 : le compagnon primitif d'un rôdeur (ses ordres se paient pareil, sans Réaction) ; `force` : ses dégâts de force au choix. */
-  compagnon?: { force: boolean };
+  compagnon?: { force: boolean; /** V4-197 (Coordination facilitée) : l'action commune qu'elle prend par son action Bonus, et la ligne de son maître (Aider). */ commune?: { maitreId: string } };
 }
 
 export type PaiementFamilier = "attaque" | "bonus";

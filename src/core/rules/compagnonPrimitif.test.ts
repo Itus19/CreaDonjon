@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionCommuneDemandee, appelDuCompagnon, chiffrerLeTexte, compagnonQuiSuit, ficheDuCompagnon, forceDemandee, motsDuNom, paiementDeLOrdre, paiementDemande, pvAuCombat, pvGardesDuCompagnon, rappelDuCompagnon, restaurable } from "./compagnonPrimitif";
+import { actionCommuneDemandee, beteDuPartage, chargeDemandee, chargeDuTexte, renverseeParLaCharge, appelDuCompagnon, chiffrerLeTexte, compagnonQuiSuit, ficheDuCompagnon, forceDemandee, motsDuNom, paiementDeLOrdre, paiementDemande, pvAuCombat, pvGardesDuCompagnon, rappelDuCompagnon, restaurable } from "./compagnonPrimitif";
 import type { StatBlockBlockData } from "../schemas/rule-blocks";
 
 // Des fiches inventées : aucune donnée de règles réelle (le contenu du manuel n'entre jamais dans Git).
@@ -69,7 +69,13 @@ describe("V4-197 — le compagnon primitif", () => {
       { ability: "wis", bonus: 5 },
       { ability: "cha", bonus: 3 },
     ]);
+    // Et à chaque test : Athlétisme Force + 3, Perception gardée si la fiche la donne plus forte.
+    const avecPerception = ficheDuCompagnon({ ...stat, skills: [{ name: "Perception", bonus: 9 }] }, profil, true);
+    expect(avecPerception.skills?.find((x) => x.name === "athletics")?.bonus).toBe(5);
+    expect(avecPerception.skills?.find((x) => x.name === "perception")?.bonus).toBe(9);
+    expect(avecPerception.skills).toHaveLength(18);
     expect(ficheDuCompagnon(stat, profil, false).saving_throws).toBeUndefined();
+    expect(ficheDuCompagnon(stat, profil, false).skills).toBeUndefined();
   });
 
   it("suit son maître vivant, et entre au combat avec les PV qu'il garde", () => {
@@ -85,5 +91,24 @@ describe("V4-197 — le compagnon primitif", () => {
     expect(pvGardesDuCompagnon(30, 20)).toBe(20);
     expect(pvGardesDuCompagnon(null, 20)).toBe(20);
     expect(pvGardesDuCompagnon(undefined, null)).toBeNull();
+  });
+  it("à la table, le sort lancé sur soi touche aussi la bête debout à portée", () => {
+    const ligne = (id: string, o: Partial<{ entity_id: string; rule_key: string; summoned_by: string; hp_current: number; pos_x: number; pos_y: number }>) => ({ id, entity_id: null, rule_key: null, summoned_by: null, hp_current: 10, pos_x: null, pos_y: null, ...o });
+    const lignes = [ligne("m", { entity_id: "pj", pos_x: 0, pos_y: 0 }), ligne("b", { rule_key: "bete", summoned_by: "m", pos_x: 6, pos_y: 0 })];
+    expect(beteDuPartage(lignes, { maitreEntityId: "pj", creatures: ["bete"], metres: 30 })).toBe("b");
+    expect(beteDuPartage(lignes, { maitreEntityId: "pj", creatures: ["bete"], metres: 3 })).toBeNull();
+    expect(beteDuPartage(lignes, { maitreEntityId: "pj", creatures: ["autre"], metres: 30 })).toBeNull();
+    expect(beteDuPartage([lignes[0]!, { ...lignes[1]!, hp_current: 0 }], { maitreEntityId: "pj", creatures: ["bete"], metres: 30 })).toBeNull();
+  });
+  it("lit le coup à élan : le pas en ligne droite, les dés en plus, la taille qu'il renverse", () => {
+    const charge = chargeDuTexte("Touché : 1d8 + 5 dégâts. Si la bête s'est déplacée d'au moins 6 m en ligne droite vers la cible avant de toucher, la cible subit 1d6 dégâts supplémentaires du même type, ainsi que l'état À terre s'il s'agit d'une créature de taille G ou inférieure.");
+    expect(charge).toEqual({ minM: 6, des: { count: 1, faces: 6 }, renverseJusqua: "large" });
+    expect(renverseeParLaCharge(charge!, "large")).toBe(true);
+    expect(renverseeParLaCharge(charge!, "huge")).toBe(false);
+    expect(renverseeParLaCharge(charge!, null)).toBe(true);
+    expect(chargeDuTexte("Touché : 1d8 + 5 dégâts.")).toBeNull();
+    expect(chargeDemandee("Ma bête charge le garde")).toBe(true);
+    expect(chargeDemandee("Ma bête fonce sur le garde")).toBe(true);
+    expect(chargeDemandee("Ma bête mord le garde")).toBe(false);
   });
 });

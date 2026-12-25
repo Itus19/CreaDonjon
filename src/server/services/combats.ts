@@ -61,12 +61,11 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { decideCombatAccess, type CombatAccess } from "@/src/core/permissions/combatAccess";
 import { cancelPendingSaveRequestsForCombat } from "@/src/server/repos/saveRequests";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
-import { getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
 import { minutesDepuisLaMort, zDateDeMort, type DateDeMort } from "@/src/core/rules/relever";
 import { getOrInitializeRuntimeState, resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { garderLesPvDesCompagnons } from "@/src/server/services/familierALaTable";
-import type { Locale } from "@/src/i18n/request";
+import { DEFAULT_LOCALE, type Locale } from "@/src/i18n/request";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { advanceSceneTime } from "@/src/core/rules/scene";
@@ -197,10 +196,12 @@ export async function getParticipantCharacteristics(
     if (!statBlock) return NO_CHARACTERISTICS;
     const actionsLues = entry!.blocks.find((b) => b.blockType === "actions")?.data as ActionsBlockData | undefined;
     // V4-197 : une créature convoquée au profil en formules montre ses actions chiffrées avec les nombres de son maître.
-    const chiffrees = actionsLues ? (await chiffrerLeConvoque(supabase, { ligne: participant, campaignId, locale }, { statBlock, actions: actionsLues.actions })).actions : undefined;
+    // V4-197 (Lien primal) : et la fiche de la bête du rôdeur, ses sauvegardes et ses tests avec le bonus de maîtrise.
+    const chiffre = await chiffrerLeConvoque(supabase, { ligne: participant, campaignId, locale }, { statBlock, actions: actionsLues?.actions ?? [] });
+    const chiffrees = actionsLues ? chiffre.actions : undefined;
     return {
       kind: "monster",
-      statBlock,
+      statBlock: chiffre.statBlock ?? statBlock,
       traits: entry!.blocks.find((b) => b.blockType === "traits")?.data as TraitsBlockData | undefined,
       actions: chiffrees ? { ...actionsLues!, actions: chiffrees } : actionsLues,
       legendaryActions: entry!.blocks.find((b) => b.blockType === "legendary_actions")?.data as LegendaryActionsBlockData | undefined,
@@ -567,6 +568,29 @@ export const beginCombat = (supabase: TypedClient, params: { combatId: string; a
  */
 /** V4-68 : les états qui ne durent que le temps du combat : Empoigné, À terre. */
 const ETATS_DU_COMBAT_SEUL = new Set(["grappled", "prone"]);
+
+/**
+ * V4-197 (Belluaire, choix de l'auteur : la bête garde ses blessures) — à la fin d'un combat de la table, les PV de
+ * chaque compagnon primitif encore debout sont gardés sur l'état de jeu de son maître (`companion_hp`, `null` au
+ * maximum), relus quand il revient au combat suivant (`pvGardesDuCompagnon`). Le Repos long les efface. Une bête tombée
+ * à 0 n'est plus là : rien n'est gardé, sa prochaine venue la rend entière.
+ *
+ * Coût : rien sans créature convoquée ; sinon la fiche de chaque maître, une écriture d'état par compagnon.
+ */
+async function garderLesPvDesCompagnons(supabase: TypedClient, p: { combatId: string; campaignId: string; actorUserId: string }): Promise<number> {
+  const lignes = await listCombatParticipants(supabase, p.combatId);
+  let gardes = 0;
+  for (const ligne of lignes) {
+    if (!ligne.summoned_by || !ligne.rule_key || ligne.hp_current === null || ligne.hp_current <= 0) continue;
+    const maitre = lignes.find((l) => l.id === ligne.summoned_by);
+    const ctx = maitre?.entity_id ? await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, DEFAULT_LOCALE) : null;
+    if (!ctx?.sheet.compagnon?.creatures.includes(ligne.rule_key)) continue;
+    const pv = ligne.hp_max !== null && ligne.hp_current >= ligne.hp_max ? null : ligne.hp_current;
+    await applyRuntimeStateChange(supabase, { entityId: ctx.entityId, campaignId: p.campaignId, patch: { companion_hp: pv }, note: `PV gardés de ${ligne.label}`, actor: "gm", actorUserId: p.actorUserId });
+    gardes += 1;
+  }
+  return gardes;
+}
 
 export async function endCombat(supabase: TypedClient, params: { combatId: string; actorUserId: string }): Promise<CombatRow> {
   // V4-66 : une esquive ou une aide (à la table) encore en cours n'a plus d'objet. Retirée par la ligne, l'état de jeu d'un personnage suit

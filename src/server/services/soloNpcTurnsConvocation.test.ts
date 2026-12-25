@@ -183,6 +183,17 @@ describe("V4-197 — le compagnon primitif au tour des PNJ", () => {
     expect(faits.some((f) => f.startsWith("Bête des roches attaque le garde avec Frappe"))).toBe(true);
   });
 
+  it("sur l'ordre de charger, sa frappe prend les dés de l'élan et renverse sa cible", async () => {
+    lignes = [pj, bete(), garde];
+    compagnons = { pj: { entityId: "bete", cle: "bete-des-roches", pv: null } };
+    convoques = [{ ...appel({ cibleId: "p-garde", charge: true }), charge: { minM: 6, des: { count: 1, faces: 6 }, renverseJusqua: "large" } }];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    // Le dé du serveur vaut toujours 10 : elle touche, avec deux dés (1d8 + 1d6 de l'élan) et le bonus : 10 + 10 + 4.
+    expect(faits).toContain("Bête des roches charge le garde, qui tombe À terre.");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "prone" });
+    expect(effetsAppliques).toContainEqual(expect.objectContaining({ action: "deal_damage", who: "participant:p-garde", amount: 24 }));
+  });
+
   it("blessée, elle garde ses PV ; à 0 PV, elle meurt sans quitter le combat et peut être ramenée", async () => {
     lignes = [pj, bete(12), garde];
     compagnons = { pj: { entityId: "bete", cle: "bete-des-roches", pv: null } };

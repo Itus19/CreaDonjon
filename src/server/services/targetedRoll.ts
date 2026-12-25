@@ -1,6 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
+import { chargeDuTexte, renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
 import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
 import { attaqueRefuseeParLeDesarmement } from "@/src/core/rules/desarmement";
 import { turnStamp } from "@/src/core/rules/rollWindow";
@@ -2462,6 +2463,19 @@ export async function resolveTargetedRoll(
             shown.push(roll);
             extras.push({ damageType: "force", total: roll.total });
             fait(`${actorParticipant.label} frappe la proie marquée par ${c.maitre.label} : ${roll.total} dégâts de force en plus.`);
+          }
+          // V4-197 (Charge de la bête des terres) : son dernier pas, en ligne droite d'au moins 6 m jusqu'à la cible, donne
+          // les dés en plus (du même type) et renverse une cible assez petite.
+          const charge = c ? chargeDuTexte(actionDeFiche(monsterAction).text) : null;
+          if (charge && elanDeLaLigne(actorParticipant, target, turnStamp(combat.round, combat.turn_index), charge.minM)) {
+            const roll = resolveDamageRoll({ formula: `${charge.des.count}d${charge.des.faces}`, critical: critique }, rngDegats);
+            await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+            shown.push(roll);
+            total += roll.total;
+            const taille = tailleDe(await tailleDeLaCible(supabase, { target, isPc: targetIsPc, campaignId: params.campaignId, worldId: campaign.worldId, locale: params.locale }));
+            const renverse = renverseeParLaCharge(charge, taille);
+            if (renverse) effects.push({ action: "apply_condition", who: `participant:${target.id}`, key: "prone" });
+            fait(`${actorParticipant.label} charge ${target.label} : ${roll.total} dégâts en plus${renverse ? ", et la cible tombe À terre" : ""}.`);
           }
         }
       }

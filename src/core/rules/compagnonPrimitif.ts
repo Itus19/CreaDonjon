@@ -7,9 +7,12 @@
  * Tout est déterministe : la phrase dit ce que la personne qui joue veut, le moteur décide (règle 8). Aucun nom
  * d'aptitude ni de créature n'est écrit ici : les fiches au choix viennent de la fiche du personnage (`compagnon`).
  */
-import { ABILITIES, type Ability } from "./abilities";
+import { ABILITIES, SKILL_ABILITIES, SKILLS, type Ability } from "./abilities";
+import { cleDeCompetence } from "./npcRolls";
 import type { CreatureProfile } from "./convocation";
 import type { StatBlockBlockData } from "../schemas/rule-blocks";
+import { distance } from "./geometry";
+import { TAILLES, type Taille } from "./tailles";
 
 /** Ce que la scène garde du compagnon d'un personnage. `pv` : `null` tant qu'il a tous ses PV. */
 export interface CompagnonDuPj {
@@ -113,6 +116,11 @@ export function forceDemandee(texte: string): boolean {
   return /\bde force\b/.test(plat(texte));
 }
 
+/** V4-197 (Charge de la bête des terres) : l'ordre la fait-il charger (« charge le garde », « fonce sur lui ») ? */
+export function chargeDemandee(texte: string): boolean {
+  return /\b(charge[rsz]?|fonce[rsz]? sur|se rue sur)\b/.test(plat(texte));
+}
+
 const CARAC_FR: Record<string, Ability> = { force: "str", dexterite: "dex", constitution: "con", intelligence: "int", sagesse: "wis", charisme: "cha" };
 
 /**
@@ -150,7 +158,14 @@ export function ficheDuCompagnon(stat: StatBlockBlockData, profil: CreatureProfi
     armor_class: profil.armor_class,
     hit_points: profil.hit_points,
     proficiency_bonus: pb,
-    ...(primalBond ? { saving_throws: ABILITIES.map((a) => ({ ability: a, bonus: mod(a) + pb })) } : {}),
+    // Le Lien primal : le bonus de maîtrise à toute sauvegarde et à tout test de la bête (chaque compétence, au moins
+    // caractéristique + maîtrise ; une compétence déjà plus forte sur la fiche garde son bonus).
+    ...(primalBond
+      ? {
+          saving_throws: ABILITIES.map((a) => ({ ability: a, bonus: mod(a) + pb })),
+          skills: SKILLS.map((k) => ({ name: k, bonus: Math.max(mod(SKILL_ABILITIES[k]) + pb, ...(stat.skills ?? []).filter((x) => cleDeCompetence(x.name) === k).map((x) => x.bonus)) })),
+        }
+      : {}),
   };
 }
 
@@ -169,4 +184,61 @@ export function pvAuCombat(c: Pick<CompagnonDuPj, "pv">, max: number): number {
 export function pvGardesDuCompagnon(garde: number | null | undefined, max: number | null): number | null {
   if (max === null || garde === null || garde === undefined) return max;
   return Math.min(garde, max);
+}
+
+/** Une ligne de combat, ce que le partage des sorts en lit. */
+export interface LigneDuPartage {
+  id: string;
+  entity_id: string | null;
+  rule_key: string | null;
+  summoned_by: string | null;
+  hp_current: number | null;
+  pos_x: number | string | null;
+  pos_y: number | string | null;
+}
+
+/**
+ * V4-197 (Partage des sorts) — à la table, la bête du rôdeur qu'un sort lancé sur soi touche aussi : sa ligne de combat,
+ * convoquée par celle du maître, l'une des bêtes que l'aptitude propose, debout, à `metres` au plus (sans plan, à portée).
+ */
+export function beteDuPartage(lignes: readonly LigneDuPartage[], p: { maitreEntityId: string; creatures: readonly string[]; metres: number }): string | null {
+  const maitre = lignes.find((l) => l.entity_id === p.maitreEntityId && l.summoned_by === null);
+  if (!maitre || p.metres <= 0) return null;
+  const pos = (l: LigneDuPartage) => (l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
+  const ici = pos(maitre);
+  const bete = lignes.find((l) => {
+    if (l.summoned_by !== maitre.id || !l.rule_key || !p.creatures.includes(l.rule_key) || (l.hp_current ?? 1) <= 0) return false;
+    const la = pos(l);
+    return !ici || !la || distance(ici, la) <= p.metres;
+  });
+  return bete?.id ?? null;
+}
+
+/** Le coup à élan d'une attaque : le pas en ligne droite qu'il exige, les dés en plus, la plus grande taille qu'il renverse. */
+export interface ChargeDuCoup {
+  minM: number;
+  des: { count: number; faces: number };
+  renverseJusqua: Taille | null;
+}
+
+const TAILLE_DE_LA_LETTRE: Record<string, Taille> = { tp: "tiny", p: "small", m: "medium", g: "large", tg: "huge", gig: "gargantuan" };
+
+/**
+ * V4-197 (Charge de la bête des terres) — lit dans le texte d'une attaque le coup à élan : « s'est déplacée d'au moins
+ * 6 m en ligne droite vers la cible avant de toucher, la cible subit 1d6 dégâts supplémentaires […] l'état À terre s'il
+ * s'agit d'une créature de taille G ou inférieure ». `null` sans ces trois morceaux (pas d'élan, pas de dés en plus).
+ */
+export function chargeDuTexte(texte: string): ChargeDuCoup | null {
+  const t = texte.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const pas = /au moins (\d+(?:[.,]\d+)?) m en ligne droite/.exec(t);
+  const des = /(\d+)d(\d+) degats supplementaires/.exec(t);
+  if (!pas || !des) return null;
+  const taille = /a terre[^.]*taille (tp|p|m|g|tg|gig) ou inferieure/.exec(t);
+  return { minM: Number(pas[1]!.replace(",", ".")), des: { count: Number(des[1]), faces: Number(des[2]) }, renverseJusqua: taille ? TAILLE_DE_LA_LETTRE[taille[1]!]! : /a terre/.test(t) ? "gargantuan" : null };
+}
+
+/** La cible tombe-t-elle À terre sous ce coup ? Une taille inconnue compte comme Moyenne. */
+export function renverseeParLaCharge(charge: ChargeDuCoup, taille: Taille | null): boolean {
+  if (!charge.renverseJusqua) return false;
+  return TAILLES.indexOf(taille ?? "medium") <= TAILLES.indexOf(charge.renverseJusqua);
 }

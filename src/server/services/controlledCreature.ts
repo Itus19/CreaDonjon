@@ -30,7 +30,7 @@ export async function getControlledCreatureCharacteristics(
   if (!familier) {
     // V4-197 (Compagnon primitif) : la bête d'un rôdeur offre les mêmes pastilles (attaque cédée ou action Bonus, force au choix).
     const compagnon = ligne.summoned_by ? await compagnonALaTable(supabase, { ligne, participants: rows, campaignId: params.campaignId, locale: params.locale }) : null;
-    return compagnon ? { ...caracteristiques, familier: { maitre: compagnon.maitre.label, pacte: true, engagement: true, compagnon: { force: compagnon.force } } } : caracteristiques;
+    return compagnon ? { ...caracteristiques, familier: { maitre: compagnon.maitre.label, pacte: true, engagement: true, compagnon: { force: compagnon.force, ...(compagnon.commune ? { commune: { maitreId: compagnon.maitre.id } } : {}) } } } : caracteristiques;
   }
   // L'Engagement du maître des chaînes : le vol ou la nage de 12 m se lit sur son bloc de stats.
   const avecVitesse = await avecLEngagement(supabase, { caracteristiques, ligne, participants: rows, campaignId: params.campaignId, locale: params.locale, engagement: familier.engagement });

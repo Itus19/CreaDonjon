@@ -13,7 +13,7 @@ import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { getRuleEntryForWorld, resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
-import { actionCommuneDemandee, forceDemandee, paiementDeLOrdre, paiementDemande } from "@/src/core/rules/compagnonPrimitif";
+import { actionCommuneDemandee, chargeDemandee, forceDemandee, paiementDeLOrdre, paiementDemande } from "@/src/core/rules/compagnonPrimitif";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 
@@ -206,9 +206,10 @@ async function ordreAuCompagnon(
   if (geste.interdit) return { geste, fait: `${lu.ligne.label} ne peut pas donner cet ordre : ${geste.interdit}.`, aide: null, convoques: p.scene.convoques ?? [] };
   const commune = offert?.commonAction && paiement.paiement === "bonus" ? actionCommuneDemandee(p.text) : null;
   const force = offert?.forceDamage === true && forceDemandee(p.text);
-  const convoques = (p.scene.convoques ?? []).map((x) => (x.participantId === convoque.id ? { ...x, ordre: { cibleId: cible.id, ...(commune ? { commune } : {}), ...(force ? { force: true as const } : {}) } } : x));
+  const charge = (p.scene.convoques ?? []).some((x) => x.participantId === convoque.id && x.charge !== undefined) && chargeDemandee(p.text);
+  const convoques = (p.scene.convoques ?? []).map((x) => (x.participantId === convoque.id ? { ...x, ordre: { cibleId: cible.id, ...(commune ? { commune } : {}), ...(force ? { force: true as const } : {}), ...(charge ? { charge: true as const } : {}) } } : x));
   const paye = paiement.paiement === "bonus" ? "son action Bonus" : "une attaque de son action Attaque";
   const nomsCommune = { dodge: "Esquiver", disengage: "Se désengager", dash: "Foncer", help: "Aider" } as const;
-  const fait = `${lu.ligne.label} ordonne à ${convoque.label} d'attaquer ${cible.label} (${paye}) : elle le fait à son tour${force ? ", en dégâts de force" : ""}${commune ? `, puis prend l'action ${nomsCommune[commune]}` : ""}.`;
+  const fait = `${lu.ligne.label} ordonne à ${convoque.label} d'${charge ? "charger" : "attaquer"} ${cible.label} (${paye}) : elle le fait à son tour${force ? ", en dégâts de force" : ""}${commune ? `, puis prend l'action ${nomsCommune[commune]}` : ""}.`;
   return { geste: { budget: geste.budget, over: geste.over, neuf: geste.neuf, lu: geste.lu }, fait, aide: null, convoques };
 }

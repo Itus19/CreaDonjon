@@ -27,8 +27,7 @@ import { resolveCharacterActionContext } from "@/src/server/services/characterAc
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
 import { daterPourLeTour, depenserReactionPour, faitCeTour, reecrireLesUsagesDuTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
 import { paiementDeLOrdre } from "@/src/core/rules/compagnonPrimitif";
-import { DEFAULT_LOCALE, type Locale } from "@/src/i18n/request";
-import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
+import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -131,7 +130,7 @@ export interface FamilierDuPacte {
   /** Engagement du maître des chaînes : aussi par l'action Bonus du maître, dégâts radiants ou nécrotiques au choix. */
   engagement: boolean;
   /** V4-197 : le compagnon primitif d'un rôdeur (ses ordres se paient pareil, sans Réaction) ; `force` : ses dégâts de force au choix. */
-  compagnon?: { force: boolean };
+  compagnon?: { force: boolean; /** V4-197 (Coordination facilitée) : l'action commune qu'elle prend par son action Bonus, et la ligne de son maître (Aider). */ commune?: { maitreId: string } };
 }
 
 /** Coût : la fiche du maître (une lecture), à l'ouverture de la carte. */
@@ -224,35 +223,13 @@ const SECONDE_FRAPPE = "ordre-compagnon-2";
 export async function compagnonALaTable(
   supabase: TypedClient,
   p: { ligne: CombatParticipantRow; participants: readonly CombatParticipantRow[]; campaignId: string; locale: Locale },
-): Promise<{ maitre: CombatParticipantRow; ctx: NonNullable<Awaited<ReturnType<typeof resolveCharacterActionContext>>>; force: boolean; frappes: number } | null> {
+): Promise<{ maitre: CombatParticipantRow; ctx: NonNullable<Awaited<ReturnType<typeof resolveCharacterActionContext>>>; force: boolean; frappes: number; commune: boolean } | null> {
   if (!p.ligne.summoned_by || !p.ligne.rule_key) return null;
   const maitre = p.participants.find((l) => l.id === p.ligne.summoned_by);
   const ctx = maitre?.entity_id ? await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale) : null;
   const offert = ctx?.sheet.compagnon;
   if (!maitre || !ctx || !offert || !offert.creatures.includes(p.ligne.rule_key)) return null;
-  return { maitre, ctx, force: offert.forceDamage, frappes: offert.strikes };
-}
-
-/**
- * V4-197 (Belluaire, choix de l'auteur : la bête garde ses blessures) — à la fin d'un combat de la table, les PV de
- * chaque compagnon primitif encore là sont gardés sur l'état de jeu de son maître (`companion_hp`, `null` au maximum),
- * relus quand il revient au combat suivant (`pvGardesDuCompagnon`). Le Repos long les efface. Une bête tombée à 0 n'est
- * plus une ligne : rien n'est gardé, sa prochaine venue (un rappel ou un nouvel appel) la rend entière.
- *
- * Coût : rien sans ligne convoquée hors familier ; sinon la fiche du maître, une écriture d'état par compagnon.
- */
-export async function garderLesPvDesCompagnons(supabase: TypedClient, p: { combatId: string; campaignId: string; actorUserId: string }): Promise<number> {
-  const lignes = await listCombatParticipants(supabase, p.combatId);
-  let gardes = 0;
-  for (const ligne of lignes) {
-    if (!ligne.summoned_by || estUnFamilier(ligne) || ligne.hp_current === null || ligne.hp_current <= 0) continue;
-    const lu = await compagnonALaTable(supabase, { ligne, participants: lignes, campaignId: p.campaignId, locale: DEFAULT_LOCALE });
-    if (!lu) continue;
-    const pv = ligne.hp_max !== null && ligne.hp_current >= ligne.hp_max ? null : ligne.hp_current;
-    await applyRuntimeStateChange(supabase, { entityId: lu.ctx.entityId, campaignId: p.campaignId, patch: { companion_hp: pv }, note: `PV gardés de ${ligne.label}`, actor: "gm", actorUserId: p.actorUserId });
-    gardes += 1;
-  }
-  return gardes;
+  return { maitre, ctx, force: offert.forceDamage, frappes: offert.strikes, commune: offert.commonAction };
 }
 
 /**
