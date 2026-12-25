@@ -153,6 +153,17 @@ describe("nouvelles cibles", () => {
     expect(characterSheet(build("monk", 3, {}, ["ombre"]), rs, [], []).senses.darkvision?.value).toBe(18);
   });
 
+  it("Vision ombreuse et Vagabond des brumes : drapeau de vue et compagnons d'un sort (V4-197)", () => {
+    const rs = ruleset({
+      ombre: { source: "subclass:x", modifiers: [{ target: "sight.unseen_by_darkvision", op: "set", value: 1 }] },
+      brumes: { source: "subclass:x", modifiers: [{ target: "teleport_companions.misty-step", op: "set", value: 1 }] },
+    });
+    const s = characterSheet(build("ranger", 15, {}, ["ombre", "brumes"]), rs, [], []);
+    expect(s.unseenByDarkvision).toBe(true);
+    expect(s.teleportCompanions).toEqual({ "misty-step": 1 });
+    expect(characterSheet(build("ranger", 3, {}, []), rs, [], []).teleportCompanions).toBeUndefined();
+  });
+
   it("vision dans le noir : « au moins » : deux traits ne s'additionnent pas, la plus longue gagne (V4-58)", () => {
     const rs = ruleset({
       elfe: { source: "species:elf", modifiers: [{ target: "sense.darkvision", op: "min", value: 18 }] },

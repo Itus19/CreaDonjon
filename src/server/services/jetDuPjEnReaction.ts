@@ -34,7 +34,7 @@ export async function jetAuPassageDuPj(
      * V4-197 (attaque en retour) : la distance à la cible sur le plan (`null` sans plan, rien de vérifié). Au-delà de
      * l'allonge des armes tenues, une arme à distance seulement ; `contactSeulement` (Esprit de la vengeance) : aucune.
      */
-    retour?: { distanceM: number | null; contactSeulement: boolean };
+    retour?: { distanceM: number | null; contactSeulement: boolean; /** V4-197 (Frappe soudaine) : ce que dit la phrase à la place de « attaque en retour ». */ cause?: string };
     /** V4-197 (Frappes agiles) : une frappe à mains nues donnée par l'Inspiration dépensée (Déplacement exaltant). */
     frappeAgile?: true;
   }
@@ -92,7 +92,7 @@ export async function jetAuPassageDuPj(
   const touche = verdict !== "miss" && degats > 0;
   return {
     phrase:
-      `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (attaque en retour)` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
+      `${p.label} ${p.frappeAgile ? `frappe ${p.cible.label} (dans la réaction qui dépense son Inspiration)` : p.preparee ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (action préparée)` : p.retour ? `${aDistance ? "tire sur" : "frappe"} ${p.cible.label} (${p.retour.cause ?? "attaque en retour"})` : `frappe ${p.cible.label} au passage (attaque d'opportunité)`} avec ${nom} : ${total} (dé${rngAttaque.servis().length > 0 ? " de la table" : ""} : ${naturel})${lu}${critique ? " — critique" : echec ? " — échec critique" : ""}.` +
       (touche ? ` Dégâts : ${degats}.` : ""),
     degats: touche ? degats : 0,
     // V4-197 (Vengeur implacable) : ce que la touche fait de plus, pour l'appelant d'une attaque d'Opportunité.
