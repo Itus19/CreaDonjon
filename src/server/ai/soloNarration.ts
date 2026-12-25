@@ -56,6 +56,7 @@ import { ENJEU_DUNE_QUETE_LIBRE } from "@/src/core/rules/soloQuests";
 import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { aiderIntrigue, contrecarrerIntrigueDeQuete, demanderDeLAide } from "@/src/server/services/intrigues";
+import { demanderDeLAideContreUneMenace } from "@/src/server/services/menaces";
 
 /** Un identifiant de fiche (les esquisses ont un identifiant local, sans attitude enregistrée). */
 const UUID_FICHE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -728,7 +729,7 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   // Un tour déjà joué ne redemande rien. Best-effort : la narration ci-dessus est acquise ; le fait sert au tour suivant.
   if (params.npcCheckAllowed !== false && !chosen.newQuest && !chosen.questOffer && !chosen.noticeQuest) {
     try {
-      await demanderDeLAide(supabase, {
+      const demande = {
         worldId: params.worldId,
         campaignId: params.campaignId,
         sessionId: params.sessionId,
@@ -736,9 +737,11 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
         callerId: params.userId,
         playerEntityId: params.playerEntityId,
         destiny: parseTableSettings(rawSettings).solo_destiny,
-        intrigues: firstContext.intrigueStates,
         presents: npcs,
-      });
+      };
+      const demandee = await demanderDeLAide(supabase, { ...demande, intrigues: firstContext.intrigueStates });
+      // V4-240 : sinon, le proche d'une victime d'une menace, ou la prime que la ville affiche.
+      if (!demandee) await demanderDeLAideContreUneMenace(supabase, { ...demande, menaces: firstContext.menaceStates, cityId: firstContext.cityId });
     } catch (erreur) {
       console.error("Demande d'aide impossible", erreur);
     }

@@ -76,8 +76,14 @@ const RUMEUR_DE_LA_REPONSE: Record<TownResponse, string> = {
   denial: "Les autorités assurent qu'il ne se passe rien et font taire les bavards.",
 };
 
+/** Une nouvelle qui court dans la ville. */
+export interface NouvelleDeLaVille {
+  id: string;
+  phrase: string;
+}
+
 /** La nouvelle qu'un événement de la menace fait courir dans la ville ; `null` s'il ne se voit pas. */
-export function rumeurDeLaMenace(state: Pick<ThreatState, "kind" | "seed">, ev: ThreatEvent): { id: string; phrase: string } | null {
+export function rumeurDeLaMenace(state: Pick<ThreatState, "kind" | "seed">, ev: ThreatEvent): NouvelleDeLaVille | null {
   const id = `menace:${state.seed}:${ev.week}:${ev.kind}`;
   if (ev.kind === "stage_started") return { id, phrase: RUMEURS[state.kind][ev.stage as 0 | 1 | 2 | 3] };
   if (ev.kind === "responded" && ev.response) return { id, phrase: RUMEUR_DE_LA_REPONSE[ev.response] };

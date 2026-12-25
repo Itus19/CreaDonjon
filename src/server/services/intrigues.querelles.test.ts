@@ -56,9 +56,9 @@ vi.mock("@/src/server/repos/blocks", async (orig) => ({
   ...(await orig<object>()),
   listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => monde.blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)),
   listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) => monde.blocs.filter((b) => ids.includes(b.entity_id) && b.block_type === type),
-  listBlocksOfTypeForWorld: async (_s: unknown, _w: string, type: string) => {
+  listBlocksOfTypeForWorld: async (_s: unknown, _w: string, type: string | string[]) => {
     if (type === "settlement") monde.lecturesDeVilles++;
-    return monde.blocs.filter((b) => b.block_type === type);
+    return monde.blocs.filter((b) => [type].flat().includes(b.block_type));
   },
   getBlockById: async (_s: unknown, id: string) => monde.blocs.find((b) => b.id === id) ?? null,
   deleteBlock: async (_s: unknown, id: string) => {

@@ -126,4 +126,12 @@ describe("faireSurgirLaRencontre (V3.2-227)", () => {
     expect(base.combatOuvert).toBe(false);
     expect(base.scene.present.length).toBeGreaterThan(0);
   });
+
+  it("V4-240 : les créatures d'une menace sont gardées dans la scène, avec sa page", async () => {
+    const r = await faireSurgirLaRencontre(supabase, { ...params(10), genre: "menace", menace: { blockId: "m", aLaSource: true, creatures: [{ key: "zombie", xp: 50, nom: "Zombie" }] } });
+    expect(r.creatures.length).toBeGreaterThan(0);
+    expect(base.scene.menace).toEqual({ blockId: "m", aLaSource: true, creatures: r.creatures });
+    await faireSurgirLaRencontre(supabase, { ...params(10), genre: "menace" });
+    expect(base.pages).toHaveLength(r.creatures.length);
+  });
 });

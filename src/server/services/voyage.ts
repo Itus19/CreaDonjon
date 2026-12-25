@@ -9,7 +9,8 @@ import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/cor
 import { itineraire } from "@/src/core/voyage/itineraire";
 import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
-import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { Skill } from "@/src/core/rules/sheet";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -20,6 +21,7 @@ import { updateBlockContent } from "@/src/server/services/blocks";
 import { createImportedEntities } from "@/src/server/services/entities";
 import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { menacesSurLesRoutes } from "@/src/server/services/menaces";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
@@ -43,7 +45,8 @@ type TypedClient = SupabaseClient<Database>;
  * carte de la frise (deux lectures) et le droit de MJ ; la première
  * traversée d'un lien crée sa page et met la carte à jour (deux écritures) ;
  * une arrivée dans une ville sans page la fait naître ; un départ par la mer
- * lit la bourse et le système de monnaie, puis écrit l'inventaire.
+ * lit la bourse et le système de monnaie, puis écrit l'inventaire. V4-240 :
+ * une lecture des menaces du monde à chaque tour où la route avance.
  */
 export interface TourDeRoute {
   /** Minutes passées en route ; `null` : le tour n'avance pas la route (un refus dit pourquoi). */
@@ -58,7 +61,7 @@ export interface TourDeRoute {
   /** V3.2-228 — le soir ou la nuit : la scène passe au campement (une pièce de la page de la route). */
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
-  rencontre?: { genre: "bete" | "brigands"; terrain: TravelTerrain; seed: number; danger: RoadDanger };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -174,13 +177,17 @@ export async function preparerLaRoute(
   const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
   const graine = reglages === "not_found" || reglages.world_seed === 0 ? carte.map.world.seed : reglages.world_seed;
   const regime = (voyage.regime ?? null) as RegimeValues | null;
+  // V4-240 : les menaces qui rôdent sur ces routes (une lecture) ; le campement de la nuit les relira du voyage.
+  const menaces = await menacesSurLesRoutes(supabase, { worldId: p.worldId, places: carte.map.places });
+  voyage = { ...voyage, menaces: menaces.length > 0 ? menaces : undefined };
   let arrete: ImprevuTire | null = null;
   const faitsImprevus: string[] = [];
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
     // V3.2-232 — en mer, le catalogue de la mer ; les DD d'un jet y sont ceux de la côte.
     const terrain = t.kind === "sea" ? "coastal" : t.terrain;
     if (!terrain) return null;
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime } });
+    const menace = t.kind === "sea" ? null : menaceDuTroncon(menaces, t);
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}) } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
@@ -228,7 +235,9 @@ export async function preparerLaRoute(
       ? tronconDeLArret.kind === "sea"
         ? { genre: "brigands", terrain: "coastal", seed: tireArret.seed, danger } // Des pirates : les brigands du SRD, à l'abordage.
         : tronconDeLArret.terrain
-          ? { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+          ? tireArret.key === "menace"
+            ? { genre: "menace", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, menaceId: menaceDuTroncon(menaces, tronconDeLArret)?.blockId }
+            : { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
           : undefined
       : undefined;
   let epuisement = 0;

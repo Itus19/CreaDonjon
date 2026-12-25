@@ -136,6 +136,7 @@ import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/t
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { posOf } from "@/src/server/services/zonesLecture";
 import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
+import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/menaces";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
@@ -1158,6 +1159,9 @@ async function applyResolvedTurn(
   let appatSuivi: { lanceurId: string; complices: string[]; dejoue: boolean } | null = null;
   // V3.2-227 : la route a ouvert un combat ce tour.
   let embuscade = false;
+  // V4-240 : sur une route où une menace rôde, ce sont ses créatures qui surgissent, d'après leur fiche.
+  const surgirSurLaRoute = ({ menaceId, ...r }: Parameters<typeof faireSurgirLaRencontre>[1] & { menaceId?: string }) =>
+    r.genre === "menace" ? (menaceId ? faireSurgirLaMenace(supabase, { ...r, blockId: menaceId, aLaSource: false }) : Promise.resolve({ faits: [], creatures: [], noms: [], combat: false })) : faireSurgirLaRencontre(supabase, r);
   let faitsDeLaNuit: string[] = [];
   let racketEnAttente = false;
   // V3.2-233 : ce que la cueillette a rapporté ce tour, et sa phrase.
@@ -1730,7 +1734,7 @@ async function applyResolvedTurn(
     if (route?.rencontre) {
       try {
         const humeur = route.rencontre.genre === "brigands" ? humeurDeLaBande(route.rencontre.seed, (route.voyage?.regime ?? null) as RegimeValues | null) : null;
-        const surgie = await faireSurgirLaRencontre(supabase, {
+        const surgie = await surgirSurLaRoute({
           worldId: ctx.worldId,
           campaignId: params.campaignId,
           callerId: params.callerId,
@@ -1753,6 +1757,29 @@ async function applyResolvedTurn(
       } catch (e) {
         console.error("Rencontre de la route non matérialisée", e);
       }
+    }
+  }
+
+  // V4-240 — le personnage vient d'entrer dans la ruine où une menace a sa source : ses créatures la défendent.
+  if (scene?.locationId && scene.locationId !== sceneBefore?.locationId && !embuscade && !scene.activeCombatId && !route?.rencontre) {
+    try {
+      const surgie = await defendreLaSource(supabase, {
+        worldId: ctx.worldId,
+        campaignId: params.campaignId,
+        callerId: params.callerId,
+        pcEntityId: params.entityId,
+        locale: params.locale,
+        pcLevel: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+        perceptionPassive: ctx.sheet.passives.perception.value,
+        locationId: scene.locationId,
+        day: scene.time.day,
+      });
+      if (surgie.creatures.length > 0) {
+        faitsDuPlan = [...faitsDuPlan, ...surgie.faits];
+        embuscade = surgie.combat;
+      }
+    } catch (e) {
+      console.error("Source d'une menace non défendue", e);
     }
   }
 
@@ -1799,7 +1826,7 @@ async function applyResolvedTurn(
   // V3.2-229 — une attaque dans la nuit : les créatures prennent corps et attaquent le personnage réveillé en sursaut.
   if (nuit?.rencontre) {
     try {
-      const surgie = await faireSurgirLaRencontre(supabase, {
+      const surgie = await surgirSurLaRoute({
         worldId: ctx.worldId,
         campaignId: params.campaignId,
         callerId: params.callerId,

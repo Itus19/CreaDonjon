@@ -214,6 +214,7 @@ import { abriDuLieuSansPlan, planDeLaPiece } from "@/src/server/services/scenePl
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { endCombat, orderParticipants, patchCombatParticipant } from "@/src/server/services/combats";
+import { apresLeCombatDeLaMenace } from "@/src/server/services/menaces";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
 import { rattrapeursPossibles, reglesDeChute } from "@/src/server/services/chuteAZero";
 import { brancheDeLaFiche, type Branche } from "@/src/server/services/branchesDeLArbre";
@@ -7440,6 +7441,16 @@ async function jouerTourDesPnjSansSelles(
   }
   // Après l'écriture de la scène : `endCombat` la relit pour avancer l'heure et oublier le combat.
   if (fini) await endCombat(supabase, { combatId: combat.id, actorUserId: params.callerId });
+  // V4-240 : les créatures d'une menace tuées, elle recule ; à sa source, elle est détruite.
+  if (fini && scene.menace) {
+    try {
+      const morts = new Set(lignes.filter((l) => l.entity_id !== null && (pv.get(l.id) ?? 0) <= 0).map((l) => l.entity_id!));
+      faits.push(...(await apresLeCombatDeLaMenace(supabase, { campaignId: params.campaignId, callerId: params.callerId, scene, gagne, morts })));
+    } catch (e) {
+      // Le combat est déjà clos : la menace garde son étape.
+      console.error("Combat contre une menace sans suite", e);
+    }
+  }
   // V4-93 : le combat fini, la moitié des munitions tirées revient au sac (une minute à les ramasser).
   if (fini) faits.push(...(await rendreLesMunitionsTirees(supabase, { campaignId: params.campaignId, callerId: params.callerId })));
   // ADR 0123 : le capturé est emmené une fois le combat clos (la scène ne bouge pas pendant un combat).

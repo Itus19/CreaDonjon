@@ -1,4 +1,4 @@
-# ☐ V4-240 — Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-240 — Les menaces nées de l'histoire : morts qui se relèvent, repaires, fléaux · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -42,12 +42,18 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Aucune menace ne naît dans un monde sans cause qui la permette (test).
-- [ ] Une menace ignorée passe ses étapes, et la ville réagit d'après son régime (tests).
-- [ ] Détruire la source l'arrête ; ne tuer que ses créatures la ralentit (tests).
-- [ ] Toute créature rencontrée a une fiche du ruleset (test).
-- [ ] Le même monde et la même graine donnent la même menace (test).
+- [x] Aucune menace ne naît dans un monde sans cause qui la permette (test).
+- [x] Une menace ignorée passe ses étapes, et la ville réagit d'après son régime (tests).
+- [x] Détruire la source l'arrête ; ne tuer que ses créatures la ralentit (tests).
+- [x] Toute créature rencontrée a une fiche du ruleset (test).
+- [x] Le même monde et la même graine donnent la même menace (test).
 
 **Dépend de.** V4-234, V4-235. S'enrichit avec V4-42 et V4-43.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (25 décembre 2026, sans migration). Règles retenues : `specs/intrigues.md` §17.3.
+- `src/core/threats/` : `threats.ts` (causes, germination, étapes, réponse de la ville, torts, semaine du rattrapage), `creatures.ts` (les fiches du ruleset, par type et par indice de dangerosité), `contact.ts` (rumeurs, indices, quêtes, prime, secrets du récit). Vingt-cinq tests, dont le débit sur vingt graines.
+- Le bloc `threat`, sur une page réservée au MJ, hors palette et écarté des liens de partage.
+- Le rattrapage (`catchUp.ts`) : les menaces avancent après les intrigues, leurs victimes entrent dans la mémoire des torts, un proche peut demander de l'aide.
+- Les rencontres : le genre « menace » des imprévus de la route et du campement ; la source défendue quand le personnage entre dans la ruine ; après un combat gagné, la menace recule ou s'éteint.
+- `src/server/services/menaces.ts` lit et écrit ; `effetsDIntrigue.ts` réunit les écritures que les intrigues et les menaces partagent. « Annuler ce tour » défait tout. `menaces.test.ts` suit un repaire de bout en bout dans un monde en mémoire.
+- Laissé aux tickets voisins : la mort d'un notable et les réserves détruites (V4-220) ; les lieux d'aventure comme source (V4-43).
