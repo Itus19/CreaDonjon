@@ -35,8 +35,8 @@ import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lecteurDeLumiere, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
-import { issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
-import { planDeLaPiece } from "@/src/server/services/scenePlan";
+import { arriveeDansLaPiece, issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
+import { planDeLaPiece, positionsDuCombat } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { signerTeleport } from "@/src/server/services/jetonsDeDeplacement";
@@ -908,6 +908,18 @@ export async function activateFeature(
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
     const decrit = teleport.to === "described";
+    let destinationTp: { x: number; y: number } | undefined = params.destination;
+    // V4-197 (Esquive des ombres) : en solo, une téléportation enchaînée sur un jet (une réaction, sans phrase qui la
+    // place) va loin des adversaires, sur une place libre vue du plan de la pièce ; sans plan, la place se dit au récit.
+    const arriveeEnchaineeSolo = async (): Promise<{ x: number; y: number } | undefined> => {
+      if (campaign.mode !== "solo" || !params.enchainee || !moi || !depuis || decrit) return undefined;
+      const sceneTp = await getSceneState(supabase, params.campaignId);
+      const pieceTp = sceneTp ? ((await planDeLaPiece(supabase, sceneTp))?.plan ?? null) : null;
+      if (!pieceTp) return undefined;
+      const at = positionsDuCombat(lignesTp);
+      const menaces = lignesTp.filter((l) => l.id !== moi.id && l.is_ally !== moi.is_ally && (l.hp_current ?? 1) > 0).flatMap((l) => (at[l.id] ? [at[l.id]!] : []));
+      return arriveeDansLaPiece({ plan: pieceTp, at, moiId: moi.id, porteeM: teleport.range_m, vise: { loinDe: menaces } }) ?? undefined;
+    };
     // V4-197 (Troc du filou) : `own_object:<règle>`, l'échange se fait avec l'objet de sort que qui agit a posé par cette règle.
     const objetVise = teleport.swap_with?.startsWith(PREFIXE_PROPRE_OBJET) ? teleport.swap_with.slice(PREFIXE_PROPRE_OBJET.length) : null;
     const autreLigne = teleport.swap_with
@@ -917,9 +929,11 @@ export async function activateFeature(
           : null
         : (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null)
       : null;
-    if (teleport.companions) {
+    // V4-197 (Vagabond des brumes) : la fiche du lanceur peut ajouter des compagnons à la téléportation de ce sort.
+    const compagnons = Math.max(teleport.companions ?? 0, sheet.teleportCompanions?.[params.ruleKey] ?? 0);
+    if (compagnons > 0) {
       const aM = (teleport.companions_within_m ?? 1.5).toLocaleString("fr-FR", { minimumFractionDigits: teleport.companions_within_m ? 0 : 2 });
-      phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à ${aM} m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);
+      phrasesTeleport.push(`${ctx.entityName} peut emmener ${compagnons} créature${compagnons > 1 ? "s" : ""} consentante${compagnons > 1 ? "s" : ""} à ${aM} m : le MJ pose ${compagnons > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);
     }
     if (teleport.swap_with && combatTp && moi && depuis) {
       // V4-113 (C12) : l'échange de places — l'autre créature à portée et vue ; chacun prend la place de l'autre.
@@ -932,7 +946,7 @@ export async function activateFeature(
     } else if (!combatTp || !moi || !depuis) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
-    } else if (!params.destination) {
+    } else if (!(destinationTp ??= await arriveeEnchaineeSolo())) {
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter", ...poseSignee(combatTp, moi, teleport.range_m, decrit) });
     } else {
@@ -942,17 +956,17 @@ export async function activateFeature(
       // V4-113 : un lieu décrit (Porte dimensionnelle) n'a pas à être vu.
       const voit =
         decrit ||
-        ((piece ? vuDansLaPiece(piece, depuis, params.destination) : true) &&
-          (await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: params.destination, fiche: ctx, campaignId: params.campaignId, locale: params.locale })));
+        ((piece ? vuDansLaPiece(piece, depuis, destinationTp) : true) &&
+          (await voitLePoint(supabase, { combat: combatTp, rows: lignesTp, who: moi, point: destinationTp, fiche: ctx, campaignId: params.campaignId, locale: params.locale })));
       const autres = lignesTp.flatMap((p) => {
         const q = p.id === moi.id ? null : posDe(p);
         return q ? [q] : [];
       });
-      const refus = verifierTeleportation({ depuis, vers: params.destination, porteeM: teleport.range_m, autres, voit, decrit });
+      const refus = verifierTeleportation({ depuis, vers: destinationTp, porteeM: teleport.range_m, autres, voit, decrit });
       // V4-197 (Foulée d'ombre) : l'arrivée dans la lumière que la règle demande, les zones de ténèbres comprises.
       if (!refus && teleport.to_lighting) {
         const lire = await lecteurDeLumiere(supabase, { combat: combatTp, rows: lignesTp, campaignId: params.campaignId, locale: params.locale, loaded: [ctx], callerIsGm: params.callerIsGm, regne: true });
-        if (!teleport.to_lighting.includes(lire(params.destination))) return { ok: false, reason: "teleport_unlit" };
+        if (!teleport.to_lighting.includes(lire(destinationTp))) return { ok: false, reason: "teleport_unlit" };
       }
       const issue = refus === "occupied" ? issueDArriveeOccupee(decrit ? "described" : "seen") : null;
       if (issue?.degats) {
@@ -962,7 +976,7 @@ export async function activateFeature(
         effetsDeTeleport.push({ action: "deal_damage", who: params.entityId, amount: total, damage_type: issue.type ?? "force" });
         phrasesTeleport.push(`L'arrivée de ${ctx.entityName} est occupée : la téléportation échoue, ${total} dégâts de force (4d6).`);
       } else if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : refus === "occupied" ? "teleport_occupied" : "teleport_unseen" };
-      else arrivees.push({ combat: combatTp, ligne: moi, vers: params.destination });
+      else arrivees.push({ combat: combatTp, ligne: moi, vers: destinationTp });
     }
   }
 

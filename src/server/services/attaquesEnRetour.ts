@@ -19,7 +19,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 export async function jouerLesAttaquesEnRetour(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string | null; callerId: string; callerIsGm: boolean; locale: Locale; retours: readonly { actorId: string; cible: string; melee: boolean }[] },
+  p: { campaignId: string; combatId: string | null; callerId: string; callerIsGm: boolean; locale: Locale; retours: readonly { actorId: string; cible: string; melee: boolean; cause?: string }[] },
 ): Promise<string[]> {
   if (p.retours.length === 0 || !p.combatId) return [];
   const lignes = await listCombatParticipants(supabase, p.combatId);
@@ -38,7 +38,7 @@ export async function jouerLesAttaquesEnRetour(
       entityId: r.actorId,
       label: moi.label,
       cible: { label: cible.label, ac: cible.ac },
-      retour: { distanceM: a && b ? distance(a, b) : null, contactSeulement: r.melee },
+      retour: { distanceM: a && b ? distance(a, b) : null, contactSeulement: r.melee, ...(r.cause ? { cause: r.cause } : {}) },
     });
     faits.push(coup.phrase);
     if (coup.degats <= 0) continue;

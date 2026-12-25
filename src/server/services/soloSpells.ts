@@ -1320,7 +1320,7 @@ export async function castSoloSpell(
     const tp = premierEffet?.summary.teleport;
     if (tp && params.campaignId) {
       const scene = await getSceneState(supabase, params.campaignId);
-      const r = await teleportationParSortSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text ?? "", scene, porteeM: tp.range_m, decrit: tp.to === "described", compagnonsMax: tp.companions });
+      const r = await teleportationParSortSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text ?? "", scene, porteeM: tp.range_m, decrit: tp.to === "described", compagnonsMax: Math.max(tp.companions ?? 0, ctx.sheet.teleportCompanions?.[spell.key] ?? 0) });
       facts.push(...r.facts);
       Object.assign(zonesForcees, r.zones);
       detail.teleport = { range_m: tp.range_m, to: tp.to };
