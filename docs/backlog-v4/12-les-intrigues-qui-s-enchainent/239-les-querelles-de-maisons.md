@@ -1,4 +1,4 @@
-# ☐ V4-239 — Les querelles de maisons : successions, mariages et enfants cachés · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-239 — Les querelles de maisons : successions, mariages et enfants cachés · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -34,11 +34,17 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] La mort d'un chef de maison qui laisse deux prétendants ouvre une succession disputée (test).
-- [ ] Un chef qui laisse un seul héritier adulte n'en ouvre pas (test).
-- [ ] Une alliance rompue écrit un tort porté par l'autre maison (test).
-- [ ] Sur deux cents semaines, les querelles ne vident aucune maison de tous ses membres (test).
+- [x] La mort d'un chef de maison qui laisse deux prétendants ouvre une succession disputée (test).
+- [x] Un chef qui laisse un seul héritier adulte n'en ouvre pas (test).
+- [x] Une alliance rompue écrit un tort porté par l'autre maison (test).
+- [x] Sur deux cents semaines, les querelles ne vident aucune maison de tous ses membres (test).
 
 **Dépend de.** V4-236, V4-238.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (25 décembre 2026, sans migration). Les règles fixées en codant sont dans `specs/intrigues.md` §16.4.
+- Le langage (`template.ts`, `casting.ts`) : conditions `kin`, `house`, `age`, champ `opensOn` ; `CastPerson` gagne `houseId`, `houseRank`, `age`.
+- `gabaritsDeMaison.ts` : les sept gabarits, hors de la banque tirée au sort. `querelles.ts` : `declencheursDeMaison`, `regneDe` (qui mène la maison, relu des faits), `ouvrirUneQuerelle`, `issueDeLaQuerelle`, `guerresDeLaVille`. `catchUp.ts` les tient chaque semaine, entre les torts et le hasard.
+- Tests : `querelles.test.ts` (les quatre critères, l'enfant caché, chaque gabarit dans le vivier à trois maisons de `vivierEssai.ts`, deux cents semaines sur vingt graines) et `intrigues.querelles.test.ts` (le serveur, de bout en bout sur un monde en mémoire à deux villes, annulation comprise).
+- Serveur (`src/server/services/intrigues.ts`) : les maisons voisines avec leur foyer et leur État, les morts datées des fiches, le tort écrit dans l'autre ville, son auteur au vivier là-bas. Coût : une lecture par semaine de jeu pour les fiches des membres de maisons qui ont une page ; les villes voisines (une lecture, puis quatre petites au plus) quand une maison n'a pas d'alliance ou qu'une guerre récente n'a pas encore son otage ; deux lectures et une écriture quand un tort part dans une autre ville.
+- Corrigé en passant (V4-238) : un notable devenu page changeait d'âge, donc de famille, et les maisons pouvaient échanger leur numéro.
+- Laissé aux tickets voisins : les règles de succession par peuple (V4-44), le fait `mort_de_notable` (V4-220).

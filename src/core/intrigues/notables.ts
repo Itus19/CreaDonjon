@@ -212,5 +212,7 @@ export function replacePeople<T extends { state: IntrigueState; events: Intrigue
   }));
   // V4-236 : le tort d'une intrigue de suite se nomme par sa victime, qui a pu devenir page.
   const wrongId = change.state.wrongId ? renommerLIdentifiantDuTort(change.state.wrongId, sw) : undefined;
-  return { ...change, state: { ...change.state, roles, ...(wrongId ? { wrongId } : {}) }, events };
+  // V4-239 : le fait d'une querelle se nomme souvent par une personne (un défunt, un enfant caché).
+  const fait = change.state.houseTrigger;
+  return { ...change, state: { ...change.state, roles, ...(wrongId ? { wrongId } : {}), ...(fait ? { houseTrigger: { ...fait, about: sw(fait.about) } } : {}) }, events };
 }

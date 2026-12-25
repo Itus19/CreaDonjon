@@ -1,5 +1,6 @@
 import { WRONG_KINDS } from "./wrongs";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
+import { HOUSE_TEMPLATES } from "./gabaritsDeMaison";
 import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput } from "./template";
 
 /**
@@ -127,10 +128,10 @@ const RAW: IntrigueTemplateInput[] = [
 /** Les gabarits de suite, validés au chargement. */
 export const FOLLOW_UP_TEMPLATES: readonly IntrigueTemplate[] = RAW.map((t) => zIntrigueTemplate.parse(t));
 
-/** Tous les gabarits, ceux qu'on tire au sort et ceux de suite : c'est la liste où l'on cherche un gabarit par sa clé. */
-export const ALL_INTRIGUE_TEMPLATES: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES];
+/** Tous les gabarits, ceux qu'on tire au sort, ceux de suite et ceux de maison : c'est la liste où l'on cherche un gabarit par sa clé. */
+export const ALL_INTRIGUE_TEMPLATES: readonly IntrigueTemplate[] = [...INTRIGUE_TEMPLATES, ...FOLLOW_UP_TEMPLATES, ...HOUSE_TEMPLATES];
 
-/** Le gabarit d'une clé, tiré au sort ou de suite. */
+/** Le gabarit d'une clé, tiré au sort, de suite ou de maison. */
 export function templateByKey(key: string): IntrigueTemplate | undefined {
   return ALL_INTRIGUE_TEMPLATES.find((t) => t.key === key);
 }

@@ -1,5 +1,6 @@
 import { AGE_ADULTE } from "./ages";
-import type { CalculFamilial, Foyer, Proche, RelationEcrite } from "./family";
+import type { CalculFamilial, Foyer, KinLink, Proche, RelationEcrite } from "./family";
+import type { PersonneCalculee } from "./links";
 
 /**
  * V4-238 — Les maisons des notables (`specs/intrigues.md` §16.3).
@@ -40,10 +41,40 @@ export interface Maison {
   alliances: Alliance[];
 }
 
+/** V4-239 — Un membre du foyer d'une personne de la maison, avec ce qu'il faut pour savoir qui hérite. */
+export interface MembreDeMaison {
+  id: string;
+  lien: KinLink;
+  /** Son âge au début de la partie (`null` : inconnu, compté adulte) et sa semaine de naissance. */
+  age: number | null;
+  naissance: number;
+  vivant: boolean;
+  marie: boolean;
+}
+
+/**
+ * V4-239 — Une maison, avec les foyers de ses membres (qui hérite de qui), sa
+ * branche déshéritée et ses enfants cachés. **Secret de MJ** (règle 5) : cette
+ * forme ne quitte pas le moteur ; rien n'en part vers le client.
+ */
+export interface MaisonDetaillee extends Maison {
+  /** Le foyer du chef, et de chacun de ceux qui peuvent lui succéder : personne → ses proches. */
+  foyers: Record<string, MembreDeMaison[]>;
+  desherites: string[];
+  enfantsCaches: { id: string; parentId: string; age: number; naissance: number }[];
+}
+
 /** Une maison d'une ville voisine, avec qui s'allier quand la ville n'en a qu'une. */
 export interface MaisonVoisine {
   id: string;
   chefId: string;
+  /** V4-239 — Sa ville et l'État de sa ville : une alliance rompue y écrit son tort, une guerre y prend un otage. */
+  cityId?: string;
+  stateId?: string | null;
+  /** Le foyer du chef tel que SA ville le calcule ; absent, calculé dans la ville d'ici. */
+  foyer?: Foyer;
+  /** Le chef, pour lui donner une page dans sa ville quand une intrigue le distribue. */
+  chef?: PersonneCalculee;
 }
 
 export interface EntreeDesMaisons {
@@ -57,6 +88,12 @@ export interface EntreeDesMaisons {
   /** Une maison déjà connue pour un noble (la maison déchue d'une rancune, V3.2-115). */
   connues?: ReadonlyMap<string, Lignee>;
   voisines?: readonly MaisonVoisine[];
+  /**
+   * V4-239 — L'identifiant stable d'une personne (celui du notable, quand il
+   * est devenu page) : c'est lui qui ordonne les maisons, sans quoi un noble
+   * devenu page échangerait sa maison avec celle d'un autre.
+   */
+  cle?: (id: string) => string;
 }
 
 const FAMILLE = new Set(["married_to", "parent_of", "sibling_of", "half_sibling_of", "adopted_by"]);
@@ -110,13 +147,17 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
   }
   const groupes = new Map<string, string[]>();
   for (const n of nobles) groupes.set(racine(n), [...(groupes.get(racine(n)) ?? []), n]);
+  // Les notables d'abord (leur rang ne bouge pas), puis les nobles écrits à la main.
+  const cle = e.cle ?? ((id: string) => id);
+  const rangStable = (id: string) => `${cle(id).startsWith("notable:") ? 0 : 1}|${cle(id)}`;
+  for (const membres of groupes.values()) membres.sort((a, b) => rangStable(a).localeCompare(rangStable(b)));
 
   const lignees = [...(e.lignees ?? [])];
   const prises = new Set<string>();
   const maisons: Maison[] = [];
   const foyers = new Map<string, Foyer>();
   let tiree = 0;
-  for (const membres of [...groupes.values()].sort((a, b) => a[0]!.localeCompare(b[0]!))) {
+  for (const membres of [...groupes.values()].sort((a, b) => rangStable(a[0]!).localeCompare(rangStable(b[0]!)))) {
     const chefId = membres[0]!;
     const connue = membres.map((m) => e.connues?.get(m)).find((x) => x !== undefined);
     const lignee = connue ?? lignees.find((l) => !prises.has(l.id));
@@ -154,7 +195,7 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
     const autres: { id: string; foyer: Foyer; heritier: string | null; locale: Maison | null }[] = [
       ...[...maisons.slice(i + 1), ...maisons.slice(0, i)].map((m) => ({ id: m.id, foyer: foyers.get(m.id)!, heritier: m.heritierId, locale: m })),
       ...voisines.map((v) => {
-        const foyer = calc.familleDe(v.chefId);
+        const foyer = v.foyer ?? calc.familleDe(v.chefId);
         return { id: v.id, foyer, heritier: heritierDe(foyer), locale: null };
       }),
     ];
@@ -170,6 +211,25 @@ export function maisonsDeLaVille(calc: CalculFamilial, e: EntreeDesMaisons): { m
     }
   }
   return { maisons, unions };
+}
+
+/** V4-239 — La maison avec ses foyers, sa branche déshéritée et ses enfants cachés. */
+export function detailler(m: Maison, calc: CalculFamilial, naissanceDe: (id: string) => number, nomDuCache: (id: string) => string): MaisonDetaillee {
+  const enMembre = (p: Proche): MembreDeMaison => ({
+    id: p.id,
+    lien: p.lien,
+    age: p.age,
+    naissance: naissanceDe(p.id),
+    vivant: p.vivant,
+    marie: calc.familleDe(p.id).proches.some((q) => q.lien === "spouse" && q.vivant),
+  });
+  const chef = calc.familleDe(m.chefId);
+  const foyers: Record<string, MembreDeMaison[]> = { [m.chefId]: chef.proches.map(enMembre) };
+  const enfantsCaches = chef.secrets.flatMap((s) => (s.kind === "enfant_hors_union" ? [{ id: nomDuCache(s.enfantId), parentId: m.chefId, age: s.age, naissance: naissanceDe(nomDuCache(s.enfantId)) }] : []));
+  // Qui peut succéder : les enfants, la fratrie, un enfant caché qui l'emporterait.
+  const suivants = [...chef.proches.filter((p) => p.lien === "child" || p.lien === "sibling").map((p) => p.id), ...enfantsCaches.map((x) => x.id)];
+  for (const id of suivants) foyers[id] = calc.familleDe(id).proches.map(enMembre);
+  return { ...m, foyers, desherites: chef.secrets.flatMap((s) => (s.kind === "branche_desheritee" ? [s.membreId] : [])), enfantsCaches };
 }
 
 /** La maison de chacun, pour les porteurs d'un tort (`LiensDuTort.maisons`). */
