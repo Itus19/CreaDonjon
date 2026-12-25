@@ -300,7 +300,8 @@ function momentMatches(trigger: RollTrigger, roll: PendingRoll): boolean {
  * si l'auteur est Invisible ou Caché (clés du moteur ou noms français, `perceptionConditions`).
  * L'auteur absent du contexte : rien ne dit le contraire, oui.
  */
-function voitLAuteur(ctx: TriggerContext, reacteur: string, auteur: string): boolean {
+/** V4-125 (Esquive instinctive) ; V4-197 (Fascination détournée) : « une créature que vous voyez » — ni Aveuglé, ni face à un Invisible ou un Caché. */
+export function voitLAuteur(ctx: TriggerContext, reacteur: string, auteur: string): boolean {
   const de = (id: string) => perceptionConditions(ctx.actors[id]?.conditions ?? []);
   if (de(reacteur).includes("blinded")) return false;
   const lui = de(auteur);

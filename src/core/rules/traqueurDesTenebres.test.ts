@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { canSee, type Perceiver } from "./perception";
-import { autourDeLaCible, autresEnVueDeQuiReagit, type LigneDuCoup } from "./autreCibleDuCoup";
+import { autourDeLaCible, autresEnVueDeQuiReagit, autresPresDeLaCible, type LigneDuCoup } from "./autreCibleDuCoup";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
 import { limitAllows, limiteDuJet, limitKey, recordUse, EMPTY_TURN_USAGE } from "./rollWindow";
 
@@ -86,6 +86,18 @@ describe("V4-197 — Fascination détournée : une autre créature à 36 m de qu
     };
     const suite = { id: "fascination-js", label: { fr: "JS", en: "Save" }, cost: { action: "none", resources: [] }, targets: { kind: "creature" }, effects: [], variants: null };
     const r = zActivationBlockData.safeParse({ activations: [a, suite] });
+    expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
+  });
+});
+
+describe("V4-197 — Frappe soudaine : une autre créature à 1,50 m de la cible", () => {
+  it("les voisines de la cible, sans l'auteur, celles de son camp d'abord", () => {
+    const lignes = [ligne("cible", 5), { ...ligne("ami", 6), allie: true }, ligne("voisin", 6), ligne("loin", 9), { ...ligne("rodeur", 4), allie: true }];
+    expect(autresPresDeLaCible(lignes, { cible: "cible", auteur: "rodeur", rayonM: 1.5 }).map((l) => l.id)).toEqual(["voisin", "ami"]);
+  });
+  it("une attaque en suite n'a pas besoin d'activation de suite", () => {
+    const a = { id: "soudaine", label: { fr: "Frappe soudaine", en: "Sudden Strike" }, cost: { action: "none", resources: [] }, targets: { kind: "self" }, effects: [], variants: null, trigger: { on: "roll", roll: "damage", subject: "self", when: "rolled", weapon_only: true }, follow_up_other: { attack_within_m: 1.5 } };
+    const r = zActivationBlockData.safeParse({ activations: [a] });
     expect(r.success, JSON.stringify(r.error?.issues)).toBe(true);
   });
 });

@@ -23,6 +23,7 @@ import {
   cleDesNombres,
   memeCandidat,
   zonePoint,
+  voitLAuteur,
   type RollOutcome,
 } from "@/src/core/rules/rollWindow";
 import type { TriggerActorState, TriggerContext, TriggerZone } from "@/src/core/rules/triggers";
@@ -39,7 +40,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
 import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
-import { autourDeLaCible, autresCiblesDuCoup, autresEnVueDeQuiReagit } from "@/src/core/rules/autreCibleDuCoup";
+import { autourDeLaCible, autresCiblesDuCoup, autresEnVueDeQuiReagit, autresPresDeLaCible } from "@/src/core/rules/autreCibleDuCoup";
 import { alliesDuCoup } from "@/src/core/rules/ordreALAllie";
 
 type TypedClient = SupabaseClient<Database>;
@@ -147,6 +148,8 @@ const zWindowChoice = z.object({
   autresCibles: z.array(z.object({ id: z.string().uuid(), nom: z.string() })).min(1).max(12).optional(),
   /** V4-197 (Manœuvre tactique) : la suite vise aussi la cible du jet, en seconde cible (l'ennemi de l'ordre). */
   avecLaCible: z.literal(true).optional(),
+  /** V4-197 (Frappe soudaine, `follow_up_other.attack_within_m`) : une nouvelle attaque de l'arme tenue contre l'autre créature choisie. */
+  attaqueEnSuite: z.object({ melee: z.boolean(), cause: z.string().min(1).max(200) }).optional(),
   /** V4-197 (Terreur collective, `follow_up_other.around_m`) : la suite vise la cible du jet et ces lignes autour d'elle, sans choix. */
   autour: z.array(z.string().uuid()).max(24).optional(),
   /**
@@ -506,10 +509,19 @@ export async function interveneOnRoll(
       const suite = activationOf(e)?.follow_up_other;
       if (!suite) continue;
       const vues = lignes.map((l) => ({ id: l.id, nom: l.label, ca: l.ac, pv: l.hp_current, pvMax: l.hp_max, pos: l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null, allie: params.pool.teams[cleDe(l)] === "pj" }));
+      // V4-197 (Frappe soudaine) : une nouvelle attaque contre une autre créature près de la cible, choisie dans la fenêtre.
+      if ("attack_within_m" in suite) {
+        autres.set(e, cible ? autresPresDeLaCible(vues, { cible: cible.id, auteur: auteur?.id ?? null, rayonM: suite.attack_within_m }).slice(0, 12) : []);
+        continue;
+      }
       // V4-197 (Fascination détournée) : une autre créature à portée de qui réagit, ni lui ni l'auteur du jet, choisie dans la fenêtre.
       if ("seen_within_m" in suite) {
         const qui = ligneDe(e.actorId);
-        autres.set(e, qui ? autresEnVueDeQuiReagit(vues, { qui: qui.id, exclus: auteur ? [auteur.id] : [], rayonM: suite.seen_within_m }).slice(0, 12) : []);
+        const vue = (id: string) => {
+          const l = lignes.find((x) => x.id === id);
+          return l ? voitLAuteur(params.pool.ctx, e.actorId, cleDe(l)) : false;
+        };
+        autres.set(e, qui ? autresEnVueDeQuiReagit(vues, { qui: qui.id, exclus: auteur ? [auteur.id] : [], rayonM: suite.seen_within_m }).filter((c) => vue(c.id)).slice(0, 12) : []);
         continue;
       }
       // V4-197 (Terreur collective) : la cible et chaque créature autour d'elle, sans choix.
@@ -551,6 +563,7 @@ export async function interveneOnRoll(
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
     ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
     ...((autour.get(e) ?? []).length > 0 ? { autour: autour.get(e)! } : {}),
+    ...(activationOf(e)?.follow_up_other && "attack_within_m" in activationOf(e)!.follow_up_other! ? { attaqueEnSuite: { melee: !(roll.weaponProperties ?? []).includes("ranged"), cause: activationOf(e)!.label[params.locale] ?? activationOf(e)!.label.fr ?? e.activationId } } : {}),
   }));
   stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {

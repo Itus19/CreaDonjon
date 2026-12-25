@@ -58,6 +58,21 @@ export function autourDeLaCible(lignes: readonly LigneDuCoup[], p: { cible: stri
 }
 
 /**
+ * V4-197 (Frappe soudaine) — « une créature différente dans un rayon de 1,50 m de la cible initiale » : les AUTRES
+ * créatures debout à `rayonM` de la cible (en cases), sauf l'auteur ; celles du camp de la cible d'abord. Sans plan,
+ * celles du camp de la cible. La portée de l'arme se vérifie au jet de l'attaque (`jetAuPassageDuPj`).
+ */
+export function autresPresDeLaCible(lignes: readonly LigneDuCoup[], p: { cible: string; auteur: string | null; rayonM: number }): { id: string; nom: string }[] {
+  const cible = lignes.find((l) => l.id === p.cible);
+  if (!cible) return [];
+  return lignes
+    .filter((l) => l.id !== p.cible && l.id !== p.auteur && (l.pv ?? 1) > 0)
+    .filter((l) => (cible.pos && l.pos ? cases(cible.pos, l.pos) <= p.rayonM + EPS : l.allie === cible.allie))
+    .sort((a, b) => Number(a.allie !== cible.allie) - Number(b.allie !== cible.allie) || blessure(b) - blessure(a))
+    .map((l) => ({ id: l.id, nom: l.nom }));
+}
+
+/**
  * V4-197 (Fascination détournée) — « une autre créature que vous voyez dans un rayon de 36 m » : les créatures
  * debout à `rayonM` de qui réagit (en mètres, la distance réelle), ni lui ni les `exclus` (qui a réussi sa
  * sauvegarde) ; ses adversaires d'abord, puis les plus proches. Sans plan, toutes, adversaires d'abord. La vue

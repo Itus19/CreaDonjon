@@ -501,9 +501,11 @@ export const zActivation = z.object({
    * `allies` (Manœuvre tactique) : un allié de l'auteur (`alliesDuCoup`), la cible du jet passée en seconde cible.
    * `around_m` (Terreur collective) : la cible du jet ET chaque autre créature à cette distance d'elle (`autourDeLaCible`),
    * sans choix ; sur une attaque ou ses dégâts. `seen_within_m` (Fascination détournée) : une autre créature à cette
-   * distance de qui réagit (`autresEnVueDeQuiReagit`), choisie dans la fenêtre ; sur une sauvegarde.
+   * distance de qui réagit (`autresEnVueDeQuiReagit`), choisie dans la fenêtre ; sur une sauvegarde. `attack_within_m`
+   * (Frappe soudaine) : une nouvelle attaque, avec l'arme tenue, contre une autre créature à cette distance de la cible
+   * (`autresPresDeLaCible`), choisie dans la fenêtre ; sans suite (l'attaque est la suite), sur une attaque ou ses dégâts.
    */
-  follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) }), z.object({ around_m: z.number().positive().max(9) }), z.object({ seen_within_m: z.number().positive().max(36) })]).optional(),
+  follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) }), z.object({ around_m: z.number().positive().max(9) }), z.object({ seen_within_m: z.number().positive().max(36) }), z.object({ attack_within_m: z.number().positive().max(9) })]).optional(),
   /**
    * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
    * (`allieEtEnnemi`), et donne à l'allié sa propre offre de réaction : attaquer l'ennemi (le dé `damage_die` en plus
@@ -604,7 +606,9 @@ export const zActivationBlockData = z
       }
       // Balayage lit le total de l'attaque ; l'ordre à un allié (Manœuvre tactique) suit aussi les dégâts d'une touche.
       const surLeJet = a.trigger?.on === "roll" && (a.trigger.roll === "attack" || (a.trigger.roll === "damage" && a.follow_up_other !== undefined && ("allies" in a.follow_up_other || "around_m" in a.follow_up_other)) || (a.trigger.roll === "save" && a.follow_up_other !== undefined && "seen_within_m" in a.follow_up_other));
-      if (a.follow_up_other && (!a.follow_up || !surLeJet)) {
+      const attaqueEnSuite = a.follow_up_other !== undefined && "attack_within_m" in a.follow_up_other;
+      const surLeCoup = a.trigger?.on === "roll" && (a.trigger.roll === "attack" || a.trigger.roll === "damage");
+      if (attaqueEnSuite ? !surLeCoup : a.follow_up_other && (!a.follow_up || !surLeJet)) {
         ctx.addIssue({ code: "custom", message: `« ${a.id} » : une suite sur une autre créature demande une suite et une réaction à un jet d'attaque (ou à ses dégâts, pour un allié).` });
       }
       for (const ops of [a.roll_operations ?? [], ...(a.variants ?? []).map((v) => v.roll_operations ?? [])]) {

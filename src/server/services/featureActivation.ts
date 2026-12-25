@@ -929,9 +929,11 @@ export async function activateFeature(
           : null
         : (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null)
       : null;
-    if (teleport.companions) {
+    // V4-197 (Vagabond des brumes) : la fiche du lanceur peut ajouter des compagnons à la téléportation de ce sort.
+    const compagnons = Math.max(teleport.companions ?? 0, sheet.teleportCompanions?.[params.ruleKey] ?? 0);
+    if (compagnons > 0) {
       const aM = (teleport.companions_within_m ?? 1.5).toLocaleString("fr-FR", { minimumFractionDigits: teleport.companions_within_m ? 0 : 2 });
-      phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à ${aM} m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);
+      phrasesTeleport.push(`${ctx.entityName} peut emmener ${compagnons} créature${compagnons > 1 ? "s" : ""} consentante${compagnons > 1 ? "s" : ""} à ${aM} m : le MJ pose ${compagnons > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);
     }
     if (teleport.swap_with && combatTp && moi && depuis) {
       // V4-113 (C12) : l'échange de places — l'autre créature à portée et vue ; chacun prend la place de l'autre.
@@ -1523,11 +1525,9 @@ export async function activateFeature(
       : []
   );
   const coutDansLAttaque = params.spell !== undefined ? coutDuSortDansLAttaque(sheet, { niveau: activation.cost.slot?.level ?? 0, cost: activation.cost.action }) : { kind: activation.cost.action };
-  // V4-197 (Frappe soudaine) : une suite enchaînée sur un coup peut offrir une attaque, sans rien payer elle-même.
-  const offreSansPayer = params.skipBudget && activation.offers_attack === true;
   const budget = params.skipBudget
-    ? accorde.length > 0 || offreSansPayer
-      ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, ...(offreSansPayer ? { once: [ONCE_ATTAQUE_OFFERTE] } : {}), callerIsGm: params.callerIsGm, callerId: params.callerId, epargner: posesIci })
+    ? accorde.length > 0
+      ? await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: "none", attacksPerAction: sheet.attacksPerAction, grants: accorde, callerIsGm: params.callerIsGm, callerId: params.callerId, epargner: posesIci })
       : null
     : await spendTurnBudgetFor(supabase, {
         campaignId: params.campaignId,

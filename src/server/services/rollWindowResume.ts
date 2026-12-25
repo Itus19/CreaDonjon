@@ -302,6 +302,10 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       : state.roll.target?.startsWith("participant:")
         ? state.roll.target.slice("participant:".length)
         : null;
+    // V4-197 (Frappe soudaine) : la suite est une nouvelle attaque de l'arme tenue, contre l'autre créature choisie.
+    if (c.attaqueEnSuite && c.autresCibles && cibleDuJet) {
+      suites.push(...(await jouerLesAttaquesEnRetour(supabase, { campaignId: params.campaignId, combatId: state.combatId, callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, retours: [{ actorId: c.actorId, cible: `participant:${cibleDuJet}`, melee: c.attaqueEnSuite.melee, cause: c.attaqueEnSuite.cause }] })));
+    }
     // V4-197 (Esquive des ombres) : la suite d'une réaction à une attaque qui vise celui qui réagit (se téléporter ensuite).
     const surSoi = cibleDuJet === null && state.roll.target === c.actorId;
     if (c.suite && (cibleDuJet || surSoi)) {
