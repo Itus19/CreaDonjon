@@ -1412,6 +1412,17 @@ export async function castSoloSpell(
       detail.buff = { effect: def.id, bearers: [`entity:${ctx.entityId}`] };
     } else if (def && params.campaignId) {
       const porteurs = (nommees.length > 0 ? nommees.map((c) => ({ id: c.id, label: c.label })) : [{ id: `entity:${ctx.entityId}`, label: who }]).filter((c) => !resistantes.has(c.id));
+      // V4-197 (Partage des sorts) : un sort qu'il lance sur lui-même touche aussi son compagnon, à portée de l'aptitude.
+      const partage = ctx.sheet.compagnon?.shareSpellsM ?? 0;
+      const surLui = porteurs.some((c) => c.id === `entity:${ctx.entityId}` || c.id === ctx.entityId);
+      if (partage > 0 && surLui) {
+        const { compagnonAPorteeDuSort } = await import("@/src/server/services/soloCompagnon");
+        const bete = await compagnonAPorteeDuSort(supabase, { campaignId: params.campaignId, pcId: ctx.entityId, metres: partage, combatId: running?.id ?? null });
+        if (bete && !porteurs.some((c) => c.id === bete.id)) {
+          porteurs.push(bete);
+          facts.push(`Partage des sorts : ${spell.label} touche aussi ${bete.label}.`);
+        }
+      }
       const poses: string[] = [];
       for (const c of porteurs) {
         const porteur: { entityId: string } | { participantId: string } = c.id.startsWith("participant:")

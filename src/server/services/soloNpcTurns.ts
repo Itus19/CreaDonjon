@@ -248,6 +248,8 @@ import { profilsDesCompagnonsAFiche } from "@/src/server/services/compagnonsAFic
 import { attaqueDeLArme, cleDEmplacement, garderPourSoigner, meilleureVisee, reserveDeSoin, type ActivationDeSoin } from "@/src/core/rules/compagnonAFiche";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
+import { MARQUE_DU_CHASSEUR } from "@/src/core/rules/rodeur";
+import { enMinutesDuMonde } from "@/src/core/rules/mortsAnimes";
 import { fauvesDeLAttaque } from "@/src/server/services/fauvesDuCoup";
 import type { Locale } from "@/src/i18n/request";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers, listItemCurseEffectsForEntity, updateFeatureEffect } from "@/src/server/repos/activeEffects";
@@ -5465,7 +5467,10 @@ async function jouerTourDesPnjSansSelles(
       // V4-184 : un spectre levé par une âme-en-peine (son maître n'est pas le personnage) vise l'ennemi debout le plus proche
       // quand sa cible est tombée.
       const cibleDOrdre = convoque.ordre?.cibleId ? lignes.find((l) => l.id === convoque.ordre!.cibleId && l.is_ally !== pnj.is_ally) : undefined;
-      const sansMaitrePj = convoque.maitreId !== pj.entity_id && !(cibleDOrdre && auCombat(cibleDOrdre));
+      // V4-197 (Compagnon primitif) : son maître Neutralisé (ou à terre), la bête agit d'elle-même, sur l'ennemi le plus proche.
+      const ligneDuMaitre = convoque.compagnon ? lignes.find((l) => l.entity_id === convoque.maitreId) : undefined;
+      const maitreNeutralise = ligneDuMaitre !== undefined && ((pv.get(ligneDuMaitre.id) ?? 0) <= 0 || empecheDAgir(etatsDe(ligneDuMaitre), [], definitions) !== null);
+      const sansMaitrePj = (convoque.maitreId !== pj.entity_id || maitreNeutralise) && !(cibleDOrdre && auCombat(cibleDOrdre));
       const repli = sansMaitrePj
         ? lignes.filter((l) => l.is_ally !== pnj.is_ally && auCombat(l) && !estObjetDeSort(l)).sort((a, b) => (at[pnj.id] && at[a.id] && at[b.id] ? distance(at[pnj.id]!, at[a.id]!) - distance(at[pnj.id]!, at[b.id]!) : Number(b.id === pj.id) - Number(a.id === pj.id)))[0]
         : undefined;
@@ -5484,11 +5489,48 @@ async function jouerTourDesPnjSansSelles(
         esquiver(pnj);
         continue;
       }
-      const sequence = Array.from({ length: convoque.parTour }, () => convoque.attaques[0]!);
+      // V4-197 (Coordination facilitée) : l'ordre peut la faire frapper en force plutôt que de son type habituel.
+      const enForce = convoque.ordre?.force === true;
+      const premiere = convoque.attaques[0]!;
+      const sequence = Array.from({ length: convoque.parTour }, () => (enForce ? { ...premiere, damage: premiere.damage.map((d) => ({ ...d, type: "force" })) } : premiere));
       const bonusC = surLePlanPnj(pnj) && at[cible.id] ? abriContre(pnj, cible) : 0;
       if (bonusC === null) {
         faits.push(`${pnj.label} n'a aucune ligne d'attaque sur ${cible.label}, entièrement à l'abri : elle prend l'action Esquiver.`);
         esquiver(pnj);
+        continue;
+      }
+      if (convoque.compagnon) {
+        // L'ordre ne vaut que pour ce tour : au suivant, sans nouvel ordre, elle esquive.
+        convoques = convoques.map((x) => (x.participantId === pnj.id ? { ...x, ordre: undefined } : x));
+        // V4-197 (Fureur bestiale) : sa première touche du tour sur la proie marquée par son maître ajoute le dé de la Marque.
+        const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+        effetsDuCombatLus ??= convoque.marqueDuMaitre ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true }) : effetsDuCombatLus;
+        const marquee = convoque.marqueDuMaitre !== undefined && effetsDuCombatLus !== undefined && marquesSurLaCible(effetsDuCombatLus, cible, convoque.maitreId, pcIds).marques.includes(MARQUE_DU_CHASSEUR);
+        let interrompu = false;
+        let marqueDonnee = !marquee;
+        for (const a of sequence) {
+          const avantLeCoup = pv.get(cible.id) ?? 0;
+          const coup = marqueDonnee ? a : { ...a, damage: [...a.damage, { count: convoque.marqueDuMaitre!.count, faces: convoque.marqueDuMaitre!.faces, bonus: 0, type: "force" }] };
+          if (await frapper(pnj, cible, [coup], "", bonusC)) {
+            interrompu = true;
+            break;
+          }
+          if ((pv.get(cible.id) ?? 0) < avantLeCoup) marqueDonnee = true;
+          if ((pv.get(cible.id) ?? 0) <= 0) break;
+        }
+        if (interrompu) break;
+        // V4-197 (Coordination facilitée) : l'action commune qu'elle prend en plus, par son action Bonus.
+        const commune = convoque.ordre?.commune;
+        if (commune === "dodge") {
+          esquiver(pnj);
+          faits.push(`${pnj.label} prend aussi l'action Esquiver.`);
+        } else if (commune === "help" && ligneDuMaitre?.entity_id) {
+          aideRecue = [...aideRecue.filter((id) => id !== ligneDuMaitre.entity_id), ligneDuMaitre.entity_id];
+          aideChangee = true;
+          faits.push(`${pnj.label} aide ${ligneDuMaitre.label} : avantage à sa prochaine attaque.`);
+        } else if (commune === "disengage" || commune === "dash") {
+          faits.push(`${pnj.label} prend aussi l'action ${commune === "dash" ? "Foncer" : "Se désengager"}.`);
+        }
         continue;
       }
       if (await frapper(pnj, cible, sequence, "", bonusC)) break;
@@ -7143,9 +7185,26 @@ async function jouerTourDesPnjSansSelles(
   // V4-123 : une créature convoquée à 0 PV disparaît (sa ligne quitte le combat).
   // V4-195 : sauf un mort-vivant animé, qui a sa page : il est détruit, reste à terre, et quitte la suite de son maître.
   const mortsDetruits = new Set<string>();
+  // V4-197 (Compagnon primitif) : la bête garde ses PV d'un combat à l'autre ; à 0, elle meurt (sa page reste), et son
+  // maître a une heure pour la ramener.
+  let betes = scene.compagnons;
+  for (const [maitre, c] of Object.entries(scene.compagnons ?? {})) {
+    if (c.mortA !== undefined) continue;
+    const l = lignes.find((y) => y.entity_id === c.entityId);
+    if (!l) continue;
+    const reste = Math.max(0, pv.get(l.id) ?? l.hp_current ?? 0);
+    if (reste <= 0) {
+      faits.push(`${l.label} tombe à 0 point de vie : la bête meurt. ${lignes.find((y) => y.entity_id === maitre)?.label ?? "Son maître"} a une heure pour la ramener (une action Magie et un emplacement de sort).`);
+      betes = { ...betes, [maitre]: { ...c, pv: 0, mortA: enMinutesDuMonde(scene.time) } };
+      convoques = convoques.filter((y) => y.participantId !== l.id);
+      continue;
+    }
+    const garde = l.hp_max !== null && reste >= l.hp_max ? null : reste;
+    if (garde !== c.pv) betes = { ...betes, [maitre]: { ...c, pv: garde } };
+  }
   for (const x of [...convoques]) {
     const l = lignes.find((y) => y.id === x.participantId);
-    if (!l || (pv.get(l.id) ?? 0) > 0) continue;
+    if (!l || (pv.get(l.id) ?? 0) > 0 || x.compagnon) continue;
     if (l.entity_id && (scene.mortsAnimes?.[x.maitreId] ?? []).some((m) => m.entityId === l.entity_id)) {
       faits.push(`${l.label} tombe à 0 point de vie : le mort-vivant est détruit.`);
       mortsDetruits.add(l.entity_id);
@@ -7400,7 +7459,7 @@ async function jouerTourDesPnjSansSelles(
   const vies = usagesNeufs.size > 0 ? await vieDesPnj(supabase, scene, params.campaignId, [...usagesNeufs.keys()]) : new Map();
   for (const [id, cles] of usagesNeufs) usagesPnj[id] = { retour: retourDesUsages(maintenant, vies.get(id) ?? null), cles };
   const usagesPnjChangent = usagesNeufs.size > 0;
-  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || mortsDetruits.size > 0 || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
+  if (present !== scene.present || espritsChanges || fini || aideChangee || familiers !== scene.familiers || betes !== scene.compagnons || mortsDetruits.size > 0 || pauseChangee || prepareesChangees || convoquesChanges || solChange || hantisesChangent || illusionsDesPnj.length > 0 || imagesChangent || usagesPnjChangent) {
     // Combat fini : l'aide n'a plus d'objet.
     const apres = await getSceneState(supabase, params.campaignId);
     if (apres) {
@@ -7409,6 +7468,7 @@ async function jouerTourDesPnjSansSelles(
         ...apres,
         present,
         familiers,
+        ...(betes ? { compagnons: betes } : {}),
         aideRecue: aideRecue.length > 0 && !fini ? aideRecue : undefined,
         npcEnPause: pause ?? undefined,
         actionsPreparees: preparees.length > 0 ? preparees : undefined,

@@ -18,7 +18,8 @@ const effetsPoses: { bearer: unknown; payload: unknown }[] = [];
 const effetsRetires: string[] = [];
 let effetsAppliques: { action: string; who?: string; key?: string }[] = [];
 let convoques: ConvoqueEnScene[] = [];
-let sceneEcrite: { convoques?: unknown } | null = null;
+let sceneEcrite: { convoques?: ConvoqueEnScene[]; compagnons?: Record<string, { pv: number | null; mortA?: number }> } | null = null;
+let compagnons: Record<string, { entityId: string; cle: string; pv: number | null }> | undefined;
 const supprimees: string[] = [];
 
 // V4-124 : les états du ruleset, sans base : ceux du SRD.
@@ -37,8 +38,9 @@ vi.mock("@/src/server/repos/sceneStates", () => ({
     time: { day: 1, hour: 12, minute: 0 },
     combatMinds: { combatId: "c1", agresseurId: "pj", cibleId: "garde", esprits: Object.fromEntries(lignes.filter((l) => !l.is_ally && l.entity_id).map((l) => [l.entity_id, { but, protege: null, mod: 0, etat: "combat", testes: ["half_hp", "outnumbered", "ally_down"] }])) },
     convoques,
+    compagnons,
   }),
-  putSceneState: async (_s: unknown, p: { state: { convoques?: unknown } }) => {
+  putSceneState: async (_s: unknown, p: { state: NonNullable<typeof sceneEcrite> }) => {
     sceneEcrite = p.state;
   },
 }));
@@ -124,6 +126,7 @@ beforeEach(() => {
   supprimees.length = 0;
   effetsAppliques = [];
   sceneEcrite = null;
+  compagnons = undefined;
 });
 
 describe("V4-123 — la créature convoquée au tour des PNJ", () => {
@@ -151,6 +154,46 @@ describe("V4-123 — la créature convoquée au tour des PNJ", () => {
     const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
     expect(faits).toContain("Esprit draconique tombe à 0 point de vie et disparaît.");
     expect(supprimees).toEqual(["p-esprit"]);
+    expect(sceneEcrite?.convoques).toBeUndefined();
+  });
+});
+
+describe("V4-197 — le compagnon primitif au tour des PNJ", () => {
+  const bete = (hp = 30): Ligne => ({ ...esprit(hp), id: "p-bete", entity_id: "bete", label: "Bête des roches", hp_max: 30 });
+  const frappe = { name: "Frappe", melee: true, ranged: false, attackBonus: 5, damage: [{ count: 1, faces: 8, bonus: 4, type: "piercing" }] };
+  const appel = (ordre?: ConvoqueEnScene["ordre"], parTour = 1): ConvoqueEnScene => ({ combatId: "c1", participantId: "p-bete", maitreId: "pj", noms: ["Bête des roches"], attaques: [frappe], parTour, compagnon: true, ...(ordre ? { ordre } : {}) });
+
+  it("sur ordre, elle frappe (deux fois avec la Fureur bestiale, en force si l'ordre le dit), puis l'ordre tombe", async () => {
+    lignes = [pj, bete(), garde];
+    compagnons = { pj: { entityId: "bete", cle: "bete-des-roches", pv: null } };
+    convoques = [appel({ cibleId: "p-garde", force: true }, 2)];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.filter((f) => f.startsWith("Bête des roches attaque le garde avec Frappe"))).toHaveLength(2);
+    expect(effetsAppliques.filter((e) => e.action === "deal_damage" && e.who === "participant:p-garde")).toHaveLength(2);
+    expect(sceneEcrite?.convoques?.[0]?.ordre).toBeUndefined();
+  });
+
+  it("sans ordre, elle esquive ; son maître Neutralisé, elle attaque d'elle-même", async () => {
+    lignes = [pj, bete(), garde];
+    compagnons = { pj: { entityId: "bete", cle: "bete-des-roches", pv: null } };
+    convoques = [appel()];
+    expect(await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).toContain("Bête des roches, sans ordre, prend l'action Esquiver.");
+    lignes = [{ ...pj, conditions: ["stunned"] }, bete(), garde];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.some((f) => f.startsWith("Bête des roches attaque le garde avec Frappe"))).toBe(true);
+  });
+
+  it("blessée, elle garde ses PV ; à 0 PV, elle meurt sans quitter le combat et peut être ramenée", async () => {
+    lignes = [pj, bete(12), garde];
+    compagnons = { pj: { entityId: "bete", cle: "bete-des-roches", pv: null } };
+    convoques = [appel()];
+    await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(sceneEcrite?.compagnons?.pj?.pv).toBe(12);
+    lignes = [pj, bete(0), garde];
+    const faits = await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" });
+    expect(faits.some((f) => f.startsWith("Bête des roches tombe à 0 point de vie : la bête meurt."))).toBe(true);
+    expect(supprimees).toEqual([]);
+    expect(sceneEcrite?.compagnons?.pj?.mortA).toBe(12 * 60 + 24 * 60);
     expect(sceneEcrite?.convoques).toBeUndefined();
   });
 });

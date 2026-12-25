@@ -12,7 +12,8 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { getRuleEntryForWorld, resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
-import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { actionCommuneDemandee, forceDemandee, paiementDeLOrdre, paiementDemande } from "@/src/core/rules/compagnonPrimitif";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { ActionCommuneJouee } from "@/src/server/services/actionsCommunesSolo";
 
@@ -142,7 +143,7 @@ export async function ordreAuxConvoquesEnCombat(supabase: TypedClient, params: {
  */
 export async function donnerOrdreSolo(
   supabase: TypedClient,
-  params: { campaignId: string; entityId: string; text: string; scene: SceneState },
+  params: { campaignId: string; entityId: string; text: string; scene: SceneState; /** V4-197 : la fiche du maître, pour payer l'ordre d'un compagnon. */ ctx?: CharacterActionContext; callerId?: string },
 ): Promise<(ActionCommuneJouee & { convoques: ConvoqueEnScene[] }) | null> {
   const miens = (params.scene.convoques ?? []).filter((x) => x.combatId === params.scene.activeCombatId && x.maitreId === params.entityId);
   if (miens.length === 0) return null;
@@ -153,9 +154,61 @@ export async function donnerOrdreSolo(
   if (!ordre) return null;
   const convoque = lu.lignes.find((l) => l.id === ordre.convoqueId)!;
   const cible = ordre.cibleId ? lu.lignes.find((l) => l.id === ordre.cibleId) : undefined;
+  const lui = vivants.find((x) => x.participantId === ordre.convoqueId);
+  if (lui?.compagnon) return ordreAuCompagnon(supabase, { ...params, lu, convoque, cible, convoqueEnScene: lui });
   const convoques = (params.scene.convoques ?? []).map((x) => (x.participantId === ordre.convoqueId ? { ...x, ordre: { cibleId: ordre.cibleId } } : x));
   const fait = cible
     ? `${lu.ligne.label} ordonne à ${convoque.label} d'attaquer ${cible.label} (aucune action) : elle le fera à son tour.`
     : `${lu.ligne.label} ordonne à ${convoque.label} de se protéger (aucune action) : à son tour, elle esquive.`;
   return { geste: { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu }, fait, aide: null, convoques };
+}
+
+/**
+ * V4-197 (Compagnon primitif) — l'ordre à la bête se paie : une attaque cédée de l'action Attaque pour sa frappe, ou
+ * l'action Bonus pour toute action (`paiementDeLOrdre`). Il ne vaut que pour son prochain tour. Avec Coordination
+ * facilitée, l'ordre payé par l'action Bonus lui fait prendre aussi une action commune nommée (Esquiver, Se
+ * désengager, Foncer, Aider), et la phrase peut lui faire frapper en force. Se protéger ne coûte rien : sans ordre,
+ * elle esquive déjà.
+ *
+ * Coût : une écriture du compte du tour du maître, celle que paie le geste.
+ */
+async function ordreAuCompagnon(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    entityId: string;
+    text: string;
+    scene: SceneState;
+    ctx?: CharacterActionContext;
+    callerId?: string;
+    lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>>;
+    convoque: CombatParticipantRow;
+    cible: CombatParticipantRow | undefined;
+    convoqueEnScene: ConvoqueEnScene;
+  },
+): Promise<ActionCommuneJouee & { convoques: ConvoqueEnScene[] }> {
+  const { lu, convoque, cible } = p;
+  const sansGeste = (fait: string, convoques = p.scene.convoques ?? []) => ({ geste: { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu }, fait, aide: null, convoques });
+  if (!cible) {
+    const convoques = (p.scene.convoques ?? []).map((x) => (x.participantId === convoque.id ? { ...x, ordre: undefined } : x));
+    return sansGeste(`${lu.ligne.label} laisse ${convoque.label} se protéger : sans ordre, elle esquive à son tour.`, convoques);
+  }
+  const offert = p.ctx?.sheet.compagnon;
+  const paiement = paiementDeLOrdre({
+    demande: paiementDemande(p.text),
+    frappe: true,
+    attaqueLibre: lu.budget.attacks > 0 || lu.budget.action > 0,
+    bonusLibre: lu.budget.bonus > 0,
+  });
+  if (!paiement.ok) return sansGeste(paiement.raison === "sans_bonus" ? `${lu.ligne.label} n'a plus d'action Bonus ni d'attaque à céder : ${convoque.label} ne reçoit pas l'ordre.` : `${lu.ligne.label} n'a plus d'attaque à céder : ${convoque.label} ne reçoit pas l'ordre.`);
+  const geste = await depenserGesteSolo(supabase, { campaignId: p.campaignId, entityId: p.entityId, cout: { kind: paiement.paiement === "bonus" ? "bonus" : "attack" }, attacksPerAction: p.ctx?.sheet.attacksPerAction ?? 1, ...(p.callerId ? { callerId: p.callerId } : {}) });
+  if (!geste) return sansGeste(`L'ordre à ${convoque.label} n'a pas pu se payer.`);
+  if (geste.interdit) return { geste, fait: `${lu.ligne.label} ne peut pas donner cet ordre : ${geste.interdit}.`, aide: null, convoques: p.scene.convoques ?? [] };
+  const commune = offert?.commonAction && paiement.paiement === "bonus" ? actionCommuneDemandee(p.text) : null;
+  const force = offert?.forceDamage === true && forceDemandee(p.text);
+  const convoques = (p.scene.convoques ?? []).map((x) => (x.participantId === convoque.id ? { ...x, ordre: { cibleId: cible.id, ...(commune ? { commune } : {}), ...(force ? { force: true as const } : {}) } } : x));
+  const paye = paiement.paiement === "bonus" ? "son action Bonus" : "une attaque de son action Attaque";
+  const nomsCommune = { dodge: "Esquiver", disengage: "Se désengager", dash: "Foncer", help: "Aider" } as const;
+  const fait = `${lu.ligne.label} ordonne à ${convoque.label} d'attaquer ${cible.label} (${paye}) : elle le fait à son tour${force ? ", en dégâts de force" : ""}${commune ? `, puis prend l'action ${nomsCommune[commune]}` : ""}.`;
+  return { geste: { budget: geste.budget, over: geste.over, neuf: geste.neuf, lu: geste.lu }, fait, aide: null, convoques };
 }

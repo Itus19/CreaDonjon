@@ -2,6 +2,8 @@ import "server-only";
 import { rangerLesFamiliers } from "@/src/core/rules/familier";
 import { mortsQuiSuivent } from "@/src/core/rules/mortsAnimes";
 import { convoquesDesMortsEntres } from "@/src/server/services/soloMortsAnimes";
+import { convoquesDesCompagnonsEntres } from "@/src/server/services/soloCompagnon";
+import { compagnonQuiSuit } from "@/src/core/rules/compagnonPrimitif";
 import { sceneEnPleinSoleil } from "@/src/server/services/pleinSoleil";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
@@ -19,7 +21,7 @@ import { espritDeCombat, type EspritDeCombat } from "@/src/core/rules/combatMind
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
-import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
+import { insertCombat, listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listRelationsOfTypesFromSources } from "@/src/server/repos/relations";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -140,6 +142,11 @@ export async function ouvrirCombatSolo(
       ...Object.entries(scene.familiers ?? {}).flatMap(([maitreId, f]) => (f.absent ? [] : [{ familierId: f.entityId, maitreId }])),
       // V4-195 : les morts-vivants animés qui obéissent encore se rangent de même dans le camp de leur maître.
       ...Object.keys(scene.mortsAnimes ?? {}).flatMap((maitreId) => mortsQuiSuivent(scene, maitreId).map((familierId) => ({ familierId, maitreId }))),
+      // V4-197 : le compagnon primitif vivant se range de même dans le camp de son maître.
+      ...Object.keys(scene.compagnons ?? {}).flatMap((maitreId) => {
+        const familierId = compagnonQuiSuit(scene.compagnons, maitreId);
+        return familierId ? [{ familierId, maitreId }] : [];
+      }),
     ],
   );
   // Reste de V3.2-66 : un agresseur caché (état Caché ou Invisible, ou une Discrétion réussie juste avant) surprend tout le camp d'en face.
@@ -220,7 +227,11 @@ export async function ouvrirCombatSolo(
   }
 
   // V4-195 : les morts-vivants animés entrés reçoivent leurs ordres comme des créatures convoquées.
-  const mortsConvoques = scene.mortsAnimes ? await convoquesDesMortsEntres(supabase, { worldId: params.worldId, scene, combatId: combat.id, entres }) : [];
+  const mortsConvoques = [
+    ...(scene.mortsAnimes ? await convoquesDesMortsEntres(supabase, { worldId: params.worldId, scene, combatId: combat.id, entres }) : []),
+    // V4-197 : le compagnon primitif entre chiffré par le profil du moment, avec les PV qu'il garde.
+    ...(scene.compagnons ? await convoquesDesCompagnonsEntres(supabase, { worldId: params.worldId, campaignId: params.campaignId, scene, combatId: combat.id, lignes: await listCombatParticipants(supabase, combat.id), locale: params.locale }) : []),
+  ];
 
   await setCombatStatus(supabase, { combatId: combat.id, status: "running", actorUserId: params.callerId });
   await putSceneState(supabase, {

@@ -1440,7 +1440,7 @@ function spellLevelAndSchool(raw: unknown): { level?: number; school?: string; l
 type EffectTarget = TargetRestriction;
 
 /** `sheet.spellcasting.slots` est deja le resultat combine (characterSheet(), V1-B1) : rien a recombiner ici. */
-function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {
+export function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {
   return ctx.sheet.spellcasting?.slots[slotLevel] ?? 0;
 }
 
