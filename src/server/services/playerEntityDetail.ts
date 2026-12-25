@@ -51,7 +51,7 @@ import { getRelationsGraph } from "@/src/server/services/relationsGraph";
 import { getCalendar } from "@/src/server/services/worlds";
 import { listVisibleRelations } from "@/src/server/services/relations";
 import { listEntitiesForWorld, listEntitiesByIds, type EntitySummary } from "@/src/server/repos/entities";
-import type { PublicBlock, PublicRelation } from "./publicShare";
+import { carteDuLieuPourLecteur, type PublicBlock, type PublicRelation } from "./publicShare";
 import { lairEntityIds, resolveLair } from "@/src/server/services/statblockLair";
 import { listPlayerVisibleEntityIds } from "@/src/server/services/entities";
 import { isJournalDraftHiddenFrom, SESSION_JOURNAL_KIND } from "@/src/server/services/sessionJournal";
@@ -232,7 +232,11 @@ const getPlayerVisibleBlocks = cache(async function getPlayerVisibleBlocks(
   const deguises = await Promise.all(
     visible.map(async (b) => (b.blockType === "inventory" ? { ...b, data: await inventaireVisible(supabase, { worldId, entityId: entity.id, userId, data: b.data }) } : b))
   );
-  return applyInlineImageVisibility(rawInlineIds, deguises);
+  // V4-85 (ADR 0185) : la carte d'un lieu se lit au prix de sa ville, comme en jeu, même quand la carte du monde est fermée à ce lecteur.
+  const auMarche = await Promise.all(
+    deguises.map(async (b) => (b.blockType === "price_list" ? { ...b, data: await carteDuLieuPourLecteur(supabase, entity.id, b.data) } : b))
+  );
+  return applyInlineImageVisibility(rawInlineIds, auMarche);
 });
 
 /**

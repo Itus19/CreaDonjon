@@ -333,6 +333,25 @@ export async function listEquippableBlocksForEntities(supabase: TypedClient, ent
   });
 }
 
+/**
+ * V4-85 — l'identifiant et la version du premier bloc d'un type dans un monde,
+ * sans son contenu : de quoi savoir si un calcul gardé vaut encore sans relire
+ * un bloc lourd (la carte du monde). Une ligne, sous la RLS de l'appelant.
+ */
+export async function getBlockVersionForWorld(supabase: TypedClient, worldId: string, blockType: string): Promise<{ id: string; version: number } | null> {
+  const { data, error } = await supabase
+    .from("blocks")
+    .select("id, version, entities!inner(world_id, deleted_at)")
+    .eq("block_type", blockType)
+    .eq("entities.world_id", worldId)
+    .is("entities.deleted_at", null)
+    .order("display_order")
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const ligne = data?.[0];
+  return ligne ? { id: ligne.id, version: ligne.version } : null;
+}
+
 export interface WorldBlockRow extends BlockRow {
   entity_name: string;
   entity_slug: string;

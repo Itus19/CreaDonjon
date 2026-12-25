@@ -16,8 +16,10 @@ import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { drawTableSlotsFromGeneratorBlock, findGeneratorBlockIdByKey } from "@/src/server/services/generators";
 import { infoboxEntriesByPlace, placeChain } from "@/src/server/services/sceneGeneration";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
-import { appliquerLePresentAuxPrix, multiplicateursDePrix, presentDe } from "@/src/core/worldgen/history/present";
-import { lireLaCarte } from "@/src/server/services/lieuxAlentour";
+import { familleDuPlat } from "@/src/core/economie/plats";
+import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
+import { villeDeLaScene } from "@/src/core/rules/scene";
+import { carteAuMarche } from "@/src/server/services/marche";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -93,27 +95,8 @@ export async function drawPriceListForLocation(
   const tier = wealth ? lodgingTierForWealth(wealth) : null;
   const lodging = tier ? await lodgingPrice(supabase, params.worldId, tier, params.locale) : null;
 
-  const carte = buildPriceList({ wealth, seed, lodging, menuSlots });
-  // V3.2-195 : la ville de la carte qui porte le lieu, au présent de l'histoire (famine, guerre).
-  const facteurs = multiplicateursDePrix(await presentDuLieu(supabase, params.worldId, chain));
-  return { data: { ...carte, offers: appliquerLePresentAuxPrix(carte.offers, facteurs) } };
-}
-
-/**
- * V3.2-195 — le présent de la ville de la carte qui contient le lieu
- * (`presentDe`), ou `null` : monde sans carte ou sans histoire, lieu hors
- * d'une ville de la carte, carte illisible pour l'appelant (bloc du MJ). Les
- * prix restent alors ceux d'avant. Coût : deux lectures (la frise et sa
- * carte), au tirage de la carte seulement.
- */
-async function presentDuLieu(supabase: TypedClient, worldId: string, chain: readonly string[]) {
-  const lue = await lireLaCarte(supabase, worldId);
-  if (!lue?.map.history) return null;
-  const parEntite = new Map(lue.map.places.map((p) => [p.entity.id, p.siteId]));
-  const siteId = chain.map((id) => parEntite.get(id)).find((id) => id !== undefined);
-  if (!siteId) return null;
-  const site = lue.map.world.sites.find((x) => x.id === siteId);
-  return presentDe(siteId, lue.map.history, site?.regionId);
+  // V4-85 : la carte garde les prix de base et la famille de chaque plat ; le prix d'ici se calcule à la lecture (`marche.ts`).
+  return { data: buildPriceList({ wealth, seed, lodging, menuSlots, familleDe: (label, group) => familleDuPlat(label, group, LEXIQUE_DES_PLATS_FR) }) };
 }
 
 /**
@@ -147,8 +130,9 @@ export async function drawPriceListForBlock(
  * détail se fige quand on le découvre), et l'auteur peut la corriger.
  *
  * Un lieu qui a déjà une carte la garde : rien n'est retiré ni réécrit, et
- * elle est rendue telle quelle. La carte rendue part à l'écran, qui la lit
- * aussitôt sans relire toute la page (docs/CABLAGE.md). Le
+ * elle est rendue. La carte rendue part à l'écran, qui la lit aussitôt sans
+ * relire toute la page (docs/CABLAGE.md) : elle est au prix du marché de la
+ * ville (V4-85), celle de la page garde les prix de base. Le
  * droit d'écrire est vérifié avant le tirage (docs/SECURITE.md §2) ; il est
  * vérifié une seconde fois par `createBlock`, qui reste la seule porte.
  *
@@ -167,10 +151,15 @@ export async function drawPriceListForScene(
   const allowed = await canUserEditEntityById(supabase, { entityId: location.id, userId: params.userId });
   if (!allowed) return { error: "forbidden" };
 
+  const auPrixDIci = async (carte: PriceListBlockData): Promise<PriceListBlockData> => ({
+    ...carte,
+    offers: (await carteAuMarche(supabase, { worldId: params.worldId, offers: carte.offers, siteId: villeDeLaScene(scene) })).offers,
+  });
+
   const existing = await listBlocksByTypeForEntities(supabase, [location.id], "price_list");
   if (existing.length > 0) {
     const parsed = zPriceListBlockData.safeParse(existing[0].data);
-    if (parsed.success) return { created: false, priceList: parsed.data };
+    if (parsed.success) return { created: false, priceList: await auPrixDIci(parsed.data) };
     console.error("Carte du lieu illisible, gardée telle quelle", location.id, parsed.error.issues);
     return { error: "write_failed" };
   }
@@ -186,5 +175,5 @@ export async function drawPriceListForScene(
     createdBy: params.userId,
     data: drawn.data,
   });
-  return written.ok ? { created: true, priceList: drawn.data } : { error: "write_failed" };
+  return written.ok ? { created: true, priceList: await auPrixDIci(drawn.data) } : { error: "write_failed" };
 }

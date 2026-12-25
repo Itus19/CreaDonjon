@@ -44,6 +44,8 @@ export interface TradeOfferEntry {
   ruleKey: string | null;
   /** V3.2-106 : la rubrique de la carte — un plat nourrit, une boisson abreuve (`survival.ts`). Absente : offre saisie sans carte. */
   group?: PriceListGroup;
+  /** V4-85 : pourquoi le prix s'écarte nettement de l'ordinaire, en une phrase prête pour les faits du tour. */
+  raisonDuPrix?: string;
 }
 
 /** Un objet du sac de la personne qui joue. */

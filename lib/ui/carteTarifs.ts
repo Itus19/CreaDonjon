@@ -4,6 +4,8 @@
  * la richesse retenue. Le composant ne fait que brancher.
  */
 import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
+import { familleDuPlat } from "@/src/core/economie/plats";
+import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
 import { PRICE_LIST_GROUPS, type PriceListGroup, type PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 
 export const LIBELLES_RUBRIQUES: Record<PriceListGroup, string> = {
@@ -28,6 +30,21 @@ export function idNouvelleOffre(offres: readonly PriceListOffer[], rubrique: Pri
   let n = offres.filter((o) => o.group === rubrique).length + 1;
   while (pris.has(`${rubrique}-${n}`)) n += 1;
   return `${rubrique}-${n}`;
+}
+
+/**
+ * V4-85 — une offre corrigée à la main. Un prix réécrit devient le prix payé :
+ * l'offre ne suit plus sa denrée (le wiki l'emporte). Un plat renommé ou
+ * changé de rubrique suit la denrée de son nouveau nom.
+ */
+export function corrigerOffre(avant: PriceListOffer, apres: PriceListOffer): PriceListOffer {
+  if (!avant.family) return apres;
+  const sansFamille = { ...apres };
+  delete sansFamille.family;
+  if (apres.price.amount !== avant.price.amount || apres.price.coin !== avant.price.coin) return sansFamille;
+  if (apres.label === avant.label && apres.group === avant.group) return apres;
+  const family = familleDuPlat(apres.label, apres.group, LEXIQUE_DES_PLATS_FR);
+  return family ? { ...sansFamille, family } : sansFamille;
 }
 
 /** Libellé de la richesse retenue (« Modeste ») d'après l'axe `wealth` du générateur Taverne ; la clé brute si l'axe ne la connaît pas. */

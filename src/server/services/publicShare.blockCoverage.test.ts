@@ -71,6 +71,9 @@ const NEEDS_SERVER_RESOLUTION: readonly BlockType[] = [
   // posés (« la bourse de Garin ») et leur place. Toujours réservé au MJ, et
   // écarté de la réponse publique avant tout filtrage, comme une intrigue.
   "space_plan",
+  // price_list (V3.2-9, V4-85) : les prix sont calculés ici d'après la carte du
+  // monde, réservée au MJ. Seules les offres sortent (ADR 0185).
+  "price_list",
 ];
 
 /**
@@ -99,9 +102,6 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // equippable (AG-19) : modificateurs, clés de sorts du ruleset, actions à
   // charges. Aucun identifiant d'entité à résoudre : la visibilité du bloc suffit.
   "equippable",
-  // price_list (V3.2-9) : libellés, prix et clés de règles (publiques). Aucun
-  // identifiant d'entité : la visibilité du bloc suffit.
-  "price_list",
   // settlement (G-3) : agrégats d'une ville (population, rang, biome, peuples,
   // métiers) et graine ; aucun identifiant d'entité, la visibilité du bloc suffit.
   "settlement",

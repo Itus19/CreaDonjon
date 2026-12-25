@@ -4,7 +4,7 @@ import { useState } from "react";
 import EmptyState from "@/components/shell/EmptyState";
 import { BoutonPetit, ChampListe, ChampTexte } from "@/components/rules/briques/ContexteBriques";
 import { remplacerA, retirerA } from "@/lib/ui/briquesRegle";
-import { LIBELLES_RUBRIQUES, idNouvelleOffre, libelleRichesse } from "@/lib/ui/carteTarifs";
+import { LIBELLES_RUBRIQUES, corrigerOffre, idNouvelleOffre, libelleRichesse } from "@/lib/ui/carteTarifs";
 import { CURRENCY_LABELS_FR } from "@/src/i18n/fr";
 import { CURRENCY_ORDER } from "@/src/core/rules/currency";
 import { PRICE_LIST_GROUPS, zPriceListBlockData, type PriceListBlockData, type PriceListGroup, type PriceListOffer } from "@/src/core/schemas/blocks/priceList";
@@ -48,7 +48,7 @@ export default function PriceListBlockEditor({ data, onChange, blockId }: { data
     }
   }
 
-  const majOffre = (i: number, offre: PriceListOffer) => onChange({ ...data, offers: remplacerA(data.offers, i, offre) });
+  const majOffre = (i: number, offre: PriceListOffer) => onChange({ ...data, offers: remplacerA(data.offers, i, corrigerOffre(data.offers[i], offre)) });
   function ajouterOffre(rubrique: PriceListGroup) {
     onChange({ ...data, offers: [...data.offers, { id: idNouvelleOffre(data.offers, rubrique), label: "Nouvelle offre", group: rubrique, price: { amount: 1, coin: "sp" } }] });
   }

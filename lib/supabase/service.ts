@@ -14,6 +14,10 @@ import type { Database } from "@/src/types/database";
  * juste avant — ce client n'a aucune notion de "monde autorise", tout ce
  * qu'il lit, il le lit vraiment.
  *
+ * V4-85 (ADR 0185) : un second usage, dans le meme fichier — calculer les
+ * prix d'un lieu pour une personne connectee, apres avoir relu ce lieu sous
+ * SA RLS (`carteDuLieuPourLecteur`). Seuls les prix sortent.
+ *
  * Ne jamais importer ce module depuis un fichier "use client", ni
  * l'utiliser pour autre chose que la lecture publique de partage (regle
  * absolue n°1 : la cle service role est strictement serveur).

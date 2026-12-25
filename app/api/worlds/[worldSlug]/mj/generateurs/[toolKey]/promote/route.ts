@@ -11,6 +11,8 @@ import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
 import { buildPriceList } from "@/src/core/rules/priceList";
+import { familleDuPlat } from "@/src/core/economie/plats";
+import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
 import type { PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { randomPoles, priorityFromPoles } from "@/src/core/psyche/random";
 import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/keys";
@@ -76,7 +78,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let priceList: { label: string; data: PriceListBlockData } | null = null;
   if (tool.promote.priceListSectionKey) {
     const pricedSlots = parsed.data.sections[tool.promote.priceListSectionKey]?.pricedSlots ?? [];
-    const data = buildPriceList({ wealth: null, seed: null, lodging: null, menuSlots: pricedSlots });
+    const data = buildPriceList({ wealth: null, seed: null, lodging: null, menuSlots: pricedSlots, familleDe: (label, group) => familleDuPlat(label, group, LEXIQUE_DES_PLATS_FR) });
     if (data.offers.length > 0) priceList = { label: "Carte et tarifs", data };
   }
 

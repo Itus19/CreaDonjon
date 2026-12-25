@@ -1,7 +1,7 @@
 import "server-only";
 import { isWikiHiddenKind } from "@/src/core/entities/systemKinds";
 import { cache } from "react";
-import { createClient as createSupabaseClient } from "@supabase/supabase-js";
+import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { createShareLinkServiceClient } from "@/lib/supabase/service";
 import { filterBlocks, filterSegments, type VisibilityLevel } from "@/src/core/visibility";
@@ -44,6 +44,8 @@ import { resolveMapSource, type MapSourceInfo } from "@/src/server/services/mapS
 import { listVisibleMapPins, type VisibleMapPin } from "@/src/server/services/mapPins";
 import { listVisibleMapRegions, type VisibleMapRegion } from "@/src/server/services/mapRegions";
 import type { FamilyTree } from "@/src/core/genealogy/buildFamilyTree";
+import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
+import { carteAuMarche } from "@/src/server/services/marche";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { resolveLair } from "@/src/server/services/statblockLair";
 import { buildEntityTree, withPlayerCharacterKinds, type EntityTreeGroup } from "@/src/core/entity-tree/build-tree";
@@ -511,6 +513,34 @@ const getPublicEntityBySlug = cache(async function getPublicEntityBySlug(
   return entity;
 });
 
+/**
+ * V4-85 (ADR 0185) — la carte et les tarifs d'un lieu au prix de sa ville. La
+ * carte du monde est réservée au MJ : elle se lit ici par la clé service, et
+ * seuls les PRIX en sortent, jamais la carte, ni une ville, ni la raison d'un
+ * écart. Un bloc illisible part tel quel, aux prix de base.
+ */
+async function carteAuPrixDIci(supabase: SupabaseClient<Database>, lieu: { worldId: string; locationId: string }, data: Json): Promise<Json> {
+  const carte = zPriceListBlockData.safeParse(data);
+  if (!carte.success) return data;
+  const { offers } = await carteAuMarche(supabase, { ...lieu, offers: carte.data.offers });
+  return { ...carte.data, offers } as unknown as Json;
+}
+
+/**
+ * La même chose pour une personne connectée (une joueuse à la table), depuis
+ * la page du lieu. Le droit passe d'abord : le lieu est relu avec le client de
+ * L'APPELANT, sous sa RLS, et le monde vient de cette ligne, jamais d'un
+ * paramètre. Un lieu qu'elle ne peut pas lire rend la carte telle quelle.
+ * Sans clé service (l'app installée sur un poste, V4-4), le calcul se fait
+ * avec les droits de l'appelant : le MJ garde les prix de la ville.
+ */
+export async function carteDuLieuPourLecteur(appelant: SupabaseClient<Database>, locationId: string, data: Json): Promise<Json> {
+  const lieu = await getEntityById(appelant, locationId);
+  if (!lieu) return data;
+  const lecteur = process.env.SUPABASE_SERVICE_ROLE_KEY ? createShareLinkServiceClient() : appelant;
+  return carteAuPrixDIci(lecteur, { worldId: lieu.world_id, locationId: lieu.id }, data);
+}
+
 /** Les blocs d'une fiche publique, deja filtres par visibilite — bloc puis segment, jamais l'un sans l'autre. */
 const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
   worldId: string,
@@ -551,7 +581,11 @@ const getPublicVisibleBlocks = cache(async function getPublicVisibleBlocks(
     .sort((a, b) => a.displayOrder - b.displayOrder);
   // Une image cachee l'est partout, texte compris : retiree des phrases avant
   // l'envoi, jamais seulement masquee (regle 5, ADR 0079).
-  return applyInlineImageVisibility(rawInlineIds, visible);
+  // V4-85 : la carte d'un lieu se lit au prix de sa ville.
+  const auPrixDIci = await Promise.all(
+    visible.map(async (b) => (b.blockType === "price_list" ? { ...b, data: await carteAuPrixDIci(supabase, { worldId, locationId: entity.id }, b.data) } : b))
+  );
+  return applyInlineImageVisibility(rawInlineIds, auPrixDIci);
 });
 
 /**

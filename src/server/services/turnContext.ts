@@ -30,9 +30,11 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
+import { ligneDuMarcheFr } from "@/src/i18n/denreesFr";
+import { carteAuMarche } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
-import type { SceneState } from "@/src/core/rules/scene";
+import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
@@ -815,10 +817,12 @@ function purseText(currency: Currency | null): string {
  * `price_list` du lieu) et l'ardoise du lieu (dans la scène, déjà lue). Une
  * seule lecture de plus par tour narré, sous la RLS de la personne qui joue :
  * une carte qu'elle ne voit pas n'entre pas dans le contexte (règle 11).
+ * V4-85 : les prix sont ceux de la ville (`carteAuMarche`), suivis d'une ligne
+ * par denrée dont le prix s'écarte nettement ou qui manque, avec la raison.
  */
 async function resolveMoney(
   supabase: TypedClient,
-  params: { playerEntityId: string; scene: SceneState | null }
+  params: { worldId: string; playerEntityId: string; scene: SceneState | null }
 ): Promise<Pick<TurnContextInput, "purse" | "priceList" | "tab">> {
   if (!params.scene) return {};
   const locationId = params.scene.locationId;
@@ -830,10 +834,12 @@ async function resolveMoney(
   if (inventory && !inventory.success) console.error("Inventaire illisible, bourse omise du contexte", params.playerEntityId, inventory.error.issues);
   if (priceList && !priceList.success) console.error("Carte du lieu illisible, omise du contexte", locationId, priceList.error.issues);
 
+  const carte = priceList?.success ? await carteAuMarche(supabase, { worldId: params.worldId, offers: priceList.data.offers, siteId: villeDeLaScene(params.scene) }) : null;
+
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
-    priceList: priceList?.success
-      ? priceList.data.offers.slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`)
+    priceList: carte
+      ? [...carte.offers.slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...carte.ecarts.map(ligneDuMarcheFr)]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };
@@ -966,7 +972,7 @@ export async function buildSoloTurnContext(
       today,
       scenesIntimes,
     }),
-    resolveMoney(supabase, { playerEntityId: params.playerEntityId, scene }),
+    resolveMoney(supabase, { worldId: params.worldId, playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
       : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
