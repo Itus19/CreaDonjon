@@ -3,7 +3,8 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { placesDeDanseSchema } from "@/lib/combats/schemas";
-import { placesDeLaDanseALaTable } from "@/src/server/services/reactionsTable";
+import { candidatsDuSoinALaTable, placesDeLaDanseALaTable } from "@/src/server/services/reactionsTable";
+import { regleQuiSoigne } from "@/src/core/rules/soinDeFin";
 import type { Locale } from "@/src/i18n/request";
 
 const zParams = z.object({ campaignId: z.string().uuid(), combatId: z.string().uuid() });
@@ -29,6 +30,15 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
+  // V4-197 (Illusion guérisseuse, esquisse A) : la demande de soin lit ici ses choix, comme la danse ses places.
+  if (regleQuiSoigne(parsed.data.regle)) {
+    const s = await candidatsDuSoinALaTable(supabase, { ...parsedParams.data, ...parsed.data, userId: user.id });
+    if (!s.ok) {
+      const { status, error } = MESSAGES[s.reason];
+      return NextResponse.json({ error }, { status });
+    }
+    return NextResponse.json({ soin: { montant: s.montant, candidats: s.candidats } }, { status: 200 });
+  }
   const r = await placesDeLaDanseALaTable(supabase, { ...parsedParams.data, ...parsed.data, userId: user.id, locale: (await getLocale()) as Locale });
   if (!r.ok) {
     const { status, error } = MESSAGES[r.reason];

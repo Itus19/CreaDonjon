@@ -3,7 +3,7 @@ import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
-import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
+import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
@@ -276,7 +276,7 @@ export async function activateFeature(
      * sont calculées ici ; `targetParticipantIds` dit alors, pour le MJ
      * seulement, celles qu'il garde (il en retire, n'en ajoute jamais).
      */
-    area?: { point?: { x: number; y: number }; aim?: { x: number; y: number } };
+    area?: { point?: { x: number; y: number }; aim?: { x: number; y: number }; /** V4-197 (esquisse A) : partir de son objet de sort. */ origin?: "own_object" };
     /**
      * V4-113 (brique C12) : le point d'arrivée d'une téléportation, sur le plan
      * du combat. Vérifié ici (portée, espace inoccupé, vu) avant toute dépense ;
@@ -514,17 +514,24 @@ export async function activateFeature(
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
+  // V4-197 (Invocation de réplique) : un sort peut partir de la réplique du lanceur. La portée et une zone posée en un
+  // point se mesurent depuis le lanceur ou depuis elle, au plus favorable ; une zone qui part du lanceur (cône, ligne)
+  // part d'elle quand la pose le demande (`area.origin`, esquisse A : les pastilles « Depuis »).
+  const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
   if (deZone && activation.targets.area) {
-    const zone = areaTargets({
-      area: activation.targets.area,
-      caster: { id: lanceur?.id ?? "", pos: posDe(lanceur) },
-      ...(params.area?.point ? { point: params.area.point } : {}),
-      ...(params.area?.aim ? { aim: params.area.aim } : {}),
-      ...(portee !== undefined ? { range: portee } : {}),
-      others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
-    });
+    const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
+      areaTargets({
+        area: activation.targets.area!,
+        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: posDe(depuis) },
+        ...(params.area?.point ? { point: params.area.point } : {}),
+        ...(params.area?.aim ? { aim: params.area.aim } : {}),
+        ...(portee !== undefined ? { range: portee } : {}),
+        others: participants.filter((p) => !estObjetDeSort(p)).map((p) => ({ id: p.id, pos: posDe(p) })),
+      });
+    const depuisLeLanceur = zoneDepuis(activation.targets.area.origin === "self" && params.area?.origin === "own_object" && replique ? replique : lanceur);
+    const zone = !depuisLeLanceur.ok && depuisLeLanceur.reason === "out_of_range" && replique && activation.targets.area.origin !== "self" ? zoneDepuis(replique) : depuisLeLanceur;
     // V4-171 : sans plan (moins de deux jetons posés), les cibles nommées passent, comme une portée non vérifiée (le solo sans plan, Renvoi des morts-vivants).
     const sansPlan = !zone.ok && zone.reason === "no_position" && params.targetParticipantIds.length > 0 && participants.filter((p) => posDe(p)).length < 2;
     // V4-167 (Aval de la terre) : « les créatures que vous choisissez dans la zone » : la joueuse aussi garde celles qu'elle veut.
@@ -543,7 +550,8 @@ export async function activateFeature(
   } else if (portee !== undefined && cibles.length > 0) {
     for (const id of cibles) {
       const cible = participants.find((p) => p.id === id);
-      const verdict = rangeCheck(posDe(origine), posDe(cible), portee);
+      const direct = rangeCheck(posDe(origine), posDe(cible), portee);
+      const verdict = direct === "out_of_range" && replique && !objetDuSort ? rangeCheck(posDe(replique), posDe(cible), portee) : direct;
       if (verdict === "out_of_range") return { ok: false, reason: "out_of_range", detail: cible?.label ?? id };
       // Sans plan (moins de deux jetons posés), rien à dire : la table joue comme avant.
       if (verdict === "unverified" && participants.filter((p) => posDe(p)).length >= 2) avertissements.push(`Portée non vérifiée pour ${cible?.label ?? id} : le MJ tranche.`);
@@ -867,7 +875,15 @@ export async function activateFeature(
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
     const decrit = teleport.to === "described";
-    const autreLigne = teleport.swap_with ? (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null) : null;
+    // V4-197 (Troc du filou) : `own_object:<règle>`, l'échange se fait avec l'objet de sort que qui agit a posé par cette règle.
+    const objetVise = teleport.swap_with?.startsWith(PREFIXE_PROPRE_OBJET) ? teleport.swap_with.slice(PREFIXE_PROPRE_OBJET.length) : null;
+    const autreLigne = teleport.swap_with
+      ? objetVise !== null
+        ? moi
+          ? objetDeSortDe(lignesTp, moi.id, objetVise)
+          : null
+        : (lignesTp.find((p) => `participant:${p.id}` === teleport.swap_with) ?? null)
+      : null;
     if (teleport.companions) {
       const aM = (teleport.companions_within_m ?? 1.5).toLocaleString("fr-FR", { minimumFractionDigits: teleport.companions_within_m ? 0 : 2 });
       phrasesTeleport.push(`${ctx.entityName} peut emmener ${teleport.companions} créature${teleport.companions > 1 ? "s" : ""} consentante${teleport.companions > 1 ? "s" : ""} à ${aM} m : le MJ pose ${teleport.companions > 1 ? "leurs jetons" : "son jeton"} à ${aM} m au plus de l'arrivée.`);

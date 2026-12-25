@@ -1,13 +1,14 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { catchUpCity, type CityCatchUp } from "@/src/core/intrigues/catchUp";
+import { catchUpCity, consignerLesTorts, type CityCatchUp } from "@/src/core/intrigues/catchUp";
+import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
 import { personStatesOf } from "@/src/core/intrigues/catchUp";
-import { ajouterAuBloc, entretenirLeBloc, renommerLesPersonnes, renommerUnTort, tortsDeLEvenement, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
+import { ajouterAuBloc, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
 import { zHistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
@@ -24,7 +25,7 @@ import { placeTypeOf } from "@/src/core/worldgen/placePresence";
 import type { Segment } from "@/src/core/schemas/entities/segments";
 import { DEFAULT_TABLE_SETTINGS } from "@/src/core/campaigns/tableSettings";
 import type { IntrigueTemplate } from "@/src/core/intrigues/template";
-import { sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
+import { enterScene, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { hastenIntrigue, startIntrigue, thwartIntrigue } from "@/src/core/intrigues/progress";
 import { helpSeeker, questFromClue, questFromHelp } from "@/src/core/intrigues/contact";
 import { destinyHasThread, type Destiny } from "@/src/core/intrigues/settings";
@@ -35,9 +36,20 @@ import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { offrirQuete } from "@/src/server/services/soloQuests";
 import { zQuestBlockData } from "@/src/core/schemas/blocks/quest";
 import { deleteBlock, getBlockById } from "@/src/server/repos/blocks";
-import { getAttitude, upsertAttitude } from "@/src/server/repos/psyche";
+import { getAttitude, listAttitudesTowardTarget, upsertAttitude } from "@/src/server/repos/psyche";
+import { NATURE_DU_TORT, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDuHautFait, type RumeurDuTort } from "@/src/core/intrigues/personnage";
+import { accepteLaReparation, approcheDeLEtape, faitDeLaFace, porteurDeLaFace, visePersonnage } from "@/src/core/intrigues/approche";
+import type { JoueurDuRattrapage } from "@/src/core/intrigues/catchUp";
+import type { CastPool } from "@/src/core/intrigues/casting";
+import type { WorldviewPoleKey } from "@/src/core/psyche/keys";
+import type { PisteDeRecherche } from "@/src/core/intrigues/germination";
+import { bandeDeRenommee, renommee } from "@/src/core/reputation/rumeur";
+import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
+import { formatCpFr } from "@/src/i18n/fr";
+import { lireLaReserveDeRumeurs } from "@/src/server/services/reputation";
+import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
-import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -147,6 +159,12 @@ export async function faireVivreLesIntrigues(
     arrival?: boolean;
     /** V3.2-145 : la session du tour qui fait vivre les intrigues ; ses écritures sont relevées pour « Annuler ce tour ». Absente hors d'un tour. */
     sessionId?: string;
+    /** V4-237 : la Perception passive du personnage, pour la filature d'une suite qui le vise. */
+    perceptionPassive?: number | null;
+    /** V4-237 : un passage même la semaine rattrapée, pour dénouer la réponse que le personnage vient de donner à une face. */
+    force?: boolean;
+    /** V4-237 : reçoit les faits que le personnage perçoit (une approche, la venue du porteur, le dénouement de sa réponse). */
+    faits?: string[];
   }
 ): Promise<SceneState> {
   const { scene } = params;
@@ -158,7 +176,7 @@ export async function faireVivreLesIntrigues(
   if (!city) return scene;
   const lastWeek = scene.intrigueWeeks?.[city.cityId] ?? null;
   const caughtUp = lastWeek !== null && lastWeek >= toWeek;
-  if (caughtUp && !params.arrival) return scene;
+  if (caughtUp && !params.arrival && !params.force) return scene;
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return scene;
   const releve = params.sessionId ? releveDuTour(supabase, { campaignId: params.campaignId, sessionId: params.sessionId, callerId: params.callerId }) : undefined;
   // V3.2-116 : la semaine est déjà rattrapée, mais on arrive dans un lieu : ses indices en attente s'y posent.
@@ -166,7 +184,7 @@ export async function faireVivreLesIntrigues(
     params.arrival ? poserLesIndicesALArrivee(supabase, { worldId: params.worldId, callerId: params.callerId, city, edges, locationId: scene.locationId!, relations, releve }) : Promise.resolve();
   // V3.2-144 : à l'arrivée, un chapitre du fil rouge encore à ouvrir justifie un passage complet, même la semaine déjà rattrapée.
   const chapitreAttendu = hasChaptersLeft(scene.redThread);
-  if (caughtUp && !chapitreAttendu) {
+  if (caughtUp && !chapitreAttendu && !params.force) {
     await arrive();
     return scene;
   }
@@ -193,11 +211,16 @@ export async function faireVivreLesIntrigues(
   const candidates = [...new Set(wikiRelations.filter((r) => (r.type === "works_at" || r.type === "located_in") && places.has(r.target)).map((r) => r.source))];
   const personalities = new Map<string, PersonalityBlockData>();
   const infoboxes = new Map<string, InfoboxEntry[]>();
+  // V4-237 : les convictions, pour savoir qui pardonne un aveu.
+  const convictions = new Map<string, Partial<Record<WorldviewPoleKey, number>>>();
   // V3.2-37 : la fiche et l'infobox en une lecture ; le métier donne l'archétype quand aucun n'est choisi à la main.
-  for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, ["personality", "infobox"]) : []) {
+  for (const b of candidates.length > 0 ? await listBlocksByTypesForEntities(supabase, candidates, ["personality", "infobox", "worldview"]) : []) {
     if (b.block_type === "personality") {
       const parsed = zPersonalityBlockData.safeParse(b.data);
       if (parsed.success) personalities.set(b.entity_id, parsed.data);
+    } else if (b.block_type === "worldview") {
+      const parsed = zWorldviewBlockData.safeParse(b.data);
+      if (parsed.success) convictions.set(b.entity_id, Object.fromEntries(parsed.data.poles.map((x) => [x.key, x.value])));
     } else {
       const parsed = zInfoboxBlockData.safeParse(b.data);
       if (parsed.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...parsed.data.entries]);
@@ -224,7 +247,7 @@ export async function faireVivreLesIntrigues(
   // V3.2-115 : les rancunes que le tamis trouve dans la chronique vivent aussi dans la ville d'exil, en notables.
   const rancunes = await rancunesDeLaVille(supabase, { worldId: params.worldId, cityId: city.cityId, siteId: settlement.siteId });
   const notables = avecRancunes(notablesOfCity(settlement, city.cityId), rancunes);
-  const wikiPool = poolFromWiki({
+  const wikiPoolNu = poolFromWiki({
     siteId: city.cityId,
     placeIds: places,
     relations: wikiRelations,
@@ -233,15 +256,29 @@ export async function faireVivreLesIntrigues(
     playerId: player,
     regime: regime ? regimeAt(regime, toWeek) : null,
   });
+  const wikiPool = { ...wikiPoolNu, people: wikiPoolNu.people.map((x) => (convictions.has(x.id) ? { ...x, valeurs: convictions.get(x.id)! } : x)) };
+  // V4-235/236 : la mémoire des torts entre dans le rattrapage, avec les rancunes de la chronique devenues torts anciens
+  // (leurs notables déjà devenus pages y prennent leur identifiant) : un tort peut faire naître une intrigue dès ce passage.
+  const lu = lireLesTorts(city.wrongs);
+  const anciens = rancunes.presentYear === null ? [] : tortsDesRancunes(rancunes.grudges, { cityId: city.cityId, siteId: settlement.siteId }, rancunes.presentYear, toWeek);
+  const swMat = (id: string) => materialized.get(id) ?? id;
+  const torts = lu === null ? undefined : anciens.reduce((b, t) => ajouterAuBloc(b, renommerUnTort(t, swMat), toWeek), renommerLesPersonnes(lu, materialized));
+  const vivier = withNotables(wikiPool, notables, materialized);
+  // V4-237 : le personnage vu du rattrapage : revenu d'ailleurs, sa Perception, ce que la ville dit de lui.
+  const joueur = player ? await joueurDuRattrapage(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: player, scene, edges, torts, vivier, gameSeed, toWeek, revient: params.arrival === true, perceptionPassive: params.perceptionPassive ?? null }) : undefined;
   const out = catchUpCity({
-    pool: withNotables(wikiPool, notables, materialized),
+    pool: vivier,
     population: settlement.population,
-    intrigues: stored.map((s) => s.state),
+    // V4-236 : une intrigue de suite nomme son tort par la victime ; un notable devenu page depuis y prend son identifiant.
+    intrigues: stored.map((s) => (s.state.wrongId ? { ...s.state, wrongId: renommerLIdentifiantDuTort(s.state.wrongId, swMat) } : s.state)),
     density: settings.solo_intrigue_density,
     destiny: settings.solo_destiny,
     gameSeed,
     lastWeek,
     toWeek,
+    ...(torts ? { wrongs: torts } : {}),
+    intrigueIds: stored.map((x) => x.block.entity_id),
+    ...(joueur ? { joueur } : {}),
   });
 
   // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
@@ -256,8 +293,6 @@ export async function faireVivreLesIntrigues(
   const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations, releve });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
-  // V4-235 : les rancunes de la chronique, torts anciens de la ville (leurs notables suivent leur page).
-  const anciens = rancunes.presentYear === null ? [] : tortsDesRancunes(rancunes.grudges, { cityId: city.cityId, siteId: settlement.siteId }, rancunes.presentYear, toWeek);
   await appliquer(supabase, {
     ...params,
     city,
@@ -271,18 +306,36 @@ export async function faireVivreLesIntrigues(
     relations: wikiRelations,
     clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId),
     releve,
-    torts: { week: toWeek, playerId: player, anciens, pages },
+    torts: { week: toWeek, playerId: player, pages, ...(torts ? { bloc: out.wrongs } : {}) },
   });
+  // V4-236 : qui a fui un tort le porte sur sa fiche, réservé au MJ.
+  for (const f of out.fuites) {
+    const person = pages.get(f.personId) ?? f.personId;
+    // Un notable sans page n'a pas de fiche où l'écrire : sa fuite vit dans la mémoire des torts.
+    if (isNotableId(person)) continue;
+    const date = sceneCalendarDate(f.week * 7 + 1, calendar);
+    await ecrireEtatSurLaFiche(supabase, { callerId: params.callerId, effect: { kind: "state", person, state: "fled" }, seed: gameSeed, name: "pour échapper à un tort", date, calendar, releve });
+  }
   await arrive(wikiRelations);
+  // V4-237 : ce que le personnage perçoit cette semaine des suites qui le visent, puis celle qui vient à lui.
+  params.faits?.push(...out.approches.filter((a) => a.week === toWeek).map((a) => a.fait));
+  let sceneDuTour = scene;
+  if (player && !params.force && !scene.confrontation) {
+    const venue = await faireVenirLePorteur(supabase, { worldId: params.worldId, scene, player, stored, changes: resolved.changed, bloc: out.wrongs, vivier, notables });
+    if (venue) {
+      sceneDuTour = venue.scene;
+      params.faits?.push(venue.fait);
+    }
+  }
 
   const opened = chapitre ? resolved.changed.find((c) => c.index === null && c.state.redThreadChapter === chapitre.state.redThreadChapter) : undefined;
   if (redThread && opened && player) {
-    const template = INTRIGUE_TEMPLATES.find((t) => t.key === opened.state.templateKey)!;
+    const template = templateByKey(opened.state.templateKey)!;
     const instigator = opened.state.roles[template.roles[0]!.key] ?? null;
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
     if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template, releve });
   }
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -392,7 +445,7 @@ async function chapitreDu(
   const chapter = nextChapter(p.thread, level);
   if (chapter === null) return null;
   const casting = castChapter({ thread: p.thread, chapter, templates: INTRIGUE_TEMPLATES, pool: p.pool, playerId: p.playerEntityId });
-  const template = casting ? INTRIGUE_TEMPLATES.find((t) => t.key === casting.templateKey) : undefined;
+  const template = casting ? templateByKey(casting.templateKey) : undefined;
   if (!casting || !template) return null;
   const step = startIntrigue(casting, template, p.week);
   return { index: null, state: { ...step.state, redThreadChapter: chapter }, events: step.events };
@@ -463,7 +516,7 @@ async function appliquer(
     callerId: string;
     city: CityFound;
     places: ReadonlySet<string>;
-    out: CityCatchUp;
+    out: Pick<CityCatchUp, "changed">;
     stored: { block: BlockRow; state: CityCatchUp["changed"][number]["state"] }[];
     regime: RegimeBlockData | null;
     /** V3.2-35 : les événements de la semaine ont déjà déplacé `regime`, à écrire même sans effet d'intrigue. */
@@ -475,10 +528,11 @@ async function appliquer(
     /** V3.2-112 : pendant un tour (intrigue déjouée), chaque effet de bord est relevé pour « Annuler ce tour ». */
     releve?: Releve;
     /**
-     * V4-235 : la semaine du passage, le personnage joué (jamais dans `knownBy`), les torts
-     * anciens à ajouter (rancunes de la chronique) et les notables devenus pages.
+     * V4-235 : la semaine du passage, le personnage joué (jamais dans `knownBy`) et les notables devenus pages.
+     * V4-236 : `bloc`, la mémoire des torts que le rattrapage a déjà tenue pour ses intrigues ; absente (une
+     * intrigue contrecarrée), le bloc de la ville. Les changements venus d'ailleurs (un chapitre) y sont consignés ici.
      */
-    torts: { week: number; playerId: string | null; anciens?: readonly Wrong[]; pages?: ReadonlyMap<string, string> };
+    torts: { week: number; playerId: string | null; pages?: ReadonlyMap<string, string>; bloc?: WrongsBlockData };
   }
 ): Promise<void> {
   const known = new Set(p.relations.map((r) => `${r.source}\u001f${r.type}\u001f${r.target}`));
@@ -486,10 +540,13 @@ async function appliquer(
   let regimeTouched = p.regimeTouched ?? false;
   const dateOf = (week: number) => sceneCalendarDate(week * 7 + 1, p.calendar);
   const clues: { seed: number; clue: ResolvedClue }[] = [];
-  const nouveauxTorts: Wrong[] = [];
+  const lu = p.torts.bloc ?? lireLesTorts(p.city.wrongs);
+  let torts: WrongsBlockData | null = lu;
+  /** Identifiant provisoire du rattrapage → fiche de l'intrigue. */
+  const fiches = new Map<string, string>();
 
   for (const change of p.out.changed) {
-    const template = INTRIGUE_TEMPLATES.find((t) => t.key === change.state.templateKey);
+    const template = templateByKey(change.state.templateKey);
     if (!template) continue;
 
     // 1. Le bloc de l'intrigue : mis à jour, ou né avec sa fiche.
@@ -534,10 +591,13 @@ async function appliquer(
       }
     }
 
+    // V4-235/236 : les torts de ses événements, écrits plus bas en une fois dans le bloc de la ville. Le rattrapage
+    // a déjà consigné les siens (ils ont un identifiant) ; il reste ceux d'un chapitre ou d'une intrigue contrecarrée.
+    if (change.id) fiches.set(change.id, intrigueId);
+    if (torts && (!p.torts.bloc || !change.id)) torts = consignerLesTorts(torts, change, template, intrigueId, p.torts.playerId);
+
     // 2. Ce qui s'est passé, dans l'ordre.
     for (const event of change.events) {
-      // V4-235 : les torts de l'événement, écrits plus bas en une fois dans le bloc de la ville.
-      nouveauxTorts.push(...tortsDeLEvenement(event, change.state, template, intrigueId, p.torts.playerId));
       for (const effect of event.effects) {
         if (effect.kind === "wrong") continue;
         if (effect.kind === "regime") {
@@ -556,10 +616,10 @@ async function appliquer(
   }
 
   if (regimeTouched && regime) await ecrireRegime(supabase, { ...p, regime, releve: p.releve });
-  await ecrireTorts(supabase, {
+  if (torts) await ecrireTorts(supabase, {
     callerId: p.callerId,
     city: p.city,
-    torts: [...(p.torts.anciens ?? []), ...nouveauxTorts],
+    bloc: renommerLesIntrigues(torts, fiches),
     week: p.torts.week,
     pages: p.torts.pages ?? new Map(),
     intrigues: [...p.stored.map((x) => x.state), ...p.out.changed.map((c) => c.state)],
@@ -752,13 +812,22 @@ async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: 
   else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "regime" });
 }
 
+/** V4-236 — La mémoire des torts de la ville, lue ; `null` si le bloc est illisible (rien n'y sera écrit). */
+function lireLesTorts(row: BlockRow | null): WrongsBlockData | null {
+  if (!row) return DEFAULT_WRONGS_BLOCK_DATA;
+  const parsed = zWrongsBlockData.safeParse(row.data);
+  if (parsed.success) return parsed.data;
+  console.error("Mémoire des torts illisible, rien n'y est écrit", row.id);
+  return null;
+}
+
 /**
- * V4-235 — La mémoire des torts de la ville (bloc `wrongs`, ADR 0184) : les
- * notables devenus pages y prennent leur identifiant, les torts nouveaux s'y
- * ajoutent (un tort déjà connu ne s'ajoute pas deux fois), puis l'entretien
- * de la semaine (auteur mort : orphelin ; usé : éteint). Rien ne s'écrit
- * quand rien ne change. L'écriture est relevée (`block_before` ou
- * `block_created`) : « Annuler ce tour » défait les torts du tour.
+ * V4-235 — La mémoire des torts de la ville (bloc `wrongs`, ADR 0184), telle
+ * que le passage l'a tenue (V4-236 : le rattrapage y a écrit ses torts, ses
+ * réponses et ses dénouements) : les notables devenus pages y prennent leur
+ * identifiant, puis l'entretien de la semaine (auteur mort : orphelin ; usé :
+ * éteint). Rien ne s'écrit quand rien ne change. L'écriture est relevée
+ * (`block_before` ou `block_created`) : « Annuler ce tour » défait les torts du tour.
  *
  * Coût : aucune lecture (le bloc est lu avec le régime) ; une écriture au plus.
  */
@@ -767,7 +836,7 @@ async function ecrireTorts(
   p: {
     callerId: string;
     city: CityFound;
-    torts: readonly Wrong[];
+    bloc: WrongsBlockData;
     week: number;
     pages: ReadonlyMap<string, string>;
     intrigues: readonly IntrigueState[];
@@ -775,18 +844,13 @@ async function ecrireTorts(
   }
 ): Promise<void> {
   const existing = p.city.wrongs;
-  const parsed = existing ? zWrongsBlockData.safeParse(existing.data) : null;
-  if (existing && !parsed?.success) {
-    console.error("Mémoire des torts illisible, rien n'y est écrit", existing.id);
-    return;
-  }
-  const avant: WrongsBlockData = parsed?.success ? parsed.data : DEFAULT_WRONGS_BLOCK_DATA;
+  const avant = lireLesTorts(existing);
+  if (avant === null) return;
   const sw = (id: string) => p.pages.get(id) ?? id;
-  let bloc = renommerLesPersonnes(avant, p.pages);
-  for (const t of p.torts) bloc = ajouterAuBloc(bloc, renommerUnTort(t, sw), p.week);
+  let bloc = renommerLesPersonnes(p.bloc, p.pages);
   const morts = new Set(Object.entries(personStatesOf(p.intrigues)).filter(([, s]) => s === "dead").map(([id]) => sw(id)));
   bloc = entretenirLeBloc(bloc, p.week, morts);
-  if (bloc === avant) return;
+  if (JSON.stringify(bloc) === JSON.stringify(avant)) return;
 
   if (existing) {
     if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: existing.id, data: existing.data });
@@ -1020,7 +1084,7 @@ async function poserLesIndicesALArrivee(
   const here = blocks.flatMap((b) => {
     const parsed = zIntrigueBlockData.safeParse(b.data);
     if (!parsed.success || parsed.data.siteId !== p.city.cityId || parsed.data.status !== "active") return [];
-    const template = INTRIGUE_TEMPLATES.find((t) => t.key === parsed.data.templateKey);
+    const template = templateByKey(parsed.data.templateKey);
     return template ? [{ block: b, state: parsed.data, template }] : [];
   });
   const waiting = here.filter(({ state, template }) => openedClues(state, template).some((c) => !c.person && state.placedClues?.[c.key] === undefined));
@@ -1092,7 +1156,7 @@ async function habillerUneIntrigue(
   const waitingIndex = born ? -1 : p.stored.findIndex((s, i) => undressed(s.state) && !changedIndexes.has(i));
   const candidate = born ?? (waitingIndex >= 0 ? { index: waitingIndex, state: p.stored[waitingIndex]!.state, events: [] } : p.changes.find((c) => c.index !== null && undressed(c.state)));
   if (!candidate) return p.changes;
-  const template = INTRIGUE_TEMPLATES.find((t) => t.key === candidate.state.templateKey);
+  const template = templateByKey(candidate.state.templateKey);
   if (!template) return p.changes;
   const provider = await resolveProviderForCampaign(supabase, { userId: p.callerId, campaignId: p.campaignId });
   if (!provider) return p.changes;
@@ -1167,7 +1231,7 @@ export async function contrecarrerIntrigueDeQuete(
     .find((x) => x.parsed.success && x.parsed.data.questBlockId === p.questBlockId && x.parsed.data.status === "active");
   if (!found || !found.parsed.success) return false;
   const state = found.parsed.data;
-  const template = INTRIGUE_TEMPLATES.find((t) => t.key === state.templateKey);
+  const template = templateByKey(state.templateKey);
   const scene = await getSceneState(supabase, p.campaignId);
   if (!template || !scene) return false;
   const week = weekOfDay(scene.time.day);
@@ -1197,7 +1261,7 @@ export async function contrecarrerIntrigueDeQuete(
     callerId: p.callerId,
     city,
     places: placesOfCity(state.siteId, edges),
-    out: { changed: [{ index: 0, state: step.state, events: step.events }], lastWeek: week, weeksSimulated: 0 },
+    out: { changed: [{ index: 0, state: step.state, events: step.events }] },
     stored: [{ block: found.block, state }],
     regime: regimeParsed?.success ? regimeParsed.data : null,
     settlement: settlementForGame(settlementParsed.data, gameSeed),
@@ -1539,4 +1603,186 @@ async function renommerLaFiche(supabase: TypedClient, p: { callerId: string; ent
     isPublic: entity.is_public,
   });
   if (!res.ok) console.error("Fiche d'intrigue non renommée après son habillage", p.entityId, res.reason);
+}
+
+/** V4-237 — Un haut fait tel qu'il vient d'être écrit (`pc_deeds`), pour le tort qu'il laisse. */
+export interface HautFaitEcrit {
+  id: string;
+  kind: DeedKind;
+  gravity: DeedGravity;
+  victimId: string | null;
+  witnessIds: readonly string[];
+  anonymousWitnesses: number;
+  named: boolean;
+}
+
+/**
+ * V4-237 (specs/intrigues.md §15.1) — Les actes du personnage écrivent des
+ * torts dans la mémoire de la ville de leur lieu, dans le même tour que leur
+ * haut fait : c'est le moteur qui les a jugés, jamais le récit.
+ *
+ * Un témoin sait que c'est lui si son nom a été dit, ou s'il le connaissait
+ * déjà : il l'a déjà vu faire (`npc_knowledge`, source `observation`) ou il a
+ * une attitude envers lui (`entity_attitudes`). Frapper qui menait contre lui
+ * une intrigue de suite (le vengeur) écrit un tort de rang supérieur, qui
+ * répond au premier.
+ *
+ * « Annuler ce tour » défait le tort avec le haut fait : le bloc `wrongs` est
+ * relevé avant l'écriture (`block_before`, ou `block_created`), comme le
+ * reste du tour, et le haut fait part par son `source_event_id`.
+ *
+ * Coût, seulement pour un acte qui écrit un tort (rare) : l'arbre des lieux,
+ * les blocs de la ville, ce que les témoins savent du personnage et leurs
+ * attitudes, les intrigues du monde ; une écriture du bloc et un relevé.
+ */
+export async function consignerLesTortsDuPersonnage(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; callerId: string; sessionEventId: string; pcEntityId: string; placeId: string | null; hour: number; faits: readonly HautFaitEcrit[] }
+): Promise<number> {
+  const utiles = p.faits.filter((f) => f.victimId !== null && f.gravity !== "mineur" && NATURE_DU_TORT[f.kind] !== undefined);
+  if (utiles.length === 0 || !p.placeId) return 0;
+  const edges = await listPartOfRelationsForWorld(supabase, p.worldId);
+  const city = await findCity(supabase, p.placeId, edges);
+  if (!city) return 0;
+  const avant = lireLesTorts(city.wrongs);
+  if (avant === null) return 0;
+  const temoins = [...new Set(utiles.flatMap((f) => f.witnessIds))];
+  const [savoirs, attitudes, intrigueBlocks, evenement] = await Promise.all([
+    listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: temoins }),
+    listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: temoins, targetEntityId: p.pcEntityId }),
+    listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"),
+    getSessionEventById(supabase, p.sessionEventId),
+  ]);
+  const connaissent = new Set([...savoirs.filter((k) => k.source === "observation").map((k) => k.knowerId), ...attitudes.map((a) => a.source_entity_id)]);
+  const intrigues = intrigueBlocks.flatMap((b) => {
+    const lu = zIntrigueBlockData.safeParse(b.data);
+    const template = lu.success ? templateByKey(lu.data.templateKey) : undefined;
+    return lu.success && template ? [{ state: lu.data, template }] : [];
+  });
+  const semaine = weekOfDay(Math.floor(p.hour / 24));
+  let bloc = avant;
+  for (const f of utiles) {
+    const repondA = tortAuquelIlRepond(f.victimId!, intrigues, bloc, p.pcEntityId);
+    const tort = tortDuHautFait({ ...f, isTrue: true }, { semaine, siteId: city.cityId, pcId: p.pcEntityId, connaissentLePersonnage: connaissent, repondA });
+    if (tort) bloc = ajouterAuBloc(bloc, tort, semaine);
+  }
+  if (bloc === avant) return 0;
+  const releve = evenement ? releveDuTour(supabase, { campaignId: p.campaignId, sessionId: evenement.session_id, callerId: p.callerId }) : undefined;
+  await ecrireTorts(supabase, { callerId: p.callerId, city, bloc, week: semaine, pages: new Map(), intrigues: intrigues.map((i) => i.state), releve });
+  return bloc.live.length - avant.live.length;
+}
+
+/**
+ * V4-237 (specs/intrigues.md §15.4) — Le personnage vu du rattrapage de la
+ * ville : revenu d'ailleurs (les suites qui le visent l'ont attendu), sa
+ * Perception passive, sa renommée ici et ce que la rumeur apporte à la
+ * recherche de chaque tort (`pisteDuTort`).
+ *
+ * Coût : rien de plus sans tort vivant ; sinon la réserve de rumeurs
+ * (`lireLaReserveDeRumeurs` : les hauts faits, rien d'autre s'il n'y en a pas).
+ */
+async function joueurDuRattrapage(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; pcEntityId: string; scene: SceneState; edges: PartOfEdge[]; torts: WrongsBlockData | undefined; vivier: CastPool; gameSeed: number; toWeek: number; revient: boolean; perceptionPassive: number | null }
+): Promise<JoueurDuRattrapage> {
+  const base: JoueurDuRattrapage = { perceptionPassive: p.perceptionPassive, ...(p.revient ? { absentJusqua: p.toWeek - 1 } : {}) };
+  if (!p.torts || p.torts.live.length === 0) return base;
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges });
+  if (!reserve) return base;
+  const rumeurs: RumeurDuTort[] = reserve.ville.map((r) => ({ deedId: r.deedId, deedKind: r.deedKind, victimId: reserve.victimes.get(r.deedId) ?? null, isTrue: r.isTrue, portee: r.portee, kind: r.kind }));
+  const pistes = new Map<string, PisteDeRecherche>();
+  for (const t of p.torts.live) {
+    const piste = pisteDuTort(t, rumeurs, { pcId: p.pcEntityId, vivier: p.vivier, graine: p.gameSeed });
+    if (piste.portee !== undefined) pistes.set(t.id, piste);
+  }
+  return { ...base, renommee: bandeDeRenommee(renommee(reserve.ville)), ...(pistes.size > 0 ? { pistes } : {}) };
+}
+
+/**
+ * V4-237 (§15.3) — Une suite qui vise le personnage est arrivée à sa face :
+ * son porteur vient à lui. Il entre dans la scène, la scène retient la
+ * confrontation (`scene.confrontation`), et le fait dit ce qu'il veut et à
+ * quel prix. La réponse se lit au tour suivant (`repondreALaConfrontation`).
+ * Une face à la fois ; un porteur sans page (un notable) attend d'en avoir une.
+ *
+ * Coût : rien sans face en attente ; sinon les noms du porteur et de la
+ * victime, et les intrigues du monde seulement pour une suite née ce passage.
+ */
+async function faireVenirLePorteur(
+  supabase: TypedClient,
+  p: {
+    worldId: string;
+    scene: SceneState;
+    player: string;
+    stored: { block: BlockRow; state: IntrigueState }[];
+    changes: CityCatchUp["changed"];
+    bloc: WrongsBlockData;
+    vivier: CastPool;
+    notables: { people: readonly Notable[] };
+  }
+): Promise<{ scene: SceneState; fait: string } | null> {
+  if (!p.scene.locationId) return null;
+  const changes = new Map(p.changes.map((c) => [c.index, c]));
+  const etats: { index: number | null; state: IntrigueState }[] = [
+    ...p.stored.map((s, index) => ({ index, state: changes.get(index)?.state ?? s.state })),
+    ...p.changes.filter((c) => c.index === null).map((c) => ({ index: null, state: c.state })),
+  ];
+  for (const e of etats) {
+    const template = templateByKey(e.state.templateKey);
+    if (!template || e.state.status !== "active" || !e.state.face || e.state.face.answer || !visePersonnage(e.state, template, p.player)) continue;
+    const approche = approcheDeLEtape(e.state, template);
+    const porteurId = e.state.roles[template.roles[0]!.key] ?? null;
+    const tort = p.bloc.live.find((t) => t.id === e.state.wrongId);
+    if (approche?.kind !== "face" || !porteurId || isNotableId(porteurId) || !tort) continue;
+    let blockId = e.index !== null ? p.stored[e.index]!.block.id : null;
+    if (blockId === null) {
+      const blocs = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+      blockId = blocs.find((b) => {
+        const lu = zIntrigueBlockData.safeParse(b.data);
+        return lu.success && lu.data.seed === e.state.seed;
+      })?.id ?? null;
+      if (blockId === null) continue;
+    }
+    const [porteur, victimePage] = await listEntitiesByIds(supabase, [porteurId, tort.victimId]).then((rows) => [rows.find((r) => r.id === porteurId), rows.find((r) => r.id === tort.victimId)] as const);
+    if (!porteur) continue;
+    const victime = victimePage?.name ?? p.notables.people.find((n) => n.id === tort.victimId)?.label ?? "la victime";
+    const archetype = p.vivier.people.find((x) => x.id === tort.victimId)?.archetype ?? null;
+    const prixCp = approche.sorte === "embuscade" ? null : prixDeLaReparation(tort, palierDeLaVictime(archetype));
+    const scene = enterScene(p.scene, { entityId: porteurId, zone: approche.sorte === "embuscade" ? "engaged" : "near", disposition: "vient à vous" });
+    return {
+      scene: { ...scene, confrontation: { blockId, porteurId, sorte: approche.sorte, prixCp, accepteLArgent: accepteLaReparation(approche.sorte, porteurDeLaFace(p.vivier, porteurId), tort), locationId: p.scene.locationId } },
+      fait: faitDeLaFace(approche.sorte, { porteur: porteur.name, tort, victime, prix: prixCp === null ? null : formatCpFr(prixCp) }),
+    };
+  }
+  return null;
+}
+
+/**
+ * V4-237 (§15.4) — La réponse du personnage à une face, notée sur
+ * l'intrigue (`face.answer`) avec son relevé pour « Annuler ce tour » ; le
+ * passage forcé qui suit la dénoue (`denouerLaFace`). Rend vrai si le bloc a
+ * changé.
+ *
+ * Coût : une lecture du bloc, un relevé, une écriture.
+ */
+export async function noterLaReponseALaFace(
+  supabase: TypedClient,
+  p: { blockId: string; callerId: string; sessionId: string | undefined; answer: NonNullable<NonNullable<IntrigueState["face"]>["answer"]> }
+): Promise<boolean> {
+  const row = await getBlockById(supabase, p.blockId);
+  const lu = row ? zIntrigueBlockData.safeParse(row.data) : null;
+  if (!row || !lu?.success || !lu.data.face || lu.data.status !== "active") return false;
+  const next: IntrigueState = { ...lu.data, face: { ...lu.data.face, answer: p.answer } };
+  if (p.sessionId) await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: lu.data });
+  const saved = await updateBlockContent(supabase, {
+    id: row.id,
+    expectedVersion: row.version,
+    display: row.display,
+    data: next,
+    visibilityLevel: "gm",
+    visibilityScopeId: null,
+    changedBy: p.callerId,
+  });
+  if (!saved.ok) console.error("Réponse à la face non notée", row.id, saved.reason);
+  return saved.ok;
 }

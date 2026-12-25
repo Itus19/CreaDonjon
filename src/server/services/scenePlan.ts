@@ -2,7 +2,7 @@ import "server-only";
 import { poserDernierPas } from "@/src/core/rules/dernierPas";
 import { disperserLesGaz, eteindreLesFlammes, eteindreLesFlammesPortees } from "@/src/server/services/souffleDuVent";
 import { lanterneSuitLePas } from "@/src/server/services/lanterneAuPas";
-import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { estObjetDeSort, origineNommee } from "@/src/core/rules/targeting";
 import { murQuiBloqueLePas } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -1019,7 +1019,15 @@ export async function abriDuLieuSansPlan(supabase: TypedClient, scene: SceneStat
  */
 export async function ciblesDeZoneDuPj(
   supabase: TypedClient,
-  params: { campaignId: string; casterEntityId: string; aimId: string; zone: ZoneDeSort; presents: readonly { id: string }[] },
+  params: {
+    campaignId: string;
+    casterEntityId: string;
+    aimId: string;
+    zone: ZoneDeSort;
+    presents: readonly { id: string }[];
+    /** V4-197 (Invocation de réplique, Incantation) : la phrase qui lance le sort, et les règles dont l'objet de sort peut servir d'origine. */
+    origine?: { phrase: string; regles: readonly string[] };
+  },
 ): Promise<string[] | null> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return null;
@@ -1032,8 +1040,12 @@ export async function ciblesDeZoneDuPj(
       const pos = { x: Number(r.pos_x), y: Number(r.pos_y) };
       if (r.entity_id === params.casterEntityId) lanceur = pos;
       // Une créature à terre (0 PV) n'est plus une cible de la zone.
-      else if (r.hp_current !== 0) at.set(`participant:${r.id}`, pos);
+      else if (r.hp_current !== 0 && !estObjetDeSort(r)) at.set(`participant:${r.id}`, pos);
     }
+    // V4-197 (Incantation) : « depuis <son objet> » — la zone part de l'objet de sort que la phrase nomme, comme s'il s'y tenait.
+    const sienne = rows.find((r) => r.entity_id === params.casterEntityId);
+    const objet = params.origine && sienne ? rows.find((r) => estObjetDeSort(r) && r.summoned_by === sienne.id && r.rule_key !== null && params.origine!.regles.includes(r.rule_key) && r.pos_x !== null && r.pos_y !== null && origineNommee(params.origine!.phrase, r.label)) : undefined;
+    if (objet) lanceur = { x: Number(objet.pos_x), y: Number(objet.pos_y) };
   } else {
     const pos = scene.positions;
     if (!pos || pos.locationId !== scene.locationId || pos.room !== pieceCourante(scene)) return null;

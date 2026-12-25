@@ -1,5 +1,5 @@
 import { SeededRng } from "../dice/rng";
-import type { PersonalityPoleKey } from "../psyche/keys";
+import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
@@ -25,6 +25,8 @@ export interface CastPerson {
   /** Son archétype de vie (V3.2-29), s'il est connu. */
   archetype: string | null;
   poles: Partial<Record<PersonalityPoleKey, number>>;
+  /** V4-237 — Ses convictions (bloc `worldview`), quand il en a : la clémence pardonne un aveu. */
+  valeurs?: Partial<Record<WorldviewPoleKey, number>>;
   isPlayer: boolean;
 }
 
@@ -58,6 +60,13 @@ export interface CastOptions {
    * conditions ne s'appliquent pas à lui (le fil rouge est le lien).
    */
   fated?: string;
+  /**
+   * V4-236 — Des rôles déjà posés (rôle → personne) : une intrigue de suite
+   * a pour instigateur le porteur du tort et pour cible son auteur. Un rôle
+   * posé n'a que ce candidat, et ni ses conditions ni les filtres du rôle
+   * (destinée, instigateur occupé) ne s'appliquent à lui : le tort est le lien.
+   */
+  fixed?: Readonly<Record<string, string>>;
 }
 
 export interface IntrigueCasting {
@@ -159,6 +168,8 @@ export function castIntrigue(
   // le retour arrière ne retire donc rien du générateur, et la distribution
   // ne dépend que de la graine et du vivier.
   const orders = template.roles.map((role) => {
+    const posee = options.fixed?.[role.key];
+    if (posee !== undefined) return pool.people.filter((p) => p.id === posee);
     const order = shuffle(pool.people.filter((p) => eligible(p, role, pool, options)), rng);
     const fated = role.playerEligible && options.fated ? order.find((p) => p.id === options.fated) : undefined;
     return fated ? [fated, ...order.filter((p) => p !== fated)] : order;
@@ -173,7 +184,7 @@ export function castIntrigue(
     for (const person of orders[i]!) {
       if (++steps > maxSteps) return false;
       if (used.has(person.id)) continue;
-      const isFated = role.playerEligible && person.id === options.fated;
+      const isFated = (role.playerEligible && person.id === options.fated) || options.fixed?.[role.key] === person.id;
       if (!isFated && !role.conditions.every((c) => meets(person, c, cast, index))) continue;
       cast.set(role.key, person);
       used.add(person.id);

@@ -277,6 +277,8 @@ Liste fermée (`WRONG_ANSWERS`) : `avenge`, `seek_author`, `complain`, `demand_r
 
 **La riposte ne dépasse pas le tort.** Le gabarit de suite est choisi dans la bande de la gravité : seul un tort `death` (ou `legendaire`) ouvre un gabarit dont une issue tue. Exception rare, à graine fixe : un porteur dont `impulse_prudence` dépasse 60 monte d'un cran une fois sur cinq (« la colère dépasse le tort »).
 
+**Réglages faits en codant (V4-236, `TABLE_DES_REPONSES`, `src/core/intrigues/germination.ts`).** Trois écarts de la table ci-dessus, pour tenir les cibles qui suivent : `nothing` est retenue au-dessus d'un poids de **1,2** (et non 2 : un tort marquant tout frais pèse 2 pour sa victime, qui restait les bras croisés une fois sur deux) et par un motif `revenge` ou `reputation` ; `avenge` est aussi retenue par la prudence (`impulse_prudence` < −30) et l'empathie (`empathy_hardness` > 30), sans quoi deux psychés opposées se vengeaient autant l'une que l'autre. On ne redemande pas ce qu'on vous a refusé : une réponse qui a échoué n'est plus offerte au même porteur pour le même tort. Une riposte prend la gravité du tort auquel elle répond (ni plus, ni moins). Un tort a quatre réponses au plus ; après, il ne fait plus rien naître. « Notable », pour la puissance d'un auteur : noble, marchand établi, prêtre (`ARCHETYPES_NOTABLES`).
+
 **Cibles de réglage**, sur le vivier d'essai et cent graines : entre 35 et 50 % des torts notables ne donnent rien ou la fuite ; entre 10 et 25 % des torts marquants ; la vengeance ne dépasse pas 30 % des réponses aux torts marquants ; deux porteurs de psyché opposée répondent différemment au même tort dans plus de huit cas sur dix.
 
 ### 13.3 Ce que devient un tort
@@ -344,6 +346,20 @@ Ces étapes sont des événements de scène imposés par l'intrigue : elles ne p
 | Tuer le vengeur | Un nouveau tort `death`, de rang supérieur, porté par ceux qui restent |
 
 Le vengeur devient une personne suivie : sa page, sa psyché, ses relations. La table de prix de la réparation est une donnée du noyau que l'auteur valide (règle 8) ; aucun chiffre ne vient de l'IA.
+
+### 15.5 Ce que le code a fixé (V4-237, 23 décembre 2026)
+
+Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la rumeur, le prix) et `src/core/intrigues/approche.ts` (les étapes d'approche, la face, les réponses) ; le serveur dans `consignerLesTortsDuPersonnage` (`intrigues.ts`) et `repondreALaConfrontation` (`confrontation.ts`).
+
+- **Natures.** `meurtre` et `victoire` → `death`, `agression` → `injury`, `vol` et `escroquerie` → `theft`, `trahison` → `betrayal`, `humiliation` → `humiliation`. Un haut fait `mineur`, sans victime ou faux n'écrit rien. La victime vivante d'une blessure, d'une humiliation ou d'une trahison sait qui ; elle ne porte jamais son propre meurtre.
+- **Témoins sans nom** (`seenBy`) : + 0,05 par témoin à la chance de trouver, trois au plus ; un indice (`clue`) compte comme un indice de la recherche. La rumeur apporte sa portée ; déformée en « mauvais coupable », elle désigne un innocent, de préférence quelqu'un de passage (voyageur, marchand ambulant, pèlerin, messager, journalier, malfrat). Une rumeur fausse qui accuse le personnage le désigne à tort.
+- **Renommée.** La bande de renommée du personnage dans la ville (`specs/reputation.md` §3) entre dans le calcul de puissance du §13.2.
+- **Les approches**, par gabarit de suite : `vengeance_de_sang` (on se renseigne : signe ; on l'épie : filature, Perception passive DD 14 ; embuscade : face), `represailles` (préparatifs : signe ; affront : face), `plainte` (plainte et témoins : signes ; jugement : face), `prix_du_sang` (demande : face), `chantage` (lettre : signe ; premier paiement : face). Une filature qu'il ne remarque pas ne se dit pas.
+- **La face** arrête l'intrigue : elle ne se dénoue jamais hors de la scène. Le porteur entre dans la scène, la scène retient `confrontation`, et la réponse se lit dans la phrase du tour suivant, par une liste fermée de tournures (`reponseALaFace`), comme le racket des brigands. Une embuscade n'attend pas : le combat s'ouvre, surpris si sa Perception passive est sous 14. Quitter le lieu sans répondre, c'est se dérober ; à la deuxième dérobade, c'est un refus. Absent de la ville, il est attendu : l'étape ne court pas.
+- **Les réponses** : payer débite la bourse si le porteur accepte l'argent (une vengeance de sang pour un mort ne s'achète pas auprès d'un porteur dur ou vengeur) ; une bourse trop maigre ne note rien. Avouer suffit devant un porteur clément (`mercy_justice` > 30, à défaut `empathy_hardness` > 30). Mentir : Tromperie contre DD 12 ; réussi, la recherche repart avec un malus (chance divisée par deux). On ne ment pas au maître chanteur. Refuser : la demande échoue (la rancune s'alourdit), l'affront est rendu, le jugement reste pendant (la loi vient avec V4-47), le maître chanteur parle (les porteurs savent). Une issue ne frappe jamais le personnage hors de la scène (ni geôle, ni ruine sur le papier).
+- **Le prix de la réparation** : le train de vie de la victime (palier tiré de son archétype, `modeste` par défaut) multiplié par 30 jours (`marquant`), 365 (`grave`) ou 3 650 (`legendaire`). À valider par l'auteur.
+- **Annuler le tour** retire le haut fait par `source_event_id`, remet le bloc `wrongs` par son relevé et la réponse notée sur l'intrigue par `intrigue_before`.
+- **En attente** : la famille de la victime (§16.2) arrive avec V4-238.
 
 ## 16. Les familles au présent (V4-238, V4-239)
 
@@ -434,7 +450,11 @@ Au rattrapage hebdomadaire d'une ville (§6) :
 4. **La peur.** Plus de trois morts d'intrigue en cinquante-deux semaines dans une ville moyenne (au prorata de la population) : les réponses mortelles se rabattent sur `complain` ou `flee`.
 5. **Le hasard ensuite.** S'il reste de la place et qu'aucun tort au-dessus du seuil n'attend, `chooseIntrigue` tire comme aujourd'hui : c'est ce qui ouvre des chaînes neuves dans une ville calme.
 
-Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin.
+6. **L'épuisement** (ajouté par V4-236, `villeEpuisee`). Une ville dont 15 % des gens sont hors jeu (morts, en prison, disparus, en fuite) a peur, quel que soit le compte des morts : plus de réponse mortelle ni de fuite, et le tirage au sort écarte les gabarits qui ôtent quelqu'un. La banque tirée au sort, à elle seule, menait le vivier d'essai au-delà d'un quart de hors-jeu en deux ans ; la peur s'étend aussi au tirage (plus de gabarit qui tue).
+
+Le fil rouge (§7) n'est pas touché : ses chapitres s'ouvrent par leur propre chemin, et ne tirent jamais un gabarit de suite (`FOLLOW_UP_TEMPLATES` est une liste à part ; `templateByKey` cherche dans les deux).
+
+**L'issue d'une suite sans le personnage.** La vengeance et le chantage aboutissent, comme toute intrigue. La plainte aboutit d'après le régime (`issueDeLaSuite` : 0,5 + légitimité/200 − corruption/200, −0,2 contre un notable dans une ville corrompue, borné de 0,1 à 0,9), règle par défaut tant que V4-47 n'est pas fait. Le prix du sang est refusé par un auteur égoïste (`altruism_selfishness` < −20) ou bien plus puissant ; refusé, le tort pèse 1,5 fois plus (deux fois au plus, `aggravation`).
 
 **Cibles de réglage**, vivier d'essai, cent semaines, vingt graines : au moins une chaîne de trois intrigues liées dans quinze graines sur vingt ; aucune graine où plus d'un quart du vivier est mort, en prison ou en fuite ; la moitié au moins des intrigues nées restent des tirages au sort.
 

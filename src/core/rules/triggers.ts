@@ -358,6 +358,8 @@ export type EffectNode =
       creature_choices?: CreatureChoices;
       /** V4-122 : une seule à la fois — la créature déjà convoquée par cette règle est renvoyée (le familier remplacé). */
       replaces?: boolean;
+      /** V4-197 (Invocation de réplique) : un objet de sort posé à `placement_m` au plus, puis déplacé de `per_turn_m` par tour. */
+      object_move?: { placement_m: number; per_turn_m: number };
     }
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
   /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
@@ -514,7 +516,7 @@ export type ResolvedEffect =
    * (`slot.level` compris), pour le profil en formules de la créature
    * (`creatureProfile`). Lus une fois par le service, jamais stockés.
    */
-  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean }
+  | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean; /** V4-197 */ object_move?: { placement_m: number; per_turn_m: number } }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
   | { action: "roll"; label: string; value: number }
   /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
@@ -725,6 +727,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       variant: z.string().min(1).max(40).optional(),
       creature_choices: zCreatureChoices.optional(),
       replaces: z.boolean().optional(),
+      object_move: z.object({ placement_m: z.number().min(0).max(300), per_turn_m: z.number().min(0).max(300) }).strict().optional(),
     }),
     z
       .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
@@ -1243,6 +1246,7 @@ function resolveEffect(
           caster_numbers: refContext(ctx, fired),
           ...(effect.variant ? { variant: effect.variant } : {}),
           ...(effect.replaces ? { replaces: true } : {}),
+          ...(effect.object_move ? { object_move: effect.object_move } : {}),
         },
         branch: [],
       };

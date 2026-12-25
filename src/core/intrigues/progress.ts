@@ -53,6 +53,37 @@ export const zIntrigueState = z.object({
   placedClues: z.record(z.string(), z.string().min(1)).optional(),
   /** V3.2-114 — un chapitre du fil rouge (son indice, à partir de 0) : l'intrigue est menée par l'ennemi du fil. */
   redThreadChapter: z.number().int().min(0).max(20).optional(),
+  /** V4-236 — le tort dont naît une intrigue de suite (specs/intrigues.md §18.2). Sans changer `__v`. */
+  wrongId: z.string().min(1).max(200).optional(),
+  /**
+   * V4-236 — la phase de recherche (§14) : le porteur ne sait pas qui est
+   * l'auteur. La cible reste vide et l'intrigue n'avance pas tant qu'il ne
+   * l'a pas trouvé ; `since` est la semaine où il a commencé à chercher.
+   */
+  seeking: z.object({ since: z.number().int(), malus: z.boolean().optional() }).optional(),
+  /**
+   * V4-237 — La suite qui vise le personnage joué ne se dénoue jamais hors de
+   * sa présence : arrivée à l'étape où l'on vient à lui (§15.3), elle
+   * l'attend. `since` : la semaine où elle s'est arrêtée ; `tries` : les fois
+   * où il s'est dérobé ; `answer` : ce qu'il a répondu, que le prochain passage
+   * du moteur dénoue (`denouerLaFace`). Sans changer `__v`.
+   */
+  face: z
+    .object({
+      since: z.number().int(),
+      tries: z.number().int().min(0).max(5).optional(),
+      answer: z
+        .object({
+          geste: z.enum(["reparer", "avouer", "mentir", "refuser", "attaquer", "fuir"]),
+          /** Pour `reparer` : le prix a été payé (le porteur l'a accepté et la bourse suffisait). */
+          paye: z.boolean().optional(),
+          /** Pour `mentir` : le jet de Tromperie, lancé par le serveur, a réussi. */
+          reussi: z.boolean().optional(),
+          week: z.number().int(),
+        })
+        .optional(),
+    })
+    .optional(),
 });
 export type IntrigueState = z.infer<typeof zIntrigueState>;
 
@@ -87,7 +118,7 @@ export interface IntrigueEvent {
   effects: ResolvedEffect[];
   clues: ResolvedClue[];
   /** Pour `fizzled` : qui manquait. */
-  reason?: "instigator_lost" | "target_lost";
+  reason?: "instigator_lost" | "target_lost" | "search_abandoned";
 }
 
 export interface IntrigueStep {
@@ -255,6 +286,11 @@ export function thwartIntrigue(state: IntrigueState, template: IntrigueTemplate,
     state: next,
     events: [{ week, kind: "thwarted", stageKey: null, effects: resolveAll(template.outcomes.failure, (e) => resolveEffect(e, state.roles)), clues: [] }],
   };
+}
+
+/** V4-237 — Les effets d'une issue, rapportés aux personnes qui tiennent les rôles. */
+export function outcomeEffects(state: Pick<IntrigueState, "roles">, template: IntrigueTemplate, outcome: "success" | "failure"): ResolvedEffect[] {
+  return resolveAll(template.outcomes[outcome], (e) => resolveEffect(e, state.roles));
 }
 
 /**

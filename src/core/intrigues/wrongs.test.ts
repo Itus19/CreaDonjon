@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { templateByKey } from "./gabaritsDeSuite";
 import { catchUpCity } from "./catchUp";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import { advanceIntrigue, startIntrigue, thwartIntrigue, type IntrigueState } from "./progress";
@@ -337,7 +338,7 @@ describe("à graine fixe", () => {
   const tortsDuRattrapage = (gameSeed: number) => {
     const out = catchUpCity({ pool: VIVIER_ESSAI, population: 5_000, intrigues: [], density: "turbulent", destiny: "anonymous", gameSeed, lastWeek: 0, toWeek: 26 });
     return out.changed.flatMap((c, i) =>
-      c.events.flatMap((ev) => tortsDeLEvenement(ev, c.state, INTRIGUE_TEMPLATES.find((t) => t.key === c.state.templateKey)!, `intrigue-${i}`))
+      c.events.flatMap((ev) => tortsDeLEvenement(ev, c.state, templateByKey(c.state.templateKey)!, `intrigue-${i}`))
     );
   };
 

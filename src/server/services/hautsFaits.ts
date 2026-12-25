@@ -10,6 +10,7 @@ import { insertNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import { insertPcDeeds } from "@/src/server/repos/pcDeeds";
 import { listRelationsForEntity } from "@/src/server/repos/relations";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { consignerLesTortsDuPersonnage } from "@/src/server/services/intrigues";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -90,7 +91,23 @@ export async function ecrireHautsFaits(supabase: TypedClient, scene: ScenaDuHaut
       proposalId: f.proposalId,
     };
   });
-  await insertPcDeeds(supabase, lignes);
+  const ids = await insertPcDeeds(supabase, lignes);
+  // V4-237 : un acte grave laisse aussi un tort dans la mémoire de la ville, d'où une histoire peut naître.
+  try {
+    await consignerLesTortsDuPersonnage(supabase, {
+      worldId: scene.worldId,
+      campaignId: scene.campaignId,
+      callerId: scene.callerId,
+      sessionEventId: scene.sessionEventId,
+      pcEntityId: scene.pcEntityId,
+      placeId: scene.placeId,
+      hour: scene.hour,
+      faits: lignes.flatMap((l, i) => (ids[i] ? [{ id: ids[i]!, kind: l.kind, gravity: l.gravity, victimId: l.victimEntityId, witnessIds: l.witnessIds, anonymousWitnesses: l.anonymousWitnesses, named: l.named }] : [])),
+    });
+  } catch (e) {
+    // Le haut fait est écrit ; sans son tort, aucune histoire n'en naîtra, mais le tour passe.
+    console.error("Tort du personnage non consigné", e);
+  }
   await insertNpcKnowledge(supabase, {
     campaignId: scene.campaignId,
     subjectId: scene.pcEntityId,

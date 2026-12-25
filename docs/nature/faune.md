@@ -2,13 +2,16 @@
 
 **Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-73), relue et validée par l'auteur le même jour. Ce document est la source de `data/nature/faune.json` et `abondance.json` (V4-74). Le SRD ne donne aucun habitat : tout ce qui suit est du contenu maison.
 
-## 1. Les 85 bêtes du SRD 2024
+## 1. Les bêtes du SRD 2024
 
-Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par script le 9 décembre 2026.
+Les clés sont celles de `data/srd/srd-2024.json`. Les 91 bêtes et nuées y sont, ce qu'un test vérifie (V4-74) : six manquaient à la liste du 9 décembre (allosaure, ankylosaure, archélon, hippopotame, mouche géante, ptéranodon).
 
 | Clé du SRD | Nom | Rôle | Biomes | Relief | Viande (kg) | Peau à vendre |
 |---|---|---|---|---|---|---|
+| `allosaurus` | Allosaure | `predator` | terres perdues |  | 0 | non |
+| `ankylosaurus` | Ankylosaure | `big_game` | terres perdues |  | 1500 | oui |
 | `ape` | Grand singe | `big_game` | forêt tropicale humide, forêt tropicale à saison sèche |  | 40 | non |
+| `archelon` | Archélon | `big_game` | côtes et mer ; terres perdues |  | 600 | oui (écaille) |
 | `baboon` | Babouin | `big_game` | savane | collines | 8 | non |
 | `badger` | Blaireau | `small_game` | forêt tempérée, prairie |  | 4 | oui |
 | `bat` | Chauve-souris | `vermin` | grottes, tous biomes sauf glacier |  | 0 | non |
@@ -37,6 +40,7 @@ Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par
 | `giant-crab` | Crabe géant | `predator` | côtes et mer | côte | 10 | non |
 | `giant-crocodile` | Crocodile géant | `predator` | marais (chaud), forêt tropicale humide, côtes et mer (chaud) | eau douce, côte | 300 | oui |
 | `giant-fire-beetle` | Scarabée de feu géant | `vermin` | grottes ; forêt tropicale humide |  | 0 | non |
+| `giant-fly` | Mouche géante | `domestic` | hors nature |  | 0 | non |
 | `giant-frog` | Grenouille géante | `predator` | marais, forêt tropicale humide |  | 10 | non |
 | `giant-goat` | Chèvre géante | `big_game` | tous sauf côtes et mer, glacier | collines, montagne | 80 | oui |
 | `giant-hyena` | Hyène géante | `predator` | savane, désert chaud |  | 0 | oui |
@@ -54,6 +58,7 @@ Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par
 | `giant-wolf-spider` | Araignée-loup géante | `predator` | prairie, savane, désert chaud |  | 0 | non |
 | `goat` | Chèvre | `big_game` | tous sauf côtes et mer, glacier (sauvage) ; fermes | collines, montagne | 15 | oui |
 | `hawk` | Faucon | `vermin` | tous sauf glacier |  | 0 | non |
+| `hippopotamus` | Hippopotame | `big_game` | savane, forêt tropicale à saison sèche, marais (chaud) | eau douce | 800 | oui (ivoire) |
 | `hunter-shark` | Requin chasseur | `predator` | côtes et mer |  | 150 | non |
 | `hyena` | Hyène | `predator` | savane, désert chaud |  | 0 | oui |
 | `jackal` | Chacal | `predator` | savane, désert chaud, désert froid |  | 0 | oui |
@@ -71,6 +76,7 @@ Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par
 | `poisonous-snake` | Serpent venimeux | `predator` | désert chaud, savane, prairie, marais, forêt tropicale à saison sèche, forêt tropicale humide, forêt tempérée |  | 0 | oui |
 | `polar-bear` | Ours polaire | `predator` | toundra, glacier, côtes et mer (froid) | côte | 200 | oui |
 | `pony` | Poney | `mount` | prairie, désert froid (sauvage) ; fermes |  | 0 | non |
+| `pteranodon` | Ptéranodon | `predator` | terres perdues |  | 0 | non |
 | `rat` | Rat | `vermin` | partout où vivent des gens |  | 0,1 | non |
 | `raven` | Corbeau | `vermin` | tous sauf glacier |  | 0 | non |
 | `reef-shark` | Requin de récif | `predator` | côtes et mer (chaud) | côte | 40 | non |
@@ -96,7 +102,7 @@ Les clés sont celles de `data/srd/srd-2024.json` ; les 85 y sont, vérifié par
 
 Rôles : `big_game` gros gibier, `small_game` petit gibier, `predator` prédateur ou danger, `fish` poisson et coquillages, `mount` monture qu'on peut capturer, `vermin` sans intérêt pour la chasse, `domestic` hors nature. La viande est un ordre de grandeur de ce qu'une personne en tire, à ajuster ; 0 veut dire « ne se chasse pas pour sa viande ».
 
-**Les terres perdues et les fossiles** (choix de l'auteur, 9 décembre 2026). Le tricératops, le tyrannosaure et le plésiosaure ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune. Ailleurs, leurs **os fossiles** affleurent dans certains coins (falaises, carrières, déserts, berges ravinées) : les peuples voisins y voient des dragons ou des géants, et les connaisseurs les achètent (`specs/faune-et-flore.md` §3.9).
+**Les terres perdues et les fossiles** (choix de l'auteur, 9 décembre 2026). Les dinosaures (allosaure, ankylosaure, archélon, plésiosaure, ptéranodon, tricératops, tyrannosaure) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune. Ailleurs, leurs **os fossiles** affleurent dans certains coins (falaises, carrières, déserts, berges ravinées) : les peuples voisins y voient des dragons ou des géants, et les connaisseurs les achètent (`specs/faune-et-flore.md` §3.9).
 
 ### Les bêtes altérées
 
@@ -166,7 +172,7 @@ Sans fiche de combat : on ne se bat pas contre une perdrix. Pour une **traque** 
 
 | Nom | Biomes | Relief | Viande (kg) | Peau ou plumes à vendre |
 |---|---|---|---|---|
-| Lièvre | prairie, forêt tempérée, taïga, toundra, désert froid, désert chaud | | 1,5 | oui |
+| Lièvre | prairie, forêt tempérée, forêt humide tempérée, taïga, toundra, désert froid, désert chaud | | 1,5 | oui |
 | Lapin | prairie, forêt tempérée | | 0,8 | oui |
 | Perdrix | prairie, désert froid | collines | 0,3 | non |
 | Caille | prairie, savane | | 0,1 | non |

@@ -57,11 +57,14 @@ Identifiants en anglais (règle 15), libellés en français dans la donnée.
 | `parts` | Ce qu'on récolte : baie, fruit, noix, feuille, racine, écorce, sève, chapeau… |
 | `uses` | Liste fermée : `edible`, `medicinal`, `toxic`, `timber`, `fiber`, `dye`, `aromatic`, `fodder`, `magic` ; chaque usage peut pointer une règle |
 | `signs` | Deux ou trois traits visibles, courts, écrits pour le jeu : ce que voit quelqu'un qui ne la connaît pas, et ce que le récit peut dire |
-| `cultivated` | Facultatif : `true` pour une plante cultivée (§3.6) |
+| `climates` | Facultatif : `hot`, `temperate`, `cold`, quand le biome ne suffit pas |
+| `cultivated` | Facultatif : présent pour une plante cultivée (§3.6), avec ses biomes, ses familles de denrées et sa description courte |
 | `lookalike` | Facultatif : la clé d'une plante avec laquelle on la confond (cèpe et bolet de Satan, ail des ours et colchique) |
 | `source` | `wikidata`, `srd` ou `homebrew` |
 
-Une entrée d'animal garde les mêmes champs utiles, avec `role` (`small_game`, `big_game`, `predator`, `fish`, `mount`, `vermin`) et, quand elle existe, la clé de sa fiche du SRD.
+Une entrée d'animal garde les mêmes champs utiles, avec `role` (`small_game`, `big_game`, `predator`, `fish`, `mount`, `vermin`, `domestic` hors nature, `monster` pour les créatures de la route, qu'on ne chasse pas) et, quand elle existe, la clé de sa fiche du SRD.
+
+Le schéma (V4-74, `src/core/nature/catalogue.ts`) range les champs de cueillette d'une plante sous `wild` : une espèce sauvage et cultivée (le dattier) garde une seule clé. Une bête a en plus `habitats` (grotte, ville, ferme, ruines, terres perdues) et `restrictions`, pour ce qui ne vaut que dans un biome (le marais chaud).
 
 ### 3.4 Où vit la donnée
 
@@ -135,7 +138,7 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 
 Choix de l'auteur (9 décembre 2026).
 
-- **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
+- **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure, allosaure, ankylosaure, archélon, ptéranodon) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
 - **Les fossiles** : des os de ces bêtes affleurent dans certains coins (falaises, carrières, déserts, berges ravinées), tirés à graine fixe d'après le relief. On les trouve en fouillant (Investigation ou Nature). Les peuples voisins les ont expliqués à leur façon, dragons ou géants : une source de légendes (`history/legendes.ts`) et de noms de lieux. Un beau fossile se vend aux connaisseurs (`specs/economie-des-denrees.md` §6.1).
 
 ## 4. La réserve d'une contrée

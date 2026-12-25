@@ -8,6 +8,7 @@ import { ARCHETYPES_DE_DEPART } from "../worldgen/archetypes";
 import { deriveSeed } from "../worldgen/seed";
 import type { CastPerson, CastPool, CastRelation } from "./casting";
 import type { IntrigueEvent, IntrigueState, ResolvedEffect } from "./progress";
+import { renommerLIdentifiantDuTort } from "./wrongs";
 
 /**
  * V3.2-109 (décision de l'auteur, 29 novembre 2026) — Les notables d'une
@@ -193,5 +194,7 @@ export function replacePeople<T extends { state: IntrigueState; events: Intrigue
     }),
     clues: ev.clues.map((c) => (c.person ? { ...c, person: sw(c.person) } : c)),
   }));
-  return { ...change, state: { ...change.state, roles }, events };
+  // V4-236 : le tort d'une intrigue de suite se nomme par sa victime, qui a pu devenir page.
+  const wrongId = change.state.wrongId ? renommerLIdentifiantDuTort(change.state.wrongId, sw) : undefined;
+  return { ...change, state: { ...change.state, roles, ...(wrongId ? { wrongId } : {}) }, events };
 }
