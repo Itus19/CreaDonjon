@@ -29,7 +29,7 @@ export const MAX_EXPLICIT_MINUTES = DAY_MINUTES;
 /** L'heure du « matin » : celle où la lumière redevient « plein jour » moins une heure (`lightingAt`). */
 export const MORNING_HOUR = 7;
 
-const NOMBRES: Record<string, number> = {
+export const NOMBRES: Record<string, number> = {
   un: 1,
   une: 1,
   deux: 2,

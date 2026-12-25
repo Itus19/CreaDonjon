@@ -4,7 +4,7 @@ import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
 import type { AbstractWorld } from "../worldgen/world";
 import { calculerAbondance, presentDuCommerce } from "./abondance";
-import { FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
+import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
 
 /**
@@ -47,8 +47,18 @@ export interface DenreeAuMarche {
 /** Le marché d'une ville : chaque famille, son niveau, son facteur et sa raison. */
 export type Marche = Readonly<Record<FamilleDeDenree, DenreeAuMarche>>;
 
+/** Tout ce que le jeu lit du commerce d'un monde, à son présent. */
+export interface CommerceDuMonde {
+  /** Le marché d'une ville, famille par famille ; `null` pour une ville inconnue. */
+  marche(siteId: string): Marche | null;
+  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`) dans une ville ; `null` pour une ville inconnue. */
+  nommee(siteId: string, cle: string): DenreeAuMarche | null;
+  /** V4-86 : la population d'une ville, qui dit combien son marché absorbe ; 0 pour une ville inconnue. */
+  population(siteId: string): number;
+}
+
 /**
- * Les marchés d'un monde, à son présent ; `null` pour une ville inconnue.
+ * Le commerce d'un monde, à son présent.
  *
  * La famine et la guerre sont déjà dans l'abondance (V4-84) : les multiplier
  * encore les compterait deux fois. La famine garde seulement un **plancher** :
@@ -57,32 +67,48 @@ export type Marche = Readonly<Record<FamilleDeDenree, DenreeAuMarche>>;
  * famine (1,15 à 2). La guerre est dite comme raison quand la denrée serait
  * moins rare en paix : on compare au même calcul sans guerre.
  */
-export function marchesDuMonde(world: AbstractWorld, history: HistorySummary | undefined): (siteId: string) => Marche | null {
+export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | undefined): CommerceDuMonde {
   const present = presentDuCommerce(history);
   const abondance = calculerAbondance(world, { present });
   const enGuerre = (present.guerres?.length ?? 0) > 0 || (present.enGuerre?.size ?? 0) > 0;
   const enPaix = enGuerre ? calculerAbondance(world, { present: { famines: present.famines, maitres: present.maitres } }) : abondance;
-  const regions = new Map(world.sites.map((s) => [s.id, s.regionId]));
+  const sites = new Map(world.sites.map((s) => [s.id, s]));
 
-  return (siteId) => {
-    if (!regions.has(siteId)) return null;
-    const famine = facteurDeFamine(presentDe(siteId, history, regions.get(siteId)));
-    const marche = {} as Record<FamilleDeDenree, DenreeAuMarche>;
-    for (const f of FAMILLES_DE_DENREES) {
-      const niveau = abondance.niveau(siteId, f);
-      const affamee = famine > 1 && (FAMILLES_NOURRICIERES.has(f) || f === "drink");
-      const facteur = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
-      let raison: RaisonDePrix | null = null;
-      if (facteur >= NET_CHER) {
-        const venuDe = abondance.origine(siteId, f);
-        if (affamee) raison = "famine";
-        else if (FACTEUR_DU_NIVEAU[enPaix.niveau(siteId, f)] < facteur) raison = "guerre";
-        else raison = venuDe !== null && venuDe.km >= LOIN_KM ? "loin" : "manque";
-      } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-      marche[f] = { niveau, facteur, raison };
-    }
-    return marche;
+  const coter = (siteId: string, famille: FamilleDeDenree, niveau: NiveauDAbondance, niveauEnPaix: NiveauDAbondance, km: number | null): DenreeAuMarche => {
+    const nourrit = FAMILLES_NOURRICIERES.has(famille) || famille === "drink";
+    const famine = nourrit ? facteurDeFamine(presentDe(siteId, history, sites.get(siteId)?.regionId)) : 1;
+    const affamee = famine > 1;
+    const facteur = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
+    let raison: RaisonDePrix | null = null;
+    if (facteur >= NET_CHER) {
+      if (affamee) raison = "famine";
+      else if (FACTEUR_DU_NIVEAU[niveauEnPaix] < facteur) raison = "guerre";
+      else raison = km !== null && km >= LOIN_KM ? "loin" : "manque";
+    } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
+    return { niveau, facteur, raison };
   };
+
+  return {
+    marche: (siteId) => {
+      if (!sites.has(siteId)) return null;
+      const marche = {} as Record<FamilleDeDenree, DenreeAuMarche>;
+      for (const f of FAMILLES_DE_DENREES) {
+        marche[f] = coter(siteId, f, abondance.niveau(siteId, f), enPaix.niveau(siteId, f), abondance.origine(siteId, f)?.km ?? null);
+      }
+      return marche;
+    },
+    nommee: (siteId, cle) => {
+      const famille = DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
+      if (!sites.has(siteId) || !famille) return null;
+      return coter(siteId, famille, abondance.niveauNommee(siteId, cle), enPaix.niveauNommee(siteId, cle), abondance.origineNommee(siteId, cle)?.km ?? null);
+    },
+    population: (siteId) => sites.get(siteId)?.settlement.population ?? 0,
+  };
+}
+
+/** Les marchés d'un monde, à son présent ; `null` pour une ville inconnue. */
+export function marchesDuMonde(world: AbstractWorld, history: HistorySummary | undefined): (siteId: string) => Marche | null {
+  return commerceDuMonde(world, history).marche;
 }
 
 /**

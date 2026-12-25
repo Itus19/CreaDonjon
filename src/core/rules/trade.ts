@@ -14,7 +14,7 @@ import type { BlockReference } from "../schemas/blocks/reference";
 export type TradeGiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; itemId: string; qty: number };
 
 /** Un objet reçu : une fiche de règle ou du wiki (`ref`), ou un objet libre (`label`). */
-export type ReceivedItem = { ref: BlockReference } | { label: string };
+export type ReceivedItem = { ref: BlockReference } | { label: string; weight?: { value: number; unit: string }; trade_good?: string };
 
 /** Ce qu'elle reçoit : des pièces, un objet qui entre dans son sac, ou un service (une nuit, un repas) qui n'y entre pas. */
 export type TradeReceiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; item: ReceivedItem; qty: number } | { kind: "service"; label: string };

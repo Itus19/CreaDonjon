@@ -2,6 +2,8 @@ import { firstMatch, type IntentTarget } from "./intent";
 import { COIN_VALUE_CP } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
+import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
+import { quantiteAvant } from "./quantite";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
@@ -46,6 +48,8 @@ export interface TradeOfferEntry {
   group?: PriceListGroup;
   /** V4-85 : pourquoi le prix s'écarte nettement de l'ordinaire, en une phrase prête pour les faits du tour. */
   raisonDuPrix?: string;
+  /** V4-86 : un lot de denrée en gros ; il entre dans le sac avec son poids (en livres). */
+  lot?: { cle: string; poidsLb: number };
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -54,8 +58,17 @@ export interface TradeItemEntry {
   id: string;
   label: string;
   terms: string[];
-  /** La moitié du prix de sa fiche de règle ; `null` si aucun prix n'est connu (objet libre, artéfact). */
+  /**
+   * Ce qu'on en tire ici, pour un seul : la moitié du prix de sa fiche au cours du lieu, ou le cours d'un lot de
+   * denrée (V4-86). `null` : aucun prix connu (objet libre, artéfact), ou personne ici n'achète en gros.
+   */
   resaleCp: number | null;
+  /** V4-86 : de quoi compter plusieurs unités, chacune un peu moins chère. Absent : `resaleCp` pour chacune. */
+  reprise?: Reprise;
+  /** V4-86 : combien le sac en tient, pour « je vends tout le sel ». */
+  qty?: number;
+  /** V4-86 : la clé du lot de denrée, quand c'en est un. */
+  lot?: string;
 }
 
 /** V4-97 — une personne présente qu'on peut engager (son métier convient), ou déjà engagée (à congédier). */
@@ -119,6 +132,8 @@ export interface TradeReading {
   label: string;
   /** Ce que la personne paie (achat) ou reçoit (vente) ; `null` pour un don ou une vente sans prix connu. */
   priceCp: number | null;
+  /** V4-86 : combien (« deux sacs de sel »). Absent : un seul. */
+  qty?: number;
   target: IntentTarget | null;
   matched: { verb: string; object: string; target: string | null };
   /** V4-97 : la tâche d'une personne engagée, le lanceur d'un sort payé, ou pourquoi ce sort ne s'achète pas ici. */
@@ -139,6 +154,8 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
   const text = rawText.trim();
   if (text.length === 0) return null;
 
+  // V4-86 : « je marchande le prix du sel » n'est pas un achat, c'est un jet que le serveur pose.
+  if (marchandageDansLaPhrase(text)) return null;
   const verbHit = firstMatch(text, indexedVerbs(catalog.verbs));
   if (!verbHit) return null;
   const direction = verbHit.item.direction;
@@ -204,16 +221,26 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
   }
 
   const entry = objectHit.item;
-  const priceCp = direction === "buy" ? (entry as TradeOfferEntry).priceCp : direction === "sell" ? (entry as TradeItemEntry).resaleCp : null;
+  const lue = quantiteAvant(text, objectHit.start);
+  // « Je vends tout le sel » : ce que le sac en tient. « Tout » ne veut rien dire à l'achat.
+  const qty = lue === "tout" ? (direction === "buy" ? 1 : Math.max(1, (entry as TradeItemEntry).qty ?? 1)) : lue;
+  const priceCp = direction === "buy" ? (entry as TradeOfferEntry).priceCp * qty : direction === "sell" ? prixDeRevente(entry as TradeItemEntry, qty) : null;
   return {
     kind: "trade",
     direction,
     entryId: entry.id,
     label: entry.label,
     priceCp,
+    ...(qty > 1 ? { qty } : {}),
     target: targetHit?.item ?? null,
     matched: { verb: verbHit.matchedText, object: objectHit.matchedText, target: targetHit?.matchedText ?? null },
   };
+}
+
+/** Ce qu'on tire de `qty` exemplaires d'un objet du sac ici ; `null` sans prix connu. */
+export function prixDeRevente(item: TradeItemEntry, qty: number): number | null {
+  if (item.resaleCp === null) return null;
+  return item.reprise ? prixDeVente(item.reprise, qty) : item.resaleCp * qty;
 }
 
 /**
@@ -253,17 +280,19 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
   return splitCp(cp).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount }));
 }
 
-/** Acheter une offre : son prix contre un objet de règle, ou un service. */
-export function tradeForOffer(offer: TradeOfferEntry): Trade {
+/** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), ou un service. */
+export function tradeForOffer(offer: TradeOfferEntry, qty = 1): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
-    ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty: 1 }
-    : { kind: "service", label: offer.label };
-  return { give: coinLines(offer.priceCp), receive: [receive] };
+    ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty }
+    : offer.lot
+      ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
+      : { kind: "service", label: offer.label };
+  return { give: coinLines(offer.priceCp * qty), receive: [receive] };
 }
 
-/** Vendre un objet du sac : il sort, son prix de revente entre. */
-export function tradeForSale(itemId: string, resaleCp: number): Trade {
-  return { give: [{ kind: "item", itemId, qty: 1 }], receive: coinLines(resaleCp) };
+/** Vendre un objet du sac, ou plusieurs du même : ils sortent, leur prix entre (`totalCp`, pour tous). */
+export function tradeForSale(itemId: string, totalCp: number, qty = 1): Trade {
+  return { give: [{ kind: "item", itemId, qty }], receive: coinLines(totalCp) };
 }
 
 /** Régler l'ardoise : ce qui est dû, en pièces, contre rien de nouveau. */
@@ -272,6 +301,6 @@ export function tradeForTab(tabCp: number): Trade {
 }
 
 /** Donner un objet du sac : il sort, rien n'entre. */
-export function tradeForGift(itemId: string): Trade {
-  return { give: [{ kind: "item", itemId, qty: 1 }], receive: [] };
+export function tradeForGift(itemId: string, qty = 1): Trade {
+  return { give: [{ kind: "item", itemId, qty }], receive: [] };
 }
