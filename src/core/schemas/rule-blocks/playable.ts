@@ -115,6 +115,12 @@ export const zCastOption = z.object({
   changes: z.object({ action: z.enum(["action", "bonus", "reaction", "magic"]).optional() }),
   /** V4-197 (Champion des anciens : Sorts rapides) : seulement un sort dont le temps d'incantation est une action. */
   only_action_spells: z.literal(true).optional(),
+  /** V4-197 (Sorcellerie psionique) : seulement ces sorts (leurs clés). */
+  only_spells: z.array(z.string().min(1)).min(1).max(30).optional(),
+  /** V4-197 (Sorcellerie psionique) : les ressources payent à la place de l'emplacement (au niveau du sort, `slot.level`). */
+  replaces_slot: z.literal(true).optional(),
+  /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (la matérielle reste si elle a un coût ou est détruite). */
+  no_components: z.literal(true).optional(),
 });
 export type CastOption = z.infer<typeof zCastOption>;
 

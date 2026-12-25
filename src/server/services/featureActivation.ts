@@ -393,6 +393,8 @@ export async function activateFeature(
   const jeton = accordeeParJeton ? ((jetons ?? []) as GrantedActivation[]).find((j) => j.ruleKey === params.ruleKey && j.activationId === found.id) ?? null : null;
   // V3.1-165 : l'option de lancement (Sort accéléré) change le coût du sort : son temps, et ses ressources s'ajoutent.
   let activation = found;
+  /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (pas d'échec gestuel). */
+  let sansComposantes = false;
   if (params.spell?.castOption) {
     const ref = params.spell.castOption;
     const option = ctx.sheet.features
@@ -404,6 +406,10 @@ export async function activateFeature(
     // est permise (« tant que l'effet dure » : `requires`, lu avec les effets du lanceur).
     const hote = ctx.sheet.features.find((f) => f.key === ref.ruleKey)?.activation?.activations.find((a) => (a.cast_options ?? []).some((o) => o.id === ref.optionId));
     if (option.only_action_spells && found.cost.action !== "action" && found.cost.action !== "magic") return { ok: false, reason: "unknown_cast_option" };
+    // V4-197 (Sorcellerie psionique) : seulement ses sorts ; payé à la place de l'emplacement, le sort part à son niveau.
+    if (option.only_spells && !option.only_spells.includes(params.ruleKey)) return { ok: false, reason: "unknown_cast_option" };
+    if (option.replaces_slot && params.spell.slotLevel !== (found.cost.slot?.level ?? 0)) return { ok: false, reason: "unknown_cast_option" };
+    sansComposantes = option.no_components === true;
     const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
@@ -433,7 +439,7 @@ export async function activateFeature(
   // (son coût du tour) est perdue, pas l'emplacement ; rien d'autre ne se joue. Le compte du tour le note : relancer
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
   // Un sort de réaction joué par sa fenêtre (`skipBudget`) le lance aussi : la réaction, déjà comptée par la fenêtre, est perdue.
-  const echecGestuel = params.spell && !params.enchainee ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
+  const echecGestuel = params.spell && !params.enchainee && !sansComposantes ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
   const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
   if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
     const perdu = params.skipBudget ? null : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
