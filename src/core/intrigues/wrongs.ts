@@ -451,14 +451,14 @@ export function renommerLesPersonnes(bloc: WrongsBlockData, pages: ReadonlyMap<s
 /**
  * V4-236 — Une intrigue née pendant le rattrapage porte un identifiant
  * provisoire, que le serveur remplace par sa fiche : dans la cause des torts
- * qu'elle a écrits et dans les réponses qui la nomment. Rend le bloc lui-même
- * quand rien ne change.
+ * qu'elle a écrits et dans les réponses qui la nomment. V4-240 : une menace
+ * née pendant le rattrapage, de même. Rend le bloc lui-même quand rien ne change.
  */
 export function renommerLesIntrigues(bloc: WrongsBlockData, fiches: ReadonlyMap<string, string>): WrongsBlockData {
   if (fiches.size === 0) return bloc;
   const sw = (id: string) => fiches.get(id) ?? id;
-  const cause = <C extends Wrong["cause"]>(c: C): C => (c.kind === "intrigue" && fiches.has(c.id) ? { ...c, id: sw(c.id) } : c);
-  const live = bloc.live.map((t) => ({ ...t, cause: cause(t.cause), answers: t.answers.map((a) => (a.intrigueId && fiches.has(a.intrigueId) ? { ...a, intrigueId: sw(a.intrigueId) } : a)) }));
+  const cause = <C extends Wrong["cause"]>(c: C): C => ((c.kind === "intrigue" || c.kind === "threat") && fiches.has(c.id) ? { ...c, id: sw(c.id) } : c);
+  const live = bloc.live.map((t) => ({ ...t, ...(t.threatId ? { threatId: sw(t.threatId) } : {}), cause: cause(t.cause), answers: t.answers.map((a) => (a.intrigueId && fiches.has(a.intrigueId) ? { ...a, intrigueId: sw(a.intrigueId) } : a)) }));
   const past = bloc.past.map((t) => ({ ...t, cause: cause(t.cause) }));
   const next = { ...bloc, live, past };
   return JSON.stringify(next) === JSON.stringify(bloc) ? bloc : next;

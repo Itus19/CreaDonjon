@@ -10,6 +10,8 @@ import { approcheDeLEtape, denouerLaFace, faitDApproche, visePersonnage } from "
 import type { BandeDeRenommee } from "../reputation/rumeur";
 import { canGerminate, destinyCastOptions, intrigueTarget, type Destiny, type IntrigueDensity } from "./settings";
 import { PERSON_STATES, type IntrigueTemplate } from "./template";
+import { procheQuiDemande } from "../threats/contact";
+import { semaineDesMenaces, type EntreeDesMenaces, type MenaceDuRattrapage } from "../threats/threats";
 import { ajouterAuBloc, DEFAULT_WRONGS_BLOCK_DATA, entretenirLeBloc, porteursDuTort, tortsDeLEvenement, type LienEcrit, type Wrong, type WrongsBlockData } from "./wrongs";
 
 /**
@@ -85,6 +87,8 @@ export interface CityCatchUpInput {
   mortsDatees?: ReadonlyMap<string, number | null>;
   /** V4-238 — Les torts des crimes de la ville (`tortsDesCrimesDeLaVille`) : chacun entre dans la mémoire à sa semaine. */
   crimes?: readonly Wrong[];
+  /** V4-240 — Les menaces de la ville et ce qui peut en faire naître une (§17). Absent : aucune ne vit ni ne naît. */
+  menaces?: EntreeDesMenaces;
 }
 
 /** V4-237 (specs/intrigues.md §15) — Le personnage joué, vu du rattrapage de la ville où il se trouve. */
@@ -123,6 +127,8 @@ export interface CityCatchUp {
    * moteur à raconter. `id` : l'intrigue.
    */
   approches: { id: string; week: number; fait: string }[];
+  /** V4-240 — Les menaces changées (`index` dans l'entrée) ou nées (`index: null`). */
+  menaces: MenaceDuRattrapage[];
 }
 
 /** Les semaines que le rattrapage simule, dans l'ordre (au plus `MAX_CATCH_UP_WEEKS`). */
@@ -232,6 +238,8 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   const fuites: CityCatchUp["fuites"] = [];
   const approches: CityCatchUp["approches"] = [];
   const perception = input.joueur?.perceptionPassive ?? null;
+  // V4-240 : les menaces, mutables le temps du rattrapage ; les nouvelles s'ajoutent à la fin.
+  const menaces: MenaceDuRattrapage[] = (input.menaces?.connues ?? []).map((state, index) => ({ index, id: input.menaces!.ids[index]!, state, events: [] }));
   /**
    * V4-237 — L'intrigue entre dans une étape : si elle vise le personnage,
    * ce qu'il en perçoit est noté, et l'étape où l'on vient à lui l'arrête.
@@ -318,6 +326,18 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       item.events.push(...events);
       for (const ev of events) ecrireLesTorts(item, template, ev);
       if (events.some((e) => e.kind === "stage_started")) entrer(item, template, week);
+    }
+
+    // 1 bis. V4-240 : les menaces ensuite. Elles avancent, prennent leurs victimes, et une autre peut naître d'un fait réel.
+    if (input.menaces) {
+      const horsJeu = outOfPlayOnly(states);
+      bloc = semaineDesMenaces(menaces, input.menaces, {
+        semaine: week,
+        gameSeed: input.gameSeed,
+        notables: input.pool.people.filter((p) => p.siteId === siteId && !p.isPlayer && !horsJeu[p.id]),
+        intrigues: all,
+        bloc,
+      });
     }
 
     // 2. L'entretien de la mémoire : un auteur mort laisse son tort orphelin, un tort usé s'éteint.
@@ -448,7 +468,23 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
     approches.push({ id: item.id, week: input.toWeek, fait: res.fait });
   }
 
+  // 5. V4-240 — Un proche d'une victime cherchera de l'aide (la famille d'une victime n'est au vivier qu'au passage suivant).
+  const menacesChangees = new Set(menaces.filter((m) => m.events.length > 0));
+  if (input.menaces && input.destiny !== "anonymous") {
+    const horsJeu = outOfPlayOnly(states);
+    const gensDIci = new Set(input.pool.people.filter((p) => p.siteId === siteId && !p.isPlayer && !horsJeu[p.id]).map((p) => p.id));
+    const morts = new Set([...Object.entries(states).filter(([, s]) => s === "dead").map(([id]) => id), ...(input.familles?.morts ?? [])]);
+    for (const m of menaces) {
+      if (m.state.siteId !== siteId) continue;
+      const proche = procheQuiDemande(m.state, m.id, bloc.live, { relations: input.pool.relations as readonly LienEcrit[], morts, mineurs: input.familles?.mineurs, joueur }, gensDIci, input.toWeek);
+      if (!proche) continue;
+      m.state = { ...m.state, petitionerId: proche };
+      menacesChangees.add(m);
+    }
+  }
+
   return {
+    menaces: menaces.filter((m) => menacesChangees.has(m)),
     changed: all.filter((i) => i.events.length > 0 || i.touched).map(({ index, state, events, id }) => ({ index, state, events, id })),
     lastWeek: Math.max(input.toWeek, last),
     weeksSimulated,
