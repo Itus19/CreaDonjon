@@ -1,7 +1,4 @@
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
-import { PRICE_LIST_GROUPS, type OfferPrice, type PriceListGroup, type PriceListOffer } from "../../schemas/blocks/priceList";
-import { COIN_VALUE_CP, type CoinType } from "../../rules/currency";
-import { priceCp } from "../../rules/priceList";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 
 /**
@@ -56,47 +53,19 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   };
 }
 
-/** Les rubriques de la carte qui se mangent ou se boivent : une famine les renchérit. */
-const NOURRITURE: ReadonlySet<PriceListGroup> = new Set(["starters", "mains", "desserts", "drinks"]);
-/**
- * Ce qui vient d'ailleurs : une guerre qui coupe la route le renchérit.
- * Écart : la carte ne dit pas d'où vient un plat ; les boissons (vin, bière
- * de loin) et « le reste » (les objets) sont tenus pour venus d'ailleurs.
- */
-const VENU_D_AILLEURS: ReadonlySet<PriceListGroup> = new Set(["drinks", "other"]);
-
 export const FAMINE_PRIX_MIN = 1.15;
 export const FAMINE_PRIX_MAX = 2;
-export const GUERRE_PRIX = 1.2;
 
-/** Le multiplicateur de prix de chaque rubrique ; tout vaut 1 sans histoire ni fléau. */
-export function multiplicateursDePrix(present: PresentDeVille | null): Record<PriceListGroup, number> {
-  let famine = 1;
-  if (present?.famine) {
-    const pleine = Math.min(FAMINE_PRIX_MAX, Math.max(FAMINE_PRIX_MIN, 1 + present.famine.force));
-    famine = present.famine.fin === null ? pleine : 1 + (pleine - 1) / 2;
-  }
-  const guerre = present?.guerre ? GUERRE_PRIX : 1;
-  const out = {} as Record<PriceListGroup, number>;
-  for (const g of PRICE_LIST_GROUPS) out[g] = (NOURRITURE.has(g) ? famine : 1) * (VENU_D_AILLEURS.has(g) ? guerre : 1);
-  return out;
-}
-
-/** Les pièces d'un prix rendu, de la plus grosse à la plus petite : l'électrum, rare au comptoir, n'en est pas. */
-const PIECES: readonly CoinType[] = ["pp", "gp", "sp", "cp"];
-
-/** Un prix multiplié, arrondi au cuivre supérieur, dit dans la plus grosse pièce exacte qui ne dépasse pas celle d'origine. */
-function multiplier(price: OfferPrice, facteur: number): OfferPrice {
-  if (facteur === 1) return price;
-  const cp = Math.ceil(priceCp(price) * facteur - 1e-9);
-  const plafond = COIN_VALUE_CP[price.coin];
-  const piece = PIECES.find((c) => COIN_VALUE_CP[c] <= plafond && cp % COIN_VALUE_CP[c] === 0) ?? "cp";
-  return { amount: cp / COIN_VALUE_CP[piece], coin: piece };
-}
-
-/** La carte d'un lieu au présent de l'histoire : chaque offre prend le multiplicateur de sa rubrique. */
-export function appliquerLePresentAuxPrix(offres: readonly PriceListOffer[], facteurs: Record<PriceListGroup, number>): PriceListOffer[] {
-  return offres.map((o) => (facteurs[o.group] === 1 ? o : { ...o, price: multiplier(o.price, facteurs[o.group]) }));
+/**
+ * Ce qu'une famine fait au prix de ce qui se mange et se boit : 1 + sa force,
+ * de 1,15 à 2 ; la moitié de la hausse quand elle est finie depuis peu ; 1
+ * sans histoire ni famine. V4-85 : un plancher sous le facteur de l'abondance
+ * (`src/core/economie/prix.ts`), qui compte déjà la famine et la guerre.
+ */
+export function facteurDeFamine(present: PresentDeVille | null): number {
+  if (!present?.famine) return 1;
+  const pleine = Math.min(FAMINE_PRIX_MAX, Math.max(FAMINE_PRIX_MIN, 1 + present.famine.force));
+  return present.famine.fin === null ? pleine : 1 + (pleine - 1) / 2;
 }
 
 /** Ce que le bloc Ville garde du présent (sans les peuples ni le climat, déjà recopiés à leur place). */

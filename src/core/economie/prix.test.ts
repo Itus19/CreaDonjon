@@ -1,0 +1,174 @@
+import { describe, expect, it } from "vitest";
+import srd from "../../../data/srd/srd-2024.json";
+import { LEXIQUE_DES_PLATS_FR, faitDuPrixFr, ligneDuMarcheFr } from "../../i18n/denreesFr";
+import { priceCp, prixMultiplie } from "../rules/priceList";
+import type { HistorySummary } from "../schemas/blocks/historySummary";
+import type { PriceListOffer } from "../schemas/blocks/priceList";
+import type { Biome } from "../worldgen/biomes";
+import type { AbstractWorld, WorldLink, WorldSite } from "../worldgen/world";
+import { FAMILLES_DE_DENREES } from "./familles";
+import { OBJETS_SANS_FAMILLE, familleDeLObjet } from "./objets";
+import { familleDuPlat } from "./plats";
+import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, marchesDuMonde } from "./prix";
+
+function ville(id: string, biome: Biome, extra: { alt?: number; cote?: boolean; etat?: string; pop?: number } = {}): WorldSite {
+  return {
+    id,
+    name: id,
+    stateId: extra.etat ?? "s-a",
+    cultureId: null,
+    notable: false,
+    settlement: { __v: 1, seed: 1, population: extra.pop ?? 3_000, zone: "ville", wealth: "correcte", biome, climate: { coastal: extra.cote ?? false, elevation_m: extra.alt ?? 100 }, peoples: [], trades: [] },
+  };
+}
+
+const route = (a: string, b: string, km: number): WorldLink => ({ a, b, distanceKm: km, kind: "road" });
+
+/** Une ville minière en montagne, et des villes de prairie (peu de fer) de plus en plus loin ; `port` donne le sel. */
+const MONDE: AbstractWorld = {
+  __v: 1,
+  seed: 42,
+  presentYear: 300,
+  cultures: [],
+  states: [
+    { id: "s-a", name: "A", cultureId: null, capitalSiteId: "mine" },
+    { id: "s-b", name: "B", cultureId: null, capitalSiteId: "plaine" },
+  ],
+  sites: [ville("mine", "temperate_deciduous_forest", { alt: 2_600 }), ville("plaine", "grassland", { etat: "s-b" }), ville("port", "marine", { cote: true })],
+  links: [route("mine", "plaine", 150), route("plaine", "port", 500)],
+  anchors: [],
+};
+
+function histoire(p: Partial<NonNullable<HistorySummary["present"]>>): HistorySummary {
+  return {
+    __v: 1,
+    startYear: 0,
+    presentYear: 300,
+    climate: { globalAnomalyC: 0, centuryTrendC: 0 },
+    towns: [
+      ["mine", 10, [[10, "s-a"]], 3_000, 100, null, null, [], []],
+      ["plaine", 10, [[10, "s-b"]], 3_000, 100, null, null, [], []],
+      ["port", 10, [[10, "s-a"]], 3_000, 100, null, null, [], []],
+    ],
+    states: [],
+    ruins: [],
+    grudges: [],
+    present: { towns: [], states: [], regions: [], ...p },
+  };
+}
+
+const EPEE: PriceListOffer = { id: "other-1", label: "Épée longue", group: "other", price: { amount: 15, coin: "gp" }, rule_key: "longsword" };
+const REPAS: PriceListOffer[] = [
+  { id: "lodging-1", label: "Nuit", group: "lodging", price: { amount: 5, coin: "sp" } },
+  { id: "mains-1", label: "Ragoût", group: "mains", price: { amount: 3, coin: "cp" }, family: "meat" },
+  { id: "mains-2", label: "Rôti", group: "mains", price: { amount: 1, coin: "gp" }, family: "meat" },
+];
+
+describe("la famille d'un objet", () => {
+  it("couvre tout l'équipement du SRD 2024", () => {
+    for (const e of (srd as unknown as { Equipment: { index: string }[] }).Equipment) {
+      expect(familleDeLObjet(e.index) !== null || OBJETS_SANS_FAMILLE.has(e.index), e.index).toBe(true);
+    }
+    expect(familleDeLObjet("longsword")).toBe("iron");
+    expect(familleDeLObjet("spell-scroll-level-1")).toBeNull();
+  });
+});
+
+describe("la famille d'un plat", () => {
+  const f = (label: string, group: PriceListOffer["group"] = "mains") => familleDuPlat(label, group, LEXIQUE_DES_PLATS_FR);
+  it("prend le premier ingrédient nommé, au pluriel aussi", () => {
+    expect(f("Ragoût de mouton aux navets")).toBe("meat");
+    expect(f("Soupe de légumes au lard", "starters")).toBe("produce");
+    expect(f("Truites grillées")).toBe("fish");
+    expect(f("Tourte aux fruits de mer")).toBe("fish");
+    expect(f("Bœuf en croûte")).toBe("meat");
+    expect(f("Pommes au four", "desserts")).toBe("produce");
+  });
+  it("à défaut le grain ; une boisson est une boisson ; la nuit n'en a pas", () => {
+    expect(f("Le plat du jour")).toBe("grain");
+    expect(f("Lait chaud au miel", "drinks")).toBe("drink");
+    expect(f("Une nuit à l'auberge", "lodging")).toBeNull();
+    expect(f("Corde", "other")).toBeNull();
+  });
+});
+
+describe("les prix suivent la rareté", () => {
+  const prixDe = (siteId: string, h?: HistorySummary) => {
+    const o = appliquerLeMarche([EPEE], marchesDuMonde(MONDE, h)(siteId)).offers[0];
+    return o ? priceCp(o.price) : null;
+  };
+
+  it("la même épée coûte plus cher dans une ville sans fer que dans une ville minière", () => {
+    const mine = prixDe("mine")!;
+    const port = prixDe("port")!;
+    expect(mine).toBeLessThan(1_500);
+    expect(port).toBeGreaterThan(1_500);
+  });
+
+  it("dit pourquoi quand l'écart est net", () => {
+    const m = marchesDuMonde(MONDE, undefined);
+    expect(m("port")!.iron.raison).toBe("loin");
+    expect(m("mine")!.iron.raison).toBe("abonde");
+    expect(faitDuPrixFr("iron", "loin")).toBe("C'est cher ici : l'essentiel du fer vient de loin.");
+  });
+
+  it("la guerre qui coupe la route renchérit ou fait manquer ce qui venait d'ailleurs, et la raison le dit", () => {
+    const h = histoire({ states: [["s-a", 0.5, "w"], ["s-b", 0.5, "w"]], wars: [[["s-a"], ["s-b"], []]] });
+    const paix = marchesDuMonde(MONDE, histoire({}))("plaine")!;
+    const guerre = marchesDuMonde(MONDE, h)("plaine")!;
+    expect(guerre.iron.facteur).toBeGreaterThan(paix.iron.facteur);
+    expect(guerre.iron.raison).toBe("guerre");
+    // Ce que la ville produit elle-même ne bouge pas.
+    expect(guerre.grain).toEqual(paix.grain);
+  });
+
+  it("reste entre 0,5 et 3, famine et guerre comprises", () => {
+    const h = histoire({ towns: [["plaine", [299, null, 1, "f"], null, 0], ["mine", [299, null, 0, "f"], null, 0]], states: [["s-a", 0.5, "w"], ["s-b", 0.5, "w"]], wars: [[["s-a"], ["s-b"], ["port"]]] });
+    for (const histo of [undefined, h]) {
+      for (const s of MONDE.sites) {
+        const m = marchesDuMonde(MONDE, histo)(s.id)!;
+        for (const f of FAMILLES_DE_DENREES) {
+          expect(m[f].facteur).toBeGreaterThanOrEqual(FACTEUR_MIN);
+          expect(m[f].facteur).toBeLessThanOrEqual(FACTEUR_MAX);
+        }
+      }
+    }
+  });
+
+  it("une famine ne laisse jamais la nourriture au rabais, même là où elle abondait", () => {
+    const h = histoire({ towns: [["plaine", [299, null, 0.5, "f"], null, 0]] });
+    const avant = marchesDuMonde(MONDE, undefined)("plaine")!;
+    const apres = marchesDuMonde(MONDE, h)("plaine")!;
+    expect(avant.grain.facteur).toBeLessThan(1);
+    expect(apres.grain).toMatchObject({ facteur: 1.5, raison: "famine" });
+    expect(apres.drink.facteur).toBeGreaterThanOrEqual(1.5);
+    expect(apres.timber).toEqual(avant.timber);
+    // Les prix des anciens tests de `present.ts` : 3 pc → 5 pc, 1 po → 15 pa, la nuit ne bouge pas.
+    const out = appliquerLeMarche(REPAS, apres).offers;
+    expect(out.map((o) => o.price)).toEqual([{ amount: 5, coin: "sp" }, { amount: 5, coin: "cp" }, { amount: 15, coin: "sp" }]);
+  });
+
+  it("ce qui est en pénurie quitte la carte, et la raison reste", () => {
+    const marche = { ...marchesDuMonde(MONDE, undefined)("plaine")!, meat: { niveau: "penurie", facteur: 3, raison: "manque" } as const };
+    const carte = appliquerLeMarche(REPAS, marche);
+    expect(carte.offers.map((o) => o.id)).toEqual(["lodging-1"]);
+    expect(carte.ecarts).toEqual([{ famille: "meat", raison: "manque", absente: true }]);
+    expect(ligneDuMarcheFr(carte.ecarts[0])).toBe("Il n'y a plus rien à vendre ici du côté de la viande : la région manque de viande.");
+  });
+
+  it("sans marché connu, ou pour un prix écrit à la main, rien ne change", () => {
+    expect(appliquerLeMarche(REPAS, null).offers).toEqual(REPAS);
+    const main: PriceListOffer = { id: "mains-9", label: "Ragoût", group: "mains", price: { amount: 3, coin: "cp" } };
+    expect(appliquerLeMarche([main], marchesDuMonde(MONDE, undefined)("mine")).offers).toEqual([main]);
+    expect(marchesDuMonde(MONDE, undefined)("inconnue")).toBeNull();
+  });
+});
+
+describe("prixMultiplie", () => {
+  it("arrondit vers le haut à la pièce qu'on dirait au comptoir", () => {
+    expect(prixMultiplie({ amount: 15, coin: "gp" }, 1.5)).toEqual({ amount: 23, coin: "gp" });
+    expect(prixMultiplie({ amount: 5, coin: "gp" }, 0.75)).toEqual({ amount: 38, coin: "sp" });
+    expect(prixMultiplie({ amount: 4, coin: "cp" }, 0.75)).toEqual({ amount: 3, coin: "cp" });
+    expect(prixMultiplie({ amount: 0, coin: "cp" }, 3)).toEqual({ amount: 0, coin: "cp" });
+  });
+});

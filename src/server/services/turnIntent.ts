@@ -44,7 +44,7 @@ import {
   type Skill,
   type Source,
 } from "@/src/core/rules/sheet";
-import { SKILL_LABELS_FR, INTENT_VERBS_FR, INTENT_HYPOTHETICAL_MARKERS_FR, SPELL_CAST_VERBS_FR, TRADE_VERBS_FR, TRADE_LODGING_TERMS_FR, TRADE_TAB_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
+import { SKILL_LABELS_FR, INTENT_VERBS_FR, INTENT_HYPOTHETICAL_MARKERS_FR, SPELL_CAST_VERBS_FR, TRADE_VERBS_FR, TRADE_TAB_TERMS_FR, formatCpFr } from "@/src/i18n/fr";
 import { addToTab, clearTabAt, tabAt, tabTotalCp } from "@/src/core/rules/tab";
 import { putSceneState } from "@/src/server/repos/sceneStates";
 import { type IntentAction, type IntentTarget } from "@/src/core/rules/intent";
@@ -97,10 +97,12 @@ import { lancerUnSortPaye } from "@/src/server/services/npcSpellCasting";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
-import { zPriceListBlockData, type PriceListBlockData } from "@/src/core/schemas/blocks/priceList";
+import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
+import type { CarteAuMarche } from "@/src/core/economie/prix";
+import { carteAuMarche, offresAuCatalogue } from "@/src/server/services/marche";
 import { itemCostPrice, priceCp, resaleCp } from "@/src/core/rules/priceList";
 import { totalValueCp } from "@/src/core/rules/currency";
-import { splitCp, tradeForGift, tradeForOffer, tradeForSale, tradeForTab, tradeOffersFromPriceList, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
+import { splitCp, tradeForGift, tradeForOffer, tradeForSale, tradeForTab, type TradeCatalog, type TradeDirection, type TradeItemEntry } from "@/src/core/rules/tradeIntent";
 import type { Trade, TradeMissing } from "@/src/core/rules/trade";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import { getCombatById, getCombatParticipantById, listCombatsForCampaign, listCombatParticipants, updateCombatParticipant } from "@/src/server/repos/combats";
@@ -459,8 +461,11 @@ async function loadTargets(
  * la RLS de la personne qui joue : une carte qu'elle ne peut pas voir n'existe
  * pas pour elle. Une lecture ciblée par affichage de l'écran (docs/QUOTAS.md).
  * Une carte illisible est signalée et traitée comme absente, jamais devinée.
+ * V4-85 : les prix rendus sont ceux de la ville (`carteAuMarche`, une lecture
+ * légère de plus quand une offre suit une denrée).
  */
-async function readPriceList(supabase: TypedClient, locationId: string): Promise<PriceListBlockData | null> {
+async function readPriceList(supabase: TypedClient, worldId: string, scene: SceneState): Promise<CarteAuMarche | null> {
+  const { locationId } = scene;
   const row = (await listBlocksByTypeForEntities(supabase, [locationId], "price_list"))[0];
   if (!row) return null;
   const parsed = zPriceListBlockData.safeParse(row.data);
@@ -468,7 +473,7 @@ async function readPriceList(supabase: TypedClient, locationId: string): Promise
     console.error("Carte du lieu illisible", locationId, parsed.error.issues);
     return null;
   }
-  return parsed.data;
+  return carteAuMarche(supabase, { worldId, offers: parsed.data.offers, siteId: villeDeLaScene(scene) });
 }
 
 /**
@@ -481,10 +486,10 @@ async function readPriceList(supabase: TypedClient, locationId: string): Promise
 function buildTradeCatalog(
   ctx: CharacterActionContext,
   nameOf: (item: InventoryItem) => string,
-  priceList: PriceListBlockData | null,
+  priceList: CarteAuMarche | null,
   scene: SceneState | null
 ): TradeCatalog {
-  const offers = tradeOffersFromPriceList(priceList?.offers ?? [], TRADE_LODGING_TERMS_FR);
+  const offers = offresAuCatalogue(priceList);
   const items: TradeItemEntry[] = (ctx.inventoryData?.items ?? []).map((item) => {
     const ref = itemRef(item);
     const cost = ref?.kind === "rule" ? ctx.costByKey[ref.key] : null;
@@ -602,7 +607,7 @@ export async function buildIntentBarData(
   // V4-97 : ce qui s'engage et les sorts qui se paient ici, dans la même vague.
   const [targetDetails, priceList, services] = await Promise.all([
     loadTargets(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, scene }),
-    scene ? readPriceList(supabase, scene.locationId) : Promise.resolve(null),
+    scene ? readPriceList(supabase, params.world.id, scene) : Promise.resolve(null),
     servicesDuLieu(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, userId: params.callerId, locale: params.locale }).catch((e: unknown) => {
       // La barre passe d'abord : sans services lus, on ne peut ni engager ni payer un sort ce tour.
       console.error("Services du lieu non lus", e);
@@ -876,6 +881,8 @@ async function executeTrade(
   let priceCp: number | null = null;
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
+  /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
+  let raisonDuPrix: string | null = null;
   /** La scène à écrire si l'échange tient : l'ardoise allongée (crédit) ou soldée (règlement). */
   let sceneAfter: SceneState | null = null;
   if (choice.direction === "settle") {
@@ -891,6 +898,7 @@ async function executeTrade(
     label = quoted(offer.label);
     priceCp = offer.priceCp;
     group = offer.group ?? null;
+    raisonDuPrix = offer.raisonDuPrix ?? null;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
       if (offer.ruleKey) return { error: "tab_services_only" };
@@ -954,6 +962,7 @@ async function executeTrade(
     else if (choice.direction === "sell") facts.push(`${who} vend ${label}${to}${forPrice}. C'est payé.`);
     else facts.push(`${who} donne ${label}${to}.`);
   }
+  if (raisonDuPrix) facts.push(raisonDuPrix);
 
   const resolution = { settled: "échange réglé", short: "échange court", tab: "mis sur l'ardoise" }[status];
   const payload = {

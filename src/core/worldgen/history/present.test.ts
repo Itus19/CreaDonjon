@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
-import { appliquerLePresentAuxPrix, multiplicateursDePrix, presentDe } from "./present";
-import type { PriceListOffer } from "../../schemas/blocks/priceList";
+import { facteurDeFamine, presentDe } from "./present";
 
 function resume(present: HistorySummary["present"]): HistorySummary {
   return {
@@ -43,44 +42,21 @@ describe("presentDe", () => {
   });
 });
 
-describe("multiplicateursDePrix", () => {
+describe("facteurDeFamine", () => {
+  const force = (f: number, fin: number | null = null) => presentDe("v1", resume({ towns: [["v1", [990, fin, f, "f"], null, 0]], states: [], regions: [] }));
+
   it("une famine en cours renchérit la nourriture de 1 + force, bornée de 1,15 à 2", () => {
-    const p = presentDe("v1", resume(presentFamine), "r1");
-    const m = multiplicateursDePrix(p);
-    expect(m.mains).toBeCloseTo(1.5);
-    expect(m.lodging).toBe(1);
-    // La guerre coupe la route : ce qui vient d'ailleurs (boissons, le reste) coûte 1,2 de plus.
-    expect(m.drinks).toBeCloseTo(1.5 * 1.2);
-    expect(m.other).toBeCloseTo(1.2);
+    expect(facteurDeFamine(presentDe("v1", resume(presentFamine), "r1"))).toBeCloseTo(1.5);
+    expect(facteurDeFamine(force(0.05))).toBeCloseTo(1.15);
+    expect(facteurDeFamine(force(1))).toBe(2);
   });
 
   it("une famine finie depuis moins de deux ans pèse la moitié", () => {
-    const p = presentDe("v1", resume({ towns: [["v1", [990, 999, 0.05, "f"], null, 0]], states: [], regions: [] }));
-    expect(multiplicateursDePrix(p).mains).toBeCloseTo(1.075);
+    expect(facteurDeFamine(force(0.05, 999))).toBeCloseTo(1.075);
   });
 
   it("sans histoire, rien ne bouge", () => {
-    expect(Object.values(multiplicateursDePrix(null)).every((x) => x === 1)).toBe(true);
-  });
-});
-
-describe("appliquerLePresentAuxPrix", () => {
-  const offres: PriceListOffer[] = [
-    { id: "lodging-1", label: "Nuit", group: "lodging", price: { amount: 5, coin: "sp" } },
-    { id: "mains-1", label: "Ragoût", group: "mains", price: { amount: 3, coin: "cp" } },
-    { id: "mains-2", label: "Rôti", group: "mains", price: { amount: 1, coin: "gp" } },
-  ];
-
-  it("une ville en famine au présent a des prix de nourriture plus hauts", () => {
-    const p = presentDe("v1", resume(presentFamine), "r1");
-    const out = appliquerLePresentAuxPrix(offres, multiplicateursDePrix(p));
-    expect(out[0]?.price).toEqual({ amount: 5, coin: "sp" });
-    expect(out[1]?.price).toEqual({ amount: 5, coin: "cp" });
-    expect(out[2]?.price).toEqual({ amount: 15, coin: "sp" });
-  });
-
-  it("sans histoire, les prix sont ceux d'avant", () => {
-    expect(appliquerLePresentAuxPrix(offres, multiplicateursDePrix(null))).toEqual(offres);
+    expect(facteurDeFamine(null)).toBe(1);
   });
 });
 

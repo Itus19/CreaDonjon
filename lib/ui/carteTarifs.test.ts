@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { idNouvelleOffre, libelleRichesse, rubriquesDeLaCarte } from "./carteTarifs";
+import { corrigerOffre, idNouvelleOffre, libelleRichesse, rubriquesDeLaCarte } from "./carteTarifs";
 import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 
 const OFFRES: PriceListOffer[] = [
@@ -35,5 +35,23 @@ describe("libelleRichesse", () => {
     expect(libelleRichesse("reputee")).toBe("Réputée");
     expect(libelleRichesse("inconnue")).toBe("inconnue");
     expect(libelleRichesse(null)).toBeNull();
+  });
+});
+
+describe("corrigerOffre", () => {
+  const truite: PriceListOffer = { id: "mains-2", label: "Truite", group: "mains", price: { amount: 2, coin: "sp" }, family: "fish" };
+
+  it("un prix réécrit à la main ne suit plus sa denrée", () => {
+    expect(corrigerOffre(truite, { ...truite, price: { amount: 3, coin: "sp" } })).toEqual({ id: "mains-2", label: "Truite", group: "mains", price: { amount: 3, coin: "sp" } });
+  });
+
+  it("un plat renommé ou changé de rubrique suit sa nouvelle denrée", () => {
+    expect(corrigerOffre(truite, { ...truite, label: "Gigot d'agneau" }).family).toBe("meat");
+    expect(corrigerOffre(truite, { ...truite, group: "drinks" }).family).toBe("drink");
+    expect(corrigerOffre(truite, { ...truite, group: "other" }).family).toBeUndefined();
+  });
+
+  it("une offre au prix écrit à la main le reste", () => {
+    expect(corrigerOffre(OFFRES[2], { ...OFFRES[2], label: "Truite" }).family).toBeUndefined();
   });
 });

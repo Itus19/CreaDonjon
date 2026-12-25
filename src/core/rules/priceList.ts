@@ -1,4 +1,5 @@
 import { COIN_VALUE_CP, CURRENCY_ORDER, type CoinType } from "./currency";
+import type { FamilleDeDenree } from "../economie/familles";
 import type { OfferPrice, PriceListBlockData, PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
@@ -34,6 +35,25 @@ export function parsePriceText(text: string): OfferPrice | null {
 /** Valeur d'un prix en pièces de cuivre (valeurs fixes du SRD : un prix de carte est toujours en pièces standard). */
 export function priceCp(price: OfferPrice): number {
   return Math.round(price.amount * COIN_VALUE_CP[price.coin]);
+}
+
+/** Les pièces d'un prix rendu, de la plus grosse à la plus petite : l'électrum, rare au comptoir, n'en est pas. */
+const PIECES: readonly CoinType[] = ["pp", "gp", "sp", "cp"];
+
+/**
+ * Un prix multiplié, arrondi vers le haut comme au comptoir : à la pièce d'or
+ * dès 10 po, à la pièce d'argent dès 1 po, au cuivre en dessous (« 23 po »,
+ * jamais « 2 250 pc »). Dit dans la plus grosse pièce exacte qui ne dépasse
+ * pas celle d'origine.
+ */
+export function prixMultiplie(price: OfferPrice, facteur: number): OfferPrice {
+  if (facteur === 1 || price.amount === 0) return price;
+  const exact = priceCp(price) * facteur;
+  const pas = exact >= 10 * COIN_VALUE_CP.gp ? COIN_VALUE_CP.gp : exact >= COIN_VALUE_CP.gp ? COIN_VALUE_CP.sp : 1;
+  const cp = Math.ceil(exact / pas - 1e-9) * pas;
+  const plafond = COIN_VALUE_CP[price.coin];
+  const piece = PIECES.find((c) => COIN_VALUE_CP[c] <= plafond && cp % COIN_VALUE_CP[c] === 0) ?? "cp";
+  return { amount: cp / COIN_VALUE_CP[piece], coin: piece };
 }
 
 /** Revente : la moitié du prix, arrondie au cuivre inférieur (MdJ 2024). */
@@ -98,13 +118,16 @@ function groupForMenuSlot(key: string): PriceListGroup | null {
   return null;
 }
 
+/** V4-85 — la famille de denrées d'un plat, d'après son nom et sa rubrique (`familleDuPlat`, avec le lexique français de l'appelant). */
+export type FamilleDuMenu = (label: string, group: PriceListGroup) => FamilleDeDenree | null;
+
 /**
  * Les offres d'un tirage du Menu. Un plat sans prix est sauté (il ne
  * s'achèterait pas) ; un plat déjà servi par un autre palier aussi (une
  * taverne modeste tire deux fois sur la même table). Identifiants stables :
  * `<rubrique>-<rang>`.
  */
-export function offersFromMenuSlots(slots: readonly MenuSlotDraw[]): PriceListOffer[] {
+export function offersFromMenuSlots(slots: readonly MenuSlotDraw[], familleDe?: FamilleDuMenu): PriceListOffer[] {
   const offers: PriceListOffer[] = [];
   const seen = new Set<string>();
   const counts: Partial<Record<PriceListGroup, number>> = {};
@@ -115,7 +138,8 @@ export function offersFromMenuSlots(slots: readonly MenuSlotDraw[]): PriceListOf
     seen.add(clean.toLowerCase());
     const rank = (counts[group] ?? 0) + 1;
     counts[group] = rank;
-    offers.push({ id: `${group}-${rank}`, label: clean, group, price });
+    const family = familleDe?.(clean, group);
+    offers.push({ id: `${group}-${rank}`, label: clean, group, price, ...(family ? { family } : {}) });
   }
 
   for (const slot of slots) {
@@ -136,11 +160,12 @@ export function buildPriceList(params: {
   seed: number | null;
   lodging: OfferPrice | null;
   menuSlots: readonly MenuSlotDraw[];
+  familleDe?: FamilleDuMenu;
 }): PriceListBlockData {
   const lodging: PriceListOffer[] = params.lodging
     ? [{ id: "lodging-1", label: "Une nuit à l'auberge", group: "lodging", price: params.lodging }]
     : [];
-  return { __v: 1, wealth: params.wealth, seed: params.seed, offers: [...lodging, ...offersFromMenuSlots(params.menuSlots)] };
+  return { __v: 1, wealth: params.wealth, seed: params.seed, offers: [...lodging, ...offersFromMenuSlots(params.menuSlots, params.familleDe)] };
 }
 
 /**

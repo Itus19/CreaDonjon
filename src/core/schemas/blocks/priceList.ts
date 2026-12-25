@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { CURRENCY_ORDER } from "../../rules/currency";
 
 /**
@@ -29,6 +30,13 @@ export const zPriceListOffer = z.object({
   price: zOfferPrice,
   /** Facultatif : la fiche de règle d'un objet vendu (une arme, une corde). */
   rule_key: z.string().trim().min(1).max(120).optional(),
+  /**
+   * V4-85 : la famille de denrées que suit le prix, posée au tirage. `price`
+   * est alors le prix de base ; le prix d'ici se calcule à la lecture
+   * (`appliquerLeMarche`). Absente (et sans `rule_key`) : le prix écrit est
+   * le prix payé.
+   */
+  family: z.enum(FAMILLES_DE_DENREES).optional(),
 });
 export type PriceListOffer = z.infer<typeof zPriceListOffer>;
 
