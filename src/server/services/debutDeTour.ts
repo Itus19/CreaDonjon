@@ -26,10 +26,11 @@ import { getCampaign } from "@/src/server/services/campaigns";
 import { deriveDesZones, LE_LONG_DE_LA_LIGNE, zonesALaBascule } from "@/src/server/services/zonesALaTable";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { effectFromRow } from "@/src/core/rules/durableEffects";
-import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour } from "@/src/core/rules/clignotement";
+import { effectFromRow, finissentEnPleineLumiere, traverseLesCreatures } from "@/src/core/rules/durableEffects";
+import { clignoteALaFinDuTour, MARQUE_ETHERE, phraseDuClignotement, placeDuRetour, placeHorsDesEspaces } from "@/src/core/rules/clignotement";
 import { effetsRompusParLaDistance, phraseDeLaSeparation } from "@/src/core/rules/separation";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { lumiereEnPlace } from "@/src/server/services/combatPerception";
 import { serverRng } from "@/src/server/services/rng";
 import { debutDeTourDeCreature } from "@/src/server/services/creaturesLegendaires";
 import { ventALaBascule, verglasALaBascule } from "@/src/server/services/milieuALaTable";
@@ -356,6 +357,30 @@ export async function advanceCombatTurnWithPcStart(supabase: TypedClient, params
         participants = await listCombatParticipants(supabase, combat.id);
       }
       const ligneDuSortant = sortantAvant ? participants.find((l) => l.id === sortantAvant.id) : undefined;
+      // V4-197 (Linceul d'ombre) : fini dans la Lumière vive (lue à sa place, les zones comprises), l'effet tombe ;
+      // fini dans l'espace d'une autre créature (`move.through_creatures`), il passe dans l'espace libre le plus proche.
+      if (ligneDuSortant) {
+        const sesEffets = effets.filter((e) => e.bearer === cleDe(ligneDuSortant));
+        if (sesEffets.some((e) => e.endsOn.some((f) => f.event === "turn_end_in_bright_light"))) {
+          const lumiere = await lumiereEnPlace(supabase, { combat: avant, rows: participants, who: ligneDuSortant, campaignId: avant.campaign_id, locale: "fr", regne: true });
+          const eteints = finissentEnPleineLumiere(sesEffets, cleDe(ligneDuSortant), lumiere);
+          if (eteints.length > 0) {
+            await expireFeatureEffects(supabase, { campaignId: avant.campaign_id, events: [{ kind: "ended", effectInstanceIds: eteints.map((e) => e.instanceId) }], callerId: params.actorUserId, callerIsGm: true, combatId: combat.id, participants });
+            const note = eteints.map((e) => `${e.label} : ${ligneDuSortant.label} finit son tour en Lumière vive, l'effet prend fin.`).join(" ; ");
+            await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note, actorUserId: params.actorUserId, actor: "gm" });
+          }
+        }
+        const ici = ligneDuSortant.pos_x !== null && ligneDuSortant.pos_y !== null ? { x: Number(ligneDuSortant.pos_x), y: Number(ligneDuSortant.pos_y) } : null;
+        if (ici && traverseLesCreatures(sesEffets)) {
+          const autres = participants.flatMap((l) => (l.id !== ligneDuSortant.id && !estObjetDeSort(l) && l.pos_x !== null && l.pos_y !== null ? [{ x: Number(l.pos_x), y: Number(l.pos_y) }] : []));
+          const place = placeHorsDesEspaces(ici, autres);
+          if (place) {
+            await updateCombatParticipant(supabase, ligneDuSortant.id, { position: place });
+            await journalCombatEvent(supabase, combat, { target: "combat", targetId: combat.id, before: null, after: null, note: `${ligneDuSortant.label} finit son tour dans l'espace d'une autre créature : il passe dans l'espace libre le plus proche.`, actorUserId: params.actorUserId, actor: "gm" });
+          }
+        }
+        participants = await listCombatParticipants(supabase, combat.id);
+      }
       if (ligneDuSortant && (ligneDuSortant.hp_current === null || ligneDuSortant.hp_current > 0)) {
         const clignote = clignoteALaFinDuTour(effets, cleDe(ligneDuSortant), serverRng);
         const phrase = clignote ? phraseDuClignotement(clignote, ligneDuSortant.label) : null;

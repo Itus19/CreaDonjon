@@ -18,7 +18,7 @@ import { rageEnFinDeTour } from "@/src/server/services/rageDuBarbare";
 import { formesSauvagesInterrompues } from "@/src/server/services/formeSauvageAuTour";
 import { renvoisInterrompus } from "@/src/server/services/renvoiAuTour";
 import { CONDUIT_DU_CLERC, EFFET_RENVOYEE } from "@/src/core/rules/clerc";
-import { briquesDeLEffet, effectFromRow, grantedActivations, reveilleParUneAction, effectToRow, sortsVoles, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, finissentEnPleineLumiere, grantedActivations, reveilleParUneAction, effectToRow, sortsVoles, type ActiveDurableEffect, type ExpiryEvent } from "@/src/core/rules/durableEffects";
 import { avantageDeSauvegardeDeLaFiche, issueAvecLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { ownTurnStamp } from "@/src/core/rules/turnBudget";
@@ -255,6 +255,7 @@ import { attireeEnZones, attireLesTirs, cibleAttireeParUnBouclier } from "@/src/
 import { TAILLE_PJ_PAR_DEFAUT, type Taille, maitriseDuFp, aDesMains, ddDeLaFiche, ddDeLutte, doitSeDegager, empoignadePossible, empoignadeRompue, meilleurJet, tactiqueDeLutte, tailleDe } from "@/src/core/rules/lutte";
 import { poserEtatAvecSource, priseDeLEffet } from "@/src/server/services/etatsPosesAvecSource";
 import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
+import { lumiereEnPlace } from "@/src/server/services/combatPerception";
 import { rollRepeatSavesAtTurnEnd } from "@/src/server/services/repeatSaves";
 import type { AggravationDEtat } from "@/src/core/rules/durableEffects";
 import type { Modifier } from "@/src/core/schemas/rule-blocks/primitives";
@@ -1618,6 +1619,17 @@ async function jouerTourDesPnjSansSelles(
     const parti = (e: ActiveDurableEffect) => separes.some((x) => x.instanceId === e.instanceId);
     for (let i = effetsDuPj.length - 1; i >= 0; i--) if (parti(effetsDuPj[i]!)) effetsDuPj.splice(i, 1);
     for (let i = effetsDesPnj.length - 1; i >= 0; i--) if (parti(effetsDesPnj[i]!.e)) effetsDesPnj.splice(i, 1);
+  }
+  // V4-197 (Linceul d'ombre) : le personnage finit son tour dans la Lumière vive (à sa place, les zones comprises) : l'effet tombe.
+  if (!params.reprise && !avantLePjSeulement && pjEntite && effetsDuPj.some((e) => e.endsOn.some((f) => f.event === "turn_end_in_bright_light"))) {
+    const ici = at[pj.id] ?? posOf(pj);
+    const lumiere = await lumiereEnPlace(supabase, { combat, rows: lignes, who: { ...pj, pos_x: ici?.x ?? null, pos_y: ici?.y ?? null }, campaignId: params.campaignId, locale: params.locale ?? "fr", regne: true });
+    const eteints = finissentEnPleineLumiere(effetsDuPj, pjEntite, lumiere);
+    if (eteints.length > 0) {
+      await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: eteints.map((e) => e.instanceId) }], callerId: params.callerId, callerIsGm: true, combatId: combat.id });
+      for (const e of eteints) faits.push(`${e.label} : ${pj.label} finit son tour en Lumière vive, l'effet prend fin.`);
+      for (let i = effetsDuPj.length - 1; i >= 0; i--) if (eteints.some((x) => x.instanceId === effetsDuPj[i]!.instanceId)) effetsDuPj.splice(i, 1);
+    }
   }
   const conduites = new Map(effetsDesPnj.flatMap((x) => (x.e.conduct ? [[x.ligneId, x.e] as const] : [])));
   /** V4-184 : qui est Charmé par quel PNJ (« ligne:pnj ») : la proie de Dévorer les souvenirs de l'aboleth. */

@@ -953,7 +953,7 @@ function dureeVersBrouillon(d: DurableEffectDuration): BrouillonDuree {
 }
 
 function finVersBrouillon(f: DurableEffectEnd): BrouillonFin {
-  return f.event === "dismissed" || f.event === "shaken" || f.event === "source_incapacitated" ? { event: f.event, subject: "bearer" } : { event: f.event, subject: f.subject };
+  return f.event === "dismissed" || f.event === "shaken" || f.event === "source_incapacitated" || f.event === "turn_end_in_bright_light" ? { event: f.event, subject: "bearer" } : { event: f.event, subject: f.subject };
 }
 
 /**

@@ -65,3 +65,13 @@ export function placeDuRetour(quitte: Point, autres: readonly Point[], pas = CON
   }
   return null;
 }
+
+/**
+ * V4-197 (Linceul d'ombre) — « si vous terminez votre tour dans un tel espace, vous êtes transféré dans le dernier
+ * espace inoccupé que vous avez traversé » : le chemin n'est pas gardé ; dans l'espace d'une autre créature (à moins
+ * d'un demi-espace de son centre), l'espace libre le plus proche (`placeDuRetour`). `null` : il n'est dans aucun.
+ */
+export function placeHorsDesEspaces(ici: Point, autres: readonly Point[]): Point | null {
+  if (autres.every((o) => distance(o, ici) >= CONTACT_METRES / 2 - 1e-9)) return null;
+  return placeDuRetour(ici, autres);
+}

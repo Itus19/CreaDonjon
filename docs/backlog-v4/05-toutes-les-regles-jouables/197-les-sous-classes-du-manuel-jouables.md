@@ -273,3 +273,10 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - En solo, une aptitude de sous-classe nommée qui téléporte son porteur choisit sa place comme la Foulée brumeuse (près de la créature nommée, ou loin des adversaires), au lieu de laisser le jeton à poser.
 - Foulée d'ombre améliorée : une activation sœur « Foulée d'ombre (Credo) », 1 point de Credo, sans condition de lumière ; en solo, quand la lumière refuse la Foulée d'ombre dite, le moteur joue celle dont le nom la prolonge. Les deux accordent une action Bonus, que paie la frappe à mains nues des Arts martiaux faite aussitôt après.
 - Lumière en un point : `lecteurDeLumiere` lit les sources une fois, puis la lumière en n'importe quel point du plan.
+
+*Lot moine, Credo de l'Ombre, Linceul d'ombre (25 décembre).*
+
+- Action Magie et 3 points de Credo, dans la Lumière faible ou les Ténèbres : 1 minute Invisible.
+- Déluge ombreux : cible de modificateur nouvelle `free_activation.<règle>#<activation>` : tant que l'effet dure, l'activation garde son coût d'action, sans ressource (`activationSansRessource`, lue par `activateFeature` ; le Déluge de coups du solo le dit).
+- Intangibilité partielle : cible `move.through_creatures`. La table compte déjà l'espace d'une autre créature comme un terrain difficile ; le porteur qui finit son tour dans l'un d'eux passe dans l'espace libre le plus proche (`placeHorsDesEspaces`, à la bascule du tour). Le chemin n'est pas gardé : ce n'est pas forcément le dernier espace libre traversé. En solo, le personnage s'arrête toujours sur une place libre.
+- Fin sur événement nouvelle `turn_end_in_bright_light` : le porteur finit son tour dans la Lumière vive, lue à sa place (zones comprises) ; à la bascule du tour à la table, à la fin du tour du personnage en solo. Neutralisé : `source_incapacitated`.

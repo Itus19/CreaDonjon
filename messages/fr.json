@@ -1156,7 +1156,8 @@
         "dies": "Meurt",
         "dismissed": "Au choix de la source",
         "shaken": "Une action d'une créature à son contact",
-        "source_incapacitated": "Sa source est Neutralisée"
+        "source_incapacitated": "Sa source est Neutralisée",
+        "turn_end_in_bright_light": "Son porteur finit son tour en Lumière vive"
       },
       "titreEditeur": "Briques de la règle · {nom}",
       "annuler": "Annuler",

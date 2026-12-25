@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CREDO, frappesDuDeluge, frappesRestantes, frapperDuDeluge, ouvrirLeDeluge, ONCE_DELUGE } from "@/src/core/rules/moine";
-import { viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { activationSansRessource, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
@@ -407,6 +407,12 @@ export async function activateFeature(
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
+  }
+  // V4-197 (Linceul d'ombre : Déluge ombreux) : un effet qui dure sur le personnage rend cette activation sans ressource.
+  if (activation.cost.resources.length > 0 && activationSansRessource(ctx.activeEffects, params.ruleKey, activation.id)) {
+    const gratuite: Activation = { ...activation, cost: { ...activation.cost, resources: [] } };
+    block = { ...block, activations: block.activations.map((a) => (a.id === activation.id ? gratuite : a)) };
+    activation = gratuite;
   }
   // Fougue : « une fois par tour » au clic. Une réaction jouée par sa fenêtre (`skipBudget`) a déjà été comptée par elle.
   const cleLimite = activation.limit && !params.skipBudget ? limitKey(params.ruleKey, activation.limit.group ?? activation.id) : undefined;

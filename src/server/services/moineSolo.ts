@@ -1,4 +1,5 @@
 import "server-only";
+import { activationSansRessource } from "@/src/core/rules/activation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -122,7 +123,9 @@ export async function payerLaFrappeDuMoine(
     return { cout: { kind: "bonus" }, faits: [`Déluge de coups non ouvert (${raison}) : la frappe est celle d'action Bonus des Arts martiaux.`] };
   }
   await reecrireLesUsagesDuTour(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, callerIsGm }, (once, stamp) => ouvrirLeDeluge(once, stamp, total - 1));
-  return { cout: { kind: "none" }, faits: [`Déluge de coups : un point de Credo et l'action Bonus ; frappe 1 sur ${total}.`] };
+  // V4-197 (Linceul d'ombre : Déluge ombreux) : sans point de Credo tant que l'effet dure.
+  const gratuit = activationSansRessource(p.ctx.activeEffects ?? [], CREDO, "flurry-of-blows");
+  return { cout: { kind: "none" }, faits: [`Déluge de coups : ${gratuit ? "l'action Bonus, sans point de Credo" : "un point de Credo et l'action Bonus"} ; frappe 1 sur ${total}.`] };
 }
 
 const ACTIVATION_DE_TECHNIQUE: Record<TechniqueDuMoine, { regle: string; activation: string; variante: string | null; nom: string }> = {
