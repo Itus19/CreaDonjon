@@ -1,5 +1,6 @@
 import { distance, type Point } from "./geometry";
 import { wieldingAllows } from "../schemas/rule-blocks/primitives";
+import { ONCE_DELUGE } from "./moine";
 import { z } from "zod";
 import type { Rng } from "../dice/rng";
 import { evaluate } from "../formula/evaluate";
@@ -389,6 +390,8 @@ export function eligibleReactions(p: {
     if (t.last_move_into_contact && p.roll.elan !== true) continue;
     // V4-197 (Frappe psionique) : seulement les dégâts d'une arme ; un jet sans arme connue (un sort) n'en ouvre pas.
     if (t.weapon_only && p.roll.weaponProperties === undefined) continue;
+    // V4-197 (Déluge de soins et de meurtrissure) : seulement le Déluge de coups ouvert ce tour (sa dernière frappe comprise).
+    if (t.during_flurry && !(p.stamp !== null && (c.usage.once[ONCE_DELUGE] ?? "").startsWith(`${p.stamp}|`))) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
     const parType = (c.activation.variants ?? []).filter((v) => v.damage_type !== undefined);
     if (parType.length > 0 && p.roll.damageType != null && varianteSelonLesDegats(c.activation, p.roll.damageType) === null) continue;
