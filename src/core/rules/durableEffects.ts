@@ -423,7 +423,7 @@ export type ExpiryEvent =
   | { kind: "rest"; rest: "short" | "long" }
   | { kind: "time"; minutes: number }
   /** V4-114 : `by`, l'auteur de l'événement et son camp (ses alliés), sous les clés des effets ; absent : inconnu. */
-  | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[] }
+  | { kind: "game_event"; event: TriggerEvent; subject: string; by?: readonly string[]; /** V4-197 : l'attaque était au corps à corps. */ melee?: boolean }
   | { kind: "dismissed"; by: string; effectInstanceId: string }
   | { kind: "concentration_broken"; source: string }
   /** V4-197 : la source vient d'être Neutralisée (fin `source_incapacitated`). */
@@ -479,6 +479,8 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
           f.event !== "dismissed" &&
           f.event === ev.event &&
           (f.subject === "bearer" ? e.bearer : e.source) === ev.subject &&
+          // V4-197 (Foulée d'ombre) : une fin réservée au corps à corps ne tombe pas sur un tir.
+          (!("melee" in f) || !f.melee || ev.melee === true) &&
           // V4-114 : d'un autre camp que la source, l'événement ne compte pas ; d'un auteur inconnu, si (comme avant).
           (f.by !== "source_side" || !ev.by || ev.by.includes(e.source)),
       );
@@ -554,8 +556,8 @@ export function rollRepeatSave(
  * (« jusqu'à ce qu'il attaque ou lance un sort ») ? Le service ne fait tomber
  * les effets (lectures, écritures) que dans ce cas : le cas courant ne coûte rien.
  */
-export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[]): boolean {
-  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.event !== "source_incapacitated" && f.subject === "bearer" && gestes.includes(f.event)));
+export function effetsQuiFinissentAuGeste(effects: readonly ActiveDurableEffect[], porteur: string, gestes: readonly TriggerEvent[], melee = false): boolean {
+  return effects.some((e) => e.bearer === porteur && e.endsOn.some((f) => f.event !== "dismissed" && f.event !== "shaken" && f.event !== "source_incapacitated" && f.subject === "bearer" && gestes.includes(f.event) && (!f.melee || melee)));
 }
 
 export function expireEffects(effects: readonly ActiveDurableEffect[], ev: ExpiryEvent): ExpiryResult {

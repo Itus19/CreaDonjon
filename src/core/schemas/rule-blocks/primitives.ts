@@ -152,6 +152,7 @@ export function wieldingAllows(wielding: EquipmentCondition["wielding"], propert
  * - `save_vs_spell`, `save_vs_magic` : la sauvegarde est contre un sort, contre un effet magique (un sort l'est).
  * - `save_vs_seen_source` : le porteur voit la source de l'effet.
  * - `target_wounded` (V4-107, B3) : la cible a perdu des points de vie (sous son maximum) : Tueur de colosses.
+ * - `melee_attack` (V4-197, Foulée d'ombre) : l'attaque se fait au corps à corps (une arme qui n'est pas un tir, une frappe à mains nues).
  * - `target_not_acted` (V4-197) : au premier round d'un combat, la cible n'a pas encore joué son tour (Assassinat).
  */
 export const SITUATIONS = [
@@ -165,6 +166,7 @@ export const SITUATIONS = [
   "save_vs_seen_source",
   "target_wounded",
   "target_not_acted",
+  "melee_attack",
 ] as const;
 export type Situation = (typeof SITUATIONS)[number];
 

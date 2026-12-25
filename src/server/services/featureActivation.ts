@@ -33,7 +33,7 @@ import { avecLaFormeChoisie, CHOIX_FORMES_CONNUES, formeConnue, formeSauvagePerm
 import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCreature } from "@/src/core/rules/convocation";
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
-import { attackSightFor, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
+import { attackSightFor, lecteurDeLumiere, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
@@ -152,6 +152,8 @@ export type ActivateFeatureFailure =
   | "teleport_too_far"
   | "teleport_occupied"
   | "teleport_unseen"
+  /** V4-197 (Foulée d'ombre) : le point d'arrivée n'est pas dans la lumière que la règle demande. */
+  | "teleport_unlit"
   /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
   | "innate_uses_left"
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
@@ -672,7 +674,7 @@ export async function activateFeature(
     const ligne = lignes.find((p) => p.entity_id === params.entityId);
     const lumiere = combat
       ? ligne
-        ? await lumiereEnPlace(supabase, { combat, rows: lignes, who: ligne, campaignId: params.campaignId, locale: params.locale, loaded: [ctx] })
+        ? await lumiereEnPlace(supabase, { combat, rows: lignes, who: ligne, campaignId: params.campaignId, locale: params.locale, loaded: [ctx], regne: true })
         : lightingOf(combat)
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
@@ -941,6 +943,11 @@ export async function activateFeature(
         return q ? [q] : [];
       });
       const refus = verifierTeleportation({ depuis, vers: params.destination, porteeM: teleport.range_m, autres, voit, decrit });
+      // V4-197 (Foulée d'ombre) : l'arrivée dans la lumière que la règle demande, les zones de ténèbres comprises.
+      if (!refus && teleport.to_lighting) {
+        const lire = await lecteurDeLumiere(supabase, { combat: combatTp, rows: lignesTp, campaignId: params.campaignId, locale: params.locale, loaded: [ctx], callerIsGm: params.callerIsGm, regne: true });
+        if (!teleport.to_lighting.includes(lire(params.destination))) return { ok: false, reason: "teleport_unlit" };
+      }
       const issue = refus === "occupied" ? issueDArriveeOccupee(decrit ? "described" : "seen") : null;
       if (issue?.degats) {
         // Arrivée occupée vers un lieu décrit : l'échec, et 4d6 de force (dés lancés ici, règle 8).

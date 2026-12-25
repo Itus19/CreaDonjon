@@ -7,7 +7,7 @@ import { zonesDeLaVue } from "@/src/server/services/zonesLecture";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Point } from "@/src/core/rules/geometry";
-import { attackSight, canSee, lightAt, perceptionConditions, porteeDansLeNoir, porteeDeLInvisible, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
+import { attackSight, canSee, lightAt, lumiereQuiRegne, perceptionConditions, porteeDansLeNoir, porteeDeLInvisible, sensesFromStatBlock, type LightSource, type Lighting, type LumiereDuCombat, lumierePourLaVue, type Perceiver, type PerceptionWorld, type Sight } from "@/src/core/rules/perception";
 import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { CombatParticipantRow, CombatRow } from "@/src/server/repos/combats";
@@ -64,7 +64,7 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
   const pos = posOf(row);
   return {
     // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
-    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities), seesInvisible: porteeDeLInvisible(ctx.sheet.worldCapabilities) },
+    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities), seesInvisible: porteeDeLInvisible(ctx.sheet.worldCapabilities), zoneSource: ctx.entityId },
     passive: ctx.sheet.passives.perception.value,
     // V4-187 : la lumière de la fiche en rond, et la lanterne sourde, un cône à part.
     lumieres: pos ? sourcesPortees(pos, ctx.sheet.light, ctx.activeEffects) : [],
@@ -171,11 +171,29 @@ export async function lumiereEnPlace(
     loaded?: readonly CharacterActionContext[];
     /** V4-181 : pour lire les zones qui éclairent (une joueuse passe par la lecture signée). Absent : le MJ. */
     callerIsGm?: boolean;
+    /** V4-197 (Foulée d'ombre) : une zone de ténèbres sur la place y fait régner les Ténèbres (`lumiereQuiRegne`). */
+    regne?: boolean;
   },
 ): Promise<Lighting> {
-  const ambient = lightingOf(params.combat);
   const pos = posOf(params.who);
-  if (ambient === "bright" || !pos) return ambient;
+  if (lightingOf(params.combat) === "bright" && !params.regne) return "bright";
+  return (await lecteurDeLumiere(supabase, params))(pos);
+}
+
+/**
+ * V4-197 (Foulée d'ombre) — la lumière en n'importe quel point du plan du
+ * combat, les sources lues une fois : l'ambiante, les lumières portées par les
+ * PJ et les lignes, les zones qui éclairent ; `regne`, les zones de ténèbres
+ * aussi. Pour trier des places sans relire la base à chaque point.
+ * Coût : en plein jour sans `regne`, aucune lecture ; sinon les PJ de la
+ * campagne, les zones (si un objet de sort est posé), les fiches des PJ posés.
+ */
+export async function lecteurDeLumiere(
+  supabase: TypedClient,
+  params: { combat: Pick<CombatRow, "lighting" | "id">; rows: readonly CombatParticipantRow[]; campaignId: string; locale: Locale; loaded?: readonly CharacterActionContext[]; callerIsGm?: boolean; regne?: boolean },
+): Promise<(p: Point | null) => Lighting> {
+  const ambient = lightingOf(params.combat);
+  if (ambient === "bright" && !params.regne) return () => "bright";
   const pcIds = new Set((await listCampaignCharacters(supabase, params.campaignId)).filter((c) => c.is_pc).map((c) => c.entity_id));
   // V4-181 : une zone qui éclaire (Mur prismatique), lue seulement quand un objet de sort est posé.
   const zones = await zonesDeLaVue(supabase, { campaignId: params.campaignId, combatId: params.combat.id, lignes: params.rows, pcEntityIds: pcIds, callerIsGm: params.callerIsGm ?? true });
@@ -185,7 +203,8 @@ export async function lumiereEnPlace(
     const fiche = fiches[i];
     return fiche ? perceiverFromSheet(r, fiche).lumieres : [];
   });
-  return lightAt(pos, { ambient, sources: [...sources, ...lumieresDesLignes(params.rows)], zones });
+  const monde = { ambient, sources: [...sources, ...lumieresDesLignes(params.rows)], zones };
+  return (p) => (params.regne ? lumiereQuiRegne(p, monde) : lightAt(p, monde));
 }
 
 /**

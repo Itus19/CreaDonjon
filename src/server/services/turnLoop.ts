@@ -21,6 +21,7 @@ import { clercSolo } from "@/src/server/services/clercSolo";
 import { paladinSolo } from "@/src/server/services/paladinSolo";
 import { coutDuSortDansLAttaque } from "@/src/core/rules/collegesDuBarde";
 import { aptitudeParLaPhraseSolo } from "@/src/server/services/aptitudeParLaPhraseSolo";
+import { deplacerSonObjetSolo } from "@/src/server/services/objetDeSortSolo";
 import { jouerTechniquesDuMoine, moineSolo, payerLaFrappeDuMoine } from "@/src/server/services/moineSolo";
 import type { FrappeDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -831,9 +832,15 @@ async function applyResolvedTurn(
       : await objetJeteSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, enCombat: true });
   const objetEnCombat = objetJete?.geste ? { geste: objetJete.geste, fait: objetJete.fait, aide: null } : null;
   // V4-113 (C12) : « je me téléporte près de… / loin » — la place choisie par le moteur, écrite par l'activation de la fiche.
-  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || paladin || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison || objetJete ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
+  // V4-197 (Ténèbres de l'Artiste des ombres) : « je déplace mes ténèbres près du gobelin », son objet de sort dans son pas.
+  const objetBouge =
+    ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || paladin || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison || objetJete || params.choiceKind !== "free" || !sceneBefore?.activeCombatId
+      ? null
+      : await deplacerSonObjetSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore });
+  const objetBougeEnCombat = objetBouge?.geste ? { geste: objetBouge.geste, fait: objetBouge.fait, aide: null } : null;
+  const teleport = ordre || lutte || rage || sourceEnCombat || druideEnCombat || moineLibre || clerc || paladin || rodeurEnCombat || pacteEnCombat || familierPacte || perception || pageDesNoms || vent || lumiere || poison || objetJete || objetBouge ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await teleportationSolo(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale, text: params.text, scene: sceneBefore }) : null;
   const commune =
-    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? paladinEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? lumiereEnCombat ?? poisonEnCombat ?? objetEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
+    ordre ?? lutte ?? rage ?? sourceEnCombat ?? druideEnCombat ?? moineEnCombat ?? clercEnCombat ?? paladinEnCombat ?? rodeurEnCombat ?? pacteEnCombat ?? familierPacte ?? perceptionEnCombat ?? pageDesNomsEnCombat ?? ventEnCombat ?? lumiereEnCombat ?? poisonEnCombat ?? objetEnCombat ?? objetBougeEnCombat ?? teleport ?? (sceneBefore?.activeCombatId && params.choiceKind === "free"
       ? await jouerActionCommuneSolo(supabase, {
           campaignId: params.campaignId,
           entityId: params.entityId,
@@ -886,7 +893,8 @@ async function applyResolvedTurn(
   if (scene && prete) scene = { ...scene, actionsPreparees: prete.scene.actionsPreparees };
   // V4-113 : après une téléportation, les zones vis-à-vis du personnage.
   // V4-113 : de même après un sort qui pousse (Vague tonnante) ou téléporte (Foulée brumeuse).
-  const zonesTp = teleport?.zones ?? record.zonesForcees;
+  // V4-197 (Foulée d'ombre) : de même après une aptitude de sous-classe qui téléporte.
+  const zonesTp = teleport?.zones ?? paladin?.zones ?? record.zonesForcees;
   if (scene && zonesTp && Object.keys(zonesTp).length > 0) scene = { ...scene, present: scene.present.map((p) => (zonesTp[p.entityId] ? { ...p, zone: zonesTp[p.entityId]! } : p)) };
 
   // 2. Ce que ce fait reveille. Les tests et sauvegardes ont deja fait

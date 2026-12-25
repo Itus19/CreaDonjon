@@ -1,6 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import type { ZoneDeCombat } from "@/src/core/rules/deplacementForce";
 import type { Locale } from "@/src/i18n/request";
 import { ABJURATION_D_ENNEMIS, abjurationDemandee, ciblesDAbjuration, CONDUIT_DU_PALADIN, perceptionDivineDemandee, PERCEPTION_DIVINE, PERCEPTION_DIVINE_ROUNDS } from "@/src/core/rules/paladin";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
@@ -18,7 +19,13 @@ type TypedClient = SupabaseClient<Database>;
 /** Ce que la Perception divine laisse dans la scène : redite à chaque tour, sans concentration, pendant 10 minutes. */
 export type DetectionTenue = NonNullable<SceneState["detection"]>[string];
 
-export type PaladinJoue = { geste: ActionCommuneJouee["geste"] | null; fait: string; detection?: DetectionTenue };
+export type PaladinJoue = {
+  geste: ActionCommuneJouee["geste"] | null;
+  fait: string;
+  detection?: DetectionTenue;
+  /** V4-197 (Foulée d'ombre) : après une téléportation sans plan, les zones vis-à-vis du personnage. */
+  zones?: Record<string, ZoneDeCombat>;
+};
 
 /**
  * V4-191 — le Conduit divin du paladin au tour solo, par la phrase :
