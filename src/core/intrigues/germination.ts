@@ -220,9 +220,14 @@ const graineDeReponse = (graine: number, tort: Wrong, porteurId: string) => deri
  * La réponse d'un porteur à un tort (§13.2). Un porteur qui ne sait pas qui
  * est l'auteur (absent de `knownBy`) ne peut que le chercher : `seek_author`.
  * Sinon, la mieux notée des cinq ; la graine ne départage que deux notes égales.
+ *
+ * V4-240 : un tort sans auteur (une menace, §17.2) n'appelle ni vengeance ni
+ * plainte : personne à qui s'en prendre. Son porteur demande de l'aide par
+ * une quête (`threats/contact.ts`), ou ne fait rien.
  */
 export function reponseAuTort(porteur: PorteurQuiRepond, tort: Wrong, ville: VilleDuTort, graine: number): WrongAnswer {
-  if (tort.authorId !== null && tort.authorId !== porteur.id && !tort.knownBy.includes(porteur.id)) return "seek_author";
+  if (tort.authorId === null) return "nothing";
+  if (tort.authorId !== porteur.id && !tort.knownBy.includes(porteur.id)) return "seek_author";
   return reponseUneFoisTrouve(porteur, tort, ville, graine);
 }
 

@@ -56,4 +56,14 @@ describe("rencontres hostiles de la route (V3.2-227)", () => {
       expect(m).toBeLessThanOrEqual(48);
     }
   });
+
+  it("V4-240 : une menace n'envoie que ses créatures, dans le budget ; sans créature, rien", () => {
+    const menace = [{ key: "skeleton", xp: 50, nom: "Squelette" }, { key: "zombie", xp: 50, nom: "Zombie" }, { key: "ghoul", xp: 200, nom: "Goule" }];
+    for (let seed = 0; seed < 100; seed++) {
+      const tirage = compositionDeRencontre({ genre: "menace", menace, terrain: "forest", levels: [1], danger: "perilous", seed, table: TABLE });
+      expect(tirage.length).toBeGreaterThan(0);
+      expect(tirage.every((c) => c.key === "skeleton" || c.key === "zombie")).toBe(true);
+    }
+    expect(compositionDeRencontre({ genre: "menace", terrain: "forest", levels: [1], danger: "perilous", seed: 1, table: TABLE })).toEqual([]);
+  });
 });

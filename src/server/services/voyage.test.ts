@@ -28,6 +28,8 @@ vi.mock("@/src/server/repos/entities", () => ({
   getEntityById: async () => null,
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
+  // V4-240 : aucune menace dans ce monde.
+  listBlocksOfTypeForWorld: async () => [],
   listBlocksByTypeForEntities: async () => [
     { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
   ],

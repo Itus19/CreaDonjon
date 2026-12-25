@@ -1,7 +1,7 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp } from "@/src/core/intrigues/catchUp";
+import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp, type CityCatchUpInput } from "@/src/core/intrigues/catchUp";
 import { avecLaFamille, avecLesMaisons, habitantsDesTorts, libelleDuProche, liensDeFamille, maisonVoisine, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
 import { ANS_D_UN_OTAGE, etatDeLaVille, guerresDeLaVille, type GuerreFinie } from "@/src/core/intrigues/querelles";
 import { computeSortKey } from "@/src/core/calendar/sortKey";
@@ -54,7 +54,11 @@ import { formatCpFr } from "@/src/i18n/fr";
 import { lireLaReserveDeRumeurs } from "@/src/server/services/reputation";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
 import type { IntrigueSideEffect } from "@/src/core/rules/turnUndo";
-import { getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { detruireMenaceDeQuete, ecrireLesMenaces, entreeDesMenaces, genresDuRuleset, instantaneDesMenaces, menacesDesBlocs, nouvellesDesMenaces, ouvrirQuetesDeMenace, type MenaceLue } from "@/src/server/services/menaces";
+import { indicesALArrivee, indicesOuverts, type NouvelleDeLaVille } from "@/src/core/threats/contact";
+import type { InstantaneDesMenaces } from "@/src/core/threats/threats";
+import { ecrireDansLaFrise, ecrireRegime, releveDuTour, releverIntrigue, weekOfDay, type Releve } from "@/src/server/services/effetsDIntrigue";
+import { getSessionEventById } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
@@ -78,10 +82,11 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { addAttitudeEvent } from "@/src/server/services/psyche";
 import { addRelation, removeRelation } from "@/src/server/services/relations";
 import { placeChain } from "@/src/server/services/sceneGeneration";
-import { addTimelineEvent } from "@/src/server/services/timeline";
 import { readGameSeed, readTableSettings } from "@/src/server/services/tableSettings";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCalendar } from "@/src/server/services/worlds";
+
+export { weekOfDay };
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -106,16 +111,14 @@ type TypedClient = SupabaseClient<Database>;
  * L'état d'une personne (morte, disparue…) ne s'écrit pas : il se relit des
  * intrigues (`personStatesOf`, règle 16).
  *
+ * V4-240 : les menaces nées de l'histoire avancent dans le même passage
+ * (`menaces.ts`), et leurs victimes entrent dans la même mémoire des torts.
+ *
  * Coût (`docs/QUOTAS.md`) : rien aux tours ordinaires. Au passage d'une
  * semaine ou d'une ville, cinq lectures en parallèle puis une par type de
  * bloc ; les écritures suivent ce qui s'est passé (le plus souvent aucune ou
  * une ou deux).
  */
-
-/** La semaine de jeu d'un jour de la scène (jour 1 = semaine 0). */
-export function weekOfDay(day: number): number {
-  return Math.floor(Math.max(0, day - 1) / 7);
-}
 
 const STATUS_LABEL: Record<"succeeded" | "thwarted" | "fizzled", string> = {
   succeeded: "aboutie",
@@ -200,7 +203,8 @@ export async function faireVivreLesIntrigues(
   if (!settlementParsed.success) return scene;
   const [relations, intrigueBlocks, tableSettings, calendar, materialized] = await Promise.all([
     listAllRelationsForWorld(supabase, params.worldId),
-    listBlocksOfTypeForWorld(supabase, params.worldId, "intrigue"),
+    // V4-240 : les menaces se lisent avec les intrigues, dans la même requête.
+    listBlocksOfTypeForWorld(supabase, params.worldId, ["intrigue", "threat"]),
     readTableSettings(supabase, params.campaignId),
     getCalendar(supabase, params.worldId),
     listNotablePagesForCity(supabase, params.worldId, city.cityId),
@@ -252,7 +256,9 @@ export async function faireVivreLesIntrigues(
   });
   const regime: RegimeBlockData | null = semaines.regime;
 
+  const menacesLues = menacesDesBlocs(intrigueBlocks);
   const stored = intrigueBlocks.flatMap((b) => {
+    if (b.block_type === "threat") return [];
     const parsed = zIntrigueBlockData.safeParse(b.data);
     return parsed.success ? [{ block: b, state: parsed.data }] : [];
   });
@@ -304,8 +310,19 @@ export async function faireVivreLesIntrigues(
   const mortsDatees = await mortsDesMaisons(supabase, { liens: famille.liens, calendar, toWeek });
   // V4-237 : le personnage vu du rattrapage : revenu d'ailleurs, sa Perception, ce que la ville dit de lui.
   const joueur = player ? await joueurDuRattrapage(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: player, scene, edges, torts, vivier, gameSeed, toWeek, revient: params.arrival === true, perceptionPassive: params.perceptionPassive ?? null }) : undefined;
-  const out = catchUpCity({
+  // V4-240 : ce que l'histoire a laissé autour de la ville peut faire naître une menace.
+  const menaces = entreeDesMenaces({
+    city,
+    siteId: settlement.siteId,
+    instantane: rancunes.instantane,
+    lues: menacesLues,
+    intrigues: stored.map((s) => ({ id: s.block.entity_id, state: s.state })),
+    regime: regimeAt(regimeDeBase, toWeek),
+    density: settings.solo_intrigue_density,
+  });
+  const entree: CityCatchUpInput = {
     pool: vivier,
+    menaces,
     crimes,
     familles: { mineurs: famille.liens.mineurs, morts: famille.liens.morts, maisons: famille.liens.maisons },
     // V4-239 : les maisons en détail (réservées au moteur, règle 5), et les morts datées de leurs membres.
@@ -327,7 +344,14 @@ export async function faireVivreLesIntrigues(
     ...(torts ? { wrongs: torts } : {}),
     intrigueIds: stored.map((x) => x.block.entity_id),
     ...(joueur ? { joueur } : {}),
-  });
+  };
+  let out = catchUpCity(entree);
+  // V4-240 : une menace dont le ruleset n'a aucune créature ne naît pas ; le rattrapage, pur, se refait alors sans son genre.
+  const nees = out.menaces.filter((m) => m.index === null);
+  if (nees.length > 0) {
+    const possibles = await genresDuRuleset(supabase, params.campaignId);
+    if (nees.some((m) => !possibles.has(m.state.kind))) out = catchUpCity({ ...entree, menaces: { ...menaces, possibles } });
+  }
 
   // V3.2-114 : en destinée héroïque ou élu·e, le fil rouge se tire au premier passage (le lancement, ou la semaine qui suit le changement de réglage).
   let redThread = scene.redThread ?? (destinyHasThread(settings.solo_destiny) ? await tirerLeFilRouge(supabase, { worldId: params.worldId, destiny: settings.solo_destiny, gameSeed, day: scene.time.day, calendar }) : null);
@@ -364,6 +388,7 @@ export async function faireVivreLesIntrigues(
     clueWorld: mondeDesIndices(wikiRelations, edges, city.cityId),
     releve,
     torts: { week: toWeek, playerId: player, pages, ...(torts ? { bloc: out.wrongs } : {}) },
+    menaces: { changees: out.menaces, lues: menacesLues },
   });
   // V4-236 : qui a fui un tort le porte sur sa fiche, réservé au MJ.
   for (const f of out.fuites) {
@@ -392,7 +417,7 @@ export async function faireVivreLesIntrigues(
     redThread = { ...redThread, chaptersOpened: (opened.state.redThreadChapter ?? 0) + 1, ...(redThread.enemyId || !instigator ? {} : { enemyId: instigator }) };
     if (redThread.prophecy) await faireConnaitreLaProphetie(supabase, { campaignId: params.campaignId, playerEntityId: player, thread: redThread, state: opened.state, template, releve });
   }
-  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
+  const avecRumeurs = await faireVoyagerLesNouvelles(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed, toWeek, scene: sceneDuTour, menaces: nouvellesDesMenaces(out.menaces, toWeek), locales: semaines.events.filter((e) => e.visibility !== "hidden" && e.day >= (toWeek - 1) * 7) });
   const vie = avecRumeurs.life && semaines.regime ? { ...avecRumeurs.life, regime: regimeAt(semaines.regime, toWeek) } : avecRumeurs.life;
   return { ...avecRumeurs, ...(vie ? { life: vie } : {}), intrigueWeeks: { ...(scene.intrigueWeeks ?? {}), [city.cityId]: out.lastWeek }, ...(redThread ? { redThread } : {}) };
 }
@@ -413,7 +438,7 @@ const SOURCES_DE_RUMEURS_MAX = 40;
  */
 async function faireVoyagerLesNouvelles(
   supabase: TypedClient,
-  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[] }
+  p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number; toWeek: number; scene: SceneState; locales: CityEvent[]; /** V4-240 : ce qui se raconte des menaces de la ville. */ menaces: NouvelleDeLaVille[] }
 ): Promise<SceneState> {
   const fromWeek = p.scene.rumourWeek ?? p.toWeek - 1;
   const suite = fromWeek < p.toWeek ? { ...p.scene, rumourWeek: p.toWeek } : p.scene;
@@ -421,7 +446,9 @@ async function faireVoyagerLesNouvelles(
   if (!life || life.locationId !== suite.locationId) return suite;
   const deja = new Set(life.news.map((n) => n.id));
   // Les grands événements de la ville même, la semaine passée ou celle-ci : on en parle partout en arrivant.
-  const ici = p.locales.filter((e) => !deja.has(e.id)).map((e) => ({ id: e.id, name: eventPhrase(e).slice(0, 300), change: "event" as const, told: false }));
+  const ici = [...p.locales.map((e) => ({ id: e.id, phrase: eventPhrase(e) })), ...p.menaces]
+    .filter((e) => !deja.has(e.id))
+    .map((e) => ({ id: e.id, name: e.phrase.slice(0, 300), change: "event" as const, told: false }));
   const rumeurs = fromWeek < p.toWeek ? await rumeursVenuesDAilleurs(supabase, { ...p, fromWeek }) : [];
   const nouvelles = [...ici, ...rumeurs.filter((r) => !deja.has(r.id)).map((r) => ({ id: r.id, name: r.phrase.slice(0, 300), change: "event" as const, told: false }))];
   if (nouvelles.length === 0) return suite;
@@ -589,8 +616,8 @@ async function mortsDesMaisons(supabase: TypedClient, p: { liens: LiensDeFamille
 async function rancunesDeLaVille(
   supabase: TypedClient,
   p: { worldId: string; cityId: string; siteId: string | undefined }
-): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null; lignees: Lignee[]; guerres: GuerreFinie[]; resume: HistorySummary | null }> {
-  if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null, lignees: [], guerres: [], resume: null };
+): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null; lignees: Lignee[]; guerres: GuerreFinie[]; resume: HistorySummary | null; instantane: InstantaneDesMenaces | null }> {
+  if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null, lignees: [], guerres: [], resume: null, instantane: null };
   const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, "generated_world")]);
   const entries = rows.flatMap((r) => {
     const parsed = zTimelineBlockData.safeParse(r.data);
@@ -609,7 +636,7 @@ async function rancunesDeLaVille(
     if (f.siteId !== p.siteId || f.deathYear !== null || !f.houseId || !f.houseName || lignees.some((l) => l.id === f.houseId)) continue;
     lignees.push({ id: f.houseId, name: f.houseName });
   }
-  return { ...grudgeNotables(grudges, { cityId: p.cityId, siteId: p.siteId }), grudges, presentYear, lignees, guerres: guerresDeLaVille(entries, histoire, p.siteId).guerres, resume: histoire };
+  return { ...grudgeNotables(grudges, { cityId: p.cityId, siteId: p.siteId }), grudges, presentYear, lignees, guerres: guerresDeLaVille(entries, histoire, p.siteId).guerres, resume: histoire, instantane: instantaneDesMenaces(brut, histoire, entries) };
 }
 
 function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: Pick<ReturnType<typeof grudgeNotables>, "people" | "relations">): T {
@@ -732,6 +759,8 @@ async function appliquer(
      * intrigue contrecarrée), le bloc de la ville. Les changements venus d'ailleurs (un chapitre) y sont consignés ici.
      */
     torts: { week: number; playerId: string | null; pages?: ReadonlyMap<string, string>; bloc?: WrongsBlockData };
+    /** V4-240 : les menaces changées par le rattrapage, écrites après les intrigues. */
+    menaces?: { changees: CityCatchUp["menaces"]; lues: readonly MenaceLue[] };
   }
 ): Promise<void> {
   const known = new Set(p.relations.map((r) => `${r.source}\u001f${r.type}\u001f${r.target}`));
@@ -814,6 +843,16 @@ async function appliquer(
       // V3.2-112 : l'intrigue a abouti ou s'est éteinte sans que le personnage l'arrête : sa quête liée échoue.
       if ((event.kind === "succeeded" || event.kind === "fizzled") && change.state.questBlockId) await echouerQueteLiee(supabase, { callerId: p.callerId, questBlockId: change.state.questBlockId, releve: p.releve });
       if (event.kind !== "stage_started") await ecrireDenouement(supabase, { worldId: p.worldId, callerId: p.callerId, city: p.city, template, dressing: change.state.dressing ?? null, kind: event.kind, date: dateOf(event.week), releve: p.releve });
+    }
+  }
+
+  // V4-240 : les menaces ensuite (un culte abouti a maintenant sa page) ; leurs torts prennent la page de la menace, leurs chocs vont au régime.
+  if (p.menaces && p.menaces.changees.length > 0) {
+    const ecrites = await ecrireLesMenaces(supabase, { worldId: p.worldId, callerId: p.callerId, cityName: p.city.cityName, ...p.menaces, fiches, pages: p.torts.pages ?? new Map(), dateDe: dateOf, releve: p.releve });
+    for (const [id, page] of ecrites.fiches) fiches.set(id, page);
+    for (const e of ecrites.regime) {
+      regime = applyRegimeEffect(regime ?? initialRegime(p.settlement), e.week, e.aggregate, e.delta);
+      regimeTouched = true;
     }
   }
 
@@ -972,54 +1011,14 @@ async function ecrireDenouement(
     releve?: Releve;
   }
 ): Promise<void> {
-  // Sans date de départ au calendrier, la frise ne sait pas placer l'entrée.
-  if (!p.date) return;
-  const entryId = crypto.randomUUID();
-  const res = await addTimelineEvent(supabase, {
+  await ecrireDansLaFrise(supabase, {
     worldId: p.worldId,
-    userId: p.callerId,
-    target: { kind: "world" },
-    entryId,
-    event: {
-      date: p.date,
-      kind: "custom",
-      title: `${p.dressing?.name ?? p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
-      summary: p.dressing?.summary ?? p.template.summary,
-      visibility: { level: "gm", scopeId: null },
-      scope: "detail",
-    },
+    callerId: p.callerId,
+    title: `${p.dressing?.name ?? p.template.label} (${p.city.cityName}) : ${STATUS_LABEL[p.kind]}`,
+    summary: p.dressing?.summary ?? p.template.summary,
+    date: p.date,
+    releve: p.releve,
   });
-  if (!res.ok) console.error("Dénouement d'intrigue absent de la frise", p.template.key, res.reason);
-  else if (p.releve) await p.releve.ecrire({ kind: "timeline_entry_added", entry_id: entryId });
-}
-
-async function ecrireRegime(supabase: TypedClient, p: { callerId: string; city: CityFound; regime: RegimeBlockData; releve?: Releve }): Promise<void> {
-  const existing = p.city.regime;
-  if (existing) {
-    if (p.releve) await p.releve.ecrire({ kind: "block_before", block_id: existing.id, data: existing.data });
-    const saved = await updateBlockContent(supabase, {
-      id: existing.id,
-      expectedVersion: existing.version,
-      display: existing.display,
-      data: p.regime,
-      visibilityLevel: "gm",
-      visibilityScopeId: null,
-      changedBy: p.callerId,
-    });
-    if (!saved.ok) console.error("Régime de la ville non mis à jour", existing.id, saved.reason);
-    return;
-  }
-  const created = await createBlockWithData(supabase, {
-    entityId: p.city.cityId,
-    blockType: "regime",
-    label: "Régime",
-    visibilityLevel: "gm",
-    visibilityScopeId: null,
-    createdBy: p.callerId,
-    data: p.regime,
-  });
-  if (!created.ok) console.error("Régime de la ville non créé", p.city.cityId);
-  else if (p.releve) await p.releve.ecrire({ kind: "block_created", entity_id: p.city.cityId, block_type: "regime" });
 }
 
 /** V4-236 — La mémoire des torts de la ville, lue ; `null` si le bloc est illisible (rien n'y sera écrit). */
@@ -1120,6 +1119,7 @@ async function ecrireLesTortsAilleurs(supabase: TypedClient, p: { callerId: stri
  * vrai nom tiré au générateur PNJ et gardé secret (le libellé sert de nom
  * pour la table, comme une personne calculée ancrée, V3.2-45). Puis leurs
  * liens calculés vers les autres notables devenus pages, réservés au MJ.
+ * V4-240 : de même, le proche d'une victime qui demandera de l'aide contre une menace.
  *
  * Rend notable → entité, pages anciennes comprises.
  */
@@ -1138,7 +1138,7 @@ async function donnerUnePageAuxNotables(
   }
 ): Promise<Map<string, string>> {
   const pages = new Map(p.materialized);
-  const wanted = aDonnerUnePage(p.out.changed.flatMap((c) => Object.values(c.state.roles)), pages);
+  const wanted = aDonnerUnePage([...p.out.changed.flatMap((c) => Object.values(c.state.roles)), ...p.out.menaces.flatMap((m) => m.state.petitionerId ?? [])], pages);
   if (wanted.size === 0) return pages;
 
   const fresh: string[] = [];
@@ -1336,7 +1336,7 @@ async function poserLesIndicesALArrivee(
   p: { worldId: string; callerId: string; city: CityFound; edges: PartOfEdge[]; locationId: string; relations?: { source: string; type: string; target: string }[]; releve?: Releve }
 ): Promise<void> {
   if (p.locationId === p.city.cityId) return;
-  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
+  const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, ["intrigue", "threat"]);
   const here = blocks.flatMap((b) => {
     const parsed = zIntrigueBlockData.safeParse(b.data);
     if (!parsed.success || parsed.data.siteId !== p.city.cityId || parsed.data.status !== "active") return [];
@@ -1344,7 +1344,9 @@ async function poserLesIndicesALArrivee(
     return template ? [{ block: b, state: parsed.data, template }] : [];
   });
   const waiting = here.filter(({ state, template }) => openedClues(state, template).some((c) => !c.person && state.placedClues?.[c.key] === undefined));
-  if (waiting.length === 0) return;
+  // V4-240 : les indices d'une menace attendent de même.
+  const menaces = menacesDesBlocs(blocks).filter(({ state }) => state.siteId === p.city.cityId && indicesOuverts(state).some((c) => state.placedClues?.[c.key] === undefined));
+  if (waiting.length === 0 && menaces.length === 0) return;
 
   const [relations, entities, infoboxes] = await Promise.all([
     p.relations ?? listAllRelationsForWorld(supabase, p.worldId).then((rows) => rows.map((r) => ({ source: r.source_entity_id, type: String(r.relation_type), target: r.target_entity_id }))),
@@ -1358,16 +1360,22 @@ async function poserLesIndicesALArrivee(
   });
   const typeEntry = entries.find((e) => e.label.trim().toLowerCase() === "type");
   const kind: PlaceKind | null = placeTypeOf(name, entries) ?? (typeEntry ? outdoorKindOf(infoboxValueText(typeEntry.value)) : null) ?? outdoorKindOf(name);
-  const found = cluesOnArrival(waiting, { id: p.locationId, kind }, mondeDesIndices(relations, p.edges, p.city.cityId));
-  if (found.length === 0) return;
+  const monde = mondeDesIndices(relations, p.edges, p.city.cityId);
+  const found = cluesOnArrival(waiting, { id: p.locationId, kind }, monde);
+  const deMenace = indicesALArrivee(menaces.map((m) => m.state), { id: p.locationId, kind }, monde);
+  if (found.length === 0 && deMenace.length === 0) return;
 
-  const written = await ecrireIndices(supabase, { callerId: p.callerId, byTarget: new Map([[p.locationId, found.map((f) => clueSegment(f.seed, f.clue))]]), releve: p.releve });
+  const written = await ecrireIndices(supabase, { callerId: p.callerId, byTarget: new Map([[p.locationId, [...found, ...deMenace].map((f) => clueSegment(f.seed, f.clue))]]), releve: p.releve });
   if (!written.has(p.locationId)) return;
-  for (const [index, { block, state }] of waiting.entries()) {
-    const keys = found.filter((f) => f.index === index).map((f) => f.clue.key);
-    if (keys.length === 0) continue;
-    const placedClues = { ...(state.placedClues ?? {}), ...Object.fromEntries(keys.map((k) => [k, p.locationId])) };
-    if (p.releve) await p.releve.intrigue(block.id, state);
+  const poses = (trouves: typeof found, index: number) => Object.fromEntries(trouves.filter((f) => f.index === index).map((f) => [f.clue.key, p.locationId]));
+  const aNoter = [
+    ...waiting.map(({ block, state }, i) => ({ block, state, cles: poses(found, i), relever: () => p.releve?.intrigue(block.id, state) })),
+    ...menaces.map(({ block, state }, i) => ({ block, state, cles: poses(deMenace, i), relever: () => p.releve?.ecrire({ kind: "block_before", block_id: block.id, data: block.data }) })),
+  ];
+  for (const { block, state, cles, relever } of aNoter) {
+    if (Object.keys(cles).length === 0) continue;
+    const placedClues = { ...(state.placedClues ?? {}), ...cles };
+    await relever();
     const saved = await updateBlockContent(supabase, {
       id: block.id,
       expectedVersion: block.version,
@@ -1485,7 +1493,8 @@ export async function contrecarrerIntrigueDeQuete(
   const found = blocks
     .map((b) => ({ block: b, parsed: zIntrigueBlockData.safeParse(b.data) }))
     .find((x) => x.parsed.success && x.parsed.data.questBlockId === p.questBlockId && x.parsed.data.status === "active");
-  if (!found || !found.parsed.success) return false;
+  // V4-240 : pas une intrigue ; la quête vient peut-être d'une menace, dont la source est alors détruite.
+  if (!found || !found.parsed.success) return detruireMenaceDeQuete(supabase, p);
   const state = found.parsed.data;
   const template = templateByKey(state.templateKey);
   const scene = await getSceneState(supabase, p.campaignId);
@@ -1548,11 +1557,14 @@ export async function ouvrirQuetesDIntrigue(
   if (p.clues.length === 0) return [];
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
   const facts: string[] = [];
+  const vues = new Set<number>();
+  const faitDePiste = (title: string) => `Cet indice ouvre une piste : la quête « ${title} » est proposée au personnage. Ne dis rien de plus que l'indice lui-même.`;
   for (const clue of p.clues) {
     const row = blocks.find((b) => {
       const parsed = zIntrigueBlockData.safeParse(b.data);
       return parsed.success && parsed.data.seed === clue.seed;
     });
+    if (row) vues.add(clue.seed);
     const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
     if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) continue;
     const [city] = await listEntitiesByIds(supabase, [parsed.data.siteId]);
@@ -1580,8 +1592,11 @@ export async function ouvrirQuetesDIntrigue(
       changedBy: p.callerId,
     });
     if (!saved.ok) console.error("Quête née d'une intrigue non notée sur son bloc", row.id, saved.reason);
-    facts.push(`Cet indice ouvre une piste : la quête « ${offre.title} » est proposée au personnage. Ne dis rien de plus que l'indice lui-même.`);
+    facts.push(faitDePiste(offre.title));
   }
+  // V4-240 : un indice qui n'est d'aucune intrigue est peut-être celui d'une menace.
+  const autres = p.clues.filter((c) => !vues.has(c.seed));
+  for (const { title } of autres.length > 0 ? await ouvrirQuetesDeMenace(supabase, { ...p, clues: autres }) : []) facts.push(faitDePiste(title));
   return facts;
 }
 
@@ -1682,23 +1697,6 @@ export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string;
 }
 
 /**
- * V3.2-112 — Le relevé d'une intrigue avant qu'un tour la change : un
- * `world_update` sans note (le fil ne le montre pas, la ligne du tour non
- * plus), dont « Annuler ce tour » remet le bloc (`restaurerIntrigues`). Le
- * fil n'envoie jamais le payload au client : le relevé reste un secret du MJ.
- */
-async function releverIntrigue(supabase: TypedClient, p: { sessionId: string; callerId: string; blockId: string; data: IntrigueState }): Promise<void> {
-  await insertSessionEvent(supabase, {
-    sessionId: p.sessionId,
-    seq: await nextEventSeq(supabase, p.sessionId),
-    kind: "world_update",
-    actor: "system",
-    actorUserId: p.callerId,
-    payload: { __v: 1, note: "", intrigue_before: { block_id: p.blockId, data: p.data } } as unknown as Json,
-  });
-}
-
-/**
  * V3.2-112 — « Annuler ce tour » remet les intrigues que le tour a changées
  * telles qu'elles étaient (relevés `intrigue_before`). L'état des personnes se
  * relit des intrigues : il revient avec elles. Rend le nombre de blocs remis.
@@ -1725,48 +1723,6 @@ export async function restaurerIntrigues(supabase: TypedClient, p: { avant: read
     else console.error("Intrigue non restaurée à l'annulation", r.block_id, ecrit.reason);
   }
   return n;
-}
-
-/** V3.2-112 — Ce qui relève les effets de bord d'une intrigue pendant un tour. */
-interface Releve {
-  campaignId: string;
-  ecrire: (effet: IntrigueSideEffect) => Promise<void>;
-  /** V3.2-145 : l'état d'un bloc `intrigue` avant que le tour le change. */
-  intrigue: (blockId: string, data: IntrigueState) => Promise<void>;
-  /** V3.2-145 : un relevé vide du tour, dont l'identifiant marque ce que la table `npc_knowledge` apprend pendant ce tour. */
-  evenement: () => Promise<string>;
-}
-
-/** V3.2-145 — Le relevé d'un tour : chaque écriture du moteur des intrigues pendant ce tour est notée, pour que « Annuler ce tour » la défasse. */
-function releveDuTour(supabase: TypedClient, p: { campaignId: string; sessionId: string; callerId: string }): Releve {
-  return {
-    campaignId: p.campaignId,
-    ecrire: (effet) => releverEffet(supabase, { sessionId: p.sessionId, callerId: p.callerId, effet }),
-    intrigue: (blockId, data) => releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId, data }),
-    evenement: async () =>
-      (
-        await insertSessionEvent(supabase, {
-          sessionId: p.sessionId,
-          seq: await nextEventSeq(supabase, p.sessionId),
-          kind: "world_update",
-          actor: "system",
-          actorUserId: p.callerId,
-          payload: { __v: 1, note: "" } as unknown as Json,
-        })
-      ).id,
-  };
-}
-
-/** Un effet de bord relevé : un `world_update` sans note, invisible dans le fil, payload jamais envoyé au client. */
-async function releverEffet(supabase: TypedClient, p: { sessionId: string; callerId: string; effet: IntrigueSideEffect }): Promise<void> {
-  await insertSessionEvent(supabase, {
-    sessionId: p.sessionId,
-    seq: await nextEventSeq(supabase, p.sessionId),
-    kind: "world_update",
-    actor: "system",
-    actorUserId: p.callerId,
-    payload: { __v: 1, note: "", intrigue_effect: p.effet } as unknown as Json,
-  });
 }
 
 /**

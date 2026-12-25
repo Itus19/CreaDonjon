@@ -536,6 +536,12 @@ export interface SceneState {
     accepteLArgent: boolean;
     locationId: string;
   };
+  /**
+   * V4-240 (specs/intrigues.md §17) — les créatures d'une menace que le
+   * personnage affronte : toutes mortes, la menace recule d'une étape ; à sa
+   * source, elle est détruite (`apresLeCombatDeLaMenace`).
+   */
+  menace?: { blockId: string; aLaSource: boolean; creatures: string[] };
   /** V3.2-229 — un sommeil interrompu, par personnage : ce qui a été dormi, combien d'interruptions, l'heure du réveil. */
   sommeilCoupe?: Record<string, { dormies: number; interruptions: number; fin: GameTime }>;
   /**
@@ -903,6 +909,7 @@ export const zSceneState = z.object({
       locationId: z.string().min(1).max(64),
     })
     .optional(),
+  menace: z.object({ blockId: z.string().min(1).max(64), aLaSource: z.boolean(), creatures: z.array(z.string().min(1).max(64)).min(1).max(16) }).optional(),
   sommeilCoupe: z.record(z.string(), z.object({ dormies: z.number().int().nonnegative(), interruptions: z.number().int().positive(), fin: zGameTime })).optional(),
   hantises: z
     .record(z.string(), z.array(z.object({ entityId: z.string().max(200), nom: z.string().max(200), dc: z.number().int().min(1).max(40), dernierJour: z.number().int().optional() })).max(20))

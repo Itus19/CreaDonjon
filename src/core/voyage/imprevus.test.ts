@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { facteurEloignement, imprevuALHeure, tauxHoraire, typeImprevu, TYPES_IMPREVUS, TYPES_IMPREVUS_EN_MER, type LieuDeRoute, type RoadDanger } from "./imprevus";
+import { facteurEloignement, imprevuALHeure, menaceDuTroncon, tauxHoraire, typeImprevu, TYPES_IMPREVUS, TYPES_IMPREVUS_EN_MER, type LieuDeRoute, type RoadDanger } from "./imprevus";
 
 const grandRoute: LieuDeRoute = { cle: "a|b|road", kind: "road", terrain: "grassland", kmDeLaVille: 30, regime: null };
 const colTrouble: LieuDeRoute = { cle: "c|d|trail", kind: "trail", terrain: "mountain", kmDeLaVille: 30, regime: { stability: -60, grip: -60, legitimacy: 0, cohesion: 0, prosperity: -30, crime: 60, corruption: 0 } };
@@ -90,5 +90,31 @@ describe("V3.2-232 — les imprévus en mer", () => {
       const t = imprevuALHeure({ worldSeed: 3, lieu: enMer, danger: "perilous", day, hour, dort: true });
       if (t) expect(t.key).toBe("pirates");
     }
+  });
+});
+
+describe("V4-240 — une menace sur la route", () => {
+  const rencontres = (menace?: number) => {
+    const lieu: LieuDeRoute = menace === undefined ? grandRoute : { ...grandRoute, menace };
+    let n = 0;
+    for (let day = 0; day < 1000; day++) for (let hour = 9; hour <= 16; hour++) if (imprevuALHeure({ worldSeed: 1, lieu, danger: "normal", day, hour })?.key === "menace") n++;
+    return n;
+  };
+
+  it("ne se rencontre que là où une menace rôde, et de plus en plus jusqu'à la troisième étape, qui coupe les routes", () => {
+    expect(rencontres()).toBe(0);
+    const [signes, victimes, routes, ouverte] = [0, 1, 2, 3].map((e) => rencontres(e));
+    expect(signes).toBeGreaterThan(0);
+    expect(victimes).toBeGreaterThan(signes!);
+    expect(routes).toBeGreaterThan(victimes! * 2);
+    expect(ouverte).toBe(routes);
+  });
+
+  it("tient les tronçons qui touchent sa ville ou sa source ; la plus avancée l'emporte", () => {
+    const menaces = [{ stage: 0, siteIds: ["a", "ruine"] }, { stage: 2, siteIds: ["b"] }];
+    expect(menaceDuTroncon(menaces, { from: "a", to: "c" })?.stage).toBe(0);
+    expect(menaceDuTroncon(menaces, { from: "a", to: "b" })?.stage).toBe(2);
+    expect(menaceDuTroncon(menaces, { from: "c", to: "d" })).toBeNull();
+    expect(menaceDuTroncon(undefined, { from: "a", to: "b" })).toBeNull();
   });
 });

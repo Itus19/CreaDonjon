@@ -452,6 +452,20 @@ Un module voisin, `src/core/threats/`, et un bloc `threat` sur une page réserv�
 - **Le débit** suit la densité d'intrigues : une menace active par ville au plus ; en moyenne une tous les dix ans de jeu par ville (`calm`), tous les quatre ans (`ordinary`), tous les deux ans (`turbulent`), quand une cause existe.
 - **Ce qu'elle détruit** revient dans la simulation par les faits qui pèsent : `choc_de_regime`, `reserves_detruites`, `mort_de_notable`. Si un lieu perdu demande un fait que la liste fermée n'a pas, V4-240 s'arrête et le demande.
 
+### 17.3 Les menaces, telles que codées (V4-240, 25 décembre 2026)
+
+- **« Moins de deux liens »** : la ville elle-même ou une voisine directe par la terre. Une ruine hors de la carte tient à la ville la plus proche. Une bataille est une ville prise (`town_taken`) de la chronique.
+- **Un massacre** n'existe pas dans la chronique : `cursed_place` ne vient que d'un artefact. L'histoire devra écrire ce fait pour que l'autre cause serve.
+- **Une cause ne sert qu'une fois**, pour tout le monde. Le genre se tire d'abord, puis la cause : dix ruines ne noient pas une bataille.
+- **Le débit mesuré** sur vingt graines : 9,4 ans (`calm`), 4,3 (`ordinary`), 2,1 (`turbulent`).
+- **La réponse** est la plus forte volonté parmi celles dont le seuil est passé. Elle aide 7 fois sur 10 quand elle convient au genre (un temple contre des morts), 4 sur 10 sinon ; fuir et nier n'aident jamais. Aider, c'est ajouter la durée d'une étape.
+- **Le régime** paie chaque étape la première fois qu'elle est atteinte (`peak`) : une menace qui recule puis revient ne le ruine pas deux fois. V4-220 n'est pas fait : `reserves_detruites` et `mort_de_notable` ne sont pas écrits, et les victimes sont des habitants calculés, jamais un notable.
+- **Le lieu perdu** (`lost`) clôt les étapes, pas la source : elle se détruit encore, et ses créatures restent sur les routes.
+- **Les créatures** vont jusqu'à l'indice de dangerosité 1/2, 2, 4 puis 6 selon l'étape, dans le budget de rencontre du niveau du personnage. Le bestiaire ne se lit qu'à une naissance ou à une rencontre ; un genre sans créature d'indice 1/2 ou moins ne naît pas.
+- **Sur la route** : le type d'imprévu « menace » n'existe que sur les tronçons terrestres qui touchent la ville ou la source, de plus en plus fréquent jusqu'aux routes coupées. Au campement aussi.
+- **À la source** : dans une ruine, les créatures la défendent chaque fois que le personnage y entre. Le combat gagné, avec au moins une créature tuée, la détruit. Une source dans une ville vivante (culte, fléau, fosse) ne se prend pas d'assaut : réussir la quête la détruit.
+- **La quête** naît d'un indice découvert, de la demande d'un proche de victime, selon la destinée, ou de la prime affichée. Elle ne nomme ni le genre ni la source ; les indices nomment la source dès la deuxième étape.
+
 ## 18. Le langage des gabarits s'étend, et le catalogue double
 
 ### 18.1 Ce que le langage gagne

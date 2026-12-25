@@ -5,7 +5,8 @@ import type { GameTime, SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie, villeDe } from "@/src/core/rules/sceneLife";
 import { premierReveil, type EvenementDeNuit, type NuitCoupee } from "@/src/core/rules/sleepInterrupt";
 import { eventPhrase, eventsAt, perceivedBy } from "@/src/core/worldgen/events";
-import { imprevuALHeure, typeImprevu, type RoadDanger } from "@/src/core/voyage/imprevus";
+import { imprevuALHeure, menaceDuTroncon, typeImprevu, type RoadDanger } from "@/src/core/voyage/imprevus";
+import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import { readTableSettings } from "@/src/server/services/tableSettings";
@@ -18,7 +19,7 @@ const REVEIL_ETOUFFE = 15;
 
 export interface NuitDuSommeil extends NuitCoupee {
   /** V3.2-227 — une rencontre hostile de la route, à faire prendre corps. */
-  rencontre?: { genre: "bete" | "brigands"; terrain: TravelTerrain; seed: number; danger: RoadDanger };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
 }
 
 /**
@@ -43,14 +44,16 @@ export async function nuitDuSommeil(
     const graine = voyage.graine ?? (reglages === "not_found" ? 0 : reglages.world_seed);
     const terrain = troncon.terrain;
     const cle = `${troncon.from < troncon.to ? troncon.from : troncon.to}|${troncon.from < troncon.to ? troncon.to : troncon.from}|${troncon.kind}`;
-    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null };
+    // V4-240 : la menace qui rôdait sur ce tronçon au dernier tour de route.
+    const menace = menaceDuTroncon(voyage.menaces, troncon);
+    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {
       const tire = imprevuALHeure({ worldSeed: graine, lieu, danger, day: fin.day, hour: fin.hour, dort: true });
       const type = tire ? typeImprevu(tire.key) : null;
       if (!tire || !type) return null;
       if (tire.genre === "hostile") {
-        rencontre = { genre: tire.key === "brigands" ? "brigands" : "bete", terrain, seed: tire.seed, danger };
+        rencontre = tire.key === "menace" && menace ? { genre: "menace", terrain, seed: tire.seed, danger, menaceId: menace.blockId } : { genre: tire.key === "brigands" ? "brigands" : "bete", terrain, seed: tire.seed, danger };
         return { phrase: `Dans la nuit, ${type.phrase.charAt(0).toLowerCase()}${type.phrase.slice(1)}`, reveil: null };
       }
       return { phrase: type.phrase, reveil: type.reveil ?? REVEIL_VILLE };

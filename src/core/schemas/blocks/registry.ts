@@ -29,6 +29,7 @@ import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
 import { DEFAULT_SPACE_PLAN_BLOCK_DATA, zSpacePlanBlockData } from "./spacePlan";
 import { DEFAULT_INTRIGUE_BLOCK_DATA, zIntrigueBlockData } from "./intrigue";
+import { DEFAULT_THREAT_BLOCK_DATA, zThreatBlockData } from "./threat";
 import { DEFAULT_WRONGS_BLOCK_DATA, zWrongsBlockData } from "./wrongs";
 import { zGeneratedWorldBlockData, DEFAULT_GENERATED_WORLD_BLOCK_DATA } from "./generatedWorld";
 import { zMapGeometryBlockData, DEFAULT_MAP_GEOMETRY_BLOCK_DATA } from "./mapGeometry";
@@ -152,6 +153,8 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V4-235 : wrongs — « Torts », la mémoire des torts d'une ville (ADR 0184),
  * posée par le moteur, toujours réservée au MJ, jamais dans la palette ni
  * dans la liste des blocs.
+ * V4-240 : threat — « Menace », l'état d'une menace née de l'histoire
+ * (specs/intrigues.md §17), sur sa page réservée au MJ, comme wrongs.
  * V4-86 : known_prices — « Cours connus » d'une ville, ce que le personnage a
  * appris du prix des denrées là-bas et quand. Écrit par le moteur, lisible
  * par la personne qui joue, jamais dans la palette.
@@ -192,6 +195,7 @@ export const BLOCK_TYPES = [
   "place_traits",
   "world_magic",
   "wrongs",
+  "threat",
   "known_prices",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
@@ -201,7 +205,7 @@ export type BlockType = (typeof BLOCK_TYPES)[number];
  * requête : le régime d'une ville est un secret de MJ (specs/vie-du-monde.md
  * §15), les joueurs n'en perçoivent que des signes. La RLS fait le reste.
  */
-export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs"];
+export const GM_ONLY_BLOCK_TYPES: readonly BlockType[] = ["regime", "intrigue", "space_plan", "map_geometry", "traps", "world_magic", "wrongs", "threat"];
 
 /** La visibilité qu'un bloc reçoit vraiment : celle demandée, sauf pour un type réservé au MJ. */
 export function imposedVisibility(
@@ -248,6 +252,7 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   place_traits: "key_values",
   world_magic: "key_values",
   wrongs: "key_values",
+  threat: "key_values",
 };
 type BlockDisplayLayout = z.infer<typeof zBlockDisplay>["layout"];
 
@@ -288,6 +293,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   place_traits: zPlaceTraitsBlockData,
   world_magic: zWorldMagicBlockData,
   wrongs: zWrongsBlockData,
+  threat: zThreatBlockData,
 } satisfies Record<BlockType, z.ZodTypeAny>;
 
 const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
@@ -397,6 +403,7 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   place_traits: DEFAULT_PLACE_TRAITS_BLOCK_DATA,
   world_magic: DEFAULT_WORLD_MAGIC_BLOCK_DATA,
   wrongs: DEFAULT_WRONGS_BLOCK_DATA,
+  threat: DEFAULT_THREAT_BLOCK_DATA,
 };
 
 /**

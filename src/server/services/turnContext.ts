@@ -11,6 +11,9 @@ import { lieuxDeLaCarteNommes } from "@/src/server/services/lieuxAlentour";
 import { filterBlocks, type VisibilityLevel } from "@/src/core/visibility";
 import { pronounGuidance, zPronouns } from "@/src/core/rules/pronouns";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { secretsDesMenaces } from "@/src/core/threats/contact";
+import type { ThreatState } from "@/src/core/threats/threats";
+import { menacesDesBlocs } from "@/src/server/services/menaces";
 import type { Database } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
 import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
@@ -35,7 +38,7 @@ import { lotsPourLeRecit } from "@/src/server/services/comptoir";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
-import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
+import { type SceneState } from "@/src/core/rules/scene";
 import { jaugesDeSurvie, phraseSurvie } from "@/src/core/rules/survival";
 import { phraseTrainDeVie } from "@/src/core/rules/trainDeVie";
 import { phrasesDesGages } from "@/src/core/rules/gages";
@@ -789,6 +792,9 @@ export interface SoloTurnContext {
   questSteps: QuestStepToken[];
   /** V3.2-112 — les intrigues du monde (secret du MJ), lues pour ce tour : la demande d'aide s'en sert sans relire. Jamais envoyées au client. */
   intrigueStates: IntrigueState[];
+  /** V4-240 : les menaces du monde, et la ville où l'on se trouve : ce qui fait demander de l'aide, ou lire une prime. */
+  menaceStates: ThreatState[];
+  cityId: string | null;
   /** V3.2-112 — les intrigues touchées par leur repère (« I1 ») : ce qui borne `intrigue_help`. */
   intrigueTokens: { token: string; seed: number }[];
   /** Vrai si le joueur pose une question : `narrateSoloTurn` n'exige la réplique du PNJ désigné (et ne réessaie) que dans ce cas. */
@@ -1006,8 +1012,10 @@ export async function buildSoloTurnContext(
   const savoirs = player ? await knowledgeSecrets(supabase, { campaignId: params.campaignId, pcEntityId: params.playerEntityId, pcName: player.name, npcs: presents.npcs.map((n) => ({ id: n.id, name: n.name })) }) : [];
   const budgets = await budgetsDesDonneurs(supabase, { sessionId: params.sessionId, quests: allQuests, npcs: realNpcs });
   // V3.2-112 : le rôle des présents dans les intrigues actives, et les intrigues que le personnage a touchées. Une lecture par tour, en scène seulement.
-  const intrigueStates = scene ? await lireLesIntrigues(supabase, params.worldId) : [];
-  const intrigues = intrigueSecrets(intrigueStates, presents.npcs);
+  const { intrigueStates, menaceStates } = scene ? await lireLesIntrigues(supabase, params.worldId) : { intrigueStates: [], menaceStates: [] };
+  // V4-240 : la menace qui pèse sur la ville où l'on se trouve, et le proche présent d'une victime.
+  const pageDeLaVille = scene?.life && scene.life.locationId === scene.locationId ? (scene.life.cityId ?? null) : null;
+  const intrigues = [...intrigueSecrets(intrigueStates, presents.npcs), ...secretsDesMenaces(menaceStates, presents.npcs, pageDeLaVille)];
   // V3.2-268 (ADR 0144) : le vrai nom d'une esquisse inconnue, en secret du MJ, comme celui d'une fiche voilée.
   const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
@@ -1076,7 +1084,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**
@@ -1136,12 +1144,13 @@ function memoOnce<T>(f: () => Promise<T>): () => Promise<T> {
  * `intrigue`, réservés au MJ, lus avec le client de la personne qui mène la
  * partie. Un bloc illisible est ignoré.
  *
- * Coût : une requête par tour (les blocs `intrigue` du monde).
+ * Coût : une requête par tour (les blocs `intrigue` et, V4-240, `threat` du monde).
  */
-async function lireLesIntrigues(supabase: TypedClient, worldId: string): Promise<IntrigueState[]> {
-  const rows = await listBlocksOfTypeForWorld(supabase, worldId, "intrigue");
-  return rows.flatMap((r) => {
-    const parsed = zIntrigueBlockData.safeParse(r.data);
-    return parsed.success ? [parsed.data] : [];
+async function lireLesIntrigues(supabase: TypedClient, worldId: string): Promise<{ intrigueStates: IntrigueState[]; menaceStates: ThreatState[] }> {
+  const rows = await listBlocksOfTypeForWorld(supabase, worldId, ["intrigue", "threat"]);
+  const intrigueStates = rows.flatMap((r) => {
+    const parsed = r.block_type === "intrigue" ? zIntrigueBlockData.safeParse(r.data) : null;
+    return parsed?.success ? [parsed.data] : [];
   });
+  return { intrigueStates, menaceStates: menacesDesBlocs(rows).map((m) => m.state) };
 }

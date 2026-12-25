@@ -36,6 +36,10 @@ export const zTronconDeVoyage = z.object({
 });
 export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
 
+/** V4-240 — une menace qui rôde sur un trajet : son bloc, son étape, les lieux de la carte qu'elle touche. */
+export const zMenaceSurLeTrajet = z.object({ blockId: z.string().min(1).max(64), stage: z.number().int().min(0).max(3), siteIds: z.array(z.string().min(1).max(200)).max(4) });
+export type MenaceSurLeTrajet = z.infer<typeof zMenaceSurLeTrajet>;
+
 export const zVoyage = z.object({
   originSiteId: z.string().min(1).max(64),
   destinationSiteId: z.string().min(1).max(64),
@@ -65,6 +69,8 @@ export const zVoyage = z.object({
       noms: z.array(z.string().min(1).max(120)).max(16),
     })
     .optional(),
+  /** V4-240 — les menaces qui rôdent sur ce trajet, relues à chaque tour de route ; la nuit au campement les relit d'ici. */
+  menaces: z.array(zMenaceSurLeTrajet).max(20).optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
   arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
 });

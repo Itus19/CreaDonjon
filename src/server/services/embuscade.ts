@@ -14,7 +14,7 @@ import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import type { ActionsBlockData, LegendaryActionsBlockData, StatBlockBlockData, TraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import type { RoadDanger } from "@/src/core/voyage/imprevus";
-import { compositionDeRencontre, distanceDeRencontre, type CreatureTiree } from "@/src/core/voyage/rencontre";
+import { compositionDeRencontre, distanceDeRencontre, type Creature, type CreatureTiree, type GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import { insertCombat, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -68,7 +68,7 @@ export async function faireSurgirLaRencontre(
     callerId: string;
     pcEntityId: string;
     locale: Locale;
-    genre: "bete" | "brigands";
+    genre: GenreDeRencontre;
     terrain: TravelTerrain;
     danger: RoadDanger;
     seed: number;
@@ -76,13 +76,15 @@ export async function faireSurgirLaRencontre(
     perceptionPassive: number;
     /** Faux : elles sont là, menaçantes, mais n'attaquent pas encore (des brigands qui exigent la bourse). */
     attaque: boolean;
+    /** V4-240 : la menace dont les créatures surgissent (genre `menace`) ; la scène la garde jusqu'à la fin du combat. */
+    menace?: { blockId: string; aLaSource: boolean; creatures: readonly Creature[] };
   }
 ): Promise<RencontreSurgie> {
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return RIEN;
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
   const budget = await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = compositionDeRencontre({ genre: p.genre, terrain: p.terrain, levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null });
+  const tirage = compositionDeRencontre({ genre: p.genre, terrain: p.terrain, levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : {}) });
   if (tirage.length === 0) return RIEN;
 
   // Une fiche de règle par espèce ; une espèce absente du ruleset ne surgit pas.
@@ -116,6 +118,7 @@ export async function faireSurgirLaRencontre(
   let scene = await getSceneState(supabase, p.campaignId);
   if (!scene) return RIEN;
   for (const page of pages) scene = enterScene(scene, { entityId: page.id, zone });
+  if (p.menace) scene = { ...scene, menace: { blockId: p.menace.blockId, aLaSource: p.menace.aLaSource, creatures: pages.map((x) => x.id) } };
   await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
   for (const page of pages) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: page.id, level: "known" });
 
