@@ -1,4 +1,4 @@
-# ☐ V4-237 — Le personnage à l'origine d'une intrigue, malgré lui · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-237 — Le personnage à l'origine d'une intrigue, malgré lui · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -37,7 +37,7 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Critères d'acceptation**
 - [x] Le personnage tue un passant devant témoin : un proche porte le tort et une intrigue naît dans les semaines qui suivent, avec le personnage pour cible (test).
 - [x] Le même meurtre sans témoin ni indice : le proche cherche, et l'intrigue ne vise le personnage qu'une fois l'auteur trouvé (test).
-- [ ] Une victime sans famille connue en reçoit une, la même à chaque fois pour la même graine (test).
+- [x] Une victime sans famille connue en reçoit une, la même à chaque fois pour la même graine (test).
 - [x] Réparer éteint le tort ; tuer le vengeur en écrit un autre (tests).
 - [x] Annuler le tour du meurtre défait le tort et l'intrigue (test).
 
@@ -47,4 +47,4 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 - Noyau : `src/core/intrigues/personnage.ts` (`tortDuHautFait`, `tortAuquelIlRepond` pour le rang d'une riposte, `pisteDuTort` et l'innocent d'une rumeur déformée, `prixDeLaReparation`) et `src/core/intrigues/approche.ts` (les étapes d'approche des cinq gabarits de suite, la face, `denouerLaFace` pour les six gestes, `reponseALaFace` qui lit la phrase). Le rattrapage (`catchUp.ts`) arrête une suite qui vise le personnage à sa face, l'attend quand il est hors de la ville, dit ses approches (filature selon sa Perception passive) et dénoue sa réponse. Témoins sans nom et indice aident la recherche ; la renommée entre dans le calcul de puissance.
 - Serveur : le tort s'écrit avec le haut fait (`consignerLesTortsDuPersonnage`, appelé par `hautsFaits.ts`), relevé dans la session du tour ; le porteur arrivé à sa face vient au personnage (`scene.confrontation`, son prix) ; `repondreALaConfrontation` (`confrontation.ts`) lit sa réponse comme le racket des brigands : payer débite la bourse, mentir lance la Tromperie (DD 12), attaquer ou une embuscade ouvre le combat, partir sans répondre c'est se dérober.
 - Tests : `personnage.test.ts` (43), `confrontation.test.ts` (10), `intrigues.tortsDuPersonnage.test.ts` (3), un test de câblage dans `hautsFaits.test.ts`.
-- Reste : la famille de la victime (critère 3) attend V4-238 et son `familleDe`. La table du prix de réparation attend la validation de l'auteur.
+- Reste fait le 24 décembre (seconde PR, après V4-238) : la famille de la victime vient du calcul de V4-238 ; deux tests dans `personnage.test.ts` (des proches calculés, les mêmes pour la même graine, l'un porte le tort ; un proche calculé ouvre la suite qui vise le personnage). Le porteur calculé sans page n'est pas montré au personnage. L'auteur a validé la table du prix de réparation (24 décembre).

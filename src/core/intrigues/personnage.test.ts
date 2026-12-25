@@ -7,7 +7,49 @@ import { templateByKey } from "./gabaritsDeSuite";
 import { innocentDeLaRumeur, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDuHautFait, type HautFaitDuTort } from "./personnage";
 import { outcomeEffects, startIntrigue, type IntrigueState } from "./progress";
 import { VIVIER_ESSAI } from "./vivierEssai";
+import { avecLaFamille, liensDeFamille } from "../family/links";
+import { porteursDuTort } from "./wrongs";
 import { DEFAULT_WRONGS_BLOCK_DATA, zWrong, type Wrong, type WrongsBlockData } from "./wrongs";
+describe("V4-237 + V4-238 : une victime sans famille connue en reçoit une", () => {
+  /** La ville d'essai, sans le fils : la victime n'a aucun proche écrit. Sa famille est calculée, comme au serveur (`familleDeLaVille`). */
+  function villeCalculee(graine: number): CastPool {
+    const nue = ville();
+    const pool: CastPool = { ...nue, people: nue.people.filter((x) => x.id !== "fils_de_bram"), relations: nue.relations.filter((r) => r.type !== "parent_of") };
+    const liens = liensDeFamille({
+      graine,
+      cityId: SITE,
+      population: 800,
+      semaine: 1,
+      ancres: pool.people.filter((x) => !x.isPlayer).map((x) => ({ id: x.id, archetype: x.archetype })),
+      relations: pool.relations,
+      dejaAuVivier: new Set(pool.people.map((x) => x.id)),
+    });
+    return avecLaFamille(pool, liens.people, liens.relations);
+  }
+
+  it("ses proches sont calculés, les mêmes pour la même graine, et l'un d'eux porte le tort", () => {
+    const t = tortDuHautFait(meurtre(), { semaine: 0, siteId: SITE, pcId: PJ })!;
+    const a = villeCalculee(7);
+    expect(villeCalculee(7)).toEqual(a);
+    const proches = a.people.filter((x) => x.id.startsWith("kin:bram:"));
+    expect(proches.length).toBeGreaterThan(0);
+    const porteurs = porteursDuTort(t, { relations: a.relations, morts: new Set(["bram"]), mineurs: new Set(), joueur: PJ }, 1);
+    expect(porteurs.some((x) => x.id.startsWith("kin:bram:"))).toBe(true);
+  });
+
+  it("un proche calculé peut ouvrir la suite qui vise le personnage", () => {
+    const t = tortDuHautFait(meurtre(), { semaine: 0, siteId: SITE, pcId: PJ })!;
+    let vu = false;
+    for (let g = 1; g <= 12 && !vu; g++) {
+      const { intrigues } = simuler(villeCalculee(g), bloc(t), 16, {}, g);
+      const suite = suiteDe(intrigues, t.id);
+      if (!suite) continue;
+      const template = templateByKey(suite.templateKey)!;
+      if (suite.roles[template.roles[0]!.key]?.startsWith("kin:bram:") && visePersonnage(suite, template, PJ)) vu = true;
+    }
+    expect(vu).toBe(true);
+  });
+});
 
 // ——— Outils ———
 
