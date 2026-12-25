@@ -1,7 +1,6 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import type { Locale } from "@/src/i18n/request";
 import { reactionLibreCeRound } from "@/src/core/rules/opportunite";
 import { zTurnUsage } from "@/src/core/rules/rollWindow";
 import {
@@ -26,7 +25,10 @@ import { readCombatParticipantsSigned } from "@/src/server/services/engineSignin
 import { effetsDuCombat, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { usageDe } from "@/src/server/services/reactionDuParticipant";
-import { depenserReactionPour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { daterPourLeTour, depenserReactionPour, faitCeTour, reecrireLesUsagesDuTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { paiementDeLOrdre } from "@/src/core/rules/compagnonPrimitif";
+import { DEFAULT_LOCALE, type Locale } from "@/src/i18n/request";
+import { applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -128,6 +130,8 @@ export interface FamilierDuPacte {
   pacte: boolean;
   /** Engagement du maître des chaînes : aussi par l'action Bonus du maître, dégâts radiants ou nécrotiques au choix. */
   engagement: boolean;
+  /** V4-197 : le compagnon primitif d'un rôdeur (ses ordres se paient pareil, sans Réaction) ; `force` : ses dégâts de force au choix. */
+  compagnon?: { force: boolean };
 }
 
 /** Coût : la fiche du maître (une lecture), à l'ouverture de la carte. */
@@ -207,4 +211,93 @@ export async function avecLEngagement(
   const vitesses = vitessesDe(c.statBlock.speed);
   const plus = vitesseInvestie(vitesses);
   return plus ? { ...c, statBlock: { ...c.statBlock, speed: { ...vitesses, [plus.mode]: { value: plus.metres, unit: "m" as const } } } } : c;
+}
+
+/** V4-197 — les clés du compte de tour du maître qui datent l'ordre payé à son compagnon, et la seconde frappe (Fureur bestiale). */
+const ORDRE_DU_COMPAGNON = "ordre-compagnon";
+const SECONDE_FRAPPE = "ordre-compagnon-2";
+
+/**
+ * V4-197 (Compagnon primitif) — la ligne est-elle le compagnon d'un rôdeur ? Sa fiche est l'une de celles que
+ * l'aptitude de son maître propose (`sheet.compagnon`). `null` : non. Coût : la fiche du maître.
+ */
+export async function compagnonALaTable(
+  supabase: TypedClient,
+  p: { ligne: CombatParticipantRow; participants: readonly CombatParticipantRow[]; campaignId: string; locale: Locale },
+): Promise<{ maitre: CombatParticipantRow; ctx: NonNullable<Awaited<ReturnType<typeof resolveCharacterActionContext>>>; force: boolean; frappes: number } | null> {
+  if (!p.ligne.summoned_by || !p.ligne.rule_key) return null;
+  const maitre = p.participants.find((l) => l.id === p.ligne.summoned_by);
+  const ctx = maitre?.entity_id ? await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale) : null;
+  const offert = ctx?.sheet.compagnon;
+  if (!maitre || !ctx || !offert || !offert.creatures.includes(p.ligne.rule_key)) return null;
+  return { maitre, ctx, force: offert.forceDamage, frappes: offert.strikes };
+}
+
+/**
+ * V4-197 (Belluaire, choix de l'auteur : la bête garde ses blessures) — à la fin d'un combat de la table, les PV de
+ * chaque compagnon primitif encore là sont gardés sur l'état de jeu de son maître (`companion_hp`, `null` au maximum),
+ * relus quand il revient au combat suivant (`pvGardesDuCompagnon`). Le Repos long les efface. Une bête tombée à 0 n'est
+ * plus une ligne : rien n'est gardé, sa prochaine venue (un rappel ou un nouvel appel) la rend entière.
+ *
+ * Coût : rien sans ligne convoquée hors familier ; sinon la fiche du maître, une écriture d'état par compagnon.
+ */
+export async function garderLesPvDesCompagnons(supabase: TypedClient, p: { combatId: string; campaignId: string; actorUserId: string }): Promise<number> {
+  const lignes = await listCombatParticipants(supabase, p.combatId);
+  let gardes = 0;
+  for (const ligne of lignes) {
+    if (!ligne.summoned_by || estUnFamilier(ligne) || ligne.hp_current === null || ligne.hp_current <= 0) continue;
+    const lu = await compagnonALaTable(supabase, { ligne, participants: lignes, campaignId: p.campaignId, locale: DEFAULT_LOCALE });
+    if (!lu) continue;
+    const pv = ligne.hp_max !== null && ligne.hp_current >= ligne.hp_max ? null : ligne.hp_current;
+    await applyRuntimeStateChange(supabase, { entityId: lu.ctx.entityId, campaignId: p.campaignId, patch: { companion_hp: pv }, note: `PV gardés de ${ligne.label}`, actor: "gm", actorUserId: p.actorUserId });
+    gardes += 1;
+  }
+  return gardes;
+}
+
+/**
+ * V4-197 — l'ordre à la bête à la table, payé avant le jet : une attaque cédée de l'action Attaque du rôdeur ou son
+ * action Bonus (`paiementDeLOrdre`). Avec la Fureur bestiale, la seconde frappe du même ordre ne se paie pas. Les dégâts
+ * de force ne sont permis qu'avec la Coordination facilitée.
+ *
+ * Coût : le compte de tour du maître (relu et écrit, signé pour une joueuse) ; une écriture de plus pour dater l'ordre.
+ */
+export async function payerOrdreDuCompagnonALaTable(
+  supabase: TypedClient,
+  p: {
+    campaignId: string;
+    compagnon: CombatParticipantRow;
+    lu: NonNullable<Awaited<ReturnType<typeof compagnonALaTable>>>;
+    demande: { paiement?: PaiementDuFamilier; type?: TypeInvesti } | undefined;
+    callerIsGm: boolean;
+    callerId: string;
+  },
+): Promise<PaiementALaTable> {
+  const nom = p.lu.maitre.label;
+  const type = p.lu.force && p.demande?.type === "force" ? ("force" as const) : null;
+  const actor = { entityId: p.lu.ctx.entityId };
+  const ordonne = await faitCeTour(supabase, { campaignId: p.campaignId, actor, cles: [ORDRE_DU_COMPAGNON], callerIsGm: p.callerIsGm });
+  const seconde = await faitCeTour(supabase, { campaignId: p.campaignId, actor, cles: [SECONDE_FRAPPE], callerIsGm: p.callerIsGm });
+  if (p.lu.frappes >= 2 && ordonne && !seconde) {
+    await daterPourLeTour(supabase, { campaignId: p.campaignId, actor, cles: [SECONDE_FRAPPE], callerIsGm: p.callerIsGm });
+    return { ok: true, paiement: "attaque", type, fait: `${p.compagnon.label} frappe une seconde fois sur le même ordre de ${nom} (Fureur bestiale).` };
+  }
+  const lu = zTurnUsage.safeParse(p.lu.maitre.turn_usage);
+  const budget = lu.success && lu.data.budget ? lu.data.budget : null;
+  const choix = paiementDeLOrdre({ demande: p.demande?.paiement ?? null, frappe: true, attaqueLibre: budget === null || budget.attacks > 0 || budget.action > 0, bonusLibre: budget === null || budget.bonus > 0 });
+  const refus = (raison: string) => ({ ok: false as const, raison, fait: `${nom} n'a plus ${raison === "sans_bonus" ? "d'action Bonus" : "d'attaque à céder"} : ${p.compagnon.label} ne reçoit pas l'ordre.` });
+  if (!choix.ok) return refus(choix.raison);
+  const paye = await spendTurnBudgetFor(supabase, { campaignId: p.campaignId, actor, kind: choix.paiement === "bonus" ? "bonus" : "attack", attacksPerAction: p.lu.ctx.sheet.attacksPerAction, callerIsGm: p.callerIsGm, callerId: p.callerId });
+  if (!paye || paye.interdit || paye.over) return refus(choix.paiement === "bonus" ? "sans_bonus" : "sans_attaque");
+  // Un ordre neuf : la seconde frappe redevient libre.
+  await reecrireLesUsagesDuTour(supabase, { campaignId: p.campaignId, actor, callerIsGm: p.callerIsGm }, (once, stamp) => {
+    const reste = Object.fromEntries(Object.entries(once).filter(([k]) => k !== SECONDE_FRAPPE));
+    return { ...reste, [ORDRE_DU_COMPAGNON]: stamp };
+  });
+  return {
+    ok: true,
+    paiement: choix.paiement,
+    type,
+    fait: `${nom} ordonne à ${p.compagnon.label} de frapper (${choix.paiement === "bonus" ? "son action Bonus" : "une attaque de son action Attaque"})${type ? ", en dégâts de force" : ""}.`,
+  };
 }

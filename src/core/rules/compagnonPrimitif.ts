@@ -164,3 +164,9 @@ export function compagnonQuiSuit(compagnons: Readonly<Record<string, CompagnonDu
 export function pvAuCombat(c: Pick<CompagnonDuPj, "pv">, max: number): number {
   return c.pv === null ? max : Math.max(1, Math.min(max, c.pv));
 }
+
+/** V4-197 — les PV d'un compagnon qui entre au combat de la table : ceux gardés du combat d'avant, jamais au-delà du maximum recalculé. */
+export function pvGardesDuCompagnon(garde: number | null | undefined, max: number | null): number | null {
+  if (max === null || garde === null || garde === undefined) return max;
+  return Math.min(garde, max);
+}

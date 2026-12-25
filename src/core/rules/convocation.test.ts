@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { actionsChiffrees, varianteDeLEtiquette } from "./convocation";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
 import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
@@ -413,5 +414,30 @@ describe("V4-184 — le Coup d'outre-monde selon le genre de la monture", () => 
       expect(typeDeDegatsDuGenre(t, "fiend")).toBe("necrotic");
     }
     expect(typeDeDegatsDuGenre("Hit: 1d6 Slashing damage.", "fiend")).toBeNull();
+  });
+});
+
+describe("V4-197 — les actions d'une convocation chiffrées pour la table", () => {
+  const stat = {
+    size: "M", creature_type: "Bête", armor_class: 13, hit_points: 10, hit_dice: "d8", speed: {}, abilities: { str: 14, dex: 14, con: 15, int: 8, wis: 14, cha: 11 }, challenge_rating: 0, proficiency_bonus: 2,
+    profile_formulas: { base_level: 0, attack_bonus: parseFormula("{spell_attack_bonus}"), variants: [{ id: "tranchante", label: "Tranchante", damage_type: "slashing" }] },
+  } as unknown as StatBlockBlockData;
+  const actions: { name: string; description: string; attack_bonus?: number; damage?: { dice: ReturnType<typeof parseFormula>; type?: string }[] }[] = [
+    { name: "Frappe", description: "Corps à corps : bonus égal à votre modificateur d'attaque des sorts. Touché : 1d8 + 2 + votre modificateur de Sagesse.", damage: [{ dice: parseFormula("1d8 + 2 + {ability.wis}"), type: "bludgeoning" }] },
+    { name: "Souffle", description: "Jet de sauvegarde de Dextérité : DD égal à votre DD de sauvegarde des sorts.", damage: [{ dice: parseFormula("2d6 + {slot.level}") }] },
+  ];
+  it("donne le bonus du profil, les dés sans référence, le type de la variante et le texte chiffré", () => {
+    const [frappe, souffle] = actionsChiffrees(actions, stat, { spell_attack_bonus: 6, spell_save_dc: 14, "ability.wis": 3 }, "tranchante");
+    expect(frappe).toMatchObject({ attack_bonus: 6, description: "Corps à corps : +6. Touché : 1d8 + 2 + 3.", damage: [{ type: "slashing" }] });
+    expect(JSON.stringify(frappe!.damage![0]!.dice)).not.toContain("ref");
+    // Une sauvegarde n'est pas une attaque ; le niveau du sort absent laisse sa formule.
+    expect(souffle!.attack_bonus).toBeUndefined();
+    expect(JSON.stringify(souffle!.damage![0]!.dice)).toContain("slot.level");
+    expect(souffle!.description).toBe("Jet de sauvegarde de Dextérité : DD 14.");
+  });
+  it("sans profil en formules, rien ne change ; la variante se lit dans l'étiquette", () => {
+    expect(actionsChiffrees(actions, { ...stat, profile_formulas: undefined }, { spell_attack_bonus: 6 }, null)).toEqual(actions);
+    expect(varianteDeLEtiquette(stat, "Bête des roches (tranchante)")).toBe("tranchante");
+    expect(varianteDeLEtiquette(stat, "Bête des roches")).toBeNull();
   });
 });

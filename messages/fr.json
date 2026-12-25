@@ -3774,6 +3774,7 @@
     "familierDegatsOrigine": "Dégâts d'origine",
     "familierRadiants": "radiants",
     "familierNecrotiques": "nécrotiques",
+    "familierForce": "de force",
     "perceptionTransferee": "Tu perçois par les sens de {label} jusqu'à la fin de ton prochain tour.",
     "forme": "Forme : {nom}",
     "seCacher": "Se cacher",

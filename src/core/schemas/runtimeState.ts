@@ -211,6 +211,12 @@ export const zRuntimeState = z.object({
    * pas un calcul. Facultative : les lignes d'avant n'en ont pas, et une fiche vivante non plus.
    */
   died_at: zDateDeMort.nullable().optional(),
+  /**
+   * V4-197 (Belluaire, choix de l'auteur) — à la table, sans horloge de scène : les PV que garde le compagnon primitif
+   * entre deux combats, posés à la fin d'un combat, lus quand il revient au combat suivant. Absent ou `null` : PV au
+   * maximum (le Repos long l'efface). Un état, pas une valeur dérivée : son maximum se recalcule à chaque combat.
+   */
+  companion_hp: z.number().int().nonnegative().nullable().optional(),
 });
 export type RuntimeState = z.infer<typeof zRuntimeState>;
 

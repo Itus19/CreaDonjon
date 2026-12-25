@@ -38,7 +38,8 @@ import { applyEffects, defensesAvecReductions, defensesFromStatBlock, type Apply
 import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
-import { engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
+import { chiffrerLeConvoque } from "@/src/server/services/convoqueALaTable";
+import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { combineAdvantage, resolveAttackRoll, resolveDamageRoll, resolveTypedBonusDice, modsDeLaFiche, weaponAttackAbilityMod, type AttackRollResult } from "@/src/core/rules/action";
@@ -176,7 +177,10 @@ const RAISON_ARME_SACREE: Readonly<Record<string, string>> = {
 };
 import { gatherReactors, interveneOnRoll, lignesDeDetour, nomsDesReactions, reactionsDesAllies, type ReactorPool } from "@/src/server/services/rollWindows";
 import { detournementPossible } from "@/src/server/services/detournerLAttaque";
-import { activationLimitAllows, daterPourLeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+import { activationLimitAllows, daterPourLeTour, faitCeTour, spendTurnBudgetFor } from "@/src/server/services/turnBudgetWrite";
+
+/** V4-197 (Fureur bestiale) : la clé du tour du maître qui date la première touche de son compagnon sur sa proie marquée. */
+const CLE_FUREUR_MARQUEE = "fureur-marquee";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
@@ -952,6 +956,8 @@ export type TargetedRollErrorReason =
   | "total_cover"
   /** V4-138 : un familier sans le Pacte de la chaîne de son maître, ou plus rien pour payer son attaque. */
   | "familiar_cannot_attack"
+  /** V4-197 : l'ordre à un compagnon primitif ne se paie plus (ni attaque à céder, ni action Bonus). */
+  | "companion_not_ordered"
   /** V4-138 : lancer depuis une créature sans le lien de la Perception transférée, ou à plus de 18 m. */
   | "gaze_link_missing"
   | "gaze_too_far"
@@ -1437,6 +1443,8 @@ export async function resolveTargetedRoll(
     actorParticipant = participantsSignes ? (participantsSignes.find((p) => p.id === acteurId) ?? null) : await getCombatParticipantById(supabase, acteurId);
     if (!actorParticipant || actorParticipant.combat_id !== combat.id) return { ok: false, reason: "actor_not_found" };
     if (actorParticipant.rule_key) monster = await loadMonsterBlocks(supabase, { worldId: campaign.worldId, ruleKey: actorParticipant.rule_key, locale: params.locale });
+    // V4-197 : une créature convoquée au profil en formules attaque avec les nombres de son maître.
+    if (monster) monster = await chiffrerLeConvoque(supabase, { ligne: actorParticipant, campaignId: params.campaignId, locale: params.locale, ...(participantsSignes ? { participants: participantsSignes } : {}) }, monster);
   }
   const actorName = ctx?.entityName ?? actorParticipant?.label ?? "?";
   const actorTriggerKey = ctx ? ctx.entityId : null;
@@ -1685,6 +1693,14 @@ export async function resolveTargetedRoll(
       // Refusé pour tous, MJ compris (choix de l'auteur, « Compléter d'abord ») : l'Appel de familier interdit l'attaque.
       if (!familierPaye.ok) return { ok: false, reason: "familiar_cannot_attack" };
       fait(familierPaye.fait);
+    } else if (!params.preset && actorParticipant?.summoned_by && action.kind === "monster_action") {
+      // V4-197 (Compagnon primitif) : l'ordre à la bête se paie de même, par une attaque cédée ou l'action Bonus du rôdeur.
+      const compagnon = await compagnonALaTable(supabase, { ligne: actorParticipant, participants: tousParticipants, campaignId: params.campaignId, locale: params.locale });
+      if (compagnon) {
+        familierPaye = await payerOrdreDuCompagnonALaTable(supabase, { campaignId: params.campaignId, compagnon: actorParticipant, lu: compagnon, demande: action.familier, callerIsGm: !joueur, callerId: params.callerId });
+        if (!familierPaye.ok) return { ok: false, reason: "companion_not_ordered" };
+        fait(familierPaye.fait);
+      }
     }
     const attaquant =
       input.actor.kind === "participant" ? tousParticipants.find((p) => p.id === actorParticipant?.id) : tousParticipants.find((p) => p.entity_id !== null && p.entity_id === ctx?.entityId);
@@ -2352,7 +2368,13 @@ export async function resolveTargetedRoll(
       total = 0;
       // V4-138 : l'Engagement du maître des chaînes rend radiants ou nécrotiques les dégâts physiques du familier (vérifié sur la fiche du maître).
       const engagement =
-        actorParticipant && estUnFamilier(actorParticipant)
+        actorParticipant && !estUnFamilier(actorParticipant) && actorParticipant.summoned_by && action.familier?.type === "force"
+          ? // V4-197 (Coordination facilitée) : la bête frappe en force, si l'aptitude de son maître le permet.
+            await (async () => {
+              const c = await compagnonALaTable(supabase, { ligne: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), campaignId: params.campaignId, locale: params.locale });
+              return c?.force ? { type: "force" as const, dd: null, maitre: c.maitre.label } : null;
+            })()
+          : actorParticipant && estUnFamilier(actorParticipant)
           ? await engagementDuFamilier(supabase, { campaignId: params.campaignId, familier: actorParticipant, participants: participantsSignes ?? (await listCombatParticipants(supabase, combat.id)), type: action.familier?.type ?? null, locale: params.locale })
           : null;
       const investi = engagement?.type ?? null;
@@ -2425,6 +2447,22 @@ export async function resolveTargetedRoll(
           shown.push(part.roll);
           if (part.damageType === typeDuCoup) total += part.roll.total;
           else extras.push({ damageType: part.damageType, total: part.roll.total });
+        }
+        // V4-197 (Fureur bestiale) : la première touche du tour du compagnon sur la proie que son maître a marquée ajoute
+        // le dé de la Marque du chasseur (1d10 avec Tueur d'ennemis), en force ; daté sur le tour du maître, où elle agit.
+        if (actorParticipant.summoned_by && !estUnFamilier(actorParticipant)) {
+          const c = await compagnonALaTable(supabase, { ligne: actorParticipant, participants: lignes, campaignId: params.campaignId, locale: params.locale });
+          const maitre = c ? { entityId: c.ctx.entityId } : null;
+          const marquee = c?.ctx.sheet.compagnon?.markBonus === true && marquesSurLaCible(effetsLus, target, c.ctx.entityId, pcEntityIds).marques.includes(MARQUE_DU_CHASSEUR);
+          if (c && maitre && marquee && (await faitCeTour(supabase, { campaignId: params.campaignId, actor: maitre, cles: [CLE_FUREUR_MARQUEE], callerIsGm: !joueur })) === false) {
+            await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: maitre, cles: [CLE_FUREUR_MARQUEE], callerIsGm: !joueur });
+            const faces = c.ctx.sheet.features.some((f) => f.key === "ranger-foe-slayer") ? 10 : 6;
+            const roll = resolveDamageRoll({ formula: `1d${faces}`, critical: critique }, rngDegats);
+            await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+            shown.push(roll);
+            extras.push({ damageType: "force", total: roll.total });
+            fait(`${actorParticipant.label} frappe la proie marquée par ${c.maitre.label} : ${roll.total} dégâts de force en plus.`);
+          }
         }
       }
     } else {

@@ -1739,6 +1739,8 @@ export async function takeLongRest(
         ...(ctx.sheet.features.some((f) => f.key === FORME_SAUVAGE) ? [CHOIX_FORMES_CONNUES] : []),
       ]),
     ],
+    // V4-197 (Belluaire) : le Repos long rend aussi au compagnon primitif tous ses PV.
+    ...(state.companion_hp != null ? { companion_hp: null } : {}),
   };
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
   await applyRuntimeStateChange(supabase, {

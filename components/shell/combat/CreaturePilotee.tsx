@@ -165,11 +165,11 @@ export default function CreaturePilotee({
                         </button>
                       ))}
                     </div>
-                    {familier.engagement && (
+                    {typesProposes(familier).length > 1 && (
                       <div className="flex flex-wrap gap-1" role="group" aria-label={t("familierTypeDegats")}>
                         {typesProposes(familier).map((ty) => (
                           <button key={ty ?? "origine"} type="button" aria-pressed={courant.type === ty} onClick={() => setChoix({ ...courant, type: ty })} className={pastille(courant.type === ty)}>
-                            {ty === null ? t("familierDegatsOrigine") : t(ty === "radiant" ? "familierRadiants" : "familierNecrotiques")}
+                            {ty === null ? t("familierDegatsOrigine") : t(ty === "radiant" ? "familierRadiants" : ty === "force" ? "familierForce" : "familierNecrotiques")}
                           </button>
                         ))}
                       </div>

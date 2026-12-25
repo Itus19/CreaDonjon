@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionCommuneDemandee, appelDuCompagnon, chiffrerLeTexte, compagnonQuiSuit, ficheDuCompagnon, forceDemandee, motsDuNom, paiementDeLOrdre, paiementDemande, pvAuCombat, rappelDuCompagnon, restaurable } from "./compagnonPrimitif";
+import { actionCommuneDemandee, appelDuCompagnon, chiffrerLeTexte, compagnonQuiSuit, ficheDuCompagnon, forceDemandee, motsDuNom, paiementDeLOrdre, paiementDemande, pvAuCombat, pvGardesDuCompagnon, rappelDuCompagnon, restaurable } from "./compagnonPrimitif";
 import type { StatBlockBlockData } from "../schemas/rule-blocks";
 
 // Des fiches inventées : aucune donnée de règles réelle (le contenu du manuel n'entre jamais dans Git).
@@ -79,5 +79,11 @@ describe("V4-197 — le compagnon primitif", () => {
     expect(pvAuCombat({ pv: null }, 20)).toBe(20);
     expect(pvAuCombat({ pv: 7 }, 20)).toBe(7);
     expect(pvAuCombat({ pv: 30 }, 20)).toBe(20);
+  });
+  it("à la table, la bête revient avec ses PV gardés, jamais au-delà du maximum recalculé", () => {
+    expect(pvGardesDuCompagnon(7, 20)).toBe(7);
+    expect(pvGardesDuCompagnon(30, 20)).toBe(20);
+    expect(pvGardesDuCompagnon(null, 20)).toBe(20);
+    expect(pvGardesDuCompagnon(undefined, null)).toBeNull();
   });
 });

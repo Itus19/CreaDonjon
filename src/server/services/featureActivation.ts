@@ -1472,6 +1472,7 @@ export async function activateFeature(
     phrasesFormes = await playFormsAndSummons(supabase, {
       campaignId: params.campaignId, combat: combatRow, participants, effects: plan.plan.effects, casterEntityId: params.entityId,
       ruleKey: params.ruleKey, callerIsGm: params.callerIsGm, worldId: campaign.worldId, locale: params.locale,
+      ...(sheet.compagnon ? { compagnon: { creatures: sheet.compagnon.creatures, pvGardes: state.companion_hp ?? null } } : {}),
     });
   }
 

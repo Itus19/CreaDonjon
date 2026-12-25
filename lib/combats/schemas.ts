@@ -257,7 +257,8 @@ const MAGICIEN_AU_LANCER = {
  */
 /** V4-138 (esquisse 1A) : l'attaque du familier payée par une attaque cédée ou l'action Bonus de l'occultiste ; ses dégâts radiants ou nécrotiques. */
 const FAMILIER_AU_JET = z
-  .object({ paiement: z.enum(["attaque", "bonus"]).optional(), type: z.enum(["radiant", "necrotic"]).optional() })
+  // V4-197 : `force`, les dégâts de force du compagnon primitif (Coordination facilitée).
+  .object({ paiement: z.enum(["attaque", "bonus"]).optional(), type: z.enum(["radiant", "necrotic", "force"]).optional() })
   .strict();
 
 const BARBARE_AU_JET = {

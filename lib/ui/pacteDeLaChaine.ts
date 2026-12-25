@@ -13,10 +13,12 @@ export interface FamilierDuPacte {
   maitre: string;
   pacte: boolean;
   engagement: boolean;
+  /** V4-197 : le compagnon primitif d'un rôdeur (ses ordres se paient pareil, sans Réaction) ; `force` : ses dégâts de force au choix. */
+  compagnon?: { force: boolean };
 }
 
 export type PaiementFamilier = "attaque" | "bonus";
-export type TypeFamilier = "radiant" | "necrotic";
+export type TypeFamilier = "radiant" | "necrotic" | "force";
 
 /** Les choix d'une attaque du familier : `type` à `null` garde les dégâts d'origine. */
 export interface ChoixFamilier {
@@ -39,6 +41,7 @@ export function paiementsProposes(familier: FamilierDuPacte): PaiementFamilier[]
 
 /** Les types proposés : `null` (d'origine) toujours, radiants et nécrotiques avec l'Engagement. */
 export function typesProposes(familier: FamilierDuPacte): (TypeFamilier | null)[] {
+  if (familier.compagnon) return familier.compagnon.force ? [null, "force"] : [null];
   return familier.engagement ? [null, "radiant", "necrotic"] : [null];
 }
 
