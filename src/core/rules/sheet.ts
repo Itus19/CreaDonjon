@@ -1357,7 +1357,11 @@ export function characterSheet(
   const senses: DerivedSheet["senses"] = {};
   for (const se of SENSES) {
     if (!allModifiers.some((m) => m.target === `sense.${se}`)) continue;
-    const r = resolveTargetStack(`sense.${se}`, allModifiers, 0, null);
+    // V4-197 (Artiste des ombres) : « 18 m, ou 18 m de plus si vous l'aviez déjà » — un `add` s'ajoute APRÈS les
+    // portées « au moins » des traits (`min`), jamais absorbé par elles.
+    const ajouts = allModifiers.filter((m) => m.target === `sense.${se}` && m.op === "add" && typeof m.value === "number");
+    const r0 = resolveTargetStack(`sense.${se}`, allModifiers.filter((m) => !ajouts.includes(m)), 0, null);
+    const r = ajouts.length === 0 ? r0 : { value: r0.value + ajouts.reduce((t, m) => t + (m.value as number), 0), sources: [...r0.sources, ...ajouts.map((m) => ({ label: m.label, value: m.value as number }))] };
     if (r.value > 0) senses[se] = r;
   }
   const rangDeTaille = resolveTargetStack("size", allModifiers, TAILLES.indexOf("medium"), null);

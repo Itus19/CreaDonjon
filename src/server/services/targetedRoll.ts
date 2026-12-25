@@ -1823,6 +1823,8 @@ export async function resolveTargetedRoll(
         ...(action.kind === "weapon" && ctx && litLaSituation(ctx.sheet.situationalModifiers, "target_not_acted") && cibleNAPasJoue(combat, tousParticipants, attaquant, target) ? (["target_not_acted"] as const) : []),
         // V4-146 : la pastille « Plein soleil » du MJ (Sensibilité au soleil).
         ...(enPleinSoleil(combat.lighting) || soleilDeZone ? (["in_sunlight"] as const) : []),
+        // V4-197 (Foulée d'ombre) : une arme qui n'est pas un tir, ou l'attaque d'un monstre qui n'est pas dite à distance.
+        ...((action.kind === "weapon" ? armeDuJet !== null && !armeDuJet.properties.includes("ranged") : action.kind === "monster_action" && !/ranged attack|attaque à distance/i.test(monsterAction?.description ?? "")) ? (["melee_attack"] as const) : []),
       ],
       porteur: etats(attaquant),
       cible: etats(target),
@@ -3347,7 +3349,9 @@ export async function resolveTargetedRoll(
       ...(input.kind === "spell_save" || input.kind === "spell_effect" ? (["spell_cast"] as const) : [verdict === "hit" ? ("attack_hit" as const) : ("attack_miss" as const), ...(input.kind === "spell_attack" ? (["spell_cast"] as const) : [])]),
       ...(imposee ? (["forced_save"] as const) : []),
     ];
-    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
+    // V4-197 (Foulée d'ombre) : une attaque d'arme qui n'est pas un tir est au corps à corps.
+    const auContact = input.kind === "attack" && armeDuJet !== null && !armeDuJet.properties.includes("ranged");
+    const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: !joueur, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes, melee: auContact, combatId: combat.id, ...(participantsSignes ? { participants: participantsSignes } : {}) });
     for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
   }
   // V4-133 (Entrechats dimensionnels) : un sort lancé à la table ne paie pas l'action Magie au compte du tour ; il la date,

@@ -163,6 +163,8 @@ export const zEndsOn = z.union([
     subject: z.enum(["bearer", "source"]),
     /** V4-114 : seulement si l'auteur de l'événement est la source ou un de ses alliés (Suggestion : « toi ou tes alliés »). */
     by: z.literal("source_side").optional(),
+    /** V4-197 (Foulée d'ombre) : seulement une attaque au corps à corps (`attack_hit`, `attack_miss`). */
+    melee: z.literal(true).optional(),
   }),
   z.object({ event: z.literal("dismissed") }),
   /** V4-195 — une créature à son contact y consacre une action (Motif hypnotique : « tirer de son hébétude ») : le geste « je secoue ». */
@@ -371,6 +373,8 @@ export const zZoneScene = z.object({
   gas: z.boolean().optional(),
   /** V4-149 (Nimbe sacré) : la zone est inondée d'une Lumière vive qui est la lumière du soleil (Sensibilité au soleil). */
   sunlight: z.boolean().optional(),
+  /** V4-197 (Ténèbres de l'Artiste des ombres) : celui qui a posé la zone voit au travers et dedans, sans rien d'autre. */
+  source_sees: z.literal(true).optional(),
 });
 
 /**

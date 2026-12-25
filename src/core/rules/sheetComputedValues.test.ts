@@ -144,6 +144,15 @@ describe("nouvelles cibles", () => {
     expect(s.speeds.fly?.value).toBe(s.speed.value);
   });
 
+  it("vision dans le noir : 18 m de plus s'ajoutent après la portée « au moins » d'un trait, ou partent de rien (V4-197)", () => {
+    const rs = ruleset({
+      elfe: { source: "species:elf", modifiers: [{ target: "sense.darkvision", op: "min", value: 18 }] },
+      ombre: { source: "subclass:x", modifiers: [{ target: "sense.darkvision", op: "add", value: 18 }] },
+    });
+    expect(characterSheet(build("monk", 3, {}, ["elfe", "ombre"]), rs, [], []).senses.darkvision?.value).toBe(36);
+    expect(characterSheet(build("monk", 3, {}, ["ombre"]), rs, [], []).senses.darkvision?.value).toBe(18);
+  });
+
   it("vision dans le noir : « au moins » : deux traits ne s'additionnent pas, la plus longue gagne (V4-58)", () => {
     const rs = ruleset({
       elfe: { source: "species:elf", modifiers: [{ target: "sense.darkvision", op: "min", value: 18 }] },

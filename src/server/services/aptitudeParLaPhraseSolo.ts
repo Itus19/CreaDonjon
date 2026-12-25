@@ -10,6 +10,14 @@ import type { PaladinJoue } from "@/src/server/services/paladinSolo";
 import { activateFeature } from "@/src/server/services/featureActivation";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
 import { isWorldAdmin } from "@/src/server/services/permissions";
+import { butDeTeleportation } from "@/src/core/rules/teleportation";
+import type { Point } from "@/src/core/rules/geometry";
+import type { Activation } from "@/src/core/schemas/rule-blocks/playable";
+import type { ZoneDeCombat } from "@/src/core/rules/deplacementForce";
+import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getCombatById } from "@/src/server/repos/combats";
+import { lecteurDeLumiere } from "@/src/server/services/combatPerception";
+import { choisirArriveeSolo } from "@/src/server/services/teleportationSolo";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -31,9 +39,12 @@ export async function aptitudeParLaPhraseSolo(
 ): Promise<PaladinJoue | null> {
   const activations = p.ctx.sheet.features
     .filter((f) => f.source.startsWith("subclass:") && f.activation)
-    .flatMap((f) => (f.activation?.activations ?? []).map((a) => ({ cle: f.key, id: a.id, label: a.label.fr ?? f.label, cible: a.targets?.kind ?? "self" })));
+    .flatMap((f) => (f.activation?.activations ?? []).map((a) => ({ cle: f.key, id: a.id, label: a.label.fr ?? f.label, cible: a.targets?.kind ?? "self", activation: a })));
   const dite = activationNommee(p.text, activations);
   if (!dite) return null;
+  // V4-197 (Foulée d'ombre améliorée) : refusée faute de lumière, la version qui paie pour s'en passer — celle dont le nom
+  // prolonge celui qui est dit (« Foulée d'ombre (Credo) »).
+  const prolongees = activations.filter((a) => a !== dite && a.label.length > dite.label.length && a.label.toLowerCase().startsWith(dite.label.toLowerCase()));
   const nom = p.ctx.entityName;
   const lu = p.enCombat ? await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId }) : null;
   const tel = lu ? { budget: lu.budget, over: false, neuf: !suiteDuTour(lu.budget, lu.stamp), lu } : null;
@@ -45,12 +56,34 @@ export async function aptitudeParLaPhraseSolo(
   const cibles = dite.cible === "self" || !lu ? [] : [...nommees, ...(moiDit || nommees.length === 0 ? [lu.ligne.id] : [])];
 
   const callerIsGm = await isWorldAdmin(supabase, { worldId: p.ctx.worldId, userId: p.callerId });
+  // V4-197 (Foulée d'ombre) : une téléportation de soi — le moteur choisit la place d'après la phrase, dans la lumière demandée.
+  const arrivee = async (a: Activation): Promise<{ destination?: Point; zones: Record<string, ZoneDeCombat> } | "aucune" | null> => {
+    const tp = a.effects.find((e) => e.action === "teleport" && e.who === "self");
+    if (!tp || tp.action !== "teleport" || !lu) return null;
+    const scene = await getSceneState(supabase, p.campaignId);
+    if (!scene) return null;
+    const combat = tp.to_lighting ? await getCombatById(supabase, lu.ligne.combat_id) : null;
+    const lire = combat ? await lecteurDeLumiere(supabase, { combat, rows: lu.lignes, campaignId: p.campaignId, locale: p.locale, loaded: [p.ctx], callerIsGm, regne: true }) : null;
+    const autres = lu.lignes.filter((l) => l.id !== lu.ligne.id && (l.hp_current ?? 1) > 0).map((l) => ({ id: l.id, nom: l.label }));
+    const choix = await choisirArriveeSolo(supabase, {
+      lu,
+      scene,
+      but: butDeTeleportation(p.text, autres),
+      text: p.text,
+      porteeM: tp.range_m,
+      compagnonsMax: 0,
+      ...(lire && tp.to_lighting ? { admise: (q: Point) => tp.to_lighting!.includes(lire(q)) } : {}),
+    });
+    return "refus" in choix ? "aucune" : { ...(choix.destination ? { destination: choix.destination } : {}), zones: choix.zones };
+  };
+  let choisie = dite;
+  let place = await arrivee(dite.activation);
   const jouer = (parts?: Record<string, number>) =>
     activateFeature(supabase, {
       entityId: p.ctx.entityId,
       campaignId: p.campaignId,
-      ruleKey: dite.cle,
-      activationId: dite.id,
+      ruleKey: choisie.cle,
+      activationId: choisie.id,
       variantId: null,
       targetParticipantIds: cibles,
       callerId: p.callerId,
@@ -59,16 +92,25 @@ export async function aptitudeParLaPhraseSolo(
       // V4-197 (Arme occulte) : la phrase nomme l'arme à lier ou à convoquer ; elle répartit aussi une réserve de dégâts.
       phrase: p.text,
       ...(parts ? { partage: { parts } } : {}),
+      ...(place && place !== "aucune" && place.destination ? { destination: place.destination } : {}),
     });
-  let r = await jouer();
+  let r = place === "aucune" ? null : await jouer();
+  // Refusée faute de lumière (au départ ou à l'arrivée), ou sans place admise : la version qui s'en passe, s'il y en a une.
+  for (const autre of prolongees) {
+    if (r && (r.ok || (r.reason !== "requires_not_met" && r.reason !== "teleport_unlit"))) break;
+    choisie = autre;
+    place = await arrivee(autre.activation);
+    r = place === "aucune" ? null : await jouer();
+  }
+  if (!r) return { geste: tel, fait: `${nom} ne voit aucun espace libre où arriver, dans la lumière que demande ${dite.label} : rien ne se joue.` };
   if (r.ok && r.partage) {
     // Le total est tiré et gardé pour le tour : la phrase le répartit, sinon les parts égales du moteur.
     const noms = cibles.map((id) => ({ id, nom: presents.find((l) => l.id === id)?.label ?? "" }));
     const dites = partsDansLaPhrase(p.text, noms, lu?.ligne.id ?? null, r.partage.total);
     r = await jouer(dites ?? r.partage.parts);
   }
-  if (!r.ok) return { geste: tel, fait: `${dite.label} n'a pas pu être joué (${r.reason}).` };
+  if (!r.ok) return { geste: tel, fait: `${choisie.label} n'a pas pu être joué (${r.reason}).` };
   const apres = lu ? await lireTourDuPj(supabase, { campaignId: p.campaignId, entityId: p.ctx.entityId }) : null;
   const geste = apres ? { budget: apres.budget, over: r.overBudget, neuf: !suiteDuTour(apres.budget, apres.stamp), lu: apres } : null;
-  return { geste, fait: `${nom} : ${dite.label}. ${r.changes.join(" ")}`.trim() };
+  return { geste, fait: `${nom} : ${choisie.label}. ${r.changes.join(" ")}`.trim(), ...(place && place !== "aucune" && Object.keys(place.zones).length > 0 ? { zones: place.zones } : {}) };
 }

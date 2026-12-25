@@ -1,6 +1,6 @@
 import { distance, inArea, type Point } from "./geometry";
 import { aLaCapacite, type WorldCapabilities } from "./capacitesDeMonde";
-import { lumiereDesZones, sceneSurLaVue, type ZonePosee } from "./zones";
+import { lumiereDesZones, sceneEn, sceneSurLaVue, type ZonePosee } from "./zones";
 
 /**
  * V3.1-180 (ADR 0078) — qui voit qui, en fonctions PURES. Les entrées : la
@@ -62,6 +62,8 @@ export interface Perceiver {
   seesInDarkness?: number;
   /** V4-195 (capacité `sight.invisible`, Détection de l'invisibilité) : voit les créatures Invisibles jusqu'à cette portée (mètres). */
   seesInvisible?: number;
+  /** V4-197 : sa clé de source de zone (l'entité d'un PJ) : les zones qu'il a posées et qui le laissent voir (`scene.source_sees`) ne voilent rien pour lui. */
+  zoneSource?: string;
 }
 
 export type Sight = "clear" | "obscured" | "unseen";
@@ -83,6 +85,17 @@ export function lightAt(p: Point | null, world: Pick<PerceptionWorld, "ambient" 
     if (RANG[here] > RANG[best]) best = here;
   }
   return best;
+}
+
+/**
+ * V4-197 (Foulée d'ombre) — la lumière qui RÈGNE en un point, pour une règle
+ * qui demande « une zone de Lumière faible ou de Ténèbres » : comme `lightAt`,
+ * mais une zone de ténèbres (le sort Ténèbres) qui couvre le point le met dans
+ * les Ténèbres, quelles que soient les lumières autour.
+ */
+export function lumiereQuiRegne(p: Point | null, world: Pick<PerceptionWorld, "ambient" | "sources"> & Partial<Pick<PerceptionWorld, "zones">>): Lighting {
+  if (p && world.zones && world.zones.length > 0 && sceneEn(world.zones, p).darkness) return "dark";
+  return lightAt(p, world);
 }
 
 /** V4-187 : le point est-il dans le cône d'une lumière tournée (sa longueur : vive puis faible) ? Son porteur aussi y voit. */
@@ -126,7 +139,8 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
   // V4-108 (D6) : une zone sur la ligne de vue (la cible dedans, l'observateur dedans, ou entre eux).
   let voile = false;
   if (world.zones && world.zones.length > 0 && observer.pos && target.pos) {
-    const sc = sceneSurLaVue(world.zones, observer.pos, target.pos);
+    const vues = observer.zoneSource ? world.zones.filter((z) => !(z.zone.scene?.source_sees && z.source === observer.zoneSource)) : world.zones;
+    const sc = sceneSurLaVue(vues, observer.pos, target.pos);
     // V4-143 : un mur opaque entre les deux (Mur de feu, Mur de pierre) : rien ne se voit au travers.
     if (sc.mur) return "unseen";
     // Ténèbres magiques : ni la vision dans le noir ni la lumière n'y font rien ; la vision véritable, la perception aveugle
