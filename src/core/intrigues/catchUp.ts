@@ -71,6 +71,14 @@ export interface CityCatchUpInput {
   intrigueIds?: readonly (string | null)[];
   /** V4-237 — Ce que le moteur sait du personnage joué, pour les histoires nées de ses actes. */
   joueur?: JoueurDuRattrapage;
+  /**
+   * V4-238 — Ce que la famille calculée dit des porteurs d'un tort
+   * (`liensDeFamille`) : les mineurs portent et attendent, les morts
+   * transmettent, la maison de chacun.
+   */
+  familles?: { mineurs: ReadonlySet<string>; morts: ReadonlySet<string>; maisons: Readonly<Record<string, string>> };
+  /** V4-238 — Les torts des crimes de la ville (`tortsDesCrimesDeLaVille`) : chacun entre dans la mémoire à sa semaine. */
+  crimes?: readonly Wrong[];
 }
 
 /** V4-237 (specs/intrigues.md §15) — Le personnage joué, vu du rattrapage de la ville où il se trouve. */
@@ -107,6 +115,15 @@ export interface CityCatchUp {
    * moteur à raconter. `id` : l'intrigue.
    */
   approches: { id: string; week: number; fait: string }[];
+}
+
+/** Les semaines que le rattrapage simule, dans l'ordre (au plus `MAX_CATCH_UP_WEEKS`). */
+export function semainesDuRattrapage(lastWeek: number | null, toWeek: number): number[] {
+  const last = lastWeek ?? toWeek - FIRST_VISIT_WEEKS;
+  const from = Math.max(last, toWeek - MAX_CATCH_UP_WEEKS);
+  const out: number[] = [];
+  for (let w = from + 1; w <= toWeek; w++) out.push(w);
+  return out;
 }
 
 const templateOf = (templates: readonly IntrigueTemplate[], key: string) => templates.find((t) => t.key === key) ?? null;
@@ -173,7 +190,8 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   const lookup = [...templates, ...followUps];
   const siteId = input.pool.siteId;
   const last = input.lastWeek ?? input.toWeek - FIRST_VISIT_WEEKS;
-  const from = Math.max(last, input.toWeek - MAX_CATCH_UP_WEEKS);
+  const semaines = semainesDuRattrapage(input.lastWeek, input.toWeek);
+  const from = semaines.length > 0 ? semaines[0]! - 1 : input.toWeek;
   const weeksSimulated = Math.max(0, input.toWeek - from);
 
   // Toutes les intrigues, mutables le temps du rattrapage ; `index: null` pour les nouvelles.
@@ -221,6 +239,8 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
   };
 
   for (let week = from + 1; week <= input.toWeek; week++) {
+    // 0. V4-238 : les crimes de la semaine laissent leurs torts.
+    for (const t of input.crimes ?? []) if (t.week === week) bloc = ajouterAuBloc(bloc, t, week);
     // 1. Les intrigues de la ville avancent ; une intrigue de suite qui cherche l'auteur cherche.
     for (const item of all) {
       if (item.state.siteId !== siteId || item.state.status !== "active") continue;
@@ -314,7 +334,8 @@ export function catchUpCity(input: CityCatchUpInput): CityCatchUp {
       semaine: week,
       cible: target,
       occupes: busyInstigators,
-      morts,
+      morts: input.familles ? new Set([...morts, ...input.familles.morts]) : morts,
+      ...(input.familles ? { mineurs: input.familles.mineurs, maisons: input.familles.maisons } : {}),
       joueurId: joueur,
       mortsDeLAnnee,
       epuisee,

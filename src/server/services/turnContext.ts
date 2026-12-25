@@ -1,5 +1,6 @@
 import "server-only";
-import { absentsDeLaVille, rattachesALaVille, type Absent } from "@/src/core/worldgen/testimony";
+import { ABSENTS_MAX, absentsDeLaVille, rattachesALaVille, type Absent } from "@/src/core/worldgen/testimony";
+import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { nouvellesNonDites, phraseDeNouvelle } from "@/src/core/rules/sceneLife";
@@ -849,7 +850,7 @@ async function resolveMoney(
  * personnage joué. Coût : quatre lectures en parallèle, seulement quand la
  * personne qui joue pose une question à un présent.
  */
-async function resolveAbsents(supabase: TypedClient, params: { worldId: string; scene: SceneState; presentIds: string[]; playerEntityId: string }): Promise<Absent[]> {
+async function resolveAbsents(supabase: TypedClient, params: { worldId: string; campaignId: string; scene: SceneState; presentIds: string[]; playerEntityId: string }): Promise<Absent[]> {
   const life = params.scene.life;
   if (!life?.cityId || life.locationId !== params.scene.locationId) return [];
   const [pages, personnes, partOf, liens] = await Promise.all([
@@ -859,14 +860,27 @@ async function resolveAbsents(supabase: TypedClient, params: { worldId: string; 
     listPlaceLinksForWorld(supabase, params.worldId),
   ]);
   const wiki = personnes.filter((p) => p.id !== params.playerEntityId).map((p) => ({ id: p.id, name: p.name }));
-  return absentsDeLaVille({
+  const deLaVille = absentsDeLaVille({
     notables: notablesOfCity(life.settlement, life.cityId).people,
     pages,
     presents: new Set(params.presentIds),
     wiki,
     wikiDeLaVille: rattachesALaVille(life.cityId, partOf, liens),
   });
+  // V4-238 (choix de Gab, 25 décembre) : un présent peut parler de ses proches ; le premier témoignage sur l'un d'eux lui donne sa page.
+  const presents = params.presentIds.flatMap((id) => {
+    const nom = personnes.find((x) => x.id === id)?.name;
+    return nom ? [{ id, nom }] : [];
+  });
+  const { proches } = await prochesDontParler(supabase, { worldId: params.worldId, campaignId: params.campaignId, cityId: life.cityId, settlement: life.settlement, day: params.scene.time.day, presents, pages });
+  const famille: Absent[] = [...proches.values()].flatMap((l) => l.slice(0, PROCHES_PAR_PRESENT)).slice(0, PROCHES_MAX).map((k) => ({ id: pages.get(k.id) ?? k.id, notableId: k.id, label: k.label }));
+  const ids = new Set(famille.map((a) => a.id));
+  return [...famille, ...deLaVille.filter((a) => !ids.has(a.id))].slice(0, ABSENTS_MAX);
 }
+
+/** V4-238 — Les proches nommés dans le contexte : trois par présent, huit en tout, pour ne pas noyer les absents de la ville. */
+const PROCHES_PAR_PRESENT = 3;
+const PROCHES_MAX = 8;
 
 /**
  * V3.2-261 (ADR 0143) — ce que le wiki dit de lié à l'action, tel que le
@@ -995,7 +1009,7 @@ export async function buildSoloTurnContext(
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
   const aConfier = offerableQuests(allQuests, realNpcs);
   const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
-  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, scene, presentIds: npcs.map((n) => n.id), playerEntityId: params.playerEntityId }) : [];
+  const absents = scene && addressedIsQuestion && npcs.length > 0 ? await resolveAbsents(supabase, { worldId: params.worldId, campaignId: params.campaignId, scene, presentIds: npcs.map((n) => n.id), playerEntityId: params.playerEntityId }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];

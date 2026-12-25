@@ -1,15 +1,19 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
-import { catchUpCity, consignerLesTorts, type CityCatchUp } from "@/src/core/intrigues/catchUp";
+import { catchUpCity, consignerLesTorts, semainesDuRattrapage, type CityCatchUp } from "@/src/core/intrigues/catchUp";
+import { avecLaFamille, habitantsDesTorts, libelleDuProche, liensDeFamille, type LiensDeFamille, type PersonneCalculee } from "@/src/core/family/links";
+import type { Lignee, MaisonVoisine } from "@/src/core/family/houses";
+import { nomDuProche } from "@/src/core/family/family";
+import type { CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
-import { isNotableId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
-import { grudgeNotables, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
+import { aDonnerUnePage, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
+import { grudgeNotables, habitantsDeLaRancune, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
 import { personStatesOf } from "@/src/core/intrigues/catchUp";
-import { ajouterAuBloc, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
-import { zHistorySummary } from "@/src/core/schemas/blocks/historySummary";
+import { ajouterAuBloc, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesCrimesDeLaVille, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
+import { figureDuResume, zHistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { openedClues, type IntrigueEvent, type IntrigueState, type ResolvedClue, type ResolvedEffect } from "@/src/core/intrigues/progress";
 import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, stateSegment, type ClueWorld, type PlaceKind } from "@/src/core/intrigues/clues";
 import { formatGameDate } from "@/src/core/calendar/formatDate";
@@ -40,7 +44,6 @@ import { getAttitude, listAttitudesTowardTarget, upsertAttitude } from "@/src/se
 import { NATURE_DU_TORT, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tortAuquelIlRepond, tortDuHautFait, type RumeurDuTort } from "@/src/core/intrigues/personnage";
 import { accepteLaReparation, approcheDeLEtape, faitDeLaFace, porteurDeLaFace, visePersonnage } from "@/src/core/intrigues/approche";
 import type { JoueurDuRattrapage } from "@/src/core/intrigues/catchUp";
-import type { CastPool } from "@/src/core/intrigues/casting";
 import type { WorldviewPoleKey } from "@/src/core/psyche/keys";
 import type { PisteDeRecherche } from "@/src/core/intrigues/germination";
 import { bandeDeRenommee, renommee } from "@/src/core/reputation/rumeur";
@@ -56,7 +59,7 @@ import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/sch
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
-import { rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
+import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
 import { eventPhrase, villeDEvenements, type CityEvent } from "@/src/core/worldgen/events";
 import { NEWS_KEPT } from "@/src/core/rules/sceneLife";
 import type { PartOfEdge } from "@/src/core/entity-tree/build-tree";
@@ -263,11 +266,25 @@ export async function faireVivreLesIntrigues(
   const anciens = rancunes.presentYear === null ? [] : tortsDesRancunes(rancunes.grudges, { cityId: city.cityId, siteId: settlement.siteId }, rancunes.presentYear, toWeek);
   const swMat = (id: string) => materialized.get(id) ?? id;
   const torts = lu === null ? undefined : anciens.reduce((b, t) => ajouterAuBloc(b, renommerUnTort(t, swMat), toWeek), renommerLesPersonnes(lu, materialized));
-  const vivier = withNotables(wikiPool, notables, materialized);
+  // V4-238 : les crimes des semaines rattrapées laissent leurs torts (victime et auteur : des habitants tirés à graine fixe).
+  const semainesRattrapees = semainesDuRattrapage(lastWeek, toWeek);
+  const regimeDeBase = regime ?? initialRegime(settlement);
+  const crimes = torts === undefined ? [] : tortsDesCrimesDeLaVille(villeDEvenements(settlement), city.cityId, semainesRattrapees.map((week) => ({ week, regime: regimeAt(regimeDeBase, week) })));
+  // V4-238 : la famille de chacun, calculée, jamais stockée ; ses proches n'ont de page qu'en entrant en jeu.
+  const entreeFamille = { gameSeed, city, settlement, wikiPool, notables, materialized, wikiRelations, torts: [...(torts?.live ?? []), ...crimes], rancunes, toWeek };
+  let famille = familleDeLaVille(entreeFamille);
+  // V4-238 (§16.3) : une maison seule dans sa ville s'allie chez une voisine ; on ne lit les voisines que dans ce cas.
+  if (famille.liens.houses.some((h) => h.alliances.length === 0)) {
+    const voisines = await maisonsVoisines(supabase, { worldId: params.worldId, edges, cityId: city.cityId, gameSeed });
+    if (voisines.length > 0) famille = familleDeLaVille({ ...entreeFamille, voisines });
+  }
+  const vivier = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
   // V4-237 : le personnage vu du rattrapage : revenu d'ailleurs, sa Perception, ce que la ville dit de lui.
   const joueur = player ? await joueurDuRattrapage(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: player, scene, edges, torts, vivier, gameSeed, toWeek, revient: params.arrival === true, perceptionPassive: params.perceptionPassive ?? null }) : undefined;
   const out = catchUpCity({
     pool: vivier,
+    crimes,
+    familles: { mineurs: famille.liens.mineurs, morts: famille.liens.morts, maisons: famille.liens.maisons },
     population: settlement.population,
     // V4-236 : une intrigue de suite nomme son tort par la victime ; un notable devenu page depuis y prend son identifiant.
     intrigues: stored.map((s) => (s.state.wrongId ? { ...s.state, wrongId: renommerLIdentifiantDuTort(s.state.wrongId, swMat) } : s.state)),
@@ -286,11 +303,19 @@ export async function faireVivreLesIntrigues(
   // V3.2-114 : le chapitre dû au niveau du personnage s'ouvre ici, comme une intrigue née cette semaine.
   const chapitre =
     redThread && player && redThreadStatus(settings.solo_destiny) === "active"
-      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: withNotables(wikiPool, notables, materialized), intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
+      ? await chapitreDu(supabase, { thread: redThread, playerEntityId: player, pool: vivier, intrigues: [...stored.map((s) => s.state), ...out.changed.map((c) => c.state)], week: toWeek })
       : null;
   if (chapitre) out.changed.push(chapitre);
 
-  const pages = await donnerUnePageAuxNotables(supabase, { ...params, city, out, notables, materialized, relations: wikiRelations, releve });
+  const pages = await donnerUnePageAuxNotables(supabase, {
+    ...params,
+    city,
+    out,
+    notables: { people: [...notables.people, ...famille.gens], relations: [...notables.relations, ...famille.liens.relations] },
+    materialized,
+    relations: wikiRelations,
+    releve,
+  });
   const resolved: CityCatchUp = { ...out, changed: out.changed.map((c) => replacePeople(c, pages)) };
   resolved.changed = await habillerUneIntrigue(supabase, { ...params, city, changes: resolved.changed, stored, thread: redThread });
   await appliquer(supabase, {
@@ -312,7 +337,7 @@ export async function faireVivreLesIntrigues(
   for (const f of out.fuites) {
     const person = pages.get(f.personId) ?? f.personId;
     // Un notable sans page n'a pas de fiche où l'écrire : sa fuite vit dans la mémoire des torts.
-    if (isNotableId(person)) continue;
+    if (isComputedPersonId(person)) continue;
     const date = sceneCalendarDate(f.week * 7 + 1, calendar);
     await ecrireEtatSurLaFiche(supabase, { callerId: params.callerId, effect: { kind: "state", person, state: "fled" }, seed: gameSeed, name: "pour échapper à un tort", date, calendar, releve });
   }
@@ -387,6 +412,93 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
 }
 
 /**
+ * V4-238 — La famille des gens de la ville (`specs/intrigues.md` §16) :
+ * celle des habitants du wiki, des notables et des habitants nommés par un
+ * tort, calculée à graine fixe (`liensDeFamille`). Les maisons se raccordent
+ * aux lignées de l'histoire qui vivent dans la ville (les figures vivantes
+ * du résumé, la maison déchue d'une rancune).
+ *
+ * Coût : aucune lecture. Tout est pur, sous 20 ms pour une ville de 5 000
+ * habitants ; rien n'est matérialisé ici.
+ */
+function familleDeLaVille(p: {
+  gameSeed: number;
+  city: { cityId: string };
+  settlement: { population: number };
+  wikiPool: CastPool;
+  notables: { people: readonly Notable[]; relations: readonly { from: string; type: string; to: string }[] };
+  materialized: ReadonlyMap<string, string>;
+  wikiRelations: readonly { source: string; type: string; target: string }[];
+  torts: readonly Wrong[];
+  rancunes: { grudges: Grudge[]; lignees: Lignee[] };
+  toWeek: number;
+  voisines?: MaisonVoisine[];
+}): { gens: PersonneCalculee[]; liens: LiensDeFamille } {
+  const sw = (id: string) => p.materialized.get(id) ?? id;
+  const presents = new Set([...p.wikiPool.people.map((x) => x.id), ...p.notables.people.map((n) => sw(n.id))]);
+  const habitants = habitantsDesTorts(p.gameSeed, p.city.cityId, p.torts, presents);
+  const ancres = [
+    // Le personnage joué a aussi sa famille, réservée au MJ : ses liens écrits sur sa fiche l'emportent.
+    ...p.wikiPool.people.map((x) => ({ id: x.id, archetype: x.archetype })),
+    ...p.notables.people.filter((n) => !p.materialized.has(n.id)).map((n) => ({ id: n.id, label: n.label, archetype: n.archetype })),
+    ...habitants.map((h) => ({ id: h.id })),
+  ];
+  const connues = new Map<string, Lignee>();
+  for (const g of p.rancunes.grudges) {
+    const { heir, envoy } = habitantsDeLaRancune(g, p.city.cityId);
+    connues.set(sw(heir), { id: g.seeker.id, name: g.seeker.name });
+    connues.set(sw(envoy), { id: g.target.id, name: g.target.name });
+  }
+  const liens = liensDeFamille({
+    graine: p.gameSeed,
+    cityId: p.city.cityId,
+    population: p.settlement.population,
+    semaine: p.toWeek,
+    ancres,
+    relations: [...p.wikiRelations.map((r) => ({ from: r.source, type: r.type, to: r.target })), ...p.notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
+    dejaAuVivier: new Set([...presents, ...habitants.map((h) => h.id)]),
+    pages: p.materialized,
+    lignees: p.rancunes.lignees,
+    connues,
+    ...(p.voisines ? { voisines: p.voisines } : {}),
+  });
+  return { gens: [...habitants, ...liens.people], liens };
+}
+
+/** Les villes voisines dont une maison peut s'allier : les trois plus proches dans l'arbre « fait partie de ». */
+const VOISINES_MAX = 3;
+
+/**
+ * V4-238 — Les maisons des villes voisines : pour chacune des trois villes
+ * les plus proches qui a un noble, la maison de son premier noble, telle que
+ * cette ville la calcule quand elle n'a pas de lignée de l'histoire
+ * (`house:<ville>:0`, chef : le noble de plus petit identifiant).
+ *
+ * Coût (docs/QUOTAS.md) : une lecture (les blocs `settlement` du monde),
+ * seulement quand une maison de la ville n'a personne avec qui s'allier.
+ */
+async function maisonsVoisines(supabase: TypedClient, p: { worldId: string; edges: PartOfEdge[]; cityId: string; gameSeed: number }): Promise<MaisonVoisine[]> {
+  const villes = await listBlocksOfTypeForWorld(supabase, p.worldId, "settlement");
+  return villes
+    .filter((b) => b.entity_id !== p.cityId)
+    .flatMap((b) => {
+      const sauts = distanceEnSauts(b.entity_id, p.cityId, p.edges);
+      return sauts === null ? [] : [{ b, sauts }];
+    })
+    .sort((a, b) => a.sauts - b.sauts || a.b.entity_id.localeCompare(b.b.entity_id))
+    .flatMap(({ b }) => {
+      const parsed = zSettlementBlockData.safeParse(b.data);
+      if (!parsed.success) return [];
+      const chef = notablesOfCity(settlementForGame(parsed.data, p.gameSeed), b.entity_id)
+        .people.filter((n) => n.archetype === "noble")
+        .map((n) => n.id)
+        .sort()[0];
+      return chef ? [{ id: `house:${b.entity_id}:0`, chefId: chef }] : [];
+    })
+    .slice(0, VOISINES_MAX);
+}
+
+/**
  * V3.2-115 — Les rancunes de la chronique (`siftGrudges`) dont la lignée
  * déchue vit dans cette ville, en notables (`grudgeNotables`). Seule une
  * ville tirée d'une carte (son `settlement.siteId`) peut en avoir : les
@@ -398,8 +510,8 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
 async function rancunesDeLaVille(
   supabase: TypedClient,
   p: { worldId: string; cityId: string; siteId: string | undefined }
-): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null }> {
-  if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null };
+): Promise<ReturnType<typeof grudgeNotables> & { grudges: Grudge[]; presentYear: number | null; lignees: Lignee[] }> {
+  if (!p.siteId) return { people: [], relations: [], grudges: [], presentYear: null, lignees: [] };
   const [rows, generes] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "timeline"), listBlocksOfTypeForWorld(supabase, p.worldId, "generated_world")]);
   const entries = rows.flatMap((r) => {
     const parsed = zTimelineBlockData.safeParse(r.data);
@@ -411,7 +523,13 @@ async function rancunesDeLaVille(
   const grudges = siftGrudges(entries, resume?.success ? resume.data : null);
   // V4-235 : l'année du présent date les torts anciens ; sans résumé, la plus récente entrée de la chronique.
   const presentYear = resume?.success ? resume.data.presentYear : entries.reduce<number | null>((m, e) => (m === null || e.date.year > m ? e.date.year : m), null);
-  return { ...grudgeNotables(grudges, { cityId: p.cityId, siteId: p.siteId }), grudges, presentYear };
+  // V4-238 : les maisons de l'histoire qui vivent ici (ses figures vivantes au présent), pour les maisons des notables.
+  const lignees: Lignee[] = [];
+  for (const f of resume?.success ? (resume.data.figures ?? []).map(figureDuResume) : []) {
+    if (f.siteId !== p.siteId || f.deathYear !== null || !f.houseId || !f.houseName || lignees.some((l) => l.id === f.houseId)) continue;
+    lignees.push({ id: f.houseId, name: f.houseName });
+  }
+  return { ...grudgeNotables(grudges, { cityId: p.cityId, siteId: p.siteId }), grudges, presentYear, lignees };
 }
 
 function avecRancunes<T extends ReturnType<typeof grudgeNotables>>(base: T, rancunes: Pick<ReturnType<typeof grudgeNotables>, "people" | "relations">): T {
@@ -468,7 +586,7 @@ async function faireConnaitreLaProphetie(
       p.template.roles
         .filter((r, i) => i === 0 || r.kind === "ally")
         .map((r) => p.state.roles[r.key] ?? null)
-        .filter((id): id is string => id !== null && id !== p.playerEntityId && !isNotableId(id))
+        .filter((id): id is string => id !== null && id !== p.playerEntityId && !isComputedPersonId(id))
     ),
   ];
   if (knowers.length === 0) return;
@@ -905,17 +1023,35 @@ async function donnerUnePageAuxNotables(
   }
 ): Promise<Map<string, string>> {
   const pages = new Map(p.materialized);
-  const wanted = new Set(p.out.changed.flatMap((c) => Object.values(c.state.roles).filter((id): id is string => id !== null && isNotableId(id) && !pages.has(id))));
+  const wanted = aDonnerUnePage(p.out.changed.flatMap((c) => Object.values(c.state.roles)), pages);
   if (wanted.size === 0) return pages;
 
   const fresh: string[] = [];
-  for (const notable of p.notables.people.filter((n) => wanted.has(n.id))) {
-    const entityId = await creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: p.city.cityId, notable, nomPublic: false });
-    if (!entityId) continue;
+  const creer = async (notable: Notable, nomDeLAncre: string | null) => {
+    const entityId = await creerPageDeNotable(supabase, { campaignId: p.campaignId, worldId: p.worldId, callerId: p.callerId, cityId: p.city.cityId, notable, nomPublic: false, nomDeLAncre });
+    if (!entityId) return;
     // V3.2-145 : une page née pendant un tour part avec lui, et ses liens aussi.
     if (p.releve) await p.releve.ecrire({ kind: "entity_created", entity_id: entityId });
     pages.set(notable.id, entityId);
     fresh.push(notable.id);
+  };
+  const choisis = p.notables.people.filter((n) => wanted.has(n.id));
+  // Les notables et les habitants d'abord : un proche choisi avec son ancre prend ensuite son nom de famille.
+  const proche = (n: Notable) => "ancreId" in n && typeof n.ancreId === "string";
+  for (const n of choisis.filter((x) => !proche(x))) await creer(n, null);
+  const parents = choisis.filter(proche).map((n) => (n as PersonneCalculee).ancreId!);
+  const pagesDesAncres = [...new Set(parents.map((a) => pages.get(a) ?? (isComputedPersonId(a) ? null : a)).filter((x): x is string => x !== null))];
+  // V4-238 : le nom de famille est celui de l'ancre (son vrai nom, sinon le nom de sa page). Coût : deux lectures, seulement quand un proche entre en jeu.
+  const [vrais, fiches] = pagesDesAncres.length > 0 ? await Promise.all([listTrueNamesForEntities(supabase, pagesDesAncres), listEntitiesByIds(supabase, pagesDesAncres)]) : [[], []];
+  const nomDe = (ancre: string) => {
+    const page = pages.get(ancre) ?? ancre;
+    return vrais.find((v) => v.entityId === page)?.trueName ?? fiches.find((f) => f.id === page)?.name ?? null;
+  };
+  for (const n of choisis.filter(proche)) {
+    const pc = n as PersonneCalculee;
+    // Le nom de page dit le lien par le nom public de l'ancre (jamais son vrai nom, qui reste secret).
+    const nomPublic = fiches.find((f) => f.id === (pages.get(pc.ancreId!) ?? pc.ancreId))?.name;
+    await creer(nomPublic && pc.lien ? { ...pc, label: libelleDuProche(pc.lien, nomPublic) } : pc, nomDe(pc.ancreId!));
   }
 
   // Les liens calculés entre notables devenus pages, une fois chacun.
@@ -923,8 +1059,10 @@ async function donnerUnePageAuxNotables(
   const freshSet = new Set(fresh);
   for (const r of p.notables.relations) {
     if (!freshSet.has(r.from) && !freshSet.has(r.to)) continue;
-    const from = pages.get(r.from);
-    const to = pages.get(r.to);
+    // V4-238 : un proche se lie aussi à une ancre qui est déjà une page du wiki.
+    const page = (id: string) => pages.get(id) ?? (isComputedPersonId(id) ? undefined : id);
+    const from = page(r.from);
+    const to = page(r.to);
     if (!from || !to || known.has(`${from}|${r.type}|${to}`)) continue;
     known.add(`${from}|${r.type}|${to}`);
     const res = await insertRelation(supabase, { worldId: p.worldId, sourceEntityId: from, targetEntityId: to, relationType: r.type, visibilityLevel: "gm", visibilityScopeId: null, createdBy: p.callerId });
@@ -942,11 +1080,13 @@ async function donnerUnePageAuxNotables(
  */
 export async function creerPageDeNotable(
   supabase: TypedClient,
-  p: { campaignId: string; worldId: string; callerId: string; cityId: string; notable: Notable; nomPublic: boolean }
+  p: { campaignId: string; worldId: string; callerId: string; cityId: string; notable: Notable; nomPublic: boolean; nomDeLAncre?: string | null }
 ): Promise<string | null> {
   const { notable } = p;
   const drawn = await generateForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, toolKey: PNJ_TOOL_KEY, callerId: p.callerId });
-  const trueName = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
+  const tire = "error" in drawn ? null : (drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim() ?? null);
+  // V4-238 : un proche porte le nom de famille de son ancre.
+  const trueName = tire && p.nomDeLAncre !== undefined ? nomDuProche(tire, p.nomDeLAncre) : tire;
   const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
   const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
   const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
@@ -1733,7 +1873,7 @@ async function faireVenirLePorteur(
     const approche = approcheDeLEtape(e.state, template);
     const porteurId = e.state.roles[template.roles[0]!.key] ?? null;
     const tort = p.bloc.live.find((t) => t.id === e.state.wrongId);
-    if (approche?.kind !== "face" || !porteurId || isNotableId(porteurId) || !tort) continue;
+    if (approche?.kind !== "face" || !porteurId || isComputedPersonId(porteurId) || !tort) continue;
     let blockId = e.index !== null ? p.stored[e.index]!.block.id : null;
     if (blockId === null) {
       const blocs = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");

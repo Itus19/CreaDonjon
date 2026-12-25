@@ -361,7 +361,8 @@ export function seuilDeLaPeur(population: number): number {
 export const PART_D_EPUISEMENT = 0.15;
 
 export function villeEpuisee(vivier: Pick<CastPool, "siteId" | "people">, horsJeu: Readonly<Record<string, unknown>>): boolean {
-  const habitants = vivier.people.filter((p) => p.siteId === vivier.siteId && !p.isPlayer);
+  // V4-238 : les proches calculés ne comptent pas, ils noieraient le frein sous leur nombre.
+  const habitants = vivier.people.filter((p) => p.siteId === vivier.siteId && !p.isPlayer && !p.familyOnly);
   return habitants.length > 0 && habitants.filter((p) => horsJeu[p.id] !== undefined).length / habitants.length >= PART_D_EPUISEMENT;
 }
 
@@ -393,6 +394,8 @@ export interface ReglageDeGermination {
   occupes: ReadonlySet<string>;
   morts?: ReadonlySet<string>;
   mineurs?: ReadonlySet<string>;
+  /** V4-238 — La maison de chacun : un tort légendaire est porté par la maison. */
+  maisons?: Readonly<Record<string, string>>;
   joueurId?: string | null;
   /** Les morts d'intrigue de l'année (`mortsDIntrigueDeLAnnee`). */
   mortsDeLAnnee: number;
@@ -467,7 +470,7 @@ export function germerDUnTort(torts: readonly Wrong[], vivier: CastPool, actives
   const gabarits = reglage.gabarits ?? FOLLOW_UP_TEMPLATES;
   const gens = new Map(vivier.people.map((p) => [p.id, p]));
   const ville: VilleDuTort = { regime: vivier.regime, gens, ...(reglage.renommeeDuJoueur ? { renommeeDuJoueur: reglage.renommeeDuJoueur } : {}) };
-  const liens = { relations: vivier.relations as readonly LienEcrit[], morts: reglage.morts ?? new Set<string>(), mineurs: reglage.mineurs ?? new Set<string>(), joueur: reglage.joueurId ?? null };
+  const liens = { relations: vivier.relations as readonly LienEcrit[], morts: reglage.morts ?? new Set<string>(), mineurs: reglage.mineurs ?? new Set<string>(), ...(reglage.maisons ? { maisons: reglage.maisons } : {}), joueur: reglage.joueurId ?? null };
   const suitesActives = actives.filter((s) => s.status === "active" && s.wrongId !== undefined).length;
   const actifs = actives.filter((s) => s.status === "active").length;
   const borne = suitesActives < BORNE_DES_SUITES[reglage.density] && actifs < reglage.cible + 1;

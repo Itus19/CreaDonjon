@@ -36,6 +36,22 @@ export function isNotableId(id: string): boolean {
   return id.startsWith(PREFIX);
 }
 
+/**
+ * V4-238 — Une personne calculée qui n'a pas encore de page : un notable, un
+ * proche (`kin:`), un habitant nommé par un tort (`habitant:`). Elle reçoit
+ * une page quand une intrigue la distribue, jamais au calcul de la ville.
+ */
+export function isComputedPersonId(id: string): boolean {
+  return isNotableId(id) || id.startsWith("kin:") || id.startsWith("habitant:");
+}
+
+/** Les personnes calculées qu'une distribution de rôles fait entrer en jeu, et qui n'ont pas encore de page. */
+export function aDonnerUnePage(roles: Iterable<string | null>, pages: ReadonlyMap<string, string>): Set<string> {
+  const out = new Set<string>();
+  for (const id of roles) if (id !== null && isComputedPersonId(id) && !pages.has(id)) out.add(id);
+  return out;
+}
+
 const notableId = (siteId: string, rank: number) => `${PREFIX}${siteId}:${rank}`;
 
 /** Les figures toujours présentes, dans l'ordre. */

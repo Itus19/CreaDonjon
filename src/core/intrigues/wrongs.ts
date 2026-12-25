@@ -2,6 +2,10 @@ import { z } from "zod";
 import type { IntrigueEvent, IntrigueState, ResolvedEffect } from "./progress";
 import type { IntrigueTemplate, RoleKind } from "./template";
 import { habitantsDeLaRancune, type Grudge } from "./sifting";
+import { eventsAt, type EventCity } from "../worldgen/events";
+import type { RegimeValues } from "../worldgen/regime";
+import { deriveSeed } from "../worldgen/seed";
+import { habitantId } from "../family/links";
 
 /**
  * V4-235 — La mémoire des torts (specs/intrigues.md §12 et §13, ADR 0184).
@@ -610,6 +614,59 @@ export function tortsDesRancunes(grudges: readonly Grudge[], ville: { cityId: st
     };
     if (poidsDuTort(tort, semaine) < SEUIL_D_EXTINCTION || out.some((t) => t.id === tort.id)) continue;
     out.push(tort);
+  }
+  return out;
+}
+
+// ——— Les événements de la ville (V4-238, §12.2) ———
+
+/**
+ * Les crimes de la ville qui laissent un tort : ceux d'une gravité de 2 au
+ * moins qui ont une victime et un coupable. Le seul aujourd'hui : le
+ * cambriolage (un vol). Le vol à la tire, la rixe sont mineurs (gravité 1) ;
+ * le marché noir n'a pas de victime ; un incendie ou une émeute n'a pas
+ * d'auteur à qui répondre.
+ */
+const CRIMES_QUI_FONT_TORT: Readonly<Record<string, WrongKind>> = { cambriolage: "theft" };
+const TYPES_DES_CRIMES = new Set(Object.keys(CRIMES_QUI_FONT_TORT));
+
+/**
+ * Les torts des crimes de la ville pendant ces semaines, tirés comme le jeu
+ * les tire heure par heure (`eventsAt`, mêmes identifiants) : la victime est
+ * un habitant tiré à graine fixe (`deriveSeed(ville, "event_victim", id de
+ * l'événement)`), le coupable celui de l'événement. Personne ne sait qui l'a
+ * fait (`knownBy` vide) : la victime cherche d'abord (§13.2). Un tort par
+ * événement ; le serveur les ajoute au bloc par `ajouterAuBloc`.
+ *
+ * Coût : 168 heures × 1 type par semaine ; sous 1 ms la semaine.
+ */
+export function tortsDesCrimesDeLaVille(city: EventCity, cityId: string, semaines: readonly { week: number; regime: RegimeValues }[]): Wrong[] {
+  const out: Wrong[] = [];
+  for (const { week, regime } of semaines) {
+    for (let d = 1; d <= 7; d++) {
+      const day = week * 7 + d;
+      for (let hour = 0; hour < 24; hour++) {
+        for (const ev of eventsAt(city, regime, day, hour, TYPES_DES_CRIMES)) {
+          const kind = CRIMES_QUI_FONT_TORT[ev.key];
+          if (!kind || ev.culpritSeed === undefined) continue;
+          const victimId = habitantId(cityId, deriveSeed(city.seed, "event_victim", ev.id));
+          out.push({
+            id: wrongId(week, victimId, kind),
+            kind,
+            gravity: "notable",
+            week,
+            siteId: cityId,
+            victimId,
+            authorId: habitantId(cityId, ev.culpritSeed),
+            knownBy: [],
+            cause: { kind: "city_event", id: ev.id },
+            rank: 0,
+            status: "live",
+            answers: [],
+          });
+        }
+      }
+    }
   }
   return out;
 }

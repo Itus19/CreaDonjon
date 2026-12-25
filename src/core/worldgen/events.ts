@@ -257,14 +257,14 @@ function arrestFor(crime: CityEvent, type: EventType, regime: RegimeValues, rng:
   };
 }
 
-/** Les événements de l'heure `hour` du jour `day` dans cette ville. */
-export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hour: number): CityEvent[] {
+/** Les événements de l'heure `hour` du jour `day` dans cette ville ; `only` : ceux de ces types seulement (mêmes tirages, mêmes identifiants). */
+export function eventsAt(city: EventCity, regime: RegimeValues, day: number, hour: number, only?: ReadonlySet<string>): CityEvent[] {
   if (city.population <= 0) return [];
   // Un peu plus que proportionnel : la ville dense a plus d'incidents par habitant que le hameau.
   const thousands = Math.pow(city.population / 1000, 1.15);
   const out: CityEvent[] = [];
   for (const type of EVENT_TYPES) {
-    if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour)) continue;
+    if (type.scale !== "hour" || type.targetsPc || !activeAt(type, hour) || (only && !only.has(type.key))) continue;
     const perDay = type.base * thousands * regimeFactor(type, regime);
     out.push(...draw(city, regime, type, perDay / windowLength(type), day, hour, "h"));
   }

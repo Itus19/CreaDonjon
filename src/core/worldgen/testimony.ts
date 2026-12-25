@@ -36,7 +36,7 @@ export function figuresPubliques(notables: readonly Notable[]): Notable[] {
 export interface Absent {
   /** L'identifiant donné à la narration : la page de la personne si elle en a une, sinon `notable:<ville>:<rang>`. */
   id: string;
-  /** Le notable tiré qu'elle est ; `null` pour un personnage écrit dans le wiki. */
+  /** Le notable tiré qu'elle est, ou le proche calculé d'un présent (`kin:`, V4-238) ; `null` pour un personnage écrit dans le wiki. */
   notableId: string | null;
   label: string;
 }
