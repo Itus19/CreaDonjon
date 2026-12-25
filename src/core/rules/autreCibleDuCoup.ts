@@ -46,6 +46,33 @@ export function autresCiblesDuCoup(
     .map((l) => ({ id: l.id, nom: l.nom }));
 }
 
+/**
+ * V4-197 (Terreur collective) — « la cible et chaque créature dans un rayon de 3 m de celle-ci » : les AUTRES
+ * créatures debout à `rayonM` de la cible (en cases, comme ci-dessus), alliées comprises, sauf l'auteur du coup.
+ * Sans plan, personne d'autre : le MJ ajoute qui il veut à la main.
+ */
+export function autourDeLaCible(lignes: readonly LigneDuCoup[], p: { cible: string; auteur: string | null; rayonM: number }): string[] {
+  const cible = lignes.find((l) => l.id === p.cible);
+  if (!cible?.pos) return [];
+  return lignes.filter((l) => l.id !== p.cible && l.id !== p.auteur && (l.pv ?? 1) > 0 && l.pos !== null && cases(cible.pos!, l.pos) <= p.rayonM + EPS).map((l) => l.id);
+}
+
+/**
+ * V4-197 (Fascination détournée) — « une autre créature que vous voyez dans un rayon de 36 m » : les créatures
+ * debout à `rayonM` de qui réagit (en mètres, la distance réelle), ni lui ni les `exclus` (qui a réussi sa
+ * sauvegarde) ; ses adversaires d'abord, puis les plus proches. Sans plan, toutes, adversaires d'abord. La vue
+ * n'est pas relue : à la table, on choisit dans la fenêtre ; en solo, le premier adversaire d'office.
+ */
+export function autresEnVueDeQuiReagit(lignes: readonly LigneDuCoup[], p: { qui: string; exclus: readonly string[]; rayonM: number }): { id: string; nom: string }[] {
+  const moi = lignes.find((l) => l.id === p.qui);
+  if (!moi) return [];
+  const loin = (l: LigneDuCoup) => (moi.pos && l.pos ? Math.hypot(moi.pos.x - l.pos.x, moi.pos.y - l.pos.y) : 0);
+  return lignes
+    .filter((l) => l.id !== p.qui && !p.exclus.includes(l.id) && (l.pv ?? 1) > 0 && loin(l) <= p.rayonM + EPS)
+    .sort((a, b) => Number(a.allie === moi.allie) - Number(b.allie === moi.allie) || loin(a) - loin(b))
+    .map((l) => ({ id: l.id, nom: l.nom }));
+}
+
 /** La part des points de vie perdus (0 : intacte) ; sans maximum connu, 0. */
 function blessure(l: LigneDuCoup): number {
   return l.pv !== null && l.pvMax !== null && l.pvMax > 0 ? 1 - l.pv / l.pvMax : 0;

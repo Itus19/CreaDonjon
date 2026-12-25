@@ -162,6 +162,11 @@ export function limitKey(ruleKey: string, activationId: string): string {
   return `${ruleKey}:${activationId}`;
 }
 
+/** V4-197 (Frappes effroyables) : une limite par cible (`per_target`) se compte sous la clé suivie de la cible du jet. */
+export function limiteDuJet(cle: string, limite: { per_target?: true }, cible: string | null): string {
+  return limite.per_target && cible ? `${cle}>${cible}` : cle;
+}
+
 /** La limite tient-elle encore ? `stamp` null : hors combat, rien n'est compté. Partagée par les réactions et, depuis Fougue, par les activations au clic. */
 export function limitAllows(usage: TurnUsage, key: string, per: "turn" | "round", stamp: string | null): boolean {
   if (stamp === null) return true;
@@ -418,7 +423,7 @@ export function eligibleReactions(p: {
     // V4-146 : une réaction qui coûte l'action Bonus (Châtiment divin) ne se propose plus quand elle est dépensée ce tour.
     const bonus = c.activation.cost.action === "bonus";
     if (bonus && p.stamp !== null && c.usage.budget && budgetForTurn(c.usage.budget, p.stamp).bonus <= 0) continue;
-    const key = c.activation.limit ? limitKey(c.ruleKey, c.activation.limit.group ?? c.activation.id) : null;
+    const key = c.activation.limit ? limiteDuJet(limitKey(c.ruleKey, c.activation.limit.group ?? c.activation.id), c.activation.limit, p.roll.target) : null;
     if (key && c.activation.limit && !limitAllows(c.usage, key, c.activation.limit.per, p.stamp)) continue;
     if (!canPay(c, numbers, p.rng)) continue;
     seen.add(id);

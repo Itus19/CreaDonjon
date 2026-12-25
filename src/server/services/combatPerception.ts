@@ -64,7 +64,7 @@ function perceiverFromSheet(row: CombatParticipantRow, ctx: CharacterActionConte
   const pos = posOf(row);
   return {
     // V4-110 : la Vision du diable (`sight.darkness`) voit dans les ténèbres comme en plein jour, à sa portée.
-    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities), seesInvisible: porteeDeLInvisible(ctx.sheet.worldCapabilities), zoneSource: ctx.entityId },
+    who: { id: row.id, pos, conditions: conditionsOf(row), senses, hiddenTotal: row.stealth_total, seesInDarkness: porteeDansLeNoir(ctx.sheet.worldCapabilities), seesInvisible: porteeDeLInvisible(ctx.sheet.worldCapabilities), zoneSource: ctx.entityId, ...(ctx.sheet.unseenByDarkvision ? { hidesFromDarkvision: true } : {}) },
     passive: ctx.sheet.passives.perception.value,
     // V4-187 : la lumière de la fiche en rond, et la lanterne sourde, un cône à part.
     lumieres: pos ? sourcesPortees(pos, ctx.sheet.light, ctx.activeEffects) : [],

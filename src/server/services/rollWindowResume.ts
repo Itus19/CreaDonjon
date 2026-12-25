@@ -302,7 +302,9 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       : state.roll.target?.startsWith("participant:")
         ? state.roll.target.slice("participant:".length)
         : null;
-    if (c.suite && cibleDuJet) {
+    // V4-197 (Esquive des ombres) : la suite d'une réaction à une attaque qui vise celui qui réagit (se téléporter ensuite).
+    const surSoi = cibleDuJet === null && state.roll.target === c.actorId;
+    if (c.suite && (cibleDuJet || surSoi)) {
       const suite = await activateFeature(supabase, {
         entityId: c.actorId,
         campaignId: params.campaignId,
@@ -310,7 +312,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
         activationId: c.suite,
         variantId: null,
         // V4-197 (Manœuvre tactique) : l'allié choisi, puis la cible du jet (l'ennemi de l'ordre).
-        targetParticipantIds: c.avecLaCible && state.roll.target?.startsWith("participant:") ? [cibleDuJet, state.roll.target.slice("participant:".length)] : [cibleDuJet],
+        // V4-197 (Terreur collective) : la cible du jet, puis chaque créature autour d'elle.
+        targetParticipantIds: !cibleDuJet ? [] : c.avecLaCible && state.roll.target?.startsWith("participant:") ? [cibleDuJet, state.roll.target.slice("participant:".length)] : [cibleDuJet, ...(c.autour ?? [])],
         callerId: params.callerId,
         callerIsGm: authorIsGm,
         locale: params.locale,

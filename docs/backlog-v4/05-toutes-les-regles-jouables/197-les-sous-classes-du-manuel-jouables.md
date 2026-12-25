@@ -280,3 +280,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Déluge ombreux : cible de modificateur nouvelle `free_activation.<règle>#<activation>` : tant que l'effet dure, l'activation garde son coût d'action, sans ressource (`activationSansRessource`, lue par `activateFeature` ; le Déluge de coups du solo le dit).
 - Intangibilité partielle : cible `move.through_creatures`. La table compte déjà l'espace d'une autre créature comme un terrain difficile ; le porteur qui finit son tour dans l'un d'eux passe dans l'espace libre le plus proche (`placeHorsDesEspaces`, à la bascule du tour). Le chemin n'est pas gardé : ce n'est pas forcément le dernier espace libre traversé. En solo, le personnage s'arrête toujours sur une place libre.
 - Fin sur événement nouvelle `turn_end_in_bright_light` : le porteur finit son tour dans la Lumière vive, lue à sa place (zones comprises) ; à la bascule du tour à la table, à la fin du tour du personnage en solo. Neutralisé : `source_incapacitated`.
+
+*Lot rôdeur, Traqueur des ténèbres (25 décembre).*
+
+- Bonus d'Initiative, Mental d'acier, Vision dans le noir : des modificateurs déjà connus (`initiative`, `save.wis`, `sense.darkvision` add). Mental d'acier ne propose pas Intelligence ou Charisme à qui maîtrisait déjà la Sagesse par une autre classe.
+- Frappe effroyable : réaction sur les dégâts d'une arme (`weapon_only`), une fois par tour (groupe de limite global), dé lu dans une colonne de sous-classe (d6, puis d8 au niveau 11). Prestesse de l'embusqué : au jet d'Initiative, d'office, +3 m jusqu'à la fin du premier tour.
+- Vision ombreuse : cible nouvelle `sight.unseen_by_darkvision`. Entièrement dans les Ténèbres, le porteur n'est pas vu par qui ne le perçoit que par sa vision dans le noir (`Perceiver.hidesFromDarkvision`, lu par `canSee`) ; perception aveugle, vision véritable et Vision du diable le voient.
+- Terreur collective : suite nouvelle `follow_up_other.around_m` : la cible du jet et chaque autre créature à 3 m d'elle, alliées comprises, sans l'auteur (`autourDeLaCible`), sans choix dans la fenêtre. Effrayées un round (jusqu'au début du prochain tour du rôdeur).
+- Frappe soudaine : la suite offre une attaque gratuite ce tour (`offers_attack`, désormais aussi pour une suite enchaînée). L'arme et la créature visée (une autre, à 1,50 m de la cible) ne sont pas vérifiées.
+- Esquive des ombres : Désavantage par la Réaction à une attaque qui vise le rôdeur, puis la suite se joue même quand la cible du jet est celui qui réagit. Téléportation de 9 m : à la table, le jeton se pose sur le plan ; en solo, le moteur choisit la place libre vue la plus loin des adversaires (`arriveeDansLaPiece`).
+
+*Lot rôdeur, Vagabond féerique (25 décembre).*
+
+- Charme mystique : + Sagesse (minimum 1) à tout test de Charisme (`check.cha`), et une compétence au choix parmi trois (choix de la fiche, `grants`). Le présent de Féerie reste du récit.
+- Frappes effroyables : d'office, un dé psychique (d4, d6 au niveau 11) sur les dégâts d'un coup d'arme ; limite nouvelle `limit.per_target` : une fois par tour pour une même cible (la clé de limite suit la cible du jet, `limiteDuJet`).
+- Fascination détournée : Avantage aux sauvegardes contre Charmé ou Effrayé (`save_vs_condition`). La Réaction, sur une sauvegarde réussie contre l'un de ces états à 36 m, vise une AUTRE créature à 36 m : suite nouvelle `follow_up_other.seen_within_m` (`autresEnVueDeQuiReagit`, adversaires d'abord, les plus proches d'abord ; à la table, le choix se fait dans la fenêtre, en solo c'est le premier). Charmer ou effrayer : deux lignes de la fenêtre. La vue n'est pas relue.
+- Renforts féeriques : convocation de fée lancée par l'activation (`cast_spell`), une fois sans emplacement, avec ou sans Concentration (1 minute sans elle).
+- Vagabond des brumes : foulée brumeuse jouée par une activation (action Bonus, 9 m, une créature consentante à 1,50 m), sans emplacement autant de fois que la Sagesse, ou par un emplacement du niveau 2. Ce n'est pas le sort lancé : un Contresort ne la vise pas.

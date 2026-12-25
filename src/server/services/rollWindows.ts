@@ -39,7 +39,7 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { SNEAK_ATTACK, type VueDeFrappe } from "@/src/core/rules/roublard";
 import { CUNNING_STRIKES } from "@/src/core/schemas/cunningStrikes";
-import { autresCiblesDuCoup } from "@/src/core/rules/autreCibleDuCoup";
+import { autourDeLaCible, autresCiblesDuCoup, autresEnVueDeQuiReagit } from "@/src/core/rules/autreCibleDuCoup";
 import { alliesDuCoup } from "@/src/core/rules/ordreALAllie";
 
 type TypedClient = SupabaseClient<Database>;
@@ -147,6 +147,8 @@ const zWindowChoice = z.object({
   autresCibles: z.array(z.object({ id: z.string().uuid(), nom: z.string() })).min(1).max(12).optional(),
   /** V4-197 (Manœuvre tactique) : la suite vise aussi la cible du jet, en seconde cible (l'ennemi de l'ordre). */
   avecLaCible: z.literal(true).optional(),
+  /** V4-197 (Terreur collective, `follow_up_other.around_m`) : la suite vise la cible du jet et ces lignes autour d'elle, sans choix. */
+  autour: z.array(z.string().uuid()).max(24).optional(),
   /**
    * V4-153 (esquisse A) : la réaction d'un allié sur la sauvegarde d'un autre PJ. Son joueur la joue lui-même,
    * avec ses droits, en répondant « Utiliser » (`answerRollWindow`) : la reprise n'applique que ses opérations.
@@ -492,6 +494,7 @@ export async function interveneOnRoll(
   // V4-197 (Balayage, esquisse A) : les autres créatures qu'une suite peut viser ; lues seulement si une réaction en a besoin.
   // Sans créature possible, la réaction n'est pas offerte (elle ne ferait rien).
   const autres = new Map<EligibleReaction, { id: string; nom: string }[]>();
+  const autour = new Map<EligibleReaction, string[]>();
   if (ordered.some((e) => activationOf(e)?.follow_up_other) && params.combat) {
     const lignes = params.callerIsGm ? await listCombatParticipants(supabase, params.combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: params.combat.id });
     const cleDe = (l: CombatParticipantRow) => (l.entity_id && params.pool.teams[l.entity_id] !== undefined ? l.entity_id : `participant:${l.id}`);
@@ -503,6 +506,17 @@ export async function interveneOnRoll(
       const suite = activationOf(e)?.follow_up_other;
       if (!suite) continue;
       const vues = lignes.map((l) => ({ id: l.id, nom: l.label, ca: l.ac, pv: l.hp_current, pvMax: l.hp_max, pos: l.pos_x !== null && l.pos_y !== null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null, allie: params.pool.teams[cleDe(l)] === "pj" }));
+      // V4-197 (Fascination détournée) : une autre créature à portée de qui réagit, ni lui ni l'auteur du jet, choisie dans la fenêtre.
+      if ("seen_within_m" in suite) {
+        const qui = ligneDe(e.actorId);
+        autres.set(e, qui ? autresEnVueDeQuiReagit(vues, { qui: qui.id, exclus: auteur ? [auteur.id] : [], rayonM: suite.seen_within_m }).slice(0, 12) : []);
+        continue;
+      }
+      // V4-197 (Terreur collective) : la cible et chaque créature autour d'elle, sans choix.
+      if ("around_m" in suite) {
+        if (cible) autour.set(e, autourDeLaCible(vues, { cible: cible.id, auteur: auteur?.id ?? null, rayonM: suite.around_m }).slice(0, 24));
+        continue;
+      }
       // V4-197 (Manœuvre tactique) : un allié de l'auteur, qui reçoit l'ordre ; la cible du jet suit en seconde cible.
       const liste =
         "allies" in suite
@@ -515,7 +529,8 @@ export async function interveneOnRoll(
       autres.set(e, liste);
     }
   }
-  const offertes = ordered.filter((e) => !activationOf(e)?.follow_up_other || (autres.get(e) ?? []).length > 0);
+  const autourDeLaCibleSeul = (e: EligibleReaction) => { const f = activationOf(e)?.follow_up_other; return f !== undefined && "around_m" in f; };
+  const offertes = ordered.filter((e) => !activationOf(e)?.follow_up_other || autourDeLaCibleSeul(e) || (autres.get(e) ?? []).length > 0);
   if (offertes.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
   const stateChoices: WindowChoice[] = offertes.map((e) => ({
     actorId: e.actorId,
@@ -535,6 +550,7 @@ export async function interveneOnRoll(
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
     ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
+    ...((autour.get(e) ?? []).length > 0 ? { autour: autour.get(e)! } : {}),
   }));
   stateChoices.push(...allies.map((a) => a.choice));
   const activationLabel = (e: EligibleReaction) => {
