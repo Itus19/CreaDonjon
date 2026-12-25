@@ -361,10 +361,56 @@ export function seuilDeLaPeur(population: number): number {
  */
 export const PART_D_EPUISEMENT = 0.15;
 
+/** Réglage (V4-241) — Personne ne vide la ville : au-delà d'un quart de ses gens, plus rien n'ôte quelqu'un, pas même un jugement (§18.2). */
+export const PART_MAXIMALE = 0.25;
+
 export function villeEpuisee(vivier: Pick<CastPool, "siteId" | "people">, horsJeu: Readonly<Record<string, unknown>>): boolean {
+  const { gens, partis } = departsDeLaVille(vivier, horsJeu);
+  return gens > 0 && partis / gens >= PART_D_EPUISEMENT;
+}
+
+/** Un départ de plus ferait-il passer la ville au-delà de `PART_MAXIMALE` ? */
+export function plusUnDepart(vivier: Pick<CastPool, "siteId" | "people">, horsJeu: Readonly<Record<string, unknown>>): boolean {
+  const { gens, partis } = departsDeLaVille(vivier, horsJeu);
+  return gens > 0 && (partis + 1) / gens > PART_MAXIMALE;
+}
+
+function departsDeLaVille(vivier: Pick<CastPool, "siteId" | "people">, horsJeu: Readonly<Record<string, unknown>>): { gens: number; partis: number } {
   // V4-238 : les proches calculés ne comptent pas, ils noieraient le frein sous leur nombre.
   const habitants = vivier.people.filter((p) => p.siteId === vivier.siteId && !p.isPlayer && !p.familyOnly);
-  return habitants.length > 0 && habitants.filter((p) => horsJeu[p.id] !== undefined).length / habitants.length >= PART_D_EPUISEMENT;
+  return { gens: habitants.length, partis: habitants.filter((p) => horsJeu[p.id] !== undefined).length };
+}
+
+/**
+ * Réglage (V4-241) — Ceux qu'une intrigue en cours ôtera de la ville si elle
+ * aboutit. L'épuisement les compte déjà : sans eux, deux intrigues mortelles
+ * ouvertes juste sous le seuil menaient la ville au-delà du quart.
+ */
+export function departsAnnonces(actives: readonly Pick<IntrigueState, "templateKey" | "roles">[], gabaritDe: (cle: string) => IntrigueTemplate | null): Set<string> {
+  const out = new Set<string>();
+  for (const i of actives) {
+    for (const e of gabaritDe(i.templateKey)?.outcomes.success ?? []) {
+      if (e.kind !== "state" || e.state === "ruined") continue;
+      const qui = i.roles[e.role];
+      if (qui) out.add(qui);
+    }
+  }
+  return out;
+}
+
+/** Les dernières intrigues nées que l'alternance regarde. */
+export const FENETRE_DE_L_ALTERNANCE = 6;
+
+/**
+ * Réglage (V4-241) — L'alternance : quand plus de la moitié des dernières
+ * intrigues nées dans la ville répondaient à un tort, le tort suivant laisse
+ * passer un tirage au sort. Avec un catalogue dont presque chaque issue écrit
+ * un tort, les suites l'emportaient (55 %) et la ville ne faisait plus que
+ * ressasser. Le tort n'est pas perdu : il attend son tour.
+ */
+export function suitesTropNombreuses(deLaVille: readonly Pick<IntrigueState, "startedWeek" | "wrongId" | "houseTrigger">[]): boolean {
+  const dernieres = [...deLaVille].sort((a, b) => b.startedWeek - a.startedWeek).slice(0, FENETRE_DE_L_ALTERNANCE);
+  return dernieres.length === FENETRE_DE_L_ALTERNANCE && dernieres.filter((i) => i.wrongId !== undefined && !i.houseTrigger).length > FENETRE_DE_L_ALTERNANCE / 2;
 }
 
 /** Un gabarit qui ôte quelqu'un de la ville : une mort, une geôle, une disparition, une fuite, à une étape ou à la réussite. */

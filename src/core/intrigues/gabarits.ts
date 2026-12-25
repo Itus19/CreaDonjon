@@ -4,8 +4,9 @@ import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput, t
 /**
  * V3.2-110 — La banque des gabarits de départ (specs/intrigues.md §4, ADR 0127).
  *
- * Vingt intrigues ordinaires d'une ville médiévale-fantastique, une ou deux
- * par motif. Ce sont des données de jeu, comme les archétypes de vie
+ * Trente-six intrigues d'une ville médiévale-fantastique (vingt au départ,
+ * seize ajoutées par V4-241 : meurtres, adultère, imposture, incendie…), deux
+ * au moins par motif. Ce sont des données de jeu, comme les archétypes de vie
  * (`src/core/worldgen/archetypes.ts`) : pas du contenu de règles, rien qui
  * vienne d'un livre. La variété ne vient pas de leur nombre mais du casting :
  * la même vengeance, distribuée entre un forgeron et un garde ou entre deux
@@ -181,7 +182,7 @@ const RAW: IntrigueTemplateInput[] = [
     ],
     outcomes: {
       success: [{ kind: "state", role: "disparu", state: "dead" }],
-      failure: [{ kind: "attitude", from: "disparu", toward: "instigateur", fear: 20, affinity: -30 }],
+      failure: [{ kind: "release", role: "disparu" }, { kind: "attitude", from: "disparu", toward: "instigateur", fear: 20, affinity: -30 }],
     },
   },
   {
@@ -411,6 +412,327 @@ const RAW: IntrigueTemplateInput[] = [
     outcomes: {
       success: [{ kind: "state", role: "cible", state: "ruined" }],
       failure: [{ kind: "attitude", from: "cible", toward: "instigateur", affinity: -25 }],
+    },
+  },
+  // ——— V4-241 : les seize gabarits du §18.3 ———
+  {
+    key: "meurtre_premedite",
+    label: "Le meurtre prémédité",
+    summary: "Quelqu'un gêne, ou est haï depuis trop longtemps, et sa mort se prépare avec soin.",
+    weight: 7,
+    roles: [
+      instigateur("Qui prépare le meurtre", ["revenge", "wealth", "conquest"]),
+      { key: "cible", kind: "target", label: "La personne à abattre", conditions: [{ kind: "relation", types: ["hates", "rival_of", "ex_partner_of"], to: "instigateur", direction: "any" }] },
+      { key: "complice", kind: "accomplice", label: "La main qui fournit", optional: true, conditions: [{ kind: "archetype", in: ["malfrat", "marchand_ambulant", "journalier"] }] },
+      { key: "temoin", kind: "witness", label: "Qui a vu sans comprendre", optional: true, playerEligible: true, conditions: [{ kind: "archetype", in: ["personnel_de_lieu", "pilier_de_bar", "journalier", "vieillard"] }] },
+    ],
+    stages: [
+      { key: "reperage", label: "Le repérage", weeks: { min: 1, max: 3 }, clues: [{ key: "pas_comptes", label: "Quelqu'un qui compte ses pas d'une porte à l'autre", on: { place: "street", of: "cible" }, difficulty: "medium" }] },
+      { key: "arme", label: "L'arme ou le poison", weeks: { min: 1, max: 2 }, clues: [{ key: "achat_discret", label: "Un achat payé trop cher pour qu'on l'oublie", on: { place: "market" }, difficulty: "medium" }, { key: "main_genee", label: "Une main qui se referme sur une bourse trop lourde", on: { role: "complice" }, difficulty: "hard" }] },
+      { key: "alibi", label: "L'alibi", weeks: { min: 1, max: 1 }, clues: [{ key: "soiree_annoncee", label: "Une soirée annoncée à toute la salle, plusieurs jours d'avance", on: { place: "tavern" }, difficulty: "easy" }] },
+      { key: "meurtre", label: "Le meurtre", weeks: { min: 1, max: 1 }, clues: [{ key: "porte_entrouverte", label: "Une porte qu'on a laissée sans verrou", on: { place: "home", of: "cible" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "cible", state: "dead" }, { kind: "regime", aggregate: "stability", delta: -3 }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }],
+    },
+  },
+  {
+    key: "meurtre_de_colere",
+    label: "Le meurtre de colère",
+    summary: "Une querelle de trop, une personne qui ne sait pas se retenir, et un coup qu'on ne reprend pas.",
+    weight: 6,
+    roles: [
+      // Tous les motifs : c'est le tempérament qui tue, pas une raison.
+      { key: "instigateur", kind: "instigator", label: "Qui ne se retient plus", conditions: [{ kind: "pole", key: "impulse_prudence", min: 41 }] },
+      { key: "cible", kind: "target", label: "La personne de trop", conditions: [{ kind: "relation", types: ["hates", "rival_of"], to: "instigateur", direction: "any" }] },
+      { key: "temoin", kind: "witness", label: "Qui a entendu la menace", playerEligible: true, conditions: [{ kind: "archetype", in: ["personnel_de_lieu", "pilier_de_bar", "journalier", "vieillard"] }] },
+    ],
+    stages: [
+      { key: "querelle", label: "La querelle", weeks: { min: 1, max: 2 }, clues: [{ key: "table_renversee", label: "Une table renversée, et deux noms qu'on ne prononce plus ensemble", on: { place: "tavern" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "cible", toward: "instigateur", affinity: -10, fear: 10 }] },
+      { key: "menace", label: "La menace publique", weeks: { min: 1, max: 2 }, clues: [{ key: "mots_de_trop", label: "Des mots qu'on ne retire pas, répétés à voix basse", on: { role: "temoin" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "cible", toward: "instigateur", fear: 15 }] },
+      { key: "coup", label: "Le coup", weeks: { min: 1, max: 1 }, clues: [{ key: "attente", label: "Quelqu'un qui attend dehors, sans manteau, depuis longtemps", on: { place: "street", of: "cible" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "cible", state: "dead" }, { kind: "regime", aggregate: "stability", delta: -2 }],
+      failure: [{ kind: "wrong", wrong: "humiliation", victim: "instigateur", author: "cible" }, { kind: "attitude", from: "cible", toward: "instigateur", respect: -20 }],
+    },
+  },
+  {
+    key: "adultere_decouvert",
+    label: "L'adultère découvert",
+    summary: "Une personne mariée en aime une autre, et son foyer est sur le point de l'apprendre.",
+    roles: [
+      instigateur("Qui mène deux vies", ["love"]),
+      { key: "conjoint", kind: "victim", label: "La personne trompée", conditions: [{ kind: "relation", types: ["married_to", "partner_of"], to: "instigateur", direction: "any" }] },
+      { key: "amant", kind: "target", label: "L'autre amour", conditions: [{ kind: "relation", types: ["loves"], to: "instigateur", direction: "any" }, { kind: "no_relation", types: ["married_to"], to: "instigateur" }] },
+      { key: "temoin", kind: "witness", label: "Qui les a vus", optional: true, playerEligible: true, conditions: [{ kind: "archetype", in: ["personnel_de_lieu", "journalier", "vieillard", "pilier_de_bar", "messager"] }] },
+    ],
+    stages: [
+      { key: "rendez_vous", label: "Les rendez-vous", weeks: { min: 2, max: 4 }, clues: [{ key: "detour", label: "Un détour de chaque soir, toujours par la même ruelle", on: { place: "street", of: "amant" }, difficulty: "medium" }] },
+      { key: "lettre", label: "La lettre trouvée", weeks: { min: 1, max: 3 }, clues: [{ key: "lettre_pliee", label: "Une lettre pliée petit, au fond d'un coffre qui ferme mal", on: { place: "home", of: "conjoint" }, difficulty: "medium" }], effects: [{ kind: "attitude", from: "conjoint", toward: "instigateur", trust: -20 }] },
+      { key: "eclat", label: "L'éclat", weeks: { min: 1, max: 2 }, clues: [{ key: "mots_du_temoin", label: "Un sourire entendu, quand le couple traverse la place", on: { role: "temoin" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "dishonor", victim: "conjoint", author: "instigateur" }, { kind: "wrong", wrong: "abandonment", victim: "conjoint", author: "instigateur" }, { kind: "attitude", from: "conjoint", toward: "instigateur", affinity: -30 }],
+      failure: [{ kind: "attitude", from: "conjoint", toward: "instigateur", trust: -10 }],
+    },
+  },
+  {
+    key: "usurpation_d_identite",
+    label: "L'usurpation d'identité",
+    summary: "Quelqu'un se fait passer pour une personne absente, et profite de ce qu'on lui doit.",
+    roles: [
+      instigateur("L'imposture", ["wealth", "comfort", "serenity"]),
+      { key: "imite", kind: "victim", label: "La personne dont on prend le nom", conditions: [{ kind: "absent", in: ["dead", "missing", "fled", "away"] }] },
+      { key: "dupe", kind: "target", label: "Qui croit la reconnaître", conditions: [{ kind: "relation", types: ["knows", "friend_of", "partner_of", "parent_of", "sibling_of", "married_to", "serves", "loves"], to: "imite", direction: "any" }] },
+    ],
+    stages: [
+      { key: "arrivee", label: "L'arrivée", weeks: { min: 1, max: 3 }, clues: [{ key: "recit_flou", label: "Des souvenirs de voyage qui changent d'un soir à l'autre", on: { place: "tavern" }, difficulty: "medium" }] },
+      { key: "papiers", label: "Les papiers", weeks: { min: 1, max: 3 }, clues: [{ key: "sceau_refait", label: "Un sceau regravé, trop net pour son âge", on: { place: "work", of: "instigateur" }, difficulty: "hard" }], effects: [{ kind: "attitude", from: "dupe", toward: "instigateur", trust: 10 }] },
+      { key: "engagement", label: "La dupe s'engage", weeks: { min: 1, max: 2 }, clues: [{ key: "confiance", label: "Une signature donnée sans avoir relu", on: { role: "dupe" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "theft", victim: "dupe", author: "instigateur" }, { kind: "state", role: "instigateur", state: "fled" }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }],
+    },
+  },
+  {
+    key: "faux_heritier",
+    label: "Le faux héritage",
+    summary: "Quelqu'un se découvre soudain un droit sur les biens d'une maison riche, preuve à l'appui.",
+    roles: [
+      instigateur("Qui réclame l'héritage", ["wealth", "conquest"]),
+      { key: "maison", kind: "target", label: "La maison visée", conditions: [{ kind: "archetype", in: ["noble", "marchand_etabli"] }, { kind: "no_relation", types: ["parent_of", "sibling_of", "half_sibling_of", "adopted_by", "married_to"], to: "instigateur" }] },
+      { key: "complice", kind: "accomplice", label: "Qui certifie la preuve", conditions: [{ kind: "archetype", in: ["pretre", "marchand_etabli", "noble", "messager"] }] },
+    ],
+    stages: [
+      { key: "preuve", label: "La preuve fabriquée", weeks: { min: 2, max: 4 }, clues: [{ key: "registre_gratte", label: "Un registre de naissances gratté, puis réécrit", on: { place: "temple" }, difficulty: "hard" }] },
+      { key: "temoin_achete", label: "Le témoignage acheté", weeks: { min: 1, max: 3 }, clues: [{ key: "dette_effacee", label: "Une vieille dette effacée du jour au lendemain", on: { role: "complice" }, difficulty: "medium" }] },
+      { key: "reclamation", label: "La réclamation", weeks: { min: 1, max: 2 }, clues: [{ key: "foule_au_seuil", label: "Des curieux devant une riche maison, et un nom qu'on répète", on: { place: "street", of: "maison" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "dispossession", victim: "maison", author: "instigateur" }, { kind: "regime", aggregate: "cohesion", delta: -3 }],
+      failure: [{ kind: "wrong", wrong: "dishonor", victim: "instigateur", author: "maison" }, { kind: "attitude", from: "maison", toward: "instigateur", affinity: -20 }],
+    },
+  },
+  {
+    key: "incendie_criminel",
+    label: "L'incendie criminel",
+    summary: "On menace, on achète de l'huile, et un bien part en fumée une nuit de vent.",
+    roles: [
+      instigateur("Qui met le feu", ["revenge", "wealth"]),
+      { key: "cible", kind: "target", label: "À qui appartient le bien", conditions: [{ kind: "archetype", in: ["artisan", "marchand_etabli", "noble", "personnel_de_lieu"] }, { kind: "relation", types: ["hates", "rival_of", "partner_of", "ex_partner_of", "knows"], to: "instigateur", direction: "any" }] },
+      { key: "complice", kind: "accomplice", label: "La main qui tient la torche", optional: true, conditions: [{ kind: "archetype", in: ["malfrat", "journalier"] }] },
+    ],
+    stages: [
+      { key: "menaces", label: "Les menaces", weeks: { min: 1, max: 3 }, clues: [{ key: "suie_sur_la_porte", label: "Une main de suie plaquée sur une porte", on: { place: "work", of: "cible" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "cible", toward: "instigateur", fear: 10 }] },
+      { key: "huile", label: "L'huile achetée", weeks: { min: 1, max: 2 }, clues: [{ key: "trop_d_huile", label: "Bien trop d'huile pour une seule lampe", on: { place: "market" }, difficulty: "medium" }, { key: "manche_grasse", label: "Une manche qui sent l'huile et ne se lave pas", on: { role: "complice" }, difficulty: "medium" }] },
+      { key: "feu", label: "Le feu", weeks: { min: 1, max: 1 }, clues: [{ key: "paille_seche", label: "De la paille sèche entassée contre un mur, après la pluie", on: { place: "street", of: "cible" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "cible", state: "ruined" }, { kind: "regime", aggregate: "prosperity", delta: -3 }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }],
+    },
+  },
+  {
+    key: "enlevement_contre_rancon",
+    label: "L'enlèvement contre rançon",
+    summary: "On prend une personne chère à quelqu'un qui peut payer, et on fixe un prix.",
+    roles: [
+      instigateur("Qui réclame la rançon", ["wealth"]),
+      { key: "payeur", kind: "target", label: "Qui doit payer", conditions: [{ kind: "archetype", in: ["noble", "marchand_etabli", "artisan", "pretre"] }] },
+      { key: "victime", kind: "victim", label: "La personne enlevée", conditions: [{ kind: "relation", types: ["married_to", "partner_of", "parent_of", "sibling_of", "loves", "friend_of"], to: "payeur", direction: "any" }] },
+      { key: "complice", kind: "accomplice", label: "Qui garde la cachette", conditions: [{ kind: "archetype", in: ["malfrat", "journalier", "voyageur"] }] },
+    ],
+    stages: [
+      { key: "surveillance", label: "La surveillance", weeks: { min: 1, max: 3 }, clues: [{ key: "meme_visage", label: "Un même visage, trois jours de suite, au même coin de rue", on: { place: "street", of: "victime" }, difficulty: "medium" }] },
+      { key: "enlevement", label: "L'enlèvement", weeks: { min: 1, max: 1 }, clues: [{ key: "chaussure_perdue", label: "Une chaussure seule, au milieu d'une ruelle", on: { place: "street", of: "victime" }, difficulty: "easy" }], effects: [{ kind: "state", role: "victime", state: "missing" }] },
+      { key: "lettre", label: "La lettre", weeks: { min: 1, max: 2 }, clues: [{ key: "lettre_de_rancon", label: "Une lettre aux mots découpés, cachée sous une assiette", on: { place: "home", of: "payeur" }, difficulty: "medium" }], effects: [{ kind: "attitude", from: "payeur", toward: "instigateur", fear: 20 }] },
+      { key: "echange", label: "L'échange", weeks: { min: 1, max: 1 }, clues: [{ key: "provisions", label: "Des provisions pour deux chez quelqu'un qui vit sans compagnie", on: { role: "complice" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "release", role: "victime" }, { kind: "wrong", wrong: "theft", victim: "payeur", author: "instigateur" }, { kind: "regime", aggregate: "stability", delta: -2 }],
+      failure: [{ kind: "release", role: "victime" }, { kind: "state", role: "instigateur", state: "imprisoned" }],
+    },
+  },
+  {
+    key: "corruption_d_un_juge",
+    label: "La justice achetée",
+    summary: "Un procès se prépare, et l'une des parties préfère acheter le verdict que le plaider.",
+    roles: [
+      instigateur("Qui achète le verdict", ["comfort", "wealth", "protection"]),
+      { key: "juge", kind: "accomplice", label: "La personne qui juge", conditions: [{ kind: "archetype", in: ["noble", "pretre"] }] },
+      { key: "lese", kind: "target", label: "La partie adverse", conditions: [{ kind: "relation", types: ["rival_of", "hates", "knows", "partner_of", "ex_partner_of"], to: "instigateur", direction: "any" }] },
+    ],
+    stages: [
+      { key: "approche", label: "L'approche", weeks: { min: 1, max: 2 }, clues: [{ key: "table_du_fond", label: "Deux personnes qui ne devraient pas se connaître, à la table du fond", on: { place: "tavern" }, difficulty: "medium" }] },
+      { key: "don", label: "Le don", weeks: { min: 1, max: 3 }, clues: [{ key: "present_encombrant", label: "Un présent somptueux, que personne ne dit avoir reçu", on: { place: "home", of: "juge" }, difficulty: "medium" }], effects: [{ kind: "regime", aggregate: "corruption", delta: 2 }] },
+      { key: "verdict", label: "Le verdict acheté", weeks: { min: 1, max: 2 }, clues: [{ key: "sentence_ecrite", label: "Une sentence déjà rédigée, la veille de l'audience", on: { place: "work", of: "juge" }, difficulty: "hard" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "dispossession", victim: "lese", author: "instigateur" }, { kind: "regime", aggregate: "corruption", delta: 3 }, { kind: "regime", aggregate: "legitimacy", delta: -3 }],
+      failure: [{ kind: "wrong", wrong: "dishonor", victim: "juge", author: "instigateur" }, { kind: "regime", aggregate: "corruption", delta: -3 }],
+    },
+  },
+  {
+    key: "duel",
+    label: "Le duel",
+    summary: "Une offense, un défi, un pré à l'aube : l'honneur demande du sang, ou des excuses.",
+    roles: [
+      instigateur("Qui lance le défi", ["reputation", "revenge", "love"]),
+      { key: "adversaire", kind: "target", label: "Qui relève le défi", conditions: [{ kind: "relation", types: ["rival_of", "hates", "ex_partner_of"], to: "instigateur", direction: "any" }] },
+      { key: "temoin", kind: "witness", label: "Qui servira de second", playerEligible: true, conditions: [{ kind: "archetype", in: ["garde", "noble", "artisan", "voyageur", "personnel_de_lieu", "joueur"] }] },
+    ],
+    stages: [
+      { key: "offense", label: "L'offense", weeks: { min: 1, max: 2 }, clues: [{ key: "gant_jete", label: "Un gant resté par terre, que personne n'ose ramasser", on: { place: "tavern" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "adversaire", toward: "instigateur", respect: -10 }] },
+      { key: "defi", label: "Le défi", weeks: { min: 1, max: 2 }, clues: [{ key: "second_cherche", label: "Quelqu'un qui cherche un chirurgien pour un matin précis", on: { role: "temoin" }, difficulty: "medium" }] },
+      { key: "pre", label: "Le pré", weeks: { min: 1, max: 1 }, clues: [{ key: "lames_affutees", label: "Deux lames de même longueur, affûtées le même soir", on: { place: "work", of: "instigateur" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "injury", victim: "adversaire", author: "instigateur", gravity: "marquant" }, { kind: "attitude", from: "adversaire", toward: "instigateur", fear: 10, affinity: -15 }],
+      failure: [{ kind: "wrong", wrong: "humiliation", victim: "instigateur", author: "adversaire" }, { kind: "attitude", from: "adversaire", toward: "instigateur", respect: -15 }],
+    },
+  },
+  {
+    key: "desertion",
+    label: "La désertion",
+    summary: "Quelqu'un quitte de nuit le service qu'on lui a fait jurer, et on lance des gens à sa recherche.",
+    roles: [
+      instigateur("Qui déserte", ["serenity", "love", "protection"]),
+      { key: "maitre", kind: "target", label: "Qui tenait le serment", conditions: [{ kind: "relation", types: ["serves", "works_at", "member_of"], to: "instigateur", direction: "in" }] },
+      { key: "receleur", kind: "accomplice", label: "Qui offre une cachette", optional: true, playerEligible: true, conditions: [{ kind: "relation", types: ["friend_of", "loves", "sibling_of", "married_to", "parent_of", "knows"], to: "instigateur", direction: "any" }] },
+    ],
+    stages: [
+      { key: "preparatifs", label: "Les préparatifs", weeks: { min: 1, max: 3 }, clues: [{ key: "paquetage", label: "Un paquetage fait et défait, caché derrière les outils", on: { place: "work", of: "instigateur" }, difficulty: "medium" }] },
+      { key: "fuite", label: "La fuite", weeks: { min: 1, max: 1 }, clues: [{ key: "lit_froid", label: "Un lit froid, et un uniforme plié dessus", on: { place: "home", of: "instigateur" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "maitre", toward: "instigateur", trust: -30 }] },
+      { key: "traque", label: "La traque", weeks: { min: 1, max: 3 }, clues: [{ key: "pain_en_plus", label: "Un pain de plus chaque matin, chez quelqu'un qui ne reçoit pas", on: { role: "receleur" }, difficulty: "medium" }, { key: "prime", label: "Une prime promise à voix haute, au comptoir", on: { place: "tavern" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "broken_oath", victim: "maitre", author: "instigateur" }, { kind: "state", role: "instigateur", state: "fled" }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }, { kind: "regime", aggregate: "grip", delta: 2 }],
+    },
+  },
+  {
+    key: "pacte_avec_une_puissance",
+    label: "Le pacte",
+    summary: "Quelqu'un a promis une vie à une puissance qui tient toujours ses comptes.",
+    weight: 6,
+    roles: [
+      instigateur("Qui a signé", ["ability", "faith", "conquest"]),
+      { key: "victime", kind: "victim", label: "La vie promise", conditions: [{ kind: "relation", types: ["knows", "friend_of", "serves", "works_at", "mentor_of", "loves"], to: "instigateur", direction: "any" }] },
+      { key: "temoin", kind: "witness", label: "Qui a reconnu les signes", playerEligible: true, conditions: [{ kind: "archetype", in: ["pretre", "pelerin", "vieillard", "journalier", "personnel_de_lieu"] }] },
+    ],
+    stages: [
+      { key: "signes", label: "Les signes", weeks: { min: 2, max: 4 }, clues: [{ key: "cierges_noirs", label: "Des cierges éteints tous ensemble, sans courant d'air", on: { place: "temple" }, difficulty: "medium" }, { key: "bete_muette", label: "Une maison dont les bêtes n'approchent plus", on: { place: "home", of: "instigateur" }, difficulty: "easy" }] },
+      { key: "prix", label: "Le prix demandé", weeks: { min: 1, max: 3 }, clues: [{ key: "priere_a_l_envers", label: "Une prière qu'on connaît, récitée à l'envers", on: { role: "temoin" }, difficulty: "hard" }], effects: [{ kind: "regime", aggregate: "cohesion", delta: -3 }] },
+      { key: "paiement", label: "Le paiement", weeks: { min: 1, max: 2 }, clues: [{ key: "cercle_de_cendre", label: "Un cercle de cendre balayé à la hâte", on: { place: "street", of: "victime" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "victime", state: "missing" }, { kind: "regime", aggregate: "stability", delta: -3 }],
+      failure: [{ kind: "wrong", wrong: "dishonor", victim: "instigateur", author: "temoin" }],
+    },
+  },
+  {
+    key: "detournement_d_un_bien_commun",
+    label: "La caisse commune",
+    summary: "Le grain, l'aumône ou la caisse du métier s'en va par petites poignées, et le compte ne tombe plus juste.",
+    roles: [
+      instigateur("Qui se sert dans la caisse", ["wealth", "comfort", "equipment"]),
+      { key: "gardien", kind: "target", label: "Qui répond du bien commun", conditions: [{ kind: "archetype", in: ["pretre", "marchand_etabli", "noble", "garde", "artisan"] }, { kind: "relation", types: ["knows", "serves", "works_at", "friend_of", "partner_of", "member_of"], to: "instigateur", direction: "any" }] },
+      { key: "complice", kind: "accomplice", label: "Qui revend", optional: true, conditions: [{ kind: "archetype", in: ["marchand_ambulant", "malfrat", "journalier", "marchand_etabli"] }] },
+    ],
+    stages: [
+      { key: "comptes", label: "Les comptes faussés", weeks: { min: 2, max: 4 }, clues: [{ key: "colonne_refaite", label: "Une colonne de chiffres refaite d'une autre main", on: { place: "work", of: "gardien" }, difficulty: "hard" }] },
+      { key: "manque", label: "Le manque constaté", weeks: { min: 1, max: 3 }, clues: [{ key: "sacs_marques", label: "Des sacs marqués du sceau commun, vendus à l'étal", on: { place: "market" }, difficulty: "medium" }], effects: [{ kind: "regime", aggregate: "prosperity", delta: -2 }] },
+      { key: "accusation", label: "L'accusation", weeks: { min: 1, max: 2 }, clues: [{ key: "regards", label: "Un silence quand le gardien du bien entre quelque part", on: { place: "tavern" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "gardien", toward: "instigateur", trust: -10 }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "theft", victim: "gardien", author: "instigateur" }, { kind: "regime", aggregate: "cohesion", delta: -4 }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }, { kind: "regime", aggregate: "cohesion", delta: 2 }],
+    },
+  },
+  {
+    key: "lynchage",
+    label: "Le lynchage",
+    summary: "Une rumeur désigne une personne, et la rue décide de ne pas attendre de juge.",
+    weight: 5,
+    hard: "durs",
+    roles: [
+      instigateur("Qui mène la foule", ["revenge", "duty", "reputation"]),
+      { key: "accuse", kind: "target", label: "La personne désignée", conditions: [{ kind: "relation", types: ["knows", "hates", "rival_of", "ex_partner_of"], to: "instigateur", direction: "any" }] },
+      { key: "premiere_voix", kind: "accomplice", label: "La première voix à crier", optional: true, conditions: [{ kind: "archetype", in: ["pilier_de_bar", "journalier", "artisan", "personnel_de_lieu", "joueur"] }] },
+      { key: "temoin", kind: "witness", label: "Qui voudrait arrêter cela", playerEligible: true, conditions: [{ kind: "archetype", in: ["pretre", "garde", "vieillard", "personnel_de_lieu", "journalier"] }] },
+    ],
+    stages: [
+      { key: "rumeur", label: "La rumeur", weeks: { min: 1, max: 2 }, clues: [{ key: "meme_histoire", label: "La même accusation, un peu plus grave à chaque table", on: { place: "tavern" }, difficulty: "easy" }] },
+      { key: "attroupement", label: "L'attroupement", weeks: { min: 1, max: 1 }, clues: [{ key: "volets_clos", label: "Des volets clos en plein jour, et des gens qui attendent devant", on: { place: "street", of: "accuse" }, difficulty: "easy" }], effects: [{ kind: "regime", aggregate: "stability", delta: -4 }, { kind: "attitude", from: "accuse", toward: "instigateur", fear: 30 }] },
+      { key: "foule", label: "La foule", weeks: { min: 1, max: 1 }, clues: [{ key: "appel_a_l_aide", label: "Quelqu'un qui cherche la garde et ne la trouve pas", on: { role: "temoin" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "accuse", state: "dead" }, { kind: "regime", aggregate: "legitimacy", delta: -5 }],
+      failure: [{ kind: "wrong", wrong: "humiliation", victim: "instigateur", author: "accuse" }, { kind: "regime", aggregate: "legitimacy", delta: 3 }],
+    },
+  },
+  {
+    key: "evasion_d_un_prisonnier",
+    label: "L'évasion",
+    summary: "Quelqu'un est derrière les barreaux, et une personne qui l'aime ne compte pas l'y laisser.",
+    weight: 30,
+    roles: [
+      instigateur("Qui prépare l'évasion", ["love", "protection", "duty"]),
+      { key: "prisonnier", kind: "ally", label: "La personne emprisonnée", conditions: [{ kind: "absent", in: ["imprisoned"] }, { kind: "relation", types: ["loves", "married_to", "partner_of", "parent_of", "sibling_of", "half_sibling_of", "friend_of", "serves", "mentor_of"], to: "instigateur", direction: "any" }] },
+      { key: "geolier", kind: "victim", label: "Qui garde les clés", conditions: [{ kind: "archetype", in: ["garde"] }] },
+      { key: "complice", kind: "accomplice", label: "Qui attend dehors", optional: true, playerEligible: true, conditions: [{ kind: "archetype", in: ["malfrat", "messager", "voyageur", "marchand_ambulant", "journalier"] }] },
+    ],
+    stages: [
+      { key: "geolier_approche", label: "Le geôlier est approché", weeks: { min: 1, max: 3 }, clues: [{ key: "tournee_offerte", label: "Des tournées offertes à quelqu'un de la garde, soir après soir", on: { place: "tavern" }, difficulty: "easy" }] },
+      { key: "cle", label: "La clé", weeks: { min: 1, max: 2 }, clues: [{ key: "cire", label: "Un reste de cire sur un trousseau", on: { place: "work", of: "geolier" }, difficulty: "hard" }], effects: [{ kind: "attitude", from: "geolier", toward: "instigateur", trust: 10 }] },
+      { key: "nuit", label: "La nuit", weeks: { min: 1, max: 1 }, clues: [{ key: "charrette", label: "Une charrette attelée au milieu de la nuit", on: { role: "complice" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "prisonnier", state: "fled" }, { kind: "wrong", wrong: "betrayal", victim: "geolier", author: "instigateur" }, { kind: "regime", aggregate: "grip", delta: -3 }],
+      failure: [{ kind: "state", role: "instigateur", state: "imprisoned" }],
+    },
+  },
+  {
+    key: "dette_de_sang",
+    label: "La dette de sang",
+    summary: "Quelqu'un doit la vie à une autre personne, qui vient réclamer son dû : frapper à sa place.",
+    weight: 40,
+    roles: [
+      instigateur("Qui doit la vie", ["duty", "protection"]),
+      { key: "creancier", kind: "accomplice", label: "À qui la vie est due", conditions: [{ kind: "relation", types: ["serves", "friend_of", "knows"], to: "instigateur", direction: "in" }] },
+      { key: "cible", kind: "target", label: "La personne à frapper", conditions: [{ kind: "wronged", bearer: "creancier" }] },
+    ],
+    stages: [
+      { key: "rappel", label: "Le rappel de la dette", weeks: { min: 1, max: 2 }, clues: [{ key: "objet_rendu", label: "Un vieil objet rendu sans un mot, et qui fait pâlir", on: { place: "home", of: "instigateur" }, difficulty: "medium" }] },
+      { key: "service", label: "Le service demandé", weeks: { min: 1, max: 3 }, clues: [{ key: "nuits_blanches", label: "Une personne d'ordinaire paisible, qui ne dort plus", on: { role: "instigateur" }, difficulty: "easy" }] },
+      { key: "acte", label: "L'acte", weeks: { min: 1, max: 2 }, clues: [{ key: "ombre", label: "Une ombre qui hésite, puis s'en retourne, sous une fenêtre", on: { place: "street", of: "cible" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "wrong", wrong: "injury", victim: "cible", author: "instigateur", gravity: "marquant" }, { kind: "attitude", from: "creancier", toward: "instigateur", trust: 20 }],
+      failure: [{ kind: "wrong", wrong: "broken_oath", victim: "creancier", author: "instigateur" }, { kind: "attitude", from: "creancier", toward: "instigateur", trust: -30 }],
+    },
+  },
+  {
+    key: "temoin_genant",
+    label: "Le témoin gênant",
+    summary: "Quelqu'un en sait trop sur une faute ancienne, et la personne fautive veut dormir tranquille.",
+    weight: 40,
+    roles: [
+      instigateur("Qui veut le silence", ["serenity", "comfort"]),
+      { key: "temoin", kind: "victim", label: "Qui en sait trop", conditions: [{ kind: "knows_wrong_of", author: "instigateur" }] },
+      { key: "complice", kind: "accomplice", label: "Qui se charge du message", optional: true, conditions: [{ kind: "archetype", in: ["malfrat", "journalier"] }] },
+    ],
+    stages: [
+      { key: "argent", label: "L'argent offert", weeks: { min: 1, max: 3 }, clues: [{ key: "bourse_refusee", label: "Une bourse poussée sur la table, puis repoussée", on: { place: "tavern" }, difficulty: "medium" }] },
+      { key: "menace", label: "La menace", weeks: { min: 1, max: 2 }, clues: [{ key: "verrou_neuf", label: "Trois verrous neufs sur une porte qui n'en avait pas", on: { place: "home", of: "temoin" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "temoin", toward: "instigateur", fear: 20 }] },
+      { key: "silence", label: "Le silence imposé", weeks: { min: 1, max: 2 }, clues: [{ key: "trajet_change", label: "Quelqu'un qui ne prend plus jamais deux fois le même chemin", on: { role: "temoin" }, difficulty: "easy" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "state", role: "temoin", state: "missing" }],
+      failure: [{ kind: "reveal", witness: "temoin", author: "instigateur" }, { kind: "attitude", from: "temoin", toward: "instigateur", affinity: -20 }],
     },
   },
 ];

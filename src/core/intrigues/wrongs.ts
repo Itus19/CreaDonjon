@@ -404,6 +404,24 @@ export function chaineDesTorts(bloc: WrongsBlockData, id: string): (Wrong | Wron
   return out;
 }
 
+/**
+ * V4-241 — Le témoin parle (effet `reveal`, §18.3 `temoin_genant`) : pour
+ * chaque tort vivant de l'auteur que ce témoin connaît, ceux qui le portent
+ * apprennent qui l'a commis. Rend le bloc lui-même quand personne n'apprend rien.
+ */
+export function revelerLAuteur(bloc: WrongsBlockData, p: { temoin: string; auteur: string }, liens: LiensDuTort, semaine: number): WrongsBlockData {
+  let change = false;
+  const live = bloc.live.map((t) => {
+    if (t.authorId !== p.auteur || !t.knownBy.includes(p.temoin)) return t;
+    const apprennent = porteursDuTort(t, liens, semaine).map((x) => x.id).filter((id) => !t.knownBy.includes(id));
+    if (apprennent.length === 0) return t;
+    change = true;
+    // Les porteurs les plus lourds d'abord : ce sont eux qui répondront.
+    return { ...t, knownBy: [...t.knownBy, ...apprennent].slice(0, 12) };
+  });
+  return change ? { ...bloc, live } : bloc;
+}
+
 /** Un identifiant de tort, dont la victime a changé de nom (`wrong:<semaine>:<victime>:<nature>`). */
 export function renommerLIdentifiantDuTort(id: string, sw: (id: string) => string): string {
   return renommerLIdentifiant(id, sw);

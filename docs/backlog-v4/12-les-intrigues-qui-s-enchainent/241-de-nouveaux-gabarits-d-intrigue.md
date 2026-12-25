@@ -1,4 +1,4 @@
-# ☐ V4-241 — De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-241 — De nouveaux gabarits d'intrigue : le meurtre, l'adultère, la dette de sang · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -28,10 +28,17 @@ Thème : [12-les-intrigues-qui-s-enchainent](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : compter les gabarits par motif et par issue, et signaler les motifs peu servis.
 
 **Critères d'acceptation**
-- [ ] Au moins trente-cinq gabarits, dont un meurtre, chacun distribué et mené à terme dans les tests.
-- [ ] Chaque motif de la liste fermée sert au moins deux gabarits.
-- [ ] Un gabarit dur n'est jamais tiré quand son réglage est coupé (test).
+- [x] Au moins trente-cinq gabarits, dont un meurtre, chacun distribué et mené à terme dans les tests.
+- [x] Chaque motif de la liste fermée sert au moins deux gabarits.
+- [x] Un gabarit dur n'est jamais tiré quand son réglage est coupé (test).
 
 **Dépend de.** V4-235 pour les torts ; peut commencer avant, les torts s'ajoutant ensuite.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (25 décembre 2026, sans migration).
+- `gabarits.ts` : les seize gabarits du §18.3, soit trente-six tirés au sort (quarante-huit avec les cinq de suite et les sept de maison). Chaque étape a un ou deux indices. `gabarits.test.ts` les distribue tous et les mène à leurs deux issues, dans `VIVIER_DES_GABARITS` (`vivierEssai.ts`, à part du vivier de base dont dépendent les réglages de la germination).
+- Le langage (`template.ts`, `casting.ts`, `progress.ts`) : le champ `hard`, les conditions `absent`, `knows_wrong_of` et `wronged`, les effets `release` et `reveal` (table du §18.1). Le rattrapage donne au tirage les gens hors jeu et les torts vivants avec leurs porteurs.
+- Les thèmes durs : `chooseIntrigue` et `castChapter` (fil rouge) lisent `recit.themes_durs`, transmis par `intrigues.ts` ; seul `lynchage` en dépend.
+- La germination (`germination.ts`) : deux freins de plus, l'alternance et le quart (§18.2), pour tenir les cibles avec un catalogue dont presque chaque issue écrit un tort.
+- `disparition` déjouée rend la personne disparue, qui restait introuvable même sauvée.
+- Aucun enfant du wiki ne tient plus de rôle dans une intrigue.
+- Laissé aux tickets voisins : la menace qu'un pacte peut faire naître (V4-240).
