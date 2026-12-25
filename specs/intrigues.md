@@ -400,6 +400,24 @@ Un tort `legendaire` dont la victime a une maison est porté par la maison (lien
 
 Une issue qui change qui règne écrit le fait `mort_de_notable` (ADR 0182) : c'est le pas annuel qui installe la succession, jamais l'intrigue.
 
+### 16.4 Les querelles, telles que codées (V4-239, 25 décembre 2026)
+
+`src/core/intrigues/querelles.ts` (déclencheurs, ouverture, issue), `gabaritsDeMaison.ts` (les sept gabarits). Une querelle garde le fait qui l'ouvre dans son bloc `intrigue` : `houseTrigger { houseId, about }` (une personne, une paire de maisons, une guerre). Un même fait n'ouvre pas deux fois le même gabarit.
+
+- **Un fait compte vingt-six semaines** (`FENETRE_D_UN_FAIT`) : une ville pleine d'histoires n'oublie pas une mort. Une mort sans date connue n'ouvre rien.
+- **Les morts** viennent des états d'intrigue, des torts `death` (le personnage compris) et de `character.death` sur la fiche d'un membre d'une maison.
+- **Qui mène la maison ne se stocke pas** (règle 16) : `regneDe` le relit des morts et des issues des querelles. L'aînesse, sans V4-44 ; des « droits proches » sont un même degré : deux enfants adultes, ou, sans enfant, deux membres de la fratrie. V4-220 n'est pas fait : `mort_de_notable` n'est pas écrit, l'issue s'en tient aux états et aux torts.
+- **La succession se juge** quand personne ne l'arrête (`issueDeLaQuerelle`) : le cadet l'emporte à 1/3 − légitimité/300, ± 0,2 par soutien, borné de 0,1 à 0,9. Les autres querelles aboutissent.
+- **Aucune issue de querelle ne tue** : c'est la vengeance qu'elle laisse qui peut tuer, sous les freins du §18.2.
+- **La borne** (`BORNE_DES_QUERELLES`) : une querelle active par ville, deux dans une ville `turbulent`, **hors de la cible du §7**. L'essai sur une ville de 3 000 personnes a montré que les suites des petits crimes occupent en permanence la cible et la place de plus : comptées avec elles, les querelles ne s'ouvraient jamais.
+- **Un enfant caché** se tait tant que son parent vit, sauf la semaine où il atteint dix-huit ans ; mineur à la mort du parent, il attend. Sa page ne dit pas le secret, et aucun lien vers son parent n'est écrit.
+- **Un mineur** ne tient aucun rôle qui ne demande pas un âge. Les mineurs, l'enfant caché et les gens d'une maison voisine attendent dans une **réserve** : ils n'entrent au vivier que dans un rôle posé par un fait.
+- **L'alliance rompue** : un tort entre les deux maisons, la ruine d'un des siens, ou, vers une maison d'une autre ville, une guerre perdue depuis moins de cinq ans. Une paire ne rompt qu'une fois.
+- **L'otage** : une guerre finie depuis moins de vingt ans, gagnée ou blanche, en laisse un par ville, pris dans une maison d'un État d'en face. Les guerres se lisent dans la chronique (`history:war_end`) ; un camp qu'on ne sait pas nommer est passé. La page de l'otage reste rattachée à sa ville d'origine.
+- **Deux villes** : le tort s'écrit dans le bloc `wrongs` de la ville de la victime, dans le même lot, et « Annuler ce tour » le défait. Là-bas, son auteur entre au vivier par ce seul tort. Une personne d'une maison voisine reçoit sa page dans sa propre ville.
+- **Un tort `legendaire` dont l'auteur meurt** se reporte sur le chef de sa maison (`authorHouseId`, §13.3) au lieu de devenir orphelin.
+- **Corrigé de V4-238** : un notable devenu page gardait son nom mais changeait d'âge, donc d'enfants, et sa maison pouvait changer de numéro. L'âge, la famille et la maison suivent désormais l'identifiant stable du notable. Les anniversaires se répartissent dans l'année.
+
 ## 17. Les menaces (V4-240)
 
 ### 17.1 Ce qui existe, et ce qui s'ajoute
@@ -442,7 +460,8 @@ Tout reste une liste fermée, lue par du code (règle 7).
 |---|---|---|
 | Condition `kin` | `{ kind: "kin", degrees: [...], to }` ; degrés : `spouse`, `parent`, `child`, `sibling`, `heir`, `house_member` | Les querelles de famille |
 | Condition `house` | `{ kind: "house", same: boolean, as }` | Deux maisons face à face |
-| Condition `age` | `{ kind: "age", adult: true }` ou des bornes en années | Un tuteur, un héritier trop jeune |
+| Condition `age` | `{ kind: "age", adult: true }` ou des bornes en années (`min`, `max`) | Un tuteur, un héritier trop jeune |
+| Champ `opensOn` | `["death", "coming_of_age", "ruin", "wrong", "defeat", "war"]` | Marque un **gabarit de maison** : jamais tiré au sort, un fait l'ouvre (V4-239) |
 | Effet `wrong` | `{ kind: "wrong", wrong, victim, author, gravity? }` | Les torts qu'aucun état ne dit (§12.2) |
 | Champ `follows` | `{ wrongs: [...], answer }` | Marque un **gabarit de suite** : son instigateur est le porteur, sa cible l'auteur |
 | Champ `hard` | `"durs"` | Le gabarit n'est pas tiré quand « thèmes durs » est coupé |
@@ -457,6 +476,7 @@ Au rattrapage hebdomadaire d'une ville (§6) :
 2. **Les bornes.** Intrigues de suite actives par ville : une (`calm`), deux (`ordinary`), trois (`turbulent`). Elles comptent dans la cible du §7, et **une** peut la dépasser d'une unité : une conséquence n'attend pas qu'une place se libère. Au-delà, le tort attend son tour.
 3. **Le rang.** Au rang 4 et au-delà, `avenge` n'est plus offerte : il reste la plainte, la réparation, ou rien. Une chaîne finit devant un juge ou dans la lassitude.
 4. **La peur.** Plus de trois morts d'intrigue en cinquante-deux semaines dans une ville moyenne (au prorata de la population) : les réponses mortelles se rabattent sur `complain` ou `flee`.
+   **Entre les torts et le hasard, les querelles de maison** (V4-239, §16.4) : un fait en ouvre une, dans sa propre borne ; un tort qui attend sa place ne la retient pas.
 5. **Le hasard ensuite.** S'il reste de la place et qu'aucun tort au-dessus du seuil n'attend, `chooseIntrigue` tire comme aujourd'hui : c'est ce qui ouvre des chaînes neuves dans une ville calme.
 
 6. **L'épuisement** (ajouté par V4-236, `villeEpuisee`). Une ville dont 15 % des gens sont hors jeu (morts, en prison, disparus, en fuite) a peur, quel que soit le compte des morts : plus de réponse mortelle ni de fuite, et le tirage au sort écarte les gabarits qui ôtent quelqu'un. La banque tirée au sort, à elle seule, menait le vivier d'essai au-delà d'un quart de hors-jeu en deux ans ; la peur s'étend aussi au tirage (plus de gabarit qui tue).

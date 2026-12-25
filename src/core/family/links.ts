@@ -3,9 +3,9 @@ import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { MOTIVES } from "../psyche/motives";
 import type { CastPerson, CastPool, CastRelation } from "../intrigues/casting";
 import { deriveSeed } from "../worldgen/seed";
-import { AGE_ADULTE, bornesDuLibelle } from "./ages";
+import { AGE_ADULTE, ageALaSemaine, bornesDuLibelle, semaineDeNaissance } from "./ages";
 import { creerCalculFamilial, type Foyer, type KinLink, type RelationEcrite } from "./family";
-import { maisonsDeLaVille, membresDesMaisons, type Lignee, type Maison, type MaisonVoisine } from "./houses";
+import { detailler, maisonsDeLaVille, membresDesMaisons, type Lignee, type MaisonDetaillee, type MaisonVoisine } from "./houses";
 
 /**
  * V4-238 — Les liens de famille du vivier d'une ville (`specs/intrigues.md`
@@ -67,10 +67,18 @@ export interface LiensDeFamille {
   morts: Set<string>;
   /** La maison de chacun (`LiensDuTort.maisons`). */
   maisons: Record<string, string>;
-  houses: Maison[];
+  /** Les maisons avec leurs foyers et leurs secrets : réservé au moteur (règle 5). */
+  houses: MaisonDetaillee[];
+  /** V4-239 — L'âge de chacun à cette semaine, quand on le connaît. */
+  ages: Record<string, number>;
+  /**
+   * V4-239 — Ceux qu'une querelle de maison peut faire entrer en jeu sans
+   * qu'ils soient au vivier : les enfants mineurs des maisons, un enfant
+   * caché, les gens d'une maison voisine. Avec les liens à écrire s'ils
+   * prennent une page (jamais celui d'un enfant caché : c'est un secret).
+   */
+  reserve: { people: PersonneCalculee[]; relations: CastRelation[] };
 }
-
-const SEMAINES_PAR_AN = 52;
 
 const LIBELLE: Record<KinLink, string> = {
   spouse: "conjoint·e",
@@ -120,11 +128,19 @@ const cleDeRelation = (r: { from: string; type: string; to: string }) => {
   return sym && r.from > r.to ? `${r.to}|${r.type}|${r.from}` : `${r.from}|${r.type}|${r.to}`;
 };
 
+/** Le nom d'un enfant caché tant qu'il n'a pas de page : rien n'y dit le secret. */
+const LIBELLE_DU_CACHE = "habitant·e de la ville, sans famille connue";
+
 export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
+  const versCle = new Map([...(e.pages ?? [])].map(([k, page]) => [page, k] as const));
+  /** L'identifiant stable : celui du notable ou du proche, avant qu'il n'ait une page. */
+  const cle = (id: string) => versCle.get(id) ?? id;
+  const naissanceDe = (id: string) => semaineDeNaissance(e.graine, cle(id));
   const ages = new Map(e.ages ?? []);
   for (const a of e.ancres) {
     if (ages.has(a.id)) continue;
-    const age = ageDuLibelle(e.graine, a.id, a.label);
+    // L'identifiant stable : un notable devenu page garde son âge, donc ses enfants (V4-239).
+    const age = ageDuLibelle(e.graine, cle(a.id), a.label);
     if (age !== null) ages.set(a.id, age);
   }
   const nobles = e.ancres.filter((a) => a.archetype === "noble").map((a) => a.id);
@@ -144,6 +160,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     ...(e.lignees ? { lignees: e.lignees } : {}),
     ...(e.connues ? { connues: e.connues } : {}),
     ...(e.voisines ? { voisines: e.voisines } : {}),
+    cle,
   });
   const calc = creerCalculFamilial(e.graine, { ...base, unions });
 
@@ -154,7 +171,8 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
   const people = new Map<string, PersonneCalculee>();
   const mineurs = new Set<string>();
   const morts = new Set<string>();
-  const ajoutAns = Math.floor(Math.max(0, e.semaine) / SEMAINES_PAR_AN);
+  const agesDuJour: Record<string, number> = {};
+  const ageDuJour = (id: string, age: number) => (agesDuJour[id] ??= ageALaSemaine(age, naissanceDe(id), e.semaine));
   const lier = (r: CastRelation) => {
     const k = cleDeRelation(r);
     if (vu.has(k)) return;
@@ -164,13 +182,14 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
 
   const foyers: Foyer[] = e.ancres.map((a) => calc.familleDe(a.id));
   for (const f of foyers) {
+    ageDuJour(f.personneId, f.age);
     for (const p of f.proches) {
       lier(relationDuProche(f.personneId, p.id, p.lien));
       if (!p.vivant) {
         morts.add(p.id);
         continue;
       }
-      const mineur = p.age !== null && p.age + ajoutAns < AGE_ADULTE;
+      const mineur = p.age !== null && ageDuJour(p.id, p.age) < AGE_ADULTE;
       if (mineur) mineurs.add(p.id);
       if (!p.calcule || mineur || ancres.has(p.id) || e.dejaAuVivier.has(p.id) || people.has(p.id)) continue;
       people.set(p.id, personne(e.graine, p.id, e.cityId, libelleDuProche(p.lien, labelOf.get(f.personneId)), { ancreId: f.personneId, lien: p.lien }));
@@ -179,14 +198,98 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
   // Les mariages d'alliance avec une maison voisine : le conjoint n'est pas de cette ville, le lien est écrit quand même.
   for (const [a, b] of unions) if (a < b) lier({ from: a, type: "married_to", to: b });
 
+  // V4-239 — Les maisons en détail, et ceux qu'une querelle peut faire entrer en jeu.
+  const detaillees = houses.map((h) => detailler(h, calc, naissanceDe, (id) => e.pages?.get(id) ?? id));
+  const reserve = new Map<string, PersonneCalculee>();
+  const liensDeReserve: CastRelation[] = [];
+  const reserver = (ego: string, siteId: string, proches: readonly { id: string; lien: KinLink; age: number | null; vivant: boolean }[], nom: string | null, maisonId?: string) => {
+    for (const p of proches) {
+      if (!p.vivant || p.id === ego || ancres.has(p.id) || people.has(p.id) || reserve.has(p.id)) continue;
+      const age = p.age === null ? undefined : ageDuJour(p.id, p.age);
+      reserve.set(p.id, personne(e.graine, p.id, siteId, libelleDuProche(p.lien, nom), { ancreId: ego, lien: p.lien, ...(age !== undefined ? { age } : {}), ...(maisonId ? { houseId: maisonId } : {}) }));
+      liensDeReserve.push(relationDuProche(ego, p.id, p.lien));
+    }
+  };
+  for (const h of detaillees) {
+    for (const [ego, membres] of Object.entries(h.foyers)) reserver(ego, e.cityId, membres, labelOf.get(ego) ?? people.get(ego)?.label ?? null);
+    for (const c of h.enfantsCaches) {
+      if (reserve.has(c.id) || e.dejaAuVivier.has(c.id)) continue;
+      reserve.set(c.id, personne(e.graine, c.id, e.cityId, LIBELLE_DU_CACHE, { age: ageDuJour(c.id, c.age) }));
+    }
+  }
+  for (const v of e.voisines ?? []) {
+    if (!v.foyer || !v.cityId || houses.some((h) => h.id === v.id)) continue;
+    if (v.chef) reserve.set(v.chefId, { ...v.chef, id: v.chefId, siteId: v.cityId, houseId: v.id, houseRank: 0, age: ageDuJour(v.chefId, v.foyer.age) });
+    reserver(v.chefId, v.cityId, v.foyer.proches, v.chef?.label ?? null, v.id);
+  }
+
+  // Ceux d'une maison voisine en sont aussi : un conjoint venu de là-bas vit ici, mais reste des siens.
+  const maisons = membresDesMaisons(houses);
+  for (const v of e.voisines ?? []) {
+    if (!v.foyer || houses.some((h) => h.id === v.id)) continue;
+    for (const id of [v.chefId, ...v.foyer.proches.filter((p) => p.vivant).map((p) => p.id)]) maisons[id] ??= v.id;
+  }
+
   return {
     people: [...people.values()].sort((a, b) => a.id.localeCompare(b.id)),
     relations,
     mineurs,
     morts,
-    maisons: membresDesMaisons(houses),
-    houses,
+    maisons,
+    houses: detaillees,
+    ages: agesDuJour,
+    reserve: { people: [...reserve.values()].sort((a, b) => a.id.localeCompare(b.id)), relations: liensDeReserve },
   };
+}
+
+/**
+ * V4-239 — Ce que les liens de famille disent de chacun, posé sur le vivier :
+ * sa maison, son rang, son âge. C'est ce que lisent les conditions `kin`,
+ * `house` et `age` d'un gabarit.
+ */
+export function avecLesMaisons(people: readonly CastPerson[], liens: Pick<LiensDeFamille, "houses" | "maisons" | "ages">): CastPerson[] {
+  const rangs = new Map(liens.houses.map((h) => [h.id, h.rangs]));
+  return people.map((p) => {
+    const houseId = p.houseId ?? liens.maisons[p.id];
+    const houseRank = houseId ? rangs.get(houseId)?.[p.id] : undefined;
+    const age = liens.ages[p.id];
+    if (houseId === undefined && age === undefined) return p;
+    return { ...p, ...(houseId ? { houseId } : {}), ...(houseRank !== undefined ? { houseRank } : {}), ...(age !== undefined ? { age } : {}) };
+  });
+}
+
+/**
+ * V4-239 — La maison du premier noble d'une ville voisine, avec le foyer que
+ * CETTE ville calcule (sa population, l'âge que dit le libellé du noble) :
+ * les deux villes parlent ainsi des mêmes gens. `null` sans noble.
+ */
+export function maisonVoisine(e: {
+  graine: number;
+  cityId: string;
+  population: number;
+  stateId: string | null;
+  notables: { people: readonly PersonneCalculee[]; relations: readonly RelationEcrite[] };
+  /** Les relations écrites au wiki, et les notables de cette ville devenus pages. */
+  relations?: readonly RelationEcrite[];
+  pages?: ReadonlyMap<string, string>;
+}): MaisonVoisine | null {
+  const nobles = e.notables.people.filter((n) => n.archetype === "noble");
+  const chef = [...nobles].sort((a, b) => a.id.localeCompare(b.id))[0];
+  if (!chef) return null;
+  const sw = (id: string) => e.pages?.get(id) ?? id;
+  const ages = new Map(nobles.flatMap((n) => {
+    const age = ageDuLibelle(e.graine, n.id, n.label);
+    return age === null ? [] : [[sw(n.id), age] as const];
+  }));
+  const calc = creerCalculFamilial(e.graine, {
+    population: e.population,
+    nobles: new Set(nobles.map((n) => sw(n.id))),
+    ages,
+    relations: [...(e.relations ?? []), ...e.notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
+    ...(e.pages ? { pages: e.pages } : {}),
+  });
+  const chefId = sw(chef.id);
+  return { id: `house:${e.cityId}:0`, chefId, cityId: e.cityId, stateId: e.stateId, foyer: calc.familleDe(chefId), chef };
 }
 
 const HABITANT = "habitant:";
@@ -257,8 +360,7 @@ export function prochesDesPresents(e: {
   const sw = (id: string) => e.pages.get(id) ?? id;
   const presents = new Set(e.presents.map((p) => p.id));
   const ancres: AncreDuVivier[] = [
-    // Un notable devenu page est une page du wiki pour le vivier : son âge se tire, son libellé ne le dit plus.
-    ...e.notables.map((n) => (e.pages.has(n.id) ? { id: sw(n.id), archetype: n.archetype } : { id: n.id, label: n.label, archetype: n.archetype })),
+    ...e.notables.map((n) => ({ id: sw(n.id), label: n.label, archetype: n.archetype })),
     ...e.presents.filter((p) => !e.notables.some((n) => sw(n.id) === p.id)).map((p) => ({ id: p.id })),
   ].map((a) => {
     const present = e.presents.find((p) => p.id === a.id);

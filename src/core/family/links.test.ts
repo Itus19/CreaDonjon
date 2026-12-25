@@ -215,7 +215,7 @@ describe("V4-238 — les proches dont un présent peut parler", () => {
       cityId: "ville",
       population: VILLE.population,
       semaine: 0,
-      ancres: notables.people.map((n) => (pages.has(n.id) ? { id: sw(n.id), archetype: n.archetype } : { id: n.id, label: n.label, archetype: n.archetype })),
+      ancres: notables.people.map((n) => ({ id: sw(n.id), label: n.label, archetype: n.archetype })),
       relations: notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) })),
       dejaAuVivier: new Set(),
       pages,
