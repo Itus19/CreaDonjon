@@ -255,3 +255,12 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
 - Excursion élémentaire : retouche des modificateurs de l'Harmonisation (vol et nage égaux à la Vitesse).
 - Incarnation élémentaire : Foulée destructrice juste après Porté par le vent (`after_rule` accepte `<règle>#<activation>`, une seule activation de la règle) : 12 m de déplacement en plus (la Pointe comprise) et une Émanation de 1,50 m jusqu'à la fin du tour, un dé d'Arts martiaux du type choisi à chaque ennemi qu'elle atteint, une fois par tour chacun ; Frappes renforcées une fois par tour ; Résistance à un type au choix, chaque type remplaçant les autres (`replaces`), qui tombe avec l'Harmonisation (`ends_with`).
 - Manipulation des éléments : le sort mineur élémentalisme du SRD (`elementalism`), Sagesse pour l'incantation.
+
+*Lot moine, Credo de la Miséricorde (25 décembre).*
+
+- Instruments de charité : maîtrises par modificateurs (Intuition, Médecine, matériel d'herboriste).
+- Main guérisseuse : action Magie, 1 point de Credo, une créature touchée (soi faute de cible) récupère un dé d'Arts martiaux + Sagesse. Champ nouveau d'activation `uses_flurry_strike` : jouée à la place d'une frappe du Déluge de coups (une frappe de moins ce tour, `moine:deluge`) ; le Déluge pas encore ouvert ce tour, l'activation l'ouvre d'abord (action Bonus et point de Credo). Une fois par tour sans point de Credo.
+- Main meurtrissante : une fois par tour, fenêtre des dégâts d'une frappe à mains nues, 1 point de Credo, un dé d'Arts martiaux + Sagesse nécrotiques ; la limite est partagée avec ses variantes (`@main-meurtrissante`).
+- Caresse médicale : une variante par état que la Main guérisseuse fait tomber (Aveuglé, Assourdi, Empoisonné, Étourdi, Paralysé) ; une Main meurtrissante sœur empoisonne la cible jusqu'à la fin du tour suivant du moine (suite `empoisonner`).
+- Déluge de soins et de meurtrissure : une ressource (Sagesse, 1 au moins, Repos long). Une Main guérisseuse de plus dans le Déluge, et une Main meurtrissante sans point de Credo sur une frappe du Déluge : filtre nouveau de déclencheur `during_flurry` (le Déluge ouvert ce tour, sa dernière frappe comprise).
+- Main de l'ultime miséricorde : action Magie, 5 points de Credo et une utilisation par Repos long, `raise_dead` dans le jour, 4d10 + Sagesse PV, les cinq états retirés.
