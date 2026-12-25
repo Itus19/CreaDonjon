@@ -64,6 +64,11 @@ export interface Perceiver {
   seesInvisible?: number;
   /** V4-197 : sa clé de source de zone (l'entité d'un PJ) : les zones qu'il a posées et qui le laissent voir (`scene.source_sees`) ne voilent rien pour lui. */
   zoneSource?: string;
+  /**
+   * V4-197 (Vision ombreuse, cible `sight.unseen_by_darkvision`) : entièrement dans les Ténèbres, Invisible pour qui
+   * ne le perçoit que par sa vision dans le noir (ni perception aveugle, ni vision véritable, ni Vision du diable).
+   */
+  hidesFromDarkvision?: boolean;
 }
 
 export type Sight = "clear" | "obscured" | "unseen";
@@ -149,7 +154,7 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
     // Ténèbres ordinaires : comme le noir (la vision dans le noir y voit voilé).
     if (sc.darkness === "normal") {
       if (aPortee("truesight") || sansYeux || voitDansLeNoir) return "clear";
-      if (!aPortee("darkvision")) return "unseen";
+      if (!aPortee("darkvision") || target.hidesFromDarkvision) return "unseen";
       voile = true;
     }
     // Visibilité nulle (brouillard épais) : seule la perception aveugle (ou des vibrations) perçoit.
@@ -161,7 +166,7 @@ export function canSee(observer: Perceiver, target: Perceiver, world: Perception
   const lumiere = lightAt(target.pos, world);
   if (lumiere === "dark") {
     if (aPortee("truesight") || sansYeux || voitDansLeNoir) return "clear";
-    return aPortee("darkvision") ? "obscured" : "unseen";
+    return aPortee("darkvision") && !target.hidesFromDarkvision ? "obscured" : "unseen";
   }
   if (voile) return "obscured";
   if (lumiere === "dim") return aPortee("darkvision") || aPortee("truesight") || sansYeux || voitDansLeNoir ? "clear" : "obscured";
