@@ -350,14 +350,16 @@ export async function expirerApresGeste(
     entityId: string;
     effetsActifs: readonly ActiveDurableEffect[];
     gestes: readonly TriggerEvent[];
+    /** V4-197 (Foulée d'ombre) : l'attaque du geste était au corps à corps. */
+    melee?: boolean;
     combatId?: string | null;
     participants?: readonly CombatParticipantRow[];
   }
 ): Promise<ExpiredEffect[]> {
-  if (!effetsQuiFinissentAuGeste(params.effetsActifs, params.entityId, params.gestes)) return [];
+  if (!effetsQuiFinissentAuGeste(params.effetsActifs, params.entityId, params.gestes, params.melee === true)) return [];
   return expireFeatureEffects(supabase, {
     campaignId: params.campaignId,
-    events: params.gestes.map((event) => ({ kind: "game_event" as const, event, subject: params.entityId })),
+    events: params.gestes.map((event) => ({ kind: "game_event" as const, event, subject: params.entityId, ...(params.melee ? { melee: true } : {}) })),
     callerId: params.callerId,
     ...(params.callerIsGm !== undefined ? { callerIsGm: params.callerIsGm } : {}),
     ...(params.combatId !== undefined ? { combatId: params.combatId } : {}),

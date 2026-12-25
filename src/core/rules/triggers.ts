@@ -297,7 +297,18 @@ export type EffectNode =
    * `companions` : autant de créatures consentantes à 1,5 m qui suivent.
    * L'arrivée vient du serveur (point choisi à la table, place choisie en solo).
    */
-  | { action: "teleport"; who: string; range_m: number; range_formula?: FormulaNode; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number }
+  | {
+      action: "teleport";
+      who: string;
+      range_m: number;
+      range_formula?: FormulaNode;
+      to?: TeleportTarget;
+      swap_with?: string;
+      companions?: number;
+      companions_within_m?: number;
+      /** V4-197 (Foulée d'ombre) : l'arrivée doit être dans l'une de ces lumières (lue au point, les zones de ténèbres comprises). */
+      to_lighting?: ("bright" | "dim" | "dark")[];
+    }
   /** ADR 0029 — accorde (montant positif) ou retire (negatif) du budget d'action. */
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
@@ -505,7 +516,7 @@ export type ResolvedEffect =
   | { action: "spend_resource"; who: string; key: string; amount: number }
   | { action: "move"; who: string; zone: TriggerZone }
   | { action: "move"; who: string; forced: ForcedMove }
-  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number }
+  | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number; to_lighting?: ("bright" | "dim" | "dark")[] }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
   | { action: "apply_effect"; who: string; effect: string }
@@ -695,6 +706,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       companions: z.number().int().min(1).max(10).optional(),
       /** V4-197 (Partage sélène) : la distance des compagnons au départ comme à l'arrivée ; absente : 1,5 m. */
       companions_within_m: z.number().positive().max(30).optional(),
+      to_lighting: z.array(z.enum(["bright", "dim", "dark"])).min(1).max(3).optional(),
     }),
     z.object({
       action: z.literal("grant_budget"),

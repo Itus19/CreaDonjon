@@ -146,7 +146,15 @@ export type ViseeDeTeleportation = { pres: Point } | { loinDe: readonly Point[] 
  * visé, ou celle qui s'écarte le plus des menaces (sans menace : la plus loin
  * de lui). `null` : il n'est pas posé, ou aucune place ne convient.
  */
-export function arriveeDansLaPiece(p: { plan: SpacePlan; at: Record<string, Point>; moiId: string; porteeM: number; vise: ViseeDeTeleportation }): Point | null {
+export function arriveeDansLaPiece(p: {
+  plan: SpacePlan;
+  at: Record<string, Point>;
+  moiId: string;
+  porteeM: number;
+  vise: ViseeDeTeleportation;
+  /** V4-197 (Foulée d'ombre) : seulement ces places (la lumière que la règle demande à l'arrivée). */
+  admise?: (q: Point) => boolean;
+}): Point | null {
   const moi = p.at[p.moiId];
   if (!moi) return null;
   const vues = planSight(p.plan, moi, { range: p.porteeM });
@@ -156,7 +164,7 @@ export function arriveeDansLaPiece(p: { plan: SpacePlan; at: Record<string, Poin
     // Un espace inoccupé : à un mètre au moins de chaque créature (l'espace personnel du plan, un demi-mètre, est trop
     // serré ; un contact entier interdirait d'arriver au contact de la personne visée, ce que « près de » demande).
     if (autres.some((o) => distance(o, q) < ESPACE_EN_SOLO - EPS)) return false;
-    return d > EPS && d <= p.porteeM + EPS && vuDepuis(p.plan, vues, moi, q);
+    return d > EPS && d <= p.porteeM + EPS && vuDepuis(p.plan, vues, moi, q) && (!p.admise || p.admise(q));
   });
   if (places.length === 0) return null;
   const vise = p.vise;
@@ -258,4 +266,21 @@ export function placeDeLaPousseeLibre(p: {
   const vers = p.at[but.pres];
   if (!vers) return null;
   return arriveeDansLaPiece({ plan: p.plan, at: p.at, moiId: p.cibleId, porteeM: p.metres, vise: { pres: vers } });
+}
+
+/**
+ * V4-197 (Ténèbres de l'Artiste des ombres) — en solo, « je déplace mes
+ * ténèbres près du gobelin » : l'objet de sort du personnage que la phrase
+ * nomme (un mot de plus de trois lettres de l'un de ses noms : la ligne, ou
+ * l'effet de zone qui s'y pose), après un verbe qui le déplace. `null` : la
+ * phrase ne déplace aucun de ses objets.
+ */
+export function objetDeSortDit(texte: string, objets: readonly { id: string; noms: readonly string[] }[]): string | null {
+  const t = sansAccents(texte);
+  if (!/\b(deplac\w*|boug\w*|pouss\w*|envoi\w*|envoie|amen\w*|dirig\w*|mene|menes)\b/.test(t)) return null;
+  const mots = new Set(t.split(/[^a-z0-9]+/));
+  for (const o of objets) {
+    if (o.noms.some((n) => sansAccents(n).split(/[^a-z0-9]+/).some((m) => m.length > 3 && mots.has(m)))) return o.id;
+  }
+  return null;
 }

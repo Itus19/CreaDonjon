@@ -76,7 +76,7 @@ export async function teleportationSolo(
 }
 
 /** La place choisie par le moteur, les compagnons qui suivent, et les zones vis-à-vis du personnage après coup. */
-type ArriveeSolo =
+export type ArriveeSolo =
   | { refus: true }
   | { destination?: Point; compagnons: { ligne: CombatParticipantRow; vers?: Point }[]; restes: string[]; zones: Record<string, ZoneDeCombat>; vers: string };
 
@@ -88,9 +88,18 @@ type ArriveeSolo =
  * l'arrivée. Sans plan, les zones se déduisent du but. Pure lecture : rien
  * n'est écrit ici.
  */
-async function choisirArriveeSolo(
+export async function choisirArriveeSolo(
   supabase: TypedClient,
-  p: { lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>>; scene: SceneState; but: ButDeTeleportation; text: string; porteeM: number; compagnonsMax: number },
+  p: {
+    lu: NonNullable<Awaited<ReturnType<typeof lireTourDuPj>>>;
+    scene: SceneState;
+    but: ButDeTeleportation;
+    text: string;
+    porteeM: number;
+    compagnonsMax: number;
+    /** V4-197 (Foulée d'ombre) : seulement ces places (la lumière que la règle demande à l'arrivée). */
+    admise?: (q: Point) => boolean;
+  },
 ): Promise<ArriveeSolo> {
   const { lu, but } = p;
   const autres = lu.lignes.filter((l) => l.id !== lu.ligne.id && (l.hp_current ?? 1) > 0);
@@ -111,7 +120,7 @@ async function choisirArriveeSolo(
     const plan = (await planDeLaPiece(supabase, p.scene))?.plan ?? null;
     if (plan) {
       const vise = "pres" in but && at[but.pres] ? { pres: at[but.pres]! } : { loinDe: menaces.flatMap((m) => (at[m.id] ? [at[m.id]!] : [])) };
-      destination = arriveeDansLaPiece({ plan, at, moiId: lu.ligne.id, porteeM: p.porteeM, vise }) ?? undefined;
+      destination = arriveeDansLaPiece({ plan, at, moiId: lu.ligne.id, porteeM: p.porteeM, vise, ...(p.admise ? { admise: p.admise } : {}) }) ?? undefined;
       if (!destination) return { refus: true };
       const places = compagnons.length > 0 ? placesDesCompagnons({ plan, at, moiId: lu.ligne.id, arrivee: destination, compagnons: compagnons.map((c) => c.ligne.id) }) : {};
       // Sans place pour eux, ils restent : le voyage du personnage ne dépend pas d'eux.

@@ -351,6 +351,8 @@ async function etatsPourLAttaque(
       ...(allieAuContact(posDe(ligneCible), allies.map((p) => ({ pos: posDe(p), conditions: cles(p) })), definitions) ? (["ally_adjacent_to_target"] as const) : []),
       ...(marquesLues?.situations ?? []),
       ...((await cibleNAPasJoue(supabase, { mods: params.ctx.sheet.situationalModifiers, lignes, attaquant: lignePj, cible: ligneCible })) ? (["target_not_acted"] as const) : []),
+      // V4-197 (Foulée d'ombre) : une arme qui n'est pas un tir.
+      ...(arme && !arme.isRanged ? (["melee_attack"] as const) : []),
     ],
     porteur: cles(lignePj),
     cible: cles(ligneCible),
@@ -2382,7 +2384,10 @@ async function finishResolution(
     }
     // V4-133 (Fusion avec l'ombre) : attaquer fait tomber les effets du personnage qui finissent ainsi (son Invisible).
     if (ctx && hit !== null) {
-      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"] });
+      // V4-197 (Foulée d'ombre) : une fin réservée au corps à corps tombe seulement si ce n'était pas un tir.
+      const tenue = pending.action_id ? armeDuPersonnage(ctx, pending.action_id) : null;
+      const auContact = !pending.ranged_shot && !pending.ammunition && tenue !== null && !("error" in tenue) && !tenue.weapon.isRanged;
+      const tombes = await expirerApresGeste(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: true, entityId: ctx.entityId, effetsActifs: ctx.activeEffects ?? [], gestes: [hit ? "attack_hit" : "attack_miss"], melee: auContact });
       for (const t of tombes) facts.push(`${t.label} : l'effet prend fin.`);
     }
     // V4-93 : le tir est parti, une munition quitte le sac ; le sac et la scène d'avant vont au journal (« Annuler ce tour »).

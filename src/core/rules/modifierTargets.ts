@@ -264,7 +264,8 @@ export const OPS_BY_TARGET_CATEGORY: Record<ModifierTargetCategory, readonly Mod
   damage: ["add"],
   crit: ["set"],
   speed_special: ["add", "set", "max"],
-  sense: ["set", "max"],
+  // V4-197 (Artiste des ombres) : `add`, une portée en plus de celle qu'on a déjà (ou à partir de rien).
+  sense: ["set", "max", "add"],
   prof: ["proficiency"],
   ac_unarmored: ["set"],
   // L'avantage et le désavantage passent par la compétence (`skill.<clé>`), qui les répercute en ±5.

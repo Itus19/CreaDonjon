@@ -40,6 +40,7 @@ const MESSAGES: Record<ActivateFeatureFailure, string> = {
   teleport_too_far: "Ce point est hors de portée de la téléportation.",
   teleport_occupied: "Ce point est déjà occupé : choisis un espace libre.",
   teleport_unseen: "Tu ne vois pas ce point : la téléportation exige un espace que tu vois.",
+  teleport_unlit: "Ce point est trop éclairé : il faut un espace dans la Lumière faible ou les Ténèbres.",
   target_unseen: "Le lanceur ne voit pas cette cible.",
   target_warded: "Sanctuaire : la sauvegarde de Sagesse est ratée. Choisis une autre cible, ou l'attaque est perdue.",
   amount_out_of_range: "Choisis une quantité entre 1 et le maximum permis.",
