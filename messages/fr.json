@@ -2149,6 +2149,30 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "coursConnus": {
+      "vide": "Rien d'appris sur les prix d'ici.",
+      "denree": "Denrée",
+      "savoir": "Ce que tu sais",
+      "date": "Date",
+      "prix": "{prix} ({lot})",
+      "jour": "jour {jour}",
+      "vu": "vu sur place",
+      "entendu": "par ouï-dire"
+    },
+    "comptoir": {
+      "aria": "Denrées en gros",
+      "pastille": "Denrées",
+      "titre": "Denrées en gros",
+      "acheter": "Écrire l'achat : {lot}",
+      "vendre": "Écrire la vente : {lot}",
+      "poids": "{kg} kg",
+      "manque": "Introuvable ici : {denrees}.",
+      "sac": "Dans ton sac",
+      "puis": "{premier}, puis {suivant}",
+      "ailleurs": "Ailleurs, d'après ce que tu sais",
+      "charge": "Tu portes {portee} kg sur {capacite} kg.",
+      "tropCharge": "Tu portes {portee} kg sur {capacite} kg : trop pour prendre la route."
+    },
     "sansRecit": {
       "bandeau": "Sans récit · faits du moteur",
       "lieu": "Le lieu",

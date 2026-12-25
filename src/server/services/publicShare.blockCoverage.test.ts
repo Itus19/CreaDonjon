@@ -126,6 +126,9 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // wrongs (V4-235) : la mémoire des torts d'une ville (victimes, auteurs, témoins
   // par identifiant). Toujours réservée au MJ, et écartée de la réponse publique avant tout filtrage.
   "wrongs",
+  // known_prices (V4-86) : denrées, niveaux, prix et dates que le personnage a
+  // appris. Aucun identifiant d'entité ni secret du monde : la visibilité du bloc suffit.
+  "known_prices",
   // rooms (V3.2-19) : noms et descriptions de pièces, prose publique du bloc. Aucun
   // identifiant interne, aucun secret : une pièce secrète vit dans un bloc MJ.
   "rooms",

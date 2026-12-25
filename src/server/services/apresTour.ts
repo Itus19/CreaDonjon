@@ -13,6 +13,7 @@ import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
+import { negoceApresTour } from "@/src/server/services/comptoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
 type TypedClient = SupabaseClient<Database>;
@@ -37,7 +38,8 @@ type TypedClient = SupabaseClient<Database>;
  *    - rumeurs (leur « déjà su » ne recoupe jamais celui de l'observation : facettes d'objets contre
  *      hauts faits) ;
  *    - pièges (V4-96 : leur bloc, que seule cette chaîne écrit ; une fouille écrit les facettes de ce
- *      qu'elle remarque, cette chaîne celles d'un piège qui joue : jamais la même facette).
+ *      qu'elle remarque, cette chaîne celles d'un piège qui joue : jamais la même facette) ;
+ *    - commerce (V4-86 : la scène pour un marchandage sans dé, et les blocs « Cours connus »).
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
@@ -65,6 +67,8 @@ export interface ParamsApresTour {
   aTerre: boolean;
   /** V3.2-116 : le pire jet atteignait le DD d'une négociation de quête, qui réussit sans dé. */
   negociationAutomatique: boolean;
+  /** V4-86 : un marchandage que le pire jet réussissait (sans dé), ou déjà tenté ici aujourd'hui. */
+  marchandage: "automatique" | "deja" | null;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
@@ -217,7 +221,18 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     }
   };
 
-  const [quetes, indices, , cache, , pieges] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges()]);
+  // V4-86 — le marchandage sans dé, les cours d'ici retenus devant un comptoir, les nouvelles de prix demandées.
+  // Seule chaîne de cette phase à écrire la scène, et le bloc « Cours connus » n'est écrit que par elle.
+  const chaineNegoce = async (): Promise<SortieChaine> => {
+    try {
+      return await negoceApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text, detail: result.record.detail, marchandage: p.marchandage });
+    } catch (erreur) {
+      console.error("Commerce du tour impossible à suivre", erreur);
+      return { facts: [], sceneARelire: false };
+    }
+  };
+
+  const [quetes, indices, , cache, , pieges, negoce] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges(), chaineNegoce()]);
   marque("quêtes, indices, CA, dissimulation, rumeurs (ensemble)");
 
   // ── Phase 2 ─────────────────────────────────────────────────────────────────
@@ -250,10 +265,10 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
   result.record.facts.push(...quetes.facts, ...indices.facts, ...pistesOuvertes);
   if (cache) result.record.facts.push(cache);
-  result.record.facts.push(...pieges);
+  result.record.facts.push(...pieges, ...negoce.facts);
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
+  if (quetes.sceneARelire || negoce.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;

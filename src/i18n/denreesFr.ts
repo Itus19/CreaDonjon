@@ -1,4 +1,4 @@
-import type { FamilleDeDenree } from "@/src/core/economie/familles";
+import type { FamilleDeDenree, NiveauDAbondance } from "@/src/core/economie/familles";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { RaisonDePrix } from "@/src/core/economie/prix";
 
@@ -70,4 +70,101 @@ export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): st
 export function ligneDuMarcheFr(e: { famille: FamilleDeDenree; raison: RaisonDePrix; absente: boolean }): string {
   if (!e.absente) return faitDuPrixFr(e.famille, e.raison);
   return `Il n'y a plus rien à vendre ici du côté ${DE_LA_FAMILLE[e.famille][1]} : ${raisonDePrixFr(e.famille, e.raison)}.`;
+}
+
+/** V4-86 — le nom d'un lot de denrée en gros (au singulier, au pluriel), et ce qu'on écrit pour le désigner. */
+interface MotsDUnLot {
+  un: string;
+  plusieurs: string;
+  /** La denrée seule, avec son article : « le sel manque », « les fourrures manquent ». */
+  denree: string;
+  pluriel?: true;
+  termes: readonly string[];
+}
+
+export const LOTS_FR: Readonly<Record<string, MotsDUnLot>> = {
+  ble: { un: "Sac de blé", plusieurs: "Sacs de blé", denree: "le blé", termes: ["blé", "grain"] },
+  fruits_secs: { un: "Panier de fruits secs", plusieurs: "Paniers de fruits secs", denree: "les fruits secs", pluriel: true, termes: ["fruits secs"] },
+  viande_sechee: { un: "Caisse de viande séchée", plusieurs: "Caisses de viande séchée", denree: "la viande séchée", termes: ["viande séchée"] },
+  poisson_sale: { un: "Tonneau de poisson salé", plusieurs: "Tonneaux de poisson salé", denree: "le poisson salé", termes: ["poisson salé"] },
+  sel: { un: "Sac de sel", plusieurs: "Sacs de sel", denree: "le sel", termes: ["sel"] },
+  biere: { un: "Tonnelet de bière", plusieurs: "Tonnelets de bière", denree: "la bière", termes: [] },
+  vin_repute: { un: "Caisse de vin réputé", plusieurs: "Caisses de vin réputé", denree: "le vin réputé", termes: ["vin réputé"] },
+  planches: { un: "Lot de planches", plusieurs: "Lots de planches", denree: "le bois d'œuvre", termes: ["planches"] },
+  fer: { un: "Lot de fer", plusieurs: "Lots de fer", denree: "le fer", termes: ["fer"] },
+  laine: { un: "Ballot de laine", plusieurs: "Ballots de laine", denree: "la laine", termes: ["laine"] },
+  fourrures: { un: "Ballot de fourrures", plusieurs: "Ballots de fourrures", denree: "les fourrures", pluriel: true, termes: ["fourrures"] },
+  verrerie: { un: "Caisse de verrerie", plusieurs: "Caisses de verrerie", denree: "la verrerie", termes: ["verrerie"] },
+  herbes: { un: "Botte d'herbes médicinales", plusieurs: "Bottes d'herbes médicinales", denree: "les herbes médicinales", pluriel: true, termes: ["herbes médicinales"] },
+  poivre: { un: "Coffret de poivre", plusieurs: "Coffrets de poivre", denree: "le poivre", termes: ["poivre"] },
+  encens: { un: "Coffret d'encens", plusieurs: "Coffrets d'encens", denree: "l'encens", termes: ["encens"] },
+  epice_rare: { un: "Coffret de safran", plusieurs: "Coffrets de safran", denree: "le safran", termes: ["safran"] },
+  soie: { un: "Rouleau de soie", plusieurs: "Rouleaux de soie", denree: "la soie", termes: ["soie"] },
+  teinture_rare: { un: "Coffret de teinture rare", plusieurs: "Coffrets de teinture rare", denree: "la teinture rare", termes: ["teinture rare", "teinture"] },
+  argent: { un: "Lingot d'argent", plusieurs: "Lingots d'argent", denree: "l'argent en lingots", termes: [] },
+  ivoire: { un: "Défense d'ivoire", plusieurs: "Défenses d'ivoire", denree: "l'ivoire", termes: ["ivoire"] },
+};
+
+/** La denrée seule ne se lit qu'avec son article (« du sel », « ma laine ») : « un manteau de laine » n'est pas un ballot. */
+function avecArticle(mot: string, pluriel: boolean): string[] {
+  if (pluriel) return [`les ${mot}`, `des ${mot}`, `mes ${mot}`];
+  if (/^[aeéiouyh]/i.test(mot)) return [`l'${mot}`, `de l'${mot}`, `mon ${mot}`, `ma ${mot}`];
+  return [`le ${mot}`, `du ${mot}`, `mon ${mot}`, `la ${mot}`, `de la ${mot}`, `ma ${mot}`];
+}
+
+export function termesDuLotFr(cle: string): string[] {
+  const m = LOTS_FR[cle];
+  return m ? [m.un, m.plusieurs, ...m.termes.flatMap((t) => avecArticle(t, m.pluriel === true || t.endsWith("s")))] : [];
+}
+
+/** « 3 × Sac de sel » ; le nom seul pour un. */
+export function lotsFr(label: string, qty: number): string {
+  return qty > 1 ? `${qty} × ${label}` : label;
+}
+
+const NIVEAU_FR: Record<NiveauDAbondance, readonly [string, string]> = {
+  penurie: ["manque", "manquent"],
+  rare: ["est rare", "sont rares"],
+  ordinaire: ["est au prix ordinaire", "sont au prix ordinaire"],
+  abondant: ["est bon marché", "sont bon marché"],
+  surabondant: ["abonde", "abondent"],
+};
+
+/** « Le sel manque » : ce qu'on dit d'une denrée quelque part. */
+export function etatDeLaDenreeFr(cle: string, niveau: NiveauDAbondance): string {
+  const m = LOTS_FR[cle];
+  if (!m) return "";
+  const nom = m.denree.charAt(0).toUpperCase() + m.denree.slice(1);
+  return `${nom} ${NIVEAU_FR[niveau][m.pluriel ? 1 : 0]}`;
+}
+
+/** Une rumeur de prix, en fait établi : elle nomme la ville, la denrée et l'âge de la nouvelle. */
+export function rumeurDePrixFr(p: { ville: string; cle: string; niveau: NiveauDAbondance; ilYA: number }): string {
+  return `On dit au marché que ${etatDeLaDenreeFr(p.cle, p.niveau).replace(/^./, (c) => c.toLowerCase())} à ${p.ville} (la nouvelle a ${p.ilYA} jour${p.ilYA > 1 ? "s" : ""}).`;
+}
+
+/** V4-86 — ce que le jet d'un marchandage a donné, en fait établi. */
+export function issueDuMarchandageFr(sens: "achat" | "vente", issue: "belle" | "reussite" | "tenu" | "vexe", facteur: number): string {
+  const pour = Math.round(Math.abs(facteur - 1) * 100);
+  if (issue === "tenu") return "Le marchandage n'aboutit pas : les prix ne bougent pas aujourd'hui.";
+  if (sens === "achat") return issue === "vexe" ? `Le marchandage a vexé : tout coûte ${pour} % de plus ici, jusqu'à demain.` : `Le marchandage aboutit : tout coûte ${pour} % de moins ici, jusqu'à demain.`;
+  return issue === "vexe" ? `Le marchandage a vexé : on reprend ses marchandises ${pour} % moins cher ici, jusqu'à demain.` : `Le marchandage aboutit : on reprend ses marchandises ${pour} % plus cher ici, jusqu'à demain.`;
+}
+
+/** « Le sel », « Les fourrures » : la denrée seule, en tête de ligne. */
+export function nomDeLaDenreeFr(cle: string): string {
+  const nom = LOTS_FR[cle]?.denree ?? "";
+  return nom.charAt(0).toUpperCase() + nom.slice(1);
+}
+
+/** « manque », « sont rares » : l'état seul, quand la denrée est déjà nommée à côté. */
+export function niveauSeulFr(cle: string, niveau: NiveauDAbondance): string {
+  return NIVEAU_FR[niveau][LOTS_FR[cle]?.pluriel ? 1 : 0];
+}
+
+/** La phrase qu'écrit une ligne du comptoir : « J'achète un sac de sel », « Je vends une caisse de verrerie ». */
+export function phraseDuLotFr(cle: string, sens: "achat" | "vente"): string {
+  const un = LOTS_FR[cle]?.un ?? "";
+  const article = /^(Caisse|Botte|Défense)\b/.test(un) ? "une" : "un";
+  return `${sens === "achat" ? "J'achète" : "Je vends"} ${article} ${un.charAt(0).toLowerCase()}${un.slice(1)}`;
 }

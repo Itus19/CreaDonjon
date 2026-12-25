@@ -1,3 +1,4 @@
+import { NOMBRES } from "./quantite";
 import { DAY_MINUTES, type GameTime } from "./scene";
 import { contientParole } from "../ai/npcAddressed";
 
@@ -28,29 +29,6 @@ export const MAX_EXPLICIT_MINUTES = DAY_MINUTES;
 
 /** L'heure du « matin » : celle où la lumière redevient « plein jour » moins une heure (`lightingAt`). */
 export const MORNING_HOUR = 7;
-
-const NOMBRES: Record<string, number> = {
-  un: 1,
-  une: 1,
-  deux: 2,
-  trois: 3,
-  quatre: 4,
-  cinq: 5,
-  six: 6,
-  sept: 7,
-  huit: 8,
-  neuf: 9,
-  dix: 10,
-  onze: 11,
-  douze: 12,
-  quinze: 15,
-  vingt: 20,
-  trente: 30,
-  quarante: 40,
-  "quarante-cinq": 45,
-  cinquante: 50,
-  soixante: 60,
-};
 
 const NOMBRE = `(\\d{1,3}|${Object.keys(NOMBRES)
   .sort((a, b) => b.length - a.length)

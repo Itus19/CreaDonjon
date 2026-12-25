@@ -7,7 +7,8 @@ import { zGeneratedWorldBlockData, type GeneratedWorldBlockData } from "@/src/co
 import { demiTourEcrit, departEcrit, marcheForcee, merEcrite, moyenEcrit, repriseEcrite, rythmeEcrit } from "@/src/core/voyage/depart";
 import { changerDeMoyen, changerDeRythme, demiTour, nouveauCap } from "@/src/core/voyage/detour";
 import { itineraire } from "@/src/core/voyage/itineraire";
-import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, RAISON_FR } from "@/src/core/voyage/phrases";
+import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoce";
+import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { Skill } from "@/src/core/rules/sheet";
@@ -80,6 +81,8 @@ export async function preparerLaRoute(
     jetDeCompetence: (competence: Skill, avantage: "normal" | "advantage" | "disadvantage") => number;
     /** V4-92 — le personnage est natif de la haute altitude (capacité `altitude.native`) : sa marche n'y ralentit pas. */
     natifDeLAltitude?: boolean;
+    /** V4-86 — ce que porte le personnage et ce qu'il peut porter, bêtes comprises ; `null` : pas de règle de charge. */
+    charge?: ChargeEnRoute | null;
   }
 ): Promise<TourDeRoute | null> {
   const { scene, text } = p;
@@ -146,6 +149,12 @@ export async function preparerLaRoute(
     const destination = nommes.find((n) => n.siteId !== origine);
     if (!destination) return null; // Un départ sans lieu de la carte : la narration le raconte, l'horloge suit son cours.
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
+    // V4-86 : trop chargé, on ne prend pas la route (SRD 5.2.1, « Porter des objets »). Une charrette ou une monture
+    // demandée sans être dans le sac est celle qu'on loue pour le trajet : elle porte aussi.
+    if (p.charge) {
+      const louee = p.charge.capaciteLb + chargeDuMoyenLoue(moyenEcrit(text) ?? "pied", p.charge.aDesBetes === true);
+      if (p.charge.porteeLb > louee) return refus(phraseTropCharge({ porteeLb: p.charge.porteeLb, capaciteLb: louee }));
+    }
     const options = { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied" } as const;
     const merDemandee = merEcrite(text);
     let it = itineraire(carte.map.world, origine, destination.siteId, { ...options, mer: merDemandee ?? true });

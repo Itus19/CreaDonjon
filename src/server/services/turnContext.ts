@@ -31,7 +31,8 @@ import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { ligneDuMarcheFr } from "@/src/i18n/denreesFr";
-import { carteAuMarche } from "@/src/server/services/marche";
+import { lotsPourLeRecit } from "@/src/server/services/comptoir";
+import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
@@ -817,7 +818,7 @@ function purseText(currency: Currency | null): string {
  * `price_list` du lieu) et l'ardoise du lieu (dans la scène, déjà lue). Une
  * seule lecture de plus par tour narré, sous la RLS de la personne qui joue :
  * une carte qu'elle ne voit pas n'entre pas dans le contexte (règle 11).
- * V4-85 : les prix sont ceux de la ville (`carteAuMarche`), suivis d'une ligne
+ * V4-85 : les prix sont ceux de la ville (`carteDeLaScene`), suivis d'une ligne
  * par denrée dont le prix s'écarte nettement ou qui manque, avec la raison.
  */
 async function resolveMoney(
@@ -834,12 +835,15 @@ async function resolveMoney(
   if (inventory && !inventory.success) console.error("Inventaire illisible, bourse omise du contexte", params.playerEntityId, inventory.error.issues);
   if (priceList && !priceList.success) console.error("Carte du lieu illisible, omise du contexte", locationId, priceList.error.issues);
 
-  const carte = priceList?.success ? await carteAuMarche(supabase, { worldId: params.worldId, offers: priceList.data.offers, siteId: villeDeLaScene(params.scene) }) : null;
+  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, offers: priceList.data.offers, scene: params.scene }) : null;
+
+  // V4-86 : devant un comptoir, une ligne de plus : les denrées en gros qui sortent de l'ordinaire.
+  const lots = await lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene });
 
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
-    priceList: carte
-      ? [...carte.offers.slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...carte.ecarts.map(ligneDuMarcheFr)]
+    priceList: carte || lots.length > 0
+      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lots]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };

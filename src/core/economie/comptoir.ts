@@ -1,0 +1,127 @@
+import { normalizeForMatching } from "../linker/normalize";
+import { priceCp, prixMultiplie } from "../rules/priceList";
+import { esquissesIci, presentsIci } from "../rules/scenePresence";
+import { archetypeCalcule, graineCalculee } from "../rules/sceneLife";
+import { villeDeLaScene, type SceneState } from "../rules/scene";
+import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
+import { familleDeLObjet } from "./objets";
+import type { NiveauDAbondance } from "./familles";
+import type { CommerceDuMonde } from "./prix";
+import {
+  REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
+  type Cours,
+} from "./negoce";
+import type { SensDuMarchandage } from "./memoire";
+
+/**
+ * V4-86 — le comptoir : où l'on achète et vend en gros, et à quel prix, dans
+ * la scène d'une partie. Pur ; les mots viennent de l'appelant.
+ */
+
+const MARCHANDS: ReadonlySet<string> = new Set(["marchand_etabli", "marchand_ambulant"]);
+/** Un marché de plein air tient de l'aube au soir ; chez une personne qui fait commerce, l'heure ne compte pas. */
+const OUVERTURE = 6;
+const FERMETURE = 20;
+
+/** L'endroit où les ventes pèsent sur les prix : toute la ville, ou le lieu seul hors de la carte. */
+export function marcheDeLaScene(scene: SceneState): string {
+  return villeDeLaScene(scene) ?? scene.locationId;
+}
+
+/** Quelqu'un ici fait-il commerce en gros ? `archetypes` : ce que la fiche des présents dit de leur métier, quand on l'a lue. */
+export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
+  if (scene.activeCombatId) return false;
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  if (life?.placeType === "market" && scene.time.hour >= OUVERTURE && scene.time.hour < FERMETURE) return true;
+  const metiers = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
+  if (presentsIci(scene).some((p) => MARCHANDS.has(archetypes.get(p.entityId) ?? metiers.get(p.entityId) ?? ""))) return true;
+  return esquissesIci(scene).some((s) => {
+    const graine = graineCalculee(s.id);
+    const archetype = graine === null ? null : archetypeCalcule(scene, graine);
+    return archetype ? MARCHANDS.has(archetype) : /\b(marchande?|negociante?|colporteu(?:r|se))\b/.test(normalizeForMatching(`${s.name} ${s.trait}`));
+  });
+}
+
+/** Y a-t-il ici quelqu'un à qui parler ? Une rumeur se demande à une personne. */
+export function quelquUnIci(scene: SceneState, pcEntityId: string): boolean {
+  return presentsIci(scene).some((p) => p.entityId !== pcEntityId) || esquissesIci(scene).length > 0;
+}
+
+export function facteurDeLaScene(scene: SceneState, sens: SensDuMarchandage): number {
+  return facteurDuJour(scene.marchandage, { lieu: scene.locationId, jour: scene.time.day, sens });
+}
+
+/** Le préfixe d'une offre de lot : aucun identifiant de la carte d'un lieu ne contient deux-points. */
+export const PREFIXE_DE_LOT = "gros:";
+
+/** Les lots qu'on achète ici, au prix du jour ; rien de ce qui est en pénurie. */
+export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; siteId: string; mots: (cle: string) => { label: string; termes: string[] }; raison: (c: Cours) => string | null }): TradeOfferEntry[] {
+  const facteur = facteurDeLaScene(p.scene, "achat");
+  return coursDeLaVille(p.commerce, p.siteId)
+    .filter((c) => c.niveau !== "penurie")
+    .map((c) => {
+      const { label, termes } = p.mots(c.denree.cle);
+      const raison = p.raison(c);
+      return {
+        id: `${PREFIXE_DE_LOT}${c.denree.cle}`,
+        label,
+        terms: termes,
+        priceCp: priceCp(prixMultiplie(c.prix, facteur)),
+        ruleKey: null,
+        lot: { cle: c.denree.cle, poidsLb: c.denree.poidsLb, niveau: c.niveau },
+        ...(raison ? { raisonDuPrix: raison } : {}),
+      };
+    });
+}
+
+/**
+ * Ce qu'on tire ici d'un objet du sac. Un lot de denrée se vend au comptoir
+ * d'une ville de la carte, au cours du lieu ; un objet ordinaire partout, à la
+ * moitié de son prix, au cours de sa famille de denrées dans une ville de la
+ * carte. Chaque vente récente de la même chose dans la même ville pèse.
+ */
+export function reventeIci(p: {
+  objet: { ruleKey: string | null; prixCp: number | null; lot: string | null };
+  scene: SceneState | null;
+  commerce: CommerceDuMonde | null;
+  siteId: string | null;
+  ouvert: boolean;
+}): Pick<TradeItemEntry, "resaleCp" | "reprise" | "vente"> {
+  const { scene, objet } = p;
+  const facteur = scene ? facteurDeLaScene(scene, "vente") : 1;
+  const lieu = scene ? marcheDeLaScene(scene) : null;
+  const population = p.siteId && p.commerce ? p.commerce.population(p.siteId) : (scene?.life?.settlement.population ?? 0);
+  const deja = (cle: string) => (scene && lieu ? ventesEncoreSenties(scene.ventes ?? [], lieu, cle, scene.time.day) : 0);
+
+  if (objet.lot) {
+    const denree = denreeEnGros(objet.lot);
+    const cours = denree && p.ouvert && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
+    if (!cours || !lieu) return { resaleCp: null };
+    const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
+    const reprise = { valeurCp: priceCp(cours.prix), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
+    return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
+  }
+  if (objet.prixCp === null) return { resaleCp: null };
+  const famille = objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null;
+  const cote = famille && p.commerce && p.siteId ? (p.commerce.marche(p.siteId)?.[famille].facteur ?? 1) : 1;
+  const cle = famille ? `famille:${famille}` : null;
+  const reprise = {
+    valeurCp: Math.round(objet.prixCp * cote),
+    reprise: REPRISE_D_UN_OBJET * facteur,
+    dejaVendues: cle ? deja(cle) : 0,
+    pas: cle && lieu ? lassitudeParVente(population) : 0,
+  };
+  return { resaleCp: prixDeVente(reprise, 1), reprise, ...(cle && lieu ? { vente: { lieu, cle } } : {}) };
+}
+
+/** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */
+export interface ComptoirVue {
+  ville: string;
+  lots: { id: string; label: string; poidsLb: number; priceCp: number; niveau: NiveauDAbondance; raison: string | null; phrase: string }[];
+  /** Ce qui manque ici, donc introuvable, et qui s'y vendrait cher. */
+  manque: string[];
+  ventes: { id: string; label: string; qty: number; premierCp: number; suivantCp: number; phrase: string }[];
+  ailleurs: { id: string; phrase: string; prixCp: number | null; date: string | null }[];
+  /** Ce que le personnage porte et peut porter, bêtes et véhicules compris (livres) ; `null` sans règle de charge. */
+  charge: { porteeLb: number; capaciteLb: number } | null;
+}
