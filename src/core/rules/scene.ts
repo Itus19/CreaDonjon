@@ -1,7 +1,9 @@
 import { REVEAL_KINDS } from "./reveler";
 import { zObjetDuMonde, type ObjetDuMonde } from "./objetDuMonde";
 import { zIllusion, type Illusion } from "./illusion";
+import type { CompagnonDuPj } from "./compagnonPrimitif";
 import { SKILLS, type Skill } from "./abilities";
+import { TAILLES } from "./tailles";
 import { DEMANDES, type InfluenceRatee } from "./influence";
 import { z } from "zod";
 import { zStoredEffectDuration, zStoredEffectPayload } from "./durableEffects";
@@ -122,7 +124,25 @@ export const zConvoqueEnScene = z.object({
   attaques: z.array(zAttaqueDeConvoque).max(6),
   parTour: z.number().int().min(1).max(10),
   /** L'ordre reçu : attaquer `cibleId` (une ligne de combat), ou se protéger (`null`). Il tient jusqu'au prochain. */
-  ordre: z.object({ cibleId: z.string().min(1).nullable() }).optional(),
+  ordre: z
+    .object({
+      cibleId: z.string().min(1).nullable(),
+      /** V4-197 (Coordination facilitée) : l'action commune que le compagnon prend en plus, et ses dégâts de force. */
+      commune: z.enum(["dodge", "disengage", "dash", "help"]).optional(),
+      force: z.literal(true).optional(),
+      /** V4-197 (Charge de la bête des terres) : l'ordre la fait charger sa cible. */
+      charge: z.literal(true).optional(),
+    })
+    .optional(),
+  /**
+   * V4-197 (Compagnon primitif) : un compagnon n'agit que sur un ordre payé, qui ne vaut que pour son prochain tour ;
+   * sans ordre il esquive, et il agit de lui-même quand son maître est Neutralisé.
+   */
+  compagnon: z.literal(true).optional(),
+  /** V4-197 (Fureur bestiale) : le dé que la Marque du chasseur de son maître ajoute à sa première touche du tour. */
+  marqueDuMaitre: z.object({ count: z.number().int().min(1).max(4), faces: z.number().int().min(1).max(20) }).optional(),
+  /** V4-197 (Charge de la bête des terres) : le coup à élan de sa frappe, lu dans son texte (`chargeDuTexte`). */
+  charge: z.object({ minM: z.number().min(0).max(60), des: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(1).max(20) }), renverseJusqua: z.enum(TAILLES).nullable() }).optional(),
   /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
   bonus: z
     .array(
@@ -244,6 +264,11 @@ export interface SceneState {
    * monde où son emprise finit (`mortsAnimes.ts`). Ils le suivent et se battent dans son camp jusque-là. Facultative.
    */
   mortsAnimes?: Record<string, { entityId: string; jusqua: number; cle: string }[]>;
+  /**
+   * V4-197 (Compagnon primitif) — le compagnon de chaque personnage : sa page du wiki, sa fiche et ses PV gardés d'un
+   * combat à l'autre (`compagnonPrimitif.ts`). Il le suit et entre au combat dans son camp. Facultative.
+   */
+  compagnons?: Record<string, CompagnonDuPj>;
   /** V3.2-220 — les personnages qu'un familier vient d'aider (action Aider) : avantage à leur prochaine attaque. Facultative. */
   aideRecue?: string[];
   /** V4-183 : les Influences ratées, la même demande de la même manière attendant l'heure dite (`influence.ts`). */
@@ -807,6 +832,12 @@ export const zSceneState = z.object({
     .record(z.string(), z.object({ entityId: z.string().min(1), forme: z.string().min(1).max(40), absent: z.boolean().optional() }))
     .optional(),
   mortsAnimes: z.record(z.string(), z.array(z.object({ entityId: z.string().min(1), jusqua: z.number().int(), cle: z.string().min(1).max(60) })).max(60)).optional(),
+  compagnons: z
+    .record(
+      z.string(),
+      z.object({ entityId: z.string().min(1), cle: z.string().min(1).max(200), variante: z.string().min(1).max(40).optional(), pv: z.number().int().nullable(), mortA: z.number().int().optional(), remplacable: z.literal(true).optional() }),
+    )
+    .optional(),
   soinsChoisis: z.record(z.string(), z.object({ effet: z.string().min(1).max(120), nom: z.string().min(1).max(120) })).optional(),
   detection: z
     .record(

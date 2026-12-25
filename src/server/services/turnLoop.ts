@@ -118,6 +118,7 @@ import { MEMORIZE_SPELL } from "@/src/core/rules/magicien";
 import { APPEL_DE_FAMILIER } from "@/src/core/rules/familier";
 import { appelerFamilier, eclairerParLeFamilier } from "@/src/server/services/soloFamilier";
 import { ANIMATION_DES_MORTS, animerDesMortsSolo, echeancesDesMortsAnimes } from "@/src/server/services/soloMortsAnimes";
+import { compagnonDuTour } from "@/src/server/services/soloCompagnon";
 import { withoutRefresh } from "@/src/core/rules/choiceRefresh";
 import { chargeEnRoute } from "@/src/server/services/comptoir";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
@@ -741,7 +742,7 @@ async function applyResolvedTurn(
   // V4-66 : Esquiver, Se désengager, Foncer, Aider — une phrase libre en combat, jouée sans modèle sur le même compte.
   // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — même compte, les dés au serveur (`lutteSolo`).
   // V4-123 : un ordre à une créature convoquée ne coûte rien ; le tour continue.
-  const ordre = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await donnerOrdreSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text, scene: sceneBefore }) : null;
+  const ordre = sceneBefore?.activeCombatId && params.choiceKind === "free" ? await donnerOrdreSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, text: params.text, scene: sceneBefore, ctx, callerId: params.callerId }) : null;
   const lutteSeule = ordre ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerLutteSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
   // V4-188 (esquisse A) : monter, mettre pied à terre, l'ordre à une monture contrôlée — même compte de tour, aucun modèle.
   const selle = ordre || lutteSeule ? null : sceneBefore?.activeCombatId && params.choiceKind === "free" ? await jouerSelleSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, text: params.text, scene: sceneBefore, ctx }) : null;
@@ -1641,6 +1642,17 @@ async function applyResolvedTurn(
       } catch (e) {
         // Le tour passe d'abord : les cadavres restent des cadavres, l'emplacement est dépensé.
         console.error("Morts non animés", e);
+      }
+    }
+    // V4-197 (Compagnon primitif) — appeler la bête, la ramener, et son Repos long avec celui du personnage.
+    if (params.choiceKind !== null) {
+      try {
+        const bete = await compagnonDuTour(supabase, { ctx, campaignId: params.campaignId, callerId: params.callerId, scene, texte: params.text, reposLong: sommeil?.repos === "applique" && !hantise?.tourmente, locale: params.locale });
+        scene = bete.scene;
+        faitsDuPlan = [...faitsDuPlan, ...bete.faits];
+      } catch (e) {
+        // Le tour passe d'abord : la bête s'appellera au prochain.
+        console.error("Compagnon non appelé", e);
       }
     }
     try {

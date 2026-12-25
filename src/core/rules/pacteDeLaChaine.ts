@@ -23,7 +23,8 @@ export const CHOIX_PAGE_DES_NOMS = "warlock-gift-of-the-protectors-names";
 /** La ressource « une fois par repos long » du Présent : comptée sur la fiche de l'occultiste. */
 export const RESSOURCE_DU_PRESENT = "gift-of-the-protectors";
 
-export type TypeInvesti = "radiant" | "necrotic";
+/** V4-197 : `force`, les dégâts de force que la Coordination facilitée permet au compagnon primitif. */
+export type TypeInvesti = "radiant" | "necrotic" | "force";
 export type PaiementDuFamilier = "attaque" | "bonus";
 
 const sansAccents = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();

@@ -22,7 +22,7 @@ import { piegesAuPas } from "@/src/server/services/piegesAuPas";
 import { immunitesDesLignesAvecEtats } from "@/src/server/services/combatAuras";
 import { vitesseDesAurasPour } from "@/src/server/services/combatAuras";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
-import { spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
+import { poserLeDernierPasDe, spendMovementFor, spendSpellObjectMovement } from "@/src/server/services/turnBudgetWrite";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
 import { recomputeMasking } from "@/src/server/services/combatPerception";
 import { proposerOpportunitesALaTable } from "@/src/server/services/opportunitesTable";
@@ -281,6 +281,16 @@ export async function moveParticipant(
       await lanterneSuitLePas(supabase, { campaignId: params.campaignId, entityId, de: before, a: params.position });
     } catch (e) {
       console.error("V4-187 : lanterne sourde non tournée après le glissé", params.participantId, e);
+    }
+  }
+
+  // V4-197 (Charge de la bête des terres) : le pas d'une créature convoquée (pas un objet de sort) n'est pas compté, mais
+  // son dernier geste s'écrit, pour le coup à élan. Une panne n'annule pas le déplacement.
+  if (before && params.position && !entityId && ligneBougee?.summoned_by && !objetDeSort && combat.status === "running" && distance(before, params.position) > 0) {
+    try {
+      await poserLeDernierPasDe(supabase, { campaignId: params.campaignId, actor: { participantId: params.participantId }, metres: distance(before, params.position), callerIsGm });
+    } catch (e) {
+      console.error("V4-197 : dernier pas de la créature convoquée non écrit", params.participantId, e);
     }
   }
 

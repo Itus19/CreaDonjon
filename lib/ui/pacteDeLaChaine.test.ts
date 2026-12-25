@@ -31,6 +31,9 @@ describe("le familier piloté", () => {
     expect(paiementsProposes(engage)).toEqual(["attaque", "bonus"]);
     expect(typesProposes(pacte)).toEqual([null]);
     expect(typesProposes(engage)).toEqual([null, "radiant", "necrotic"]);
+    // V4-197 : le compagnon primitif, ses deux paiements, et la force seulement avec la Coordination facilitée.
+    expect(typesProposes({ ...engage, compagnon: { force: true } })).toEqual([null, "force"]);
+    expect(typesProposes({ ...engage, compagnon: { force: false } })).toEqual([null]);
   });
 
   it("ne garde pas un choix qui n'est plus proposé", () => {

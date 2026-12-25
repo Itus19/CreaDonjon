@@ -500,7 +500,7 @@ const NOMS_DE_COMPETENCE: Readonly<Record<string, Skill>> = {
   survie: "survival",
 };
 
-function cleDeCompetence(nom: string): Skill | null {
+export function cleDeCompetence(nom: string): Skill | null {
   const net = nom
     .replace(/^skill:\s*/i, "")
     .normalize("NFD")

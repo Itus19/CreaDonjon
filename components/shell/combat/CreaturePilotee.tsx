@@ -6,11 +6,14 @@ import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
 import type { PlayerCombatParticipant } from "@/src/core/rules/combatPlayerView";
 import { actionsDeMonstre, type ActionAffichee } from "@/lib/ui/initiative";
-import { lireMaCreature } from "@/lib/ui/initiativeApi";
+import { jouerActionCommune, lireMaCreature } from "@/lib/ui/initiativeApi";
+import type { ActionCommune } from "@/src/core/rules/actionsCommunes";
 import { demanderFinDeTour } from "@/lib/ui/finDeTourApi";
 import { preReglageCible } from "@/lib/ui/jetCibleOutil";
 import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
 import { actionDeMonstre, CHOIX_FAMILIER_PAR_DEFAUT, choixValide, familierPeutAttaquer, paiementsProposes, typesProposes, type ChoixFamilier, type FamilierDuPacte } from "@/lib/ui/pacteDeLaChaine";
+
+const NOM_COMMUNE: Record<Exclude<ActionCommune, "help">, "actionEsquiver" | "actionDesengager" | "actionFoncer"> = { dodge: "actionEsquiver", disengage: "actionDesengager", dash: "actionFoncer" };
 
 const BOUTON =
   "min-h-11 rounded-full border border-edge px-4 py-1 text-sm text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-50";
@@ -109,6 +112,20 @@ export default function CreaturePilotee({
       setErreur(e instanceof Error ? e.message : tv("finDemandeeErreur"));
     }
   }
+  /** V4-197 (Coordination facilitée) : la bête prend une action commune par son action Bonus ; Aider vise son maître. */
+  const [communeJouee, setCommuneJouee] = useState<string | null>(null);
+  async function actionCommune(action: ActionCommune, maitreId: string) {
+    setErreur(null);
+    setCommuneJouee(null);
+    try {
+      const r = await jouerActionCommune(campaignId, combatId, { participantId: creature.id, action, ...(action === "help" ? { allyParticipantId: maitreId } : {}) }, ti("erreurActionCommune"));
+      const nom = action === "help" ? ti("aiderNom", { nom: familier?.maitre ?? "" }) : ti(NOM_COMMUNE[action]);
+      setCommuneJouee(r.interdit ? ti("actionInterdite", { action: nom, etat: r.interdit }) : ti(r.over ? "actionHorsBudget" : r.enBonus ? "actionJoueeBonus" : "actionJouee", { action: nom }));
+    } catch (e) {
+      console.error("Action commune de la créature pilotée en échec", e);
+      setErreur(e instanceof Error ? e.message : ti("erreurActionCommune"));
+    }
+  }
   const finDemandee = finDeTour !== undefined && (finDeTour.demandee || finEnvoyee === `${finDeTour.round}:${finDeTour.turnIndex}`);
 
   const attaques = Array.isArray(actions) ? actions.filter((a) => a.touche !== null) : [];
@@ -165,11 +182,11 @@ export default function CreaturePilotee({
                         </button>
                       ))}
                     </div>
-                    {familier.engagement && (
+                    {typesProposes(familier).length > 1 && (
                       <div className="flex flex-wrap gap-1" role="group" aria-label={t("familierTypeDegats")}>
                         {typesProposes(familier).map((ty) => (
                           <button key={ty ?? "origine"} type="button" aria-pressed={courant.type === ty} onClick={() => setChoix({ ...courant, type: ty })} className={pastille(courant.type === ty)}>
-                            {ty === null ? t("familierDegatsOrigine") : t(ty === "radiant" ? "familierRadiants" : "familierNecrotiques")}
+                            {ty === null ? t("familierDegatsOrigine") : t(ty === "radiant" ? "familierRadiants" : ty === "force" ? "familierForce" : "familierNecrotiques")}
                           </button>
                         ))}
                       </div>
@@ -183,6 +200,18 @@ export default function CreaturePilotee({
             ))}
           </ul>
         ))}
+      {Array.isArray(actions) && familier?.compagnon?.commune && (
+        <div className="flex flex-col gap-1" data-testid="compagnon-action-commune">
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t("compagnonActionCommune")}>
+            {(["dodge", "disengage", "dash", "help"] as const).map((a) => (
+              <button key={a} type="button" onClick={() => void actionCommune(a, familier.compagnon!.commune!.maitreId)} className={pastille(false)}>
+                {a === "help" ? ti("aiderNom", { nom: maitre }) : ti(NOM_COMMUNE[a])}
+              </button>
+            ))}
+          </div>
+          {communeJouee && <p className="text-xs text-ink-muted">{communeJouee}</p>}
+        </div>
+      )}
     </div>
   );
 }

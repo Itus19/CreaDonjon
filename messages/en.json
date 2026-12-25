@@ -3793,6 +3793,8 @@
     "familierDegatsOrigine": "Original damage",
     "familierRadiants": "radiant",
     "familierNecrotiques": "necrotic",
+    "familierForce": "force",
+    "compagnonActionCommune": "Common action, with its Bonus Action",
     "perceptionTransferee": "You perceive through the senses of {label} until the end of your next turn.",
     "forme": "Form: {nom}",
     "seCacher": "Hide",

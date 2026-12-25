@@ -560,6 +560,15 @@ export interface DerivedSheet {
    * sa téléportation peut emmener au moins ce nombre de créatures consentantes, par clé de sort. Absent : aucun.
    */
   teleportCompanions?: Record<string, number>;
+  /**
+   * V4-197 (Compagnon primitif) : le compagnon que ses aptitudes lui donnent, une bête qui le suit et n'agit que sur
+   * ses ordres. Cibles `companion.creature.<clé>` (chaque fiche de créature au choix), `companion.primal_bond` (son
+   * bonus de maîtrise aux sauvegardes de la bête), `companion.force_damage` (ses dégâts de force au choix),
+   * `companion.common_action` (une action commune en plus de l'ordre), `companion.strikes` (ses frappes par ordre),
+   * `companion.mark_bonus` (le bonus de la Marque du chasseur à sa première touche du tour) et
+   * `companion.share_spells_m` (ses sorts sur lui-même touchent aussi la bête à cette distance). Absent : aucun compagnon.
+   */
+  compagnon?: { creatures: string[]; primalBond: boolean; forceDamage: boolean; commonAction: boolean; strikes: number; markBonus: boolean; shareSpellsM: number };
   /** V4-197 (Rossée de racines, cibles `weapon_mastery.extra.*`) : les bottes qu'il peut jouer en plus, à son tour, arme lourde ou polyvalente. */
   bottesEnPlus?: BotteEnPlus[];
   /** V4-197 (Rossée de racines, cible `reach.own_turn.heavy_versatile`) : les mètres d'allonge en plus à son tour, arme lourde ou polyvalente. */
@@ -1427,6 +1436,20 @@ export function characterSheet(
     const sort = m.target.slice("teleport_companions.".length);
     teleportCompanions[sort] = Math.max(teleportCompanions[sort] ?? 0, m.value);
   }
+  const creaturesDuCompagnon = [...new Set(allModifiers.filter((m) => m.target.startsWith("companion.creature.") && (m.value ?? 0) > 0).map((m) => m.target.slice("companion.creature.".length)))];
+  const plusGrand = (cible: string) => Math.max(0, ...allModifiers.filter((m) => m.target === cible && typeof m.value === "number").map((m) => m.value as number));
+  const compagnon: DerivedSheet["compagnon"] =
+    creaturesDuCompagnon.length > 0
+      ? {
+          creatures: creaturesDuCompagnon,
+          primalBond: drapeau("companion.primal_bond"),
+          forceDamage: drapeau("companion.force_damage"),
+          commonAction: drapeau("companion.common_action"),
+          strikes: Math.max(1, plusGrand("companion.strikes")),
+          markBonus: drapeau("companion.mark_bonus"),
+          shareSpellsM: plusGrand("companion.share_spells_m"),
+        }
+      : undefined;
   const bottesEnPlus = BOTTES_EN_PLUS.filter((b) => drapeau(cibleDeBotteEnPlus(b)));
   const allongeASonTour = Math.max(0, ...allModifiers.filter((m) => m.target === "reach.own_turn.heavy_versatile" && typeof m.value === "number").map((m) => m.value as number));
   const allongeAMainsNues = Math.max(0, ...allModifiers.filter((m) => m.target === "reach.unarmed" && typeof m.value === "number").map((m) => m.value as number));
@@ -1574,7 +1597,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),
