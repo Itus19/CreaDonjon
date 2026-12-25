@@ -421,4 +421,15 @@ describe("V4-197 — appliquerMecanique", () => {
     expect(blocs.map((b) => [b.data, b.display_order])).toEqual([[sorts, 140]]);
     expect(() => appliquerMecanique(sousClasse(), { "voie-inventee-coup-invente": { granted_spells: { spells: [{ key: "x", ability: "luck" }] } } })).toThrow(/voie-inventee-coup-invente/);
   });
+
+  it("donne à une créature son profil entier et ses actions chiffrées, que son texte ne donne pas", () => {
+    const entries = transformPersonalFile({ Monsters: [{ index: "bete-inventee", name: "Bête inventée", type: "Bête", size: "M", ac: "12 + votre Sagesse", hp: "5 par niveau", cr: "aucun", abilities: { for: 14, dex: 14, con: 15, int: 8, sag: 14, cha: 11 }, actions: ["Coup : au contact."] }] }).entries.map((e) => e.entry);
+    const profil = { size: "M", creature_type: "Bête", armor_class: 12, hit_points: 5, hit_dice: "1d8", speed: {}, abilities: { str: 14, dex: 14, con: 15, int: 8, wis: 14, cha: 11 }, challenge_rating: 0, proficiency_bonus: 2, profile_formulas: { base_level: 0, armor_class: { op: "add", args: [{ op: "num", value: 12 }, { op: "ref", name: "ability.wis" }] } } };
+    const actions = [{ name: "Coup", description: "Corps à corps.", damage: [{ dice: { op: "num", value: 3 }, type: "slashing" }] }];
+    appliquerMecanique(entries, { "bete-inventee": { stat_block: profil, creature_actions: actions } });
+    const bete = entries.find((e) => e.entry_key === "bete-inventee")!;
+    expect(bete.blocks.find((b) => b.block_type === "stat_block")?.data).toMatchObject({ profile_formulas: { base_level: 0 } });
+    expect(bete.blocks.filter((b) => b.block_type === "actions").map((b) => b.data)).toEqual([{ actions }]);
+    expect(() => appliquerMecanique(entries, { "bete-inventee": { stat_block: { size: "M" } } })).toThrow(/bete-inventee/);
+  });
 });
