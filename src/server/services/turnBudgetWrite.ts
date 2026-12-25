@@ -503,6 +503,25 @@ export async function spendSpellObjectMovement(
   return r ? { over: r.over, moved, speed } : null;
 }
 
+/**
+ * V4-197 (Charge de la bête des terres) — le pas d'une créature convoquée sans fiche de personnage (la bête d'un rôdeur),
+ * dont la table ne compte pas le mouvement : seul le dernier pas s'écrit, daté du tour EN COURS (elle agit au tour de son
+ * maître), d'un seul geste (un trait droit), lu par le coup à élan comme pour la Fente.
+ */
+export async function poserLeDernierPasDe(supabase: TypedClient, params: { campaignId: string; actor: { participantId: string }; metres: number; callerIsGm: boolean }): Promise<void> {
+  let enCours = "";
+  await updateTurnBudgetFor(
+    supabase,
+    params,
+    (budget, ctx) => {
+      enCours = ctx.stamp;
+      return { budget, over: false };
+    },
+    undefined,
+    (once) => poserDernierPas(once, enCours, params.metres),
+  );
+}
+
 /** Lire le compte de tour d'un participant, le transformer (`null` : ne rien écrire), le réécrire. */
 export async function updateTurnBudgetFor(
   supabase: TypedClient,

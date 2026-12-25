@@ -1,4 +1,5 @@
-import { additiveTerms, evaluate, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
+import { additiveTerms, evaluate, substituteRefs, UnknownReferenceError, type FormulaNode } from "@/src/core/formula";
+import { chiffrerLeTexte } from "./compagnonPrimitif";
 import type { Rng } from "@/src/core/dice/rng";
 import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import type { NpcAttack, NpcDamage } from "./npcRolls";
@@ -455,4 +456,46 @@ export function typeDeDegatsDuGenre(description: string, genre: GenreDeMonture):
   if (!m) return null;
   const mot = m[1]!;
   return TYPES_FR[mot] ?? (/^(acid|bludgeoning|cold|fire|force|lightning|necrotic|piercing|poison|psychic|radiant|slashing|thunder)$/.test(mot) ? mot : null);
+}
+
+/**
+ * V4-197 (Compagnon primitif, à la table) — les actions d'une créature convoquée chiffrées avec les nombres de son
+ * maître, telles que la table les joue : le bonus d'attaque du profil (« bonus égal à votre modificateur d'attaque des
+ * sorts ») quand l'action n'en écrit pas, les dés de dégâts sans référence, le type de dégâts de la variante, et le
+ * texte chiffré. Un nombre absent (le niveau d'un sort que la ligne ne garde pas) laisse la formule telle quelle.
+ * Sans profil en formules, rien ne change.
+ */
+export function actionsChiffrees<T extends { name: string; description?: string; attack_bonus?: number; damage?: { dice: FormulaNode; type?: string }[] }>(
+  actions: readonly T[],
+  stat: StatBlockBlockData | null,
+  refs: Readonly<Record<string, number>>,
+  varianteId: string | null,
+): T[] {
+  if (!stat?.profile_formulas) return [...actions];
+  const profil = creatureProfile(stat, refs, varianteId);
+  const variante = varianteDuProfil(stat, varianteId);
+  const sansRef = (n: FormulaNode): FormulaNode => {
+    try {
+      return substituteRefs(n, refs);
+    } catch (err) {
+      // catch-attendu : un nombre du maître manque (le niveau d'un sort) ; la formule reste à lire à la main.
+      if (err instanceof Error && err.message.startsWith("référence inconnue")) return n;
+      throw err;
+    }
+  };
+  return entreesDeLaVariante(actions, stat, varianteId).map((a) => {
+    const attaque = a.attack_bonus === undefined && (a.damage?.length ?? 0) > 0 && profil.attack_bonus !== null && !SAUVEGARDE_DANS_LE_TEXTE.test(a.description ?? "");
+    return {
+      ...a,
+      ...(a.description !== undefined ? { description: chiffrerLeTexte(a.description, refs) } : {}),
+      ...(attaque ? { attack_bonus: profil.attack_bonus! } : {}),
+      ...(a.damage ? { damage: a.damage.map((d) => ({ ...d, dice: sansRef(d.dice), ...((variante?.damage_type ?? d.type) ? { type: variante?.damage_type ?? d.type } : {}) })) } : {}),
+    };
+  });
+}
+
+/** La variante qu'une étiquette de ligne nomme entre parenthèses (« Bête des terres (perforante) ») ; `null` : aucune. */
+export function varianteDeLEtiquette(stat: StatBlockBlockData | null, label: string): string | null {
+  const dans = plat(label);
+  return stat?.profile_formulas?.variants?.find((v) => dans.includes(`(${plat(v.label)})`))?.id ?? null;
 }

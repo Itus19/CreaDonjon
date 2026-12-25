@@ -38,6 +38,8 @@ export interface RuntimeStatePatch {
   dawn_checked_at?: RuntimeState["dawn_checked_at"];
   /** V4-183 — l'ordre des effets simultanés posé d'avance ; remplacé entier. */
   ordre_des_effets?: RuntimeState["ordre_des_effets"];
+  /** V4-197 — les PV gardés du compagnon primitif ; `null` les efface (PV au maximum). */
+  companion_hp?: number | null;
 }
 
 export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatch): RuntimeState {
@@ -58,5 +60,6 @@ export function mergeRuntimeState(current: RuntimeState, patch: RuntimeStatePatc
     choices_to_refresh: patch.choices_to_refresh ?? current.choices_to_refresh,
     ...(patch.dawn_checked_at !== undefined ? { dawn_checked_at: patch.dawn_checked_at } : current.dawn_checked_at !== undefined ? { dawn_checked_at: current.dawn_checked_at } : {}),
     ...(patch.ordre_des_effets !== undefined ? { ordre_des_effets: patch.ordre_des_effets } : current.ordre_des_effets !== undefined ? { ordre_des_effets: current.ordre_des_effets } : {}),
+    ...(patch.companion_hp !== undefined ? { companion_hp: patch.companion_hp } : current.companion_hp !== undefined ? { companion_hp: current.companion_hp } : {}),
   };
 }

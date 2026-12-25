@@ -7,6 +7,7 @@ import { zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { creatureProfile, varianteDuProfil } from "@/src/core/rules/convocation";
 import { deleteCombatParticipant, insertSummonedParticipant, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { pvGardesDuCompagnon } from "@/src/core/rules/compagnonPrimitif";
 import { applySignedEngineChange, readCombatParticipantsSigned, type EngineChangeLine } from "@/src/server/services/engineSigning";
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { sortByInitiative } from "@/src/core/rules/combat";
@@ -44,6 +45,8 @@ export async function playFormsAndSummons(
     callerIsGm: boolean;
     worldId: string;
     locale: Locale;
+    /** V4-197 (Belluaire) : les bêtes du compagnon primitif du lanceur, et les PV qu'il leur a gardés du combat d'avant. */
+    compagnon?: { creatures: readonly string[]; pvGardes: number | null };
   },
 ): Promise<string[]> {
   const jouees = params.effects.filter((e): e is Extract<ResolvedEffect, { action: "transform" | "summon" }> => e.action === "transform" || e.action === "summon");
@@ -84,6 +87,8 @@ export async function playFormsAndSummons(
     const nomDeBase = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : fiche.name;
     const ca = profil ? profil.armor_class : null;
     const pv = profil ? profil.hit_points : null;
+    // V4-197 : la bête du Belluaire revient avec les blessures du combat d'avant (son maximum, lui, est recalculé).
+    const pvGardes = params.compagnon?.creatures.includes(cle) ? pvGardesDuCompagnon(params.compagnon.pvGardes, pv) : pv;
     const pilote = pjs.find((c) => c.entity_id === ligne.entity_id && c.is_pc)?.user_id ?? null;
     // V4-122 : une seule à la fois (Appel de familier) : celle que cette règle avait déjà convoquée est renvoyée.
     const renvoyees = e.replaces ? params.participants.filter((p) => p.summoned_by === ligne.id && p.source_rule_key === params.ruleKey) : [];
@@ -111,9 +116,11 @@ export async function playFormsAndSummons(
       const id = randomUUID();
       if (params.callerIsGm) {
         await insertSummonedParticipant(supabase, { id, summoner: ligne, ruleKey: cle, label: nom, ac: ca, hpMax: pv, controlledBy: pilote, sourceRuleKey: params.ruleKey });
+        if (pvGardes !== pv) await updateCombatParticipant(supabase, id, { hpCurrent: pvGardes });
         if (pose) await updateCombatParticipant(supabase, id, { turnUsage: pose as unknown as Json });
       } else {
         signes.push({ kind: "summon", id, summon: { summoner_id: ligne.id, rule_key: cle, label: nom, ac: ca, hp_max: pv, source_rule_key: params.ruleKey } });
+        if (pvGardes !== pv && pvGardes !== null) signes.push({ kind: "participant", id, hp: pvGardes });
         if (pose) signes.push({ kind: "turn_usage", id, turn_usage: pose });
       }
     }

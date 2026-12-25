@@ -164,6 +164,17 @@ describe("nouvelles cibles", () => {
     expect(characterSheet(build("ranger", 3, {}, []), rs, [], []).teleportCompanions).toBeUndefined();
   });
 
+  it("Compagnon primitif : les fiches au choix et ce que les aptitudes suivantes ajoutent (V4-197)", () => {
+    const rs = ruleset({
+      lien: { source: "subclass:x", modifiers: [{ target: "companion.creature.bete-a", op: "set", value: 1 }, { target: "companion.creature.bete-b", op: "set", value: 1 }, { target: "companion.primal_bond", op: "set", value: 1 }] },
+      fureur: { source: "subclass:x", modifiers: [{ target: "companion.strikes", op: "max", value: 2 }, { target: "companion.mark_bonus", op: "set", value: 1 }] },
+      partage: { source: "subclass:x", modifiers: [{ target: "companion.share_spells_m", op: "max", value: 9 }] },
+    });
+    expect(characterSheet(build("ranger", 3, {}, ["lien"]), rs, [], []).compagnon).toEqual({ creatures: ["bete-a", "bete-b"], primalBond: true, forceDamage: false, commonAction: false, strikes: 1, markBonus: false, shareSpellsM: 0 });
+    expect(characterSheet(build("ranger", 15, {}, ["lien", "fureur", "partage"]), rs, [], []).compagnon).toMatchObject({ strikes: 2, markBonus: true, shareSpellsM: 9 });
+    expect(characterSheet(build("ranger", 11, {}, ["fureur"]), rs, [], []).compagnon).toBeUndefined();
+  });
+
   it("vision dans le noir : « au moins » : deux traits ne s'additionnent pas, la plus longue gagne (V4-58)", () => {
     const rs = ruleset({
       elfe: { source: "species:elf", modifiers: [{ target: "sense.darkvision", op: "min", value: 18 }] },

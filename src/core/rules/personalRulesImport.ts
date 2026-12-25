@@ -780,6 +780,12 @@ export interface MecaniqueSaisie {
   subclass_columns?: { columns?: unknown[]; rows?: unknown[] };
   /** V4-197 (Maître télékinétique) : les sorts accordés repris en entier (lancer gratuit, caractéristique), à la place de ceux du texte. */
   granted_spells?: unknown;
+  /**
+   * V4-197 (Compagnon primitif) : une créature, son profil entier (`stat_block`, formules de convocation comprises) et
+   * ses actions chiffrées (`creature_actions`), à la place de ceux que le texte ne donne pas (« 13 + votre Sagesse »).
+   */
+  stat_block?: unknown;
+  creature_actions?: unknown[];
 }
 
 const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
@@ -805,6 +811,8 @@ function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
     if (m[type] !== undefined) blocs.push(block(type, RANGS[type].label, "key_values", m[type], RANGS[type].order));
   }
   if (m.granted_spells !== undefined) blocs.push(block("granted_spells", "Sorts toujours préparés", "table", m.granted_spells, 140));
+  if (m.stat_block !== undefined) blocs.push(block("stat_block", "Profil", "key_values", m.stat_block, 150));
+  if (plein(m.creature_actions)) blocs.push(block("actions", "Actions", "key_values", { actions: m.creature_actions }, 300));
   return blocs;
 }
 

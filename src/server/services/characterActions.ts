@@ -1440,7 +1440,7 @@ function spellLevelAndSchool(raw: unknown): { level?: number; school?: string; l
 type EffectTarget = TargetRestriction;
 
 /** `sheet.spellcasting.slots` est deja le resultat combine (characterSheet(), V1-B1) : rien a recombiner ici. */
-function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {
+export function availableSlotsAt(ctx: CharacterActionContext, slotLevel: number): number {
   return ctx.sheet.spellcasting?.slots[slotLevel] ?? 0;
 }
 
@@ -1739,6 +1739,8 @@ export async function takeLongRest(
         ...(ctx.sheet.features.some((f) => f.key === FORME_SAUVAGE) ? [CHOIX_FORMES_CONNUES] : []),
       ]),
     ],
+    // V4-197 (Belluaire) : le Repos long rend aussi au compagnon primitif tous ses PV.
+    ...(state.companion_hp != null ? { companion_hp: null } : {}),
   };
   const triggered = await restTriggersPatch(supabase, ctx, mergeRuntimeState(state, basePatch), "long_rest");
   await applyRuntimeStateChange(supabase, {

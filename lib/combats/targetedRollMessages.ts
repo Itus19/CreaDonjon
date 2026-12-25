@@ -32,6 +32,7 @@ export const TARGETED_ROLL_MESSAGES: Record<TargetedRollErrorReason, { status: n
     status: 409,
     error: "Un familier n'attaque qu'avec le Pacte de la chaîne de son maître, qui lui cède une attaque (avec la Réaction du familier) ou, avec l'Engagement, son action Bonus : rien de cela n'est libre.",
   },
+  companion_not_ordered: { status: 409, error: "Le compagnon n'agit que sur un ordre de son maître, payé par une attaque cédée de son action Attaque ou par son action Bonus : rien de cela n'est libre." },
   gaze_link_missing: { status: 409, error: "Pour lancer depuis l'espace d'une créature, il faut la Perception transférée sur elle (action Bonus, jusqu'à la fin du prochain tour)." },
   gaze_too_far: { status: 409, error: "La créature liée est à plus de 18 m : le sort ne peut pas partir de son espace." },
   save_gm_only: { status: 409, error: "Un sort à jet de sauvegarde se résout par le MJ." },

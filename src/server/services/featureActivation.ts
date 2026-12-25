@@ -55,6 +55,7 @@ import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { beteDuPartage } from "@/src/core/rules/compagnonPrimitif";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
 import { armeALier } from "@/src/core/rules/armeImpregnee";
@@ -1360,8 +1361,22 @@ export async function activateFeature(
       else signes.push({ kind: "effect_remove", id: row.id });
     }
   }
-  for (const effet of plan.plan.applied) {
-    const porteur = bearerOf(effet, participants, pcEntityIds);
+  // V4-197 (Partage des sorts) : à la table, un sort lancé sur soi touche aussi la bête du rôdeur, debout, à portée.
+  let beteDuSort: string | null = null;
+  let lignesDuPartage = participants;
+  if (params.spell && sheet.compagnon && sheet.compagnon.shareSpellsM > 0 && plan.plan.applied.some((a) => a.bearer === params.entityId)) {
+    // Le combat n'est lu ici que pour ce cas (un sort sur soi ne l'a pas fait lire plus haut).
+    if (!combatRow) {
+      const actif = await getActiveCombatForCampaign(supabase, params.campaignId);
+      if (actif?.status === "running") lignesDuPartage = params.callerIsGm ? await listCombatParticipants(supabase, actif.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: actif.id });
+    }
+    beteDuSort = beteDuPartage(lignesDuPartage, { maitreEntityId: params.entityId, creatures: sheet.compagnon.creatures, metres: sheet.compagnon.shareSpellsM });
+  }
+  const surLaBete = beteDuSort ? plan.plan.applied.filter((a) => a.bearer === params.entityId).map((a) => ({ ...a, bearer: `participant:${beteDuSort}`, instanceId: `${a.instanceId}:partage` })) : [];
+  const phrasesPartage: string[] = [];
+  if (surLaBete.length > 0) phrasesPartage.push(`Partage des sorts : ${lignesDuPartage.find((l) => l.id === beteDuSort)?.label ?? "la bête"} en profite aussi.`);
+  for (const effet of [...plan.plan.applied, ...surLaBete]) {
+    const porteur = bearerOf(effet, lignesDuPartage, pcEntityIds);
     const ligneEntiere = effectToRow(effet, params.ruleKey);
     const dureeGardee = dureesGardees.get(cleDePorteur(porteur, effet.effectId));
     const ligne = dureeGardee !== undefined ? { ...ligneEntiere, duration: dureeGardee as typeof ligneEntiere.duration } : ligneEntiere;
@@ -1472,6 +1487,7 @@ export async function activateFeature(
     phrasesFormes = await playFormsAndSummons(supabase, {
       campaignId: params.campaignId, combat: combatRow, participants, effects: plan.plan.effects, casterEntityId: params.entityId,
       ruleKey: params.ruleKey, callerIsGm: params.callerIsGm, worldId: campaign.worldId, locale: params.locale,
+      ...(sheet.compagnon ? { compagnon: { creatures: sheet.compagnon.creatures, pvGardes: state.companion_hp ?? null } } : {}),
     });
   }
 
@@ -1624,7 +1640,7 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
