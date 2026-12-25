@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   METAMAGIES,
+  optionQuiRemplaceLEmplacement,
+  sorcellerieAuLieuDEmplacement,
   coutDesMetamagies,
   creationEmplacement,
   metamagieApplicable,
@@ -243,5 +245,18 @@ describe("Compagnon draconique : sans Concentration", () => {
     expect(sansConcentrationDemandee("je convoque un dragon sans concentration")).toBe(true);
     expect(sansConcentrationDemandee("je convoque un dragon sans me concentrer")).toBe(true);
     expect(sansConcentrationDemandee("je convoque un dragon")).toBe(false);
+  });
+});
+
+describe("V4-197 — Sorcellerie psionique : le sort payé par les points", () => {
+  const aptitudes = [{ key: "psi", activation: { activations: [{ cast_options: [{ id: "psi", only_spells: ["mind-spike"], replaces_slot: true as const, no_components: true as const, cost: { resources: [{ key: "sorcery-points" }] } }] }] } }];
+  it("lit la phrase qui paie par les points", () => {
+    expect(sorcellerieAuLieuDEmplacement("Je lance piqûre mentale avec mes points de sorcellerie")).toBe(true);
+    expect(sorcellerieAuLieuDEmplacement("Je lance piqûre mentale par la sorcellerie")).toBe(true);
+    expect(sorcellerieAuLieuDEmplacement("Je lance piqûre mentale")).toBe(false);
+  });
+  it("trouve l'option pour un sort permis seulement", () => {
+    expect(optionQuiRemplaceLEmplacement(aptitudes, "mind-spike")).toEqual({ ruleKey: "psi", optionId: "psi", ressource: "sorcery-points", sansComposantes: true });
+    expect(optionQuiRemplaceLEmplacement(aptitudes, "fireball")).toBeNull();
   });
 });

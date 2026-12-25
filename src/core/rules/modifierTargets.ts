@@ -176,6 +176,8 @@ export const MODIFIER_TARGET_OPTIONS: readonly ModifierTargetOption[] = [
   { target: "opportunity_hit.move_half", category: "defense_trait" },
   // V4-197 (Ange vengeur) : un vol stationnaire, qui ne fait pas tomber (lu par le moteur).
   { target: "fly.hover", category: "defense_trait" },
+  // V4-197 (Révélation incarnée : Déplacement sinueux) : se dégager d'une empoignade pour 1,50 m de déplacement, sans jet.
+  { target: "escape.by_movement", category: "defense_trait" },
   /** V4-197 (Vision ombreuse) : dans les Ténèbres, Invisible pour qui ne le voit que par sa vision dans le noir. */
   { target: "sight.unseen_by_darkvision", category: "defense_trait" },
   // V4-197 (Rossée de racines) : à son tour, une arme lourde ou polyvalente au corps à corps joue aussi cette botte.
