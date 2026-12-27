@@ -8,6 +8,7 @@ import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "
 import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
+import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
@@ -196,6 +197,31 @@ export function villeDe(life: SceneLife): EventCity {
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
   return life.regime ?? effectiveEquilibrium(initialRegime(life.settlement));
+}
+
+/** V4-35 — les mœurs de la ville où la scène se tient ; rien en route, ou dans un monde sans mœurs. */
+function moeursDuLieu(scene: SceneState): Mores | undefined {
+  return scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.mores : undefined;
+}
+
+/**
+ * V4-35 — l'axe amitié d'un présent envers le personnage : ce qu'il en pense
+ * (`connue`), plus l'accueil que sa ville fait aux étrangers, tant qu'aucun
+ * vrai lien n'est fait. Une personne à gages ou un compagnon n'est pas un
+ * habitant qui reçoit : son attitude reste la sienne.
+ */
+export function amitieDansLaScene(scene: SceneState | null, personne: string, connue: number | null): number | null {
+  if (scene === null) return connue;
+  const aGages = Object.values(scene.gages ?? {}).some((gens) => gens.some((g) => g.entityId === personne));
+  const suit = [...Object.values(scene.compagnons ?? {}), ...Object.values(scene.familiers ?? {})].some((c) => c.entityId === personne);
+  return aGages || suit ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
+}
+
+/** V4-35 — les mœurs de la ville pour la narration, à part, réservées au MJ : le récit les montre par les gens. */
+export function secretDesMoeurs(scene: SceneState | null): { name: string; text: string }[] {
+  const mores = scene === null ? undefined : moeursDuLieu(scene);
+  const phrase = mores === undefined ? null : phraseDesMoeurs(mores);
+  return phrase === null ? [] : [{ name: "Mœurs de la ville", text: `La ville est ${phrase}. Cela se voit à la conduite des gens d'ici ; montre-le par leurs gestes, sans l'expliquer.` }];
 }
 
 /**

@@ -3,6 +3,7 @@ import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
+import type { MoeursSim } from "./moeurs";
 import type { ReligionsSim } from "./religions";
 
 /**
@@ -321,6 +322,8 @@ export interface WorldSimState {
   rattrapage?: RattrapageSim;
   /** V3.2-199 — les religions ; absentes quand la carte n'en a pas (ou pour un instantané écrit avant). */
   religions?: ReligionsSim;
+  /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
+  moeurs?: MoeursSim;
 }
 
 /**

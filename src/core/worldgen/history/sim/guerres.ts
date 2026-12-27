@@ -1,6 +1,7 @@
 import * as Co from "./couches";
 import { pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
+import { facteurDeGuerre } from "./moeurs";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -635,8 +636,9 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
       // que la carte donne à l'attaquant) ; en phase stricte, un État hors carte ne déclare plus de guerre.
-      let cab = ab.chance;
-      let cba = ba.chance;
+      // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
+      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]);
+      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]);
       if (year >= tp.convergence) {
         if (u >= (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
         cab *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, a, b);

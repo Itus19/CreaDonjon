@@ -5,6 +5,7 @@ import { MOTIVES, type Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { ARCHETYPES_DE_DEPART } from "../worldgen/archetypes";
+import { convictionsDansLaVille, temperamentDansLaVille, type Mores } from "../worldgen/moeurs";
 import { deriveSeed } from "../worldgen/seed";
 import type { CastPerson, CastPool, CastRelation } from "./casting";
 import type { IntrigueEvent, IntrigueState, ResolvedEffect } from "./progress";
@@ -108,6 +109,16 @@ function pickWeighted(rng: SeededRng, items: readonly [string, number][]): strin
 
 const labelOf = (archetype: string) => (ARCHETYPES_DE_DEPART.find((a) => a.key === archetype)?.label ?? archetype).toLowerCase();
 
+/**
+ * V4-35 — une personne calculée, telle que les mœurs de sa ville l'ont faite :
+ * son tempérament déplacé, ses convictions tirées autour d'elles à graine
+ * fixe, avec son écart à elle. Inchangée dans une ville sans mœurs.
+ */
+export function avecLesMoeurs<T extends CastPerson>(personne: T, mores: Mores | undefined, graine: number): T {
+  if (mores === undefined) return personne;
+  return { ...personne, poles: temperamentDansLaVille(personne.poles, mores), valeurs: { ...convictionsDansLaVille(mores, deriveSeed(graine, personne.id)), ...personne.valeurs } };
+}
+
 export function notablesOfCity(settlement: SettlementBlockData, siteId: string): { people: Notable[]; relations: CastRelation[] } {
   const rng = new SeededRng(deriveSeed(settlement.seed, "notables"));
   const count = clamp(Math.round(8 + 4 * Math.log10(Math.max(100, settlement.population) / 100)), 8, 24);
@@ -155,7 +166,7 @@ export function notablesOfCity(settlement: SettlementBlockData, siteId: string):
     ];
     for (const [p, tire] of tirages) if (chance(p)) tire();
   }
-  return { people, relations };
+  return { people: people.map((n) => avecLesMoeurs(n, settlement.history_present?.mores, settlement.seed)), relations };
 }
 
 /**
