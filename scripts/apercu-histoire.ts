@@ -19,6 +19,8 @@ import { COUCHES, type Couche } from "../src/core/worldgen/history/sim/couches";
 import { runSimulation } from "../src/core/worldgen/history/sim/pas";
 import { ecartDeLEtat, fenetreDeConvergence } from "../src/core/worldgen/history/sim/convergence";
 import { indexerMonde } from "../src/core/worldgen/history/sim/monde";
+import { ecartsDesMoeurs, moresAuRang } from "../src/core/worldgen/history/sim/moeurs";
+import { phraseDesMoeurs } from "../src/core/worldgen/moeurs";
 import { simulateHistory } from "../src/core/worldgen/history/simulate";
 import { chronicleToTimelineEntries } from "../src/core/worldgen/history/timeline";
 
@@ -151,6 +153,20 @@ for (const row of summarizeByCentury(sim.journal, sim.startYear, world.presentYe
   console.log(
     `  ${`${row.from} à ${row.to}`.padEnd(14)}  ${moyenne(richesseParAnnee).toFixed(2).padStart(8)}  ${moyenne(tresorParAnnee).toFixed(1).padStart(6)}  ${String(ors).padStart(9)}  ${String(eresEco.length - ors).padStart(6)}`,
   );
+}
+
+// V4-35 (spec §14.6) — les mœurs : ce qui rapproche, et le ton des capitales, en mots.
+if (sim.state.moeurs) {
+  const m = sim.state.moeurs;
+  const { proche, loin } = ecartsDesMoeurs(sim);
+  const ton = (valeurs: readonly number[], i: number, genre: "f" | "m") => phraseDesMoeurs(moresAuRang(valeurs, i), genre) ?? "aux mœurs mesurées";
+  console.log(`\nMœurs : écart ${proche.toFixed(3)} entre villes reliées, ${loin.toFixed(3)} entre villes d'États différents (0 : les mêmes, 1 : opposées en tout).`);
+  for (const s of sim.state.states.filter((x) => x.founded && x.mort === null)) {
+    const c = sim.monde.siteIds.indexOf(s.capitalSiteId);
+    if (c < 0) continue;
+    const peuple = sim.monde.peuple[c];
+    console.log(`  ${s.name.padEnd(24)} ${ton(m.villes, c, "m")}${peuple < sim.monde.peupleIds.length ? ` (son peuple, au départ : ${ton(m.peuples, peuple, "m")})` : ""}`);
+  }
 }
 
 // Les cibles de réglage (spec §12.8).

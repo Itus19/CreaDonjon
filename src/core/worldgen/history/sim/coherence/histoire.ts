@@ -1,6 +1,7 @@
 import type { SimEvent } from "../journal";
 import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
+import { ecartsDesMoeurs } from "../moeurs";
 import type { Mesure, Passage, Verification } from "./banc";
 
 /**
@@ -303,6 +304,18 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
       let pire = 0;
       for (let y = 100; y < pop.length; y++) if (pop[y - 100] > 0) pire = Math.max(pire, 1 - pop[y] / pop[y - 100]);
       return par(pire, 1);
+    },
+  },
+
+  // — Les mœurs (V4-35, §14.6) —
+  {
+    cle: "moeurs_des_villes_reliees",
+    libelle: "Écart de mœurs entre villes reliées, en part de l'écart entre villes d'États différents",
+    max: 0.7,
+    pourcent: true,
+    mesure: (p) => {
+      const { proche, loin } = ecartsDesMoeurs(p.sim);
+      return par(proche, loin);
     },
   },
 

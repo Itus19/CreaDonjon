@@ -36,15 +36,16 @@ export interface MoeursSim {
 export interface TravailMoeurs {
   /** Ce qu'apportent les migrants de l'année, pondéré par leur nombre. */
   arrivees: Float64Array;
-  suivant: Float64Array;
   delta: Float64Array;
   /** La proximité de chaque voisine (`monde.voisins`). */
   proximite: readonly (readonly number[])[];
   /** Le courant de l'année de chaque région. */
   courant: Float64Array;
   indiceDe: Map<string, number>;
-  /** La religion première de chaque ville au début du pas. */
+  /** La religion première de chaque ville au début du pas ; −2 pour une ville qui ne vit pas. */
   foi: Int32Array;
+  /** Les mœurs des villes au début du pas. */
+  avant: Float64Array;
 }
 
 /** Un peuple tire chaque axe entre −0,8 et 0,8 ; une ville s'écarte de ses peuples de 0,15 au plus au départ. */
@@ -109,12 +110,12 @@ export function travailMoeurs(monde: MondeSim, state: WorldSimState): TravailMoe
   const n = monde.siteIds.length;
   return {
     arrivees: new Float64Array(state.moeurs ? n * NB_AXES : 0),
-    suivant: new Float64Array(n * NB_AXES),
     delta: new Float64Array(NB_AXES),
     proximite: monde.voisinsKm.map((kms) => kms.map((km) => 1 / (1 + km / 50))),
     courant: new Float64Array(monde.regionIds.length * NB_AXES),
     indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])),
-    foi: new Int32Array(n).fill(-1),
+    foi: new Int32Array(n),
+    avant: new Float64Array(n * NB_AXES),
   };
 }
 
@@ -151,6 +152,33 @@ export function ecartDesMoeurs(m: MoeursSim, i: number, j: number): number {
   return somme / (2 * NB_AXES);
 }
 
+/**
+ * Pour le réglage (aperçu, banc de cohérence) : l'écart moyen entre deux
+ * villes reliées, et entre deux villes prises loin l'une de l'autre dans
+ * l'ordre des indices et tenues par deux États. Zéro quand rien n'est mesurable.
+ */
+export function ecartsDesMoeurs(sim: { state: WorldSimState; monde: MondeSim }): { proche: number; loin: number } {
+  const m = sim.state.moeurs;
+  const n = sim.monde.siteIds.length;
+  const vit = (i: number) => sim.state.sites[i].founded;
+  const sommes = { proche: 0, nProche: 0, loin: 0, nLoin: 0 };
+  for (let i = 0; m !== undefined && i < n; i++) {
+    if (!vit(i)) continue;
+    for (const j of sim.monde.voisins[i]) {
+      if (!vit(j)) continue;
+      sommes.proche += ecartDesMoeurs(m, i, j);
+      sommes.nProche += 1;
+    }
+    for (let k = 1; k <= 3; k++) {
+      const j = (i + Math.floor((k * n) / 4)) % n;
+      if (j === i || !vit(j) || sim.monde.voisins[i].includes(j) || sim.state.politique.maitre[i] === sim.state.politique.maitre[j]) continue;
+      sommes.loin += ecartDesMoeurs(m, i, j);
+      sommes.nLoin += 1;
+    }
+  }
+  return { proche: sommes.nProche > 0 ? sommes.proche / sommes.nProche : 0, loin: sommes.nLoin > 0 ? sommes.loin / sommes.nLoin : 0 };
+}
+
 /** Le goût de la liberté d'une ville (−1 : on y obéit), 0 sans mœurs. */
 export function liberteDe(state: WorldSimState, i: number): number {
   return state.moeurs?.villes[i * NB_AXES + AXE_LIBERTE] ?? 0;
@@ -175,7 +203,9 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
   const m = state.moeurs;
   if (m === undefined || (year - state.startYear) % PAS_DES_MOEURS !== 0) return;
   const A = NB_AXES;
-  const v = m.villes;
+  const n = monde.siteIds.length;
+  const v = t.avant;
+  v.set(m.villes);
   const pop = state.population.pop;
   const maitre = state.politique.maitre;
   const relation = state.politique.relation;
@@ -186,10 +216,10 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
 
   for (let g = 0; g < monde.regionIds.length; g++) for (let a = 0; a < A; a++) t.courant[g * A + a] = COURANT * bruit(1_000_000 + g, 2 * a);
 
-  if (r) for (let i = 0; i < monde.siteIds.length; i++) t.foi[i] = state.sites[i].founded ? religionPremiere(r, i) : -1;
+  for (let i = 0; i < n; i++) t.foi[i] = !state.sites[i].founded ? -2 : r ? religionPremiere(r, i) : -1;
 
-  for (let i = 0; i < monde.siteIds.length; i++) {
-    if (!state.sites[i].founded) continue;
+  for (let i = 0; i < n; i++) {
+    if (t.foi[i] === -2) continue;
     const d = t.delta;
     d.fill(0);
     let peur = 0;
@@ -201,7 +231,7 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     const passage = state.economie.ouverture[i] * (1 + 0.5 * v[i * A + AXE_OUVERTURE]);
     for (let q = 0; q < voisins.length; q++) {
       const j = voisins[q];
-      if (!state.sites[j].founded) continue;
+      if (t.foi[j] === -2) continue;
       const f = maitre[j] ?? -1;
       const poids = (t.proximite[i][q] * pop[j]) / (pop[i] + pop[j] + 1);
       const craint = e >= 0 && f >= 0 && e !== f && relation[e][f] < CRAINTE;
@@ -227,12 +257,8 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     for (let a = 0; a < A; a++) {
       const k = i * A + a;
       const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? INFLEXION * bruit(i, 1) : 0);
-      t.suivant[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
+      m.villes[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
     }
-  }
-  for (let i = 0; i < monde.siteIds.length; i++) {
-    if (!state.sites[i].founded) continue;
-    for (let a = 0; a < A; a++) v[i * A + a] = t.suivant[i * A + a];
   }
 }
 

@@ -25,7 +25,7 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
-| [V4-35](35-les-moeurs-des-peuples.md) | ☐ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent |
+| [V4-35](35-les-moeurs-des-peuples.md) | ☑ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent |
 | [V4-36](36-plusieurs-reponses-a-une-crise.md) | ☐ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse |
 | [V4-37](37-une-langue-de-nommage-par-peuple.md) | ☐ | Opus | sans | Une langue de nommage par peuple |
 | [V4-38](38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix |
