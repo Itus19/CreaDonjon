@@ -1,7 +1,7 @@
 "use client";
 
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
-import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
+import { estNonIdentifie, planteInconnue, potionInconnueVue } from "@/src/core/rules/identification";
 
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { contenancesDuSac, lbToKg, type EncumbranceResult } from "@/src/core/rules/encumbrance";
@@ -264,6 +264,7 @@ export default function FicheJouableSac({
                 )}
                 {precision && <span className="truncate text-xs text-ink-muted">({precision})</span>}
                 {item.qty !== 1 && <span className="text-xs text-ink-muted">× {item.qty}</span>}
+                {planteInconnue(item) && <PastilleObjetInconnu inconnu maudit={false} peutGouter={false} />}
                 {(estNonIdentifie(item) || item.curse_known) && (
                   <PastilleObjetInconnu
                     inconnu={estNonIdentifie(item)}

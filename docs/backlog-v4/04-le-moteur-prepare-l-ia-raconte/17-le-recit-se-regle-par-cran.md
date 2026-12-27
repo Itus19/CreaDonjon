@@ -1,4 +1,4 @@
-# ☐ V4-17 — Le récit en texte simple, réglé par un cran selon la machine · `M` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V4-17 — Le récit en texte simple, réglé par un cran selon la machine · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,12 +14,19 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : libellés dans `messages/`, planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] En texte simple, la requête envoyée n'a ni `tools` ni `response_format` (test).
-- [ ] Le même tour joué aux trois crans donne le même résultat de jeu ; seuls le contexte et la longueur demandée changent (test).
-- [ ] Le cran se change en cours de partie et vaut dès le tour suivant.
-- [ ] Les tests actuels de la narration passent sans modification.
+- [x] En texte simple, la requête envoyée n'a ni `tools` ni `response_format` (test).
+- [x] Le même tour joué aux trois crans donne le même résultat de jeu ; seuls le contexte et la longueur demandée changent (test).
+- [x] Le cran se change en cours de partie et vaut dès le tour suivant.
+- [x] Les tests actuels de la narration passent sans modification.
 - [ ] Sur la Surface, un tour au cran `petit` reçoit un récit (vérification à la main, bloc de fin du backlog).
 
 **Dépend de.** V4-20.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026, esquisse A choisie par l'auteur).
+- **Les crans** : `recit.cran` vaut `aucun`, `petit`, `moyen` ou `grand` (`src/core/campaigns/recit.ts`), aucune migration. `src/core/ai/cransDuRecit.ts` dit, pour chacun, la longueur (80 à 150, 150 à 250, 300 à 400 mots), les budgets de consigne et de contexte, et les sections qui entrent.
+- **La conteuse** : `src/core/ai/conteuse.ts` écrit la consigne et le contexte courts, rangés du plus stable au plus changeant ; quand le budget déborde, les sections de confort sortent, jamais les faits du tour. `src/server/ai/soloConteuse.ts` fait l'appel : un seul, sans outil ni schéma.
+- **Rien du texte n'est relu** (ADR 0148, point 4) : ni nom révélé, ni page, ni portrait. `soloConteuse.test.ts` le verrouille. Les secrets du MJ n'entrent à aucun cran (point 6), les prix seulement si on les demande.
+- **L'ancien récit** reste au cran grand, derrière l'interrupteur « L'IA propose encore des quêtes et des rumeurs » (`ia_propose`, allumé d'office). Une partie d'avant, comme une partie neuve, y reste tant qu'on n'y touche pas : rien ne change sans un geste.
+- **Le cran conseillé** : chaque récit garde le temps qu'il a pris (`payload.mesure` de son événement) ; `GET /api/solo/cran` rend le plus grand cran qui tient en 40 s (sous le délai de 45 s de l'adaptateur), ou `petit` quand la plupart des derniers appels n'ont rien rendu.
+- **Aux crans petit et moyen**, ni modèle d'embedding ni portrait de PNJ ne s'ajoutent au tour.
+- **Attend d'autres tickets** : ce que l'ancien récit proposait (V4-21 à V4-24), le portrait (V4-31), le récit écrit sous les yeux et le délai de 45 s (V4-18), la consigne revue par Fable et le bouton « MJ » (V4-19), la phrase que le lexique ne lit pas, qui coûte encore un appel de classement (V4-25).

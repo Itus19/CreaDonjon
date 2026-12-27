@@ -9,6 +9,7 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 - **Le sosie** : sur un échec, une plante qui a un `lookalike` peut être prise pour lui. Le personnage croit tenir la bonne ; le moteur sait la vraie (règle 5 : la vraie nature ne part pas au client tant qu'elle n'est pas sue).
 - **Apprendre autrement** : une herboriste ou un PNJ du métier la nomme ; y goûter révèle l'effet.
 - **S'en servir**, chiffres pris dans les règles (règle 8, ADR 0149 §6) : manger (`edible` : nourriture de `src/core/rules/survival.ts`) ; `toxic` : un des gabarits de poison des règles ; `medicinal` : ingrédient des recettes du matériel d'herboriste (potion de soins, antitoxine) telles que V4-89 (fabriquer des objets) les rend jouables ; les poisons suivent V4-94 ; vendre (prix d'après la rareté et la réserve).
+- **D'où l'on part** (V4-76) : une plante inconnue est au sac avec `wild.known: false` et ses signes ; sa clé est dans `inventory_item_secrets` (`species`). La reconnaître fait naître sa page et remplace la ligne sans page des « Trouvailles » du lieu. Aujourd'hui, tout ce qui est `common` est reconnu, ainsi que toute bête : ce ticket remplace cette règle (`known` dans `src/core/nature/recolte.ts`).
 - Les variantes altérées par la magie sont l'objet de V4-99 : ne pas les faire ici.
 - Interface : esquisses d'abord (consigne de l'auteur du 7 décembre) pour l'affichage d'une plante inconnue ou reconnue dans l'inventaire et le wiki.
 

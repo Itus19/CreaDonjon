@@ -29,11 +29,15 @@ export function ligneDeRoute(voyage: Voyage): string {
 }
 
 /** La consigne qui suit la ligne de route (une vraie instruction, hors balise). */
-export const ROAD_INSTRUCTION =
+export const ROAD_STORY_INSTRUCTION =
   "Consigne de route : raconte la portion de chemin en accéléré, en un ou deux paragraphes : le paysage du terrain traversé, le temps qu'il fait, la fatigue, un détail du bord du chemin. " +
   "S'il y a un imprévu, termine sur lui sans le résoudre. S'il y a une halte, termine à la halte. " +
-  "N'annonce jamais une arrivée, une durée, une distance ni un incident que le moteur n'a pas donnés : ils viennent de lui seul. " +
-  "Un détail de décor qui mérite de rester (un calvaire, une borne, un arbre foudroyé) va dans world_note sur le lieu, aspect recit.";
+  "N'annonce jamais une arrivée, une durée, une distance ni un incident que le moteur n'a pas donnés : ils viennent de lui seul.";
+
+/** La même, pour l'ancien récit structuré (V4-17) : il peut encore proposer une note au wiki. */
+export const ROAD_INSTRUCTION =
+  ROAD_STORY_INSTRUCTION +
+  " Un détail de décor qui mérite de rester (un calvaire, une borne, un arbre foudroyé) va dans world_note sur le lieu, aspect recit.";
 
 /**
  * V3.2-230 — Ce que l'écran montre du voyage : destination, km restants,
