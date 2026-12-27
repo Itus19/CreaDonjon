@@ -27,6 +27,7 @@ import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
 import { recollerFil } from "@/lib/solo/recollerFil";
 import { relireAuRetour } from "@/lib/ui/relireAuRetour";
+import { useSurPhraseProposee } from "@/components/solo/phraseProposee";
 
 /**
  * V3-B2 — Les deux moitiés de l'écran solo : la scène, puis le tour.
@@ -168,6 +169,8 @@ export default function SoloScreen({
   /** V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, relu avec le fil. */
   /** V4-114 : la phrase qu'« Obéir » pose dans le champ (l'attaque de Confusion), lue par la barre comme une frappe. */
   const [texteAProposer, setTexteAProposer] = useState<{ id: number; texte: string } | null>(null);
+  const proposer = useCallback((texte: string) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte })), []);
+  useSurPhraseProposee(proposer);
   const [conduiteDuPj, setConduiteDuPj] = useState<ConduiteDuPjVue | null>(null);
   // V3.2-14 : le PNJ qui a parlé au dernier tour (sa réplique la plus récente), pour le halo de la bande du Monde.
   const interlocuteur = useMemo(() => {
@@ -590,7 +593,7 @@ export default function SoloScreen({
         <Comptoir
           comptoir={pending !== null || mort ? undefined : donneesBarre.trade.comptoir}
           occupe={tourEnCours}
-          onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
+          onProposer={proposer}
         />
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}

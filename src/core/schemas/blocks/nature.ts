@@ -69,3 +69,25 @@ export function noterUnLieu(data: SpeciesBlockData, lieu: SpeciesBlockData["find
   const id = (f: SpeciesBlockData["finds"][number]) => (f.place.kind === "entity" ? f.place.id : f.name);
   return { ...data, finds: [lieu, ...data.finds.filter((f) => id(f) !== id(lieu))].slice(0, SPECIES_PLACES_MAX) };
 }
+
+/** V4-77 — l'inconnue a un nom : la ligne de ses signes devient celle de sa page, à sa date. `null` : elle n'y est pas. */
+export function nommerUneTrouvaille(data: PlaceFindsBlockData, p: { signs: string; page: PlaceFind["page"]; name: string }): { data: PlaceFindsBlockData; trouvee: PlaceFind } | null {
+  const avant = data.entries.find((e) => e.page === null && e.name.toLowerCase() === p.signs.toLowerCase());
+  if (!avant) return null;
+  const trouvee: PlaceFind = { ...avant, page: p.page, name: p.name };
+  const memePage = (e: PlaceFind) => e.page?.kind === "entity" && p.page?.kind === "entity" && e.page.id === p.page.id;
+  return { data: { ...data, entries: data.entries.flatMap((e) => (e === avant ? [trouvee] : memePage(e) ? [] : [e])) }, trouvee };
+}
+
+/** V4-77 — on s'était trompé ici : la vraie plante prend la date du sosie, et sa place s'il n'y en avait pas de vrai. */
+export function corrigerUneTrouvaille(data: PlaceFindsBlockData, p: { sosie: string; page: PlaceFind["page"]; name: string; family: PlaceFind["family"]; toutEtaitFaux: boolean }): { data: PlaceFindsBlockData; trouvee: PlaceFind } | null {
+  const sosie = data.entries.find((e) => e.page?.kind === "entity" && e.page.id === p.sosie);
+  if (!sosie) return null;
+  const trouvee: PlaceFind = { ...sosie, page: p.page, name: p.name, family: p.family };
+  return { data: noterDesTrouvailles({ ...data, entries: p.toutEtaitFaux ? data.entries.filter((e) => e !== sosie) : data.entries }, [trouvee]), trouvee };
+}
+
+/** V4-77 — ce lieu n'en portait pas : on s'était trompé. */
+export function oublierUnLieu(data: SpeciesBlockData, lieu: string): SpeciesBlockData {
+  return { ...data, finds: data.finds.filter((f) => !(f.place.kind === "entity" && f.place.id === lieu)) };
+}

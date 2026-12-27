@@ -21,6 +21,7 @@ import { zTrainDeVieEtat, type TrainDeVieEtat } from "./trainDeVie";
 import { ENGAGES_MAX, zEngagement, type Engagement } from "./gages";
 import { zUsagesDuJour, type UsagesDuJour } from "./sortsPayants";
 import { LIENS_D_HERITAGE, type LienDHeritage } from "./heritage";
+import { BIOMES, type Biome } from "../worldgen/biomes";
 import { CARTE_PROCHE_MAX, type LieuDeLaCarte } from "../worldgen/reveal";
 import { zDecouverteDifferee, DECOUVERTES_MAX, type DecouverteDifferee } from "../worldgen/pickpocket";
 import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
@@ -205,6 +206,8 @@ export interface SceneState {
   marchandage?: Marchandage;
   /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
   prelevements?: PrelevementGarde[];
+  /** V4-77 : le pays où chaque personnage a commencé ; il en reconnaît les plantes communes. Facultatif, sans changer `__v`. */
+  terroir?: Record<string, Biome>;
   /**
    * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
    * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
@@ -686,6 +689,7 @@ export const zSceneState = z.object({
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
+  terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),
   room: z
     .object({ locationId: z.string().min(1), name: z.string().min(1).max(80), description: z.string().max(600), anchored: z.boolean() })
     .nullable()
