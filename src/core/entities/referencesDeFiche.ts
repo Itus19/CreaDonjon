@@ -1,5 +1,6 @@
 import { zCharacterBlockData } from "../schemas/blocks/character";
 import { zInventoryBlockData } from "../schemas/blocks/inventory";
+import { zPlaceFindsBlockData, zSpeciesBlockData } from "../schemas/blocks/nature";
 import { zSpellcastingBlockData } from "../schemas/blocks/spellcasting";
 import type { BlockReference } from "../schemas/blocks/reference";
 
@@ -32,6 +33,12 @@ export function referencesDeFiche(blockType: string, data: unknown): { ruleKeys:
   } else if (blockType === "spellcasting") {
     const parsed = zSpellcastingBlockData.safeParse(data);
     if (parsed.success) for (const spell of parsed.data.known) refs.push(spell.ref);
+  } else if (blockType === "species") {
+    const parsed = zSpeciesBlockData.safeParse(data);
+    if (parsed.success) for (const f of parsed.data.finds) refs.push(f.place);
+  } else if (blockType === "place_finds") {
+    const parsed = zPlaceFindsBlockData.safeParse(data);
+    if (parsed.success) for (const e of parsed.data.entries) if (e.page) refs.push(e.page);
   }
   return {
     ruleKeys: [...new Set(refs.flatMap((r) => (r.kind === "rule" ? [r.key] : [])))],

@@ -289,6 +289,12 @@ export function pressionDeLaContree(gardes: readonly PrelevementGarde[], contree
   return out;
 }
 
+/** V4-76 — les prises déjà faites aujourd'hui dans ce coin, d'après la trace gardée ; 0 si la dernière date d'un autre jour. */
+export function prisesDuJour(gardes: readonly PrelevementGarde[], contree: string, famille: ReserveFamily, jour: number): number {
+  const trace = gardes.find((g) => g.contree === contree && g.famille === famille && g.jour === jour);
+  return trace ? trace.crans / CRANS_PAR_PRISE[famille] : 0;
+}
+
 /** Ajoute un prélèvement ; ce dont la nature s'est remise s'efface, puis les traces les plus légères au-delà du plafond. */
 export function noterUnPrelevement(gardes: readonly PrelevementGarde[], p: { contree: string; famille: ReserveFamily; quantite: number; date: DateDeNature }): PrelevementGarde[] {
   const crans = prelever(pressionDeLaContree(gardes, p.contree, p.date), p.famille, p.quantite)[p.famille] ?? 0;
