@@ -1,6 +1,7 @@
 import "server-only";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { cleServiceRole } from "@/lib/supabase/cleService";
 
 /**
  * Troisieme (et seul autre) trou confine dans le client service-role, a
@@ -22,7 +23,7 @@ import type { Database } from "@/src/types/database";
 export function createAccountAuthServiceClient() {
   return createSupabaseClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    cleServiceRole(),
     { auth: { persistSession: false } },
   );
 }

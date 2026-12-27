@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zMores } from "../../worldgen/moeurs";
 
 /**
  * V3.2-193 (spec §7.2) — le résumé compact de l'histoire simulée, gardé dans
@@ -104,6 +105,12 @@ export const zHistoryPresent = z.object({
   regions: z.array(zPresentRegion).max(5_000),
   /** V4-84 — absent d'un résumé écrit avant ce ticket : chaque État en guerre resserre alors ses routes sans les fermer. */
   wars: z.array(zPresentGuerre).max(500).optional(),
+  /**
+   * V4-35 (specs/histoire-du-monde.md §14) — les mœurs, en dixièmes : celles
+   * des villes qui vivent, et celles dont chaque peuple est parti. Absent d'un
+   * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
+   */
+  mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

@@ -1,5 +1,6 @@
 "use server";
 
+import { origineDesEmails } from "@/lib/poste/mode";
 import { createClient } from "@/lib/supabase/server";
 import { forgotPasswordSchema } from "@/lib/auth/schemas";
 
@@ -19,7 +20,7 @@ export async function requestPasswordReset(
   }
 
   const supabase = await createClient();
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
+  const siteUrl = origineDesEmails();
   // resetPasswordForEmail ne revele deja pas si l'adresse existe (Supabase
   // renvoie succes dans les deux cas) ; on ignore aussi son eventuelle
   // erreur pour ne jamais faire varier la reponse selon l'adresse saisie.

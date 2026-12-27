@@ -9,7 +9,7 @@ import { getActiveCombatForCampaign, listCombatParticipants, type CombatParticip
 import { getCampaignById } from "@/src/server/repos/campaigns";
 import { voitLePoint } from "@/src/server/services/combatPerception";
 import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
-import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lireTeleport, signerTeleport, TELEPORT_JETON } from "@/src/server/services/jetonsDeDeplacement";
 import { getEntityRuntimeState, applyRuntimeStateChange } from "@/src/server/services/runtimeState";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -44,7 +44,7 @@ export async function annonceDeTeleportation(
   const lignes = p.callerIsGm ? await listCombatParticipants(supabase, combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: p.campaignId, combatId: combat.id });
   const moi = lignes.find((l) => l.entity_id === p.entityId);
   if (!moi || !posDe(moi)) return annonce;
-  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit }, engineSigningKeyFromEnv());
+  const jeton = signerTeleport({ combatId: combat.id, participantId: moi.id, entityId: p.entityId, porteeM: p.porteeM, decrit: p.decrit }, cleDesJetons());
   return { ...annonce, pose: { jeton, participantId: moi.id, porteeM: p.porteeM } };
 }
 
@@ -67,7 +67,7 @@ export async function teleporterParLeJeton(
   supabase: TypedClient,
   p: { campaignId: string; entityId: string; jeton: string; destination: Point; fiche: CharacterActionContext; callerIsGm: boolean; userId: string; locale: Locale },
 ): Promise<{ ok: true } | { ok: false; reason: TeleportParJetonRefus }> {
-  const lu = lireTeleport(p.jeton, engineSigningKeyFromEnv());
+  const lu = lireTeleport(p.jeton, cleDesJetons());
   if (!lu || lu.entity !== p.entityId) return { ok: false, reason: "invalid_token" };
   const emis = Date.parse(lu.iat);
   const etat = await getEntityRuntimeState(supabase, p.entityId, p.campaignId);

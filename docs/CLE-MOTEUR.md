@@ -7,6 +7,8 @@ V3.1-104, ADR 0041. Quand un joueur cible un adversaire, le moteur (le serveur) 
 
 Sans clé posée, le MJ joue normalement (il écrit directement) ; seul le ciblage par un joueur (V3.1-107) refuse, avec une erreur explicite.
 
+**L'app installée n'a jamais cette clé** (V4-4, ADR 0187). Quand elle a besoin d'une signature (une réaction en solo, un jet à la table menée), elle la demande au portail : `POST /api/moteur/signature`, avec la session de la personne. Le portail signe seulement si elle administre le monde de la partie. Faire tourner la clé ne demande donc rien sur les postes.
+
 ## Poser la clé (une fois)
 
 1. **Fabriquer une valeur**, sur ta machine, sans la coller nulle part ailleurs que dans les deux endroits ci-dessous :

@@ -1,5 +1,6 @@
 "use client";
 
+import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
@@ -46,6 +47,12 @@ function LienReinitialisation({ lien }: { lien: string }) {
   );
 }
 
+/** La phrase du serveur quand il en donne une (« Ce geste se fait sur le portail », V4-4), sinon celle de l'écran. */
+async function lireErreur(res: Response, defaut: string): Promise<string> {
+  const corps = (await res.json().catch(() => null)) as { error?: string } | null;
+  return corps?.error ?? defaut;
+}
+
 /**
  * « Forcer une réinitialisation » : la requête d'`AccountAdminRow` d'avant,
  * partagée entre la ligne « à traiter » et le menu ⋮ d'un compte.
@@ -60,11 +67,11 @@ function useForcerReinitialisation(accountId: string, onForced: (id: string, lie
     const res = await fetch(`/api/admin/accounts/${accountId}/reset-password`, { method: "POST" });
     setBusy(false);
     if (!res.ok) {
-      setError("Échec de la génération du lien.");
+      setError(await lireErreur(res, "Échec de la génération du lien."));
       return;
     }
     const body = (await res.json()) as { url: string };
-    onForced(accountId, `${window.location.origin}${body.url}`);
+    onForced(accountId, `${origineDesLiens()}${body.url}`);
   }
   return { busy, error, forcer };
 }
@@ -137,6 +144,7 @@ function LigneCompte({
     const res = await fetch(`/api/admin/accounts/${account.id}/rulesets`);
     if (!res.ok) {
       setOwnedRulesets([]);
+      setErrorAutre(await lireErreur(res, "Impossible de lire les rulesets de ce compte."));
       return;
     }
     const body = (await res.json()) as { rulesets: { id: string; name: string }[] };
@@ -154,7 +162,7 @@ function LigneCompte({
     });
     setBusyAutre(false);
     if (!res.ok) {
-      setErrorAutre("Échec du transfert.");
+      setErrorAutre(await lireErreur(res, "Échec du transfert."));
       return;
     }
     setTransferring(false);
@@ -171,7 +179,7 @@ function LigneCompte({
     const res = await fetch(`/api/admin/accounts/${account.id}`, { method: "DELETE" });
     setBusyAutre(false);
     if (!res.ok) {
-      setErrorAutre("Échec de la suppression.");
+      setErrorAutre(await lireErreur(res, "Échec de la suppression."));
       return;
     }
     onDeleted();
@@ -308,7 +316,7 @@ function LigneLien({
   const [freshUrl, setFreshUrl] = useState<string | null>(null);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
-  const url = freshUrl ?? (invite.token ? `${window.location.origin}/rejoindre/${invite.token}` : null);
+  const url = freshUrl ?? (invite.token ? `${origineDesLiens()}/rejoindre/${invite.token}` : null);
   const copied = copiedUrl !== null && copiedUrl === url;
 
   async function savePassword() {
@@ -339,7 +347,7 @@ function LigneLien({
       return;
     }
     const body = (await res.json()) as { url: string };
-    setFreshUrl(`${window.location.origin}${body.url}`);
+    setFreshUrl(`${origineDesLiens()}${body.url}`);
   }
 
   /** Révoquer retire l'ACCÈS et plus seulement le jeton (V2.1-25) : le geste est confirmé. */

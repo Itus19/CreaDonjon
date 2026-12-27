@@ -1,6 +1,7 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { modePoste, origineDesEmails, urlDuPortail } from "@/lib/poste/mode";
 import { createClient } from "@/lib/supabase/server";
 import { loginSchema, tagSignupSchema, forgotPasswordByNameSchema } from "@/lib/auth/schemas";
 import { requestResetSchema } from "@/lib/auth/reinitialisation";
@@ -63,6 +64,9 @@ export async function createAccount(_prevState: ActionState, formData: FormData)
     return { error: parsed.error.issues[0]?.message ?? "Formulaire invalide." };
   }
 
+  // V4-4 : la création passe par la clé service-role, qu'un poste n'a pas. L'écran-titre y mène déjà au portail.
+  if (modePoste()) return { error: `Un compte se crée sur le portail : ${urlDuPortail()}` };
+
   const result = await createTagAccount(parsed.data);
   if (!result.ok) {
     return { error: "Impossible de créer le compte, réessayez." };
@@ -113,6 +117,6 @@ export async function requestResetAction(_prevState: RequestResetState, formData
     return { error: parsed.error.issues[0]?.message ?? "Ton nom ou ton email." };
   }
   const supabase = await createClient();
-  await demanderReinitialisation(supabase, parsed.data.identifier, process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000");
+  await demanderReinitialisation(supabase, parsed.data.identifier, origineDesEmails());
   return { success: true };
 }
