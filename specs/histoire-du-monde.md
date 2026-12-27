@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -636,3 +636,44 @@ Après le présent, une ville prise garde son nom : sa page le porte, et les gen
 ### 16.5 Mesures
 
 Un trieur qui a entendu cent noms de chaque peuple range ensuite plus de neuf noms sur dix du bon côté (test). Les langues pèsent 4 ko dans le résumé d'Anteau.
+
+## 17. Le milieu de vie (V4-40, 27 décembre)
+
+La terre explique la taille, la richesse et les mœurs des villes, et elle s'use. Code : `src/core/worldgen/milieu.ts` (ce qu'un lieu apporte), `history/sim/terres.ts` (la couche `terres`, entre le climat et les catastrophes).
+
+### 17.1 Ce qu'un lieu apporte
+
+- **Une fertilité**, de 0,03 à 1,3 : le sol du biome, la chaleur, l'eau et le relief. Un fleuve arrose une terre sèche.
+- **Un accès** : la côte, le fleuve, le nombre et la longueur des routes. Son contraire est l'isolement.
+- **Des ressources** : métal, sel, bois, pierre, métaux précieux et gemmes. L'export d'Azgaar les donne quand il a des gisements (dans la cellule de la ville ou à deux cellules près) ; sinon elles se tirent à graine fixe d'après le relief et le biome.
+
+### 17.2 La terre explique le passé, la carte tient le présent
+
+La carte dit combien il y a de grandes et de petites villes ; la terre dit lesquelles, dans le passé. On range donc les capacités de la carte de la plus grande à la plus petite, et on les donne aux villes de la meilleure terre à la moins bonne, avec une part de hasard (35 %) : un site moyen l'emporte parfois. Le monde nourrit ainsi autant de gens hier qu'aujourd'hui.
+
+De la moitié de l'histoire au début de la convergence (§6), chaque ville glisse en ligne droite vers la capacité de la carte, et sa population avec elle. L'écart de départ est borné pour que ce glissement reste lent. Le glissement est linéaire et non géométrique : le second vidait le monde à mi-chemin.
+
+### 17.3 La terre s'use
+
+- Une ville qui vit aux limites de sa terre l'use, plus vite sur une pente, un sol sec ou irrigué. Une terre morte nourrit 55 % de moins.
+- Au-delà de 40 % d'usure, elle peut **céder** (`land_ruined`), deux fois plus souvent pendant une sécheresse, qui en est alors la cause écrite. Cinq natures, selon le lieu : épuisement, ravinement, sel, poussière, déboisement. Des collines nues rendent les crues plus fréquentes.
+- Elle se remet en quelques siècles si on lui en demande moins ; les bois, plus lentement.
+- Au présent, la population de la carte compte déjà l'usure : la ville reste comme la carte la veut, et sa terre à bout se lit sur sa page.
+
+### 17.4 Ce que les autres couches en font
+
+- **Récoltes** : une famine où la terre pèse plus que le temps a pour cause `terre`, et renvoie au fait `land_ruined`.
+- **Économie** : la production suit l'accès, le climat et les ressources.
+- **Réponses (§15)** : une terre qui cède est une crise. Trois traces de plus : la jachère obligatoire, les terrasses, les bois gardés ; une terre pauvre pousse aussi à partir, à piller ou à changer de métiers.
+- **Mœurs (§14)** : une ville isolée diverge jusqu'à moitié plus vite.
+- **Guerres** : un État qui manque de métal, de sel ou de métaux précieux s'en prend 20 % plus souvent à un voisin qui en a (cause `convoitise`). Deux États dont un tiers occupe toute la frontière ne se déclarent plus la guerre.
+
+### 17.5 De près
+
+Les métiers d'une ville importée suivent sa terre (mines, salines, coupes, pêche) ; ses habitués les portent ; ses ressources se vendent sur place. La page de la ville dit ses ressources, que le MJ peut cocher, et sa terre à bout. Le récit reçoit ce que cela change à la vie des gens, comme un secret du lieu.
+
+### 17.6 Mesures (Anteau, 2 000 ans)
+
+188 terres cèdent, dont 127 forêts ; 157 villes ont une terre à bout au présent ; 299 famines viennent surtout de la terre. À l'an 1 000, fertilité et taille des villes sont liées à 0,7. La couche prend 135 ms ; la simulation entière reste à 3 s, comme avant.
+
+Deux mesures du banc de cohérence sortent un peu de leur cible, et vont à V4-232 : les villes ayant changé de maître (56 % pour 60 à 90) et les famines longues (50,1 % pour 30 à 50).
