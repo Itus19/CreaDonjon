@@ -3233,6 +3233,8 @@
     "coupAuButDetail": "the cantrip: this attack uses your spellcasting ability and costs the Magic action; extra radiant dice from level 5",
     "coupAuButRadiant": "Radiant damage",
     "coupAuButRadiantDetail": "with True Strike: the weapon's damage becomes radiant",
+    "crosseForce": "Force damage",
+    "crosseForceDetail": "Shillelagh: this club or quarterstaff hit deals force damage",
     "botteEnPlus": {
       "push": "Extra Push",
       "topple": "Extra Topple"

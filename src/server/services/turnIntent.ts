@@ -56,6 +56,7 @@ import type { ResolvedEffect, FiredEvent } from "@/src/core/rules/triggers";
 import { flooredRng, lightExtraDamageMod, resolveCheckRoll, resolveDamageRoll, separerDesTypes, modsDeLaFiche, weaponAttackAbility, type AdvantageState } from "@/src/core/rules/action";
 import { deDeBonusSigne, lancerUnDeDeBonus, rollDice } from "@/src/core/dice/roll";
 import { armeDeLIncantation, choisitLeRadiant, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
+import { choisitLaForce, frappeSousLaCrosse } from "@/src/core/rules/crosseDesDruides";
 import { offrirRelance, trancherRelance } from "@/src/core/rules/inspirationHeroique";
 import { UNARMED_ACTION_ID, UNARMED_TERMS_FR, unarmedStrike } from "@/src/core/rules/unarmedStrike";
 import { armesDAptitude, estArmeDAptitude } from "@/src/core/rules/armesDAptitude";
@@ -196,6 +197,14 @@ export interface ResolvedTurnRecord extends TurnRecord {
 function plancherDuTest(sheet: { planchersDuD20?: Readonly<Record<string, number>> }, ability: string): { d20_floor?: { value: number; label: string } } {
   const v = sheet.planchersDuD20?.[`check.${ability}`];
   return v ? { d20_floor: { value: v, label: "Plancher du d20" } } : {};
+}
+
+/** V4-195 (Crosse des druides) : un gourdin ou un bâton sous le sort, et la phrase demande la force (à chaque coup). */
+function frappeEnForce(ctx: CharacterActionContext, itemId: string, phrase: string): boolean {
+  if (!choisitLaForce(phrase)) return false;
+  const item = ctx.inventoryData?.items.find((i) => i.id === itemId);
+  const ref = item ? itemRef(item) : null;
+  return ref?.kind === "rule" && frappeSousLaCrosse(ref.key, ctx.sheet.armeDeSort);
 }
 
 function itemRef(item: InventoryItem): BlockReference | null {
@@ -1379,7 +1388,7 @@ export async function executeIntent(
       attack: { expression: attack.expression, total: attack.total, critical: attack.isCritical, critical_fail: attack.isCriticalFail, trace: attack.trace },
       ac,
       verdict: hit === null ? null : hit ? "hit" : "miss",
-      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : {}) } : null,
+      damage: damage ? { expression: damage.expression, total: damage.total, trace: damage.trace, ...(assomme ? { knock_out: true } : {}), ...(sortDArme && choisitLeRadiant(params.text) ? { damage_type: "radiant" } : frappeEnForce(ctx, choice.actionId, params.text) ? { damage_type: "force" } : {}) } : null,
       weapon: attackRoll.weaponLabel,
       // V4-195 (Coup au but) : le sort lancé, pour le journal (le coût se lit au tour, comme un sort : l'action Magie).
       ...(sortDArme ? { spell: { key: sortDArme.key, label: sortDArme.label, cost: sortDArme.cost } } : {}),

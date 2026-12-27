@@ -24,7 +24,7 @@ import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
 import type { ZoneDeSort } from "@/src/core/rules/npcSpells";
 import type { ParticipantCharacteristics } from "@/src/server/services/combats";
 import { useTextesJetCible } from "@/components/shell/useTextesJetCible";
-import { actionsDeMonstre, choixDuMagicien, connaitLeCoupAuBut, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
+import { actionsDeMonstre, choixDuMagicien, connaitLaCrosse, connaitLeCoupAuBut, interventionDivineProposee, sortsSansEmplacement, classerSort, ecoleDuSort, estUneArme, lancablesDeMonstre, zoneDuSort, type ActionAffichee, type DemandeJetCible, type GenreJetCible } from "@/lib/ui/initiative";
 import type { BlocEntiteLu } from "@/lib/ui/initiativeApi";
 import { PASTILLE_EPARGNE, PASTILLE_INTERVENTION, PASTILLE_SURCHARGE, preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { armeDuJet } from "@/lib/ui/armeDuJet";
@@ -369,7 +369,7 @@ function ActionsPersonnage({ blocs, legendaires, contexte }: { blocs: BlocEntite
   // V4-130 (esquisses A et B) : la Témérité et le Coup brutal au jet d'arme, ses effets aux dégâts.
   // V4-195 : Coup au but, si le sort est connu. V4-197 (Rossée de racines) : les bottes en plus de ses aptitudes.
   const bottesEnPlus = useMemo(() => bottesEnPlusDesAptitudes(aptitudes, blocsAptitudes), [aptitudes, blocsAptitudes]);
-  const barbare = usePastillesDuBarbare(classes, connaitLeCoupAuBut(sorts.success ? sorts.data : null), bottesEnPlus);
+  const barbare = usePastillesDuBarbare(classes, connaitLeCoupAuBut(sorts.success ? sorts.data : null), bottesEnPlus, connaitLaCrosse(sorts.success ? sorts.data : null));
   // V4-127 : un PNJ du wiki porte un bloc de stats ; ses sorts et actions à sauvegarde se lancent par le moteur.
   const lancables = useMemo(() => {
     const fiche = zStatblockBlockData.safeParse(blocs.find((b) => b.blockType === "statblock")?.data);
