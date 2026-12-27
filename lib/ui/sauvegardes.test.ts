@@ -81,18 +81,17 @@ describe("demandesARepondre et compteDuDe", () => {
   const pourMj = demande({ id: "c", target_user_id: null });
   const liste = [pourJoueuse, pourAutre, pourMj];
 
-  it("une joueuse ne voit que les siennes, moins celles laissées au MJ", () => {
-    expect(demandesARepondre(liste, { userId: "joueuse", isMj: false, laisseesAuMj: new Set() }).map((d) => d.id)).toEqual(["a"]);
-    expect(demandesARepondre(liste, { userId: "joueuse", isMj: false, laisseesAuMj: new Set(["a"]) })).toEqual([]);
+  it("une joueuse ne voit que les siennes", () => {
+    expect(demandesARepondre(liste, { userId: "joueuse", isMj: false }).map((d) => d.id)).toEqual(["a"]);
   });
 
   it("le MJ les voit toutes : il peut répondre à chacune", () => {
-    expect(demandesARepondre(liste, { userId: "mj", isMj: true, laisseesAuMj: new Set() }).map((d) => d.id)).toEqual(["a", "b", "c"]);
+    expect(demandesARepondre(liste, { userId: "mj", isMj: true }).map((d) => d.id)).toEqual(["a", "b", "c"]);
   });
 
   it("la pastille compte les demandes à répondre ; une joueuse sans compte n'en voit aucune", () => {
-    expect(compteDuDe(liste, { userId: "mj", isMj: true, laisseesAuMj: new Set() })).toBe(3);
-    expect(compteDuDe(liste, { userId: null, isMj: false, laisseesAuMj: new Set() })).toBe(0);
+    expect(compteDuDe(liste, { userId: "mj", isMj: true })).toBe(3);
+    expect(compteDuDe(liste, { userId: null, isMj: false })).toBe(0);
   });
 });
 

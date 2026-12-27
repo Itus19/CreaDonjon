@@ -187,12 +187,12 @@ describe("les demandes de la table dans le type commun", () => {
 
   it("Vigilant : la demande reçue d'abord, l'offre avec un allié neutralisé grisé, l'attente, ou rien", () => {
     const offre = { ligneId: "p1", monInitiative: 8, attente: null, partenaires: [{ id: "p2", label: "Lia", initiative: 15, neutralise: false, pnj: true }, { id: "p3", label: "Osk", initiative: 4, neutralise: true, pnj: false }] };
-    const recue = demandeDeVigilant({ offre, demande: { allieId: "p1", de: { id: "p2", label: "Lia", initiative: 15 }, monInitiative: 8 } }, "Brann", t);
+    const recue = demandeDeVigilant({ offre, demande: { allieId: "p1", de: { id: "p2", label: "Lia", initiative: 15 }, monInitiative: 8 } }, "Brann", "joueuse", t);
     expect(recue).toMatchObject({ phrase: "Lia veut échanger son Initiative avec toi : tu passerais de 8 à 15.", reponses: [{ cle: REPONSE.accepter }], renoncer: { cle: REPONSE.passer } });
-    const propre = demandeDeVigilant({ offre }, "Brann", t)!;
+    const propre = demandeDeVigilant({ offre }, "Brann", "joueuse", t)!;
     expect(propre.reponses.map((r) => [r.cle, r.detail, r.refus])).toEqual([["p2", "15 · le MJ répond", null], ["p3", "4", "Neutralisé"]]);
-    expect(demandeDeVigilant({ offre: { ...offre, attente: { id: "p2", label: "Lia" } } }, "Brann", t)).toMatchObject({ reponses: [], renoncer: { cle: REPONSE.annuler } });
-    expect(demandeDeVigilant({}, "Brann", t)).toBeNull();
+    expect(demandeDeVigilant({ offre: { ...offre, attente: { id: "p2", label: "Lia" } } }, "Brann", "joueuse", t)).toMatchObject({ reponses: [], renoncer: { cle: REPONSE.annuler } });
+    expect(demandeDeVigilant({}, "Brann", "joueuse", t)).toBeNull();
   });
 
   it("l'Initiative : les cases avant le jet, décochées", () => {

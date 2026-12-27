@@ -2045,6 +2045,7 @@
     "survol": "{face}: {nombre, plural, one {# time} other {# times}}"
   },
   "table": {
+    "sauvegardes": "Requested saves and checks",
     "niveauJoueursTitre": "Use the \"Players\" level",
     "niveauJoueursAide": "Off, visibility is just Public, GM and Private. Content already set to \"Players\" keeps it.",
     "niveauJoueursErreur": "Setting not saved.",
@@ -3331,21 +3332,6 @@
     "toutLeMondeALance": "Everyone has rolled.",
     "typeAjout": "Type of participant to add"
   },
-  "fenetreChute": {
-    "titre": "{nom} falls",
-    "titreJoueuse": "You fall",
-    "titreFait": "Fall resolved",
-    "degats": "Fall of {m} m: {des}d6 bludgeoning, then Prone.",
-    "sansDegats": "Fall of {m} m: under 3 m, no damage.",
-    "lancer": "Roll {des}d6",
-    "tomber": "Falls",
-    "total": "Dice total",
-    "valider": "Confirm (real dice)",
-    "poser": "Lands unharmed",
-    "pose": "{nom} lands unharmed.",
-    "tombe": "{nom} falls: {total} bludgeoning damage.",
-    "erreur": "The fall could not be resolved."
-  },
   "demande": {
     "genres": {
       "sauvegarde": "Saving throw",
@@ -3408,9 +3394,10 @@
       "pret": "{nom} holds {action}, when {declencheur}. It is {cible}'s turn.",
       "chute": "{vue, select, mj {{nom} falls {m} m: {des}d6 bludgeoning, then Prone.} other {You fall {m} m: {des}d6 bludgeoning, then Prone.}}",
       "chuteSansDegats": "{vue, select, mj {{nom} falls {m} m: less than 3 m, no damage.} other {You fall {m} m: less than 3 m, no damage.}}",
-      "vigilant": "Swap your Initiative ({rang}) with whom?",
-      "vigilantSansRang": "Swap your Initiative with whom?",
-      "vigilantRecue": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
+      "vigilant": "{vue, select, mj {Who does {qui} swap Initiative ({rang}) with?} other {Who will you swap your Initiative ({rang}) with?}}",
+      "vigilantSansRang": "{vue, select, mj {Who does {qui} swap Initiative with?} other {Who will you swap your Initiative with?}}",
+      "vigilantRecue": "{vue, select, mj {{nom} wants to swap Initiative with {qui}, who would go from {moi} to {rang}.} other {{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.}}",
+      "fenetreAttente": "{jet}: waiting for {noms}.",
       "vigilantAttente": "Waiting for {nom}…"
     },
     "details": {
@@ -3481,23 +3468,49 @@
     "total": "Dice total",
     "pile": {
       "titre": "{n, plural, one {One request awaits you} other {# requests await you}}",
-      "suite": "{n, plural, one {One other request is waiting} other {# other requests are waiting}}"
+      "suite": "{n, plural, one {One other request is waiting} other {# other requests are waiting}}",
+      "seReferme": "Closes in {secondes} s",
+      "fermer": "Close",
+      "ecartees": "{n, plural, one {One request set aside} other {# requests set aside}}",
+      "lecture": "Reading the choices…"
+    },
+    "quelquUn": "The other side",
+    "notes": {
+      "memeFenetre": "The same request is open on {nom}'s phone. The first answer closes the other.",
+      "pret": "Only the GM triggers a readied action: decide whether the trigger has occurred."
+    },
+    "dejaRepondu": {
+      "mj": "The GM has already answered.",
+      "joueuse": "{nom} has already answered.",
+      "fenetre": "The roll is settled.",
+      "pret": "{nom}'s readied action is no longer waiting."
+    },
+    "suites": {
+      "sauvegardeReussie": "Save succeeded: {total} against DC {dd}",
+      "sauvegardeRatee": "Save failed: {total} against DC {dd}",
+      "testReussi": "Check succeeded: {total} against DC {dd}",
+      "testRate": "Check failed: {total} against DC {dd}",
+      "attenteReactions": "Waiting for reactions…",
+      "jet": "Roll result",
+      "jetReussi": "{what}: {total}, success",
+      "jetRate": "{what}: {total}, failure",
+      "jetSansVerdict": "{what}: {total}",
+      "initiative": "Initiative: {total}",
+      "tombe": "{nom} falls: {total} bludgeoning damage.",
+      "pose": "{nom} lands unharmed."
+    },
+    "erreurs": {
+      "reponse": "The answer could not be sent. Try again.",
+      "reprise": "The roll could not be resumed.",
+      "pret": "The readied action could not be sent. Try again.",
+      "chute": "The fall could not be resolved.",
+      "vigilant": "The Initiative swap could not be sent.",
+      "initiative": "Initiative could not be saved."
     }
   },
   "fenetreDemande": {
-    "titreTest": "Check requested · for {nom}",
-    "titreReaction": "Reaction available · for {nom}",
-    "titreSauvegarde": "Saving throw requested · for {nom}",
-    "titrePret": "Readied action · {nom}",
-    "notePret": "Only the GM triggers a readied action: choose whether the trigger happened.",
-    "titreReactionJoueuse": "Reaction available",
-    "note": "The same window is open on {nom}'s phone. The first answer closes the other.",
     "plusTard": "Later",
-    "fermer": "Close",
-    "dejaRepondu": {
-      "mj": "The GM has already answered.",
-      "joueuse": "{nom} has already answered."
-    }
+    "fermer": "Close"
   },
   "bataille": {
     "pieges": {
@@ -3570,12 +3583,8 @@
       }
     },
     "attente": {
-      "vide": "Nobody is awaited: no reaction, no saving throw.",
-      "reactions": "Reactions and opportunity attacks",
-      "sauvegardes": "Saving throws requested",
-      "prets": "Readied actions",
-      "initiatives": "Awaited initiatives",
-      "lancerPour": "Roll for them"
+      "titre": "Waiting",
+      "vide": "Nothing is waiting for an answer."
     },
     "volet": {
       "aucun": "Pick a creature in the turn order or on the plan.",
@@ -3698,56 +3707,6 @@
         "trap": "{n, plural, one {# spotted trap square} other {# spotted trap squares}}"
       }
     }
-  },
-  "opportunite": {
-    "aria": "Opportunity attack on {partant}",
-    "questionMj": "{partant} leaves {attaquant}'s reach.",
-    "questionJoueuse": "{partant} leaves your reach",
-    "detailJoueuse": "Opportunity attack · your reaction this round",
-    "frapper": "Strike as it passes",
-    "laisser": "Let it go",
-    "laisserJoueuse": "Let it go",
-    "erreur": "The answer could not be sent. Try again."
-  },
-  "reactionTable": {
-    "attirer": "{source} starts its turn near you: pull it to your side?",
-    "attirerMj": "{reacteur} can pull {source}, who starts its turn.",
-    "attirerDetail": "Your Reaction: the creature makes a save; on a failure it arrives within 1.5 m of you and its Speed drops to 0 until the end of the turn.",
-    "attirerBouton": "Pull {source}",
-    "rattraper": "{source} just dropped to 0 HP: catch them?",
-    "rattraperMj": "{reacteur} can catch {source}, who dropped to 0 HP.",
-    "rattraperDetail": "Your Reaction and one use of the resource: the creature gets back up with the rule's hit points.",
-    "soin": "Your effect ends: who regains {pv} hit points?",
-    "soinMj": "{reacteur}'s effect ends: who regains {pv} hit points?",
-    "soinDetail": "Without an answer before the end of the turn, the checked creature is healed.",
-    "soinBouton": "Heal {cible}",
-    "relever": "Bring {source} back",
-    "questionJoueuseContresort": "Reaction available: {source} is casting a spell",
-    "detailJoueuseContresort": "Counterspell or Spell Thief · your reaction (and a spell slot for Counterspell); the spell waits for your answer",
-    "questionContresort": "{source} is casting a spell: {reacteur} can counter it (Counterspell or Spell Thief). The spell waits for your answer.",
-    "contrer": "Counter",
-    "aria": "Reaction against {source}",
-    "questionMj": "{source} just hit {reacteur} in melee: Retaliation possible.",
-    "questionJoueuse": "Reaction available: {source} just hit you",
-    "detailJoueuse": "Retaliation · your reaction this round",
-    "frapper": "Strike {source}",
-    "laisser": "Not this time",
-    "erreur": "The answer could not be sent. Try again.",
-    "danseQuestion": "{source} ends its turn next to you. {nom} (reaction, 1 Inspiration):",
-    "danseOuAller": "Where to dance",
-    "danseEntrainer": "Bring along:",
-    "dansePersonne": "Nobody",
-    "danser": "Dance",
-    "danseLaisser": "Let it pass",
-    "danseFrappes": "Unarmed strike:",
-    "danseFrapper": "Strike {source} first",
-    "danseSansFrappe": "No strike",
-    "ordreFrapper": "An ally orders you to strike {source}: your reaction, +1d{faces} damage on a hit",
-    "ordreFrapperMj": "{reacteur} is ordered to strike {source} (their reaction, +1d{faces} damage): your call.",
-    "ordreSeReplacer": "An ally orders you to reposition: your reaction, half your Speed, no Opportunity Attack from {source}",
-    "ordreSeReplacerMj": "{reacteur} is ordered to reposition (their reaction, half their Speed, no Opportunity Attack from {source}): you place their token.",
-    "ordreDetail": "An order for this turn · it lapses if not taken",
-    "seReplacer": "Reposition"
   },
   "voletCombat": {
     "sousLEau": "Underwater",
@@ -3993,9 +3952,6 @@
     "erreurSeCacher": "The Stealth check could not be rolled.",
     "planTitre": "Combat plan",
     "planErreurDeplacement": "The move could not be saved.",
-    "invitationTitre": "You enter combat",
-    "invitationAide": "The GM is waiting for your initiative.",
-    "optionInitiative": "Use “{nom}” on this roll",
     "lancer": "Roll initiative · d20",
     "ou": "or",
     "valeurDe": "Die result",
@@ -4003,9 +3959,7 @@
     "saisieAideNu": "The app adds your initiative modifier.",
     "saisieAideTotal": "Enter the total, modifier included.",
     "valider": "Confirm",
-    "valideDans": "confirmed in {secondes}s…",
     "erreurEnvoi": "Your initiative could not be saved.",
-    "titreJet": "Initiative",
     "ordreTitre": "Turn order",
     "round": "Round {numero}",
     "vous": "You",
@@ -4040,7 +3994,6 @@
       "pv": "{courant}/{max} HP",
       "pvInconnus": "HP not entered",
       "historiqueErreur": "The history could not be read.",
-      "reactionsAria": "Answers to give",
       "dernierMessageOuvrir": "Last message: open the thread",
       "gestesAria": "Your other moves"
     },
@@ -4051,91 +4004,18 @@
       "plusTard": "In a moment"
     }
   },
-  "vigilant": {
-    "titre": "Alert: swap your Initiative ({rang})?",
-    "titreSansRang": "Alert: swap your Initiative?",
-    "partenaire": "{nom} · {rang}",
-    "neutralise": "Incapacitated",
-    "leMjRepond": "the GM answers",
-    "echanger": "Swap",
-    "demander": "Ask",
-    "garder": "Keep",
-    "attente": "Waiting for {nom}…",
-    "annuler": "Cancel",
-    "titreDemande": "{nom} wants to swap Initiative with you",
-    "demande": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
-    "accepter": "Accept",
-    "refuser": "Decline",
-    "plusTard": "Later",
-    "echec": "The Initiative swap could not be sent.",
-    "etiquette": "Alert: swap",
-    "etiquetteAria": "Alert: swap {nom}'s Initiative",
-    "choixTitre": "{nom} swaps Initiative with",
-    "garderRang": "Keep {rang}",
-    "demandeMj": "{nom} asks to swap",
-    "fermer": "Close"
-  },
-  "reactions": {
-    "titreBandeau": "Reaction available",
-    "jetAvecIssue": "Total {total} · {issue}",
-    "jetSansIssue": "Total {total}",
-    "enAttenteDesAutres": "Waiting for the other answers…",
-    "changeraitLIssue": "Would change the outcome",
-    "utiliser": "Use",
-    "passer": "Pass",
-    "continuer": "Continue",
-    "erreurEnvoi": "The answer could not be sent.",
-    "erreurReprise": "The roll could not be resumed.",
-    "fermer": "Close",
-    "issueTitre": "Roll result",
-    "seReferme": "closes in {secondes} s…",
-    "jetTestReussi": "{what}: {total}, success",
-    "jetTestRate": "{what}: {total}, failure",
-    "jetTestSansVerdict": "{what}: {total}",
-    "frappeSecondeCible": "Also near the mage hand:",
-    "autreCible": "Also targets:",
-    "allieOrdonne": "Ally who gets the order:",
-    "frappeSecondeAucune": "None",
-    "frappeTitre": "Cunning Strike (up to {max}):",
-    "frappeDes": "Sneak Attack: {des}d6 → {reste}d6",
-    "frappeCout": "{cout}d6",
-    "frappeGrisee": "{nom}: {raison}",
-    "frappeRefus": {
-      "no_poisoner_kit": "requires a poisoner's kit",
-      "target_too_large": "the target is too large",
-      "too_many": "maximum reached",
-      "not_enough_dice": "not enough dice",
-      "table": "at the table, the GM decides"
-    }
-  },
   "sauvegardes": {
-    "titreTest": "Check requested",
-    "testReussi": "Check succeeded",
-    "testRate": "Check failed",
     "pastilleReactions": "{n, plural, one {# reaction to answer} other {# reactions to answer}}",
     "enAttenteReactions": "Waiting for reactions…",
-    "titreBandeau": "Saving throw requested",
-    "resiste": "Resist {label}",
     "lancer": "Roll",
-    "vraiDe": "I have a real die",
-    "laisserAuMj": "Let the GM enter it",
     "valeurDe": "Die result",
     "modificateurInclus": "Modifier included",
     "saisieAideNu": "The app adds your saving throw modifier.",
     "saisieAideTotal": "Enter the total, modifier included.",
     "valider": "Confirm",
-    "annuler": "Back",
-    "erreurEnvoi": "The saving throw could not be saved.",
     "reussie": "Saving throw passed",
     "ratee": "Saving throw failed",
     "verdict": "{verdict}: {total} against DC {dd}",
-    "seReferme": "closing in {secondes}s…",
-    "listeTitre": "Requested saving throws",
-    "listeTitreTests": "Requested checks",
-    "attend": "waiting for {nom}",
-    "attendJoueuse": "waiting for the player",
-    "aToi": "yours to answer",
-    "saisir": "Enter",
     "pastille": "{n, plural, one {# saving throw to answer} other {# saving throws to answer}}",
     "enAttente": "Waiting for the saving throw…"
   },
@@ -6106,15 +5986,7 @@
     "prepare": "Ready: {action}, when {declencheur}.",
     "prepareHorsBudget": "Ready (over budget): {action}, when {declencheur}.",
     "interdit": "Cannot take the Ready action ({etat}).",
-    "erreur": "The readied action could not be sent. Try again.",
-    "rappelAria": "{nom}'s readied action",
-    "rappel": "{nom} is ready: {action}, when {declencheur}.",
-    "jouer": {
-      "attaque": "{cible} triggers it: {nom} strikes",
-      "recul": "{cible} triggers it: {nom} moves",
-      "sort": "{cible} triggers it: {nom} releases the spell"
-    },
-    "pasEncore": "Not yet"
+    "erreur": "The readied action could not be sent. Try again."
   },
   "ficheCourte": {
     "info": "Read the rule: {nom}",
