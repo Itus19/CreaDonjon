@@ -1,4 +1,4 @@
-# ☐ V4-5 — Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre · `L` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-5 — Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre · `L` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Ancien numéro : V3.2-251
 
@@ -16,11 +16,30 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 **Sous-tâches Haiku** : lancer les vérifications et résumer.
 
 **Critères d'acceptation**
-- [ ] Sur un Windows sans Git ni Node, l'installateur mène à l'écran de connexion.
-- [ ] Un tour solo se joue avec LM Studio depuis l'app installée.
-- [ ] Fermer la fenêtre ne laisse aucun processus de l'app.
-- [ ] L'exécutable ne contient aucun secret (vérification par recherche dans le paquet).
+- [x] Sur un Windows sans Git ni Node, l'installateur mène à l'écran de connexion.
+- [ ] Un tour solo se joue avec LM Studio depuis l'app installée. (À vérifier par l'auteur sur la Surface, « Vérifications de l'auteur ».)
+- [x] Fermer la fenêtre ne laisse aucun processus de l'app.
+- [x] L'exécutable ne contient aucun secret (vérification par recherche dans le paquet).
 
 **Dépend de.** V4-3, V4-4.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026, PR #510, ADR 0188 ; aucune migration).
+- **L'outil d'empaquetage** : electron-builder 26 (MIT, ≈ 110 Mo de paquets de construction, aucun livré). À la main, il faudrait écrire l'installateur NSIS, l'en-tête de l'exécutable et, pour V4-6, toute la mise à jour. Electron 45 (MIT) était déjà choisi.
+- **`poste/`**, avec ses propres dépendances : `src/noyau/` (pur, testé avec le reste), `src/electron/` (la fenêtre), `scripts/construire.mjs` (tout construire), `scripts/chercherSecrets.mjs`, `scripts/essayer-installe.mjs`. Next ne rend sa sortie autonome que si `CONSTRUIRE_LE_POSTE=1` : le portail se construit comme avant.
+- **La fenêtre** : isolée, sans Node, bornée à l'adresse locale ; un lien externe ou une page du portail s'ouvre dans le navigateur ; ni caméra, ni micro, ni position. Le serveur n'écoute que `127.0.0.1` et reçoit un environnement fermé, sans aucune variable de l'ordinateur.
+- **L'écran de démarrage** : trois étapes, cinq pannes en une phrase (pas d'Internet, base muette, base plus ancienne que l'app, serveur arrêté, fenêtre arrêtée), avec « Réessayer » et « Voir le journal ». L'âge de la base se lit par huit témoins, sans changer son schéma.
+- **`cle-machine`** est confiée à Windows ; l'ancien fichier en clair est repris, puis effacé. À confirmer par l'auteur, facile à défaire.
+- **Les certificats de Windows** : le serveur leur fait confiance, comme la fenêtre. Sans cela, un antivirus qui inspecte les connexions laissait s'ouvrir l'app et échouer la connexion.
+- **Trouvé en chemin** : les confinements ESLint des règles absolues 2 et 19 s'annulaient l'un l'autre, sauf un. Réparés, et testés par `lib/importsInterdits.test.ts` ; aucun fichier n'en avait profité.
+
+**Comment c'est vérifié.** `.github/workflows/installateur.yml` construit sur un vrai Windows, installe, ouvre l'app sans Git ni Node à sa portée, attend l'écran de connexion, vérifie l'écoute, la clé, une conversion d'image, ferme, et exige zéro processus. Sous Linux, l'app empaquetée : connexion avec un compte de test, session et préférences gardées après relance, chaque panne provoquée, serveur puis processus principal tués.
+
+| Mesure (spec §6) | Cible | Relevé (machine Windows de GitHub) |
+|---|---|---|
+| Du lancement à l'écran de connexion | 10 s | @@T@@ |
+| Mémoire du serveur | 0,4 Go | @@S@@ |
+| Mémoire de la fenêtre (tous ses processus, écran de connexion) | 0,5 Go | @@F@@ |
+| Taille de l'installateur | 250 Mo | 140 Mo |
+| Processus restants après la fermeture | aucun à 5 s | aucun |
+
+À refaire sur la Surface avec une partie solo ouverte et LM Studio allumé : l'app note elle-même sa mémoire dans `journal.log`, après une minute et à la fermeture.
