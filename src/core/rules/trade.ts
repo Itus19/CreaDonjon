@@ -39,8 +39,9 @@ function sameItem(item: InventoryItem, received: ReceivedItem): boolean {
     if (item.ref.kind !== received.ref.kind) return false;
     return item.ref.kind === "rule" && received.ref.kind === "rule" ? item.ref.key === received.ref.key : item.ref.kind === "entity" && received.ref.kind === "entity" && item.ref.id === received.ref.id;
   }
-  // V4-80 : une espèce reconnue rejoint la même espèce, cueillie ou achetée, quel que soit le nom de la ligne.
-  if (received.wild?.species && item.wild?.known && item.wild.species) return item.wild.species === received.wild.species && item.wild.family === received.wild.family;
+  // V4-80 : une espèce reconnue rejoint la même espèce, cueillie ou achetée, quel que soit le nom de la ligne ;
+  // une viande d'un autre jour, ou une peau, fait un autre tas (V4-78).
+  if (received.wild?.species && item.wild?.known && item.wild.species) return item.wild.species === received.wild.species && item.wild.family === received.wild.family && item.wild.fresh_until === received.wild.fresh_until && !item.wild.uses?.includes("hide");
   return "label" in item && item.label.trim().toLowerCase() === received.label.trim().toLowerCase();
 }
 

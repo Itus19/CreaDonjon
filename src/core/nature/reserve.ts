@@ -1,3 +1,4 @@
+import { DEFAULT_CALENDAR } from "../calendar/defaultCalendar";
 import { yearLength } from "../calendar/sortKey";
 import type { CalendarConfig } from "../calendar/types";
 import { reliefDe } from "../economie/familles";
@@ -61,6 +62,9 @@ export interface DateDeNature {
 export type Pression = Readonly<Partial<Record<ReserveFamily, number>>>;
 
 const JOURS_PAR_AN_DEFAUT = 365;
+
+/** Faute de calendrier lu : aucune date réglée, donc aucune saison (`phase` nulle). */
+export const CALENDRIER_SANS_SAISONS: CalendarConfig = DEFAULT_CALENDAR;
 
 export function dateDeNature(jour: number, calendrier: CalendarConfig, latitude: number): DateDeNature {
   const longueur = yearLength(calendrier);

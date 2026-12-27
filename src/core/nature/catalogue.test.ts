@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import srd from "@/data/srd/srd-2024.json";
-import { FAUNE } from "../voyage/rencontre";
 import { BIOMES, type Biome } from "../worldgen/biomes";
 import { ABUNDANCE, ANIMALS, PLANTS, type Period } from "./catalogue";
 
@@ -58,12 +57,21 @@ describe("le catalogue de la nature (V4-74)", () => {
   });
 
   it("ne perd aucune créature de la table des rencontres de la route", () => {
-    const road = Object.values(FAUNE).flat().map((c) => c.key);
+    // La table d'avant V4-78 (`FAUNE`, une liste par terrain), clé par clé.
+    const road = ["ankheg", "basilisk", "black-bear", "boar", "brown-bear", "bugbear-warrior", "constrictor-snake", "crocodile", "dire-wolf", "ghoul", "giant-badger", "giant-frog", "giant-goat", "giant-hyena", "giant-poisonous-snake", "giant-scorpion", "giant-spider", "giant-vulture", "gnoll", "goblin-warrior", "griffon", "harpy", "hobgoblin-warrior", "hyena", "ice-mephit", "jackal", "lion", "manticore", "ogre", "owlbear", "panther", "polar-bear", "stirge", "swarm-of-insects", "will-o-wisp", "winter-wolf", "wolf", "worg", "zombie"];
     expect(road.filter((k) => !animalKeys.has(k))).toEqual([]);
   });
 
   it("donne une fiche modèle au gros gibier qui n'en a pas", () => {
     const bare = ANIMALS.filter((a) => a.role === "big_game" && !a.srd && !a.modelSrd);
     expect(bare.map((a) => a.key)).toEqual([]);
+  });
+
+  it("V4-78 : les PX d'une bête sont ceux de sa fiche du SRD", () => {
+    const px = new Map((srd as unknown as { Monsters: { index: string; xp: number }[] }).Monsters.map((m) => [m.index, m.xp]));
+    for (const a of ANIMALS) {
+      const cle = a.srd ?? a.modelSrd;
+      if (cle && ["predator", "big_game", "monster"].includes(a.role)) expect(a.xp, a.key).toBe(px.get(cle));
+    }
   });
 });

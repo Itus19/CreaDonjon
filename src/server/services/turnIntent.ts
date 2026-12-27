@@ -86,6 +86,7 @@ import {
   type RollOutcome,
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
+import { fraisJusquA } from "@/src/core/nature/traque";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
@@ -919,7 +920,7 @@ async function executeTrade(
       sceneAfter = addToTab(sceneBefore, { label: lotsFr(offer.label, qty), priceCp, creditor });
       if (!sceneAfter) return { error: "tab_full" };
     } else {
-      trade = tradeForOffer(offer, qty);
+      trade = tradeForOffer(offer, qty, offer.wild && sceneBefore ? fraisJusquA(offer.wild.family, sceneBefore.time.day) : undefined);
     }
   } else {
     const item = data.trade.items.find((i) => i.id === choice.entryId);

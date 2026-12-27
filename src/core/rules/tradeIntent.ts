@@ -295,13 +295,13 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
 }
 
 /** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), une portion de la nature (V4-80), ou un service. */
-export function tradeForOffer(offer: TradeOfferEntry, qty = 1): Trade {
+export function tradeForOffer(offer: TradeOfferEntry, qty = 1, /** V4-78 : le dernier jour où une viande ou un poisson se mange. */ frais?: number): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
     ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
       : offer.wild
-        ? { kind: "item", item: { label: offer.label, weight: { value: portionEnLivres(offer.wild.family), unit: "lb" }, wild: { ...offer.wild, known: true } }, qty }
+        ? { kind: "item", item: { label: offer.label, weight: { value: portionEnLivres(offer.wild.family), unit: "lb" }, wild: { ...offer.wild, known: true, ...(frais !== undefined ? { fresh_until: frais } : {}) } }, qty }
       : { kind: "service", label: offer.label };
   return { give: coinLines(offer.priceCp * qty), receive: [receive] };
 }

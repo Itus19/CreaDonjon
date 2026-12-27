@@ -64,8 +64,9 @@ const zItemCommon = z.object({
    * de la nature) et `edible` ne sont là que si le personnage la reconnaît : sinon le nom de la ligne n'est que ses
    * signes, et la clé vit dans `inventory_item_secrets` (règle 5). V4-77 : `uses`, ce que le personnage sait en faire ;
    * une plante prise pour son sosie porte le nom et la clé du sosie, la vraie est dans le même secret.
+   * V4-78 : `fresh_until`, le dernier jour de jeu où la viande ou le poisson se mange ; une peau a pour seul usage `hide`.
    */
-  wild: z.object({ family: z.enum(RESERVE_FAMILIES), known: z.boolean(), species: z.string().min(1).max(80).optional(), edible: z.boolean().optional(), uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional() }).optional(),
+  wild: z.object({ family: z.enum(RESERVE_FAMILIES), known: z.boolean(), species: z.string().min(1).max(80).optional(), edible: z.boolean().optional(), uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional(), fresh_until: z.number().int().nonnegative().optional() }).optional(),
   /**
    * V4-184 (Antennes de l'oxydeur) : la pénalité de rouille de l'objet de métal, un fait de jeu (pas une valeur
    * dérivée) : −n à la CA qu'offre l'armure, −n aux jets d'attaque de l'arme. Réparation la retire.

@@ -153,6 +153,8 @@ import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
 import { BIOMES } from "@/src/core/worldgen/biomes";
 import { mangerSurPlace } from "@/src/core/nature/recolte";
 import { gesteDePlanteSolo, testDeNature } from "@/src/server/services/plantes";
+import { depecageEcrit, depecer, type Depecage } from "@/src/core/nature/traque";
+import { approcherLaBete, jeterLesViandes, rangerLaCarcasse, tenterUneTraque, type TraqueDuTour } from "@/src/server/services/traque";
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -1174,6 +1176,10 @@ async function applyResolvedTurn(
   let recolte: RecolteDuTour | null = null;
   let mangeSurPlace: Map<string, number> = new Map();
   let faitsDeLaRecolte: string[] = [];
+  // V4-78 : la traque du tour, sa carcasse dépecée, et leurs phrases.
+  let traque: TraqueDuTour | null = null;
+  let depecage: Depecage | null = null;
+  const faitsDeLaTraque: string[] = [];
   let faitsDuRacket: string[] = [];
   let confrontationEnAttente = false;
   const faitsDesIntrigues: string[] = [];
@@ -1212,7 +1218,7 @@ async function applyResolvedTurn(
         const jetDeRoute = jetDeCompetenceDuServeur(ctx.sheet.skills);
         const engagesDeRoute = scene.gages?.[params.entityId] ?? [];
         const jetAvecGuide: typeof jetDeRoute = (competence, avantage) => jetDeRoute(competence, competence === "survival" ? avantageAvecGuide(avantage, engagesDeRoute) : avantage);
-        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []) });
+        if (!racketEnAttente) route = await preparerLaRoute(supabase, { scene, text: params.text, worldId: ctx.worldId, userId: params.callerId, campaignId: params.campaignId, pcEntityId: params.entityId, jetDeConstitution: jetDeConstitution(ctx.sheet.savingThrows.con.mod), jetDeCompetence: jetAvecGuide, natifDeLAltitude: aLaCapacite(ctx.sheet.worldCapabilities, "altitude.native"), charge: chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []), calendrier: dangersDuTour?.contexte?.calendar ?? null });
       } catch (e) {
         // Le tour passe d'abord : sans route calculée, l'horloge suit son cours habituel.
         console.error("Voyage non calculé", e);
@@ -1243,7 +1249,7 @@ async function applyResolvedTurn(
           // V4-110 : qui n'entend rien (Assourdi, `hearing.none`) ne se réveille pas au bruit.
           const sourd = estSourd({ capacites: ctx.sheet.worldCapabilities, etats: applied.state.actors[params.entityId]?.conditions });
           // V4-97 : une garde à gages veille ; les bruits sans danger ne réveillent pas.
-          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, perceptionPassive: ctx.sheet.passives.perception.value, sourd, veille: veilleDeLaGarde(scene.gages?.[params.entityId] ?? []) !== null });
+          nuit = await nuitDuSommeil(supabase, { scene, minutes: sommeil.minutes, campaignId: params.campaignId, worldId: ctx.worldId, calendrier: dangersDuTour?.contexte?.calendar ?? null, perceptionPassive: ctx.sheet.passives.perception.value, sourd, veille: veilleDeLaGarde(scene.gages?.[params.entityId] ?? []) !== null });
         } catch (e) {
           // Le tour passe d'abord : sans tirage, la nuit va à son terme.
           console.error("Nuit non tirée", e);
@@ -1279,8 +1285,26 @@ async function applyResolvedTurn(
       // V4-77 : le pays où ce personnage a commencé, retenu au premier tour qui le connaît ; il en sait les plantes communes.
       const paysDIci = BIOMES.find((b) => b === dangersDuTour?.contexte?.biome);
       if (paysDIci && !scene.terroir?.[params.entityId]) scene = { ...scene, terroir: { ...scene.terroir, [params.entityId]: paysDIci } };
+      // V4-78 — traquer (quatre heures) et dépecer (une heure) : la durée est celle de la règle, même si la phrase en dit une autre.
+      if (!route && !sommeil && !pause && !scene.activeCombatId && dangersDuTour?.contexte) {
+        try {
+          if (scene.carcasses && depecageEcrit(params.text)) {
+            const charge = chargeEnRoute(ctx.sheet, ctx.inventoryData?.items ?? []);
+            depecage = depecer(scene.carcasses, { locationId: scene.locationId, jour: scene.time.day, placeLb: charge ? Math.max(0, charge.capaciteLb - charge.porteeLb) : null, phrase: params.text });
+          }
+          // V4-78 — « je traque un cerf » : quatre heures, Survie pour la piste ; l'approche se joue une fois la scène écrite.
+          traque = depecage ? null : await tenterUneTraque(supabase, {
+            scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
+            jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), niveau: Math.max(1, ctx.characterData.classes.reduce((n, c) => n + c.level, 0)),
+          });
+          if (traque) faitsDeLaTraque.push(traque.fait);
+        } catch (e) {
+          // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
+          console.error("Traque non jouée", e);
+        }
+      }
       // V4-76 (V3.2-233) — cueillir, poser des collets, pêcher, chercher de quoi manger : une heure, Survie, dés du serveur.
-      if (!route && !sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
+      if (!route && !sommeil && !pause && !traque && !depecage && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
         try {
           recolte = await tenterUneRecolte(supabase, {
             scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
@@ -1294,7 +1318,7 @@ async function applyResolvedTurn(
       }
       // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
-      if (!route && !sommeil && !pause && !recolte?.heure && !scene.activeCombatId) {
+      if (!route && !sommeil && !pause && !recolte?.heure && !traque && !depecage && !scene.activeCombatId) {
         if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
           faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
         } else {
@@ -1311,7 +1335,7 @@ async function applyResolvedTurn(
         }
       }
       // V4-20 — le déplacement que la phrase dit, lu par le moteur AVANT le récit (une lecture seulement pour une phrase de mouvement).
-      if (!enRoute && !sommeil && !pause && !fabrication && minutesEcrites === null) {
+      if (!enRoute && !sommeil && !pause && !fabrication && !traque && !depecage && minutesEcrites === null) {
         try {
           deplacementLu = await lireLeDeplacementDuTour(supabase, { scene, text: params.text, worldId: ctx.worldId, callerId: params.callerId });
         } catch (e) {
@@ -1322,7 +1346,7 @@ async function applyResolvedTurn(
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
       const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
+      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (traque?.minutes ?? (depecage ? MINUTES_DE_CUEILLETTE : null) ?? minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -1371,9 +1395,27 @@ async function applyResolvedTurn(
           faitsDeLaRecolte = ["La récolte n'a pas pu être rangée : regarde ton sac."];
         }
       }
+      if (depecage && dangersDuTour?.contexte) {
+        try {
+          const range = await rangerLaCarcasse(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, userId: params.callerId, scene, calendrier: dangersDuTour.contexte.calendar, depecage });
+          faitsDeLaTraque.push(range.fait);
+          scene = { ...scene, carcasses: range.carcasses.length > 0 ? range.carcasses : undefined };
+        } catch (e) {
+          console.error("Carcasse non rangée", e);
+          faitsDeLaTraque.push("La viande n'a pas pu être rangée : regarde ton sac.");
+        }
+      }
       const semaineAvant = weekOfDay(scene.time.day);
       const heureAvant = { day: scene.time.day, hour: scene.time.hour };
       scene = advanceSceneTime(scene, minutes);
+      // V4-78 : la viande et le poisson qui ont passé leur jour se jettent (rien n'est lu si le sac n'en a pas).
+      if (scene.time.day !== heureAvant.day) {
+        try {
+          faitsDeLaTraque.push(...(await jeterLesViandes(supabase, { inventaire: ctx.inventoryData, entityId: params.entityId, userId: params.callerId, jour: scene.time.day })));
+        } catch (e) {
+          console.error("Viande gâtée non jetée", e);
+        }
+      }
       // V3.2-39 — pendant ces heures, une main a pu frôler la bourse ; un manque ancien peut se découvrir.
       // Pas de vol pendant un sommeil (la foule n'est pas dans la chambre), mais le manque se découvre au réveil.
       try {
@@ -1823,6 +1865,17 @@ async function applyResolvedTurn(
     }
   }
 
+  // V4-78 — la piste mène à la bête : l'approche (Discrétion), puis le combat, ou la bête qui détale.
+  if (traque?.piste && scene && !embuscade && !scene.activeCombatId) {
+    try {
+      const levee = await approcherLaBete(supabase, { piste: traque.piste, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, jetDeDiscretion: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("stealth", "normal") });
+      faitsDeLaTraque.push(...levee.faits);
+      embuscade = levee.combat;
+    } catch (e) {
+      console.error("Approche de la bête non jouée", e);
+    }
+  }
+
   // V3.2-234 — la réponse aux brigands qui exigeaient la bourse, une fois la scène du tour écrite.
   if (racketEnAttente && scene) {
     try {
@@ -2051,7 +2104,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

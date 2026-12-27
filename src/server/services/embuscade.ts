@@ -8,7 +8,7 @@ import { jouerALInitiative } from "@/src/server/services/aLInitiative";
 import { combineAdvantage } from "@/src/core/rules/action";
 import type { EspritDeCombat } from "@/src/core/rules/combatMinds";
 import type { Point } from "@/src/core/rules/geometry";
-import { enterScene } from "@/src/core/rules/scene";
+import { enterScene, type SceneState } from "@/src/core/rules/scene";
 import { statblockFromMonsterBlocks } from "@/src/core/rules/srdMapping";
 import { defaultBlockDisplay } from "@/src/core/schemas/blocks/registry";
 import type { StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
@@ -76,6 +76,8 @@ export async function faireSurgirLaRencontre(
     perceptionPassive: number;
     /** Faux : elles sont là, menaçantes, mais n'attaquent pas encore (des brigands qui exigent la bourse). */
     attaque: boolean;
+    /** V4-78 : les bêtes de la contrée (genre `bete`) ; leur mort pèsera sur sa réserve. */
+    pays?: { betes: readonly Creature[]; contree: string; joursParAn: number };
     /** V4-240 : la menace dont les créatures surgissent (genre `menace`) ; la scène la garde jusqu'à la fin du combat. */
     menace?: { blockId: string; aLaSource: boolean; creatures: readonly Creature[] };
   }
@@ -84,8 +86,9 @@ export async function faireSurgirLaRencontre(
   const campaign = await getCampaign(supabase, p.campaignId);
   if (!campaign) return RIEN;
   const budget = await getEncounterBudgetTableForRuleset(supabase, campaign.rulesetId);
-  const tirage = compositionDeRencontre({ genre: p.genre, terrain: p.terrain, levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : {}) });
-  if (tirage.length === 0) return RIEN;
+  const tirage = compositionDeRencontre({ genre: p.genre, ...(p.pays ? { betes: p.pays.betes } : {}), levels: [p.pcLevel], danger: p.danger, seed: p.seed, table: budget?.rows ?? null, ...(p.menace ? { menace: p.menace.creatures } : {}) });
+  // V4-78 : aucune bête du pays n'est à la mesure du groupe : celle qu'on a vue passe son chemin.
+  if (tirage.length === 0) return p.genre === "bete" ? { ...RIEN, faits: ["La bête observe un moment, puis s'éloigne."] } : RIEN;
 
   // Une fiche de règle par espèce ; une espèce absente du ruleset ne surgit pas.
   const fiches = new Map<string, StatblockBlockData>();
@@ -99,32 +102,23 @@ export async function faireSurgirLaRencontre(
     return RIEN;
   }
 
-  const pages = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: presentes.map((c) => ({ entityKind: "character", name: c.label, aliases: [] })), freshWorld: false });
-  await insertImportedBlocks(
-    supabase,
-    presentes.map((c, k) => ({
-      entityId: pages[k]!.id,
-      blockType: "statblock",
-      display: defaultBlockDisplay("statblock", "Fiche") as unknown as Json,
-      data: fiches.get(c.key) as unknown as Json,
-      displayOrder: 0,
-      visibilityLevel: "gm",
-      createdBy: p.callerId,
-    }))
-  );
-
   const metres = distanceDeRencontre(p.terrain, p.seed);
-  const zone = metres > LOIN_M ? ("far" as const) : ("near" as const);
-  let scene = await getSceneState(supabase, p.campaignId);
-  if (!scene) return RIEN;
-  for (const page of pages) scene = enterScene(scene, { entityId: page.id, zone });
-  if (p.menace) scene = { ...scene, menace: { blockId: p.menace.blockId, aLaSource: p.menace.aLaSource, creatures: pages.map((x) => x.id) } };
-  await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
-  for (const page of pages) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: page.id, level: "known" });
+  const pages = await prendreCorps(supabase, {
+    ...p,
+    creatures: presentes,
+    fiches,
+    zone: metres > LOIN_M ? "far" : "near",
+    changer: (scene, ids) => ({
+      ...scene,
+      ...(p.menace ? { menace: { blockId: p.menace.blockId, aLaSource: p.menace.aLaSource, creatures: ids } } : {}),
+      ...(p.genre === "bete" && p.pays ? { betes: { contree: p.pays.contree, joursParAn: p.pays.joursParAn, creatures: ids.map((entityId, k) => ({ entityId, espece: presentes[k]!.espece ?? presentes[k]!.key })) } } : {}),
+    }),
+  });
+  if (!pages) return RIEN;
 
   const noms = presentes.map((c) => c.label);
   const faits = [`Surgissent, à ${metres} m : ${noms.join(", ")}.`];
-  if (!p.attaque) return { faits, creatures: pages.map((x) => x.id), noms, combat: false };
+  if (!p.attaque) return { faits, creatures: pages, noms, combat: false };
 
   // La surprise : la meilleure Discrétion du groupe contre la Perception passive du personnage.
   const discretion = Math.max(
@@ -136,8 +130,39 @@ export async function faireSurgirLaRencontre(
   );
   const surpris = discretion > p.perceptionPassive;
 
-  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: pages.map((x) => x.id), noms, but: p.genre === "brigands" ? "piller" : "vaincre", surpris });
-  return { faits: [...faits, ...ouvert.faits], creatures: pages.map((x) => x.id), noms, combat: ouvert.combat };
+  const ouvert = await ouvrirLeCombat(supabase, { campaignId: p.campaignId, callerId: p.callerId, pcEntityId: p.pcEntityId, locale: p.locale, creatures: pages, noms, but: p.genre === "brigands" ? "piller" : "vaincre", surpris });
+  return { faits: [...faits, ...ouvert.faits], creatures: pages, noms, combat: ouvert.combat };
+}
+
+/**
+ * Des créatures deviennent des pages du wiki avec leur fiche (réservée au MJ),
+ * entrent dans la scène et sont connues du personnage. `changer` : ce que la
+ * scène retient de plus. Rend leurs pages, ou `null` sans scène.
+ */
+export async function prendreCorps(
+  supabase: TypedClient,
+  p: { worldId: string; campaignId: string; callerId: string; creatures: readonly CreatureTiree[]; fiches: ReadonlyMap<string, StatblockBlockData>; zone: "near" | "far"; changer: (scene: SceneState, ids: string[]) => SceneState }
+): Promise<string[] | null> {
+  const pages = await createImportedEntities(supabase, { worldId: p.worldId, createdBy: p.callerId, items: p.creatures.map((c) => ({ entityKind: "character", name: c.label, aliases: [] })), freshWorld: false });
+  await insertImportedBlocks(
+    supabase,
+    p.creatures.map((c, k) => ({
+      entityId: pages[k]!.id,
+      blockType: "statblock",
+      display: defaultBlockDisplay("statblock", "Fiche") as unknown as Json,
+      data: p.fiches.get(c.key) as unknown as Json,
+      displayOrder: 0,
+      visibilityLevel: "gm",
+      createdBy: p.callerId,
+    }))
+  );
+  const ids = pages.map((x) => x.id);
+  const avant = await getSceneState(supabase, p.campaignId);
+  if (!avant) return null;
+  const scene = p.changer(ids.reduce((s, entityId) => enterScene(s, { entityId, zone: p.zone }), avant), ids);
+  await putSceneState(supabase, { campaignId: p.campaignId, state: scene, updatedBy: p.callerId });
+  for (const id of ids) await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.callerId, entityId: id, level: "known" });
+  return ids;
 }
 
 /** La fiche (bloc `statblock`) d'une créature du ruleset du monde, tirée de sa fiche de règle ; `null` si elle n'y est pas. */
@@ -171,6 +196,8 @@ export async function ouvrirLeCombat(
     surpris: boolean;
     /** V4-198 : les créatures sont prises de court (désavantage à leur Initiative) : le personnage a déjoué leur embuscade. */
     creaturesSurprises?: boolean;
+    /** V4-78 : un gibier levé au bout d'une traque : il détale dès son tour. */
+    proies?: boolean;
     /** V4-198 : où chacun entre au combat sur le plan de la pièce (par entité) ; sans place, le combat se joue par zones. */
     places?: Record<string, Point>;
   }
@@ -196,7 +223,7 @@ export async function ouvrirLeCombat(
     // V4-109 (A13) : le personnage joue l'Initiative : ce qui revient alors (Rage persistante), d'office.
     if (id === p.pcEntityId) auJet.push(...(await jouerALInitiative(supabase, { entityId: id, campaignId: p.campaignId, callerId: p.callerId, callerIsGm: true, locale: p.locale })));
   }
-  const esprits: Record<string, EspritDeCombat> = Object.fromEntries(p.creatures.map((x) => [x, { but: p.but, protege: null, mod: 0, etat: "combat", testes: [] } satisfies EspritDeCombat]));
+  const esprits: Record<string, EspritDeCombat> = Object.fromEntries(p.creatures.map((x) => [x, { but: p.but, protege: null, mod: 0, etat: "combat", testes: [], ...(p.proies ? { proie: true } : {}) } satisfies EspritDeCombat]));
   await setCombatStatus(supabase, { combatId: combat.id, status: "running", actorUserId: p.callerId });
   const avant = await getSceneState(supabase, p.campaignId);
   if (avant) {

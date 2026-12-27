@@ -46,7 +46,7 @@ type TypedClient = SupabaseClient<Database>;
  */
 
 const de = (faces: number) => serverRng.nextInt(faces) + 1;
-const nouvelId = () => crypto.randomUUID();
+export const nouvelId = () => crypto.randomUUID();
 
 /** Qui agit : la fiche, sa campagne, la personne qui joue, l'heure du jeu. */
 export interface QuiAgit extends QuiApprend {
@@ -62,7 +62,7 @@ async function secretsDuSac(supabase: TypedClient, entityId: string): Promise<Se
 }
 
 /** Les secrets d'abord : une ligne ne doit jamais paraître sûre au moteur alors qu'elle ne l'est pas. */
-async function changerLeSac<T>(supabase: TypedClient, p: { entityId: string; userId: string }, changer: (sac: SacEtSecrets, secrets: SecretsDuSac) => { sac: SacEtSecrets; rendu: T } | null): Promise<T | null> {
+export async function changerLeSac<T>(supabase: TypedClient, p: { entityId: string; userId: string }, changer: (sac: SacEtSecrets, secrets: SecretsDuSac) => { sac: SacEtSecrets; rendu: T } | null): Promise<T | null> {
   const [charge, secrets] = await Promise.all([loadInventory(supabase, p.entityId), secretsDuSac(supabase, p.entityId)]);
   if (!charge) return null;
   const r = changer({ inv: charge.data, secrets: new Map() }, secrets);
