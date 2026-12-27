@@ -37,6 +37,25 @@ export interface ReglageDuCran {
   presents: number;
   /** Vrai : la description, le tempérament et ce qu'on a remarqué de chaque présent ; faux : qui il est, en quelques mots. */
   presentsDetailles: boolean;
+  /** V4-19 — le plafond de chaque section, en caractères (le noyau n'a pas de tokeniseur). `specs/module-joueur-et-solo.md` §B5.4. */
+  plafonds: PlafondsDuCran;
+}
+
+/** Une section absente d'un cran garde un plafond : c'est `sections` qui dit si elle entre. */
+export interface PlafondsDuCran {
+  apparence: number;
+  description: number;
+  plan: number;
+  pieces: number;
+  laRue: number;
+  quetes: number;
+  presents: number;
+  ailleurs: number;
+  recit: number;
+  recitAncien: number;
+  actions: number;
+  carte: number;
+  indices: number;
 }
 
 export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
@@ -49,6 +68,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     narrations: 0,
     presents: 5,
     presentsDetailles: false,
+    plafonds: { apparence: 0, description: 0, plan: 0, pieces: 0, laRue: 0, quetes: 0, presents: 800, ailleurs: 0, recit: 0, recitAncien: 0, actions: 0, carte: 400, indices: 200 },
   },
   moyen: {
     mots: { min: 150, max: 250 },
@@ -59,6 +79,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     narrations: 1,
     presents: 8,
     presentsDetailles: true,
+    plafonds: { apparence: 300, description: 800, plan: 400, pieces: 0, laRue: 300, quetes: 0, presents: 1600, ailleurs: 300, recit: 1500, recitAncien: 0, actions: 400, carte: 600, indices: 300 },
   },
   grand: {
     mots: { min: 300, max: 400 },
@@ -69,6 +90,7 @@ export const CRANS_DU_RECIT: Record<CranConte, ReglageDuCran> = {
     narrations: 4,
     presents: 12,
     presentsDetailles: true,
+    plafonds: { apparence: 500, description: 1500, plan: 600, pieces: 300, laRue: 300, quetes: 800, presents: 3600, ailleurs: 400, recit: 2400, recitAncien: 800, actions: 600, carte: 800, indices: 400 },
   },
 };
 
