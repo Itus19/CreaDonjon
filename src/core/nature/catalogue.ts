@@ -108,6 +108,8 @@ export const animalSchema = z
     srd: z.string().optional(),
     /** Gros gibier sans fiche : celle qui sert pour une traque (V4-78). */
     modelSrd: z.string().optional(),
+    /** V4-78 : les PX de sa fiche (ou de sa fiche modèle), recopiés du SRD et vérifiés par un test ; la route y lit ce que le groupe peut affronter. */
+    xp: z.int().min(0).optional(),
     /** Ce qu'une personne en tire ; 0 : ne se chasse pas pour sa viande. */
     meatKg: z.number().min(0).optional(),
     hide: z.strictObject({ sells: z.boolean(), note: labelSchema.optional() }).optional(),

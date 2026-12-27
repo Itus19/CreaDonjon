@@ -2166,6 +2166,7 @@
       "inconnu": "unknown",
       "planteInconnue": "unknown plant",
       "sertASac": "Good for: {usages}",
+      "frais": "keeps three days",
       "gouter": "Taste",
       "gouterAide": "One bite is enough to know what it is, good or bad.",
       "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
@@ -2192,7 +2193,8 @@
         "aromatic": "scent",
         "dye": "dye",
         "fodder": "feed animals",
-        "magic": "magic"
+        "magic": "magic",
+        "hide": "selling"
       },
       "saisons": {
         "spring": "spring",

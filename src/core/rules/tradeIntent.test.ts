@@ -127,6 +127,7 @@ describe("construire l'échange que le moteur règle", () => {
       give: [{ kind: "coins", coin: "cp", amount: 4 }],
       receive: [{ kind: "item", item: { label: "Mangues", weight: { value: 0.55, unit: "lb" }, wild: { family: "fruits", species: "mangifera_indica", edible: true, known: true } }, qty: 2 }],
     });
+    expect(tradeForOffer(mangue!, 1, 23).receive[0]).toMatchObject({ item: { wild: { fresh_until: 23 } } });
   });
 
   it("une vente : l'objet sort, la moitié de son prix entre", () => {

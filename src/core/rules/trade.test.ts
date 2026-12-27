@@ -75,6 +75,15 @@ describe("settleTrade — objets", () => {
     expect(result.status === "settled" && result.inventory.items).toEqual([inconnue, { ...cueillie, qty: 5 }]);
   });
 
+  it("un poisson acheté ne se mêle ni à celui d'un autre jour, ni à une peau (V4-78)", () => {
+    const wild = { family: "fish" as const, species: "salmo_trutta", edible: true, known: true };
+    const deHier = { id: "h", label: "Truite", qty: 1, wild: { ...wild, fresh_until: 4 } };
+    const peau = { id: "p", label: "Peau", qty: 1, wild: { ...wild, edible: false, uses: ["hide"], fresh_until: 5 } };
+    const trade: Trade = { give: [], receive: [{ kind: "item", item: { label: "Truite", wild: { ...wild, fresh_until: 5 } }, qty: 2 }] };
+    const result = settleTrade(sac({ items: [deHier, peau] }), trade, () => "neuve");
+    expect(result.status === "settled" && result.inventory.items).toEqual([deHier, peau, { id: "neuve", label: "Truite", wild: { ...wild, fresh_until: 5 }, qty: 2 }]);
+  });
+
   it("n'empile pas sur un objet équipé : un nouvel objet entre", () => {
     const equipee = { ...dague, qty: 1, equipped: true };
     const trade: Trade = { give: [], receive: [{ kind: "item", item: { ref: { kind: "rule", key: "dagger" } }, qty: 1 }] };
