@@ -6,11 +6,8 @@ import { PERCEPTION_TRANSFEREE } from "@/src/core/rules/pacteDeLaChaine";
 import { ciblesDuMot } from "@/src/core/rules/motsDePouvoir";
 import { useEffect, useId, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { usePastillesDuBarbare } from "@/components/shell/initiative/usePastillesDuBarbare";
-import { connaitLeCoupAuBut } from "@/lib/ui/initiative";
-import { usePastillesDuRodeur } from "@/components/shell/initiative/usePastillesDuRodeur";
-import { usePastillesDeLEnsorceleur } from "@/components/shell/initiative/usePastillesDeLEnsorceleur";
-import { usePastillesDuMoine } from "@/components/shell/initiative/usePastillesDuMoine";
+import { useOptionsAuJet } from "@/components/shell/initiative/useOptionsAuJet";
+import { SAVOIR_DU_CHASSEUR } from "@/src/core/rules/rodeur";
 import { FONT_OF_MAGIC, SORCERY_POINTS } from "@/src/core/rules/ensorceleur";
 import { choixOuverts } from "@/lib/ui/cheminCreation";
 import type { CharacterBlockData } from "@/src/core/schemas/blocks/character";
@@ -190,6 +187,8 @@ export default function PlayableCharacterSheet({
     weight,
     cost,
     spellLevels,
+    fichesAuJet,
+    choixDesFiches,
     isMonk,
     sheet,
     traits,
@@ -288,20 +287,15 @@ export default function PlayableCharacterSheet({
   // V3.1-106 : attaque, dégâts et sorts ouvrent l'outil de dés pré-rempli ; le MJ peut y cibler un participant du combat en cours.
   const tApres = useTranslations("fiche.activation.apresSort");
   const tIdentification = useTranslations("identification");
-  // V4-195 : Coup au but, si le sort est connu.
-  const pastillesDuBarbare = usePastillesDuBarbare(character.classes, connaitLeCoupAuBut(spellcasting), sheet?.bottesEnPlus);
-  const pastillesDeLEnsorceleur = usePastillesDeLEnsorceleur(character.choices);
-  const pastillesDuRodeur = usePastillesDuRodeur(character.classes, character.choices);
-  const pastillesDuMoine = usePastillesDuMoine(character.classes);
+  // V4-211 : ce que ses règles proposent de cocher à ses jets.
+  const optionsAuJet = useOptionsAuJet(fichesAuJet, choixDesFiches, sheet.bottesEnPlus);
   const jets = useJetsDeLaFiche({
     entityId,
     campaignId,
     estMj: isWorldAdmin,
     apresSort: reloadRemote,
-    barbare: pastillesDuBarbare,
-    ensorceleur: pastillesDeLEnsorceleur,
-    rodeur: pastillesDuRodeur,
-    moine: pastillesDuMoine,
+    optionsAuJet,
+    savoir: sheet.features.some((f) => f.key === SAVOIR_DU_CHASSEUR),
     perception: aLaManifestation(character.choices, PERCEPTION_TRANSFEREE),
     suiteDuSort: (sort, cibles) =>
       suiteApresSort({

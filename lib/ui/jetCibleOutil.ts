@@ -27,7 +27,29 @@ import { ErreurInitiative, lancerJetCible, lancerJetCibleJoueur } from "@/lib/ui
 import { COUPS_BRUTAUX } from "@/src/core/schemas/brutalStrikes";
 import { TECHNIQUES_DU_MOINE, type TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { METAMAGIES, TYPES_TRANSMUTABLES, type MetamagieId } from "@/src/core/rules/ensorceleur";
-import { creaturesAutour, RAYON_BRISEUR_M, RAYON_PROIE_M, type CreatureDuCombat } from "@/lib/ui/rodeurALaTable";
+import type { CreatureDuCombat } from "@/lib/ui/creaturesAutour";
+import {
+  ciblesDeLOuverture,
+  optionsCochees,
+  pastillesDesDegats,
+  PASTILLE_ARME_SACREE,
+  PASTILLE_COUP_AU_BUT,
+  PASTILLE_COUP_AU_BUT_RADIANT,
+  PASTILLE_COUP_BRUTAL,
+  PASTILLE_DELUGE,
+  PASTILLE_EPARGNE,
+  PASTILLE_FRAPPE_BONUS,
+  PASTILLE_INTERVENTION,
+  PASTILLE_SURCHARGE,
+  PASTILLE_TEMERITE,
+  PREFIXE_BOTTE_EN_PLUS,
+  PREFIXE_EFFET_BRUTAL,
+  PREFIXE_METAMAGIE,
+  PREFIXE_PROIE,
+  PREFIXE_TECHNIQUE,
+  type OptionDesDegats,
+  type OuvertureApres,
+} from "@/lib/ui/optionsAuJet";
 import { cibleDuPanVise, panVise } from "@/lib/ui/panDeMurVise";
 import type { PanDeMurTouche } from "@/lib/ui/planCombat";
 import { depuisCoche, pastillesDepuis, type LienDePerception } from "@/lib/ui/pacteDeLaChaine";
@@ -141,22 +163,12 @@ export interface ParametresJetCible {
    * joué ; elle reçoit les créatures du combat, la ligne de la lanceuse et la cible du sort, pour viser en pastilles.
    */
   suiteDuSort?: (cibles: { creatures: readonly CreatureDuCombat[]; acteurId: string | null; parDefaut: string | null }) => SuiteDeJet | undefined;
-  /**
-   * V4-129 (esquisse A) : les choix du magicien au lancer d'un sort, proposés seulement quand l'aptitude
-   * et le sort s'y prêtent : la Surcharge (`overchannel`), l'épargne du Façonneur de sorts (`spared`).
-   */
+  /** V4-211 : ce que ses règles proposent de cocher à ce jet (`lib/ui/optionsAuJet.ts`). Le serveur revérifie tout. */
   pastilles?: PastilleDeJet[];
-  /**
-   * V4-130 (esquisse B) : les effets du Coup brutal que le barbare connaît, proposés dans l'outil des
-   * dégâts qui suit une touche, seulement quand l'attaque a renoncé à l'avantage (`brutal`).
-   */
-  pastillesCoupBrutal?: PastilleDeJet[];
-  /**
-   * V4-172 (esquisse 2A) : les techniques du moine, proposées dans l'outil des dégâts qui suit une touche ;
-   * filtrées selon la frappe (`techniquesPourLaFrappe`) : la Technique de la Paume sur une frappe du Déluge,
-   * la Paume vibratoire à mains nues.
-   */
-  pastillesDuMoine?: PastilleDeJet[];
+  /** V4-211 : ce qu'elles proposent aux dégâts qui suivent une touche, filtré selon la frappe (`pastillesDesDegats`). */
+  optionsDesDegats?: readonly OptionDesDegats[];
+  /** V4-211 : l'attaque de plus proposée sous le résultat, une pastille par créature proche de la cible (Briseur de hordes). */
+  optionApres?: OuvertureApres;
   /**
    * V4-134 (esquisse 2A) : le libellé du bouton « Relancer l'attaque · Sort ciblé · 1 pt », proposé dans le
    * résultat d'une attaque de sort ratée quand l'ensorceleur a choisi Sort ciblé. Le serveur revérifie tout.
@@ -186,12 +198,6 @@ export interface ParametresJetCible {
    * cible choisie (`abriLuSurLePlan`), sans lecture de plus : les jetons sont ceux de `participants`.
    */
   obstacles?: readonly Obstacle[];
-  /**
-   * V4-173 (esquisses 2A et 3A) : ce que le rôdeur Chasseur peut proposer. Briseur de hordes : après une attaque à
-   * l'arme, une pastille par autre créature à 1,5 m de la cible. Proie supérieure : aux dégâts qui suivent une touche,
-   * une pastille par autre créature à 9 m de la cible. Le serveur revérifie tout (aptitude, distance, fois par tour).
-   */
-  rodeur?: { briseur: boolean; proieSuperieure: boolean; briseurTitre: string; proieTitre: string };
   /** V4-173 (esquisse 4A) : le Savoir du chasseur par ligne du combat, lu au serveur ; une étiquette dans la liste des cibles. */
   savoir?: Readonly<Record<string, string>>;
   /**
@@ -300,10 +306,9 @@ function cocheesDOffice(p: ParametresJetCible, zone: ZoneDeSort, premiere: strin
   return ligne ? ciblesCocheesDOffice({ zone, acteur: ligne, participants: p.participants, premiere, lanceurDedans: true }) : [premiere];
 }
 
-/** V4-134 (esquisse 1A) — une option de Métamagie (`mm:careful`), et Sort transmuté vers un type (`mm:transmuted:cold`). */
-export const PREFIXE_METAMAGIE = "mm:";
 const IDS_METAMAGIE = new Set<string>(METAMAGIES.map((m) => m.id));
 
+/** V4-134 (esquisse 1A) — une option de Métamagie (`mm:careful`), et Sort transmuté vers un type (`mm:transmuted:cold`). */
 function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]; transmuteTo?: (typeof TYPES_TRANSMUTABLES)[number] } {
   const ids: MetamagieId[] = [];
   let transmuteTo: (typeof TYPES_TRANSMUTABLES)[number] | undefined;
@@ -317,43 +322,10 @@ function metamagieDesPastilles(cochees: readonly string[]): { ids: MetamagieId[]
   return { ids: ids.slice(0, 2), ...(transmuteTo ? { transmuteTo } : {}) };
 }
 
-/** V4-129 — les identifiants des pastilles que le serveur comprend, posés sur l'action du sort. */
-export const PASTILLE_SURCHARGE = "overchannel";
-export const PASTILLE_EPARGNE = "spared";
-/** V4-171 (esquisse 2A) — l'Intervention divine du clerc, posée sur l'action du sort. */
-export const PASTILLE_INTERVENTION = "divine-intervention";
-/** V4-130 — la Témérité et le Coup brutal, posés sur l'action d'arme ; l'effet du Coup brutal, aux dégâts (`brutal:<effet>`). */
-export const PASTILLE_TEMERITE = "reckless";
-export const PASTILLE_COUP_BRUTAL = "brutal";
-export const PREFIXE_EFFET_BRUTAL = "brutal:";
-/** V4-146 (esquisse A) — l'Arme sacrée prise avec l'attaque, sur l'action d'arme. */
-export const PASTILLE_ARME_SACREE = "sacred";
-/** V4-195 (Coup au but, l'option au jet) — l'attaque d'arme est le sort ; et ses dégâts radiants, au choix. */
-export const PASTILLE_COUP_AU_BUT = "true-strike";
-export const PASTILLE_COUP_AU_BUT_RADIANT = "true-strike:radiant";
-/** V4-197 (Rossée de racines) — la botte jouée en plus de celle de l'arme (`extra-mastery:push`, `extra-mastery:topple`). */
-export const PREFIXE_BOTTE_EN_PLUS = "extra-mastery:";
-/** V4-173 (esquisse 3A) — la créature qui subit aussi la Marque (Proie supérieure), aux dégâts : `proie:<ligne>`. */
-export const PREFIXE_PROIE = "proie:";
-/** V4-172 (esquisse 1A) — la frappe du moine prise au jet : action Bonus (Arts martiaux) ou Déluge de coups. */
-export const PASTILLE_FRAPPE_BONUS = "monk:bonus";
-export const PASTILLE_DELUGE = "monk:flurry";
-/** V4-172 (esquisse 2A) — une technique du moine cochée aux dégâts (`monk-tech:<technique>`). */
-export const PREFIXE_TECHNIQUE = "monk-tech:";
-
-/** Les pastilles des techniques que la frappe permet : la Paume (hésiter, bourrade, renverser) sur une frappe du Déluge, la Paume vibratoire à mains nues. */
-export function techniquesPourLaFrappe(pastilles: readonly PastilleDeJet[] | undefined, action: DemandeJetCible["action"]): PastilleDeJet[] {
-  if (!pastilles || action.kind !== "weapon") return [];
-  return pastilles.filter((p) => {
-    const t = p.id.slice(PREFIXE_TECHNIQUE.length);
-    if (t === "addle" || t === "push" || t === "topple") return action.monkStrike === "flurry";
-    if (t === "quivering") return action.itemId === "unarmed";
-    return true;
-  });
-}
-
-function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined): DemandeJetCible["action"] {
+/** Ce que les pastilles cochées demandent au serveur, posé sur l'action. `auxDegats` : une option jouée avec les dégâts, pas avec l'attaque. */
+function avecPastilles(action: DemandeJetCible["action"], cochees: readonly string[] | undefined, auxDegats = false): DemandeJetCible["action"] {
   if (!cochees || cochees.length === 0) return action;
+  const activations = optionsCochees(cochees);
   if (action.kind === "weapon") {
     const effets = cochees.filter((c) => c.startsWith(PREFIXE_EFFET_BRUTAL)).map((c) => c.slice(PREFIXE_EFFET_BRUTAL.length));
     const connus = effets.filter((e): e is (typeof COUPS_BRUTAUX)[number] => (COUPS_BRUTAUX as readonly string[]).includes(e));
@@ -377,6 +349,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
       // Le Déluge l'emporte sur la frappe d'action Bonus si les deux sont cochées.
       ...(cochees.includes(PASTILLE_DELUGE) ? { monkStrike: "flurry" as const } : cochees.includes(PASTILLE_FRAPPE_BONUS) ? { monkStrike: "bonus" as const } : {}),
       ...(techniques.length > 0 ? { monkTechniques: techniques.slice(0, 3) } : {}),
+      ...(activations.length > 0 ? (auxDegats ? { damageOptions: activations } : { options: activations }) : {}),
     };
   }
   if (action.kind !== "spell") return action;
@@ -387,6 +360,7 @@ function avecPastilles(action: DemandeJetCible["action"], cochees: readonly stri
     ...(cochees.includes(PASTILLE_EPARGNE) ? { spared: true } : {}),
     ...(cochees.includes(PASTILLE_INTERVENTION) ? { divineIntervention: true as const } : {}),
     ...(mm.ids.length > 0 ? { metamagic: mm.ids, ...(mm.transmuteTo ? { transmuteTo: mm.transmuteTo } : {}) } : {}),
+    ...(activations.length > 0 ? { options: activations } : {}),
   };
 }
 
@@ -492,32 +466,23 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       const nomCible = cible?.label ?? p.joueur?.find((x) => x.id === cibleId)?.label ?? (cibleId === cibleDuPanVise(p.combatId, () => "")[0]?.id ? (panVise()?.label ?? "") : "");
 
       /** V4-173 (esquisse 2A) : une pastille par autre créature à 1,5 m ; un appui ouvre la même arme sur elle, `hordeBreaker` posé. */
-      const ouverturesDuBriseur = (demande: DemandeJetCible, cibleInitiale: string): { ouvertures: OuvertureDeJet } | null => {
+      const ouverturesApres = (demande: DemandeJetCible, cibleInitiale: string): { ouvertures: OuvertureDeJet } | null => {
         const arme = p.action;
-        if (!p.rodeur?.briseur || demande.kind !== "attack" || demande.action.kind !== "weapon" || arme.kind !== "weapon" || arme.hordeBreaker) return null;
-        const choix = creaturesAutour(creaturesDeLaDemande(p), cibleInitiale, RAYON_BRISEUR_M).map((c) => ({
+        const ouverture = p.optionApres;
+        if (!ouverture || demande.kind !== "attack" || demande.action.kind !== "weapon" || arme.kind !== "weapon" || arme.hordeBreaker) return null;
+        const choix = ciblesDeLOuverture(ouverture, creaturesDeLaDemande(p), cibleInitiale).map((c) => ({
           id: c.id,
           libelle: c.label,
           cibleId: c.id,
-          preReglage: preReglageCible({ ...p, action: { ...arme, hordeBreaker: true }, pastilles: undefined, rodeur: { ...p.rodeur!, briseur: false } }),
+          preReglage: preReglageCible({ ...p, action: { ...arme, hordeBreaker: true }, pastilles: undefined, optionApres: undefined }),
         }));
-        return choix.length > 0 ? { ouvertures: { titre: p.rodeur.briseurTitre, choix } } : null;
+        return choix.length > 0 ? { ouvertures: { titre: ouverture.titre, choix } } : null;
       };
 
-      const pastillesDesDegats = (action: DemandeJetCible["action"], cibleInitiale: string): PastilleDeJet[] | undefined => {
-        if (action.kind !== "weapon") return undefined;
-        const brutal = action.brutal ? (p.pastillesCoupBrutal ?? []) : [];
-        const proie: PastilleDeJet[] = !p.rodeur?.proieSuperieure
-          ? []
-          : creaturesAutour(creaturesDeLaDemande(p), cibleInitiale, RAYON_PROIE_M).map((c, i) => ({
-              id: `${PREFIXE_PROIE}${c.id}`,
-              libelle: c.label,
-              groupe: "proie",
-              ...(i === 0 ? { titreGroupe: p.rodeur!.proieTitre } : {}),
-            }));
+      const pastillesApresLaTouche = (action: DemandeJetCible["action"], cibleInitiale: string): PastilleDeJet[] | undefined => {
         // V4-189 (esquisse A) : « Assommer », aux dégâts d'un coup d'arme de corps à corps.
-        const assommer: PastilleDeJet[] = p.arme && !p.arme.donnees.isRanged && textes.tir ? [{ id: PASTILLE_ASSOMMER, libelle: textes.tir.assommer }] : [];
-        const toutes = [...brutal, ...techniquesPourLaFrappe(p.pastillesDuMoine, action), ...proie, ...assommer];
+        const assommer: PastilleDeJet[] = action.kind === "weapon" && p.arme && !p.arme.donnees.isRanged && textes.tir ? [{ id: PASTILLE_ASSOMMER, libelle: textes.tir.assommer }] : [];
+        const toutes = [...pastillesDesDegats(p.optionsDesDegats ?? [], action, creaturesDeLaDemande(p), cibleInitiale), ...assommer];
         return toutes.length > 0 ? toutes : undefined;
       };
 
@@ -536,7 +501,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             // V4-118 (H4, esquisse A) : la réserve d'un sort de zone se répartit sous le résultat.
             ...(reponse.reserve && p.acteur.kind === "character" ? { reserve: { reserve: reponse.reserve, lanceurEntityId: p.acteur.entityId } } : {}),
             // V4-173 (esquisse 2A) : Briseur de hordes, sous le résultat d'une attaque à l'arme.
-            ...(ouverturesDuBriseur(demande, cibleId) ?? {}),
+            ...(ouverturesApres(demande, cibleId) ?? {}),
           };
           // V4-134 (esquisse 2A) : une attaque de sort ratée propose la relance de Sort ciblé, une fois, sans nouvel emplacement.
           if (p.relanceCiblee && demande.kind === "spell_attack" && demande.action.kind === "spell" && !demande.action.seekingReroll && reponse.verdict === "miss") {
@@ -553,7 +518,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
 
           const lancerDegats = (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[] }) => {
             const desSaisis = choix?.des;
-            return executer({ ...degats.demande, action: avecPastilles(degats.demande.action, choix?.pastilles) }, { ...(desSaisis && desSaisis.length > 0 ? { tableDice: desSaisis } : {}), critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
+            return executer({ ...degats.demande, action: avecPastilles(degats.demande.action, choix?.pastilles, true) }, { ...(desSaisis && desSaisis.length > 0 ? { tableDice: desSaisis } : {}), critique: degats.critique, jeton: degats.jeton, ...(degats.sournoise !== undefined ? { sournoise: degats.sournoise } : {}), ...(degats.vingt ? { vingt: true } : {}) });
           };
           // La grille de l'outil passe aux dés des dégâts quand la suite est lancée.
           const preReglage = preReglageCible({
@@ -564,9 +529,8 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
             touche: false,
             critique: degats.critique,
             avantageInitial: undefined,
-            // V4-130 (esquisse B) : le Coup brutal pris au jet propose ses effets ici, après la touche.
-            // V4-173 (esquisse 3A) : la Proie supérieure, une pastille par autre créature à 9 m de la cible ; V4-172 (esquisse 2A) : les techniques du moine que la frappe permet.
-            pastilles: pastillesDesDegats(degats.demande.action, cibleId),
+            // V4-211 : ce que ses règles proposent aux dégâts de cette frappe (effet du Coup brutal, techniques du moine, seconde proie…).
+            pastilles: pastillesApresLaTouche(degats.demande.action, cibleId),
           });
           const suite: SuiteDeJet = { libelle: textes.lancerDegats(p.formule), lancer: lancerDegats, preReglage };
           if (validationMjRequise(p.acteur, cible)) {
@@ -584,7 +548,7 @@ export function preReglageCible(p: ParametresJetCible): PreReglage {
       };
 
       const autres = options.autresCibles?.filter((id) => id !== cibleId) ?? [];
-      const action = avecPastilles(p.action, options.pastilles);
+      const action = avecPastilles(p.action, options.pastilles, p.kind === "damage");
       // V4-144 : à plusieurs cibles, l'épargne nomme les créatures protégées ; le serveur vérifie le nombre permis.
       const protegees = autres.length > 0 && action.kind === "spell" ? (options.protegees ?? []) : [];
       const avecEpargne = protegees.length > 0 && action.kind === "spell" ? { ...action, protectedIds: [...protegees] } : action;

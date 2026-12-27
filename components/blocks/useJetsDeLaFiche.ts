@@ -10,12 +10,16 @@ import { lireSavoirDuChasseur } from "@/lib/ui/combatJoueur";
 import { lienDePerception } from "@/lib/ui/activationApi";
 import type { LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import { lireCombatEnCours, lireCombatEnCoursJoueur, posterActionFiche, type CombatEnCours, type CombatEnCoursJoueur } from "@/lib/ui/ficheDesApi";
-import { desDeLaFormule, type GenreJetCible } from "@/lib/ui/initiative";
+import { desDeLaFormule } from "@/lib/ui/initiative";
 import { jetonsDepuisLignes, jetonsDepuisVue } from "@/lib/ui/planCombat";
 import { preReglageCible, type ParametresJetCible } from "@/lib/ui/jetCibleOutil";
 import { porteursDuBouclierDuCombat, type PorteurDuBouclierUi } from "@/lib/ui/boucliersMaudits";
-import type { PastilleDeJet, PreReglage, SortieJet, SuiteDeJet } from "@/lib/ui/outilDes";
+import type { OptionsDuPersonnage } from "@/lib/ui/optionsAuJet";
+import type { PreReglage, SortieJet, SuiteDeJet } from "@/lib/ui/outilDes";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
+
+/** Le sort d'un jet, pour les options qui n'en prennent que certains (V4-211). */
+const sortDuJet = (s: SortFiche) => ({ key: s.spellKey, level: s.niveauLance, school: s.ecole ?? undefined });
 
 /**
  * V3.1-106 : les boutons Attaquer, Dégâts, attaque de sort et lancer de sort de
@@ -37,18 +41,14 @@ export function useJetsDeLaFiche(params: {
   /** V3.1-205 : ce qu'un sort lancé propose aussitôt après (Magie envoûtante), en suite du résultat. */
   /** V4-197 : `cibles`, en combat, pour une suite qui vise une créature (Coupe de vie, esquisse A). */
   suiteDuSort?: (sort: SortFiche, cibles?: Parameters<NonNullable<ParametresJetCible["suiteDuSort"]>>[0]) => SuiteDeJet | undefined;
-  /** V4-130 (esquisses A et B) : les pastilles du barbare au jet d'arme ciblé (Témérité, Coup brutal) et ses effets aux dégâts. */
-  barbare?: { attaque: PastilleDeJet[]; coupBrutal: PastilleDeJet[] };
-  /** V4-134 (esquisses 1A et 2A) : la Métamagie au lancer d'un sort ciblé, et la relance de Sort ciblé après un raté. */
-  ensorceleur?: { pour: (genre: GenreJetCible) => PastilleDeJet[] };
-  /** V4-173 (esquisses 2A, 3A, 4A) : le rôdeur Chasseur ; `savoir` : la fiche porte le Savoir du chasseur (lu au toucher, pour la joueuse). */
-  rodeur?: { rodeur: ParametresJetCible["rodeur"]; savoir: boolean };
-  /** V4-172 (esquisses 1A et 2A) : la frappe du moine au jet à mains nues, ses techniques aux dégâts qui suivent la touche. */
-  moine?: { frappe: PastilleDeJet[]; techniques: PastilleDeJet[] };
+  /** V4-211 : ce que ses règles proposent de cocher à ses jets (`useOptionsAuJet`). */
+  optionsAuJet?: OptionsDuPersonnage;
+  /** V4-173 (esquisse 4A) : la fiche porte le Savoir du chasseur (lu au toucher, pour la joueuse). */
+  savoir?: boolean;
   /** V4-138 (esquisse 3A) : la fiche porte la Perception transférée ; son lien se lit au toucher d'un jet de combat, jamais au montage. */
   perception?: boolean;
 }) {
-  const { entityId, campaignId, estMj, apresSort, suiteDuSort, barbare, ensorceleur, rodeur, moine, perception } = params;
+  const { entityId, campaignId, estMj, apresSort, suiteDuSort, optionsAuJet, savoir, perception } = params;
   const t = useTranslations("outilDes");
   const textes = useTextesJetCible();
   const { openDiceTool } = useDiceRoll();
@@ -94,7 +94,7 @@ export function useJetsDeLaFiche(params: {
         } else if (!estMj && ciblerJoueur) {
           const combat = await lireCombatEnCoursJoueur(campaignId);
           // Les deux lectures sont au toucher d'un geste ; le Savoir ne se lit que si la fiche le porte, et qu'un combat tourne.
-          savoirLu.current = combat && rodeur?.savoir ? await lireSavoirDuChasseur(campaignId) : {};
+          savoirLu.current = combat && savoir ? await lireSavoirDuChasseur(campaignId) : {};
           lienLu.current = combat && perception ? await lireLien(campaignId) : null;
           preReglage = combat ? ciblerJoueur(combat, campaignId) : null;
         }
@@ -106,7 +106,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** V3.1-107 : les paramètres d'un jet ciblé d'une joueuse avec son PJ (la vue filtrée remplace les participants). */
-  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
+  function cibleeJoueur(combat: CombatEnCoursJoueur, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "optionsDesDegats" | "optionApres" | "relanceCiblee" | "zone" | "ciblesMax" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -124,7 +124,7 @@ export function useJetsDeLaFiche(params: {
   }
 
   /** Les paramètres communs d'un jet ciblé de cette fiche. */
-  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "pastillesCoupBrutal" | "pastillesDuMoine" | "zone" | "ciblesMax" | "rodeur" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
+  function ciblee(combat: CombatEnCours, campagne: string, nom: string, reste: Pick<ParametresJetCible, "titre" | "titreDegats" | "kind" | "action" | "formule" | "touche" | "modifier" | "avantageInitial" | "pastilles" | "optionsDesDegats" | "optionApres" | "relanceCiblee" | "zone" | "ciblesMax" | "depuisLie" | "testDIncantation" | "soiSeul" | "delaiMinutes" | "arme" | "suiteDuSort">): PreReglage {
     return preReglageCible({
       ...reste,
       acteur: { kind: "character", entityId },
@@ -194,16 +194,8 @@ export function useJetsDeLaFiche(params: {
     const enPlus = options.enPlus === true;
     const titre = t("titreAttaque", { nom: arme.nom });
     const action = { kind: "weapon" as const, itemId: arme.itemId, ...(enPlus ? { extra: "light" as const } : {}) };
-    // V4-130 : la Témérité et le Coup brutal au jet ciblé ; pas sur l'attaque en plus d'une arme Légère.
-    const pastillesRodeur = rodeur?.rodeur && !enPlus ? { rodeur: rodeur.rodeur } : {};
-    const pastillesDArme = barbare && !enPlus && barbare.attaque.length > 0 ? { pastilles: barbare.attaque, pastillesCoupBrutal: barbare.coupBrutal } : {};
-    // V4-172 : à mains nues, la frappe d'action Bonus ou du Déluge se coche au jet ; les techniques suivent la touche.
-    const pastillesMoine = moine && !enPlus
-      ? {
-          ...(arme.itemId === "unarmed" && moine.frappe.length > 0 ? { pastilles: [...(barbare?.attaque ?? []), ...moine.frappe] } : {}),
-          ...(moine.techniques.length > 0 ? { pastillesDuMoine: moine.techniques } : {}),
-        }
-      : {};
+    // V4-211 : ce que ses règles proposent ; pas sur l'attaque en plus d'une arme Légère.
+    const auJet = !enPlus && optionsAuJet ? optionsAuJet.arme({ mainsNues: arme.itemId === "unarmed" }) : {};
     void ouvrir(
       () => attaqueArmeSimple(arme, advantage, enPlus),
       (combat, campagne) =>
@@ -217,9 +209,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...(arme.tir ? { arme: arme.tir } : {}),
-          ...pastillesDArme,
-          ...pastillesRodeur,
-          ...pastillesMoine,
+          ...auJet,
         }),
       (combat, campagne) =>
         cibleeJoueur(combat, campagne, arme.nom, {
@@ -232,9 +222,7 @@ export function useJetsDeLaFiche(params: {
           modifier: arme.modificateurAttaque,
           avantageInitial: advantage,
           ...(arme.tir ? { arme: arme.tir } : {}),
-          ...pastillesDArme,
-          ...pastillesRodeur,
-          ...pastillesMoine,
+          ...auJet,
         })
     );
   }
@@ -338,7 +326,7 @@ export function useJetsDeLaFiche(params: {
       touche: true,
       modifier: sort.modificateurAttaque,
       avantageInitial: advantage,
-      ...(ensorceleur ? { pastilles: ensorceleur.pour("spell_attack") } : {}),
+      ...(optionsAuJet ? { pastilles: optionsAuJet.sort("spell_attack", sortDuJet(sort)), relanceCiblee: optionsAuJet.relance(sortDuJet(sort)) } : {}),
       ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
     };
     return {
@@ -362,7 +350,7 @@ export function useJetsDeLaFiche(params: {
     }
     const genre = genreCiblableDuLancer(sort.genre);
     // Le lancer ciblé de la fiche : un sort à sauvegarde ou un soin (l'attaque de sort ciblée se joue depuis l'initiative).
-    const metamagie = genre !== null && ensorceleur ? { pastilles: ensorceleur.pour(genre) } : {};
+    const auJet = genre !== null && optionsAuJet ? { pastilles: optionsAuJet.sort(genre, sortDuJet(sort)) } : {};
     void ouvrir(
       () => lancerSortSimple(sort, { critique: false }),
       genre === null
@@ -375,7 +363,7 @@ export function useJetsDeLaFiche(params: {
               action: { kind: "spell", spellKey: sort.spellKey, slotLevel: sort.niveauLance },
               formule: sort.formuleDegats,
               touche: false,
-              ...metamagie,
+              ...auJet,
               ...(sort.zone ? { zone: sort.zone } : {}),
               ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
               ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
@@ -393,7 +381,7 @@ export function useJetsDeLaFiche(params: {
               action: { kind: "spell", spellKey: sort.spellKey, slotLevel: sort.niveauLance },
               formule: sort.formuleDegats,
               touche: false,
-              ...metamagie,
+              ...auJet,
               ...(sort.zone ? { zone: sort.zone } : {}),
               ...(sort.ciblesMax ? { ciblesMax: sort.ciblesMax } : {}),
               ...(sort.geste === "dissiper" ? { testDIncantation: true } : {}),
