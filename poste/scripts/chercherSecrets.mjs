@@ -33,7 +33,12 @@ export function roleDeLaCle(jeton) {
 }
 
 function lister(dossier) {
-  return readdirSync(dossier, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? lister(join(dossier, e.name)) : [join(dossier, e.name)]));
+  return readdirSync(dossier, { withFileTypes: true }).flatMap((e) => {
+    const chemin = join(dossier, e.name);
+    // Un lien sortirait du paquet : ni cherché, ni valable sur une autre machine.
+    if (e.isSymbolicLink()) throw new Error(`Lien dans le paquet : ${chemin}`);
+    return e.isDirectory() ? lister(chemin) : [chemin];
+  });
 }
 
 /**

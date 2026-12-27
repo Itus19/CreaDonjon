@@ -13,7 +13,7 @@
  * `--sans-app` : garde l'app déjà assemblée.
  */
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -37,6 +37,22 @@ function lancer(fichier, args, cwd, env = process.env) {
   execFileSync(process.execPath, [fichier, ...args], { cwd, env, stdio: "inherit" });
 }
 
+/**
+ * Next relie `sharp` par un lien vers son dossier. Emporté tel quel, il
+ * pointerait vers la machine qui a construit le paquet : on met le dossier
+ * lui-même à la place. (`dereference` de `cpSync` n'y suffit pas sous Windows.)
+ */
+function remplacerLesLiens(dossier) {
+  for (const entree of readdirSync(dossier, { withFileTypes: true })) {
+    const chemin = join(dossier, entree.name);
+    if (entree.isSymbolicLink()) {
+      const cible = realpathSync(chemin);
+      unlinkSync(chemin);
+      cpSync(cible, chemin, { recursive: true });
+    } else if (entree.isDirectory()) remplacerLesLiens(chemin);
+  }
+}
+
 if (!options.has("--sans-app")) {
   etape("L'app");
   // Un environnement neuf : aucune variable de la machine n'entre dans le paquet.
@@ -56,8 +72,8 @@ if (!options.has("--sans-app")) {
 
   etape("L'assemblage");
   rmSync(APP, { recursive: true, force: true });
-  // `dereference` : Next pose des liens symboliques, que Windows refuse à qui n'administre pas la machine.
   cpSync(join(DEPOT, ".next/standalone"), APP, { recursive: true, dereference: true });
+  remplacerLesLiens(APP);
   cpSync(join(DEPOT, ".next/static"), join(APP, ".next/static"), { recursive: true });
   cpSync(join(DEPOT, "public"), join(APP, "public"), { recursive: true });
   // Next copie les `.env` du dépôt s'il en trouve : un poste n'en a aucun.
