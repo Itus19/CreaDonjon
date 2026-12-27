@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions et les mœurs (§14), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -318,7 +318,7 @@ Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sou
 
 Tant que le tamis de V3.2-193 n'existe pas, le plafond de `simulateHistory` garde par importance : un genre nouveau et fréquent en chasse d'autres. Sur Anteau à 300 ans, le brouillon de V3.2-187 ne laissait que 9 fondations sur 681 dans la chronique. Règle provisoire : **chaque famille** (climat et récoltes ; catastrophes ; population ; économie ; politique et guerres ; fondations ; règnes) a droit à une part égale du plafond, remplie par importance ; les places qu'une famille n'utilise pas vont aux autres. V3.2-193 remplace cette règle par la couverture par siècle.
 
-*Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise.
+*Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise. V4-36 ajoute une famille, `societe`, pour les réponses aux crises (§15).
 
 ## 13. Les flux et les ombres (Fable, 21 décembre)
 
@@ -505,7 +505,7 @@ La couche passe tous les cinq ans, cinq années d'un coup.
 - **Migrations** : une ville fermée attire deux fois moins, une ville ouverte moitié plus.
 - **Guerres** : ×0,6 à ×1,4, selon le goût de la force de la capitale.
 
-Les réponses aux crises (V4-36) liront les mêmes valeurs.
+Les réponses aux crises (§15) lisent les mêmes valeurs.
 
 ### 14.5 Ce que les mœurs changent dans le jeu
 
@@ -527,3 +527,75 @@ Anteau, 2 000 ans, 681 villes, le 27 décembre. L'écart va de 0 (les mêmes mœ
 | d'États différents | 0,14 à 0,16 |
 
 Le banc de cohérence vérifie que des villes reliées restent sous 70 % de l'écart entre États (`moeurs_des_villes_reliees` : 36 % sur Anteau). Budget de la couche : 150 ms ; mesure : 110 ms. L'histoire entière passe de 1,62 s à 1,81 s sur la même machine.
+
+## 15. Les réponses aux crises (V4-36, 27 décembre)
+
+Une crise n'a pas un effet : elle ouvre un éventail de réponses, et la société qui la traverse en choisit une. Ce qu'elle choisit reste : une loi, une coutume, un savoir. Code : `src/core/worldgen/reponses.ts` (le catalogue, que des données), `sim/reponses.ts` (la couche).
+
+### 15.1 Les crises et leurs réponses
+
+La couche ne tire aucune crise. Elle lit dans le journal de l'année celles que les autres couches y ont écrites. « Subir », c'est-à-dire ne rien changer, est toujours possible.
+
+| Crise | Ce que la société peut en garder |
+|---|---|
+| Épidémie | culte de pénitence · chasse aux coupables · foi perdue · quarantaine · caisse de secours · école de médecine · parents au loin · portes closes aux étrangers · prime aux naissances |
+| Famine (un quart de manque au moins) | loi sur les naissances · greniers publics · rotation des cultures · abandon des plus faibles · chair des morts · culte de pénitence · parents au loin · vie de pillage |
+| Sécheresse (trois ans au moins) | canaux et citernes · partage des eaux · sacrifices pour la pluie · culte de pénitence · parents au loin · vie de pillage |
+| Défaite | serment de revanche · armée de métier · art des remparts · pouvoir sans partage · conseil de la ville · jour du souvenir · prime aux naissances |
+| Conquête | usages du vainqueur · résistance cachée · parents au loin · culte nouveau · jour du souvenir |
+| Ruine du commerce | métiers nouveaux · remise des dettes · servitude pour dettes · vie de pillage · portes closes aux étrangers · parents au loin |
+| Schisme | paix des cultes · tribunal de la foi · foi perdue · lois contre une minorité · culte nouveau |
+| Révolte ou sécession | charte de franchises · pouvoir sans partage · lois contre une minorité · conseil de la ville · armée de métier · chasse aux coupables · parents au loin |
+| Catastrophe naturelle (3 % de morts au moins, une éruption, des sauterelles, ou un grand incendie) | art de bâtir solide · caisse de secours · culte de pénitence · jour du souvenir · chasse aux coupables · parents au loin |
+
+Chaque ville répond pour elle-même, sauf à la défaite, à la ruine du commerce et à la révolte : l'État y répond par sa capitale, et une loi s'étend aussitôt à six de ses villes sur dix.
+
+### 15.2 Le choix
+
+Un tirage pondéré, à la graine de la couche. Le poids d'une réponse est sa base, multipliée selon :
+
+- les **mœurs** de la ville (§14), sur les axes que la réponse touche ;
+- sa **richesse**, et la **stabilité** de son État ;
+- ses **traces** : certaines doublent la chance d'une réponse voisine (un savoir en amène un autre) ;
+- ce qu'elle a **déjà vécu** : à chaque crise du même genre, elle subit un peu moins, s'organise et invente un peu plus.
+
+Aucun facteur ne descend sous 0,1 : une ville pieuse peut fonder une école de médecine, c'est seulement plus rare. Une ville ne répond qu'une fois par génération (trente ans) au même genre de crise.
+
+### 15.3 La trace
+
+Une trace est gardée sur la ville : son rang au catalogue, sa force (0 à 1), l'année, la crise d'origine, et si elle vient d'ailleurs. Une ville en garde huit au plus. L'ordre du catalogue est celui des données gardées : on ajoute à la fin, on ne retire jamais.
+
+- Elle **s'use** de 0,5 % par an, deux fois plus vite dans une ville tombée sous la moitié de sa grandeur, et s'oublie sous 0,2 : cent soixante ans si rien ne la ravive. La même réponse à une crise suivante la remet à neuf.
+- Certaines **s'excluent** : une charte chasse le pouvoir sans partage, la foi perdue chasse les cultes.
+- Elle **pousse les mœurs** de la ville dans son sens, d'un cinquième d'axe par siècle au plus.
+- Elle **voyage**, tous les cinq ans : vers les voisines reliées, selon la distance, le commerce, l'ouverture des gens et leur goût pour elle ; de la capitale vers ses villes, pour une loi ; avec les colons d'une fondation et les réfugiés d'un exode. Une trace intime (parents au loin, abandon, chair des morts, résistance cachée, usages du vainqueur) ne se transmet pas.
+- Une ville désertée perd les siennes.
+
+### 15.4 Ce que les traces changent dans l'histoire
+
+Chaque trace porte des facteurs, au prorata de sa force, que les autres couches lisent par `effetDe` : contagion, malades qui meurent, morts de faim, perte d'une année sèche, récolte, naissances, richesse, accueil des migrants, morts d'une catastrophe, guerres déclarées, sièges, révoltes ; et un terme de stabilité, nommé `traces` parmi les causes. Trois réponses agissent aussi sur le moment : l'exil emporte 8 % des gens, une persécution chasse la moitié des minorités, et prendre les usages du vainqueur rapproche des mœurs de sa capitale.
+
+Une boucle à connaître : la quarantaine réduit de moitié l'étendue d'une épidémie, mais il en éclate davantage, parce que les villes épargnées ne sont pas immunisées. Le compte des vivants reste meilleur.
+
+### 15.5 Ce que les traces deviennent dans le jeu
+
+- **La frise** reçoit une entrée par réponse (genre `society`, famille politique, signe « ¶ »), avec sa crise pour cause. La première d'un monde est un événement majeur ; une réponse que cinq villes prennent ensemble est notable ; les autres sont des détails.
+- **Le résumé** garde les traces des villes qui vivent (`present.traces`, facultatif) et le bloc Ville reçoit les siennes (`history_present.traces`). Le MJ les y lit, une ligne par trace avec son origine : « Quarantaine · an 812, après une épidémie » (esquisse B).
+- **La section « Histoire »** d'une ville les cite ; celle d'un État cite ses lois, tenues par sa capitale.
+- **Le régime** d'une ville les ressent par ses mœurs et par la stabilité, sans terme de plus.
+- **Le récit** reçoit quatre usages au plus, réservés au MJ (ADR 0117). Les traces dures (chair des morts, sacrifices, abandon, persécution, servitude pour dettes) n'y vont que si la partie a permis les thèmes durs.
+- Un monde plus ancien repart sans trace et répond à ses prochaines crises.
+
+### 15.6 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 27 décembre : environ 7 400 réponses, trois traces par ville au présent, et deux capitales prises au hasard ne partagent pas neuf traces sur dix. Le banc de cohérence le vérifie (`capitales_aux_traces_differentes`, 50 % au moins).
+
+Les autres mesures du banc bougent vers leurs cibles : temps passé en guerre de 12 à 25 % (cible 15 à 30), villes ayant changé de maître de 56 à 61 % (60 à 90), famines longues de 52 à 49 % (30 à 50).
+
+| | Avant | Après |
+|---|---|---|
+| Couche des réponses | | 0,37 s |
+| Histoire entière | 1,85 s | 3,0 s |
+| Instantané compressé | 94 ko | 116 ko |
+
+La couche dépasse le budget de 150 ms du §12.9, et le total s'en éloigne : une part vient des guerres, deux fois plus nombreuses. V4-233 reprend ce budget pour toutes les couches.
