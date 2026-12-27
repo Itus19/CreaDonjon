@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../../world";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
+import type { FacteurDInstabilite } from "./journal";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { ReligionsSim } from "./religions";
@@ -188,7 +189,7 @@ export interface StateSim {
   /** V3.2-190, V3.2-191 — la stabilité, 0 à 1 (spec §5.6). */
   stabilite: number;
   /** V3.2-191 — le terme qui pèse le plus sur la stabilité (la cause d'une révolte ou d'une chute), `null` s'il n'y en a pas. */
-  causeStabilite: string | null;
+  causeStabilite: FacteurDInstabilite | null;
   /** V3.2-191 — un État du passé : absent de la carte, né des villes libres du départ. */
   passe: boolean;
   naissance: number | null;

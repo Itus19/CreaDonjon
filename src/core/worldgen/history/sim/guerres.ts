@@ -367,13 +367,13 @@ function derniereVille(state: WorldSimState, w: GuerreSim, perdant: number, tp: 
   return best;
 }
 
-/** L'État `e` disparaît : ses guerres finissent par sa défaite, ses vassaux sont libres, ses villes libres. */
-export function tomber(state: WorldSimState, e: number, year: number, cause: string, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+/** L'État `e` disparaît (`raison`, et sa cause pour le journal) : ses guerres finissent par sa défaite, ses vassaux sont libres, ses villes libres. */
+export function tomber(state: WorldSimState, e: number, year: number, raison: string, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
   const etat = state.states[e];
   if (etat.mort !== null) return;
   etat.founded = false;
   etat.mort = year;
-  etat.causeDeMort = cause;
+  etat.causeDeMort = raison;
   const g = state.guerres;
   // V3.2-192 : dans la fenêtre de convergence, chaque ville va à son maître de la carte s'il vit, sinon devient libre.
   for (let i = 0; i < state.politique.maitre.length; i++) {
@@ -383,7 +383,7 @@ export function tomber(state: WorldSimState, e: number, year: number, cause: str
   }
   for (let v = 0; v < g.suzerain.length; v++) if (g.suzerain[v] === e) g.suzerain[v] = -1;
   g.suzerain[e] = -1;
-  emit({ kind: "state_fall", year, stateId: etat.id, reason: cause });
+  emit({ kind: "state_fall", year, stateId: etat.id, reason: raison }, cause);
   for (const w of [...g.enCours]) {
     if (!g.enCours.includes(w)) continue;
     if (w.chefs[0] === e || w.chefs[1] === e) {
@@ -408,6 +408,8 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   const gagnant = Math.abs(w.score) < PAIX_BLANCHE ? -1 : w.score > 0 ? a : b;
   const perdant = gagnant < 0 ? -1 : gagnant === a ? b : a;
   const paixId = eventId("war_end", year, [...attackers, ...defenders].join("+"));
+  // V4-231 : la guerre s'écrit plus bas avec ces mêmes camps ; un allié disparu en route n'y est plus, l'identifiant se fixe donc ici.
+  const guerreId = eventId("war", w.debut, [...attackers, ...defenders].join("+"));
 
   // Les villes occupées : rendues (paix blanche, ou occupées par le perdant), gardées par le vainqueur.
   // Un vaincu garde toujours sa capitale si elle est sa dernière ville : il devient vassal plutôt que de disparaître
@@ -415,6 +417,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   const garde = gagnant < 0 ? -1 : derniereVille(state, w, perdant, tp);
   const cedees: number[] = [];
   let capitalePerdue = false;
+  let priseDeLaCapitale = "";
   for (let k = 0; k < w.occupees.length; k++) {
     const i = w.occupees[k];
     const occupant = g.occupeePar[i];
@@ -422,10 +425,13 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
     if (gagnant < 0 || i === garde || occupant !== gagnant || !state.sites[i].founded || state.politique.maitre[i] !== perdant) continue;
     // V3.2-192 : en phase stricte, le traité ne cède que les villes que la carte donne au vainqueur.
     if (!changementPermis(state, i, gagnant, tp)) continue;
-    if (tp.capitale[perdant] === i) capitalePerdue = true;
+    if (tp.capitale[perdant] === i) {
+      capitalePerdue = true;
+      priseDeLaCapitale = eventId("town_taken", w.prisesEn[k], monde.siteIds[i]);
+    }
     changerDeMaitre(state, i, gagnant, w.prisesEn[k], tp);
     cedees.push(i);
-    emit({ kind: "town_taken", year: w.prisesEn[k], siteId: monde.siteIds[i], fromStateId: state.states[perdant].id, toStateId: state.states[gagnant].id }, { kind: "guerre", because: [] });
+    emit({ kind: "town_taken", year: w.prisesEn[k], siteId: monde.siteIds[i], fromStateId: state.states[perdant].id, toStateId: state.states[gagnant].id }, { kind: "guerre", because: [guerreId] });
   }
   w.occupees.length = 0;
   w.prisesEn.length = 0;
@@ -450,14 +456,17 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
     const restantes = villesDe(state, perdant);
     if (restantes === 0) {
       // Un État de la carte ne disparaît pas (il doit exister au présent) : sans ville, il attend que la convergence les lui rende.
-      if (state.states[perdant].passe) tomber(state, perdant, year, "conquete", monde, tp, t, emit);
+      if (state.states[perdant].passe) tomber(state, perdant, year, "conquete", { kind: "conquete", because: [paixId] }, monde, tp, t, emit);
     } else {
       if (capitalePerdue) {
         const c = plusGrandeVille(state, perdant);
         const ancienne = tp.capitale[perdant];
         tp.capitale[perdant] = c;
         state.states[perdant].capitales.push([year, monde.siteIds[c]]);
-        emit({ kind: "capital_moved", year, stateId: state.states[perdant].id, fromSiteId: monde.siteIds[ancienne], toSiteId: monde.siteIds[c] });
+        emit(
+          { kind: "capital_moved", year, stateId: state.states[perdant].id, fromSiteId: monde.siteIds[ancienne], toSiteId: monde.siteIds[c] },
+          { kind: "capitale_perdue", because: [priseDeLaCapitale] },
+        );
       }
       if ((capitalePerdue || cedees.length * 2 > w.villesAuDebut[perdant === a ? 0 : 1]) && g.suzerain[perdant] !== gagnant && g.suzerain[gagnant] !== perdant) {
         g.suzerain[perdant] = gagnant;
@@ -482,7 +491,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   // V4-223 : la paix a pour cause la guerre qu'elle clôt (même identifiant que l'événement de guerre, imposée ou non).
   emit(
     { kind: "war_end", year, warYear: w.debut, attackers, defenders, winner: fin.winner, siteIds: cedees.map((i) => monde.siteIds[i]), tribute: tribut, vassal },
-    { kind: "guerre", because: [eventId("war", w.debut, [...attackers, ...defenders].join("+"))] },
+    { kind: "guerre", because: [guerreId] },
   );
 }
 
