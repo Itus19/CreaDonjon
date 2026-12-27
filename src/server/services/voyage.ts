@@ -201,7 +201,7 @@ export async function preparerLaRoute(
   const betesIci = (t: TronconDeVoyage, kmFaits: number) => {
     const cle = `${cleDeRoute(t)}|${siteDuTroncon(t, kmFaits)}`;
     if (!parBout.has(cle)) {
-      const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed);
+      const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, carte.map.history);
       parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) } : null);
     }
     return parBout.get(cle) ?? null;

@@ -132,15 +132,29 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 
 ## 6. Dans l'histoire du monde
 
-Une couche « nature », annuelle, par ville, dans `src/core/worldgen/history/sim/` (règles communes de `specs/histoire-du-monde.md` §12) : deux indices, le gibier et les prédateurs du pays. Elle **réagit** aux autres couches et n'ajoute aucun dé nu (§12.6) :
+*Règles de construction de V4-79 (27 décembre 2026), écrites d'après les choix de l'auteur du 9 décembre ; à relire par Fable.* Code : `src/core/worldgen/history/sim/nature.ts`, dans les règles communes de `specs/histoire-du-monde.md` §12.
 
-- une année froide ou sèche fait baisser le gibier ;
-- une famine pousse à chasser : le gibier s'effondre, ce qui aggrave l'année suivante ;
-- une guerre ou une épidémie vide les campagnes : le gibier revient, les loups aussi ;
-- un gibier effondré avec beaucoup de prédateurs donne un « hiver des loups » aux portes des villages ;
-- une réponse possible d'un État (V4-36) : mettre une forêt en défens, ce qui crée le braconnage (V4-47).
+**Le modèle.** Une couche annuelle, après la population. Deux indices par ville, le **gibier** et les **prédateurs** du pays ; 1 veut dire : ce que ce pays porte une année ordinaire, avec les gens que la carte y met. La couche **réagit** aux autres et n'ajoute aucun dé (§12.6). Elle ne leur rend rien : ni les récoltes ni les populations ne lisent le gibier, donc l'histoire et la convergence vers le présent sont les mêmes avec ou sans elle (un test le vérifie).
 
-Au présent de la partie, ces indices deviennent la pression de départ des contrées. Le budget de temps de la spec (§12.9) se mesure avant et après.
+| Ce qui arrive | Effet |
+|---|---|
+| le temps passe | le gibier revient de 12 % de l'écart par an vers ce que le pays porte |
+| la ville se vide, ou déborde | le pays porte jusqu'à 35 % de plus, ou 30 % de moins |
+| guerre de son État, épidémie dans la ville | les campagnes se vident : le pays porte 20 points de plus, pour le gibier et pour les loups |
+| mauvaise année (récolte sous 0,85) | les bêtes perdent 40 % de ce qui manque à ce seuil |
+| famine | on chasse à proportion du manque, 60 % du gibier au plus |
+| les prédateurs | ils suivent le gibier de 10 % de l'écart par an, donc avec des années de retard |
+
+**Les événements**, un par région :
+
+- **Gibier décimé** : une ville passe sous 0,5. Il s'écrit à sa fin (tout le pays est revenu à 0,7), avec sa cause : la famine, ou ce qui a perdu les récoltes (sécheresse, froid, éruption, sauterelles), et l'événement d'où elle vient.
+- **Hiver des loups** : gibier décimé, prédateurs encore au-dessus de 0,9, et une année froide. Sa cause garde les deux chiffres et le gibier décimé qu'il suit. La battue ramène les loups à 60 % ; il n'y en a qu'un tant que le gibier n'est pas revenu.
+
+**Dans le jeu.** Le résumé garde les villes qui s'écartent de l'ordinaire (`present.nature`, en dixièmes). La réserve de la contrée (§4) les lit : le gros gibier et les prédateurs en plein, le petit gibier à moitié. Chasse, traque et rencontres de la route suivent donc l'histoire. À l'arrivée dans une ville (V3.2-201), l'année du gibier se joue à l'automne, et le résumé la retient. Un monde plus ancien n'a rien : ses contrées sont à l'ordinaire, jusqu'à ce qu'une année y passe.
+
+**Mesures** (Anteau, 681 villes, 27 décembre) : 145 ms à 2 000 ans pour un budget de 150 ms. Un pays connaît un gibier décimé tous les 120 ans environ, un hiver des loups tous les 600 ans (tous les 400 ans sur les trois premiers siècles). La frise garde une cinquantaine d'hivers des loups à 300 ans, une vingtaine à 2 000 ans.
+
+**Plus tard.** La forêt mise en défens par un État est une réponse à une crise (V4-36) ; le braconnage la suit (V4-47). Le bois coupé et la terre usée relèvent de V4-40.
 
 ## 7. Ce qu'on ne fait pas
 
