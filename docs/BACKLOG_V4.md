@@ -260,7 +260,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
 | [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☑ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
 | [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☑ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
-| [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
+| [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☑ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
 | [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
 | [V4-211](backlog-v4/10-une-grammaire-pour-les-mecaniques/211-les-ressources-de-classe-en-pastilles-communes.md) | ☐ | Sonnet | sans | Les ressources de classe en pastilles, sans fichier par classe | — |
 | [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |

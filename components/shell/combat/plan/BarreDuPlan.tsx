@@ -1,21 +1,23 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import type { JetonPlan, ZoneDurable } from "@/lib/ui/planCombat";
+import type { JetonPlan, PoseDuPlan, ZoneDurable } from "@/lib/ui/planCombat";
 import { BOUTON_PETIT } from "./dessin";
-import type { OutilDuPlan, PoseDuPlan } from "./outilDuPlan";
 
 export interface BarreDuPlanProps {
-  outil: OutilDuPlan | null;
-  onPose: (pose: PoseDuPlan | null) => void;
+  pose: PoseDuPlan | null;
+  onOuvrir: (pose: PoseDuPlan) => void;
   onZoom: (facteur: number) => void;
   onRecentrer: () => void;
   /** « Tout ranger » ; absent quand rien ne peut l'être. */
   onToutRanger?: () => void;
   onObstacles?: () => void;
   onPieges?: () => void;
-  /** Retourner le côté actif d'un mur. Absent : les murs et les vents se peignent sans boutons. */
+  /** Retourner le côté actif d'un mur. Absent : les murs et les vents se peignent sans outils. */
   onRetourner?: (zoneId: string) => void;
+  /** V4-182 : les jetons d'ici dont la capsule du tour a choisi un saut. */
+  sauteurs: readonly JetonPlan[];
   /** Le jeton choisi, quand on peut le retirer du plan. */
   aRetirer: JetonPlan | null;
   onRetirer: (id: string) => void;
@@ -23,104 +25,127 @@ export interface BarreDuPlanProps {
   jetons: readonly JetonPlan[];
 }
 
-/** Les boutons du plan : la vue, puis ce qu'on peut ouvrir ou poser selon l'outil en cours. */
-export default function BarreDuPlan({ outil, onPose, onZoom, onRecentrer, onToutRanger, onObstacles, onPieges, onRetourner, aRetirer, onRetirer, zones, jetons }: BarreDuPlanProps) {
+type Outil = "zone" | "mur" | "deplacer";
+interface Choix {
+  cle: string;
+  texte: string;
+  aide?: string;
+  faire: () => void;
+}
+
+const OUTIL_DE: Record<PoseDuPlan["genre"], Outil> = { zone: "zone", direction: "zone", mur: "mur", teleportation: "deplacer", saut: "deplacer" };
+
+/**
+ * V4-209 — la barre du plan : la vue, puis les outils (§2.3 de la grammaire), toujours dans cet ordre. Un outil
+ * sans objet est absent. Un seul choix s'ouvre d'un toucher ; plusieurs se déplient sous la barre. Pendant une
+ * pose, l'outil en cours reste allumé et les autres attendent.
+ */
+export default function BarreDuPlan({ pose, onOuvrir, onZoom, onRecentrer, onToutRanger, onObstacles, onPieges, onRetourner, sauteurs, aRetirer, onRetirer, zones, jetons }: BarreDuPlanProps) {
   const t = useTranslations("planCombat");
-  const poseUnTrace = outil?.genre === "zone" || outil?.genre === "mur";
+  const [deplie, setDeplie] = useState<Outil | null>(null);
+  const enCours = pose ? OUTIL_DE[pose.genre] : null;
+
+  const choix: Record<Outil, Choix[]> = {
+    zone: !onRetourner
+      ? []
+      : zones.flatMap((z): Choix[] => {
+          const faire = () => onOuvrir({ genre: "direction", zoneId: z.id });
+          if (z.ligne?.dirigeable) return [{ cle: z.id, texte: t(z.ligne.angle === null ? "ventDiriger" : "ventTourner", { nom: z.label }), faire }];
+          // V4-187 (esquisse A) : tourner la lanterne sourde, sans action.
+          if (z.faisceau?.tournable) return [{ cle: z.id, texte: t("lanterneTourner", { nom: jetons.find((j) => j.id === z.ancreId)?.label ?? z.label }), faire }];
+          return [];
+        }),
+    mur: !onRetourner
+      ? []
+      : zones.flatMap((z): Choix[] =>
+          !z.mur?.posable
+            ? []
+            : [
+                { cle: z.id, texte: t("murPoser", { nom: z.label }), faire: () => onOuvrir({ genre: "mur", zoneId: z.id, coudes: [], retournes: [] }) },
+                ...(z.mur.cote ? [{ cle: `${z.id}:cote`, texte: t("murRetourner"), aide: t("murRetournerAide", { nom: z.label }), faire: () => onRetourner(z.id) }] : []),
+              ]
+        ),
+    deplacer: sauteurs.map((j) => ({ cle: j.id, texte: t("pose.sauter", { nom: j.label }), faire: () => onOuvrir({ genre: "saut", jetonId: j.id }) })),
+  };
+  const presents = (["zone", "mur", "deplacer"] as const).filter((o) => choix[o].length > 0 || enCours === o);
+  const ouvert = pose === null && deplie !== null && choix[deplie].length > 1 ? deplie : null;
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className={BOUTON_PETIT} onClick={() => onZoom(1.5)} aria-label={t("zoomer")}>
-        +
-      </button>
-      <button type="button" className={BOUTON_PETIT} onClick={() => onZoom(1 / 1.5)} aria-label={t("dezoomer")}>
-        −
-      </button>
-      <button type="button" className={BOUTON_PETIT} onClick={onRecentrer}>
-        {t("recentrer")}
-      </button>
-      {onToutRanger && (
-        <button type="button" className={BOUTON_PETIT} onClick={onToutRanger}>
-          {t("toutRanger")}
+    <div className="flex shrink-0 flex-col gap-2" data-testid="barre-du-plan">
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" className={BOUTON_PETIT} onClick={() => onZoom(1.5)} aria-label={t("zoomer")}>
+          +
         </button>
-      )}
-      {onObstacles && !poseUnTrace && (
-        <button type="button" className={BOUTON_PETIT} onClick={onObstacles}>
-          {t("obstacles.ouvrir")}
+        <button type="button" className={BOUTON_PETIT} onClick={() => onZoom(1 / 1.5)} aria-label={t("dezoomer")}>
+          −
         </button>
-      )}
-      {onPieges && !poseUnTrace && (
-        <button type="button" className={BOUTON_PETIT} onClick={onPieges} data-testid="plan-pieges">
-          {t("pieges.ouvrir")}
+        <button type="button" className={BOUTON_PETIT} onClick={onRecentrer}>
+          {t("recentrer")}
         </button>
-      )}
-      {onRetourner && outil === null && (
-        <>
-          <BoutonsDesVents zones={zones} jetons={jetons} onPose={onPose} />
-          <BoutonsDesMurs zones={zones} onPose={onPose} onRetourner={onRetourner} />
-        </>
-      )}
-      {(outil?.genre === "vent" || outil?.genre === "mur") && (
-        <button type="button" className={BOUTON_PETIT} onClick={() => onPose(null)}>
-          {t(outil.genre === "vent" ? "ventAnnuler" : "murAnnuler")}
-        </button>
-      )}
-      {aRetirer && (
-        <button type="button" className={`${BOUTON_PETIT} border-danger text-danger`} onClick={() => onRetirer(aRetirer.id)}>
-          {t("retirerDuPlan", { nom: aRetirer.label })}
-        </button>
+        {onToutRanger && (
+          <button type="button" className={BOUTON_PETIT} onClick={onToutRanger}>
+            {t("toutRanger")}
+          </button>
+        )}
+        {presents.length > 0 && <span className="h-6 w-px bg-edge" aria-hidden="true" />}
+        {presents.map((o) => {
+          const seul = choix[o].length === 1 ? choix[o][0] : null;
+          const actif = enCours === o || ouvert === o;
+          return (
+            <button
+              key={o}
+              type="button"
+              data-outil={o}
+              aria-pressed={enCours === o}
+              aria-expanded={pose === null && !seul ? ouvert === o : undefined}
+              title={seul?.texte}
+              disabled={pose !== null && enCours !== o}
+              onClick={() => {
+                if (pose) return;
+                if (seul) seul.faire();
+                else setDeplie(ouvert === o ? null : o);
+              }}
+              className={`min-h-11 rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50 ${actif ? "border-accent bg-accent/15 text-accent" : "border-edge text-ink hover:bg-panel-raised"}`}
+            >
+              {t(`outil.${o}`)}
+              {pose === null && !seul && <span aria-hidden="true"> {ouvert === o ? "▴" : "▾"}</span>}
+            </button>
+          );
+        })}
+        {onObstacles && (
+          <button type="button" className={BOUTON_PETIT} disabled={pose !== null} onClick={onObstacles}>
+            {t("obstacles.ouvrir")}
+          </button>
+        )}
+        {onPieges && (
+          <button type="button" className={BOUTON_PETIT} disabled={pose !== null} onClick={onPieges} data-testid="plan-pieges">
+            {t("pieges.ouvrir")}
+          </button>
+        )}
+        {aRetirer && (
+          <button type="button" className={`${BOUTON_PETIT} border-danger text-danger`} onClick={() => onRetirer(aRetirer.id)}>
+            {t("retirerDuPlan", { nom: aRetirer.label })}
+          </button>
+        )}
+      </div>
+      {ouvert && (
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t(`outil.${ouvert}`)} data-testid="choix-de-l-outil">
+          {choix[ouvert].map((c) => (
+            <button
+              key={c.cle}
+              type="button"
+              className={BOUTON_PETIT}
+              aria-label={c.aide}
+              onClick={() => {
+                setDeplie(null);
+                c.faire();
+              }}
+            >
+              {c.texte}
+            </button>
+          ))}
+        </div>
       )}
     </div>
   );
-}
-
-function BoutonsDesVents({ zones, jetons, onPose }: Pick<BarreDuPlanProps, "zones" | "jetons" | "onPose">) {
-  const t = useTranslations("planCombat");
-  return (
-    <>
-      {zones.map(
-        (z) =>
-          z.ligne?.dirigeable && (
-            <button
-              key={z.id}
-              type="button"
-              className={BOUTON_PETIT}
-              data-testid="plan-vent-diriger"
-              onClick={() => onPose({ genre: "vent", id: z.id, label: z.label, ancreId: z.ancreId, tourner: z.ligne!.angle !== null })}
-            >
-              {z.ligne.angle === null ? t("ventDiriger", { nom: z.label }) : t("ventTourner", { nom: z.label })}
-            </button>
-          )
-      )}
-      {/* V4-187 (esquisse A) : tourner la lanterne sourde d'une touche, sans action. */}
-      {zones.map((z) => {
-        if (!z.faisceau?.tournable) return null;
-        const nom = jetons.find((j) => j.id === z.ancreId)?.label ?? z.label;
-        const lanterneDe = z.faisceau.entityId;
-        return (
-          <button key={z.id} type="button" className={BOUTON_PETIT} data-testid="plan-lanterne-tourner" onClick={() => onPose({ genre: "vent", id: z.id, label: nom, ancreId: z.ancreId, tourner: true, lanterneDe })}>
-            {t("lanterneTourner", { nom })}
-          </button>
-        );
-      })}
-    </>
-  );
-}
-
-function BoutonsDesMurs({ zones, onPose, onRetourner }: Pick<BarreDuPlanProps, "zones" | "onPose"> & { onRetourner: (zoneId: string) => void }) {
-  const t = useTranslations("planCombat");
-  return zones.map(({ id, label, mur }) => {
-    if (!mur?.posable) return null;
-    return (
-      <span key={id} className="contents">
-        <button type="button" className={BOUTON_PETIT} onClick={() => onPose({ genre: "mur", id, label, forme: mur.forme, ...(mur.formeLibre ? { coudes: [], tailleMax: mur.tailleMax } : {}) })}>
-          {t("murPoser", { nom: label })}
-        </button>
-        {mur.cote && (
-          <button type="button" className={BOUTON_PETIT} onClick={() => onRetourner(id)} aria-label={t("murRetournerAide", { nom: label })}>
-            {t("murRetourner")}
-          </button>
-        )}
-      </span>
-    );
-  });
 }

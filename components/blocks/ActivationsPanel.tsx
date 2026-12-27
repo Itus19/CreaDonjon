@@ -760,6 +760,8 @@ function CarteCapacite(
           lanceurId={zone.lanceurId}
           porteeM={teleportM}
           envoi={envoi}
+          erreur={erreur}
+          combatId={contexteCombat?.combatId ?? null}
           onValider={(destination) => void jouer([], undefined, destination)}
           onAnnuler={() => setZone(null)}
         />
@@ -771,9 +773,10 @@ function CarteCapacite(
           {...(zone.objetDOrigine ? { objetDOrigine: zone.objetDOrigine } : {})}
           spec={zoneActivation}
           portee={porteeDeLaZone}
-          estMj={estMj}
           choisir={estMj || zoneActivation.chosen === true}
           envoi={envoi}
+          erreur={erreur}
+          combatId={contexteCombat?.combatId ?? null}
           onValider={(area, retenues) => void jouer(retenues, area)}
           onAnnuler={() => setZone(null)}
         />
