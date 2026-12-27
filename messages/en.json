@@ -2149,6 +2149,53 @@
     "echecPnjRevenus": "NPCs back from the dead: error — {message}"
   },
   "solo": {
+    "nature": {
+      "vide": "Nothing found here yet.",
+      "plante": "Plant, {famille}",
+      "bete": "Beast, {famille}",
+      "dansNotreMonde": "In our world: {nom}",
+      "signes": "How to recognise it",
+      "parties": "What you take",
+      "sertA": "Used to",
+      "saison": "Season",
+      "ou": "Where you found it",
+      "trouve": "What you found",
+      "famille": "Family",
+      "derniereFois": "Last time",
+      "jour": "day {jour}",
+      "inconnu": "unknown",
+      "familles": {
+        "small_game": "small game",
+        "big_game": "big game",
+        "predators": "predator",
+        "fish": "fish",
+        "fruits": "fruit",
+        "roots": "root",
+        "mushrooms": "mushroom",
+        "herbs": "herb",
+        "wood": "wood"
+      },
+      "usages": {
+        "edible": "eat",
+        "medicinal": "heal",
+        "toxic": "poison",
+        "timber": "build and burn",
+        "fiber": "weave",
+        "aromatic": "scent",
+        "dye": "dye",
+        "fodder": "feed animals",
+        "magic": "magic"
+      },
+      "saisons": {
+        "spring": "spring",
+        "summer": "summer",
+        "autumn": "autumn",
+        "winter": "winter",
+        "wet": "wet season",
+        "dry": "dry season",
+        "all_year": "all year"
+      }
+    },
     "coursConnus": {
       "vide": "Nothing learnt about prices here.",
       "denree": "Good",

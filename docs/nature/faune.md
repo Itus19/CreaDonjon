@@ -221,6 +221,7 @@ Sans fiche de combat : on ne se bat pas contre une perdrix. Pour une **traque** 
 |---|---|---|
 | Truite | rivières de montagne et de forêt | tempéré, froid |
 | Saumon | rivières de la forêt humide tempérée et de la taïga, à la remontée | tempéré, froid |
+| Omble chevalier | lacs et rivières froides de la toundra, du glacier et de la taïga, sous la glace (ajouté le 27 décembre 2026, V4-76) | froid |
 | Carpe, brochet | marais, lacs, rivières lentes | tempéré |
 | Anguille | marais, estuaires | tempéré, chaud |
 | Poisson-chat, tilapia | marais et fleuves | chaud |

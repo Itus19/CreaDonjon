@@ -18,6 +18,7 @@ describe("réglages de table (V3.1-108, ADR 0036 §5 et 0043)", () => {
       solo_lifestyle: null,
       solo_intrigue_density: "ordinary",
       solo_road_danger: "normal",
+      solo_nature_names: "world",
       solo_destiny: "notable",
       world_seed: 0,
       source_world_id: null,
@@ -298,5 +299,14 @@ describe("finir son tour depuis son écran (V4-170)", () => {
     expect(zCampaignTableSettings.safeParse({ player_can_end_turn: false }).success).toBe(true);
     expect(mergeTableSettings(parseTableSettings({}), { player_can_end_turn: false }).player_can_end_turn).toBe(false);
     expect(mergeTableSettings(parseTableSettings({ player_can_end_turn: false }), { players_level: false }).player_can_end_turn).toBe(false);
+  });
+});
+
+describe("le nom des plantes et des bêtes (V4-76)", () => {
+  it("celui du monde par défaut ; une valeur illisible le garde, et il se règle en cours de partie", () => {
+    expect(parseTableSettings({ solo_nature_names: "latin" }).solo_nature_names).toBe("world");
+    const patch = zCampaignTableSettings.parse({ solo_nature_names: "real" });
+    expect(mergeTableSettings(DEFAULT_TABLE_SETTINGS, patch)).toEqual({ ...DEFAULT_TABLE_SETTINGS, solo_nature_names: "real" });
+    expect(zCampaignTableSettings.safeParse({ solo_nature_names: "latin" }).success).toBe(false);
   });
 });

@@ -44,7 +44,7 @@ import { hantiseDeLaNuit, type HantiseDeLaNuit } from "@/src/server/services/han
 import { takeLongRest, takeShortRest } from "@/src/server/services/characterActions";
 import { rendreLesChargesDeLAube } from "@/src/server/services/chargesObjet";
 import { decideShortRest, hitDiceForShortRest, phraseReposCourt, reposCourtDemande } from "@/src/core/rules/shortRest";
-import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, type Apport, type SurvieEtat } from "@/src/core/rules/survival";
+import { chuteDemandee, consequencesDuMilieu, degatsDeChute, consommer, souffleSousLEau, MINUTES_PAR_TOUR, finirLesJournees, reposRetireEpuisement, NOURRITURE_QUOTA_KG, PORTIONS, type SurvieEtat } from "@/src/core/rules/survival";
 import { rollDice } from "@/src/core/dice/roll";
 import { serverRng } from "@/src/server/services/rng";
 import { allureDuTexte, chuteDuVol, etatDeVolApres } from "@/src/core/rules/deplacement";
@@ -149,7 +149,9 @@ import { laMimiqueSeRevele } from "@/src/server/services/mimiqueSolo";
 import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
-import { apportDeCueillette, cueilletteEcrite, ddDeCueillette, MINUTES_DE_CUEILLETTE, phraseDeCueillette } from "@/src/core/voyage/cueillette";
+import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
+import { mangerSurPlace } from "@/src/core/nature/recolte";
+import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { setScene } from "@/src/server/services/soloScene";
@@ -1166,8 +1168,10 @@ async function applyResolvedTurn(
     r.genre === "menace" ? (menaceId ? faireSurgirLaMenace(supabase, { ...r, blockId: menaceId, aLaSource: false }) : Promise.resolve({ faits: [], creatures: [], noms: [], combat: false })) : faireSurgirLaRencontre(supabase, r);
   let faitsDeLaNuit: string[] = [];
   let racketEnAttente = false;
-  // V3.2-233 : ce que la cueillette a rapporté ce tour, et sa phrase.
-  let cueillette: { apport: Apport | null; fait: string } | null = null;
+  // V4-76 : ce que la cueillette, la pêche ou les collets ont rapporté ce tour, et sa phrase.
+  let recolte: RecolteDuTour | null = null;
+  let mangeSurPlace: Map<string, number> = new Map();
+  let faitsDeLaRecolte: string[] = [];
   let faitsDuRacket: string[] = [];
   let confrontationEnAttente = false;
   const faitsDesIntrigues: string[] = [];
@@ -1270,18 +1274,21 @@ async function applyResolvedTurn(
       }
       // V3.2-219 : le temps d'incantation d'un sort (une minute, une heure, dix de plus en rituel) avance l'horloge.
       const minutesDuSort = (record.detail.spell as { minutes?: number } | undefined)?.minutes ?? null;
-      // V3.2-233 — à la halte, chercher de quoi manger : une heure, Survie contre le DD de cueillette du terrain, dés du serveur.
-      if (!route && !sommeil && !pause && minutesEcrites === null && scene.voyage && !scene.activeCombatId && cueilletteEcrite(params.text)) {
-        const dd = ddDeCueillette(scene.voyage);
-        if (dd !== null) {
-          const total = jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal");
-          const apport = total >= dd ? apportDeCueillette(serverRng.nextInt(6) + 1, serverRng.nextInt(6) + 1, ctx.sheet.abilities.wis.mod) : null;
-          cueillette = { apport, fait: phraseDeCueillette({ total, dd, apport }) };
+      // V4-76 (V3.2-233) — cueillir, poser des collets, pêcher, chercher de quoi manger : une heure, Survie, dés du serveur.
+      if (!route && !sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
+        try {
+          recolte = await tenterUneRecolte(supabase, {
+            scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
+            jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), modSagesse: ctx.sheet.abilities.wis.mod,
+          });
+        } catch (e) {
+          // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
+          console.error("Récolte non jouée", e);
         }
       }
       // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
       // Plusieurs journées enchaînées passent aussi leurs nuits : elles valent un repos long à la fin.
-      if (!route && !sommeil && !pause && !cueillette && !scene.activeCombatId) {
+      if (!route && !sommeil && !pause && !recolte?.heure && !scene.activeCombatId) {
         if (minutesEcrites !== null && minutesEcrites < FABRICATION_SRD.minutesParJour && lireFabrication(params.text)) {
           faitsDuPlan.push(`Moins de ${FABRICATION_SRD.minutesParJour / 60} heures de travail : la journée ne compte pas pour l'ouvrage.`);
         } else {
@@ -1309,7 +1316,7 @@ async function applyResolvedTurn(
       // Un départ en voyage refusé (« je me rends au temple » sans lieu de la carte) ne contredit pas un pas dans la ville.
       if (deplacementLu && deplacementLu.lu.kind !== "ambigu" && route && route.minutes === null && !sceneBefore?.voyage) route = null;
       const trajet = deplacementLu?.lu.kind === "lieu" ? "lieu" : deplacementLu && deplacementLu.lu.kind !== "ambigu" ? "piece" : null;
-      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (cueillette ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
+      const minutes = fabrication?.minutes ?? route?.minutes ?? (sommeil ? (nuit?.minutesDormies ?? sommeil.minutes) : pause ? pause.minutes : (minutesEcrites ?? minutesDeFouille ?? (recolte?.heure ? MINUTES_DE_CUEILLETTE : null) ?? minutesDuSort ?? minutesForTurn(scene, params.text, trajet)));
       // V3.2-106 — avant que l'horloge avance : les repas du tour comptent pour la journée où ils sont pris.
       const achat = rubriqueAchetee(record.detail.trade);
       const jetCon = jetDeConstitution(ctx.sheet.savingThrows.con.mod);
@@ -1330,18 +1337,31 @@ async function applyResolvedTurn(
         });
         repas = avant.repas;
         survie = avant;
-        if (cueillette?.apport) {
-          survie = { ...avant, etat: consommer(avant.etat, cueillette.apport) };
-          repas = { eauL: repas.eauL + cueillette.apport.eauL, nourritureKg: repas.nourritureKg + cueillette.apport.nourritureKg };
+        if (recolte?.heure) {
+          // V4-76 : on boit l'eau trouvée et on mange sur place ce qui manque à la journée ; le reste va au sac.
+          mangeSurPlace = mangerSurPlace(recolte.heure.trouvailles, NOURRITURE_QUOTA_KG - avant.etat.nourritureKg);
+          const pris = { eauL: recolte.heure.eauL, nourritureKg: [...mangeSurPlace.values()].reduce((s, n) => s + n, 0) * PORTIONS.repas };
+          survie = { ...avant, etat: consommer(avant.etat, pris) };
+          repas = { eauL: repas.eauL + pris.eauL, nourritureKg: repas.nourritureKg + pris.nourritureKg };
         }
       } else {
         repas = repasEcrit(params.text, achat);
-        if (cueillette?.apport) repas = { eauL: (repas?.eauL ?? 0) + cueillette.apport.eauL, nourritureKg: (repas?.nourritureKg ?? 0) + cueillette.apport.nourritureKg };
+        if (recolte?.heure && recolte.heure.eauL > 0) repas = { eauL: (repas?.eauL ?? 0) + recolte.heure.eauL, nourritureKg: repas?.nourritureKg ?? 0 };
         // Coupée, la survie ne garde rien : rallumée plus tard, elle repart du jour même, sans rattraper les jours éteints.
         if (scene.survival?.[params.entityId]) {
           const autres = { ...scene.survival };
           delete autres[params.entityId];
           scene = { ...scene, survival: autres };
+        }
+      }
+      // V4-76 : la pression sur la contrée part avec la scène ; le sac et les pages s'écrivent au jour de la récolte.
+      if (recolte?.heure?.prelevements && dangersDuTour?.contexte) {
+        scene = { ...scene, prelevements: recolte.heure.prelevements };
+        try {
+          faitsDeLaRecolte = await rangerLaRecolte(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, userId: params.callerId, scene, calendrier: dangersDuTour.contexte.calendar, trouvailles: recolte.heure.trouvailles, mange: mangeSurPlace });
+        } catch (e) {
+          console.error("Récolte non rangée", e);
+          faitsDeLaRecolte = ["La récolte n'a pas pu être rangée : regarde ton sac."];
         }
       }
       const semaineAvant = weekOfDay(scene.time.day);
@@ -2022,7 +2042,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(cueillette ? [cueillette.fait] : []), elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.

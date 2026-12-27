@@ -226,7 +226,8 @@ async function retenir(supabase: TypedClient, p: { entityId: string; userId: str
   return ecrit.ok;
 }
 
-const dateDuJour = (jour: number, calendrier: CalendarConfig): string | null => {
+/** Un jour de jeu dans le calendrier du monde ; `null` sans calendrier réglé. */
+export const dateDuJour = (jour: number, calendrier: CalendarConfig): string | null => {
   const date = sceneCalendarDate(jour, calendrier);
   return date ? formatGameDate(date, calendrier) : null;
 };
