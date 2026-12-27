@@ -4,6 +4,7 @@ import { BIOME_TERRAIN, TERRAIN_RULES, type TravelTerrain } from "../voyage/terr
 import type { Climate } from "../weather/climate";
 import { deriveSeed } from "../worldgen/seed";
 import { ANIMALS, PLANTS, type NATURE_CLIMATES, type NATURE_RELIEFS, type Period, type PlantUse, type RARITIES, type ReserveFamily } from "./catalogue";
+import type { CleDAlteration } from "./clesDAlteration";
 import type { Visee } from "./lexique";
 import { niveauxDeLaContree, periodeDe, type Contree, type DateDeNature, type NiveauDeReserve, type PeriodeDuLieu, type Pression } from "./reserve";
 
@@ -210,15 +211,26 @@ export interface TrouvailleVue extends Trouvaille {
   fausses?: { species: string; label: string; portions: number; place?: string };
   /** Règle 5 — la clé et le nom d'une plante inconnue, pour son secret ; `nom` n'en dit que les signes. */
   vraie?: { species: string; label: string };
+  /** V4-99 — un pied altéré par la magie : le nom de son espèce, pour les pages ; `nom` est celui de la variante, ou d'une plante étrange. */
+  espece?: string;
+  /** V4-99 — sa propriété, sue. */
+  altered?: CleDAlteration;
+  /** V4-99 — pas sue : ce qu'il a d'étrange. */
+  sign?: string;
+  /** Règle 5 — ce que l'étrangeté cache, pour son secret ; ne quitte jamais le serveur. */
+  cachee?: { altered: CleDAlteration; label: string };
 }
 
+/** V4-99 — un pied altéré, su ou non : rien ne le mange ni ne l'emploie sans qu'on le demande. */
+export const estUnPied = (t: { altered?: unknown; sign?: unknown }): boolean => t.altered !== undefined || t.sign !== undefined;
+
 /** Ce qu'on mange sur place, en portions par espèce : ce qui manque à la journée, dans ce qu'on sait bon à manger. */
-export function mangerSurPlace(trouvailles: readonly Pick<TrouvailleVue, "key" | "edible" | "known" | "family" | "portions">[], manqueKg: number): Map<string, number> {
+export function mangerSurPlace(trouvailles: readonly Pick<TrouvailleVue, "key" | "edible" | "known" | "family" | "portions" | "altered" | "sign">[], manqueKg: number): Map<string, number> {
   let reste = Math.ceil(Math.max(0, manqueKg) * PORTIONS_PAR_KG_DE_REPAS - 1e-9);
   const out = new Map<string, number>();
   for (const t of trouvailles) {
     if (reste <= 0) break;
-    if (!t.edible || !t.known || t.family === "herbs" || t.family === "wood") continue;
+    if (!t.edible || !t.known || estUnPied(t) || t.family === "herbs" || t.family === "wood") continue;
     const n = Math.min(t.portions, reste);
     out.set(t.key, n);
     reste -= n;
@@ -250,10 +262,10 @@ const uniteDe = (f: ReserveFamily) => (f === "wood" ? "fagot" : f === "herbs" ? 
 export const nomVu = (t: { known: boolean; signs: string }, nom: string): string => (t.known ? nom : t.signs.charAt(0).toUpperCase() + t.signs.slice(1));
 
 /** La phrase du tour. Sans trouvaille ni eau, elle ne dit ni le jet ni le DD : rien n'y distingue un lieu vide d'un jet raté. */
-export function phraseDeRecolte(p: { visee: Visee; total: number; trouvailles: readonly { nom: string; known: boolean; portions: number; kg: number; family: ReserveFamily }[]; eauL: number }): string {
+export function phraseDeRecolte(p: { visee: Visee; total: number; trouvailles: readonly { nom: string; known: boolean; portions: number; kg: number; family: ReserveFamily; sign?: string }[]; eauL: number }): string {
   const debut = `Une heure ${GESTE[p.visee]}`;
   if (p.trouvailles.length === 0 && p.eauL <= 0) return `${debut} : tu n'as rien trouvé.`;
-  const choses = p.trouvailles.map((t) => `${t.known ? t.nom : `une espèce inconnue (${t.nom.charAt(0).toLowerCase()}${t.nom.slice(1)})`}, ${pluriel(t.portions, uniteDe(t.family))} (${enKg(t.kg)})`);
+  const choses = p.trouvailles.map((t) => `${t.known ? `${t.nom}${t.sign ? ` (${t.sign})` : ""}` : `une espèce inconnue (${t.nom.charAt(0).toLowerCase()}${t.nom.slice(1)})`}, ${pluriel(t.portions, uniteDe(t.family))} (${enKg(t.kg)})`);
   if (p.eauL > 0) choses.push(`${p.eauL.toLocaleString("fr-FR")} litres d'eau`);
   return `${debut} : Survie ${p.total}, réussi. Trouvé : ${choses.join(" ; ")}.`;
 }

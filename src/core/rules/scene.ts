@@ -29,7 +29,7 @@ import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import { VENTES_SUIVIES_MAX, zMarchandage, zVentesRecentes, type Marchandage, type VentesRecentes } from "../economie/memoire";
-import { CARCASSES_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, type BetesDeLaScene, type Carcasse, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
+import { CARCASSES_MAX, PIEDS_SUIVIS_MAX, PRELEVEMENTS_SUIVIS_MAX, zBetesDeLaScene, zCarcasse, zPiedPris, type BetesDeLaScene, type Carcasse, type PiedPris, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
@@ -206,6 +206,8 @@ export interface SceneState {
   marchandage?: Marchandage;
   /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
   prelevements?: PrelevementGarde[];
+  /** V4-99 : les pieds altérés déjà pris, par contrée ; ils mettent des années à revenir. Ne part pas à l'écran. Facultatif, sans changer `__v`. */
+  piedsAlteres?: PiedPris[];
   /** V4-78 : les bêtes de la rencontre en cours (route, nuit, traque) ; à la fin du combat, les mortes pèsent sur la réserve et laissent une carcasse. */
   betes?: BetesDeLaScene;
   /** V4-78 : les carcasses à dépecer, là où elles sont tombées, tant que la viande est fraîche. */
@@ -693,6 +695,7 @@ export const zSceneState = z.object({
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
+  piedsAlteres: z.array(zPiedPris).max(PIEDS_SUIVIS_MAX).optional(),
   betes: zBetesDeLaScene.optional(),
   carcasses: z.array(zCarcasse).max(CARCASSES_MAX).optional(),
   terroir: z.record(z.string().min(1), z.enum(BIOMES)).optional(),

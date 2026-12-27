@@ -23,6 +23,11 @@ export type PrelevementGarde = z.infer<typeof zPrelevementGarde>;
 
 export const PRELEVEMENTS_SUIVIS_MAX = 120;
 
+/** V4-99 — un pied altéré par la magie a été pris là, ce jour-là : la contrée met des années à en redonner un. Ni l'espèce ni la propriété n'y sont. */
+export const zPiedPris = z.object({ contree: z.string().min(1).max(80), jour: z.number().int() });
+export type PiedPris = z.infer<typeof zPiedPris>;
+export const PIEDS_SUIVIS_MAX = 60;
+
 /** V4-78 — qui, dans la scène, est une bête de la contrée : son espèce du catalogue, et où sa mort se comptera. */
 export const zBetesDeLaScene = z.object({
   contree: z.string().min(1).max(200),

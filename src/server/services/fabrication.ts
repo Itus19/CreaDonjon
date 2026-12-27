@@ -26,6 +26,7 @@ import {
   jourDeTravail,
   lireFabrication,
   livrerLOuvrage,
+  quantiteLivree,
   matieresDisponibles,
   motsDe,
   nouvelOuvrage,
@@ -55,6 +56,7 @@ import { listRulesetEntries, listRulesetEntriesByKeys, listTranslationsForEntrie
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
+import { piedPourLOuvrage } from "@/src/server/services/piedsAlteres";
 import { plantesPourLOuvrage } from "@/src/server/services/plantes";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -243,7 +245,7 @@ function jouerLesJournees(p: {
     ouvrage = j.ouvrage;
     if (j.fini) {
       inventaire = livrerLOuvrage({ inventaire, ouvrage, plan, nouvelId: () => crypto.randomUUID(), ...(plan.genre === "parchemin" ? { parchemin: valeursDuParchemin(ctx, plan) } : {}), composanteId: c.composanteId });
-      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${plan.quantite > 1 ? ` (${plan.quantite})` : ""} et entre dans le sac.`);
+      faits.push(`${jours > 1 ? `${jours} journées de travail` : "Une journée de travail"} : ${plan.nom} est fini${quantiteLivree(plan, ouvrage) > 1 ? ` (${quantiteLivree(plan, ouvrage)})` : ""} et entre dans le sac.`);
       livre = true;
       break;
     }
@@ -369,7 +371,9 @@ export async function tourDeFabrication(
     const cout = coutDuDepart(plan, baseDuSac !== undefined);
     // V4-77 : les plantes du sac sont de la matière (une potion de guérison, une antitoxine, un poison), au prix où elles s'achètent.
     const agit = { worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: ctx.entityId, scene };
-    const plantes = plan.matieresATrouver ? null : await plantesPourLOuvrage(supabase, { ...agit, inventaire, outils: plan.outils, coutCp: cout });
+    // V4-99 : un pied altéré que la phrase nomme en tient lieu, et peut donner plus de doses.
+    const pied = plan.matieresATrouver ? null : piedPourLOuvrage(supabase, { ...agit, texte: params.texte, inventaire, outils: plan.outils, coutCp: cout });
+    const plantes = plan.matieresATrouver ? null : pied ?? await plantesPourLOuvrage(supabase, { ...agit, inventaire, outils: plan.outils, coutCp: cout });
     const reste = cout - (plantes?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
       const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
@@ -398,6 +402,7 @@ export async function tourDeFabrication(
       inventaire = paye.block.data;
     }
     ouvrage = nouvelOuvrage({ id: crypto.randomUUID(), plan, jour: scene.time.day, baseItemId: baseDuSac?.id ?? null });
+    if (pied && pied.doses > 1) ouvrage = { ...ouvrage, doses: pied.doses };
     if (reste > 0 || cout === 0) faits.push(`Matières achetées pour ${plan.nom} : ${formatCpFr(reste)}${plan.base && !baseDuSac ? `, ${plan.base.nom} compris` : ""}.`);
   }
 

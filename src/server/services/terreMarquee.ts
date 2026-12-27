@@ -2,9 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
-import { yearLength } from "@/src/core/calendar/sortKey";
 import { SeededRng } from "@/src/core/dice/rng";
-import { empreinteMagique, faitsMagiques, type Empreinte } from "@/src/core/nature/empreinte";
 import { normaliser } from "@/src/core/nature/lexique";
 import { connaitLaMagie, demanderALHabitant, gesteSurLaTerre, signeVu, sonderLaTerre, type ReponseDeLaTerre } from "@/src/core/nature/terreMarquee";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -14,7 +12,7 @@ import { dateDuJour } from "@/src/server/services/comptoir";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { noterLaMagieDuLieu } from "@/src/server/services/pagesDeLaNature";
 import { gensDIci } from "@/src/server/services/plantes";
-import { contreeDeLaScene } from "@/src/server/services/recolte";
+import { contreeDeLaScene, empreinteDuJour } from "@/src/server/services/recolte";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -37,11 +35,7 @@ interface Ici {
   calendrier: CalendarConfig;
 }
 
-function empreinteDe(marches: MarchesGardes, contree: string, p: Ici): Empreinte {
-  const longueur = yearLength(p.calendrier);
-  const annee = marches.world.presentYear + (longueur > 0 ? Math.floor((p.scene.time.day - 1) / longueur) : 0);
-  return empreinteMagique(marches.world, faitsMagiques(marches.world.seed, marches.history), contree, annee);
-}
+const empreinteDe = (marches: MarchesGardes, contree: string, p: Ici) => empreinteDuJour(marches, contree, p.scene.time.day, p.calendrier);
 
 async function noter(supabase: TypedClient, p: Ici, r: ReponseDeLaTerre): Promise<boolean> {
   if (!r.appris) return true;
