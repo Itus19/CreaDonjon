@@ -529,6 +529,11 @@ export const zActivation = z.object({
    */
   token_only: z.literal(true).optional(),
   /**
+   * V4-197 (Bastion de loi : « dépenser un ou plusieurs de ces dés ») : jouée par un jeton, elle en dépense tant d'usages
+   * d'un coup, et n'est offerte que s'il en reste assez ; absent : un usage.
+   */
+  token_uses: z.number().int().min(2).max(10).optional(),
+  /**
    * V4-197 (Constellations scintillantes : « changer la constellation ») : l'effet posé qui en remplace un autre
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
    */

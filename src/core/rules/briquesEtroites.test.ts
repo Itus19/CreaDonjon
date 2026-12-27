@@ -189,6 +189,32 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 28], ["b", 72], ["c", 0]]);
   });
 
+  it("V4-197 : le même soin, partagé selon les parts choisies, chacune plafonnée au manque ; sans parts, dans l'ordre", () => {
+    const base = {
+      effects: [{ action: "heal" as const, who: "target", amount: { op: "num" as const, value: 100 }, up_to_missing: true as const, pool: true as const, split: true as const, chosen: true as const }],
+      durableEffects: [],
+      actorId: "soigneur",
+      targetIds: ["a", "b"],
+      ctx: {
+        actors: {
+          soigneur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 2, "hp.max": 30 } },
+          b: { conditions: [], features: [], numbers: { "hp.current": 10, "hp.max": 90 } },
+        },
+      },
+      originId: "cavalcade",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    };
+    const soins = (r: ReturnType<typeof runEffectList>) => (r.ok ? r.effects.map((e) => (e.action === "heal" ? [e.who, e.amount] : null)) : null);
+    const choisi = runEffectList({ ...base, partage: { total: 100, parts: { a: 50, b: 50 } } });
+    expect(soins(choisi)).toEqual([["a", 28], ["b", 50]]);
+    const dOffice = runEffectList(base);
+    expect(soins(dOffice)).toEqual([["a", 28], ["b", 72]]);
+    expect(dOffice.ok && dOffice.totalPartage).toBe(100);
+  });
+
   it("V4-197 : un jeton dont les usages se figent à la pose (autant de dés que de points dépensés)", () => {
     const def = zDurableEffect.parse({
       id: "rempart",

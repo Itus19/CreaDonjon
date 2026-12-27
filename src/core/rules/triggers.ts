@@ -262,6 +262,9 @@ export type EffectNode =
       up_to_half?: true;
       /** V4-197 (Chevauchée mécanique) : jamais au-delà de ce qui manque à `who` ; d'une réserve, le reste va aux suivantes. */
       up_to_missing?: true;
+      /** V4-197 (Chevauchée mécanique) : comme `temp_hp.split` et `chosen`, un total partagé, réparti après le tirage. */
+      split?: true;
+      chosen?: true;
       /** V4-171 (Survivance) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles dans l'ordre (`runEffectList`). */
       pool?: true;
     }
@@ -507,6 +510,8 @@ export type ResolvedEffect =
       pool?: true;
       /** V4-93 (Assommer) : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
       knock_out?: true;
+      /** V4-197 (Bastion de loi) : le tour des PNJ du solo a déjà dépensé le jeton de réduction de la cible pour ce coup. */
+      token_spent?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
       by?: string;
     }
@@ -670,7 +675,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
-    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), up_to_missing: z.literal(true).optional(), pool: z.literal(true).optional() }),
+    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), up_to_missing: z.literal(true).optional(), pool: z.literal(true).optional(), split: z.literal(true).optional(), chosen: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
       who: z.string().min(1),

@@ -2812,6 +2812,7 @@ async function jouerTourDesPnjSansSelles(
       }
     }
     // V4-197 (Bastion de loi) : un compagnon dépense d'office le jeton qui réduit ses dégâts, un usage par coup.
+    let jetonDepense = false;
     const protege = id !== pj.id && degats > 0 ? lignes.find((l) => l.id === id && l.is_ally) : undefined;
     const jetons = protege ? (effetsDesLignes.get(protege.id) ?? []).filter((e) => e.tokenGrants !== null && e.tokenUsesLeft > 0) : [];
     if (protege && jetons.length > 0 && pj.entity_id) {
@@ -2824,11 +2825,12 @@ async function jouerTourDesPnjSansSelles(
         effetsDesLignes.set(protege.id, (effetsDesLignes.get(protege.id) ?? []).flatMap((e) => (e.instanceId !== r.instanceId || e.tokenUnlimited ? [e] : e.tokenUsesLeft > 1 ? [{ ...e, tokenUsesLeft: e.tokenUsesLeft - 1 }] : [])));
         faits.push(`${protege.label} dépense un dé de ${r.label} : ${degats - r.reduction} dégâts au lieu de ${degats}.`);
         degats -= r.reduction;
+        jetonDepense = true;
       }
     }
     const avant = pv.get(id) ?? 0;
     const apres = Math.max(0, avant - degats);
-    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}) };
+    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}), ...(jetonDepense ? { token_spent: true as const } : {}) };
     // V4-189 (SRD 5.2.1, « Assommer une créature ») : qui veut arrêter sans tuer (ADR 0122, but « arreter ») assomme le
     // personnage d'un coup au corps à corps qui l'aurait mis à 0 PV : 1 PV et Inconscient, sauf tué sur le coup.
     const butDeLAuteur = auteurDuCoup?.entity_id ? esprits.get(auteurDuCoup.entity_id)?.but : undefined;
