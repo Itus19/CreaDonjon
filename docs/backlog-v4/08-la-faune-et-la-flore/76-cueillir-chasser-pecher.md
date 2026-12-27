@@ -15,6 +15,8 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 - La page du wiki de la partie naît à la première découverte d'une espèce (le moteur l'écrit, jamais l'IA) ; la page du lieu liste ce qu'on y a trouvé.
 - Les faits du tour disent ce qui a été trouvé, en mots (« une poignée de myrtilles, deux cèpes »).
 
+- Une réserve non vide peut n'avoir aucune espèce au catalogue pour sa période (les champignons de la forêt tropicale humide n'en ont aucune) : compléter la liste, ou répondre « tu n'as rien trouvé ».
+
 **Sous-tâches Haiku** : libellés ; lancer les vérifications.
 
 **Critères d'acceptation**

@@ -13,10 +13,9 @@ import flora from "@/data/nature/flore.json";
 import fauna from "@/data/nature/faune.json";
 import abundance from "@/data/nature/abondance.json";
 import { BIOMES } from "../worldgen/biomes";
+import { RESERVE_FAMILIES } from "./familles";
 
-/** Les familles de réserve d'une contrée (spec §4.1). */
-export const RESERVE_FAMILIES = ["small_game", "big_game", "predators", "fish", "fruits", "roots", "mushrooms", "herbs", "wood"] as const;
-export type ReserveFamily = (typeof RESERVE_FAMILIES)[number];
+export { RESERVE_FAMILIES, type ReserveFamily } from "./familles";
 
 /** `wet` et `dry` sont les saisons des climats tropicaux. */
 export const PERIODS = ["spring", "summer", "autumn", "winter", "wet", "dry", "all_year"] as const;

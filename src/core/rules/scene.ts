@@ -28,6 +28,7 @@ import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
 import { VENTES_SUIVIES_MAX, zMarchandage, zVentesRecentes, type Marchandage, type VentesRecentes } from "../economie/memoire";
+import { PRELEVEMENTS_SUIVIS_MAX, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
 
@@ -202,6 +203,8 @@ export interface SceneState {
   ventes?: VentesRecentes[];
   /** V4-86 : le dernier marchandage, valable un jour dans son lieu. */
   marchandage?: Marchandage;
+  /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
+  prelevements?: PrelevementGarde[];
   /**
    * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
    * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
@@ -682,6 +685,7 @@ export const zSceneState = z.object({
     .optional(),
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
+  prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
   room: z
     .object({ locationId: z.string().min(1), name: z.string().min(1).max(80), description: z.string().max(600), anchored: z.boolean() })
     .nullable()

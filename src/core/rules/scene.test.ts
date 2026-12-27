@@ -173,6 +173,14 @@ describe("le schema", () => {
     expect(zSceneState.safeParse({ ...SCENE, weather: null }).success).toBe(true);
   });
 
+  it("garde les prélèvements dans la nature (V4-75), sans accepter un niveau de réserve ni une pression nulle", () => {
+    const prelevement = { contree: "v-berton", famille: "small_game", crans: 1.2, jour: 14 };
+    expect(zSceneState.parse({ ...SCENE, prelevements: [prelevement] }).prelevements).toEqual([prelevement]);
+    expect(zSceneState.parse(SCENE).prelevements).toBeUndefined();
+    expect(zSceneState.safeParse({ ...SCENE, prelevements: [{ ...prelevement, crans: 0 }] }).success).toBe(false);
+    expect(zSceneState.safeParse({ ...SCENE, prelevements: [{ ...prelevement, famille: "dragons" }] }).success).toBe(false);
+  });
+
   it("refuse une meteo vide plutot qu'absente", () => {
     expect(zSceneState.safeParse({ ...SCENE, weather: "" }).success).toBe(false);
   });

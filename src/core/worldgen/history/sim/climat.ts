@@ -55,7 +55,7 @@ const SECHERESSE_CHANCES = 42;
 const SECHERESSE_MIN = 2;
 const SECHERESSE_ETENDUE = 2;
 /** Une sécheresse retire tant de pluie, en fraction de la normale. */
-const SECHERESSE_DEFICIT = 0.5;
+export const SECHERESSE_DEFICIT = 0.5;
 
 type Emit = (event: HistoryEvent) => void;
 

@@ -22,10 +22,10 @@ V4-72 et V4-73 (les listes, Fable, relues par l'auteur), puis V4-74 (la donnée)
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V4-71](71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets |
-| [V4-72](72-la-liste-des-plantes-par-biome.md) | ☐ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir |
-| [V4-73](73-la-liste-des-animaux-par-biome.md) | ☐ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier |
-| [V4-74](74-le-catalogue-de-la-nature-en-donnees.md) | ☐ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture |
-| [V4-75](75-la-reserve-d-une-contree.md) | ☐ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise |
+| [V4-72](72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir |
+| [V4-73](73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier |
+| [V4-74](74-le-catalogue-de-la-nature-en-donnees.md) | ☑ | Sonnet | sans | Le catalogue de la nature en données : schéma, fichiers, tests de couverture |
+| [V4-75](75-la-reserve-d-une-contree.md) | ☑ | Opus | sans | La réserve d'une contrée : un niveau par famille, qui suit la saison et s'épuise |
 | [V4-76](76-cueillir-chasser-pecher.md) | ☐ | Opus | sans | Cueillir, chasser et pêcher puisent dans la réserve, et ce qu'on trouve a un nom |
 | [V4-77](77-reconnaitre-une-plante-et-s-en-servir.md) | ☐ | Opus | sans | Reconnaître une plante et s'en servir |
 | [V4-78](78-les-betes-suivent-le-biome-et-la-reserve.md) | ☐ | Opus | sans | Les bêtes de la route suivent le biome et la réserve ; traquer le gros gibier |
