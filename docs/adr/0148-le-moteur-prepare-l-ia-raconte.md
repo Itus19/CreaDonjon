@@ -24,7 +24,7 @@ Cible de l'auteur (8 décembre) : le plus petit modèle local non censuré possi
 5. **Un budget par cran, vérifié par un test.** Au cran `petit` : consigne stable de 600 jetons au plus, contexte du tour de 900 au plus, récit de 80 à 200 mots. Toujours rangé du plus stable au plus changeant. Seules les consignes utiles au tour sont envoyées.
 6. **Le secret du MJ n'entre dans le contexte que s'il agit ce tour** (le moteur l'a décidé). L'exception de la règle 11 (ADR 0117) reste, en plus étroit.
 7. **Le récit s'écrit sous les yeux**, avec un délai de silence au lieu d'un délai total, et un seul essai en local.
-8. **L'ancien chemin disparaît famille par famille.** Tant que le moteur n'a pas repris une famille de champs (V4-20 à V4-24), l'ancien appel structuré reste disponible pour un grand modèle, comme transition ; il n'est pas une seconde façon de jouer à entretenir.
+8. **L'ancien chemin disparaît famille par famille.** Tant que le moteur n'a pas repris une famille de champs (V4-20 à V4-24), l'ancien appel structuré reste disponible pour un grand modèle, comme transition ; il n'est pas une seconde façon de jouer à entretenir. *(27 décembre : V4-20 a repris les déplacements et la durée, V4-21 ce que font et montrent les présents ; douze champs sont partis.)*
 9. **Comprendre une action imprévue** reste ouvert à un modèle, mais seulement comme traducteur vers un vocabulaire fermé (V4-29) : il range, le moteur tranche.
 10. Inchangé : règles 8, 9, 10, 12 et 13 ; le jeu reste jouable sans aucune IA.
 

@@ -487,6 +487,7 @@ export async function POST(request: NextRequest) {
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       indicesRemarques,
       sceneARelire,
+      sansRecit,
       marque,
     });
 

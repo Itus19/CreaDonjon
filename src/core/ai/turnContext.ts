@@ -276,7 +276,7 @@ export const MONEY_INSTRUCTION_NO_PRICE_LIST =
  * consigne, le modèle ouvrait des portes que la pièce n'a pas.
  */
 export const PLAN_INSTRUCTION =
-  "Consigne sur le plan : plan-de-la-piece dit ce que l'espace où se trouve le personnage contient vraiment. Tu ne décris aucune porte, fenêtre, escalier, trappe ni passage qui ne soit dans ses sorties, et tu places les gens là où il les met. Tu peux évoquer de petits objets du décor (une chope, une bougie) ; si ta narration montre une sortie ou un objet qui n'est pas dans plan-de-la-piece, signale-le dans room_feature : le moteur l'accepte ou le refuse.";
+  "Consigne sur le plan : plan-de-la-piece dit ce que l'espace où se trouve le personnage contient vraiment. Tu ne décris aucune porte, fenêtre, escalier, trappe ni passage qui ne soit dans ses sorties, et tu places les gens là où il les met. Tu peux évoquer de petits objets du décor (une chope, une bougie).";
 
 export const WEATHER_INSTRUCTION =
   "Consigne : la météo du lieu est celle du dehors. Quand le personnage est à l'intérieur, elle ne se perçoit que par les fenêtres, le toit, la porte ou les vêtements de ceux qui entrent ; elle ne mouille ni n'abîme rien de ce qui est dedans.";

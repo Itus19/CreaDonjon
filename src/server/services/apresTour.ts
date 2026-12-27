@@ -15,6 +15,7 @@ import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, rep
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
+import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -43,7 +44,9 @@ type TypedClient = SupabaseClient<Database>;
  * 3. Phase 2, ensemble : l'ouverture des quêtes d'intrigue (après les quêtes de la phase 1, qui
  *    écrivent le même bloc, et après les indices dont elle part) ; la découverte des présents (après
  *    les fiches allégées et les indices, dont elle ajoute le compte).
- * 4. Une seule relecture de la scène, à la fin, si quelque chose l'exige.
+ * 4. Phase 3, seule (V4-21) : ce que les présents font et montrent, et le nouveau venu qu'on appelle. Elle
+ *    écrit la scène comme le commerce, et lit ce que les phases d'avant viennent de découvrir.
+ * 5. Une seule relecture de la scène, à la fin, si quelque chose l'exige.
  *
  * Les faits s'ajoutent au tour dans l'ordre d'avant, quel que soit l'ordre d'arrivée des étapes : la
  * narration les lit dans cet ordre. Chaque étape garde son `try/catch` : un échec n'en retire aucune autre.
@@ -73,6 +76,8 @@ export interface ParamsApresTour {
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
   sceneARelire?: boolean;
+  /** V4-21 — la partie se joue sans récit : ce que font les présents se lit dans la ligne du tour. */
+  sansRecit?: boolean;
   /** Appelé après chaque phase (mesure par étape, V3.2-246). */
   marque?: (etape: string) => void;
 }
@@ -267,8 +272,22 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   if (cache) result.record.facts.push(cache);
   result.record.facts.push(...pieges, ...negoce.facts);
 
+  // ── Phase 3 ─────────────────────────────────────────────────────────────────
+  // V4-21 — en dernier dans les faits : ce que font les gens autour vient après ce que l'action produit.
+  let gensARelire = false;
+  if (!p.aTerre) {
+    try {
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: p.sceneARelire === true || aBouge, sansRecit: p.sansRecit === true });
+      result.record.facts.push(...gens.faits);
+      gensARelire = gens.sceneARelire;
+    } catch (erreur) {
+      console.error("Gestes des présents impossibles à tirer", erreur);
+    }
+  }
+  marque("gestes des présents");
+
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || negoce.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
+  if (quetes.sceneARelire || negoce.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || gensARelire || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;
