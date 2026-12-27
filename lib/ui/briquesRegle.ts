@@ -361,6 +361,8 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "force_hit" }
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet. */
   | { op: "impose_disadvantage" }
+  /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage, un seul d20 compte. */
+  | { op: "straight" }
   /** V4-172 (Déviation d'assaut) : les dégâts diminuent de la formule, jamais sous 0. */
   | { op: "reduce_damage"; formule: string }
   /** V4-197 (Défense glorieuse) : une attaque en retour contre l'auteur du jet, si son attaque rate quand `siRate`. */
@@ -686,6 +688,7 @@ const MODELES_OPERATIONS: readonly RollOperation[] = [
   { op: "replace_mastery", mastery: "sap" },
   { op: "force_hit" },
   { op: "impose_disadvantage" },
+  { op: "straight" },
   { op: "reduce_damage", formula: { op: "num", value: 1 } },
   { op: "weapon_attack", against: "roller" },
 ];
@@ -731,6 +734,7 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
     case "reroll_weapon_dice":
     case "force_hit":
     case "impose_disadvantage":
+    case "straight":
       return { ...base, op };
     case "replace_mastery":
       return { ...base, op, botte: "sap" };
@@ -1045,6 +1049,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "force_hit" };
     case "impose_disadvantage":
       return { ...base, op: "impose_disadvantage" };
+    case "straight":
+      return { ...base, op: "straight" };
     case "reduce_damage":
       return { ...base, op: "reduce_damage", formule: formatFormulaNode(o.formula) };
     case "weapon_attack":
@@ -1563,6 +1569,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
       return { op: "force_hit" };
     case "impose_disadvantage":
       return { op: "impose_disadvantage" };
+    case "straight":
+      return { op: "straight" };
     case "reduce_damage":
       return { op: "reduce_damage", formula: formule(o.formule, `${contexte}, dégâts retirés`, ctx) };
     case "weapon_attack":

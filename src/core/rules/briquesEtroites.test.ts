@@ -164,6 +164,58 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 4], ["b", 6]]);
   });
 
+  it("V4-197 : une réserve de 100 PV, jamais plus que ce qui manque à chacune ; le reste va aux suivantes", () => {
+    const r = runEffectList({
+      effects: [{ action: "heal", who: "target", amount: { op: "num", value: 100 }, up_to_missing: true, pool: true }],
+      durableEffects: [],
+      actorId: "soigneur",
+      targetIds: ["a", "b", "c"],
+      ctx: {
+        actors: {
+          soigneur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 2, "hp.max": 30 } },
+          b: { conditions: [], features: [], numbers: { "hp.current": 10, "hp.max": 90 } },
+          c: { conditions: [], features: [], numbers: { "hp.current": 1, "hp.max": 20 } },
+        },
+      },
+      originId: "cavalcade",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // « a » : 28 ; « b » : 72 sur les 80 qui manquent (la réserve est vide) ; « c » : rien.
+    expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 28], ["b", 72], ["c", 0]]);
+  });
+
+  it("V4-197 : un jeton dont les usages se figent à la pose (autant de dés que de points dépensés)", () => {
+    const def = zDurableEffect.parse({
+      id: "rempart",
+      label: { fr: "Rempart" },
+      conditions: [],
+      modifiers: [],
+      duration: { unit: "until_rest", rest: "long" },
+      concentration: false,
+      ends_on: [],
+      token: { uses: 1, uses_formula: { op: "ref", name: "amount" }, grants: "rempart-de" },
+    });
+    const r = runEffectList({
+      effects: [{ action: "apply_effect", who: "target", effect: "rempart" }],
+      durableEffects: [def],
+      actorId: "lanceur",
+      targetIds: ["a"],
+      ctx: { actors: { lanceur: { conditions: [], features: [], numbers: { amount: 3 } }, a: { conditions: [], features: [], numbers: {} } } },
+      originId: "rempart",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.applied.map((e) => e.tokenUsesLeft)).toEqual([3]);
+  });
+
   const ctxDegats = {
     actors: {
       lanceur: { conditions: [], features: [], numbers: { "spell.mod": 3 } },

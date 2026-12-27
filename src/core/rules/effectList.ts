@@ -247,6 +247,7 @@ export function runEffectList(p: {
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
       // V4-197 (Jeu de jambes défensif) : les ajouts lancés une fois à la pose.
       const frozen = def.frozen_modifiers?.map((m) => nombre(m.value, refs, p.rng));
+      const tokenUses = def.token?.uses_formula ? Math.max(1, Math.trunc(nombre(def.token.uses_formula, refs, p.rng))) : undefined;
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
       // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
       let zone: ReturnType<typeof figerZone> | undefined;
@@ -276,6 +277,7 @@ export function runEffectList(p: {
           ...(escapeDc !== undefined ? { escapeDc } : {}),
           ...(wardDc !== undefined ? { wardDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
+          ...(tokenUses !== undefined ? { tokenUses } : {}),
           ...(frozen ? { frozen } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
           // V4-112 (C20) : un effet posé avec un emplacement est un sort de ce niveau (Dissipation de la magie).

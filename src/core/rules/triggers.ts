@@ -260,6 +260,8 @@ export type EffectNode =
       full?: boolean;
       /** V4-171 (Survivance) : jamais au-delà de la moitié du maximum de `who` (ses nombres `hp.*` ; inconnus, sans plafond). */
       up_to_half?: true;
+      /** V4-197 (Chevauchée mécanique) : jamais au-delà de ce qui manque à `who` ; d'une réserve, le reste va aux suivantes. */
+      up_to_missing?: true;
       /** V4-171 (Survivance) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles dans l'ordre (`runEffectList`). */
       pool?: true;
     }
@@ -668,7 +670,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
-    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
+    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), up_to_missing: z.literal(true).optional(), pool: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
       who: z.string().min(1),
@@ -1202,7 +1204,8 @@ function resolveEffect(
       // V4-195 (Lueur d'espoir) : la cible qui porte `heal.received_max` (ses nombres) reçoit le maximum des dés.
       const montant = manque ?? ((n["heal.received_max"] ?? 0) > 0 ? evaluate(effect.amount, refContext(ctx, fired), rng, "max").value : evalNumber(effect.amount, ctx, fired, rng));
       // V4-171 (Survivance) : la moitié du maximum, au plus ; PV inconnus, rien n'est plafonné (on ne les invente pas).
-      const plafond = effect.up_to_half && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, Math.floor(n["hp.max"] / 2) - n["hp.current"]) : null;
+      const pvConnus = n["hp.max"] !== undefined && n["hp.current"] !== undefined;
+      const plafond = !pvConnus ? null : effect.up_to_half ? Math.max(0, Math.floor(n["hp.max"]! / 2) - n["hp.current"]!) : effect.up_to_missing ? Math.max(0, n["hp.max"]! - n["hp.current"]!) : null;
       return { resolved: { action: "heal", who: effect.who, amount: plafond === null ? montant : Math.min(montant, plafond) }, branch: [] };
     }
     case "hp_threshold": {

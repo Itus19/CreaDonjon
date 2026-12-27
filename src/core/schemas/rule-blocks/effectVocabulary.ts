@@ -602,6 +602,11 @@ export const zDurableEffect = z.object({
     .object({
       uses: z.number().int().positive(),
       /**
+       * V4-197 (Bastion de loi : « autant de d8 que de points dépensés ») : le nombre d'usages, figé à la pose avec les
+       * nombres de la source (`amount` compris) ; remplace `uses`, au moins 1.
+       */
+      uses_formula: zFormulaNode.optional(),
+      /**
        * V4-107 (D7) : sans limite d'usages tant que l'effet dure (Arme spirituelle,
        * déplacer la Marque du chasseur) ; `uses` n'est alors pas décompté.
        */

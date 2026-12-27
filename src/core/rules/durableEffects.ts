@@ -295,6 +295,8 @@ export function instantiateDurableEffect(
     wardDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
+    /** V4-197 (Bastion de loi) : les usages du jeton, figés à la pose (`token.uses_formula`). */
+    tokenUses?: number;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
     slotLevel?: number;
     /** V4-108 : la zone et l'effet de chaque tour, déjà figés avec les nombres de la source (`figerZone`, `figerPeriodiques`). */
@@ -343,7 +345,7 @@ export function instantiateDurableEffect(
     untilTurnEnd,
     untilRest: d.unit === "until_rest" ? (d.rest === "long" ? "long" : true) : false,
     tokenGrants: def.token?.grants ?? null,
-    tokenUsesLeft: def.token?.uses ?? 0,
+    tokenUsesLeft: at.tokenUses ?? def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     ...(def.token?.grants_also?.length ? { tokenGrantsAlso: def.token.grants_also.map((g) => ({ ruleKey: g.rule, activationId: g.activation })) } : {}),
     startedRound: at.round,

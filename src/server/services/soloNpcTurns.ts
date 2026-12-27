@@ -292,6 +292,8 @@ import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
 import { finirLeSortDeLaSource, testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { evaluate } from "@/src/core/formula/evaluate";
+import { reductionParJeton } from "@/src/core/rules/jetonDeReduction";
+import { consumeGrantedToken } from "@/src/server/services/grantedTokens";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { emanationEnJeu, propagationAuDebutDuTour } from "@/src/server/services/afflictionsEnBase";
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
@@ -2807,6 +2809,21 @@ async function jouerTourDesPnjSansSelles(
           const dit = (r: string) => (r === "resist" ? "résiste" : r === "immune" ? "est immunisé·e" : r === "reduced" ? "réduit d'un dé les dégâts" : "est vulnérable");
           faits.push(`${allie.label} ${dit(raisons[0]!)} : ${degats} dégâts au lieu de ${brut}.`);
         }
+      }
+    }
+    // V4-197 (Bastion de loi) : un compagnon dépense d'office le jeton qui réduit ses dégâts, un usage par coup.
+    const protege = id !== pj.id && degats > 0 ? lignes.find((l) => l.id === id && l.is_ally) : undefined;
+    const jetons = protege ? (effetsDesLignes.get(protege.id) ?? []).filter((e) => e.tokenGrants !== null && e.tokenUsesLeft > 0) : [];
+    if (protege && jetons.length > 0 && pj.entity_id) {
+      ficheDuPj ??= await resolveCharacterActionContext(supabase, pj.entity_id, params.campaignId, params.locale ?? "fr");
+      const regles = ficheDuPj?.sheet.features ?? [];
+      const porteurs = [`participant:${protege.id}`, ...(protege.entity_id ? [protege.entity_id] : [])];
+      const r = reductionParJeton(jetons, porteurs, degats, (cle, act) => regles.find((f) => f.key === cle)?.activation?.activations.find((a) => a.id === act), serverRng);
+      if (r) {
+        await consumeGrantedToken(supabase, jetons, { instanceId: r.instanceId, bearer: r.bearer });
+        effetsDesLignes.set(protege.id, (effetsDesLignes.get(protege.id) ?? []).flatMap((e) => (e.instanceId !== r.instanceId || e.tokenUnlimited ? [e] : e.tokenUsesLeft > 1 ? [{ ...e, tokenUsesLeft: e.tokenUsesLeft - 1 }] : [])));
+        faits.push(`${protege.label} dépense un dé de ${r.label} : ${degats - r.reduction} dégâts au lieu de ${degats}.`);
+        degats -= r.reduction;
       }
     }
     const avant = pv.get(id) ?? 0;
