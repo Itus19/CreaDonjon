@@ -56,7 +56,7 @@ vi.mock("@/src/server/services/characterActions", () => ({
   }),
 }));
 
-const { observePcAtSight, learnFromNpcCheckOnPc, shareNpcKnowledge, spreadRumour, knowledgeSecrets } = await import("./npcKnowledge");
+const { observePcAtSight, learnFromNpcCheckOnPc, shareNpcKnowledge, spreadRumour } = await import("./npcKnowledge");
 const supabase = {} as SupabaseClient<Database>;
 const base = { campaignId: "c", pcEntityId: "pj", callerId: "u", sourceEventId: "ev" };
 
@@ -85,27 +85,26 @@ describe("ce que les PNJ savent du personnage — V3.2-80", () => {
 
   it("critère : Mabelle sait qu'il porte une épée, Bram non, tant qu'elle ne le lui a pas dit", async () => {
     savoir = [{ knowerId: "mabelle", facet: "item:pj-1", claim: "porte Épée longue", isTrue: true, source: "observation", toldById: null }];
-    const npcs = [{ id: "mabelle", name: "Mabelle" }, { id: "bram", name: "Bram" }];
-    expect(await knowledgeSecrets(supabase, { campaignId: "c", pcEntityId: "pj", pcName: "Aldric", npcs })).toEqual([{ name: "Mabelle", text: "ce qu'il ou elle sait de Aldric — sait : porte Épée longue." }]);
-    expect(await shareNpcKnowledge(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram" })).toBe(1);
+    expect(await shareNpcKnowledge(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram", fait: { facet: "item:pj-1", claim: "porte Épée longue" } })).toBe(true);
+    expect(ecrits).toHaveLength(1);
     expect(ecrits[0]).toMatchObject({ knowerId: "bram", facet: "item:pj-1", source: "told", toldById: "mabelle" });
+    // V4-22 — critère : on ne répète que ce que le moteur sait qu'on sait.
+    expect(await shareNpcKnowledge(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram", fait: { facet: "purse", claim: "bourse : 3 po" } })).toBe(false);
   });
 
   it("critère : une rumeur fausse se distingue d'un fait vrai, côté MJ", async () => {
-    expect(await spreadRumour(supabase, { ...base, worldId: "w", npcId: "bram", claim: "  il est recherché à Port-Brume " })).toBe(true);
-    expect(ecrits[0]).toEqual({ knowerId: "bram", facet: null, claim: "il est recherché à Port-Brume", isTrue: false, source: "rumour", toldById: null });
+    expect(await spreadRumour(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram", claim: "  il est recherché à Port-Brume " })).toBe(true);
+    expect(ecrits[0]).toEqual({ knowerId: "bram", facet: null, claim: "il est recherché à Port-Brume", isTrue: false, source: "rumour", toldById: "mabelle" });
     savoir = [...ecrits];
-    const lignes = await knowledgeSecrets(supabase, { campaignId: "c", pcEntityId: "pj", pcName: "Aldric", npcs: [{ id: "bram", name: "Bram" }] });
-    expect(lignes[0]!.text).toContain("croit à tort : « il est recherché à Port-Brume »");
-    expect(await spreadRumour(supabase, { ...base, worldId: "w", npcId: "bram", claim: "il est recherché à Port-Brume" })).toBe(false);
+    expect(await spreadRumour(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram", claim: "il est recherché à Port-Brume" })).toBe(false);
   });
 
   it("réservé au MJ du monde ; un PNJ ne se parle pas à lui-même", async () => {
     admin = false;
     expect(await observePcAtSight(supabase, { ...base, world: { id: "w", slug: "m" }, locale: "fr", sessionEventId: "ev" })).toBe(0);
-    expect(await spreadRumour(supabase, { ...base, worldId: "w", npcId: "bram", claim: "x" })).toBe(false);
+    expect(await spreadRumour(supabase, { ...base, worldId: "w", fromId: "mabelle", toId: "bram", claim: "x" })).toBe(false);
     admin = true;
-    expect(await shareNpcKnowledge(supabase, { ...base, worldId: "w", fromId: "bram", toId: "bram" })).toBe(0);
+    expect(await shareNpcKnowledge(supabase, { ...base, worldId: "w", fromId: "bram", toId: "bram", fait: { facet: "item:pj-1", claim: "porte Épée longue" } })).toBe(false);
   });
 
   it("V3.2-81 — critère : le tatouage sous le bandage (DD 13) échappe à une Perception de 12, pas à une de 13", async () => {

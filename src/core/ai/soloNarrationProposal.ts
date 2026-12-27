@@ -1,8 +1,6 @@
 import { z } from "zod";
 import { WORLD_NOTE_ASPECTS } from "./npcPortrait";
 import { QUEST_STAKES } from "../rules/soloQuests";
-import { RENDEZ_VOUS_HEURES_MAX, RENDEZ_VOUS_JOURS_MAX, zRendezVousPropose } from "../worldgen/agenda";
-import { zTemoignagePropose } from "../worldgen/testimony";
 import { RELATIONSHIP_AXIS_KEYS } from "../psyche/keys";
 import { AMPLEURS_DU_GESTE, RESSENTIS_PAR_TOUR, SENS_DU_GESTE } from "../psyche/ressentiDuGeste";
 import { DEED_KINDS } from "../reputation/natures";
@@ -14,10 +12,6 @@ export interface SoloNarrationQuestIds {
   questStepIds?: string[];
   /** V3.2-112 — les intrigues que le personnage a touchées, par leur repère court (« I1 »), trois au plus : ce qui borne `intrigue_help`. */
   intrigueIds?: string[];
-  /** V3.2-32 — les lieux où un présent peut se donner rendez-vous (le lieu courant et les lieux accessibles) : ce qui borne `schedule`. */
-  schedulePlaceIds?: string[];
-  /** V3.2-38 — les absents de la ville dont un présent peut parler (repère du tour) : ce qui borne `testimony`. */
-  absentIds?: string[];
 }
 
 /**
@@ -66,17 +60,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       world_note: z
         .object({ entity_id: z.string().min(1), text: z.string().min(1).max(400), aspect: z.enum(WORLD_NOTE_ASPECTS).optional().catch(undefined) })
         .optional(),
-      /** V3.2-80 — un PNJ présent raconte à un autre ce qu'il sait du personnage ; le moteur copie ce savoir (`shareNpcKnowledge`). */
-      npc_share: z.object({ from_npc: z.string().min(1), to_npc: z.string().min(1) }).optional(),
-      /** V3.2-80 — un PNJ présent répand une rumeur sur le personnage ; le moteur la retient comme fausse (`spreadRumour`). */
-      npc_rumour: z.object({ npc_id: z.string().min(1), claim: z.string().trim().min(1).max(300) }).optional(),
-      /**
-       * V3.2-154 — un présent confie une aspiration, une ligne ou une limite que les secrets du MJ lui donnent,
-       * citée par son repère. Le moteur juge le repère contre sa fiche (`jugerAveu`) ; une forme fausse est ignorée.
-       */
-      npc_confide: z.object({ npc_id: z.string().min(1), ref: z.string().trim().min(1).max(80) }).optional().catch(undefined),
-      /** V3.2-169 — un présent raconte au personnage ce qu'on dit de lui ; le moteur vérifie qu'il l'a vraiment entendu (V3.2-168). */
-      pc_hears_rumour: z.object({ npc_id: z.string().min(1) }).optional().catch(undefined),
       /** V3.2-170 — le surnom que la foule donne au personnage, et la nature de l'acte qui le justifie ; le moteur le juge (`jugerSurnomPropose`). */
       pc_title: z.object({ title: z.string().trim().min(3).max(60), deed_kind: z.enum(DEED_KINDS) }).optional().catch(undefined),
       /**
@@ -128,19 +111,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
       quest_step: z.object({ step_id: z.string().min(1) }).optional(),
       /** V3.2-112 — le récit montre le personnage servir sciemment une intrigue qu'il a touchée ; le moteur la fait avancer plus tôt. */
       intrigue_help: z.object({ intrigue_id: z.string().min(1) }).optional(),
-      /**
-       * V3.2-32 — un présent dit qu'il sera ailleurs à une heure dite. La forme
-       * seule est vérifiée ici, et une forme fausse est ignorée : la personne,
-       * le lieu et le créneau, c'est le moteur qui les juge (`validerRendezVous`),
-       * et un refus est consigné sans jeter la narration.
-       */
-      schedule: zRendezVousPropose.optional().catch(undefined),
-      /**
-       * V3.2-38 — un présent parle d'un absent de la ville. Une forme fausse est
-       * ignorée ; l'informateur et l'absent, c'est le moteur qui les juge
-       * (`validerTemoignage`), et ce qui est dit reste un témoignage attribué.
-       */
-      testimony: zTemoignagePropose.optional().catch(undefined),
     })
     .strict()
     .superRefine((value, ctx) => {
@@ -150,20 +120,6 @@ export function soloNarrationSchema(npcIds: string[], knownEntityIds: string[] =
         } else if (!npcIdSet.has(value.npc_reaction.npc_id)) {
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_reaction", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
         }
-      }
-      if (value.npc_share) {
-        for (const key of ["from_npc", "to_npc"] as const) {
-          if (!npcIdSet.has(value.npc_share[key])) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_share", key], message: "identifiant de PNJ inconnu — jamais invente" });
-        }
-      }
-      if (value.npc_rumour && !npcIdSet.has(value.npc_rumour.npc_id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_rumour", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
-      }
-      if (value.npc_confide && !npcIdSet.has(value.npc_confide.npc_id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["npc_confide", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
-      }
-      if (value.pc_hears_rumour && !npcIdSet.has(value.pc_hears_rumour.npc_id)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_hears_rumour", "npc_id"], message: "identifiant de PNJ inconnu — jamais invente" });
       }
       if (value.pc_deed?.victim_id !== undefined && !npcIdSet.has(value.pc_deed.victim_id)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["pc_deed", "victim_id"], message: "identifiant de PNJ inconnu — jamais invente" });
@@ -221,41 +177,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
         : {}),
       ...(npcIds.length > 0
         ? {
-            npc_share: {
-              type: "object",
-              description: "Optionnel : un PNJ present raconte a un autre PNJ present ce qu'il sait du personnage joue (secrets-du-mj). Le moteur transmet ce savoir, vrai ou faux.",
-              properties: {
-                from_npc: { type: "string", enum: npcIds, description: "Celui qui parle" },
-                to_npc: { type: "string", enum: npcIds, description: "Celui qui ecoute" },
-              },
-              required: ["from_npc", "to_npc"],
-            },
-            npc_rumour: {
-              type: "object",
-              description: "Optionnel : un PNJ present repand une rumeur FAUSSE sur le personnage joue (une phrase). Le moteur la retient comme fausse.",
-              properties: {
-                npc_id: { type: "string", enum: npcIds, description: "Celui qui la repand" },
-                claim: { type: "string", description: "La rumeur, une phrase courte en francais" },
-              },
-              required: ["npc_id", "claim"],
-            },
-            npc_confide: {
-              type: "object",
-              description:
-                "Optionnel et rare : un PNJ present confie au personnage joue une aspiration, une ligne ou une limite que secrets-du-mj lui donnent entre crochets. Ta narration le fait dire ; cite le repere exact, jamais un repere invente.",
-              properties: {
-                npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui se confie" },
-                ref: { type: "string", description: "Le repere exact donne entre crochets dans secrets-du-mj (ex: aspiration:asp-1, limit:0)" },
-              },
-              required: ["npc_id", "ref"],
-            },
-            pc_hears_rumour: {
-              type: "object",
-              description:
-                "Optionnel : un PNJ present raconte au personnage joue, dans ta narration, ce qu'on dit de lui (une rumeur que secrets-du-mj lui prete : « par oui-dire »). Le moteur verifie qu'il l'a vraiment entendue.",
-              properties: { npc_id: { type: "string", enum: npcIds, description: "Le PNJ qui la raconte" } },
-              required: ["npc_id"],
-            },
             npc_feelings: {
               type: "array",
               maxItems: RESSENTIS_PAR_TOUR,
@@ -393,39 +314,6 @@ export function soloNarrationToolSchema(npcIds: string[], knownEntityIds: string
               description: "Optionnel : le donneur present confie une quete de quetes-a-confier. A la place de new_quest.",
               properties: { quest_id: { type: "string", enum: offerableQuestIds, description: "Identifiant EXACT d'une quete de quetes-a-confier" } },
               required: ["quest_id"],
-            },
-          }
-        : {}),
-      ...(npcIds.length > 0 && (quests.schedulePlaceIds ?? []).length > 0
-        ? {
-            schedule: {
-              type: "object",
-              description:
-                "Optionnel : un PNJ present dit qu'il sera dans un autre lieu a une heure dite (\"j'irai au marche demain a l'aube\"). Le moteur l'inscrit a son agenda : il n'y sera plus ici a cette heure-la.",
-              properties: {
-                who: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ" },
-                place_id: { type: "string", enum: quests.schedulePlaceIds, description: "Identifiant EXACT du lieu (le lieu actuel ou un lieu accessible)" },
-                day_offset: { type: "integer", minimum: 0, maximum: RENDEZ_VOUS_JOURS_MAX, description: "0 aujourd'hui, 1 demain, 2 apres-demain..." },
-                hour: { type: "integer", minimum: 0, maximum: 23, description: "L'heure du debut (6 pour l'aube, 12 midi, 19 le soir)" },
-                hours: { type: "integer", minimum: 1, maximum: RENDEZ_VOUS_HEURES_MAX, description: "La duree en heures" },
-                reason: { type: "string", description: "Pourquoi, en quelques mots" },
-              },
-              required: ["who", "place_id", "day_offset", "hour", "hours", "reason"],
-            },
-          }
-        : {}),
-      ...(npcIds.length > 0 && (quests.absentIds ?? []).length > 0
-        ? {
-            testimony: {
-              type: "object",
-              description:
-                "Optionnel : un PNJ present parle d'une personne qui n'est pas la (liste des absents : notables de la ville et personnages du wiki). Ce qu'il en dit est note sur sa page comme son temoignage, jamais comme un fait : il peut se tromper ou mentir.",
-              properties: {
-                informant_id: { type: "string", enum: npcIds, description: "Identifiant EXACT du PNJ qui parle" },
-                about_id: { type: "string", enum: quests.absentIds, description: "Identifiant EXACT de l'absent, dans la liste des absents" },
-                claim: { type: "string", description: "Ce qu'il en dit, en une phrase (ou le trouver, ce qu'il fait)" },
-              },
-              required: ["informant_id", "about_id", "claim"],
             },
           }
         : {}),

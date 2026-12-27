@@ -102,13 +102,12 @@ describe("V4-21 — le moteur décide ce que font les présents : six champs qui
   });
 });
 
-describe("V3.2-80 — ce que les présents se disent du personnage", () => {
-  it("V3.2-80 — partage et rumeur : seulement entre PNJ présents, une rumeur d'une phrase", () => {
-    const schema = soloNarrationSchema(["mabelle", "bram"]);
-    expect(schema.safeParse({ narration: "x", npc_share: { from_npc: "mabelle", to_npc: "bram" } }).success).toBe(true);
-    expect(schema.safeParse({ narration: "x", npc_share: { from_npc: "mabelle", to_npc: "invente" } }).success).toBe(false);
-    expect(schema.safeParse({ narration: "x", npc_rumour: { npc_id: "bram", claim: "il est recherché à Port-Brume" } }).success).toBe(true);
-    expect(schema.safeParse({ narration: "x", npc_rumour: { npc_id: "bram", claim: "x".repeat(301) } }).success).toBe(false);
+describe("V4-22 — le moteur décide ce que disent les présents : six champs quittent le schéma", () => {
+  const champs = { npc_confide: { npc_id: "mabelle", ref: "limit:0" }, npc_share: { from_npc: "mabelle", to_npc: "bram" }, npc_rumour: { npc_id: "bram", claim: "il ment" }, pc_hears_rumour: { npc_id: "bram" }, schedule: { who: "bram", place_id: "p", day_offset: 1, hour: 9, hours: 1, reason: "x" }, testimony: { informant_id: "bram", about_id: "n", claim: "x" } };
+
+  it.each(Object.entries(champs))("%s : ni offert, ni accepté", (champ, valeur) => {
+    expect(soloNarrationToolSchema(["mabelle", "bram"], ["loc-1"]).properties).not.toHaveProperty(champ);
+    expect(soloNarrationSchema(["mabelle", "bram"]).safeParse({ narration: "x", [champ]: valeur }).success).toBe(false);
   });
 });
 
@@ -161,26 +160,6 @@ describe("V3.2-112 — intrigue_help, une intrigue touchée par son repère", ()
   it("sans intrigue touchée, l'outil n'offre pas intrigue_help", () => {
     expect("intrigue_help" in soloNarrationToolSchema([]).properties).toBe(false);
     expect("intrigue_help" in soloNarrationToolSchema([], [], { intrigueIds: ["I1"] }).properties).toBe(true);
-  });
-});
-
-describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
-  it("n'apparaît dans l'outil qu'avec des présents et des absents, l'absent dans une liste fermée", () => {
-    const sans = soloNarrationToolSchema(["mabelle"], [], {}).properties as Record<string, unknown>;
-    expect(sans.testimony).toBeUndefined();
-    const avec = soloNarrationToolSchema(["mabelle"], [], { absentIds: ["notable:v:0"] }).properties as unknown as Record<string, { properties: { about_id: { enum: string[] } } }>;
-    expect(avec.testimony!.properties.about_id.enum).toEqual(["notable:v:0"]);
-  });
-
-  it("une forme fausse est ignorée sans jeter la narration", () => {
-    const parsed = soloNarrationSchema(["mabelle"]).safeParse({ narration: "Elle hausse les épaules.", testimony: { informant_id: "mabelle" } });
-    expect(parsed.success).toBe(true);
-    if (parsed.success) expect(parsed.data.testimony).toBeUndefined();
-  });
-
-  it("une forme juste passe : c'est le moteur qui juge l'informateur et l'absent", () => {
-    const parsed = soloNarrationSchema(["mabelle"]).safeParse({ narration: "« Le forgeron ? Au Chaudron. »", testimony: { informant_id: "mabelle", about_id: "notable:v:3", claim: "il boit au Chaudron" } });
-    expect(parsed.success && parsed.data.testimony?.about_id).toBe("notable:v:3");
   });
 });
 

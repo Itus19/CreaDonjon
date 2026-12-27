@@ -47,7 +47,6 @@ function tour(partial: Partial<TurnContextInput> = {}): TurnContextInput {
     priceList: ["Bière : 4 pc"],
     purse: "1 po",
     wikiPassages: ["PASSAGE-DU-WIKI"],
-    absents: [{ id: "abs-1", label: "ABSENT" }],
     ...partial,
   };
 }
@@ -108,7 +107,7 @@ describe("contexteConteuse", () => {
   });
 
   it("ni secret du MJ, ni signe dissimulé, ni quête à confier, ni absent, à aucun cran", () => {
-    for (const cran of CRANS) for (const cache of ["SECRET-DU-MJ", "SIGNE-CACHE", "QUETE-A-CONFIER", "ABSENT"]) expect(contexteConteuse(tour(), cran)).not.toContain(cache);
+    for (const cran of CRANS) for (const cache of ["SECRET-DU-MJ", "SIGNE-CACHE", "QUETE-A-CONFIER"]) expect(contexteConteuse(tour(), cran)).not.toContain(cache);
   });
 
   it("les prix n'entrent que si on les demande", () => {

@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
+import { getLegendsForWorld } from "../repos/blocks";
 import { faitsDesPresents, presentsDuTour } from "./presentsDuTour";
 
 /**
@@ -77,5 +78,21 @@ describe.skipIf(!hasCreds)("presentsDuTour (integration, base reelle)", () => {
     expect(second.faits[0]).toMatch(/^Odon /);
     // Déjà entendue : elle est sur la fiche, elle ne se redit pas.
     expect(second.faits[0]).not.toContain("Sa façon de parler");
+  }, 60_000);
+
+  it("V4-22 — un rendez-vous demandé s'inscrit à l'agenda ; les légendes se lisent sans la carte", async () => {
+    const eventId = await tour(80);
+    const r = await presentsDuTour(client as never, { ...base, text: "Odon, retrouvons-nous demain matin ici.", eventId });
+    expect(r.faits.at(-1)).toMatch(/^Odon accepte le rendez-vous : La taverne, demain, à 9 heures\.$/);
+    const { data: lignes } = await admin.from("life_agenda").select("who_entity_id, starts_at, proposal_id").eq("campaign_id", base.campaignId);
+    expect(lignes).toHaveLength(1);
+    expect(lignes![0]).toMatchObject({ who_entity_id: odon, starts_at: 2 * 24 + 9 });
+    // Liée au tour : « Annuler ce tour » la retire par sa proposition.
+    const { data: prop } = await admin.from("ai_proposals").select("session_event_id").eq("id", lignes![0]!.proposal_id).single();
+    expect(prop!.session_event_id).toBe(eventId);
+
+    expect(await getLegendsForWorld(client as never, worldId)).toBeNull();
+    await cree("blocks", { entity_id: odon, block_type: "generated_world", display: { label: "Monde" }, data: { __v: 1, history: { presentYear: 800, legends: [["epidemic:300:b-1", 3, 0, null, null, 0]] } }, visibility_level: "gm", created_by: base.callerId, display_order: 3000 });
+    expect(await getLegendsForWorld(client as never, worldId)).toEqual({ presentYear: 800, legends: [["epidemic:300:b-1", 3, 0, null, null, 0]] });
   }, 60_000);
 });

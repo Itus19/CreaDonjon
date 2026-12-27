@@ -177,6 +177,14 @@ function texteDuSegment(segment: TextBlockData["segments"][number]): string {
   return Array.isArray(contenu) ? contenu.map((c) => (typeof (c as { v?: unknown }).v === "string" ? (c as { v: string }).v : "")).join("") : "";
 }
 
+/** V4-22 — les lignes datées d'une section « Histoire » déjà écrite ; un paragraphe ajouté à la main sans année n'en est pas une. */
+export function lignesDuBloc(data: TextBlockData): LigneHistoire[] {
+  return data.segments.flatMap((s) => {
+    const lu = /^An (-?\d+) : (.+)$/.exec(texteDuSegment(s));
+    return lu ? [{ year: Number(lu[1]), text: lu[2]! }] : [];
+  });
+}
+
 /**
  * Ajoute des lignes à la fin d'une section « Histoire » (réservées au MJ, comme
  * les autres) ; une ligne déjà écrite (même année, même texte) ne revient pas.

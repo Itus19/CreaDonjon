@@ -32,6 +32,10 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { drawSketchForScene } from "@/src/server/services/sceneSketches";
 import { readGameSeed } from "@/src/server/services/tableSettings";
+import { direLaParole } from "@/src/server/services/parolesDuTour";
+import { listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
+import { confidencesPossibles } from "@/src/core/psyche/aveux";
+import type { PresentQuiParle } from "@/src/core/rules/parolesDuTour";
 import { knownAsByTarget } from "@/src/server/services/turnContext";
 
 type TypedClient = SupabaseClient<Database>;
@@ -88,7 +92,9 @@ export interface ParamsPresentsDuTour {
  * Rien en combat : les adversaires y ont leur propre moteur. Réservé au MJ du
  * monde (en solo, la personne qui joue), seul à lire le tempérament et la façade.
  *
- * Coût (docs/QUOTAS.md) : la scène, puis sept lectures groupées, un événement ;
+ * V4-22 : et ce que l'un d'eux dit (`parolesDuTour.ts`).
+ *
+ * Coût (docs/QUOTAS.md) : la scène, puis huit lectures groupées, un événement ;
  * la scène réécrite seulement si un air change (toutes les trois heures de jeu),
  * et rarement une fiche ou un inventaire. Remplace les écritures que le récit
  * structuré provoquait après coup.
@@ -102,7 +108,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   const ids = presentsIci(scene)
     .filter((x) => x.entityId !== p.playerEntityId && !SUIVENT.has(x.disposition ?? "") && !(scene.assommes ?? []).some((a) => a.entityId === x.entityId))
     .map((x) => x.entityId);
-  const [graine, presents, dejaVus] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLesPresents(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
+  const [graine, presents, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLesPresents(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
 
   const tires = tirerLesPresents({
     graine,
@@ -112,7 +118,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
     aTable: scene.life?.locationId === scene.locationId && (scene.life.placeType === "inn" || scene.life.placeType === "tavern"),
     adresseId: npcAddressedBy(p.text, presents),
     presents,
-    dejaVus,
+    dejaVus: derniers.gestes,
   });
   const faits = tires.faits.map((f) => f.texte);
   let sceneARelire = false;
@@ -149,6 +155,10 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   // Le dé d'un présent se lance avant le récit, comme celui du personnage.
   const issue = await jouerLaTentative(supabase, p, tires, presents);
 
+  // V4-22 : une parole au plus, choisie par le moteur ; ce qu'elle change est déjà écrit quand le récit la dit.
+  const parole = await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
+  if (parole) faits.push(parole.texte);
+
   if (faits.length > 0 || issue) {
     await insertSessionEvent(supabase, {
       sessionId: p.sessionId,
@@ -163,6 +173,7 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
         du_tour: p.eventId,
         faits: issue ? [...faits, issue] : faits,
         gestes: Object.fromEntries(tires.faits.map((f) => [f.id, f.geste])),
+        ...(parole?.annonce ? { annonce: parole.annonce } : {}),
         // L'issue du jet a déjà son propre événement, avec son texte.
         changes_text: p.sansRecit ? faits : [],
         hints_text: [],
@@ -181,21 +192,25 @@ export async function faitsDesPresents(supabase: TypedClient, sessionId: string,
 
 const phrases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
 
-async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<Record<string, string[]>> {
+/** Ce que les derniers tours ont montré : les gestes de chacun, et les rendez-vous annoncés. */
+async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string> }> {
   const vus: Record<string, string[]> = {};
+  const annonces = new Set<string>();
   for (const e of await listRecentEventsByKind(supabase, sessionId, "rule_application", EVENEMENTS_RELUS)) {
-    const payload = e.payload as { source?: unknown; gestes?: unknown } | null;
-    if (payload?.source !== PRESENTS_SOURCE || typeof payload.gestes !== "object" || payload.gestes === null) continue;
+    const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown } | null;
+    if (payload?.source !== PRESENTS_SOURCE) continue;
+    if (typeof payload.annonce === "string") annonces.add(payload.annonce);
+    if (typeof payload.gestes !== "object" || payload.gestes === null) continue;
     for (const [id, geste] of Object.entries(payload.gestes)) if (typeof geste === "string") (vus[id] ??= []).push(geste);
   }
-  return vus;
+  return { gestes: vus, annonces };
 }
 
 /** Les présents de la pièce qui peuvent agir, avec leur fiche ; puis les esquisses, sans fiche. */
-async function lireLesPresents(supabase: TypedClient, p: ParamsPresentsDuTour, scene: SceneState, ids: string[]): Promise<PresentATirer[]> {
-  const [entites, surnoms, blocs, attitudes, etats, facettes] =
+async function lireLesPresents(supabase: TypedClient, p: ParamsPresentsDuTour, scene: SceneState, ids: string[]): Promise<PresentQuiParle[]> {
+  const [entites, surnoms, blocs, attitudes, etats, facettes, savoirs] =
     ids.length === 0
-      ? ([[], new Map<string, string>(), [], [], [], new Map<string, Set<string>>()] as const)
+      ? ([[], new Map<string, string>(), [], [], [], new Map<string, Set<string>>(), []] as const)
       : await Promise.all([
           listEntitiesByIds(supabase, ids),
           knownAsByTarget(supabase, p.playerEntityId),
@@ -203,9 +218,10 @@ async function lireLesPresents(supabase: TypedClient, p: ParamsPresentsDuTour, s
           listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: ids, targetEntityId: p.playerEntityId }),
           listRuntimeStatesForCampaign(supabase, { campaignId: p.campaignId, entityIds: ids }),
           listFacetDiscoveries(supabase, { campaignId: p.campaignId, entityIds: ids, userId: null }),
+          listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.playerEntityId, knowerIds: ids }),
         ]);
 
-  const reels = ids.flatMap((id): PresentATirer[] => {
+  const reels = ids.flatMap((id): PresentQuiParle[] => {
     const entite = entites.find((e) => e.id === id);
     // Une entité que la personne qui joue ne peut pas lire ne se nomme pas (règle 11).
     if (!entite) return [];
@@ -241,11 +257,14 @@ async function lireLesPresents(supabase: TypedClient, p: ParamsPresentsDuTour, s
         parlerDejaEntendu: facettes.get(id)?.has("speech") ?? false,
         humeur: scene.present.find((x) => x.entityId === id)?.disposition,
         aUneFiche: fiche !== undefined,
+        // Ce que sa page montre déjà à la personne qui joue n'est plus une confidence.
+        confidences: personnalite ? confidencesPossibles({ personality: personnalite, known: facettes.get(id) ?? new Set(), lisibles: { bloc: ["public", "players"].includes(lire("personality")[0]!.visibility_level) } }) : [],
+        sait: savoirs.filter((k) => k.knowerId === id),
       },
     ];
   });
 
-  const esquisses = esquissesIci(scene).map((s): PresentATirer => {
+  const esquisses = esquissesIci(scene).map((s): PresentQuiParle => {
     const graine = graineCalculee(s.id);
     const amitie = amitieDansLaScene(scene, s.id, null);
     return {
@@ -263,6 +282,8 @@ async function lireLesPresents(supabase: TypedClient, p: ParamsPresentsDuTour, s
       parlerDejaEntendu: s.timesSpoken > 0,
       humeur: s.disposition,
       aUneFiche: false,
+      confidences: [],
+      sait: [],
     };
   });
   return [...reels, ...esquisses];

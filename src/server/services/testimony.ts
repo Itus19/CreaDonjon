@@ -30,13 +30,14 @@ export const TEMOIGNAGES_LABEL = "Témoignages";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * V3.2-38 — Un présent a parlé d'un absent (`testimony`, `specs/vie-du-monde.md`
+ * V3.2-38 — Un présent a parlé d'un absent (`specs/vie-du-monde.md`
  * §3.1). Le moteur juge l'informateur et l'absent (`validerTemoignage`), donne
  * une page au notable qui n'en a pas, note ce qui a été dit dans le bloc
  * public « Témoignages » comme une phrase attribuée (« Selon Mabelle : … »),
  * jamais comme un fait, et fait connaître la page au personnage (`mentioned`).
  *
- * Règle absolue 9 : la proposition passe par `ai_proposals`, et le paragraphe
+ * V4-22 : le moteur a choisi qui parle et ce qui est dit (`temoigner`). La trace
+ * reste dans `ai_proposals`, et le paragraphe
  * porte son identifiant (ADR 0114) : « Changements » et « Annuler ce tour »
  * le retrouvent. Règle absolue 5 : rien de la vérité (routine, vrai nom,
  * personnalité) n'est écrit dans ce bloc ; elle reste dans la simulation et
