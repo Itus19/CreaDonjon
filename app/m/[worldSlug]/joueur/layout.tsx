@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { modePoste, urlDuPortail } from "@/lib/poste/mode";
 import { createClient, getAuthUser } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { resolveCampaignId, hasHumanGm, listCampaigns } from "@/src/server/services/campaigns";
@@ -35,6 +36,11 @@ export default async function JoueurLayout({
 
   const world = await getWorldBySlug(supabase, worldSlug);
   if (!world) redirect("/");
+
+  // V4-4 (`specs/app-sur-le-poste.md` §4) : l'app installée sert à mener ou à jouer en solo ; à la table d'une autre personne, on joue sur le portail.
+  if (modePoste() && !(await isWorldAdmin(supabase, { worldId: world.id, userId: user.id }))) {
+    redirect(`${urlDuPortail()}/m/${encodeURIComponent(worldSlug)}/joueur`);
+  }
 
   const campaignId = await resolveCampaignId(supabase, world.id);
   // V3.1-62 (docs/CABLAGE.md, C1) : le badge « Prochaine session » est
