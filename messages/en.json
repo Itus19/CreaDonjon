@@ -973,6 +973,7 @@
           "replace_mastery": "Replace the weapon's mastery property (mastered weapon)",
           "force_hit": "The missed attack hits",
           "impose_disadvantage": "The roll has Disadvantage",
+          "straight": "The roll has neither Advantage nor Disadvantage",
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
           "convert_damage": "Change the hit's damage type"

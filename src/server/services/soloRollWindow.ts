@@ -218,6 +218,8 @@ export async function soloRollWindow(
             ...((params.ajouts ?? []).length > 0 ? { ajouts: (params.ajouts ?? []).map((x) => ({ damageType: x.damageType, amount: x.total })) } : {}),
           }
         : null,
+    // V4-197 (Équilibre restauré) : le d20 lancé avec l'Avantage ou le Désavantage, pour une réaction qui l'annule.
+    ...(kind !== "damage" && params.pending.advantage !== "normal" ? { advantage: params.pending.advantage } : {}),
     ...(soloUsesProficiency(params.ctx, params.pending) ? { proficient: true } : {}),
     // V4-197 : la compétence du test, pour une réaction qui la filtre (Présence imposante).
     ...(params.pending.kind === "skill_check" ? { skill: params.pending.action_id } : {}),

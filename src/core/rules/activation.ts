@@ -60,6 +60,8 @@ export interface ActivationPlan {
   consume?: { key: string; count: number };
   /** V4-118 (H4) : la réserve de dégâts lancée (total, plafond, parts par défaut), pour la faire répartir à la table. */
   reserve?: ReserveDeDegats;
+  /** V4-197 : le total d'un partage de PV (`split`), avant le plafond de chaque cible. */
+  totalPartage?: number;
 }
 
 /** V4-118 (H13) : les tirages des tables sans remise, lus dans les usages (`table:<nom>` → un bit par entrée tirée). */
@@ -322,6 +324,7 @@ export function planActivation(p: {
         activationId: activation.id, variantId: variant?.id ?? null, spend, used, budget, overBudget, effects: resolved, applied,
         ...(cost.consume_item ? { consume: { key: cost.consume_item.key, count: cost.consume_item.count } } : {}),
         ...(run.reserve ? { reserve: run.reserve } : {}),
+        ...(run.totalPartage !== undefined ? { totalPartage: run.totalPartage } : {}),
       },
     };
   } catch (err) {

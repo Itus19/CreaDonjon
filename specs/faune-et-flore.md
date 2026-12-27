@@ -167,6 +167,14 @@ niveau = base(biome, relief, famille)
 - La **pression de fond** vient de la population : autour d'une grande ville, le gibier est rare sans que personne n'ait rien stocké (elle se déduit de `settlement.population`).
 - La **pression gardée** naît des prélèvements du personnage et des grands événements de l'histoire (une famine vide les bois). Elle **s'efface avec le temps**, à un rythme par famille : des semaines pour les herbes et les champignons, une saison pour le petit gibier, des années pour le gros gibier, des décennies pour le bois. Elle se rattrape à la lecture, comme une ville à l'arrivée (V3.2-201).
 
+Réglages de V4-75 (`src/core/nature/reserve.ts`), à ajuster au jeu :
+
+- Un climat est **tropical** (saisons `wet` et `dry`) quand son mois le plus froid reste au-dessus de 18 °C et qu'il y pleut ; sinon il a quatre saisons. Un désert chaud n'a donc pas de saison des pluies.
+- La **météo récente** relit le ciel des vingt derniers jours, à la même graine que la météo affichée : pluie pour les champignons, gel ou neige au sol pour les champignons (rien), les racines, les herbes, les fruits et le poisson.
+- L'**année** reprend la perte de récolte de l'histoire (`pertesDe`), d'après l'écart de température et la sécheresse que l'histoire laisse au présent.
+- La **pression de fond** raréfie (jusqu'à 60 % du gros gibier autour de 20 000 personnes) sans jamais éteindre à elle seule une réserve.
+- La pression s'efface en fraction de l'**année du monde**, quelle que soit sa longueur.
+
 ### 4.4 Ce que le niveau change
 
 - **Le DD** : celui du terrain du SRD, moins 2 par cran d'abondance, plus 2 par cran de rareté.
