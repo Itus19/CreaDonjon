@@ -12,13 +12,17 @@ import type { TrouvailleVue } from "@/src/core/nature/recolte";
 import { blocsDEspece } from "./pagesDeLaNature";
 import { mangerDuSac } from "./plantes";
 import { rangerLaRecolte, tenterUneRecolte } from "./recolte";
+import { apresLeCombatDesBetes, approcherLaBete, rangerLaCarcasse, tenterUneTraque } from "./traque";
+import { depecer } from "@/src/core/nature/traque";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 
 /**
  * V4-76 — sur la vraie base, avec les droits de la personne qui joue : une
  * récolte au bois remplit le sac et fait naître la page de l'espèce ; la
  * seconde n'en crée pas d'autre ; une espèce inconnue ne laisse sa clé que
  * dans le secret. Coût (docs/QUOTAS.md T2) : un monde de deux fiches, une
- * trentaine de requêtes, puis leur suppression.
+ * trentaine de requêtes, puis leur suppression. V4-78 : une traque ouvre le
+ * combat contre la fiche du SRD, et la bête tuée se dépèce (autant de requêtes).
  */
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -118,5 +122,31 @@ describe.skipIf(!hasCreds)("V4-76 — la récolte s'écrit au sac et au wiki (in
     expect(page!.data).toMatchObject({ key: alise.key, finds: [{ name: "Le bois de Sorbe", day: 1 }] });
     const { data: sacApres } = await client.from("blocks").select("data").eq("entity_id", pj).eq("block_type", "inventory").single();
     expect((sacApres!.data as { items: { label: string; qty: number }[] }).items).toContainEqual(expect.objectContaining({ label: alise.name, qty: 1 }));
+  });
+
+  it("V4-78 : une traque réussie ouvre un combat avec surprise contre la fiche du SRD, et rend une carcasse", async () => {
+    const calendrier = { ...DEFAULT_CALENDAR, currentDate: { year: 10, month: 7, day: 1, precision: "day" as const, end: null, label: null } };
+    const scene: SceneState = { ...emptyScene(bois), time: { day: 4, hour: 10, minute: 0 } };
+    const contexte = { climate: climateOf({ biome: "taiga" }, DEFAULT_WORLD_CLIMATE), seed: 5, calendar: calendrier, roomBlocks: [], buildingHint: false, elevationM: null, biome: "taiga" as const };
+    await putSceneState(client, { campaignId, state: scene, updatedBy: userId });
+    const traque = await tenterUneTraque(client, { scene, texte: "Je traque un cerf", worldId, campaignId, contexte, motsDuLieu: "Le bois de Sorbe", jetDeSurvie: () => 30, niveau: 1 });
+    expect(traque).toMatchObject({ minutes: 240, piste: { bete: { key: "deer" } } });
+    const approche = await approcherLaBete(client, { piste: traque!.piste!, worldId, campaignId, callerId: userId, pcEntityId: pj, locale: "fr", jetDeDiscretion: () => 30 });
+    expect(approche.combat).toBe(true);
+
+    const enCours = await getSceneState(client, campaignId);
+    const cerf = enCours!.betes!.creatures[0]!.entityId;
+    const { data: combattants } = await admin.from("combat_participants").select("entity_id, is_ally, hp_max, ac, conditions").eq("combat_id", enCours!.activeCombatId!);
+    // La fiche du SRD : le cerf a 4 points de vie et une classe d'armure de 13.
+    expect(combattants).toContainEqual(expect.objectContaining({ entity_id: cerf, is_ally: false, hp_max: 4, ac: 13 }));
+    expect(enCours!.combatMinds!.esprits[cerf]).toMatchObject({ but: "survivre", proie: true });
+
+    expect(await apresLeCombatDesBetes(client, { campaignId, callerId: userId, gagne: true, morts: new Set([cerf]) })).toEqual(["À dépecer sur place, une heure de travail : cerf."]);
+    const apres = (await getSceneState(client, campaignId))!;
+    expect(apres.prelevements).toEqual([expect.objectContaining({ famille: "big_game" })]);
+    const depecage = depecer(apres.carcasses!, { locationId: bois, jour: 4, placeLb: null, phrase: "Je dépèce le cerf" })!;
+    expect((await rangerLaCarcasse(client, { worldId, campaignId, entityId: pj, userId, scene: apres, calendrier, depecage })).fait).toContain("35 kg de viande et la peau");
+    const { data: sac } = await client.from("blocks").select("data").eq("entity_id", pj).eq("block_type", "inventory").single();
+    expect((sac!.data as { items: { label: string }[] }).items.map((i) => i.label)).toEqual(expect.arrayContaining(["Viande de cerf", "Peau de cerf"]));
   });
 });

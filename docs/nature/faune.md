@@ -4,6 +4,8 @@
 
 ## 1. Les bêtes du SRD 2024
 
+Le champ `xp` de `faune.json` (V4-78) recopie les points d'expérience de la fiche du SRD, ou de la fiche modèle ; un test les compare.
+
 Les clés sont celles de `data/srd/srd-2024.json`. Les 91 bêtes et nuées y sont, ce qu'un test vérifie (V4-74) : six manquaient à la liste du 9 décembre (allosaure, ankylosaure, archélon, hippopotame, mouche géante, ptéranodon).
 
 | Clé du SRD | Nom | Rôle | Biomes | Relief | Viande (kg) | Peau à vendre |

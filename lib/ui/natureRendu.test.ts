@@ -56,7 +56,7 @@ describe("V4-76 — les blocs « Espèce » et « Trouvailles »", () => {
   it("chaque famille, usage et période du catalogue a son libellé, dans les deux langues", () => {
     for (const { solo } of [messages, en]) {
       expect(Object.keys(solo.nature.familles).sort()).toEqual([...RESERVE_FAMILIES].sort());
-      expect(Object.keys(solo.nature.usages).sort()).toEqual([...PLANT_USES].sort());
+      expect(Object.keys(solo.nature.usages).sort()).toEqual([...PLANT_USES, "hide"].sort()); // V4-78 : la peau d'une bête, vendue.
       expect(Object.keys(solo.nature.saisons).sort()).toEqual([...PERIODS].sort());
     }
   });
@@ -70,6 +70,9 @@ describe("V4-77 — une plante dans le sac", () => {
     const enJeu = avec(createElement(PlanteDuSac, { item: inconnue, onPhrase: () => undefined }));
     for (const mot of ["plante inconnue", "Goûter", "Étudier"]) expect(enJeu).toContain(mot);
     expect(avec(createElement(PlanteDuSac, { item: inconnue }))).not.toContain("<button");
+    const viande = avec(createElement(PlanteDuSac, { item: ligne("Viande de cerf", { family: "big_game", known: true, species: "deer", edible: true, uses: ["edible"], fresh_until: 13 }) }));
+    expect(viande).toContain("Sert à : se nourrir · se garde trois jours");
+    expect(avec(createElement(PlanteDuSac, { item: ligne("Peau de cerf", { family: "big_game", known: true, species: "deer", edible: false, uses: ["hide"] }) }))).toContain("Sert à : la vendre");
     expect(avec(createElement(PlanteDuSac, { item: ligne("Épée", undefined) }))).toBe("");
   });
 });
