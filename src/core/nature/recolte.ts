@@ -3,12 +3,12 @@ import type { Apport } from "../rules/survival";
 import { BIOME_TERRAIN, TERRAIN_RULES, type TravelTerrain } from "../voyage/terrain";
 import type { Climate } from "../weather/climate";
 import { deriveSeed } from "../worldgen/seed";
-import { ANIMALS, PLANTS, type NATURE_CLIMATES, type NATURE_RELIEFS, type Period, type PlantUse, type ReserveFamily } from "./catalogue";
+import { ANIMALS, PLANTS, type NATURE_CLIMATES, type NATURE_RELIEFS, type Period, type PlantUse, type RARITIES, type ReserveFamily } from "./catalogue";
 import type { Visee } from "./lexique";
 import { PORTION_KG } from "./portions";
 import { niveauxDeLaContree, periodeDe, type Contree, type DateDeNature, type NiveauDeReserve, type PeriodeDuLieu, type Pression } from "./reserve";
 
-export { portionEnLivres } from "./portions";
+export { portionEnKg, portionEnLivres } from "./portions";
 
 /**
  * V4-76 (specs/faune-et-flore.md §4.4, §5) — une heure à cueillir, chasser au
@@ -29,14 +29,17 @@ export interface EspecePossible {
   name: string;
   /** Ce que voit qui ne la connaît pas. Vide pour une bête : on reconnaît un lièvre. */
   signs: string;
-  /** Tant que V4-77 n'existe pas : tout ce qui est commun se reconnaît, et les bêtes aussi. */
-  known: boolean;
+  /** Le DD pour la reconnaître en dépend (`reconnaitre.ts`). Une bête est toujours `common`. */
+  rarity: Rarete;
+  uses: readonly PlantUse[];
   /** Se mange sans danger. */
   edible: boolean;
   weight: number;
 }
 
 // ——— L'espèce ———
+
+export type Rarete = (typeof RARITIES)[number];
 
 const POIDS = { common: 6, uncommon: 3, rare: 1 } as const;
 
@@ -50,7 +53,7 @@ export function climatDeNature(c: Pick<Climate, "meanTempC">): ClimatDeNature {
 /** Une plante notée « été » dans un pays à deux saisons, et l'inverse : la période la plus proche. */
 const PERIODE_VOISINE: Record<PeriodeDuLieu, readonly Period[]> = { spring: ["wet"], summer: ["wet"], autumn: ["dry"], winter: ["dry"], wet: ["summer", "autumn"], dry: ["winter", "spring"] };
 
-const seMange = (uses: readonly PlantUse[]) => uses.includes("edible") && !uses.includes("toxic");
+export const seMange = (uses: readonly PlantUse[]) => uses.includes("edible") && !uses.includes("toxic");
 
 /**
  * Toutes les espèces qu'on peut trouver là, ce jour-là, dans cette famille.
@@ -69,13 +72,13 @@ export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, fami
     ...PLANTS.flatMap((p): EspecePossible[] => {
       const w = p.wild;
       if (!w || w.family !== famille || w.parts.length === 0 || !w.biomes.includes(c.biome) || !convient(w) || !aLaPeriode(w.periods, voulues)) return [];
-      return [{ key: p.key, kind: "plant", family: famille, name: p.name, signs: w.signs, known: w.rarity === "common", edible: seMange(w.uses), weight: POIDS[w.rarity] }];
+      return [{ key: p.key, kind: "plant", family: famille, name: p.name, signs: w.signs, rarity: w.rarity, uses: w.uses, edible: seMange(w.uses), weight: POIDS[w.rarity] }];
     }),
     ...ANIMALS.flatMap((a): EspecePossible[] => {
       if (a.role !== famille || (a.role !== "small_game" && a.role !== "fish" && !(options.chasse && a.role === "big_game")) || !a.biomes.includes(c.biome) || !convient(a)) return [];
       const ici = a.restrictions?.[c.biome];
       if (ici && (!convient(ici) || !aLaPeriode(ici.periods, voulues))) return [];
-      return [{ key: a.key, kind: "animal", family: famille, name: a.name, signs: "", known: true, edible: a.meatKg !== 0, weight: POIDS.common }];
+      return [{ key: a.key, kind: "animal", family: famille, name: a.name, signs: "", rarity: "common", uses: a.meatKg !== 0 ? ["edible"] : [], edible: a.meatKg !== 0, weight: POIDS.common }];
     }),
   ];
   if (periode === null) return lire([]);
@@ -97,14 +100,14 @@ const CHANCE_D_UNE_SECONDE = 55;
 
 /**
  * Ce que ce coin de pays donne ce jour-là : une ou deux espèces. La première
- * se mange et se reconnaît quand la famille en a une, pour que chercher sa
+ * se mange et est commune quand la famille en a une, pour que chercher sa
  * pitance ne rende pas qu'un champignon douteux.
  */
 export function especesDuJour(c: Contree, date: DateDeNature, famille: ReserveFamily): EspecePossible[] {
   const possibles = especesPossibles(c, periodeDe(c.climat, date.phase), famille);
   if (possibles.length === 0) return [];
   const rng = new SeededRng(deriveSeed(c.graineMeteo, "recolte", c.id, date.jour, famille));
-  const sures = possibles.filter((e) => e.edible && e.known);
+  const sures = possibles.filter((e) => e.edible && e.rarity === "common");
   const bonnes = sures.length > 0 ? sures : possibles.filter((e) => e.edible);
   const premiere = tirer(rng, bonnes.length > 0 ? bonnes : possibles);
   const autres = possibles.filter((e) => e.key !== premiere.key);
@@ -138,7 +141,7 @@ export function meilleureFamille(c: Contree, date: DateDeNature, niveaux: Readon
   const note = (f: ReserveFamily) => {
     if (niveaux[f] === "rien") return 0;
     const especes = especesPossibles(c, periode, f).filter((e) => e.edible);
-    return especes.length === 0 ? 0 : CRAN[niveaux[f]] + (especes.some((e) => e.known) ? 0.5 : 0);
+    return especes.length === 0 ? 0 : CRAN[niveaux[f]] + (especes.some((e) => e.rarity === "common") ? 0.5 : 0);
   };
   return FAMILLES_COMESTIBLES.reduce<ReserveFamily>((mieux, f) => (note(f) > note(mieux) ? f : mieux), FAMILLES_COMESTIBLES[0]);
 }
@@ -197,8 +200,19 @@ export function recolter(p: {
   return trouvailles.length > 0 ? { famille, trouvailles } : null;
 }
 
+/** Une trouvaille telle que le personnage la voit (`reconnaitre.ts`) : c'est elle qui va au sac, au récit et aux pages. */
+export interface TrouvailleVue extends Trouvaille {
+  known: boolean;
+  /** Le nom écrit partout : le sien, celui du sosie, ou ses signes. */
+  nom: string;
+  /** Règle 5 — combien de ces portions sont en vérité une autre espèce ; ne quitte jamais le serveur. */
+  fausses?: { species: string; label: string; portions: number; place?: string };
+  /** Règle 5 — la clé et le nom d'une plante inconnue, pour son secret ; `nom` n'en dit que les signes. */
+  vraie?: { species: string; label: string };
+}
+
 /** Ce qu'on mange sur place, en portions par espèce : ce qui manque à la journée, dans ce qu'on sait bon à manger. */
-export function mangerSurPlace(trouvailles: readonly Trouvaille[], manqueKg: number): Map<string, number> {
+export function mangerSurPlace(trouvailles: readonly Pick<TrouvailleVue, "key" | "edible" | "known" | "family" | "portions">[], manqueKg: number): Map<string, number> {
   let reste = Math.ceil(Math.max(0, manqueKg) * PORTIONS_PAR_KG_DE_REPAS - 1e-9);
   const out = new Map<string, number>();
   for (const t of trouvailles) {
@@ -232,7 +246,7 @@ const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 const uniteDe = (f: ReserveFamily) => (f === "wood" ? "fagot" : f === "herbs" ? "poignée" : "portion");
 
 /** Le nom d'une trouvaille pour qui l'a en main : le sien si on la reconnaît, sinon ce qu'on en voit. */
-export const nomVu = (t: Pick<EspecePossible, "known" | "signs">, nom: string): string => (t.known ? nom : t.signs.charAt(0).toUpperCase() + t.signs.slice(1));
+export const nomVu = (t: { known: boolean; signs: string }, nom: string): string => (t.known ? nom : t.signs.charAt(0).toUpperCase() + t.signs.slice(1));
 
 /** La phrase du tour. Sans trouvaille ni eau, elle ne dit ni le jet ni le DD : rien n'y distingue un lieu vide d'un jet raté. */
 export function phraseDeRecolte(p: { visee: Visee; total: number; trouvailles: readonly { nom: string; known: boolean; portions: number; kg: number; family: ReserveFamily }[]; eauL: number }): string {

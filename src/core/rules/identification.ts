@@ -92,10 +92,15 @@ export interface SecretDObjet {
   spell?: InventoryItem["spell"];
   /** V4-76 : la clé d'une plante cueillie sans la reconnaître (son vrai nom est dans `label`). */
   species?: string;
+  /** V4-77 : la ligne porte le nom d'un sosie ; tant de ses portions, sur `total` au moment de l'écriture, sont `species`. */
+  portions?: number;
+  total?: number;
+  /** V4-77 : la page du lieu où l'on s'est trompé en dernier. */
+  place?: string;
 }
 
 const zSecretDObjet = z
-  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional(), species: z.string().optional() })
+  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional(), species: z.string().optional(), portions: z.number().int().min(1).optional(), total: z.number().int().min(1).optional(), place: z.string().optional() })
   .strict();
 
 /** Un secret lu en base, ou `null` s'il ne se lit pas. */

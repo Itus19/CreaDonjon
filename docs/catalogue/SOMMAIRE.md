@@ -71,14 +71,14 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 |---|---|---|---|
 | `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
 
-## Mecaniques.dc.html (34 Ko, 7 sections)
+## Mecaniques.dc.html (42 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
-| `demande` | La demande | FenetreDeDemande (la coque à garder) · à venir : V4-202 à V4-204 | 3 |
-| `rangee` | La rangée d'action | RangeesLancer (le modèle à recopier) · à venir : V4-205, V4-206 | 4 |
+| `demande` | La demande | CarteDeDemande, PileDeDemandes, FenetreDeDemande · branchement : V4-203 (table), V4-204 (solo) | 10 |
+| `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
 | `plan` | Le geste sur le plan | PlanCombat et ses modes · en solo PlanDeLaPiece · à venir : V4-208 à V4-210 | 3 |
-| `capsule` | La capsule du tour | CapsuleDuTour · à venir : V4-207 (le même composant à la table et en solo) | 3 |
+| `capsule` | La capsule du tour | CapsuleDuTour (le même à la table et en solo, V4-207) | 4 |
 | `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles (déjà commun) | 2 |
 | `pastille` | La pastille sur la créature | CapsuleDesEtats · à venir : V4-211 (ressources par classe) | 3 |
 | `outil-mj` | L'outil du MJ hors combat | PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun) | 4 |
@@ -212,7 +212,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `tableau` | Bloc Tableau | blocks/CustomTableBlockEditor.tsx · lib/ui/tableauBloc.ts | 7 |
 | `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 8 |
 | `cours-connus` | Bloc Cours connus | blocks/KnownPricesView.tsx · src/core/schemas/blocks/knownPrices.ts | 2 |
-| `nature` | Blocs Espèce et Trouvailles | blocks/NatureViews.tsx · src/core/schemas/blocks/nature.ts | 4 |
+| `nature` | Blocs Espèce et Trouvailles | blocks/NatureViews.tsx · blocks/PlanteDuSac.tsx · src/core/schemas/blocks/nature.ts | 5 |
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
 | `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/PlanCombat.tsx (outil « Pièges ») | 4 |
 | `magie-du-lieu` | Bloc Magie du lieu (MJ seul) | blocks/WorldMagicBlockEditor.tsx · lib/ui/magieDuLieuApi.ts · /api/campaigns/[id]/magie-du-lieu | 7 |

@@ -162,6 +162,8 @@ describe("les étals", () => {
       expect(plante.name).toBe(o.label);
       expect(plante.wild!.biomes).toContain("temperate_deciduous_forest");
       expect(plante.wild!.uses.some((u) => u === "medicinal" || u === "aromatic")).toBe(true);
+      // V4-77 : achetée, elle sert comme cueillie (le matériel d'herboriste lit `uses` sur la ligne du sac).
+      expect(o.wild?.uses).toEqual(plante.wild!.uses);
       expect(o.group).toBe("herbs");
     }
   });

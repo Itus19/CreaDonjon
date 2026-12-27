@@ -1,0 +1,139 @@
+import "server-only";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database, Json } from "@/src/types/database";
+import { PLANTS } from "@/src/core/nature/catalogue";
+import type { TrouvailleVue } from "@/src/core/nature/recolte";
+import type { SceneState } from "@/src/core/rules/scene";
+import {
+  DEFAULT_PLACE_FINDS_BLOCK_DATA, corrigerUneTrouvaille, nommerUneTrouvaille, noterDesTrouvailles, noterUnLieu, oublierUnLieu, zPlaceFindsBlockData, zSpeciesBlockData,
+  type PlaceFind, type PlaceFindsBlockData, type SpeciesBlockData,
+} from "@/src/core/schemas/blocks/nature";
+import type { WeatherContext } from "@/src/core/weather/sceneWeather";
+import { listBlocksByTypeForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
+import { getEntityById } from "@/src/server/repos/entities";
+import { createBlockWithData, updateBlockContent } from "@/src/server/services/blocks";
+import { dateDuJour } from "@/src/server/services/comptoir";
+import { discoverEntity } from "@/src/server/services/discoveries";
+import { createEntity } from "@/src/server/services/entities";
+
+type TypedClient = SupabaseClient<Database>;
+/** La campagne et la personne qui joue : qui découvre, et dans quel monde. */
+export interface QuiApprend {
+  worldId: string;
+  campaignId: string;
+  userId: string;
+}
+
+/**
+ * V4-76 et V4-77 (specs/faune-et-flore.md §5) — les pages qu'une plante ou une
+ * bête fait naître : la sienne (bloc `species`), et les « Trouvailles » du
+ * lieu (bloc `place_finds`). Une espèce qu'on ne connaît pas n'y laisse que
+ * ses signes ; la reconnaître après coup lui donne sa page et la nomme partout
+ * où on l'avait trouvée. Ce qu'on a appris ne s'annule pas avec un tour (ADR 0186).
+ */
+
+export type BlocsDEspece = Awaited<ReturnType<typeof listBlocksOfTypeForWorld>>;
+export const blocsDEspece = (supabase: TypedClient, worldId: string): Promise<BlocsDEspece> => listBlocksOfTypeForWorld(supabase, worldId, "species");
+
+interface PageDEspece {
+  bloc: BlocsDEspece[number];
+  data: SpeciesBlockData;
+}
+
+function lireLesPages(blocs: BlocsDEspece): Map<string, PageDEspece> {
+  return new Map(
+    blocs.flatMap((bloc) => {
+      const lu = zSpeciesBlockData.safeParse(bloc.data);
+      return lu.success ? [[lu.data.key, { bloc, data: lu.data }] as const] : [];
+    })
+  );
+}
+export const especesConnues = (blocs: BlocsDEspece): Set<string> => new Set(lireLesPages(blocs).keys());
+
+type BlocAEcrire = Pick<BlocsDEspece[number], "id" | "version" | "display" | "visibility_level" | "visibility_scope_id" | "entity_id">;
+async function reecrire(supabase: TypedClient, bloc: BlocAEcrire, data: SpeciesBlockData | PlaceFindsBlockData, userId: string): Promise<void> {
+  const ecrit = await updateBlockContent(supabase, {
+    id: bloc.id, expectedVersion: bloc.version, display: bloc.display, data, visibilityLevel: bloc.visibility_level, visibilityScopeId: bloc.visibility_scope_id, changedBy: userId,
+  });
+  if (!ecrit.ok) console.error("Page de la nature non mise à jour", bloc.entity_id, ecrit.reason);
+}
+
+type Fiche = Pick<TrouvailleVue, "key" | "kind" | "family" | "name" | "signs" | "edible">;
+function donneesDeLEspece(t: Fiche): SpeciesBlockData {
+  const w = t.kind === "plant" ? PLANTS.find((x) => x.key === t.key)?.wild : undefined;
+  return { __v: 1, key: t.key, kind: t.kind, family: t.family, real_name: t.name, signs: t.signs, parts: w ? [...w.parts] : [], uses: w ? [...w.uses] : t.edible ? ["edible"] : [], periods: w ? [...w.periods] : [], finds: [] };
+}
+
+async function naitre(supabase: TypedClient, p: QuiApprend, nom: string, data: SpeciesBlockData): Promise<string> {
+  const page = await createEntity(supabase, { worldId: p.worldId, createdBy: p.userId, name: nom, entityKind: data.kind === "plant" ? "item" : "creature", aliases: [] });
+  const cree = await createBlockWithData(supabase, { entityId: page.id, blockType: "species", label: "Espèce", visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId, data });
+  if (!cree.ok) console.error("Page d'espèce née sans son bloc", page.id);
+  await discoverEntity(supabase, { campaignId: p.campaignId, userId: p.userId, entityId: page.id, level: "known" });
+  return page.id;
+}
+
+/** Les pages d'une récolte : celle de chaque espèce reconnue, et les trouvailles du lieu. `especes` : les blocs déjà lus pour savoir ce que le personnage connaît. */
+export async function ecrireLesPages(
+  supabase: TypedClient,
+  p: QuiApprend & { scene: SceneState; calendrier: WeatherContext["calendar"]; trouvailles: readonly TrouvailleVue[]; especes: BlocsDEspece }
+): Promise<void> {
+  const [lieu, [bloc]] = await Promise.all([getEntityById(supabase, p.scene.locationId), listBlocksByTypeForEntities(supabase, [p.scene.locationId], "place_finds")]);
+  if (!lieu) return;
+  const connues = lireLesPages(p.especes);
+  const jour = { day: p.scene.time.day, date: dateDuJour(p.scene.time.day, p.calendrier) };
+  const ici = { place: { kind: "entity" as const, id: lieu.id }, name: lieu.name, ...jour };
+  const pages = new Map<string, string>();
+  for (const t of p.trouvailles.filter((x) => x.known)) {
+    const page = connues.get(t.key);
+    if (page) await reecrire(supabase, page.bloc, noterUnLieu(page.data, ici), p.userId);
+    pages.set(t.key, page?.bloc.entity_id ?? (await naitre(supabase, p, t.nom, noterUnLieu(donneesDeLEspece(t), ici))));
+  }
+
+  const neuves: PlaceFind[] = p.trouvailles.map((t) => ({ page: t.known ? { kind: "entity", id: pages.get(t.key)! } : null, name: t.nom, family: t.family, ...jour }));
+  const avant = bloc ? zPlaceFindsBlockData.safeParse(bloc.data) : null;
+  if (avant && !avant.success) {
+    console.error("Trouvailles du lieu illisibles, laissées telles quelles", lieu.id, avant.error.issues.slice(0, 3));
+    return;
+  }
+  const data = noterDesTrouvailles(avant?.data ?? DEFAULT_PLACE_FINDS_BLOCK_DATA, neuves);
+  if (bloc) return reecrire(supabase, bloc, data, p.userId);
+  const cree = await createBlockWithData(supabase, { entityId: lieu.id, blockType: "place_finds", label: "Trouvailles", visibilityLevel: "public", visibilityScopeId: null, createdBy: p.userId, data: data as unknown as Json });
+  if (!cree.ok) console.error("Trouvailles du lieu non créées", lieu.id);
+}
+
+/**
+ * V4-77 — une plante du sac a dit son nom (on y a goûté, on l'a étudiée, on
+ * l'a montrée) : sa page naît au besoin, et les lieux où on l'avait trouvée la
+ * nomment. `sosie` : l'espèce pour laquelle on l'avait prise, et où.
+ */
+export async function apprendreUneEspece(
+  supabase: TypedClient,
+  p: QuiApprend & { species: string; label: string; sosie?: { species: string; place: string; toutEtaitFaux: boolean } }
+): Promise<void> {
+  const plante = PLANTS.find((x) => x.key === p.species);
+  const w = plante?.wild;
+  if (!plante || !w) return;
+  const [especes, lieux] = await Promise.all([blocsDEspece(supabase, p.worldId), listBlocksOfTypeForWorld(supabase, p.worldId, "place_finds")]);
+  const connues = lireLesPages(especes);
+  const page = connues.get(p.species);
+  const fiche = donneesDeLEspece({ key: p.species, kind: "plant", family: w.family, name: plante.name, signs: w.signs, edible: false });
+  const id = page?.bloc.entity_id ?? (await naitre(supabase, p, p.label, fiche));
+  const lien = { page: { kind: "entity" as const, id }, name: p.label };
+  const sosie = p.sosie ? connues.get(p.sosie.species) : undefined;
+  let data = page?.data ?? fiche;
+  for (const l of lieux) {
+    const lu = zPlaceFindsBlockData.safeParse(l.data);
+    if (!lu.success) continue;
+    const r =
+      nommerUneTrouvaille(lu.data, { signs: w.signs, ...lien }) ??
+      (sosie && l.entity_id === p.sosie!.place ? corrigerUneTrouvaille(lu.data, { ...lien, sosie: sosie.bloc.entity_id, family: w.family, toutEtaitFaux: p.sosie!.toutEtaitFaux }) : null);
+    if (!r) continue;
+    await reecrire(supabase, l, r.data, p.userId);
+    data = noterUnLieu(data, { place: { kind: "entity", id: l.entity_id }, name: l.entity_name, day: r.trouvee.day, date: r.trouvee.date });
+  }
+  if (sosie && p.sosie!.toutEtaitFaux) await reecrire(supabase, sosie.bloc, oublierUnLieu(sosie.data, p.sosie!.place), p.userId);
+  if (data.finds === (page?.data ?? fiche).finds) return;
+  if (page) return reecrire(supabase, page.bloc, data, p.userId);
+  const [neuf] = await listBlocksByTypeForEntities(supabase, [id], "species");
+  if (neuf) await reecrire(supabase, neuf, data, p.userId);
+}

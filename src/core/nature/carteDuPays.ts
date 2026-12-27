@@ -333,6 +333,7 @@ function etalDuPays(offres: readonly PriceListOffer[], shop: NonNullable<CarteDu
     const rarete = PAR_CLE.get(e.key)?.wild?.rarity ?? "common";
     const base = o.group === "herbs" ? PRIX_DE_LA_PORTION_CP.herbs : PRIX_DE_LA_PORTION_CP[e.family];
     reserves.set(id, { famille: e.family, niveau: o.niveau });
+    const usages = PAR_CLE.get(e.key)?.wild?.uses;
     out.push({
       id,
       label: o.group === "herbs" ? e.name : nom(e.key, e.name),
@@ -341,7 +342,7 @@ function etalDuPays(offres: readonly PriceListOffer[], shop: NonNullable<CarteDu
       family: o.group === "herbs" ? "remedies" : DENREE_DE[e.family],
       local: true,
       // Une poignée d'herbes ne fait pas un repas, et se compte en poignées quelle que soit la plante.
-      wild: o.group === "herbs" ? { family: "herbs", species: e.key, edible: false } : { family: e.family, species: e.key, edible: e.edible },
+      wild: { ...(o.group === "herbs" ? { family: "herbs" as const, species: e.key, edible: false } : { family: e.family, species: e.key, edible: e.edible }), ...(usages ? { uses: [...usages] } : {}) },
     });
   };
 
