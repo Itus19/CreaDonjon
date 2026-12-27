@@ -1053,7 +1053,7 @@ export async function buildSoloTurnContext(
           return null;
         })
       : null;
-  const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase, ...(rueDit.peutSurnommer ? { nicknameOffer: true } : {}) } : joueurSurvie;
+  const joueur = joueurSurvie && rueDit ? { ...joueurSurvie, standing: rueDit.phrase } : joueurSurvie;
 
   const input: TurnContextInput = {
     locationName: locationEntity?.name ?? "Hors scène",

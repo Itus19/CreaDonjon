@@ -14,13 +14,6 @@ import { drawPriceListForScene } from "@/src/server/services/priceListDraw";
 import { demandeLaCarte } from "@/src/core/rules/demandeCarte";
 import { recordSketchSpeechAndMaybeAnchor, revelerEsquissesNommees } from "@/src/server/services/sceneSketches";
 import { proposeWorldNote } from "@/src/server/services/soloWorldNotes";
-import { appliquerRessentis } from "@/src/server/services/ressentiDuGeste";
-import { proposerSurnom } from "@/src/server/services/reputation";
-import type { DeedKind } from "@/src/core/reputation/natures";
-import { proposerHautFait } from "@/src/server/services/hautsFaits";
-import { getSceneState } from "@/src/server/repos/sceneStates";
-import type { HautFaitPropose } from "@/src/core/reputation/hautsFaits";
-import type { RessentiPropose } from "@/src/core/psyche/ressentiDuGeste";
 import { faitsDesPresents } from "@/src/server/services/presentsDuTour";
 import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
@@ -47,9 +40,6 @@ import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresR
 import type { MorceauDeRecit } from "@/src/core/ai/conteuse";
 import { iaPropose } from "@/src/core/campaigns/recit";
 import { conterLeTour, mesureDuRecit } from "./soloConteuse";
-
-/** Un identifiant de fiche (les esquisses ont un identifiant local, sans attitude enregistrée). */
-const UUID_FICHE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type TypedClient = SupabaseClient<Database>;
 
@@ -121,12 +111,6 @@ interface NarrationAttempt {
   npcReaction?: { npcId: string; text: string };
   /** V3-C3 — une suggestion redactionnelle, jamais ecrite directement (`proposeWorldNote`). */
   worldNote?: { entityId: string; text: string; aspect?: WorldNoteAspect };
-  /** V3.2-170 — le surnom que la foule donne au personnage. */
-  pcTitle?: { title: string; deedKind: DeedKind };
-  /** V3.2-157 — ce qu'un geste vu change au ressenti d'un présent (une ampleur nommée) ; `appliquerRessentis` juge. */
-  npcFeelings?: RessentiPropose[];
-  /** V3.2-166 — un acte notable du personnage, dans la liste fermée ; `proposerHautFait` juge. */
-  pcDeed?: HautFaitPropose;
   /** V3.2-94 — une quête inventée confiée par un présent, ou une quête du wiki ; `offrirQuete` tranche. */
   newQuest?: { giverId: string; title: string; objectives: EtapeProposee[]; stakes: QuestStakes };
   /** V3.2-95 — l'étape que le récit dit accomplie, par son jeton (`E1`) ; `cocherEtapeDeQuete` vérifie. */
@@ -194,9 +178,6 @@ async function attemptNarration(
     worldNote: parsed.data.world_note
       ? { entityId: parsed.data.world_note.entity_id, text: parsed.data.world_note.text, ...(parsed.data.world_note.aspect ? { aspect: parsed.data.world_note.aspect } : {}) }
       : undefined,
-    pcTitle: parsed.data.pc_title ? { title: parsed.data.pc_title.title, deedKind: parsed.data.pc_title.deed_kind } : undefined,
-    pcDeed: parsed.data.pc_deed ? { kind: parsed.data.pc_deed.kind, gravity: parsed.data.pc_deed.gravity ?? null, victimId: parsed.data.pc_deed.victim_id ?? null } : undefined,
-    npcFeelings: parsed.data.npc_feelings?.map((f) => ({ npcId: f.npc_id, axis: f.axis, toward: f.toward, weight: f.weight, cause: f.cause })),
     newQuest: parsed.data.new_quest
       ? { giverId: parsed.data.new_quest.giver_id, title: parsed.data.new_quest.title, objectives: parsed.data.new_quest.objectives, stakes: ENJEU_DUNE_QUETE_LIBRE }
       : undefined,
@@ -419,63 +400,6 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
     } catch (erreur) {
       // Ignoré volontairement : la narration ci-dessus est déjà acquise.
       console.error("Proposition de note de monde impossible", erreur);
-    }
-  }
-
-  // V3.2-157 — un geste du personnage vu par un présent change ce qu'il ressent : le moteur juge et pose le chiffre. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.npcFeelings && chosen.npcFeelings.length > 0 && params.npcCheckAllowed !== false) {
-    try {
-      await appliquerRessentis(supabase, {
-        worldId: params.worldId,
-        campaignId: params.campaignId,
-        sessionId: params.sessionId,
-        sessionEventId: event.id,
-        callerId: params.userId,
-        pcEntityId: params.playerEntityId,
-        propositions: chosen.npcFeelings,
-        presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-      });
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Ressenti du geste impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-166 (ADR 0136) — un acte notable du personnage : le moteur le juge, le consigne et retient qui l'a vu. Un tour rejoué ne le refait pas. Best-effort.
-  if (chosen.pcDeed && params.npcCheckAllowed !== false) {
-    try {
-      const scene = await getSceneState(supabase, params.campaignId);
-      if (scene) {
-        await proposerHautFait(
-          supabase,
-          {
-            worldId: params.worldId,
-            campaignId: params.campaignId,
-            sessionEventId: event.id,
-            callerId: params.userId,
-            pcEntityId: params.playerEntityId,
-            pcName: firstContext.playerName ?? "Le personnage",
-            placeId: scene.locationId,
-            hour: scene.time.day * 24 + scene.time.hour,
-            presentIds: chosenNpcs.map((n) => n.id).filter((id) => UUID_FICHE.test(id)),
-            anonymousWitnesses: chosenNpcs.filter((n) => !UUID_FICHE.test(n.id)).length,
-          },
-          chosen.pcDeed
-        );
-      }
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Haut fait impossible à retenir", erreur);
-    }
-  }
-
-  // V3.2-170 — la foule donne un surnom au personnage : le moteur le juge et le retient pour la ville. Best-effort.
-  if (chosen.pcTitle && params.npcCheckAllowed !== false) {
-    try {
-      await proposerSurnom(supabase, { worldId: params.worldId, campaignId: params.campaignId, pcEntityId: params.playerEntityId, callerId: params.userId, sessionEventId: event.id }, chosen.pcTitle);
-    } catch (erreur) {
-      // Ignoré volontairement : la narration ci-dessus est déjà acquise.
-      console.error("Surnom impossible à retenir", erreur);
     }
   }
 

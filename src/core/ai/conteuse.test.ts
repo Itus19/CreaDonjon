@@ -99,7 +99,7 @@ describe("contexteConteuse", () => {
 
   it("aucun champ de l'ancien récit, aucun identifiant, aucun repère", () => {
     const champs = Object.keys((soloNarrationToolSchema(["a"], ["b"], {}) as { properties: Record<string, unknown> }).properties).filter((c) => c !== "narration");
-    expect(champs.length).toBeGreaterThan(5);
+    expect(champs.length).toBeGreaterThan(2);
     for (const cran of CRANS) {
       const tout = `${consigneConteuse({ ...DEFAULT_RECIT, scenes_intimes: true, violence_crue: true, themes_durs: true }, cran)}\n${contexteConteuse(tour({ road: "vers le port" }), cran)}`;
       for (const champ of [...champs, "world_note", bram.id, "esquisse-1", "lieu-2", "[E1]", "secrets-du-mj"]) expect(tout).not.toMatch(new RegExp(`(?<![\\w-])${champ.replace(/[[\]]/g, "\\$&")}(?![\\w-])`));

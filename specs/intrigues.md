@@ -315,7 +315,7 @@ bornée de 0,05 à 0,80 ; × 1,5 si le chercheur est garde, ou a payé quelqu'un
 
 ### 15.1 Ses actes écrivent des torts
 
-Toujours d'après un fait du moteur, jamais d'après le récit : un haut fait (`pc_deeds`), une quête trahie, un bien détruit. `tortDuHautFait(hautFait, témoins)` réemploie les natures de `src/core/reputation/natures.ts` (table du §12.2) ; les natures favorables (`sauvetage`, `charite`…) n'en écrivent pas. Un haut fait proposé par la narration et accepté par le moteur (`set_deed`) compte comme les autres : c'est le moteur qui l'a jugé.
+Toujours d'après un fait du moteur, jamais d'après le récit : un haut fait (`pc_deeds`), une quête trahie, un bien détruit. `tortDuHautFait(hautFait, témoins)` réemploie les natures de `src/core/reputation/natures.ts` (table du §12.2) ; les natures favorables (`sauvetage`, `charite`…) n'en écrivent pas. Les gestes que le moteur lit sur la phrase (V4-23) comptent comme les autres. Une ancienne ligne proposée par le récit (`set_deed`) aussi : c'est le moteur qui l'avait jugée.
 
 `knownBy` à l'écriture : les témoins à fiche du haut fait, si `named` est vrai ou s'ils connaissaient déjà le personnage. Des témoins anonymes n'y entrent pas, mais comptent dans la recherche (§14). Sans témoin ni indice, l'auteur est inconnu de tous.
 

@@ -1,9 +1,8 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/src/types/database";
-import { hautsFaitsDesCoups, jugerHautFaitPropose, type CoupDuTour, type HautFaitPropose } from "@/src/core/reputation/hautsFaits";
+import type { Database } from "@/src/types/database";
+import { hautsFaitsDesCoups, type CoupDuTour } from "@/src/core/reputation/hautsFaits";
 import { phraseDuHautFait, type DeedGravity, type DeedKind } from "@/src/core/reputation/natures";
-import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listCombatParticipants } from "@/src/server/repos/combats";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { insertNpcKnowledge } from "@/src/server/repos/npcKnowledge";
@@ -39,8 +38,6 @@ export interface HautFaitAEcrire {
   victimLabel?: string | null;
   /** La victime voit-elle encore ? Un vaincu à terre ne témoigne pas. */
   victimeTemoin: boolean;
-  origin: "engine" | "ai";
-  proposalId: string | null;
 }
 
 /**
@@ -86,9 +83,9 @@ export async function ecrireHautsFaits(supabase: TypedClient, scene: ScenaDuHaut
       factionEntityId: f.victimId ? (factionDeVictime.get(f.victimId) ?? null) : null,
       named: false,
       summary: `${scene.pcName} ${phraseDuHautFait(f.kind, victime)}.`.slice(0, 300),
-      origin: f.origin,
+      origin: "engine" as const,
       sourceEventId: scene.sessionEventId,
-      proposalId: f.proposalId,
+      proposalId: null,
     };
   });
   const ids = await insertPcDeeds(supabase, lignes);
@@ -123,36 +120,6 @@ async function factionDe(supabase: TypedClient, entityId: string): Promise<strin
 }
 
 /**
- * La narration propose un haut fait (`pc_deed`, règle 9) : le moteur le juge
- * (`jugerHautFaitPropose`), le consigne dans `ai_proposals` (`set_deed`),
- * appliqué ou refusé avec sa raison, puis l'écrit. Réservé au MJ du monde
- * (en solo, la personne qui joue).
- */
-export async function proposerHautFait(
-  supabase: TypedClient,
-  scene: ScenaDuHautFait,
-  propose: HautFaitPropose
-): Promise<{ ok: true } | { ok: false; raison: "forbidden" | "victime_absente" | "trop_grave" }> {
-  if (!(await isWorldAdmin(supabase, { worldId: scene.worldId, userId: scene.callerId }))) return { ok: false, raison: "forbidden" };
-  const commun = { worldId: scene.worldId, campaignId: scene.campaignId, sessionEventId: scene.sessionEventId, kind: "set_deed" as const, targetEntityId: propose.victimId };
-  const verdict = jugerHautFaitPropose(propose, { presentIds: scene.presentIds });
-  if (!verdict.ok) {
-    console.warn(`Haut fait refusé par le moteur (${verdict.raison}) : ${propose.kind}`);
-    await insertAiProposal(supabase, { ...commun, payload: { deed: propose } as unknown as Json, status: "rejected", validationErrors: { raison: verdict.raison } as Json });
-    return { ok: false, raison: verdict.raison };
-  }
-  const proposal = await insertAiProposal(supabase, {
-    ...commun,
-    payload: { deed: { kind: verdict.kind, gravity: verdict.gravity, victimId: verdict.victimId } } as unknown as Json,
-    status: "applied",
-    autoApplied: true,
-    appliedAt: new Date().toISOString(),
-  });
-  await ecrireHautsFaits(supabase, scene, [{ kind: verdict.kind, gravity: verdict.gravity, victimId: verdict.victimId, victimeTemoin: true, origin: "ai", proposalId: proposal.id }]);
-  return { ok: true };
-}
-
-/**
  * Le moteur relève seul les coups du personnage qui mettent quelqu'un à terre
  * pendant son tour (`hautsFaitsDesCoups`). `coups` : les changements de PV du
  * tour sur des lignes de combat. Une lecture des lignes du combat, seulement
@@ -173,6 +140,6 @@ export async function releverLesCoups(
   return ecrireHautsFaits(
     supabase,
     scene,
-    faits.map((f) => ({ kind: f.kind, gravity: f.gravity, victimId: f.victimId, victimLabel: f.victimLabel, victimeTemoin: false, origin: "engine" as const, proposalId: null }))
+    faits.map((f) => ({ kind: f.kind, gravity: f.gravity, victimId: f.victimId, victimLabel: f.victimLabel, victimeTemoin: false }))
   );
 }

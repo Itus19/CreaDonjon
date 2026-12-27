@@ -40,7 +40,7 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-20](20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée |
 | [V4-21](21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent |
 | [V4-22](22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent |
-| [V4-23](23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☐ | Opus | sans | Le moteur reconnaît les gestes du personnage |
+| [V4-23](23-le-moteur-reconnait-les-gestes-du-personnage.md) | ☑ | Opus | sans | Le moteur reconnaît les gestes du personnage |
 | [V4-24](24-les-quetes-sans-l-ia.md) | ☐ | Opus | sans | Les quêtes s'offrent et avancent sans l'IA |
 | [V4-25](25-une-phrase-que-le-lexique-ne-lit-pas.md) | ☐ | Opus | sans | Une phrase que le lexique ne lit pas : le moteur demande |
 | [V4-26](26-une-seule-demande-a-la-fois.md) | ☐ | Opus | **avec** | Une seule demande à la fois vers le modèle local, le récit d'abord |
@@ -54,3 +54,4 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-228](228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) |
 | [V4-229](229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) |
 | [V4-230](230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse |
+| [V4-242](242-les-suites-d-un-jet-encaisse.md) | ☐ | Opus | sans | Les suites du tour se jouent aussi après un jet |

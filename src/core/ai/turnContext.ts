@@ -114,8 +114,6 @@ export interface TurnContextPlayer {
    * rumeurs ; absent quand la ville ne sait rien de lui.
    */
   standing?: string;
-  /** V3.2-170 — la ville parle assez de lui pour lui donner un surnom (`pc_title`), et ne l'a pas encore fait. */
-  nicknameOffer?: boolean;
 }
 
 export interface TurnContextInput {
@@ -301,8 +299,6 @@ export const QUEST_INSTRUCTION =
 /** V3.2-170 — la réaction de la rue vient du moteur ; la narration la montre parfois, sans la changer. */
 export const STANDING_INSTRUCTION =
   "La-rue dit comment les passants de cette ville réagissent au personnage, d'après ce qu'on raconte de lui (calculé par le moteur). Montre-le de temps en temps, par un détail, sans le répéter à chaque tour ni le contredire ; un surnom cité, les gens qui ont entendu parler de lui l'emploient.";
-export const NICKNAME_INSTRUCTION =
-  "La ville parle assez de lui pour lui donner un surnom : si la scène s'y prête (une foule, une taverne), tu peux le lui faire entendre et le proposer dans pc_title, tiré de ce qu'on raconte de lui (la nature de l'acte). Le moteur décide s'il est retenu.";
 
 export const PLAYER_STATE_INSTRUCTION =
   "Consigne : la narration respecte l'état du personnage joué. Blessé, il souffre et peine ; un état (empoisonné, à terre, épuisé…) se voit dans ses gestes. Ne change jamais ses PV ni ses états : seul le moteur le fait, dans les faits établis.";
@@ -371,8 +367,8 @@ export function buildTurnContext(input: TurnContextInput): string {
     (input.player?.concealedMarks?.length ?? 0) > 0
       ? `${fenceUntrustedData("signes-dissimules-du-personnage", (input.player?.concealedMarks ?? []).map((m) => `- ${m}`).join("\n"))}\n\n${PC_CONCEALED_INSTRUCTION}`
       : null,
-    // V3.2-170 : ce que la rue montre, dans sa balise (le surnom est né d'une proposition), la consigne hors balise.
-    input.player?.standing ? `${fenceUntrustedData("la-rue", input.player.standing)}\n\n${input.player.nicknameOffer ? `${STANDING_INSTRUCTION} ${NICKNAME_INSTRUCTION}` : STANDING_INSTRUCTION}` : null,
+    // V3.2-170 : ce que la rue montre, dans sa balise, la consigne hors balise.
+    input.player?.standing ? `${fenceUntrustedData("la-rue", input.player.standing)}\n\n${STANDING_INSTRUCTION}` : null,
     // V3.2-100 : l'état vient du moteur (un état peut être écrit à la main : il reste dans la balise) ; la consigne, hors balise.
     input.player?.state ? PLAYER_STATE_INSTRUCTION : null,
     input.currentRoom
