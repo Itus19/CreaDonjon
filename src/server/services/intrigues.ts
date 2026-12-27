@@ -11,7 +11,7 @@ import type { CastPerson, CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
-import { aDonnerUnePage, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
+import { aDonnerUnePage, avecLesMoeurs, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, habitantsDeLaRancune, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
 import { personStatesOf } from "@/src/core/intrigues/catchUp";
 import { ajouterAuBloc, entretenirLeBloc, renommerLesIntrigues, renommerLIdentifiantDuTort, renommerLesPersonnes, renommerUnTort, tortsDesCrimesDeLaVille, tortsDesRancunes, zWrongsBlockData, DEFAULT_WRONGS_BLOCK_DATA, type Wrong, type WrongsBlockData } from "@/src/core/intrigues/wrongs";
@@ -47,6 +47,7 @@ import { NATURE_DU_TORT, palierDeLaVictime, pisteDuTort, prixDeLaReparation, tor
 import { accepteLaReparation, approcheDeLEtape, faitDeLaFace, porteurDeLaFace, visePersonnage } from "@/src/core/intrigues/approche";
 import type { JoueurDuRattrapage } from "@/src/core/intrigues/catchUp";
 import type { WorldviewPoleKey } from "@/src/core/psyche/keys";
+import { priorityFromPoles } from "@/src/core/psyche/random";
 import type { PisteDeRecherche } from "@/src/core/intrigues/germination";
 import { bandeDeRenommee, renommee } from "@/src/core/reputation/rumeur";
 import { zWorldviewBlockData } from "@/src/core/schemas/blocks/worldview";
@@ -62,7 +63,7 @@ import { getSessionEventById } from "@/src/server/repos/sessions";
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zPersonalityBlockData, type PersonalityBlockData } from "@/src/core/schemas/blocks/personality";
-import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
+import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { settlementForGame } from "@/src/core/worldgen/gameSeed";
 import { applyRegimeEffect, initialRegime, regimeAt, zRegimeBlockData, type RegimeBlockData } from "@/src/core/worldgen/regime";
 import { distanceEnSauts, rattraperLaVille, rumeursDue } from "@/src/core/worldgen/cityWeeks";
@@ -483,7 +484,7 @@ async function rumeursVenuesDAilleurs(supabase: TypedClient, p: { worldId: strin
 function familleDeLaVille(p: {
   gameSeed: number;
   city: { cityId: string };
-  settlement: { population: number };
+  settlement: SettlementBlockData;
   wikiPool: CastPool;
   notables: { people: readonly Notable[]; relations: readonly { from: string; type: string; to: string }[] };
   materialized: ReadonlyMap<string, string>;
@@ -523,7 +524,9 @@ function familleDeLaVille(p: {
     connues,
     ...(p.voisines ? { voisines: p.voisines } : {}),
   });
-  return { gens: [...habitants, ...liens.people], liens };
+  // V4-35 : ceux qui vivent ici ont les mœurs de la ville, à leur écart près.
+  const dIci = (x: PersonneCalculee) => (x.siteId === p.city.cityId ? avecLesMoeurs(x, p.settlement.history_present?.mores, p.gameSeed) : x);
+  return { gens: [...habitants, ...liens.people].map(dIci), liens };
 }
 
 /** Les villes voisines dont une maison peut s'allier : les trois plus proches dans l'arbre « fait partie de ». */
@@ -1206,6 +1209,7 @@ export async function creerPageDeNotable(
   const label = notable.label.charAt(0).toUpperCase() + notable.label.slice(1);
   const parsed = zPersonalityBlockData.parse({ __v: 1, poles: [], motive: notable.motive, routine: notable.archetype ?? null });
   const personalityRest = { priority: parsed.priority, aspirations: parsed.aspirations, motive: parsed.motive, routine: parsed.routine, interests: parsed.interests, intimacy: parsed.intimacy, lines: parsed.lines, limits: parsed.limits, baseline: parsed.baseline, speech: parsed.speech };
+  const convictions = (Object.entries(notable.valeurs ?? {}) as [WorldviewPoleKey, number][]).map(([key, value]) => ({ key, value }));
   const created = await promoteToEntity(supabase, {
     worldId: p.worldId,
     createdBy: p.callerId,
@@ -1215,6 +1219,8 @@ export async function creerPageDeNotable(
     visibilityScopeId: null,
     blocks: [],
     personality: { label: "Personnalité", poleDeltas: notable.poles as Record<string, number>, rest: personalityRest },
+    // V4-35 : ce qu'elle croit, tiré autour des mœurs de sa ville (`avecLesMoeurs`) ; rien dans un monde sans mœurs.
+    ...(convictions.length > 0 ? { worldview: { label: "Convictions", poleDeltas: Object.fromEntries(convictions.map((c) => [c.key, c.value])), rest: { priority: priorityFromPoles(convictions) } } } : {}),
   });
   if (!created.ok) {
     console.error("Page de notable non créée", notable.id, created.reason);

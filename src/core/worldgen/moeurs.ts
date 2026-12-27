@@ -114,6 +114,22 @@ export function temperamentDansLaVille(poles: Readonly<Record<string, number>>, 
 const POIDS_DE_L_ACCUEIL = 40;
 const ECART_DE_L_ACCUEIL = 30;
 
+/** À partir de là, ce qu'une personne pense de quelqu'un ne doit plus rien aux mœurs de sa ville : le seuil d'une amitié ou d'une hostilité franche. */
+const LIEN_FAIT = 34;
+
+/**
+ * L'axe amitié d'une personne de la ville envers quelqu'un : ce qu'elle en
+ * pense (`connue`, 0 quand elle ne le connaît pas), plus son premier abord,
+ * qui s'efface à mesure qu'un vrai lien se fait. `null` quand rien n'est
+ * connu et que la ville n'a pas de mœurs.
+ */
+export function amitieDansLaVille(connue: number | null, mores: Mores | undefined, personne: string): number | null {
+  const abord = premierAbord(mores, personne);
+  if (abord === null) return connue;
+  const lien = connue ?? 0;
+  return borner(lien + abord * Math.max(0, 1 - Math.abs(lien) / LIEN_FAIT), 100);
+}
+
 /**
  * Le premier abord d'une personne de la ville envers quelqu'un qu'elle ne
  * connaît pas, sur l'axe amitié. Une ville aux mœurs mesurées ne donne

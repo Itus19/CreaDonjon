@@ -43,6 +43,8 @@ export interface TravailMoeurs {
   /** Le courant de l'année de chaque région. */
   courant: Float64Array;
   indiceDe: Map<string, number>;
+  /** La religion première de chaque ville au début du pas. */
+  foi: Int32Array;
 }
 
 /** Un peuple tire chaque axe entre −0,8 et 0,8 ; une ville s'écarte de ses peuples de 0,15 au plus au départ. */
@@ -112,6 +114,7 @@ export function travailMoeurs(monde: MondeSim, state: WorldSimState): TravailMoe
     proximite: monde.voisinsKm.map((kms) => kms.map((km) => 1 / (1 + km / 50))),
     courant: new Float64Array(monde.regionIds.length * NB_AXES),
     indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])),
+    foi: new Int32Array(n).fill(-1),
   };
 }
 
@@ -183,6 +186,8 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
 
   for (let g = 0; g < monde.regionIds.length; g++) for (let a = 0; a < A; a++) t.courant[g * A + a] = COURANT * bruit(1_000_000 + g, 2 * a);
 
+  if (r) for (let i = 0; i < monde.siteIds.length; i++) t.foi[i] = state.sites[i].founded ? religionPremiere(r, i) : -1;
+
   for (let i = 0; i < monde.siteIds.length; i++) {
     if (!state.sites[i].founded) continue;
     const d = t.delta;
@@ -190,7 +195,7 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     let peur = 0;
     let paix = 0;
     const e = maitre[i] ?? -1;
-    const foi = r ? religionPremiere(r, i) : -1;
+    const foi = t.foi[i];
     const voisins = monde.voisins[i];
     // Ce qui passe par les routes : une ville fermée au commerce ou aux étrangers se laisse moins gagner.
     const passage = state.economie.ouverture[i] * (1 + 0.5 * v[i * A + AXE_OUVERTURE]);
@@ -202,7 +207,7 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
       const craint = e >= 0 && f >= 0 && e !== f && relation[e][f] < CRAINTE;
       if (craint) peur = Math.max(peur, t.proximite[i][q]);
       else if (e >= 0 && f >= 0 && e !== f) paix = Math.max(paix, t.proximite[i][q]);
-      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && r && religionPremiere(r, j) === foi ? MEME_FOI : 1);
+      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && t.foi[j] === foi ? MEME_FOI : 1);
       for (let a = 0; a < A; a++) d[a] += pas * (v[j * A + a] - v[i * A + a]);
     }
 
