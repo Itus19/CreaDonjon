@@ -1,5 +1,6 @@
 "use client";
 
+import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
 import Dropdown from "@/components/shared/Dropdown";
 import ConfirmDialog from "@/components/shared/ConfirmDialog";
@@ -61,7 +62,7 @@ function InviteRow({
   const [hasPassword, setHasPassword] = useState(invite.hasPassword);
   const [confirmingRevoke, setConfirmingRevoke] = useState(false);
   const [confirmingReset, setConfirmingReset] = useState(false);
-  const url = invite.token ? `${window.location.origin}/rejoindre/${invite.token}` : null;
+  const url = invite.token ? `${origineDesLiens()}/rejoindre/${invite.token}` : null;
   const copied = copiedUrl !== null && copiedUrl === url;
   // Un lien joueur (V3.1-10, ADR 0031) est reutilisable : claimedName ne
   // veut plus rien dire pour lui (campaign_members fait foi, jamais suivi

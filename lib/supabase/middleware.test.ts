@@ -116,6 +116,11 @@ describe("updateSession sans session sur une route d'API (V3.2-280)", () => {
     expect(reponse.status).toBe(200);
   });
 
+  it("V4-4 : un poste atteint la signature du portail sans cookie, la route vérifie elle-même son jeton", async () => {
+    expect((await updateSession(requete("/api/moteur/signature"))).status).toBe(200);
+    expect((await updateSession(requete("/api/moteur/signature/autre"))).status).toBe(401);
+  });
+
   it("ne prend pas pour une API un chemin qui commence par les mêmes lettres", async () => {
     const reponse = await updateSession(requete("/apiculture"));
     expect(reponse.status).toBe(307);

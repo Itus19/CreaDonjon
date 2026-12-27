@@ -67,7 +67,7 @@ Autour :
 - `supabase/migrations/` tient l'**historique du schéma** (une migration appliquée ne se modifie jamais) ;
 - `src/types/database.ts` contient les **types générés** depuis la base ;
 - `scripts/` contient les **scripts d'import** (SRD, traductions) ;
-- `proxy.ts` rafraîchit la session à chaque requête.
+- `proxy.ts` rafraîchit la session à chaque requête et, sur l'app installée, renvoie au portail ce qui demande un secret du serveur.
 
 > **Pourquoi `src/core` est si strict ?** Parce qu'un calcul de règle qui ne dépend ni de la base ni du réseau se teste instantanément, se réutilise partout (serveur, interface, IA), et se lit sans contexte. C'est l'investissement qui rend le moteur fiable.
 
@@ -132,7 +132,16 @@ Trois choses à remarquer :
 
 **Un client anonyme, à l'inverse** (`lib/supabase/anon.ts`, V3.1-84) : sans cookie ni session, il voit exactement ce que voit un visiteur non connecté, jamais plus. Il sert aux seules lectures publiques par nature, mises en cache entre les requêtes : l'identité de l'application ([ADR 0061](adr/0061-l-identite-de-l-application.md)).
 
-Un quatrième chemin privilégié est décidé mais pas encore codé : les changements signés du moteur ([ADR 0041](adr/0041-ecritures-du-moteur-au-nom-d-un-joueur.md), V3.1-104).
+Un quatrième chemin privilégié : les changements signés du moteur ([ADR 0041](adr/0041-ecritures-du-moteur-au-nom-d-un-joueur.md), V3.1-104).
+
+**Le portail et le poste** (V4-4, [ADR 0187](adr/0187-le-poste-n-a-aucun-secret.md)) : la même app tourne en ligne (le **portail**) ou installée sur l'ordinateur de qui mène ou joue en solo (le **poste**, `MODE_POSTE=1`, `lib/poste/mode.ts`). Un poste n'a que l'adresse et la clé publique de la base.
+
+| Ce qui demande un secret | Portail | Poste |
+|---|---|---|
+| Partage, invitations, comptes, mots de passe (clé service-role) | les trois fichiers ci-dessus | renvoie au portail (`proxy.ts`) |
+| Aperçu public de son propre monde | clé service-role | session de la personne, mêmes filtres (`publicShare.ts`) |
+| Clés d'API des fournisseurs d'IA | en base, chiffrées par `AI_SECRETS_KEY` | fichier chiffré de la machine (`src/server/ai/clesDuPoste.ts`) |
+| Signatures du moteur | sa clé (`engineSigning.ts`) | demandées au portail (`signatureAuPortail.ts`) |
 
 ## 5. Les grands sous-systèmes
 

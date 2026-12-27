@@ -1,5 +1,6 @@
 "use client";
 
+import { origineDesLiens } from "@/lib/poste/origineDesLiens";
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -108,7 +109,7 @@ export default function RuleEntryView({
 
   async function copierLien() {
     try {
-      await navigator.clipboard.writeText(lienRegleWiki(window.location.origin, worldSlug, entry.entryKey));
+      await navigator.clipboard.writeText(lienRegleWiki(origineDesLiens(), worldSlug, entry.entryKey));
       setGeste({ texte: t("lienCopie"), erreur: false });
     } catch (erreur) {
       console.error("copie du lien de règle", erreur);

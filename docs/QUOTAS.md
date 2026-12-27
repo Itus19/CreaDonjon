@@ -143,6 +143,11 @@ Les tests, les mesures et les scripts tournent **contre la vraie base**, celle d
 - **L'écran du compte** : une lecture à l'ouverture de la page, aucun sondage.
 - **Aucun appel de vérification** : l'application ne teste jamais le fournisseur « pour voir ». Son état se lit du dernier tour joué (V3.2-3).
 
+### Ce que consomme l'app installée (V4-4, ADR 0187)
+
+- **Une signature demandée au portail** : un appel Vercel, une vérification de session et deux à trois lectures légères (la campagne, les rôles). Seulement quand une réaction est possible en combat, ou pour un jet signé à la table ; rien pour un tour ordinaire.
+- **Le reste** ne passe plus par Vercel : le poste parle à la base directement. Les clés d'IA se lisent sur le disque, sans requête.
+
 ### Ce que consomme le RAG sur le wiki (V3.2-261, ADR 0143)
 
 - **Sans modèle d'embedding déclaré** : une lecture de plus par tour (les fournisseurs du compte, pour constater qu'il n'y en a pas), deux avec le pas d'indexation. Rien d'autre.
