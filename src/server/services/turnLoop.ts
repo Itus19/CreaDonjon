@@ -150,7 +150,9 @@ import { lAppatSeReferme } from "@/src/server/services/appatSolo";
 import { repondreAuRacket } from "@/src/server/services/racket";
 import { repondreALaConfrontation } from "@/src/server/services/confrontation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
+import { BIOMES } from "@/src/core/worldgen/biomes";
 import { mangerSurPlace } from "@/src/core/nature/recolte";
+import { gesteDePlanteSolo, testDeNature } from "@/src/server/services/plantes";
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -1274,12 +1276,16 @@ async function applyResolvedTurn(
       }
       // V3.2-219 : le temps d'incantation d'un sort (une minute, une heure, dix de plus en rituel) avance l'horloge.
       const minutesDuSort = (record.detail.spell as { minutes?: number } | undefined)?.minutes ?? null;
+      // V4-77 : le pays où ce personnage a commencé, retenu au premier tour qui le connaît ; il en sait les plantes communes.
+      const paysDIci = BIOMES.find((b) => b === dangersDuTour?.contexte?.biome);
+      if (paysDIci && !scene.terroir?.[params.entityId]) scene = { ...scene, terroir: { ...scene.terroir, [params.entityId]: paysDIci } };
       // V4-76 (V3.2-233) — cueillir, poser des collets, pêcher, chercher de quoi manger : une heure, Survie, dés du serveur.
       if (!route && !sommeil && !pause && minutesEcrites === null && !scene.activeCombatId && dangersDuTour?.contexte) {
         try {
           recolte = await tenterUneRecolte(supabase, {
             scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
             jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), modSagesse: ctx.sheet.abilities.wis.mod,
+            nature: { jet: () => testDeNature(ctx), origine: scene.terroir?.[params.entityId] ?? null },
           });
         } catch (e) {
           // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
@@ -1334,6 +1340,7 @@ async function applyResolvedTurn(
           callerId: params.callerId,
           jetCon,
           capacites: ctx.sheet.worldCapabilities,
+          plantes: { worldId: ctx.worldId, scene },
         });
         repas = avant.repas;
         survie = avant;
@@ -1358,7 +1365,7 @@ async function applyResolvedTurn(
       if (recolte?.heure?.prelevements && dangersDuTour?.contexte) {
         scene = { ...scene, prelevements: recolte.heure.prelevements };
         try {
-          faitsDeLaRecolte = await rangerLaRecolte(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, userId: params.callerId, scene, calendrier: dangersDuTour.contexte.calendar, trouvailles: recolte.heure.trouvailles, mange: mangeSurPlace });
+          faitsDeLaRecolte = await rangerLaRecolte(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, userId: params.callerId, scene, calendrier: dangersDuTour.contexte.calendar, trouvailles: recolte.heure.trouvailles, especes: recolte.heure.especes, mange: mangeSurPlace });
         } catch (e) {
           console.error("Récolte non rangée", e);
           faitsDeLaRecolte = ["La récolte n'a pas pu être rangée : regarde ton sac."];
@@ -2003,7 +2010,9 @@ async function applyResolvedTurn(
   // V4-95 — goûter une potion inconnue, ou étudier un objet pendant le repos court qui vient d'être pris.
   let faitDIdentification: string | null = null;
   try {
-    faitDIdentification = await identificationDuTourSolo(supabase, {
+    // V4-77 — goûter, manger, étudier ou montrer une plante du sac ; sinon, un objet inconnu.
+    const plante = scene && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ctx, scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId }) : null;
+    faitDIdentification = plante?.join(" ") ?? await identificationDuTourSolo(supabase, {
       worldId: ctx.worldId,
       entityId: params.entityId,
       callerId: params.callerId,

@@ -48,7 +48,7 @@ export const zPriceListOffer = z.object({
    */
   local: z.literal(true).optional(),
   /** V4-80 : une chose de la nature ou des champs, vendue à la portion ; elle entre dans le sac sous son nom (`inventory.wild`). */
-  wild: z.object({ family: z.enum(RESERVE_FAMILIES), species: z.string().min(1).max(80), edible: z.boolean() }).optional(),
+  wild: z.object({ family: z.enum(RESERVE_FAMILIES), species: z.string().min(1).max(80), edible: z.boolean(), /** V4-77 : ce qu'on peut en faire, écrit sur la ligne du sac. */ uses: z.array(z.string().regex(/^[a-z]+$/)).max(12).optional() }).optional(),
 });
 export type PriceListOffer = z.infer<typeof zPriceListOffer>;
 

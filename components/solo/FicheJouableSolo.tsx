@@ -45,6 +45,7 @@ import TraitsTab from "@/components/blocks/TraitsTab";
 import MasteriesTab from "@/components/blocks/MasteriesTab";
 import { ABILITY_LABELS } from "@/components/blocks/sheetLabels";
 import FicheJouableEnTete, { CaracteristiquesEtCompetences } from "./FicheJouableEnTete";
+import { proposerUnePhrase } from "./phraseProposee";
 import FicheJouableSac, { type LumieresDuSac } from "./FicheJouableSac";
 import BandeFiche from "./BandeFiche";
 import { useSoloContexte } from "./SoloContexte";
@@ -168,6 +169,7 @@ export default function FicheJouableSolo({
   enTete,
   apresActions,
   jetsALaTable,
+  champDuTour = false,
 }: {
   worldSlug: string;
   entityId: string;
@@ -202,6 +204,8 @@ export default function FicheJouableSolo({
     /** V4-197 : la seconde lame d'une arme d'aptitude, ouverte d'après le budget du tour que l'écran de combat a déjà lu. */
     secondeLameOuverte?: boolean;
   };
+  /** V4-77 : l'écran a un champ « Que fais-tu ? » où le sac peut proposer une phrase (le solo seulement). */
+  champDuTour?: boolean;
 }) {
   const [blocks, setBlocks] = useState<BlockItem[] | "loading" | "error">("loading");
   // Avant tout effet des enfants : leurs lectures trouvent déjà la promesse de la page.
@@ -852,7 +856,7 @@ export default function FicheJouableSolo({
           {tab === "actions" && apresActions}
 
           {tab === "inventaire" && (
-            <FicheJouableSac worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
+            <FicheJouableSac onPhrase={champDuTour ? proposerUnePhrase : undefined} worldSlug={worldSlug} objetsMagiques={objetsMagiques} inventory={inventory} onUpdateInventory={updateInventory} itemChips={itemChips} encumbrance={sheet.encumbrance} currencySystem={currencySystem} lumieres={lumieresDuSac} identification={{ occupe: busy, onGeste: identifierUnObjet }} rangement={{ poidsParCle: weight, onGeste: rangerDansLeSac, occupe: busy }} />
           )}
 
           {tab === "atelier" && !jetsALaTable && (
