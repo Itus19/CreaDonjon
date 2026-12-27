@@ -2151,6 +2151,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Terre marquée par la magie",
+        "signesDeMagie": "Des signes de magie",
+        "niveaux": {
+          "faint": "Empreinte faible",
+          "marked": "Empreinte nette",
+          "strong": "Empreinte forte"
+        },
+        "teintes": {
+          "fire": "feu",
+          "cold": "froid",
+          "storm": "orage",
+          "life": "vie",
+          "death": "mort",
+          "mind": "esprit",
+          "shadow": "ombre",
+          "light": "lumière"
+        },
+        "origines": {
+          "source": "une source naturelle",
+          "artefact": "un objet ancien",
+          "mage_war": "une guerre de mages",
+          "magic_disaster": "une catastrophe magique",
+          "power": "une puissance installée là",
+          "marked_place": "un lieu maudit ou sacré"
+        },
+        "empreinte": "{niveau}, teinte : {teinte}. Origine : {origine}.",
+        "empreinteVoisine": "{niveau}, teinte : {teinte}. Origine : {origine}, dans une contrée voisine.",
+        "appris": {
+          "sign": "vu sur place",
+          "arcana": "lu par un test d'Arcanes",
+          "told": "dit par {qui}"
+        }
+      },
       "vide": "Rien trouvé ici pour l'instant.",
       "plante": "Plante, {famille}",
       "bete": "Bête, {famille}",
@@ -2165,6 +2199,15 @@
       "derniereFois": "Dernière fois",
       "jour": "jour {jour}",
       "inconnu": "inconnu",
+      "planteInconnue": "plante inconnue",
+      "sertASac": "Sert à : {usages}",
+      "frais": "se garde trois jours",
+      "gouter": "Goûter",
+      "gouterAide": "Une bouchée suffit à savoir ce que c'est, bon ou mauvais.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Étudier",
+      "etudierAide": "Un test de Nature par plante et par jour ; le matériel d'herboriste aide.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "petit gibier",
         "big_game": "gros gibier",
@@ -2185,7 +2228,8 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
-        "magic": "la magie"
+        "magic": "la magie",
+        "hide": "la vendre"
       },
       "saisons": {
         "spring": "printemps",
@@ -2235,13 +2279,6 @@
       "obeir": "Obéir"
     },
     "bandeauTour": {
-      "aria": "Ce qui reste de ton tour",
-      "titre": "Ton tour :",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
-      "bonus": "Action bonus",
-      "metres": "{metres, number} m",
-      "depensee": "dépensée",
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },

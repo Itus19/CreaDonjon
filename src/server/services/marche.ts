@@ -7,6 +7,7 @@ import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { prixMultiplie } from "@/src/core/rules/priceList";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import type { PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
@@ -38,6 +39,8 @@ type TypedClient = SupabaseClient<Database>;
 export interface MarchesGardes {
   /** V4-86 : la carte du monde elle-même, pour les nouvelles qui courent d'une ville à l'autre. Jamais envoyée au client. */
   world: AbstractWorld;
+  /** V4-79 : le résumé de son histoire, pour la nature du présent. */
+  history?: HistorySummary;
   commerce: CommerceDuMonde;
   /** La ville de la carte dont chaque page est née. */
   siteDeLaPage: ReadonlyMap<string, string>;
@@ -57,6 +60,7 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
   const parVille = new Map<string, Marche | null>();
   return {
     world: lu.data.world,
+    ...(lu.data.history ? { history: lu.data.history } : {}),
     commerce: {
       ...commerce,
       marche: (siteId) => {

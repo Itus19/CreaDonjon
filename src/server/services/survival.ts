@@ -4,6 +4,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
+import type { SceneState } from "@/src/core/rules/scene";
 import type { PriceListGroup } from "@/src/core/schemas/blocks/priceList";
 import type { InventoryBlockData } from "@/src/core/schemas/blocks/inventory";
 import {
@@ -25,6 +26,7 @@ import { readCurrencySystemForEntity } from "@/src/server/services/currencySyste
 import { applyTrade, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { serverRng } from "@/src/server/services/rng";
+import { mangerDuSac } from "@/src/server/services/plantes";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 
 type TypedClient = SupabaseClient<Database>;
@@ -95,6 +97,8 @@ export async function repasDuTour(
     jetCon: () => number;
     /** V4-172 (Autosubsistance) : les capacités de monde du personnage (`sustenance.none`). */
     capacites?: WorldCapabilities;
+    /** V4-77 : où et quand, pour la plante prise pour une autre qu'on avale ; son monde apprend son vrai nom. */
+    plantes: { worldId: string; scene: Pick<SceneState, "time" | "locationId"> };
   }
 ): Promise<{ etat: SurvieEtat; epuisement: number; faits: string[]; repas: Apport }> {
   const rattrapage = finirLesJournees(params.etat ?? survieDuJour(params.jour), params.jour, params.jetCon, params.capacites);
@@ -119,14 +123,11 @@ export async function repasDuTour(
     } else if (apport.nourritureKg > 0 && porte.cueilli) {
       // V4-76 : seulement ce qui manque à la journée, dans ce que le personnage a cueilli.
       const qty = Math.min(porte.cueilli.portions, Math.ceil((NOURRITURE_QUOTA_KG - etat.nourritureKg) / PORTIONS.repas));
-      const systeme = await readCurrencySystemForEntity(supabase, { entityId: params.entityId, campaignId: params.campaignId });
-      const mange = await applyTrade(supabase, { entityId: params.entityId, trade: { give: [{ kind: "item", itemId: porte.cueilli.id, qty }], receive: [] }, actorUserId: params.callerId, system: systeme });
-      if ("error" in mange || "status" in mange) {
-        console.error("Repas cueilli non retiré du sac", params.entityId, mange);
-      } else {
+      const suites = await mangerDuSac(supabase, { ...params.plantes, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, itemId: porte.cueilli.id, portions: qty });
+      if (suites !== null) {
         etat = consommer(etat, { nourritureKg: qty * PORTIONS.repas });
         repas.nourritureKg += qty * PORTIONS.repas;
-        faits.push(`Avant de dormir, ${qty > 1 ? `${qty} portions sont mangées` : "une portion est mangée"} : ${porte.cueilli.nom}.`);
+        faits.push(`Avant de dormir, ${qty > 1 ? `${qty} portions sont mangées` : "une portion est mangée"} : ${porte.cueilli.nom}.`, ...suites);
       }
     }
     if (apport.eauL > 0) {

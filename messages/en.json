@@ -2150,6 +2150,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Land marked by magic",
+        "signesDeMagie": "Signs of magic",
+        "niveaux": {
+          "faint": "Faint imprint",
+          "marked": "Clear imprint",
+          "strong": "Strong imprint"
+        },
+        "teintes": {
+          "fire": "fire",
+          "cold": "cold",
+          "storm": "storm",
+          "life": "life",
+          "death": "death",
+          "mind": "mind",
+          "shadow": "shadow",
+          "light": "light"
+        },
+        "origines": {
+          "source": "a natural source",
+          "artefact": "an ancient object",
+          "mage_war": "a war of mages",
+          "magic_disaster": "a magical disaster",
+          "power": "a power settled there",
+          "marked_place": "a cursed or sacred place"
+        },
+        "empreinte": "{niveau}, tint: {teinte}. Origin: {origine}.",
+        "empreinteVoisine": "{niveau}, tint: {teinte}. Origin: {origine}, in a neighbouring land.",
+        "appris": {
+          "sign": "seen on the spot",
+          "arcana": "read with an Arcana check",
+          "told": "told by {qui}"
+        }
+      },
       "vide": "Nothing found here yet.",
       "plante": "Plant, {famille}",
       "bete": "Beast, {famille}",
@@ -2164,6 +2198,15 @@
       "derniereFois": "Last time",
       "jour": "day {jour}",
       "inconnu": "unknown",
+      "planteInconnue": "unknown plant",
+      "sertASac": "Good for: {usages}",
+      "frais": "keeps three days",
+      "gouter": "Taste",
+      "gouterAide": "One bite is enough to know what it is, good or bad.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Study",
+      "etudierAide": "One Nature check per plant per day; an herbalism kit helps.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "small game",
         "big_game": "big game",
@@ -2184,7 +2227,8 @@
         "aromatic": "scent",
         "dye": "dye",
         "fodder": "feed animals",
-        "magic": "magic"
+        "magic": "magic",
+        "hide": "selling"
       },
       "saisons": {
         "spring": "spring",
@@ -2234,13 +2278,6 @@
       "obeir": "Obey"
     },
     "bandeauTour": {
-      "aria": "What is left of your turn",
-      "titre": "Your turn:",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attack} other {# attacks}}",
-      "bonus": "Bonus action",
-      "metres": "{metres, number} m",
-      "depensee": "spent",
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },
