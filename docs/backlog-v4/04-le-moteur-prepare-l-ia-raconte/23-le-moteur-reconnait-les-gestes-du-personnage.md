@@ -28,5 +28,5 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 - **Le surnom** : une table épicène par nature de haut fait (`src/i18n/surnomsFr.ts`), tirée à graine fixe quand la rumeur passe le seuil (`surnomDeLaVille`). Le fil le dit : « Par ici, on t'appelle désormais… ».
 - **Les deux rôles** : `npc_feelings`, `pc_deed` et `pc_title` sortent du schéma, de la consigne et du contexte du rôle complet.
 - **Lexique** : « dérober », « chaparder », « lui voler » demandent un Escamotage ; « duper », « escroquer », « arnaquer » une Tromperie.
-- Vérifié : tests du noyau et du câblage ; sur la base réelle, rendre puis insulter posent deux causes dans le volet, et l'annulation du tour les retire. Pas encore lu raconté par un modèle.
+- Vérifié : tests du noyau et du câblage ; sur la base réelle, rendre puis humilier posent deux causes dans le volet, et l'annulation du tour les retire. Pas encore lu raconté par un modèle.
 - **Limites** : seule la personne visée retient un ressenti direct ; les autres présents en retiennent le haut fait, donc le jugent par la réputation. Une escroquerie réussie ne laisse aucune trace, même si la victime comprend plus tard.
