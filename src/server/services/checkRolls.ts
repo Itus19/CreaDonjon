@@ -1,6 +1,8 @@
 import { avantageDeSauvegardeDeLaFiche, avantageDeTestDeLaFiche, totalDeLaFiche } from "@/src/core/rules/jetsDeLaFiche";
 import { naturalD20FromTrace } from "@/src/core/dice/rollAttribution";
 import "server-only";
+import { estUnTestSocial } from "@/src/core/rules/influence";
+import { charmeeParLePersonnage } from "@/src/server/services/charmesALaTable";
 import { perceptionConditions } from "@/src/core/rules/perception";
 import { DD_SE_CACHER } from "@/src/core/rules/cache";
 import { applyResolvedEffects } from "@/src/server/services/targetedRoll";
@@ -477,8 +479,11 @@ export async function rollSkillCheck(
   // V4-173 (ex-V4-141) : contre la créature visée, les modificateurs en situation de la fiche (la Marque du chasseur).
   const vise = params.cible && params.campaignId ? await faitsDuTestVise(supabase, { ctx, campaignId: params.campaignId, cible: params.cible, callerIsGm: isAdmin }) : null;
   const enSituation = vise ? testEnSituation(ctx.sheet, params.skill, SKILL_ABILITIES[params.skill], vise.faits) : null;
-  const contre = vise?.label ? ` contre ${vise.label}` : "";
-  const parLaSituation = enSituation && enSituation.avantage !== "normal" ? mentionDesEtats(enSituation.avantage, enSituation.raisons) : "";
+  // V4-195 (Charmé à la table, esquisse A) : la créature cochée « Charmé par toi » ; le serveur vérifie le charme.
+  const charme = params.cible && params.campaignId && estUnTestSocial(params.skill) ? await charmeeParLePersonnage(supabase, { campaignId: params.campaignId, sourceId: ctx.entityId, cible: params.cible, callerIsGm: isAdmin }) : null;
+  const libelleVise = vise?.label ?? charme?.label ?? null;
+  const contre = libelleVise ? ` contre ${libelleVise}` : "";
+  const parLaSituation = (enSituation && enSituation.avantage !== "normal" ? mentionDesEtats(enSituation.avantage, enSituation.raisons) : "") + (charme?.charmee ? " (sous son charme : avantage)" : "");
   const roll = await recordAndBuildOutcome(supabase, {
     campaignId: params.campaignId,
     entityId: check.entity.id,
@@ -489,7 +494,7 @@ export async function rollSkillCheck(
     dice: skillResult.dice,
     proficient: usesProficiency(skillResult),
     skill: params.skill,
-    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal"),
+    advantage: combinerTous(params.advantage, etats.avantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: params.skill }), enSituation?.avantage ?? "normal", charme?.charmee ? "advantage" : "normal"),
     ...plancherDeForce(ctx, { kind: "skill", key: params.skill, ability: SKILL_ABILITIES[params.skill] }),
     ...plancherDuD20(ctx, SKILL_ABILITIES[params.skill]),
     dc: params.dc,

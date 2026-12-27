@@ -7,6 +7,7 @@ import {
   carresAttendus,
   carresDuJet,
   cheminAction,
+  charmePeutViser,
   cherchePeutViser,
   corpsAction,
   ddDepuisSaisie,
@@ -142,6 +143,9 @@ describe("actions de la fiche", () => {
     expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "survival" })).toBe(true);
     expect(cherchePeutViser({ kind: "skill", entityId: "e", skill: "stealth" })).toBe(false);
     expect(cherchePeutViser({ kind: "save", entityId: "e", ability: "wis" })).toBe(false);
+    // V4-195 (esquisse A) : un test social peut viser une créature charmée.
+    expect(charmePeutViser({ kind: "skill", entityId: "e", skill: "persuasion" })).toBe(true);
+    expect(charmePeutViser({ kind: "skill", entityId: "e", skill: "perception" })).toBe(false);
     expect(corpsAction({ kind: "initiative", entityId: "e" })).toEqual({});
   });
 

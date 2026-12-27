@@ -199,6 +199,8 @@
     "sortLance": "Spell cast, no damage to show.",
     "chercherTitre": "Who are you looking for?",
     "chercherPersonne": "Nobody in particular",
+    "charmeTitre": "Under your charm",
+    "charmeParToi": "Charmed by you: {nom}",
     "revelee": "{nom} is found and is no longer Hidden.",
     "briseurTitre": "Horde Breaker · once per turn",
     "proieTitre": "Superior Hunter's Prey",

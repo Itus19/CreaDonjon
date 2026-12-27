@@ -629,7 +629,7 @@ const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
   // V4-195 : joué en solo (`charmeeParLaSource`, test social du personnage sur la créature qu'il a charmée) ; à la
   // table, le test social n'a pas de cible : l'Avantage se coche dans l'outil de dés.
-  charmed: ["À la table, l'avantage de la source aux tests sociaux se coche à la main"],
+  charmed: ["Hors combat à la table, l'avantage de la source aux tests sociaux se coche à la main"],
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,
