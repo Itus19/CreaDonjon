@@ -255,6 +255,8 @@ export const zSpellCastTrigger = z.object({
   heals: z.literal(true).optional(),
   /** V4-197 (Bouffée de Sorcellerie sauvage) : en solo, jouée d'office après le sort ; à la table, proposée comme les autres. */
   automatic: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : seulement un sort de la liste de cette classe (`sorcerer`), lue sur sa fiche (`spell_casting.classes`). */
+  class_list: z.string().min(1).max(40).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 

@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CREDO, frappesDuDeluge, frappesRestantes, frapperDuDeluge, ouvrirLeDeluge, ONCE_DELUGE } from "@/src/core/rules/moine";
-import { activationSansRessource, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { activationSansRessource, cibleAuHasard, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
@@ -537,6 +537,14 @@ export async function activateFeature(
   const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
+  // V4-197 (Bouffée de Sorcellerie sauvage) : « une créature au hasard » — en combat, le serveur la tire parmi les
+  // créatures debout à portée, le lanceur compris ; hors combat, personne d'autre n'est là : la règle vise le lanceur.
+  if (activation.targets.random && combatId !== null) {
+    const candidates = participants.filter((p) => !estObjetDeSort(p) && (p.hp_current ?? 1) > 0 && (portee === undefined || rangeCheck(posDe(origine), posDe(p), portee) !== "out_of_range"));
+    const tiree = cibleAuHasard(candidates, serverRng);
+    cibles = tiree ? [tiree.id] : [];
+    if (tiree) avertissements.push(`Le hasard désigne ${tiree.label}.`);
+  }
   if (deZone && activation.targets.area) {
     const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
       areaTargets({
@@ -1519,7 +1527,10 @@ export async function activateFeature(
   const lances: string[] = [];
   if (!params.spell?.free) {
     for (const e of plan.plan.effects) {
-      if (e.action !== "cast_spell" || e.who !== params.entityId) continue;
+      // V4-197 (Bouffée : Vol sur une créature au hasard) : un sort lancé sur une cible de la liste la vise.
+      if (e.action !== "cast_spell") continue;
+      const surLaLigne = e.who.startsWith("participant:") ? e.who.slice("participant:".length) : null;
+      if (e.who !== params.entityId && surLaLigne === null) continue;
       const blocs = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, e.spell);
       const sort = zActivationBlockData.safeParse(blocs?.blocksByType.get("activation"));
       const premiere = sort.success ? sort.data.activations[0] : undefined;
@@ -1532,7 +1543,7 @@ export async function activateFeature(
         ruleKey: e.spell,
         activationId: premiere.id,
         variantId: null,
-        targetParticipantIds: [],
+        targetParticipantIds: surLaLigne !== null ? [surLaLigne] : [],
         skipBudget: true,
         spell: { slotLevel: premiere.cost.slot?.level ?? 0, free: e.free, ...(e.no_concentration ? { sansConcentration: true as const } : {}), ...(e.max_rounds !== undefined ? { maxRounds: e.max_rounds } : {}) },
       });

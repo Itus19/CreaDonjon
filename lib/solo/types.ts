@@ -75,6 +75,8 @@ export interface SpellOption {
   freeCast?: "at_will" | number;
   /** V4-129 : l'école de magie (nom anglais, « Evocation ») : Façonneur de sorts. */
   school?: string;
+  /** V4-197 : les listes de classes du sort (`spell_casting.classes`). */
+  listes?: string[];
   /**
    * V4-171 : lançable par Intervention divine (« par intervention divine » dans la phrase), sans emplacement.
    * `prepare: false` : un sort de clerc que la fiche n'a pas préparé — il ne part que par l'Intervention.

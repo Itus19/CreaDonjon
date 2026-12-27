@@ -105,4 +105,11 @@ describe("V4-197 (Bouffée de Sorcellerie sauvage) — une suite jouée d'office
     expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 2 })).toEqual([{ ruleKey: "regle-maison-bouffee", activationId: "bouffee", label: "Bouffée", featureLabel: "Bouffée", dOffice: true }]);
     expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 0 })).toEqual([]);
   });
+
+  it("`class_list` : seulement un sort de la liste de cette classe", () => {
+    const trigger = { on: "spell_cast" as const, with_slot: true, class_list: "sorcerer" };
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 3, classLists: ["sorcerer", "wizard"] })).toBe(true);
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 3, classLists: ["cleric"] })).toBe(false);
+    expect(spellCastMatches(trigger, { school: "Evocation", slotLevel: 3 })).toBe(false);
+  });
 });
