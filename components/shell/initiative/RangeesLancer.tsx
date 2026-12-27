@@ -7,8 +7,7 @@ import { useWorldRuleEntries } from "@/components/blocks/useWorldRuleEntries";
 import { ciblesCocheesDOffice, classerSort, zoneDuSort, type Lancable } from "@/lib/ui/initiative";
 import { lancerPourMonstre } from "@/lib/ui/monstreLancerApi";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-
-const BOUTON = "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-ink";
+import RangeeDAction, { BOUTON_DE_RANGEE } from "./RangeeDAction";
 
 /**
  * V4-127 (esquisse A, choix de l'auteur du 10 décembre 2026) — les sorts de l'incantation d'un monstre
@@ -104,26 +103,24 @@ export default function RangeesLancer({
         const epuise = l.reste === 0 || (l.legendaire !== undefined && !l.legendaire.possible);
         const horsTour = l.legendaire !== undefined && contexte.sonTour === true;
         return (
-          <li key={cle} className="flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-              <span className="flex min-w-0 flex-1 flex-col">
-                <b className="truncate text-sm font-semibold text-ink">{nomDe(l)}</b>
-                <small className="truncate text-xs text-ink-muted">{morceaux.join(" · ")}</small>
-              </span>
-              <button
-                type="button"
-                disabled={!contexte.enCours || epuise || horsTour || busy}
-                title={!contexte.enCours ? t("jetsApresDebut") : horsTour ? t("legendaireSonTour") : undefined}
-                onClick={() => ouvrir(cle)}
-                className={BOUTON}
-                aria-expanded={ouvert === cle}
-              >
-                {t("lancer")} ▸
-              </button>
-            </div>
+          <RangeeDAction
+            key={cle}
+            nom={nomDe(l)}
+            detail={morceaux.join(" · ")}
+            boutons={[
+              {
+                libelle: <>{t("lancer")} ▸</>,
+                onClick: () => ouvrir(cle),
+                inactif: !contexte.enCours || epuise || horsTour || busy,
+                raison: !contexte.enCours ? t("jetsApresDebut") : horsTour ? t("legendaireSonTour") : undefined,
+                deplie: ouvert === cle,
+              },
+            ]}
+            titreDuChoix={t("ciblesDe", { nom: nomDe(l) })}
+            resultat={resultat?.cle === l.cle ? resultat : null}
+          >
             {ouvert === cle && (
-              <div role="group" aria-label={t("ciblesDe", { nom: nomDe(l) })} className="ml-3.5 flex flex-col gap-1.5 rounded-r-lg border-l-2 border-accent bg-panel-raised/60 px-2.5 py-2 text-sm">
-                <p className="text-xs text-ink-muted">{t("ciblesDe", { nom: nomDe(l) })}</p>
+              <>
                 <div className="flex flex-wrap gap-x-3 gap-y-1">
                   {cibles.map((c) => (
                     <label key={c.id} className="inline-flex items-center gap-1 text-ink">
@@ -157,18 +154,13 @@ export default function RangeesLancer({
                   >
                     {t("lancerSur", { n: cochees.size })}
                   </button>
-                  <button type="button" disabled={busy} onClick={() => setOuvert(null)} className={BOUTON}>
+                  <button type="button" disabled={busy} onClick={() => setOuvert(null)} className={BOUTON_DE_RANGEE}>
                     {t("annulerLancer")}
                   </button>
                 </div>
-              </div>
+              </>
             )}
-            {resultat?.cle === l.cle && (
-              <p role={resultat.erreur ? "alert" : "status"} className={`ml-3.5 text-xs ${resultat.erreur ? "text-danger" : "text-ink-muted"}`}>
-                {resultat.faits.join(" ")}
-              </p>
-            )}
-          </li>
+          </RangeeDAction>
         );
       })}
     </>

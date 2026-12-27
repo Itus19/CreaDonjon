@@ -71,12 +71,12 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 |---|---|---|---|
 | `fondations` | Fondations | src/styles/tokens.css · app/layout.tsx (polices) | 7 |
 
-## Mecaniques.dc.html (34 Ko, 7 sections)
+## Mecaniques.dc.html (35 Ko, 7 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
 | `demande` | La demande | FenetreDeDemande (la coque à garder) · à venir : V4-202 à V4-204 | 3 |
-| `rangee` | La rangée d'action | RangeesLancer (le modèle à recopier) · à venir : V4-205, V4-206 | 4 |
+| `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
 | `plan` | Le geste sur le plan | PlanCombat et ses modes · en solo PlanDeLaPiece · à venir : V4-208 à V4-210 | 3 |
 | `capsule` | La capsule du tour | CapsuleDuTour · à venir : V4-207 (le même composant à la table et en solo) | 3 |
 | `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles (déjà commun) | 2 |
