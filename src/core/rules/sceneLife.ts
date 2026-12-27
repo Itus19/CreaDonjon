@@ -1,3 +1,4 @@
+import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/memoire";
 import { RUINES_DE_TERRE } from "../worldgen/milieu";
@@ -240,6 +241,16 @@ export function secretDuTrone(scene: SceneState | null): { name: string; text: s
   if (!trone) return [];
   const trouble = phraseDuTrouble(trone);
   return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
+}
+
+/** Au plus tant de nouvelles que l'on ignore ici, les plus fraîches. */
+const NOUVELLES_DITES_AU_MJ = 3;
+
+/** V4-46 — ce que le personnage a vu ailleurs et que la route n'a pas encore apporté ici : les présents ne peuvent pas le savoir. */
+export function secretDesNouvelles(scene: SceneState | null): { name: string; text: string }[] {
+  if (!scene?.life || scene.life.locationId !== scene.locationId) return [];
+  const enAvance = nouvellesEnAvance({ sues: scene.nouvellesSues, delais: scene.delaisDeNouvelles, cityId: scene.life.cityId ?? null, heure: scene.time.day * 24 + scene.time.hour });
+  return enAvance.slice(-NOUVELLES_DITES_AU_MJ).map((e) => ({ name: "Ce qu'on ignore ici", text: phraseDeLIgnorance(e) }));
 }
 
 /**

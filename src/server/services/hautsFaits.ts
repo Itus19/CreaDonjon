@@ -41,6 +41,8 @@ export interface HautFaitAEcrire {
   victimeTemoin: boolean;
   origin: "engine" | "ai";
   proposalId: string | null;
+  /** V4-46 : la phrase du moteur, sans sujet, quand celle de la nature ne dit pas assez. */
+  phrase?: string;
 }
 
 /**
@@ -85,7 +87,7 @@ export async function ecrireHautsFaits(supabase: TypedClient, scene: ScenaDuHaut
       victimEntityId: f.victimId,
       factionEntityId: f.victimId ? (factionDeVictime.get(f.victimId) ?? null) : null,
       named: false,
-      summary: `${scene.pcName} ${phraseDuHautFait(f.kind, victime)}.`.slice(0, 300),
+      summary: `${scene.pcName} ${f.phrase ?? phraseDuHautFait(f.kind, victime)}.`.slice(0, 300),
       origin: f.origin,
       sourceEventId: scene.sessionEventId,
       proposalId: f.proposalId,

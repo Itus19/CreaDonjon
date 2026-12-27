@@ -141,6 +141,7 @@ import { frapperLePanVise, lirePanVise } from "@/src/server/services/pansDeMur";
 import { defendreLaSource, faireSurgirLaMenace } from "@/src/server/services/rencontresDeMenace";
 import { faireVivreLesIntrigues, weekOfDay } from "@/src/server/services/intrigues";
 import { faireVivreLAnneeDeJeu } from "@/src/server/services/mondeApresLePresent";
+import { annoncerLaNouvelle, connaitreLesDelais } from "@/src/server/services/nouvelles";
 import { rattraperLaVilleDeLaScene } from "@/src/server/services/rattrapageDeLaVille";
 import { getSessionEventById } from "@/src/server/repos/sessions";
 import { jetDeCompetenceDuServeur, preparerLaRoute, type TourDeRoute } from "@/src/server/services/voyage";
@@ -1367,6 +1368,12 @@ async function applyResolvedTurn(
       }
       // V3.2-109 — une semaine de jeu vient de passer : les intrigues de la ville avancent.
       if (weekOfDay(scene.time.day) !== semaineAvant) {
+        // V4-46 : la saison ou la guerre ont pu changer le temps des nouvelles (relu une fois par mois).
+        try {
+          scene = await connaitreLesDelais(supabase, { worldId: ctx.worldId, scene });
+        } catch (e) {
+          console.error("Délais des nouvelles non lus", e);
+        }
         try {
           // V3.2-145 : la session du tour, pour que « Annuler ce tour » défasse ce que les intrigues ont écrit.
           const sessionId = record.eventId ? (await getSessionEventById(supabase, record.eventId))?.session_id : undefined;
@@ -1391,6 +1398,17 @@ async function applyResolvedTurn(
         } catch (e) {
           console.error("Rattrapage de la ville interrompu", e);
         }
+      }
+      // V4-46 — le personnage annonce une nouvelle que la route n'a pas encore apportée ici.
+      try {
+        const annonce = await annoncerLaNouvelle(supabase, { scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, pcName: ctx.entityName, sessionEventId: record.eventId ?? null });
+        if (annonce) {
+          scene = annonce.scene;
+          faitsDesIntrigues.push(annonce.fait);
+        }
+      } catch (e) {
+        // Le tour passe d'abord : sans elle, le récit dit l'annonce, et la ville l'apprendra par la route.
+        console.error("Nouvelle annoncée non retenue", e);
       }
       if (survie) {
         // Puis chaque minuit que le tour a passé : les règles du SRD, la sauvegarde lancée ici.
