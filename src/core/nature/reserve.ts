@@ -8,6 +8,7 @@ import { seasonOf } from "../weather/season";
 import { weatherAt } from "../weather/weather";
 import type { Biome } from "../worldgen/biomes";
 import { GAME_SEED_NONE, seedForGame } from "../worldgen/gameSeed";
+import type { NatureDuPresent } from "../worldgen/history/present";
 import { SECHERESSE_DEFICIT } from "../worldgen/history/sim/climat";
 import { TERMES } from "../worldgen/history/sim/etat";
 import { CLIMAT_DU_BIOME } from "../worldgen/history/sim/monde";
@@ -26,7 +27,7 @@ import { PRELEVEMENTS_SUIVIS_MAX, PRESSION_MAX, type PrelevementGarde } from "./
  * Le calcul se fait en crans, de 0 à 4 (les cinq niveaux) :
  *
  *   base du biome et du relief × saison × météo récente × année de la région
- *   × présence des gens − pression, puis l'arrondi.
+ *   × histoire du pays × présence des gens − pression, puis l'arrondi.
  *
  * Aucune carte fixe : la saison se lit dans le climat du lieu, jamais dans un
  * nom de mois. Les coefficients sont des réglages maison, à ajuster au jeu.
@@ -48,6 +49,8 @@ export interface Contree {
   graineMeteo: number;
   /** La part de la pousse perdue cette année dans la région (0 : année ordinaire), d'après l'écart du climat et la sécheresse en cours. */
   perteDeLAnnee: number;
+  /** V4-79 : ce que l'histoire du monde a laissé de gibier et de prédateurs ; absent, comme à l'ordinaire. */
+  histoire?: NatureDuPresent;
 }
 
 export interface DateDeNature {
@@ -92,6 +95,8 @@ export interface OptionsDeContree {
   climatParDefaut?: WorldClimateDefault;
   /** Le relief d'un tronçon de route : il appartient à la contrée du site le plus proche, mais garde le sien. */
   relief?: readonly ReliefDeNature[];
+  /** V4-79 : la nature du présent autour du site (`natureDuPresent`). */
+  histoire?: NatureDuPresent | null;
 }
 
 export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river">, options: OptionsDeContree = {}): Contree {
@@ -111,6 +116,7 @@ export function contreeDuSite(site: Pick<WorldSite, "id" | "settlement" | "river
     climat,
     graineMeteo: deriveSeed(seedForGame(options.graineDePartie ?? GAME_SEED_NONE, settlement.seed), "meteo"),
     perteDeLAnnee: perteDeLAnnee(site),
+    ...(options.histoire ? { histoire: options.histoire } : {}),
   };
 }
 
@@ -230,12 +236,20 @@ function presenceDesGens(population: number): number {
   return Math.min(PRESENCE_MAX, Math.log(population / POPULATION_SANS_EFFET) / Math.log(GRANDE_VILLE / POPULATION_SANS_EFFET));
 }
 
+/** V4-79 — ce que l'histoire a laissé : le gros gibier en plein, le petit à moitié (il revient vite), les prédateurs en plein. */
+function facteurDeLHistoire(f: ReserveFamily, h: NatureDuPresent | undefined): number {
+  if (h === undefined) return 1;
+  if (f === "big_game") return h.gibier;
+  if (f === "small_game") return (1 + h.gibier) / 2;
+  return f === "predators" ? h.predateurs : 1;
+}
+
 // ——— Le niveau ———
 
 function niveau(c: Contree, date: DateDeNature, f: ReserveFamily, pression: Pression, meteo: MeteoRecente): NiveauDeReserve {
   const periode = periodeDe(c.climat, date.phase);
   const saison = f === "wood" || f === "predators" ? 1 : periode === null ? SAISON_INCONNUE : SAISON[f][periode];
-  const nature = Math.min(4, baseDe(c, f) * saison * facteurMeteo(f, meteo) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
+  const nature = Math.min(4, baseDe(c, f) * saison * facteurMeteo(f, meteo) * facteurDeLHistoire(f, c.histoire) * (1 - SENSIBLE_A_L_ANNEE[f] * c.perteDeLAnnee));
   // Les gens raréfient ce qui était là, ils ne l'éteignent pas à eux seuls.
   const avecLesGens = Math.min(nature, Math.max(1, nature * (1 - SENSIBLE_AUX_GENS[f] * presenceDesGens(c.population))));
   return NIVEAUX_DE_RESERVE[borner(Math.round(avecLesGens - (pression[f] ?? 0)), 0, 4)];

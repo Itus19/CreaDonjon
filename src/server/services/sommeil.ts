@@ -52,7 +52,8 @@ export async function nuitDuSommeil(
     // V4-240 : la menace qui rôdait sur ce tronçon au dernier tour de route.
     const menace = menaceDuTroncon(voyage.menaces, troncon);
     // V4-78 : les bêtes de la nuit sont celles de la contrée, au rythme de sa réserve.
-    const contree = contreeDuTroncon((await marchesDe(supabase, p.worldId))?.world.sites ?? [], troncon, voyage.kmFaits, reglages === "not_found" ? 0 : reglages.world_seed);
+    const marches = await marchesDe(supabase, p.worldId);
+    const contree = contreeDuTroncon(marches?.world.sites ?? [], troncon, voyage.kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, marches?.history);
     const betes = contree ? betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) : null;
     const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(betes ? { betes: betes.facteur } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
