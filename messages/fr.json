@@ -3297,6 +3297,144 @@
     "tombe": "{nom} tombe : {total} dégâts contondants.",
     "erreur": "La chute n'a pas pu être résolue."
   },
+  "demande": {
+    "genres": {
+      "sauvegarde": "Sauvegarde",
+      "test": "Test",
+      "initiative": "Initiative",
+      "reaction": "Réaction",
+      "opportunite": "Attaque d'opportunité",
+      "pret": "Action prête",
+      "chute": "Chute",
+      "vigilant": "Vigilant",
+      "jet": "Jet"
+    },
+    "genreEtQui": "{genre} · {qui}",
+    "mots": {
+      "passer": "Passer",
+      "plusTard": "Plus tard",
+      "garderPrete": "Garder prête",
+      "annuler": "Annuler",
+      "sansJet": "Sans jet",
+      "vraiDe": "Vrai dé",
+      "valider": "Valider"
+    },
+    "verbes": {
+      "lancer": "Lancer",
+      "lancerDes": "Lancer {des}d6",
+      "utiliser": "Utiliser",
+      "frapper": "Frapper",
+      "contrer": "Contrer",
+      "soigner": "Soigner",
+      "attirer": "Attirer",
+      "relever": "Relever",
+      "danser": "Danser",
+      "seReplacer": "Se replacer",
+      "liberer": "Libérer le sort",
+      "reculer": "Reculer",
+      "tomber": "Tomber",
+      "sePoser": "Se pose sans dommage",
+      "echanger": "Échanger",
+      "relancer": "Relancer",
+      "continuer": "Continuer sans attendre"
+    },
+    "phrases": {
+      "resiste": "Résiste à {label}",
+      "dd": "DD {dd}",
+      "ca": "CA {dd}",
+      "initiative": "Le combat commence.",
+      "total": "Total {total}",
+      "totalIssue": "Total {total} · {issue}",
+      "reactionAuJet": "{regle} : {jet}",
+      "opportunite": "{vue, select, mj {{partant} quitte l'allonge de {attaquant}.} other {{partant} quitte ton allonge.}}",
+      "represailles": "{vue, select, mj {{source} vient de toucher {reacteur} au contact.} other {{source} vient de te frapper au contact.}}",
+      "contresort": "{vue, select, mj {{source} lance un sort : {reacteur} peut le contrer.} other {{source} lance un sort : tu peux le contrer.}}",
+      "soin": "{vue, select, mj {L'effet de {reacteur} prend fin : qui récupère {pv} PV ?} other {Ton effet prend fin : qui récupère {pv} PV ?}}",
+      "soinSansMontant": "{vue, select, mj {L'effet de {reacteur} prend fin : qui soigne-t-il ?} other {Ton effet prend fin : qui soigne-t-il ?}}",
+      "attirer": "{vue, select, mj {{source} commence son tour : {reacteur} peut l'attirer.} other {{source} commence son tour près de toi : l'attirer à tes côtés ?}}",
+      "rattraper": "{vue, select, mj {{source} tombe à 0 PV : {reacteur} peut l'aider à se relever.} other {{source} tombe à 0 PV : tu peux l'aider à se relever.}}",
+      "danse": "{vue, select, mj {{source} finit son tour au contact de {reacteur}, qui peut danser.} other {{source} finit son tour à ton contact : tu peux danser.}}",
+      "ordreFrapper": "{vue, select, mj {{reacteur} reçoit l'ordre de frapper {source} : +1d{faces} aux dégâts.} other {On t'ordonne de frapper {source} : +1d{faces} aux dégâts si tu touches.}}",
+      "ordreSeReplacer": "{vue, select, mj {{reacteur} reçoit l'ordre de se replacer : la moitié de sa Vitesse, sans attaque d'opportunité de {source}.} other {On t'ordonne de te replacer : la moitié de ta Vitesse, sans attaque d'opportunité de {source}.}}",
+      "pret": "{nom} tient {action}, quand {declencheur}. C'est le tour de {cible}.",
+      "chute": "{vue, select, mj {{nom} tombe de {m} m : {des}d6 contondants, puis À terre.} other {Tu tombes de {m} m : {des}d6 contondants, puis À terre.}}",
+      "chuteSansDegats": "{vue, select, mj {{nom} tombe de {m} m : moins de 3 m, aucun dégât.} other {Tu tombes de {m} m : moins de 3 m, aucun dégât.}}",
+      "vigilant": "Avec qui échanger ton Initiative ({rang}) ?",
+      "vigilantSansRang": "Avec qui échanger ton Initiative ?",
+      "vigilantRecue": "{nom} veut échanger son Initiative avec toi : tu passerais de {moi} à {rang}.",
+      "vigilantAttente": "En attente de {nom}…"
+    },
+    "details": {
+      "reaction": "La réaction de ce round",
+      "contresort": "Contresort ou Voleur de sorts · la réaction, et un emplacement pour Contresort. Le sort attend.",
+      "soin": "Sans réponse avant la fin du tour, la créature cochée est soignée.",
+      "attirer": "La réaction : si sa sauvegarde échoue, elle arrive à 1,50 m et sa Vitesse tombe à 0 jusqu'à la fin du tour.",
+      "rattraper": "La réaction et une utilisation de la ressource.",
+      "danse": "La réaction et une Inspiration bardique.",
+      "ordre": "La réaction. L'ordre tombe à la fin du tour.",
+      "rangMj": "{rang} · le MJ répond",
+      "inspiration": "Tu as l'Inspiration héroïque : relancer ce dé ?"
+    },
+    "choix": {
+      "initiative": "Avant le jet",
+      "frappes": "Frappe malicieuse ({max} au plus)",
+      "secondeCible": "Aussi près de la main du mage",
+      "autreCible": "Vise aussi",
+      "allieOrdonne": "Qui reçoit l'ordre",
+      "soigne": "Qui soigner",
+      "place": "Où aller",
+      "entrainer": "Entraîner",
+      "frappeAMainsNues": "Frappe à mains nues",
+      "frapperDAbord": "Frapper {source} d'abord",
+      "cout": "{cout}d{faces}",
+      "reserve": "{des}d{faces} → {reste}d{faces}",
+      "raison": "{nom} : {raison}"
+    },
+    "refus": {
+      "no_poisoner_kit": "il faut une trousse d'empoisonneur",
+      "target_too_large": "la cible est trop grande",
+      "too_many": "maximum atteint",
+      "not_enough_dice": "pas assez de dés",
+      "table": "à la table, le MJ tranche",
+      "neutralise": "Neutralisé"
+    },
+    "actionPrete": {
+      "attaque": "une attaque prête",
+      "recul": "un déplacement prêt",
+      "sort": "un sort prêt"
+    },
+    "declencheur": {
+      "approche": "un ennemi arrive à portée",
+      "attaque": "un ennemi attaque",
+      "sort": "un ennemi lance un sort",
+      "sortie": "un ennemi sort ou s'enfuit"
+    },
+    "fil": {
+      "contresort": "{nom} lance {sort} : utiliser {regle} ?",
+      "unSort": "un sort",
+      "represailles": "{nom} te frappe : utiliser {regle} ?",
+      "rattrapage": "{cible} tombe à 0 PV : utiliser {regle} pour l'aider à se relever ?",
+      "branches": "{nom} commence son tour : utiliser {regle} pour l'attirer près de toi ?",
+      "pret": "{nom} déclenche ton action prête. Qui vises-tu ?",
+      "pretSort": "{nom} déclenche ton action prête : sur qui libérer {sort} ?",
+      "pretRecul": "{nom} déclenche ton recul préparé.",
+      "place": "Où te places-tu ?"
+    },
+    "repondues": {
+      "passe": "Passé",
+      "frappe": "Frappé au passage",
+      "reagi": "Réaction jouée",
+      "gardee": "Gardée prête",
+      "recule": "Reculé",
+      "vise": "Visé : {nom}"
+    },
+    "changeraitLIssue": "Changerait l'issue",
+    "total": "Total des dés",
+    "pile": {
+      "titre": "{n, plural, one {Une demande t'attend} other {# demandes t'attendent}}",
+      "suite": "{n, plural, one {Une autre demande attend} other {# autres demandes attendent}}"
+    }
+  },
   "fenetreDemande": {
     "titreTest": "Test demandé · pour {nom}",
     "titreReaction": "Réaction possible · pour {nom}",

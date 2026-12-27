@@ -3296,6 +3296,144 @@
     "tombe": "{nom} falls: {total} bludgeoning damage.",
     "erreur": "The fall could not be resolved."
   },
+  "demande": {
+    "genres": {
+      "sauvegarde": "Saving throw",
+      "test": "Check",
+      "initiative": "Initiative",
+      "reaction": "Reaction",
+      "opportunite": "Opportunity attack",
+      "pret": "Readied action",
+      "chute": "Fall",
+      "vigilant": "Alert",
+      "jet": "Roll"
+    },
+    "genreEtQui": "{genre} · {qui}",
+    "mots": {
+      "passer": "Pass",
+      "plusTard": "Later",
+      "garderPrete": "Keep ready",
+      "annuler": "Cancel",
+      "sansJet": "No roll",
+      "vraiDe": "Real die",
+      "valider": "Confirm"
+    },
+    "verbes": {
+      "lancer": "Roll",
+      "lancerDes": "Roll {des}d6",
+      "utiliser": "Use",
+      "frapper": "Strike",
+      "contrer": "Counter",
+      "soigner": "Heal",
+      "attirer": "Pull",
+      "relever": "Raise",
+      "danser": "Dance",
+      "seReplacer": "Reposition",
+      "liberer": "Release the spell",
+      "reculer": "Fall back",
+      "tomber": "Fall",
+      "sePoser": "Lands unharmed",
+      "echanger": "Swap",
+      "relancer": "Reroll",
+      "continuer": "Continue without waiting"
+    },
+    "phrases": {
+      "resiste": "Resist {label}",
+      "dd": "DC {dd}",
+      "ca": "AC {dd}",
+      "initiative": "Combat begins.",
+      "total": "Total {total}",
+      "totalIssue": "Total {total} · {issue}",
+      "reactionAuJet": "{regle}: {jet}",
+      "opportunite": "{vue, select, mj {{partant} leaves {attaquant}'s reach.} other {{partant} leaves your reach.}}",
+      "represailles": "{vue, select, mj {{source} just hit {reacteur} in melee.} other {{source} just struck you in melee.}}",
+      "contresort": "{vue, select, mj {{source} casts a spell: {reacteur} can counter it.} other {{source} casts a spell: you can counter it.}}",
+      "soin": "{vue, select, mj {{reacteur}'s effect ends: who regains {pv} HP?} other {Your effect ends: who regains {pv} HP?}}",
+      "soinSansMontant": "{vue, select, mj {{reacteur}'s effect ends: who does it heal?} other {Your effect ends: who does it heal?}}",
+      "attirer": "{vue, select, mj {{source} starts its turn: {reacteur} can pull it.} other {{source} starts its turn near you: pull it to your side?}}",
+      "rattraper": "{vue, select, mj {{source} drops to 0 HP: {reacteur} can help them up.} other {{source} drops to 0 HP: you can help them up.}}",
+      "danse": "{vue, select, mj {{source} ends its turn next to {reacteur}, who can dance.} other {{source} ends its turn next to you: you can dance.}}",
+      "ordreFrapper": "{vue, select, mj {{reacteur} is ordered to strike {source}: +1d{faces} damage.} other {You are ordered to strike {source}: +1d{faces} damage on a hit.}}",
+      "ordreSeReplacer": "{vue, select, mj {{reacteur} is ordered to reposition: half their Speed, no opportunity attack from {source}.} other {You are ordered to reposition: half your Speed, no opportunity attack from {source}.}}",
+      "pret": "{nom} holds {action}, when {declencheur}. It is {cible}'s turn.",
+      "chute": "{vue, select, mj {{nom} falls {m} m: {des}d6 bludgeoning, then Prone.} other {You fall {m} m: {des}d6 bludgeoning, then Prone.}}",
+      "chuteSansDegats": "{vue, select, mj {{nom} falls {m} m: less than 3 m, no damage.} other {You fall {m} m: less than 3 m, no damage.}}",
+      "vigilant": "Swap your Initiative ({rang}) with whom?",
+      "vigilantSansRang": "Swap your Initiative with whom?",
+      "vigilantRecue": "{nom} wants to swap Initiative with you: you would go from {moi} to {rang}.",
+      "vigilantAttente": "Waiting for {nom}…"
+    },
+    "details": {
+      "reaction": "The reaction this round",
+      "contresort": "Counterspell or Spell Thief · the reaction, and a slot for Counterspell. The spell is waiting.",
+      "soin": "Without an answer before the end of the turn, the checked creature is healed.",
+      "attirer": "The reaction: on a failed save, it lands 1.5 m away and its Speed drops to 0 until the end of the turn.",
+      "rattraper": "The reaction and one use of the resource.",
+      "danse": "The reaction and one Bardic Inspiration.",
+      "ordre": "The reaction. The order lapses at the end of the turn.",
+      "rangMj": "{rang} · the GM answers",
+      "inspiration": "You have Heroic Inspiration: reroll this die?"
+    },
+    "choix": {
+      "initiative": "Before the roll",
+      "frappes": "Cunning Strike ({max} at most)",
+      "secondeCible": "Also near the mage hand",
+      "autreCible": "Also targets",
+      "allieOrdonne": "Who receives the order",
+      "soigne": "Whom to heal",
+      "place": "Where to go",
+      "entrainer": "Bring along",
+      "frappeAMainsNues": "Unarmed strike",
+      "frapperDAbord": "Strike {source} first",
+      "cout": "{cout}d{faces}",
+      "reserve": "{des}d{faces} → {reste}d{faces}",
+      "raison": "{nom}: {raison}"
+    },
+    "refus": {
+      "no_poisoner_kit": "requires a poisoner's kit",
+      "target_too_large": "the target is too large",
+      "too_many": "maximum reached",
+      "not_enough_dice": "not enough dice",
+      "table": "at the table, the GM decides",
+      "neutralise": "Incapacitated"
+    },
+    "actionPrete": {
+      "attaque": "a readied attack",
+      "recul": "a readied move",
+      "sort": "a readied spell"
+    },
+    "declencheur": {
+      "approche": "an enemy comes within reach",
+      "attaque": "an enemy attacks",
+      "sort": "an enemy casts a spell",
+      "sortie": "an enemy leaves or flees"
+    },
+    "fil": {
+      "contresort": "{nom} casts {sort}: use {regle}?",
+      "unSort": "a spell",
+      "represailles": "{nom} strikes you: use {regle}?",
+      "rattrapage": "{cible} drops to 0 HP: use {regle} to help them up?",
+      "branches": "{nom} starts their turn: use {regle} to pull them near you?",
+      "pret": "{nom} triggers your readied action. Who do you target?",
+      "pretSort": "{nom} triggers your readied action: on whom do you release {sort}?",
+      "pretRecul": "{nom} triggers your readied retreat.",
+      "place": "Where do you move?"
+    },
+    "repondues": {
+      "passe": "Passed",
+      "frappe": "Struck in passing",
+      "reagi": "Reaction used",
+      "gardee": "Kept ready",
+      "recule": "Fell back",
+      "vise": "Targeted: {nom}"
+    },
+    "changeraitLIssue": "Would change the outcome",
+    "total": "Dice total",
+    "pile": {
+      "titre": "{n, plural, one {One request awaits you} other {# requests await you}}",
+      "suite": "{n, plural, one {One other request is waiting} other {# other requests are waiting}}"
+    }
+  },
   "fenetreDemande": {
     "titreTest": "Check requested · for {nom}",
     "titreReaction": "Reaction available · for {nom}",
