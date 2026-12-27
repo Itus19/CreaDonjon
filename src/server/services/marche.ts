@@ -12,6 +12,8 @@ import { zSettlementBlockData, type SettlementBlockData } from "@/src/core/schem
 import { prixMultiplie, suitLePays } from "@/src/core/rules/priceList";
 import type { AbstractWorld } from "@/src/core/worldgen/world";
 import { zGeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
+import { natureDuPresent } from "@/src/core/worldgen/history/present";
+import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
 import { faitDeLaReserveFr, faitDuPrixFr } from "@/src/i18n/denreesFr";
@@ -46,6 +48,8 @@ type TypedClient = SupabaseClient<Database>;
 export interface MarchesGardes {
   /** V4-86 : la carte du monde elle-même, pour les nouvelles qui courent d'une ville à l'autre. Jamais envoyée au client. */
   world: AbstractWorld;
+  /** V4-79 : le résumé de son histoire, pour la nature du présent. */
+  history?: HistorySummary;
   commerce: CommerceDuMonde;
   /** La ville de la carte dont chaque page est née. */
   siteDeLaPage: ReadonlyMap<string, string>;
@@ -65,6 +69,7 @@ async function calculer(supabase: TypedClient, blockId: string): Promise<Marches
   const parVille = new Map<string, Marche | null>();
   return {
     world: lu.data.world,
+    ...(lu.data.history ? { history: lu.data.history } : {}),
     commerce: {
       ...commerce,
       marche: (siteId) => {
@@ -157,7 +162,7 @@ export async function carteAuMarche(
     ]);
     const scene = p.scene ?? partie?.scene;
     const graine = partie ? parseTableSettings(partie.tableSettings).world_seed : graineDeLaPartie;
-    const contree = site ? contreeDuSite(site, { graineDePartie: graine }) : contreeDeLaVille(ville!.id, ville!.settlement, graine);
+    const contree = site ? contreeDuSite(site, { graineDePartie: graine, histoire: natureDuPresent(marches?.history, site.id) }) : contreeDeLaVille(ville!.id, ville!.settlement, graine);
     return paysDeLaSemaine({ contree, jour: scene?.time.day ?? 1, calendrier, prelevements: scene?.prelevements ?? [] });
   }
 }

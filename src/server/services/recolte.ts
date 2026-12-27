@@ -17,10 +17,11 @@ import { TERRAIN_RULES, type TravelTerrain } from "@/src/core/voyage/terrain";
 import { exposureHere } from "@/src/core/weather/perceived";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 import type { Biome } from "@/src/core/worldgen/biomes";
+import { natureDuPresent } from "@/src/core/worldgen/history/present";
 import type { WorldSite } from "@/src/core/worldgen/world";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
-import { marchesDe } from "@/src/server/services/marche";
+import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { blocsDEspece, ecrireLesPages, especesConnues, type BlocsDEspece } from "@/src/server/services/pagesDeLaNature";
 import { mangerLesTrouvailles, rangerLesTrouvailles } from "@/src/server/services/plantes";
 import { serverRng } from "@/src/server/services/rng";
@@ -46,6 +47,8 @@ export interface RecolteDuTour {
   /** `null` : la phrase cherchait là où il n'y a rien à cueillir ; le temps n'est pas compté. */
   heure: {
     visee: Visee;
+    /** V4-98 : la contrée fouillée, dont les signes se voient. */
+    contree: string;
     total: number;
     eauL: number;
     trouvailles: TrouvailleVue[];
@@ -64,6 +67,14 @@ export interface PaysDuTour {
   terrain: TravelTerrain;
   reglages: ReturnType<typeof parseTableSettings>;
   graineDuMonde: number;
+}
+
+/** La ville de la carte dont dépend l'endroit : la plus proche en route, sinon celle de la scène ou d'un lieu parent. */
+export function contreeDeLaScene(scene: SceneState, marches: Pick<MarchesGardes, "siteDeLaPage"> | null, liens: Parameters<typeof placeChain>[1]): string | null {
+  const troncon = scene.voyage?.troncons[scene.voyage.index];
+  if (scene.voyage && troncon) return siteDuTroncon(troncon, scene.voyage.kmFaits);
+  const parente = placeChain(scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
+  return villeDeLaScene(scene) ?? parente ?? scene.alentour?.siteId ?? null;
 }
 
 /**
@@ -92,13 +103,12 @@ export async function paysDuTour(supabase: TypedClient, p: { scene: SceneState; 
   }
 
   const reglages = parseTableSettings(reglagesBruts);
-  const parente = placeChain(p.scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
-  const siteId = p.scene.voyage && troncon ? siteDuTroncon(troncon, p.scene.voyage.kmFaits) : (villeDeLaScene(p.scene) ?? parente ?? p.scene.alentour?.siteId ?? null);
+  const siteId = contreeDeLaScene(p.scene, marches, liens);
   const site: WorldSite | undefined = marches?.world.sites.find((s) => s.id === siteId);
   const terrainDeRoute = troncon?.terrain ?? null;
   const relief = terrainDeRoute ? reliefDuTroncon(terrainDeRoute, site) : undefined;
   const contree = site
-    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, ...(relief ? { relief } : {}) })
+    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, histoire: natureDuPresent(marches?.history, site.id), ...(relief ? { relief } : {}) })
     : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
   return { contree, terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0 };
 }
@@ -132,7 +142,7 @@ export async function tenterUneRecolte(
   const apport = apportDeCueillette(serverRng.nextInt(6) + 1, serverRng.nextInt(6) + 1, p.modSagesse);
   if (visee === "eau") {
     const eauL = total >= TERRAIN_RULES[terrain].foragingDc ? apport.eauL : 0;
-    return { heure: { visee, total, eauL, trouvailles: [], especes: [], prelevements: null }, fait: phraseDeRecolte({ visee, total, trouvailles: [], eauL }) };
+    return { heure: { visee, contree: contree.id, total, eauL, trouvailles: [], especes: [], prelevements: null }, fait: phraseDeRecolte({ visee, total, trouvailles: [], eauL }) };
   }
   const gardes = p.scene.prelevements ?? [];
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
@@ -144,7 +154,7 @@ export async function tenterUneRecolte(
   // Chercher sa pitance rapporte aussi de l'eau, comme avant (SRD) ; ramasser du bois ou des simples, non.
   const eauL = recolte && recolte.famille !== "wood" && recolte.famille !== "herbs" ? apport.eauL : 0;
   return {
-    heure: { visee, total, eauL, trouvailles, especes, prelevements: recolte ? noterUnPrelevement(gardes, { contree: contree.id, famille: recolte.famille, quantite: 1, date }) : null },
+    heure: { visee, contree: contree.id, total, eauL, trouvailles, especes, prelevements: recolte ? noterUnPrelevement(gardes, { contree: contree.id, famille: recolte.famille, quantite: 1, date }) : null },
     fait: phraseDeRecolte({ visee, total, trouvailles, eauL }),
   };
 }

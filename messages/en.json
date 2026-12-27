@@ -2150,6 +2150,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Land marked by magic",
+        "signesDeMagie": "Signs of magic",
+        "niveaux": {
+          "faint": "Faint imprint",
+          "marked": "Clear imprint",
+          "strong": "Strong imprint"
+        },
+        "teintes": {
+          "fire": "fire",
+          "cold": "cold",
+          "storm": "storm",
+          "life": "life",
+          "death": "death",
+          "mind": "mind",
+          "shadow": "shadow",
+          "light": "light"
+        },
+        "origines": {
+          "source": "a natural source",
+          "artefact": "an ancient object",
+          "mage_war": "a war of mages",
+          "magic_disaster": "a magical disaster",
+          "power": "a power settled there",
+          "marked_place": "a cursed or sacred place"
+        },
+        "empreinte": "{niveau}, tint: {teinte}. Origin: {origine}.",
+        "empreinteVoisine": "{niveau}, tint: {teinte}. Origin: {origine}, in a neighbouring land.",
+        "appris": {
+          "sign": "seen on the spot",
+          "arcana": "read with an Arcana check",
+          "told": "told by {qui}"
+        }
+      },
       "vide": "Nothing found here yet.",
       "plante": "Plant, {famille}",
       "bete": "Beast, {famille}",

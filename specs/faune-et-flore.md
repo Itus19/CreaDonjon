@@ -117,6 +117,33 @@ Choix de l'auteur (9 décembre 2026) : toute plante et toute bête peut avoir un
 
 Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fire`, `cold`, `storm`, `life`, `death`, `mind`, `shadow`, `light`. Une source naturelle tire la sienne ; un fait d'histoire la donne (une guerre de feu laisse `fire`).
 
+*Règles de construction de V4-98 (27 décembre 2026), écrites d'après ces choix ; à relire par Fable. Elles vivent ici plutôt qu'au §12 de l'histoire : l'empreinte lit l'histoire, elle n'y entre pas.* Code : `src/core/nature/empreinte.ts`.
+
+Une **contrée** est le pays d'une ville de la carte, comme pour la réserve (§4). Une marque a une **force** de 0 à 3 : faible dès 0,5, nette dès 1,5, forte dès 2,5. La plus forte donne le niveau et la teinte ; les marques ne s'ajoutent pas.
+
+| Ce qui marque | Force au plus haut | Rythme |
+|---|---|---|
+| source naturelle | 2, ou 3 pour une sur trois | toujours là |
+| guerre de mages | 2,2 | d'un coup |
+| catastrophe magique | 3 | d'un coup |
+| puissance installée | 3 | un degré par trente ans |
+| lieu maudit ou sacré | 2,4 | un degré par cinquante ans |
+| artefact resté en place | 1,2 | un degré par siècle |
+
+- **S'effacer** : la cause partie, la marque perd un degré par siècle. Une guerre de mages est nette, faible au bout d'un siècle, nulle avant trois.
+- **Déborder** : une voisine par la terre, à cent kilomètres au plus, en reçoit quatre dixièmes.
+- **Les sources** : une pour soixante contrées, de une à huit par monde, jamais deux voisines, et une forte pour vingt contrées au plus. Le tirage préfère les volcans, les montagnes, les marais, les glaces et les grandes forêts, loin des villes de plus de 10 000 âmes ; la teinte suit le biome et le relief.
+- **Les faits** : les artefacts de l'histoire (V3.2-199) comptent déjà. Les guerres de mages, les catastrophes magiques, les puissances et les lieux marqués attendent V4-42, qui les ajoutera dans `faitsMagiques` ; leurs règles sont écrites et testées.
+- **Mesures** sur Anteau (681 villes, 2 000 ans, cinq graines) : une à trois contrées fortes, cinq à sept nettes, une quarantaine faibles, donc plus de neuf sur dix sans magie. Un calcul prend 0,5 ms ; la simulation annuelle n'en fait aucun.
+
+**L'apprendre en jeu** (`src/core/nature/terreMarquee.ts`). Rien ne dit d'office qu'une terre est marquée :
+
+- **un signe vu** : une heure de cueillette montre celui d'une terre forte, ou d'une terre nette avec 15 en Survie ; une traque de quatre heures montre les deux. Un signe par teinte, sans la nommer ;
+- **un test d'Arcanes** (« je sonde la magie de ces terres ») : DD 10, 15 ou 20 pour une marque forte, nette ou faible. Il donne le niveau, la teinte et l'origine. Un test par contrée et par jour. Sous 20, une terre sans magie répond comme un échec ;
+- **quelqu'un du pays** (« je demande si ces bois sont maudits ») : tout le monde connaît les signes d'une terre nette ou forte ; une personne du métier (prêtre, druide, mage, érudit) nomme l'empreinte, même faible.
+
+La page du lieu le garde en tête de ses « Trouvailles », avec sa date et qui l'a dit : un souvenir, pas l'empreinte du jour. Une simple rumeur n'efface pas une lecture complète.
+
 **Les plantes altérées.** Dans une contrée marquée, une cueillette a une petite chance, selon le niveau, de trouver un pied altéré de l'espèce tirée. Sa propriété se décide en deux temps, à graine fixe (monde, espèce) :
 
 1. **Le cas courant : ce que la plante fait déjà, en mieux.** Comestible : elle nourrit plus. Médicinale : le remède est d'un cran plus fort. Toxique : le poison d'un cran plus fort. Bois : plus dur. Fibre : plus solide. Teinture : une couleur qui ne passe pas.
@@ -133,15 +160,29 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 
 ## 6. Dans l'histoire du monde
 
-Une couche « nature », annuelle, par ville, dans `src/core/worldgen/history/sim/` (règles communes de `specs/histoire-du-monde.md` §12) : deux indices, le gibier et les prédateurs du pays. Elle **réagit** aux autres couches et n'ajoute aucun dé nu (§12.6) :
+*Règles de construction de V4-79 (27 décembre 2026), écrites d'après les choix de l'auteur du 9 décembre ; à relire par Fable.* Code : `src/core/worldgen/history/sim/nature.ts`, dans les règles communes de `specs/histoire-du-monde.md` §12.
 
-- une année froide ou sèche fait baisser le gibier ;
-- une famine pousse à chasser : le gibier s'effondre, ce qui aggrave l'année suivante ;
-- une guerre ou une épidémie vide les campagnes : le gibier revient, les loups aussi ;
-- un gibier effondré avec beaucoup de prédateurs donne un « hiver des loups » aux portes des villages ;
-- une réponse possible d'un État (V4-36) : mettre une forêt en défens, ce qui crée le braconnage (V4-47).
+**Le modèle.** Une couche annuelle, après la population. Deux indices par ville, le **gibier** et les **prédateurs** du pays ; 1 veut dire : ce que ce pays porte une année ordinaire, avec les gens que la carte y met. La couche **réagit** aux autres et n'ajoute aucun dé (§12.6). Elle ne leur rend rien : ni les récoltes ni les populations ne lisent le gibier, donc l'histoire et la convergence vers le présent sont les mêmes avec ou sans elle (un test le vérifie).
 
-Au présent de la partie, ces indices deviennent la pression de départ des contrées. Le budget de temps de la spec (§12.9) se mesure avant et après.
+| Ce qui arrive | Effet |
+|---|---|
+| le temps passe | le gibier revient de 12 % de l'écart par an vers ce que le pays porte |
+| la ville se vide, ou déborde | le pays porte jusqu'à 35 % de plus, ou 30 % de moins |
+| guerre de son État, épidémie dans la ville | les campagnes se vident : le pays porte 20 points de plus, pour le gibier et pour les loups |
+| mauvaise année (récolte sous 0,85) | les bêtes perdent 40 % de ce qui manque à ce seuil |
+| famine | on chasse à proportion du manque, 60 % du gibier au plus |
+| les prédateurs | ils suivent le gibier de 10 % de l'écart par an, donc avec des années de retard |
+
+**Les événements**, un par région :
+
+- **Gibier décimé** : une ville passe sous 0,5. Il s'écrit à sa fin (tout le pays est revenu à 0,7), avec sa cause : la famine, ou ce qui a perdu les récoltes (sécheresse, froid, éruption, sauterelles), et l'événement d'où elle vient.
+- **Hiver des loups** : gibier décimé, prédateurs encore au-dessus de 0,9, et une année froide. Sa cause garde les deux chiffres et le gibier décimé qu'il suit. La battue ramène les loups à 60 % ; il n'y en a qu'un tant que le gibier n'est pas revenu.
+
+**Dans le jeu.** Le résumé garde les villes qui s'écartent de l'ordinaire (`present.nature`, en dixièmes). La réserve de la contrée (§4) les lit : le gros gibier et les prédateurs en plein, le petit gibier à moitié. Chasse, traque et rencontres de la route suivent donc l'histoire. À l'arrivée dans une ville (V3.2-201), l'année du gibier se joue à l'automne, et le résumé la retient. Un monde plus ancien n'a rien : ses contrées sont à l'ordinaire, jusqu'à ce qu'une année y passe.
+
+**Mesures** (Anteau, 681 villes, 27 décembre) : 145 ms à 2 000 ans pour un budget de 150 ms. Un pays connaît un gibier décimé tous les 120 ans environ, un hiver des loups tous les 600 ans (tous les 400 ans sur les trois premiers siècles). La frise garde une cinquantaine d'hivers des loups à 300 ans, une vingtaine à 2 000 ans.
+
+**Plus tard.** La forêt mise en défens par un État est une réponse à une crise (V4-36) ; le braconnage la suit (V4-47). Le bois coupé et la terre usée relèvent de V4-40.
 
 ## 7. Ce qu'on ne fait pas
 

@@ -131,7 +131,7 @@ import { identificationDuTourSolo, sauvegardeDuPj } from "@/src/server/services/
 import { maledictionsAuReposLong } from "@/src/server/services/maledictionsEtIdentification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import { motsDeLaPiece, planDeLaPiece, placerDansLePlan, type PlanDuLieu } from "@/src/server/services/scenePlan";
-import { estUneFouille } from "@/src/server/services/checkClues";
+import { estUneFouille, totalDuTest } from "@/src/server/services/checkClues";
 import { readSearchScope, searchMinutes } from "@/src/core/rules/searchReach";
 import type { TurnOutcome } from "@/lib/solo/types";
 import { applyResolvedEffects, fireActorTriggers } from "@/src/server/services/targetedRoll";
@@ -155,6 +155,8 @@ import { mangerSurPlace } from "@/src/core/nature/recolte";
 import { gesteDePlanteSolo, testDeNature } from "@/src/server/services/plantes";
 import { depecageEcrit, depecer, type Depecage } from "@/src/core/nature/traque";
 import { approcherLaBete, jeterLesViandes, rangerLaCarcasse, tenterUneTraque, type TraqueDuTour } from "@/src/server/services/traque";
+import { SURVIE_POUR_LE_SIGNE } from "@/src/core/nature/terreMarquee";
+import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terreMarquee";
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
@@ -1180,6 +1182,8 @@ async function applyResolvedTurn(
   let traque: TraqueDuTour | null = null;
   let depecage: Depecage | null = null;
   const faitsDeLaTraque: string[] = [];
+  // V4-98 : un signe de magie vu dans le pays ce tour.
+  let signeDeMagie: string | null = null;
   let faitsDuRacket: string[] = [];
   let confrontationEnAttente = false;
   const faitsDesIntrigues: string[] = [];
@@ -1314,6 +1318,15 @@ async function applyResolvedTurn(
         } catch (e) {
           // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
           console.error("Récolte non jouée", e);
+        }
+      }
+      // V4-98 — des heures à battre le pays montrent les signes d'une terre marquée ; quatre heures de traque en laissent le temps à tout le monde.
+      const contreeBattue = recolte?.heure?.contree ?? traque?.contree;
+      if (contreeBattue && dangersDuTour?.contexte) {
+        try {
+          signeDeMagie = await signeDeLaTerre(supabase, { scene, worldId: ctx.worldId, userId: params.callerId, calendrier: dangersDuTour.contexte.calendar, contree: contreeBattue, survie: recolte?.heure?.total ?? SURVIE_POUR_LE_SIGNE });
+        } catch (e) {
+          console.error("Signe d'une terre marquée non lu", e);
         }
       }
       // V4-89 — « je forge une épée longue » : des journées de 8 heures de travail, jouées par le moteur une à une.
@@ -2076,6 +2089,18 @@ async function applyResolvedTurn(
   } catch (e) {
     console.error("[V4-95] Identification du tour impossible", e);
   }
+  // V4-98 — sonder la magie du pays, ou demander à quelqu'un d'ici si ces terres sont maudites.
+  let faitDeLaTerre: string | null = null;
+  if (scene && dangersDuTour?.contexte) {
+    try {
+      faitDeLaTerre = await gesteSurLaTerreSolo(supabase, {
+        scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId, nom: ctx.entityName, calendrier: dangersDuTour.contexte.calendar,
+        modArcanes: ctx.sheet.skills.arcana.mod, jetDuTour: totalDuTest(record.detail, "arcana"),
+      });
+    } catch (e) {
+      console.error("Magie du pays non lue", e);
+    }
+  }
   marque("nuit, épuisement, survie et repos");
   // V4-111 (brique A5) : l'horloge du tour a pu passer l'aube ; les charges des objets reviennent (dés du serveur).
   let faitsDeLAube: string[] = [];
@@ -2104,7 +2129,7 @@ async function applyResolvedTurn(
       }
     }
   }
-  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
+  const extra = [...(route?.faits ?? []), ...faitsDuRacket, ...(recolte ? [recolte.fait] : []), ...faitsDeLaRecolte, ...faitsDeLaTraque, signeDeMagie, faitDeLaTerre, elapsedChange, ...faitsDeLaNuit, ...faitsDuPlan, ...faitsDuVol, ...(survie?.faits ?? []), ...faitsDeLaVie, ...faitsDesIntrigues, ...(souffle?.faits ?? []), ...faitsDuMilieu, reposChange, faitDIdentification, ...faitsDeLAube, ...faitsDesAfflictions].filter((c): c is string => c !== null);
 
   // V4-64 : un geste hors budget est signalé, jamais refusé (ADR 0029).
   // V4-105 (D8) : un état l'interdit (Neutralisé, Étourdi…) : le journal le dit, en clair.
