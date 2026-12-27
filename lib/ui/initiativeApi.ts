@@ -217,7 +217,7 @@ export function lancerJetCibleJoueur(campaignId: string, combatId: string, corps
   return post<ReponseJetCible>(`${base(campaignId)}/${combatId}/player-targeted-roll`, corps, parDefaut);
 }
 
-/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Terminé ») : une requête, pas une par case. */
+/** V4-161 : le MJ écrit toutes les cases d'obstacle du plan d'un bloc (« Valider ») : une requête, pas une par case. */
 export function ecrireObstaclesDuPlan(campaignId: string, combatId: string, obstacles: readonly Obstacle[], parDefaut: string): Promise<{ count: number }> {
   return appeler<{ count: number }>(`${base(campaignId)}/${combatId}/obstacles`, { method: "PUT", headers: ENTETES_JSON, body: JSON.stringify({ obstacles }) }, parDefaut);
 }

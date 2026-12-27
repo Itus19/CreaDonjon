@@ -617,7 +617,7 @@ export default function InitiativeTracker({
     return reponse.movement;
   }
 
-  /** V4-161 : « Terminé » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
+  /** V4-161 : « Valider » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
   async function enregistrerObstacles(obstacles: readonly Obstacle[]) {
     if (!combat) return;
     await api.ecrireObstaclesDuPlan(campaignId, combat.id, obstacles, t("plan.erreurObstacles"));

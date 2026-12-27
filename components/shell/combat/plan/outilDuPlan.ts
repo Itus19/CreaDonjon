@@ -1,29 +1,25 @@
-import type { OutilDePeinture } from "@/lib/ui/obstaclesPlan";
+import type { BilanDePeinture } from "@/lib/ui/plan/peinture";
 
 /**
  * V4-208 — l'outil en cours sur le plan : UN seul à la fois. Une peinture, tenue par l'écran qui accueille le plan
- * (`OutilDeLEcran`, la prop `outil`), ou une pose (`PoseDuPlan`, `lib/ui/plan/poses.ts`, V4-209).
+ * (`PeintureDuPlan`, la prop `outil`), ou une pose (`PoseDuPlan`, `lib/ui/plan/poses.ts`, V4-209).
  */
 
-/** V4-161 : la peinture des obstacles et abris, tenue par l'écran du MJ (le plan dessine et relaie les clics, rien de plus). */
-export interface PeintureDesObstacles {
-  outil: OutilDePeinture;
-  onOutil: (o: OutilDePeinture) => void;
-  /** Une case touchée (un clic, ou chaque case traversée d'un glissé) : l'écran pose la sorte choisie. */
+/**
+ * V4-210 : les outils « Terrain » et « Pièges » peignent des cases du même geste. L'écran du MJ tient le brouillon ;
+ * le plan dessine, relaie les touches et montre les pinceaux, rien de plus.
+ */
+export interface PeintureDuPlan {
+  genre: "terrain" | "pieges";
+  /** Ce qu'on peut peindre : les sortes de case et la gomme, ou les pièges du lieu. */
+  pinceaux: readonly { id: string; nom: string }[];
+  pinceauId: string;
+  onPinceau: (id: string) => void;
+  /** Une case touchée (un clic, ou chaque case traversée d'un glissé). */
   onPeindre: (c: number, r: number) => void;
-  onTermine: () => void;
-  onAnnuler: () => void;
-  occupe: boolean;
-  erreur: string | null;
-}
-
-/** V4-96 (esquisse C) : la peinture des cases d'un piège du bloc « Pièges », tenue par l'écran du MJ (un clic pose ou enlève une case). */
-export interface PeintureDePiege {
-  choix: readonly { id: string; nom: string }[];
-  piegeId: string;
-  onChoisir: (id: string) => void;
-  onPeindre: (c: number, r: number) => void;
-  onTermine: () => void;
+  /** Ce qui change si on valide. */
+  bilan: BilanDePeinture;
+  onValider: () => void;
   onAnnuler: () => void;
   occupe: boolean;
   erreur: string | null;
@@ -36,9 +32,6 @@ export interface PiegeSurLePlan {
   cases: readonly { c: number; r: number }[];
   etat: "arme" | "neutralise" | "inerte";
 }
-
-/** Une peinture, que l'écran ouvre et referme. */
-export type OutilDeLEcran = ({ genre: "obstacles" } & PeintureDesObstacles) | ({ genre: "piege" } & PeintureDePiege);
 
 /** V4-166 : une aura à dessiner autour du jeton `porteurId` ; `nom` est celui de son porteur. */
 export interface AuraDuPlan {
