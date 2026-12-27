@@ -20,7 +20,7 @@ import { selleEnCombat } from "@/src/server/services/selleSolo";
 import { ordreAuxConvoquesEnCombat } from "@/src/server/services/soloConvocations";
 import { attaqueDuFamilierEnCombat } from "@/src/server/services/familierDuPacte";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
-import { vengeanceAvantLeJetSolo } from "@/src/server/services/vengeanceSolo";
+import { vengeanceAvantLeJetSolo } from "@/src/server/services/vengeanceAveuglante";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";

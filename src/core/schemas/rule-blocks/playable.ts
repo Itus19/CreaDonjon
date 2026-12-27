@@ -309,9 +309,11 @@ export const zEventTrigger = z
     if (t.targets_self && t.event !== "spell_cast") ctx.addIssue({ code: "custom", message: "« targets_self » ne vaut que pour un sort lancé." });
     // V4-197 (Revitalisation) : la chute à 0 PV d'un allié à portée, que l'on rattrape.
     const chuteDUnAllie = t.event === "drops_to_zero" && t.subject === "ally";
-    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
+    // V4-197 (Vengeance aveuglante) : le jet contre la mort d'un allié à portée, que l'on relève avant.
+    const mourantAllie = t.event === "death_save" && t.subject === "ally";
+    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie && !mourantAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
     if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
-    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative" || t.event === "death_save") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
+    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative" || (t.event === "death_save" && !mourantAllie)) && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
   });
 export type EventTrigger = z.infer<typeof zEventTrigger>;
 
