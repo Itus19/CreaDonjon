@@ -7,13 +7,13 @@ import { ditLaNature, gesteDeRecolte, viseeDeRecolte, type Visee } from "@/src/c
 import type { PrelevementGarde } from "@/src/core/nature/memoire";
 import { nomsDeLEspece } from "@/src/core/nature/nomDuMonde";
 import { voirLesTrouvailles } from "@/src/core/nature/reconnaitre";
-import { phraseDeRecolte, recolter, reliefDuTerrain, terrainDeLaContree, type TrouvailleVue } from "@/src/core/nature/recolte";
+import { contreeDuCiel, reliefDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
+import { phraseDeRecolte, recolter, terrainDeLaContree, type TrouvailleVue } from "@/src/core/nature/recolte";
 import { contreeDuSite, dateDeNature, noterUnPrelevement, pressionDeLaContree, prisesDuJour, type Contree } from "@/src/core/nature/reserve";
+import { fraisJusquA } from "@/src/core/nature/traque";
 import { pieceCourante, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { apportDeCueillette } from "@/src/core/voyage/cueillette";
-import type { Voyage } from "@/src/core/voyage/etat";
-import { TERRAIN_RULES } from "@/src/core/voyage/terrain";
-import { DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
+import { TERRAIN_RULES, type TravelTerrain } from "@/src/core/voyage/terrain";
 import { exposureHere } from "@/src/core/weather/perceived";
 import type { WeatherContext } from "@/src/core/weather/sceneWeather";
 import type { Biome } from "@/src/core/worldgen/biomes";
@@ -58,15 +58,49 @@ export interface RecolteDuTour {
 
 const PAS_ICI = "Ici, il n'y a rien à cueillir ni à pêcher : il faut d'abord sortir dans la nature.";
 
-/** Le site de la carte dont dépend l'endroit : le bout le plus proche du tronçon, sinon la ville dont le lieu dépend, sinon la dernière ville où l'on est passé. */
-function siteLePlusProche(voyage: Voyage): string {
-  const t = voyage.troncons[voyage.index]!;
-  return voyage.kmFaits < t.km / 2 ? t.from : t.to;
+/** Où l'on est, pour la nature : la contrée, son terrain, et les réglages de la partie. */
+export interface PaysDuTour {
+  contree: Contree;
+  terrain: TravelTerrain;
+  reglages: ReturnType<typeof parseTableSettings>;
+  graineDuMonde: number;
 }
 
-/** Sans carte du monde : le pays que dit déjà la météo du lieu. */
-function contreeDuCiel(id: string, contexte: WeatherContext, relief: Contree["relief"]): Contree {
-  return { id, biome: (contexte.biome as Biome | null) ?? DEFAULT_WORLD_CLIMATE.biome, relief, population: 0, climat: contexte.climate, graineMeteo: contexte.seed, perteDeLAnnee: 0 };
+/**
+ * V4-76, V4-78 — la contrée du tour, ou `"pas_ici"` : dedans, en pleine ville,
+ * en mer. Coût : la version de la carte (gardée en mémoire), les réglages, et
+ * hors d'un voyage les lieux parents.
+ */
+export async function paysDuTour(supabase: TypedClient, p: { scene: SceneState; texte: string; worldId: string; campaignId: string; contexte: WeatherContext; motsDuLieu: string }): Promise<PaysDuTour | "pas_ici"> {
+  const troncon = p.scene.voyage?.troncons[p.scene.voyage.index];
+  if (troncon?.kind === "sea") return "pas_ici";
+  const dehors = p.scene.voyage !== undefined || exposureHere({ roomBlocks: p.contexte.roomBlocks, roomName: pieceCourante(p.scene), buildingHint: p.contexte.buildingHint }) !== "indoor";
+  // La phrase qui sort du lieu suffit : « je vais dans les bois cueillir des baies », depuis la ville.
+  const sortParLaPhrase = ditLaNature(p.texte);
+  if (!dehors && !sortParLaPhrase) return "pas_ici";
+
+  const [marches, reglagesBruts, liens] = await Promise.all([
+    marchesDe(supabase, p.worldId),
+    getCampaignTableSettingsRaw(supabase, p.campaignId),
+    troncon ? Promise.resolve([]) : listPartOfRelationsForWorld(supabase, p.worldId),
+  ]);
+  if (!troncon && !sortParLaPhrase) {
+    // En ville : la page d'une ville, une de ses rues, un de ses bâtiments, ou un lieu qui en dépend sans être un lieu de nature.
+    const vie = p.scene.life && p.scene.life.locationId === p.scene.locationId;
+    const pageDeVille = marches?.siteDeLaPage.has(p.scene.locationId) === true;
+    if (pageDeVille || vie || p.scene.street || (p.contexte.biome !== null && !ditLaNature(p.motsDuLieu))) return "pas_ici";
+  }
+
+  const reglages = parseTableSettings(reglagesBruts);
+  const parente = placeChain(p.scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
+  const siteId = p.scene.voyage && troncon ? siteDuTroncon(troncon, p.scene.voyage.kmFaits) : (villeDeLaScene(p.scene) ?? parente ?? p.scene.alentour?.siteId ?? null);
+  const site: WorldSite | undefined = marches?.world.sites.find((s) => s.id === siteId);
+  const terrainDeRoute = troncon?.terrain ?? null;
+  const relief = terrainDeRoute ? reliefDuTroncon(terrainDeRoute, site) : undefined;
+  const contree = site
+    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, ...(relief ? { relief } : {}) })
+    : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
+  return { contree, terrain: terrainDeRoute ?? terrainDeLaContree(contree), reglages, graineDuMonde: marches?.world.seed ?? 0 };
 }
 
 export async function tenterUneRecolte(
@@ -88,38 +122,10 @@ export async function tenterUneRecolte(
 ): Promise<RecolteDuTour | null> {
   const visee = viseeDeRecolte(p.texte);
   if (!visee || p.scene.activeCombatId) return null;
-  const troncon = p.scene.voyage?.troncons[p.scene.voyage.index];
-  if (troncon?.kind === "sea") return null;
-  const geste = gesteDeRecolte(p.texte);
-  const refus: RecolteDuTour | null = geste ? { heure: null, fait: PAS_ICI } : null;
-  const dehors = p.scene.voyage !== undefined || exposureHere({ roomBlocks: p.contexte.roomBlocks, roomName: pieceCourante(p.scene), buildingHint: p.contexte.buildingHint }) !== "indoor";
-  // La phrase qui sort du lieu suffit : « je vais dans les bois cueillir des baies », depuis la ville.
-  const sortParLaPhrase = ditLaNature(p.texte);
-  if (!dehors && !sortParLaPhrase) return refus;
-
-  const [marches, reglagesBruts, liens] = await Promise.all([
-    marchesDe(supabase, p.worldId),
-    getCampaignTableSettingsRaw(supabase, p.campaignId),
-    troncon ? Promise.resolve([]) : listPartOfRelationsForWorld(supabase, p.worldId),
-  ]);
-  if (!troncon && !sortParLaPhrase) {
-    // En ville : la page d'une ville, une de ses rues, un de ses bâtiments, ou un lieu qui en dépend sans être un lieu de nature.
-    const vie = p.scene.life && p.scene.life.locationId === p.scene.locationId;
-    const pageDeVille = marches?.siteDeLaPage.has(p.scene.locationId) === true;
-    if (pageDeVille || vie || p.scene.street || (p.contexte.biome !== null && !ditLaNature(p.motsDuLieu))) return refus;
-  }
-
-  const reglages = parseTableSettings(reglagesBruts);
-  const parente = placeChain(p.scene.locationId, liens).map((id) => marches?.siteDeLaPage.get(id)).find((id) => id !== undefined);
-  const siteId = p.scene.voyage ? siteLePlusProche(p.scene.voyage) : (villeDeLaScene(p.scene) ?? parente ?? p.scene.alentour?.siteId ?? null);
-  const site: WorldSite | undefined = marches?.world.sites.find((s) => s.id === siteId);
-  const terrainDeRoute = troncon?.terrain ?? null;
-  const reliefDeRoute = terrainDeRoute ? reliefDuTerrain(terrainDeRoute) : null;
-  const relief = terrainDeRoute ? [...(reliefDeRoute ? [reliefDeRoute] : []), ...(site?.river ? (["river"] as const) : [])] : undefined;
-  const contree = site
-    ? contreeDuSite(site, { graineDePartie: reglages.world_seed, ...(relief ? { relief } : {}) })
-    : contreeDuCiel(siteId ?? p.scene.locationId, p.contexte, relief ?? []);
-  const terrain = terrainDeRoute ?? terrainDeLaContree(contree);
+  if (p.scene.voyage?.troncons[p.scene.voyage.index]?.kind === "sea") return null;
+  const pays = await paysDuTour(supabase, p);
+  if (pays === "pas_ici") return gesteDeRecolte(p.texte) ? { heure: null, fait: PAS_ICI } : null;
+  const { contree, terrain, reglages } = pays;
 
   // Les dés sont lancés dans tous les cas : un lieu vide se joue comme un autre.
   const total = p.jetDeSurvie();
@@ -133,7 +139,7 @@ export async function tenterUneRecolte(
   const recolte = recolter({ contree, date, terrain, visee, pression: pressionDeLaContree(gardes, contree.id, date), dejaPris: (f) => prisesDuJour(gardes, contree.id, f, date.jour), total, apport });
   const especes = recolte ? await blocsDEspece(supabase, p.worldId) : [];
   // V4-37 donnera sa langue au peuple du lieu ; d'ici là, le vrai nom.
-  const nommer = (espece: string, nomReel: string) => nomsDeLEspece({ graine: reglages.world_seed || (marches?.world.seed ?? 0), espece, nomReel, langue: null, reglage: reglages.solo_nature_names }).nom;
+  const nommer = (espece: string, nomReel: string) => nomsDeLEspece({ graine: reglages.world_seed || pays.graineDuMonde, espece, nomReel, langue: null, reglage: reglages.solo_nature_names }).nom;
   const trouvailles = recolte ? voirLesTrouvailles(recolte.trouvailles, { ...p.nature.jet(), connues: especesConnues(especes), origine: p.nature.origine }, nommer) : [];
   // Chercher sa pitance rapporte aussi de l'eau, comme avant (SRD) ; ramasser du bois ou des simples, non.
   const eauL = recolte && recolte.famille !== "wood" && recolte.famille !== "herbs" ? apport.eauL : 0;
@@ -152,7 +158,8 @@ export async function rangerLaRecolte(
   supabase: TypedClient,
   p: { worldId: string; campaignId: string; entityId: string; userId: string; scene: SceneState; calendrier: WeatherContext["calendar"]; trouvailles: readonly TrouvailleVue[]; especes: BlocsDEspece; mange: ReadonlyMap<string, number> }
 ): Promise<string[]> {
-  const repas = mangerLesTrouvailles(p.trouvailles, p.mange, p.scene.locationId);
+  const trouvailles = p.trouvailles.map((t) => ({ ...t, frais: fraisJusquA(t.family, p.scene.time.day) }));
+  const repas = mangerLesTrouvailles(trouvailles, p.mange, p.scene.locationId);
   const faits: string[] = [];
   const mangees = [...p.mange.values()].reduce((s, n) => s + n, 0);
   if (mangees > 0) faits.push(mangees > 1 ? `${mangees} portions sont mangées sur place.` : "Une portion est mangée sur place.");
