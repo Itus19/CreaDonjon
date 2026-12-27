@@ -1,32 +1,47 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { modePoste } from "@/lib/poste/mode";
 import { choixEffectif } from "@/src/core/ai/providerChoice";
 import { listAiProvidersWithChoice, type AiProviderRow } from "@/src/server/repos/aiProviders";
 import { z } from "zod";
 import { verifierUrlFournisseur, type RaisonUrlRefusee } from "@/src/core/ai/providerUrl";
 import { chiffrementDisponible, chiffrerSecret } from "@/src/server/ai/secrets";
+import { fournisseursAvecCleDuPoste, rangerCleDuPoste, retirerCleDuPoste } from "@/src/server/ai/clesDuPoste";
 import { adressesPriveesAutorisees } from "@/src/server/ai/resolveProvider";
 import type { FournisseurIaVue, FournisseursIaReponse } from "@/lib/ia/fournisseurs";
 
 type TypedClient = SupabaseClient<Database>;
 
-/** Jamais `secret` : seulement s'il existe (ADR 0103). */
-export function vueFournisseur(ligne: AiProviderRow): FournisseurIaVue {
-  return { id: ligne.id, label: ligne.label, baseUrl: ligne.base_url, models: ligne.models, aUneCle: ligne.secret !== null, posePar: ligne.updated_at };
+/**
+ * Jamais `secret` : seulement s'il existe (ADR 0103). Sur un poste (V4-4), la
+ * clé qui compte est celle de la machine ; `cleAilleurs` dit qu'une autre est
+ * posée sur le portail, que ce poste ne peut pas lire.
+ */
+function vueFournisseur(ligne: AiProviderRow, clesDuPoste: ReadonlySet<string> | null): FournisseurIaVue {
+  const vue = { id: ligne.id, label: ligne.label, baseUrl: ligne.base_url, models: ligne.models, posePar: ligne.updated_at };
+  if (!clesDuPoste) return { ...vue, aUneCle: ligne.secret !== null };
+  const aUneCle = clesDuPoste.has(ligne.id);
+  return { ...vue, aUneCle, ...(!aUneCle && ligne.secret !== null ? { cleAilleurs: true } : {}) };
+}
+
+/** Une ligne enregistrée, telle que l'écran la lit. */
+export async function vueDuFournisseur(ligne: AiProviderRow): Promise<FournisseurIaVue> {
+  return vueFournisseur(ligne, modePoste() ? await fournisseursAvecCleDuPoste() : null);
 }
 
 /** ADR 0108 — ce que la page Compte et le solo lisent, en une seule requête. */
 export async function lireFournisseursIa(supabase: TypedClient, userId: string): Promise<FournisseursIaReponse> {
   const { providers, choice } = await listAiProvidersWithChoice(supabase, userId);
+  const clesDuPoste = modePoste() ? await fournisseursAvecCleDuPoste() : null;
   const effectif = choixEffectif(
     providers.map((p) => ({ id: p.id, models: p.models, updatedAt: p.updated_at })),
     choice ? { providerId: choice.provider_id, model: choice.model } : null,
   );
   return {
-    fournisseurs: providers.map(vueFournisseur),
+    fournisseurs: providers.map((p) => vueFournisseur(p, clesDuPoste)),
     actif: effectif ? { fournisseurId: effectif.providerId, model: effectif.model } : null,
-    chiffrementDisponible: chiffrementDisponible(),
+    chiffrementDisponible: modePoste() || chiffrementDisponible(),
   };
 }
 
@@ -65,9 +80,20 @@ export function refusAdresse(baseUrl: string): string | null {
  * La clé, chiffrée AVANT de quitter ce processus (ADR 0103). `undefined` :
  * inchangée ; `null` : retirée. Sans `AI_SECRETS_KEY`, une erreur plutôt
  * qu'une clé écrite en clair.
+ *
+ * Sur un poste (V4-4, ADR 0187), la base ne reçoit jamais la clé : la valeur
+ * rendue est toujours `undefined`, et `rangerSurLePoste` la garde sur la machine.
  */
 export function preparerSecret(secret: string | null | undefined): { ok: true; secret: string | null | undefined } | { ok: false; error: string } {
+  if (modePoste()) return { ok: true, secret: undefined };
   if (secret === undefined || secret === null) return { ok: true, secret };
   if (!chiffrementDisponible()) return { ok: false, error: "AI_SECRETS_KEY n'est pas posée sur le serveur : une clé ne peut pas être enregistrée en sécurité." };
   return { ok: true, secret: chiffrerSecret(secret) };
+}
+
+/** V4-4 — sur un poste, la clé saisie rejoint le fichier chiffré de la machine. Ailleurs, sans effet : elle est déjà en base. */
+export async function rangerSurLePoste(fournisseurId: string, secret: string | null | undefined): Promise<void> {
+  if (!modePoste() || secret === undefined) return;
+  if (secret === null) await retirerCleDuPoste(fournisseurId);
+  else await rangerCleDuPoste(fournisseurId, secret);
 }
