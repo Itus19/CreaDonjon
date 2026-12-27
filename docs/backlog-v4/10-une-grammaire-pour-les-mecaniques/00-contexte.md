@@ -25,7 +25,7 @@ V4-200 (la grammaire, fait) s'applique tout de suite aux tickets nouveaux. Les c
 | [V4-203](203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune |
 | [V4-204](204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil |
 | [V4-205](205-la-rangee-d-action-commune.md) | ☐ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord |
-| [V4-206](206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun |
+| [V4-206](206-les-autres-rangees-sur-le-composant-commun.md) | ☑ | Sonnet | sans | Les autres rangées passent sur le composant commun |
 | [V4-207](207-la-capsule-du-tour-commune.md) | ☐ | Sonnet | sans | La capsule du tour : la même à la table et en solo |
 | [V4-208](208-le-plan-decoupe-en-calques.md) | ☐ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran |
 | [V4-209](209-la-barre-d-outils-et-le-mode-de-pose.md) | ☐ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose |
