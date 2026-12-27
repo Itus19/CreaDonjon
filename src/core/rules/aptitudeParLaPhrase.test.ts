@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activationNommee, partsDansLaPhrase } from "./aptitudeParLaPhrase";
+import { activationNommee, partsDansLaPhrase, quantiteDansLaPhrase } from "./aptitudeParLaPhrase";
 
 const ACTIVATIONS = [
   { cle: "gloire-exaltation", id: "chatiment-d-exaltation", label: "Châtiment d'exaltation" },
@@ -37,5 +37,18 @@ describe("V4-197 — une aptitude de sous-classe jouée par la phrase du solo", 
 
   it("sans partage dit, rien : le moteur partage à parts égales", () => {
     expect(partsDansLaPhrase("j'exalte Mira et Brann", CIBLES, "moi", 12)).toBeNull();
+  });
+});
+
+describe("V4-197 (Bastion de loi) — la quantité dite dans la phrase", () => {
+  it("lit un nombre devant points, dés ou un dé, en chiffres ou en lettres", () => {
+    expect(quantiteDansLaPhrase("Bastion de loi sur Mira avec 3 points")).toBe(3);
+    expect(quantiteDansLaPhrase("je lance Bastion de loi, cinq points de sorcellerie")).toBe(5);
+    expect(quantiteDansLaPhrase("Bastion de loi : deux d8 sur moi")).toBe(2);
+    expect(quantiteDansLaPhrase("Soldat des dieux, je dépense 4 dés")).toBe(4);
+  });
+  it("une distance ou rien de dit : aucune quantité", () => {
+    expect(quantiteDansLaPhrase("Bastion de loi sur Mira à 9 m")).toBeNull();
+    expect(quantiteDansLaPhrase("Bastion de loi")).toBeNull();
   });
 });

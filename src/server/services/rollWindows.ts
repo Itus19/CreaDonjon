@@ -356,7 +356,8 @@ async function foreignGrantedReactions(
     const lu = zActivationBlockData.safeParse(blocs.get(g.ruleKey)?.blocksByType.get("activation"));
     const activation = lu.success ? lu.data.activations.find((a) => a.id === g.activationId) : undefined;
     // Un jeton par activation suffit : deux dés reçus du même barde ne proposent pas deux fois la même réaction.
-    if (activation?.trigger?.on === "roll" && !out.some((o) => o.ruleKey === g.ruleKey && o.activation.id === activation.id)) out.push({ ruleKey: g.ruleKey, activation, values: g.values });
+    // V4-197 (Bastion de loi) : une réponse qui dépense plusieurs usages n'est offerte que s'il en reste assez.
+    if (activation?.trigger?.on === "roll" && g.usesLeft >= (activation.token_uses ?? 1) && !out.some((o) => o.ruleKey === g.ruleKey && o.activation.id === activation.id)) out.push({ ruleKey: g.ruleKey, activation, values: g.values });
   }
   return out;
 }

@@ -36,5 +36,5 @@ Pour la donnée du catalogue :
 - Les rencontres, les étals et le récit lisent la même réserve : une seule source de vérité.
 - L'histoire du monde gagne une couche « nature » qui réagit au climat, aux famines et aux guerres.
 - Deux tables maison à faire relire par l'auteur : l'abondance de base (13 biomes × 9 familles) et l'habitat des bêtes du SRD.
-- Le lieu où se garde la pression est à choisir par le ticket du noyau (V4-75) ; s'il faut un changement de schéma, le ticket s'arrête et demande.
+- La pression se garde dans l'état de la scène de la partie (`prelevements`, V4-75), à côté des ventes récentes (ADR 0186) : par contrée et par famille, seulement quand elle n'est pas nulle, sans migration.
 - Détail : `specs/faune-et-flore.md`.

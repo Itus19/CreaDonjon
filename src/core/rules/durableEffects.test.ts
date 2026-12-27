@@ -276,7 +276,7 @@ describe("V3.1-163 (ADR 0101) — le jeton porte des valeurs figées à la pose 
   it("les activations accordées à un porteur : règle, activation, instance, valeurs ; pas celles d'un autre, ni un jeton épuisé", () => {
     const epuise = { ...de("lia"), instanceId: "vide", tokenUsesLeft: 0 };
     expect(grantedActivations([{ ...de("lia"), instanceId: "i1" }, de("garde"), epuise], "lia")).toEqual([
-      { ruleKey: "bard-bardic-inspiration", activationId: "bardic-inspiration-roll", instanceId: "i1", values: { die: 8 } },
+      { ruleKey: "bard-bardic-inspiration", activationId: "bardic-inspiration-roll", instanceId: "i1", values: { die: 8 }, usesLeft: 1 },
     ]);
   });
 });

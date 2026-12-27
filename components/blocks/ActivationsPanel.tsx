@@ -253,7 +253,7 @@ function CarteCapacite(
   const [resultat, setResultat] = useState<ReponseActivation | null>(null);
   // V4-197 (Châtiment d'exaltation, esquisse A) : le total tiré, à répartir entre ces cibles (leurs noms gardés du choix).
   const [aRepartir, setARepartir] = useState<{ total: number; parts: Record<string, number>; noms: Record<string, string> } | null>(null);
-  const partageChoisi = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).some((e) => e.action === "temp_hp" && e.split === true && e.chosen === true);
+  const partageChoisi = (variantes.find((v) => v.id === varianteId)?.effects ?? activation.effects).some((e) => (e.action === "temp_hp" || e.action === "heal") && e.split === true && e.chosen === true);
   const [erreur, setErreur] = useState<string | null>(null);
   const [envoi, setEnvoi] = useState(false);
   // V3.1-170 : l'outil de zone ; le plan se lit AU TOUCHER de « Poser la zone », comme les cibles.

@@ -190,6 +190,21 @@ describe("eligibleReactions : qui peut réagir", () => {
 });
 
 describe("applyRollOperations : ce que la réaction fait au jet", () => {
+  it("V4-197 (Équilibre restauré) : seulement un d20 à l'Avantage ou au Désavantage, qui redevient un jet simple", () => {
+    const EQUILIBRE = activation({
+      id: "equilibre",
+      trigger: { on: "roll", roll: "d20", subject: "any", when: "rolled", advantage_state: true },
+      roll_operations: [{ op: "straight" }],
+    });
+    expect(eligibles(attaque(), [candidat("ens", EQUILIBRE)]).choices).toEqual([]);
+    expect(eligibles({ ...attaque(), advantage: "advantage" }, [candidat("ens", EQUILIBRE)]).choices).toHaveLength(1);
+    const jet: PendingRoll = { ...attaque(), natural: 18, total: 23, advantage: "advantage" };
+    const r = applyRollOperations(jet, [{ actorId: "ens", operations: [{ op: "straight" }], numbers: {} }], des(3));
+    expect([r.roll.natural, r.roll.total, r.roll.advantage]).toEqual([4, 9, undefined]);
+    const simple = applyRollOperations({ ...jet, advantage: undefined }, [{ actorId: "ens", operations: [{ op: "straight" }], numbers: {} }], des(3));
+    expect(simple.roll.natural).toBe(18);
+  });
+
   it("V4-197 (Éclat protecteur) : le Désavantage imposé garde le plus bas de deux d20", () => {
     const jet: PendingRoll = { ...attaque(), natural: 15, total: 20 };
     const bas = applyRollOperations(jet, [{ actorId: "clerc", operations: [{ op: "impose_disadvantage" }], numbers: {} }], des(4));

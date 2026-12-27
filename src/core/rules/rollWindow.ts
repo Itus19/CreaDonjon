@@ -396,6 +396,8 @@ export function eligibleReactions(p: {
     if (t.last_move_into_contact && p.roll.elan !== true) continue;
     // V4-197 (Frappe psionique) : seulement les dégâts d'une arme ; un jet sans arme connue (un sort) n'en ouvre pas.
     if (t.weapon_only && p.roll.weaponProperties === undefined) continue;
+    // V4-197 (Équilibre restauré) : seulement un d20 lancé avec l'Avantage ou le Désavantage.
+    if (t.advantage_state && p.roll.advantage !== "advantage" && p.roll.advantage !== "disadvantage") continue;
     // V4-197 (Déluge de soins et de meurtrissure) : seulement le Déluge de coups ouvert ce tour (sa dernière frappe comprise).
     if (t.during_flurry && !(p.stamp !== null && (c.usage.once[ONCE_DELUGE] ?? "").startsWith(`${p.stamp}|`))) continue;
     // V4-173 : une réaction dont les variantes vont selon le type des dégâts n'est offerte que si l'une d'elles y répond.
@@ -541,6 +543,16 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           const d = rollDie(20, rng);
           if (d < roll.natural) roll = { ...roll, total: roll.total - roll.natural + d, natural: d };
           steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
+          break;
+        }
+        case "straight": {
+          // V4-197 (Équilibre restauré) : l'Avantage ou le Désavantage tombe ; un d20 neuf vaut exactement un jet simple.
+          if (roll.natural === null || (roll.advantage !== "advantage" && roll.advantage !== "disadvantage")) break;
+          const seul = rollDie(20, rng);
+          const simple: PendingRoll = { ...roll, total: roll.total - roll.natural + seul, natural: seul };
+          delete simple.advantage;
+          roll = simple;
+          steps.push({ actorId: a.actorId, op: op.op, value: seul, dice: [seul] });
           break;
         }
         case "set_natural": {
@@ -693,7 +705,7 @@ function attempt<T>(f: () => T): T | Error {
   }
 }
 
-const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
+const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "straight", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
 
 /**
  * La réaction changerait-elle l'issue ? Seulement quand rien n'est laissé au
