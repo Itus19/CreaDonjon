@@ -259,7 +259,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         date: yearDate(event.year),
         kind: "custom",
         title: `La capitale ${de(nameOf(event.stateId))} passe à ${siteName.get(event.toSiteId) ?? event.toSiteId}`,
-        summary: `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
+        summary: event.byLender ? `${siteName.get(event.toSiteId) ?? event.toSiteId} avait prêté ${a(nameOf(event.stateId))}, qui ne pouvait plus rendre : ses marchands gouvernent désormais.` : `${siteName.get(event.fromSiteId) ?? event.fromSiteId} est perdue.`,
         visibility,
         scope: "major",
       };
@@ -342,6 +342,46 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: (event.endYear ?? chronicle.presentYear) - event.year >= 30 ? "major" : "notable",
+      };
+    }
+    // V4-48 — la monnaie et la dette.
+    if (event.kind === "debt" || event.kind === "bankruptcy") {
+      const preteuse = event.lenderSiteId === null ? null : (siteName.get(event.lenderSiteId) ?? event.lenderSiteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "debt" ? `Dette ${de(nameOf(event.stateId))}` : `Banqueroute ${de(nameOf(event.stateId))}`,
+        summary:
+          event.kind === "debt"
+            ? `Le trésor est vide : les marchands ${de(preteuse ?? "")} lui prêtent.`
+            : preteuse === null
+              ? "Le trésor ne paie plus personne."
+              : `Les marchands ${de(preteuse)} ne reverront pas leur argent.`,
+        visibility,
+        scope: event.kind === "debt" ? "detail" : "major",
+      };
+    }
+    if (event.kind === "debasement") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: `Mauvaise monnaie ${de(nameOf(event.stateId))}`,
+        summary: "Pour payer ses dettes, l'État met moins de métal dans ses pièces ; les prix montent.",
+        visibility,
+        scope: "notable",
+      };
+    }
+    if (event.kind === "tax_revolt") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Révolte de l'impôt à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `Les prix ont trop monté : la ville se soulève contre ${nameOf(event.stateId)}.`,
+        visibility,
+        scope: "notable",
       };
     }
     // V3.2-199 — les religions : un genre de frise propre demandera une esquisse ; en attendant, « Autre ».

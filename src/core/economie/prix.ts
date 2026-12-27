@@ -34,7 +34,7 @@ const NET_BON_MARCHE = 0.5;
 const LOIN_KM = 100;
 
 /** Pourquoi un prix s'écarte nettement de l'ordinaire. Les phrases vivent dans `src/i18n/denreesFr.ts`. */
-export const RAISONS_DE_PRIX = ["famine", "guerre", "loin", "manque", "abonde"] as const;
+export const RAISONS_DE_PRIX = ["famine", "guerre", "loin", "manque", "abonde", "monnaie"] as const;
 export type RaisonDePrix = (typeof RAISONS_DE_PRIX)[number];
 
 export interface DenreeAuMarche {
@@ -42,6 +42,13 @@ export interface DenreeAuMarche {
   facteur: number;
   /** `null` : l'écart n'est pas net, il n'y a rien à dire. */
   raison: RaisonDePrix | null;
+  /** V4-48 — la part du facteur qui vient d'une monnaie affaiblie (plus de 1) ; absente avec une bonne monnaie. */
+  monnaie?: number;
+}
+
+/** V4-48 — le facteur en bonne monnaie : ce que vaut vraiment une denrée, d'une ville à l'autre ou à la revente. */
+export function facteurEnBonneMonnaie(d: Pick<DenreeAuMarche, "facteur" | "monnaie">): number {
+  return d.facteur / (d.monnaie ?? 1);
 }
 
 /** Le marché d'une ville : chaque famille, son niveau, son facteur et sa raison. */
@@ -66,6 +73,9 @@ export interface CommerceDuMonde {
  * prix, la nourriture et la boisson y coûtent au moins le facteur de la
  * famine (1,15 à 2). La guerre est dite comme raison quand la denrée serait
  * moins rare en paix : on compare au même calcul sans guerre.
+ *
+ * V4-48 : une monnaie affaiblie multiplie tous les prix de l'État par-dessus
+ * la rareté, hors de la fourchette 0,5 à 3 (spec d'histoire §18).
  */
 export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | undefined): CommerceDuMonde {
   const present = presentDuCommerce(history);
@@ -76,16 +86,21 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
 
   const coter = (siteId: string, famille: FamilleDeDenree, niveau: NiveauDAbondance, niveauEnPaix: NiveauDAbondance, km: number | null): DenreeAuMarche => {
     const nourrit = FAMILLES_NOURRICIERES.has(famille) || famille === "drink";
-    const famine = nourrit ? facteurDeFamine(presentDe(siteId, history, sites.get(siteId)?.regionId)) : 1;
+    const presentIci = presentDe(siteId, history, sites.get(siteId)?.regionId);
+    const famine = nourrit ? facteurDeFamine(presentIci) : 1;
+    const monnaie = presentIci?.monnaie?.prix ?? 1;
     const affamee = famine > 1;
-    const facteur = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
+    const rarete = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
+    const facteur = rarete * monnaie;
     let raison: RaisonDePrix | null = null;
     if (facteur >= NET_CHER) {
       if (affamee) raison = "famine";
-      else if (FACTEUR_DU_NIVEAU[niveauEnPaix] < facteur) raison = "guerre";
+      // Sans la monnaie, le prix ne s'écarterait pas : c'est elle la raison.
+      else if (rarete < NET_CHER) raison = "monnaie";
+      else if (FACTEUR_DU_NIVEAU[niveauEnPaix] < rarete) raison = "guerre";
       else raison = km !== null && km >= LOIN_KM ? "loin" : "manque";
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-    return { niveau, facteur, raison };
+    return { niveau, facteur, raison, ...(monnaie > 1 ? { monnaie } : {}) };
   };
 
   return {

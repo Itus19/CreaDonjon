@@ -9,7 +9,7 @@ import type { AbstractWorld, WorldLink, WorldSite } from "../worldgen/world";
 import { FAMILLES_DE_DENREES } from "./familles";
 import { OBJETS_SANS_FAMILLE, familleDeLObjet } from "./objets";
 import { familleDuPlat } from "./plats";
-import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, marchesDuMonde } from "./prix";
+import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, facteurEnBonneMonnaie, marchesDuMonde } from "./prix";
 
 function ville(id: string, biome: Biome, extra: { alt?: number; cote?: boolean; etat?: string; pop?: number } = {}): WorldSite {
   return {
@@ -170,5 +170,37 @@ describe("prixMultiplie", () => {
     expect(prixMultiplie({ amount: 5, coin: "gp" }, 0.75)).toEqual({ amount: 38, coin: "sp" });
     expect(prixMultiplie({ amount: 4, coin: "cp" }, 0.75)).toEqual({ amount: 3, coin: "cp" });
     expect(prixMultiplie({ amount: 0, coin: "cp" }, 3)).toEqual({ amount: 0, coin: "cp" });
+  });
+});
+
+describe("V4-48 — une monnaie affaiblie", () => {
+  const crise = histoire({ money: [["s-b", 1.8, "debasement:280:s-b"]] });
+  const carte = (siteId: string) => appliquerLeMarche([EPEE], marchesDuMonde(MONDE, crise)(siteId));
+
+  it("les prix d'une ville en crise diffèrent de ceux d'une ville prospère, et des siens en temps ordinaire", () => {
+    const calme = marchesDuMonde(MONDE, histoire({}));
+    const trouble = marchesDuMonde(MONDE, crise);
+    for (const f of FAMILLES_DE_DENREES) {
+      expect(trouble("plaine")![f].facteur).toBeCloseTo(calme("plaine")![f].facteur * 1.8);
+      expect(trouble("mine")![f]).toEqual(calme("mine")![f]);
+    }
+    expect(priceCp(carte("plaine").offers[0].price)).toBeGreaterThan(priceCp(carte("mine").offers[0].price));
+    // Le prix des règles n'a pas bougé.
+    expect(EPEE.price).toEqual({ amount: 15, coin: "gp" });
+  });
+
+  it("dit pourquoi : la monnaie quand la rareté n'y est pour rien, la rareté sinon", () => {
+    const m = marchesDuMonde(MONDE, crise)("plaine")!;
+    const ordinaires = FAMILLES_DE_DENREES.filter((f) => m[f].niveau === "ordinaire");
+    expect(ordinaires.length).toBeGreaterThan(0);
+    for (const f of ordinaires) expect(m[f].raison).toBe("monnaie");
+    for (const f of FAMILLES_DE_DENREES) if (m[f].niveau === "rare") expect(m[f].raison).not.toBe("monnaie");
+    expect(faitDuPrixFr("iron", "monnaie")).toBe("C'est cher ici : la monnaie du pays a perdu de sa valeur, tout y coûte plus de pièces.");
+  });
+
+  it("ne fait pas fortune en changeant de ville : la revente se compte en bonne monnaie", () => {
+    const calme = marchesDuMonde(MONDE, histoire({}))("plaine")!;
+    const trouble = marchesDuMonde(MONDE, crise)("plaine")!;
+    for (const f of FAMILLES_DE_DENREES) expect(facteurEnBonneMonnaie(trouble[f])).toBeCloseTo(calme[f].facteur);
   });
 });

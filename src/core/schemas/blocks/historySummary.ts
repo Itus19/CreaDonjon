@@ -111,6 +111,12 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /**
+   * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le
+   * niveau de leurs prix (1 : l'ordinaire, non écrit), et l'événement où ils
+   * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
+   */
+  money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

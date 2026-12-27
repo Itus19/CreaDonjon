@@ -532,3 +532,32 @@ Anteau, 2 000 ans, 681 villes, le 27 décembre. L'écart va de 0 (les mêmes mœ
 | d'États différents | 0,14 à 0,16 |
 
 Le banc de cohérence vérifie que des villes reliées restent sous 70 % de l'écart entre États (`moeurs_des_villes_reliees` : 36 % sur Anteau). Budget de la couche : 150 ms ; mesure : 110 ms. L'histoire entière passe de 1,62 s à 1,81 s sur la même machine.
+
+## 18. La monnaie et la dette (V4-48, 27 décembre)
+
+La couche `monnaie` (`sim/monnaie.ts`) passe après l'économie et avant la politique. Elle ne tire **aucun dé** : chaque crise découle du trésor (§5.5), que vident les guerres, les tributs, les famines et les épidémies.
+
+### 18.1 L'enchaînement
+
+1. **La dette** (`debt`). Le trésor passe sous zéro : une ville marchande prête, celle qui commerce le plus parmi les villes de l'État (trois fois leur poids) et celles d'ailleurs reliées aux siennes, sauf ennemies. Personne ne prête à un État déjà enfoncé (sous −0,5 année de recette), ni à celui qui vient de faire défaut. La cause : le tribut, la guerre, le fléau, sinon le commerce.
+2. **L'altération** (`debasement`). Sous −0,5, l'État met moins de métal dans ses pièces : 0,04 par an, jusqu'à la moitié. Il y gagne un dixième de recette par an. Les prix rejoignent `1 / titre` d'un quart de l'écart par an, donc jusqu'au double. La bonne monnaie revient une fois une demi-année de recette d'avance.
+3. **La fin de la dette**, à −1,5 après cinq ans au moins :
+   - la créancière est une ville de l'État qui pèse au moins la moitié de la capitale, et aucune des deux n'est occupée : elle **prend le pouvoir** (`capital_moved`, `byLender`) ;
+   - sinon, la **banqueroute** (`bankruptcy`) : la créancière perd trois dixièmes de sa richesse, la stabilité baisse de 0,1, les relations avec l'État de la créancière de 0,3.
+   - Dans les deux cas la dette est effacée, et plus personne ne prête pendant trente ans.
+4. **La révolte de l'impôt** (`tax_revolt`). Des prix à 1,4 fois l'ordinaire, un trésor vide et une stabilité sous 0,6 soulèvent la plus grande ville hors de la capitale, une fois en quarante ans au plus. L'État cède en partie : il remet du métal dans ses pièces.
+
+Une monnaie affaiblie appauvrit aussi les villes qui s'en servent (2 % par an quand les prix ont doublé). Une crise (`economic_era`) sans guerre ni fléau pendant ce temps a l'altération pour cause. La stabilité lisait déjà la dette ; sa cause remonte maintenant à l'emprunt.
+
+Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajouteront aux villes dans `chercherPreteuse`.
+
+### 18.2 En jeu
+
+- Le résumé garde les monnaies affaiblies (`present.money` : l'État, le niveau des prix, l'événement d'origine). `presentDe` le rend par ville.
+- **Les prix** (`src/core/economie/prix.ts`) : le facteur de chaque famille est multiplié par ce niveau, par-dessus la rareté et hors de sa fourchette. Le prix de base des règles ne change pas. Quand la rareté n'y est pour rien, la raison donnée est la monnaie.
+- **La revente** se compte en bonne monnaie : une dévaluation ne fait pas la fortune de qui change de ville.
+- Un monde plus ancien repart d'une bonne monnaie à sa prochaine année simulée. Aucune migration.
+
+### 18.3 Mesures (Anteau, 2 000 ans)
+
+Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans ; son budget est de 50 ms (`temps_monnaie`).

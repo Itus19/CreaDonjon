@@ -101,7 +101,7 @@ export type HistoryEvent =
   /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
   /** V3.2-191 — un État qui a perdu sa capitale s'installe dans sa plus grande ville. */
-  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string }
+  | { kind: "capital_moved"; year: number; stateId: string; fromSiteId: string; toSiteId: string; /** V4-48 — la ville créancière de l'État en prend le pouvoir : rien n'est perdu. */ byLender?: true }
   /** V3.2-191 — un État disparaît (`reason` : `conquete`, `effondrement`, `annexion`, `reglement`). */
   | { kind: "state_fall"; year: number; stateId: string; reason: string }
   /**
@@ -120,7 +120,15 @@ export type HistoryEvent =
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
   /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] };
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
+  | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
+  /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
+  | { kind: "debasement"; year: number; stateId: string }
+  /** V4-48 — un État ne rembourse pas : sa créancière (`null` : en ruine) y perd, et plus personne ne lui prête pendant trente ans. */
+  | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
+  /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
+  | { kind: "tax_revolt"; year: number; stateId: string; siteId: string };
 
 export interface Chronicle {
   startYear: number;
@@ -207,6 +215,10 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 25,
   state_religion: 26,
   schism: 27,
+  debt: 28,
+  debasement: 29,
+  bankruptcy: 30,
+  tax_revolt: 31,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
