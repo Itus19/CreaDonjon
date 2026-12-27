@@ -125,6 +125,7 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 - **Fixe par monde et par espèce** : dans un monde donné, l'ortie altérée a toujours la même propriété. Le personnage l'apprend une fois, le wiki la garde ; un autre monde en tire une autre.
 - **Rare et lente** : au plus une trouvaille sur dix dans une terre à forte empreinte ; un pied altéré met des années à revenir (pression propre), pour qu'un remède puissant ne se cueille pas à volonté.
 - **En ville**, un geste net (« je cueille des baies ») répond qu'il faut sortir, sans prendre de temps ; une phrase qui nomme la nature (« dans la campagne ») suffit à sortir. En mer, rien. L'eau garde la règle du terrain (V4-76).
+- **À la table et à l'étal** (V4-80) : une auberge sert et un marché vend ce que le pays donne cette semaine. La réserve « rare » monte le prix, « rien » retire l'offre ; l'économie (`specs/economie-des-denrees.md` §4) garde le plus fort des deux facteurs, sans les multiplier.
 - **Reconnaître** : un test d'Arcanes (Intelligence), pas de Nature ; sans lui, la plante passe pour l'espèce ordinaire, avec un signe en plus (une lueur, une tiédeur, une odeur d'orage).
 - **Les chiffres viennent des règles** : « un cran plus fort » et chaque propriété tirée pointent une règle du vocabulaire d'effets commun (V4-61) ; le catalogue ne porte aucun chiffre.
 - **L'envers** : une empreinte `death` ou `shadow` peut aussi **gâter** : une comestible altérée devient toxique. Le tirage le dit, et le personnage ne le sait qu'en la reconnaissant.

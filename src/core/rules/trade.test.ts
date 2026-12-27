@@ -66,6 +66,15 @@ describe("settleTrade — objets", () => {
     expect(result.status === "settled" && result.inventory.items).toEqual([{ ...dague, qty: 3 }]);
   });
 
+  it("une espèce achetée rejoint la même espèce cueillie, sous un autre nom ; une plante inconnue reste à part (V4-80)", () => {
+    const wild = { family: "fruits" as const, species: "vaccinium_myrtillus", edible: true, known: true };
+    const cueillie = { id: "m", label: "Myrtille", qty: 2, wild };
+    const inconnue = { id: "i", label: "Baies noires", qty: 1, wild: { family: "fruits" as const, known: false } };
+    const trade: Trade = { give: [], receive: [{ kind: "item", item: { label: "Myrtilles", wild }, qty: 3 }] };
+    const result = settleTrade(sac({ items: [inconnue, cueillie] }), trade, nouvelId);
+    expect(result.status === "settled" && result.inventory.items).toEqual([inconnue, { ...cueillie, qty: 5 }]);
+  });
+
   it("n'empile pas sur un objet équipé : un nouvel objet entre", () => {
     const equipee = { ...dague, qty: 1, equipped: true };
     const trade: Trade = { give: [], receive: [{ kind: "item", item: { ref: { kind: "rule", key: "dagger" } }, qty: 1 }] };

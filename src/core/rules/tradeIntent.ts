@@ -3,6 +3,7 @@ import { COIN_VALUE_CP } from "./currency";
 import type { Trade, TradeReceiveLine } from "./trade";
 import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
+import { portionEnLivres } from "../nature/portions";
 import { quantiteAvant } from "./quantite";
 import type { NiveauDAbondance } from "../economie/familles";
 import type { ComptoirVue } from "../economie/comptoir";
@@ -52,6 +53,8 @@ export interface TradeOfferEntry {
   raisonDuPrix?: string;
   /** V4-86 : un lot de denrée en gros ; il entre dans le sac avec son poids (en livres). */
   lot?: { cle: string; poidsLb: number; niveau: NiveauDAbondance };
+  /** V4-80 : une chose de la nature ou des champs, à la portion ; elle entre dans le sac sous son nom. */
+  wild?: NonNullable<PriceListOffer["wild"]>;
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -262,10 +265,12 @@ export function tradeOffersFromPriceList(offers: readonly PriceListOffer[], lodg
   return offers.map((offer) => ({
     id: offer.id,
     label: offer.label,
-    terms: offer.group === "lodging" ? [offer.label, ...lodgingTerms] : [offer.label],
+    // Ce qui se vend à la portion se demande aussi au singulier (« une mangue »).
+    terms: offer.group === "lodging" ? [offer.label, ...lodgingTerms] : offer.wild && /^\S+s$/.test(offer.label) ? [offer.label, offer.label.slice(0, -1)] : [offer.label],
     priceCp: priceCp(offer.price),
     ruleKey: offer.rule_key ?? null,
     group: offer.group,
+    ...(offer.wild ? { wild: offer.wild } : {}),
   }));
 }
 
@@ -289,12 +294,14 @@ function coinLines(cp: number): { kind: "coins"; coin: string; amount: number }[
   return splitCp(cp).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount }));
 }
 
-/** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), ou un service. */
+/** Acheter une offre : son prix contre un objet de règle, un lot de denrée (V4-86), une portion de la nature (V4-80), ou un service. */
 export function tradeForOffer(offer: TradeOfferEntry, qty = 1): Trade {
   const receive: TradeReceiveLine = offer.ruleKey
     ? { kind: "item", item: { ref: { kind: "rule", key: offer.ruleKey } }, qty }
     : offer.lot
       ? { kind: "item", item: { label: offer.label, weight: { value: offer.lot.poidsLb, unit: "lb" }, trade_good: offer.lot.cle }, qty }
+      : offer.wild
+        ? { kind: "item", item: { label: offer.label, weight: { value: portionEnLivres(offer.wild.family), unit: "lb" }, wild: { ...offer.wild, known: true } }, qty }
       : { kind: "service", label: offer.label };
   return { give: coinLines(offer.priceCp * qty), receive: [receive] };
 }

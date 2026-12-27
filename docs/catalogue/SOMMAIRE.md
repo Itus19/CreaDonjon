@@ -197,7 +197,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (158 Ko, 21 sections)
+## WikiVisuel.dc.html (161 Ko, 21 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -210,7 +210,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `frise-monde` | Frise du monde (Chronologie, MJ) | components/shell/WorldTimelineView.tsx · components/shell/frise/ · lib/ui/frise.ts · app/m/[worldSlug]/joueur/chronologie/page.tsx | 10 |
 | `encadre` | Bloc Encadré | blocks/InfoboxBlockEditor.tsx · lib/ui/encadre.ts | 7 |
 | `tableau` | Bloc Tableau | blocks/CustomTableBlockEditor.tsx · lib/ui/tableauBloc.ts | 7 |
-| `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 6 |
+| `carte-tarifs` | Bloc Carte et tarifs | blocks/PriceListView.tsx · blocks/PriceListBlockEditor.tsx · lib/ui/carteTarifs.ts | 8 |
 | `cours-connus` | Bloc Cours connus | blocks/KnownPricesView.tsx · src/core/schemas/blocks/knownPrices.ts | 2 |
 | `nature` | Blocs Espèce et Trouvailles | blocks/NatureViews.tsx · src/core/schemas/blocks/nature.ts | 4 |
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |

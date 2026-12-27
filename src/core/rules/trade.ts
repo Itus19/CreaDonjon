@@ -14,7 +14,7 @@ import type { BlockReference } from "../schemas/blocks/reference";
 export type TradeGiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; itemId: string; qty: number };
 
 /** Un objet reçu : une fiche de règle ou du wiki (`ref`), ou un objet libre (`label`). */
-export type ReceivedItem = { ref: BlockReference } | { label: string; weight?: { value: number; unit: string }; trade_good?: string };
+export type ReceivedItem = { ref: BlockReference } | { label: string; weight?: { value: number; unit: string }; trade_good?: string; wild?: InventoryItem["wild"] };
 
 /** Ce qu'elle reçoit : des pièces, un objet qui entre dans son sac, ou un service (une nuit, un repas) qui n'y entre pas. */
 export type TradeReceiveLine = { kind: "coins"; coin: string; amount: number } | { kind: "item"; item: ReceivedItem; qty: number } | { kind: "service"; label: string };
@@ -39,6 +39,8 @@ function sameItem(item: InventoryItem, received: ReceivedItem): boolean {
     if (item.ref.kind !== received.ref.kind) return false;
     return item.ref.kind === "rule" && received.ref.kind === "rule" ? item.ref.key === received.ref.key : item.ref.kind === "entity" && received.ref.kind === "entity" && item.ref.id === received.ref.id;
   }
+  // V4-80 : une espèce reconnue rejoint la même espèce, cueillie ou achetée, quel que soit le nom de la ligne.
+  if (received.wild?.species && item.wild?.known && item.wild.species) return item.wild.species === received.wild.species && item.wild.family === received.wild.family;
   return "label" in item && item.label.trim().toLowerCase() === received.label.trim().toLowerCase();
 }
 

@@ -6,7 +6,8 @@
 import { GENERATOR_TOOLS } from "@/src/core/generators/tools";
 import { familleDuPlat } from "@/src/core/economie/plats";
 import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
-import { PRICE_LIST_GROUPS, type PriceListGroup, type PriceListOffer } from "@/src/core/schemas/blocks/priceList";
+import { PORTION_KG } from "@/src/core/nature/portions";
+import { PRICE_LIST_GROUPS, type PriceListBlockData, type PriceListGroup, type PriceListOffer } from "@/src/core/schemas/blocks/priceList";
 
 export const LIBELLES_RUBRIQUES: Record<PriceListGroup, string> = {
   lodging: "Hébergement",
@@ -14,6 +15,8 @@ export const LIBELLES_RUBRIQUES: Record<PriceListGroup, string> = {
   mains: "Plats",
   desserts: "Desserts",
   drinks: "Boissons",
+  goods: "Denrées du pays",
+  herbs: "Herbes et simples",
   other: "Autres",
 };
 
@@ -52,4 +55,17 @@ export function libelleRichesse(cle: string | null): string | null {
   if (!cle) return null;
   const axe = GENERATOR_TOOLS.find((t) => t.key === "taverne")?.variants?.find((v) => v.key === "wealth");
   return axe?.options.find((o) => o.key === cle)?.label ?? cle;
+}
+
+/** V4-80 — la carte lue change-t-elle avec le pays ? Seules les offres rendues le disent : sans pays connu, la carte reste celle du bloc. */
+export function phraseDeLaCarte(carte: Pick<PriceListBlockData, "shop" | "offers">): string | null {
+  if (!carte.offers.some((o) => o.local)) return null;
+  return `${carte.shop ? "L'étal" : "La carte"} change avec la semaine, la saison et le pays.`;
+}
+
+/** V4-80 — ce qui suit le nom d'une offre : la mesure d'une denrée ou d'une herbe, « du pays » pour un plat que le pays apporte. */
+export function mesureDeLOffre(offre: Pick<PriceListOffer, "local" | "wild">): string | null {
+  if (!offre.wild) return offre.local ? "du pays" : null;
+  const kg = PORTION_KG[offre.wild.family];
+  return kg < 0.1 ? "une poignée" : kg < 1 ? `${Math.round(kg * 1000)} g` : `${String(kg).replace(".", ",")} kg`;
 }

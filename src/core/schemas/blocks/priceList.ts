@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { RESERVE_FAMILIES } from "../../nature/familles";
 import { CURRENCY_ORDER } from "../../rules/currency";
 
 /**
@@ -13,8 +14,12 @@ import { CURRENCY_ORDER } from "../../rules/currency";
  */
 
 /** Les rubriques de la carte, dans l'ordre d'affichage. Libellés : `messages/*.json`, `blocs.carte.rubriques`. */
-export const PRICE_LIST_GROUPS = ["lodging", "starters", "mains", "desserts", "drinks", "other"] as const;
+export const PRICE_LIST_GROUPS = ["lodging", "starters", "mains", "desserts", "drinks", "goods", "herbs", "other"] as const;
 export type PriceListGroup = (typeof PRICE_LIST_GROUPS)[number];
+
+/** V4-80 : un étal dont l'assortiment se calcule en entier d'après le pays et la saison. Absent : une table (auberge, taverne). */
+export const PRICE_LIST_SHOPS = ["market", "herbalist"] as const;
+export type PriceListShop = (typeof PRICE_LIST_SHOPS)[number];
 
 export const zOfferPrice = z.object({
   amount: z.number().min(0).max(1_000_000),
@@ -37,6 +42,13 @@ export const zPriceListOffer = z.object({
    * le prix payé.
    */
   family: z.enum(FAMILLES_DE_DENREES).optional(),
+  /**
+   * V4-80 : une offre que le moteur ajoute à la lecture d'après le pays et la
+   * semaine. Jamais écrite dans le bloc : elle ne vit que dans la carte rendue.
+   */
+  local: z.literal(true).optional(),
+  /** V4-80 : une chose de la nature ou des champs, vendue à la portion ; elle entre dans le sac sous son nom (`inventory.wild`). */
+  wild: z.object({ family: z.enum(RESERVE_FAMILIES), species: z.string().min(1).max(80), edible: z.boolean() }).optional(),
 });
 export type PriceListOffer = z.infer<typeof zPriceListOffer>;
 
@@ -47,6 +59,10 @@ export const zPriceListBlockData = z
     wealth: z.string().trim().min(1).max(40).nullable(),
     /** Graine du tirage, pour le rejouer ; nulle pour une carte saisie à la main. */
     seed: z.number().int().min(0).max(2 ** 32 - 1).nullable(),
+    /** V4-80 : l'étal que tient le lieu. */
+    shop: z.enum(PRICE_LIST_SHOPS).optional(),
+    /** V4-80 : la carte suit-elle la saison et le pays ? Absent : oui pour une carte tirée (`seed`) ou un étal, non pour une carte saisie à la main. */
+    follow_country: z.boolean().optional(),
     offers: z.array(zPriceListOffer).max(80),
   })
   .refine((d) => new Set(d.offers.map((o) => o.id)).size === d.offers.length, { message: "Deux offres de même identifiant." });

@@ -468,7 +468,7 @@ async function loadTargets(
  * V4-85 : les prix rendus sont ceux de la ville (`carteDeLaScene`, une lecture
  * légère de plus quand une offre suit une denrée).
  */
-async function readPriceList(supabase: TypedClient, worldId: string, scene: SceneState): Promise<CarteAuMarche | null> {
+async function readPriceList(supabase: TypedClient, worldId: string, campaignId: string | null, scene: SceneState): Promise<CarteAuMarche | null> {
   const { locationId } = scene;
   const row = (await listBlocksByTypeForEntities(supabase, [locationId], "price_list"))[0];
   if (!row) return null;
@@ -477,7 +477,7 @@ async function readPriceList(supabase: TypedClient, worldId: string, scene: Scen
     console.error("Carte du lieu illisible", locationId, parsed.error.issues);
     return null;
   }
-  return carteDeLaScene(supabase, { worldId, offers: parsed.data.offers, scene });
+  return carteDeLaScene(supabase, { worldId, campaignId, carte: parsed.data, scene });
 }
 
 /**
@@ -502,7 +502,8 @@ function buildTradeCatalog(
     ...(commerce.comptoir ? { comptoir: commerce.comptoir } : {}),
     purseCp: ctx.inventoryData ? totalValueCp(ctx.inventoryData.currency) : 0,
     // Hors scène, il n'y a pas de lieu où tirer une carte : on ne le propose pas.
-    hasPriceList: priceList !== null || scene === null || commerce.comptoir !== null,
+    // Devant un marchand non plus ; mais un marché a ses étals, qui se tirent comme une carte (V4-80).
+    hasPriceList: priceList !== null || scene === null || (commerce.comptoir !== null && scene.life?.placeType !== "market"),
     // V3.2-11 : l'ardoise de CE lieu, relue par le serveur au règlement.
     tabCp: scene ? tabTotalCp(tabAt(scene, scene.locationId)) : 0,
     tabTerms: TRADE_TAB_TERMS_FR,
@@ -606,7 +607,7 @@ export async function buildIntentBarData(
   // V4-97 : ce qui s'engage et les sorts qui se paient ici, dans la même vague.
   const [targetDetails, priceList, services] = await Promise.all([
     loadTargets(supabase, { campaignId: params.campaignId, actorEntityId: params.entityId, scene }),
-    scene ? readPriceList(supabase, params.world.id, scene) : Promise.resolve(null),
+    scene ? readPriceList(supabase, params.world.id, params.campaignId, scene) : Promise.resolve(null),
     servicesDuLieu(supabase, { scene, campaignId: params.campaignId, pcEntityId: params.entityId, userId: params.callerId, locale: params.locale }).catch((e: unknown) => {
       // La barre passe d'abord : sans services lus, on ne peut ni engager ni payer un sort ce tour.
       console.error("Services du lieu non lus", e);
@@ -913,7 +914,7 @@ async function executeTrade(
     raisonDuPrix = offer.raisonDuPrix ?? null;
     if (choice.onTab) {
       // Consommé sur place seulement : un objet emporté à crédit devrait aussi entrer dans le sac.
-      if (offer.ruleKey || offer.lot) return { error: "tab_services_only" };
+      if (offer.ruleKey || offer.lot || offer.wild) return { error: "tab_services_only" };
       if (!sceneBefore) return { error: "no_tab_here" };
       sceneAfter = addToTab(sceneBefore, { label: lotsFr(offer.label, qty), priceCp, creditor });
       if (!sceneAfter) return { error: "tab_full" };

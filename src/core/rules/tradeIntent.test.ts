@@ -120,6 +120,15 @@ describe("construire l'échange que le moteur règle", () => {
     expect(tradeForOffer({ ...CATALOG.offers[1], priceCp: 0 }).give).toEqual([]);
   });
 
+  it("une portion du pays entre dans le sac sous son nom, reconnue, et se demande au singulier (V4-80)", () => {
+    const [mangue] = tradeOffersFromPriceList([{ id: "goods-mangue", label: "Mangues", group: "goods", price: { amount: 2, coin: "cp" }, local: true, wild: { family: "fruits", species: "mangifera_indica", edible: true } }], []);
+    expect(mangue!.terms).toEqual(["Mangues", "Mangue"]);
+    expect(tradeForOffer(mangue!, 2)).toEqual({
+      give: [{ kind: "coins", coin: "cp", amount: 4 }],
+      receive: [{ kind: "item", item: { label: "Mangues", weight: { value: 0.55, unit: "lb" }, wild: { family: "fruits", species: "mangifera_indica", edible: true, known: true } }, qty: 2 }],
+    });
+  });
+
   it("une vente : l'objet sort, la moitié de son prix entre", () => {
     expect(tradeForSale("inv-dague", 105)).toEqual({
       give: [{ kind: "item", itemId: "inv-dague", qty: 1 }],

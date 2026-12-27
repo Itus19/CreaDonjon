@@ -22,6 +22,7 @@ const MARCHANDS: ReadonlySet<string> = new Set(["marchand_etabli", "marchand_amb
 /** Un marché de plein air tient de l'aube au soir ; chez une personne qui fait commerce, l'heure ne compte pas. */
 const OUVERTURE = 6;
 const FERMETURE = 20;
+export const marcheOuvertA = (heure: number): boolean => heure >= OUVERTURE && heure < FERMETURE;
 
 /** L'endroit où les ventes pèsent sur les prix : toute la ville, ou le lieu seul hors de la carte. */
 export function marcheDeLaScene(scene: SceneState): string {
@@ -32,7 +33,7 @@ export function marcheDeLaScene(scene: SceneState): string {
 export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
   if (scene.activeCombatId) return false;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
-  if (life?.placeType === "market" && scene.time.hour >= OUVERTURE && scene.time.hour < FERMETURE) return true;
+  if (life?.placeType === "market" && marcheOuvertA(scene.time.hour)) return true;
   const metiers = new Map((life?.workers ?? []).map((w) => [w.entityId, w.archetype ?? null]));
   if (presentsIci(scene).some((p) => MARCHANDS.has(archetypes.get(p.entityId) ?? metiers.get(p.entityId) ?? ""))) return true;
   return esquissesIci(scene).some((s) => {
