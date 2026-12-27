@@ -1,4 +1,4 @@
-# ☐ V4-205 — La rangée d'action : un seul composant, les rangées des monstres d'abord · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V4-205 — La rangée d'action : un seul composant, les rangées des monstres d'abord · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [10-une-grammaire-pour-les-mecaniques](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md) · Grammaire : [grammaire-des-mecaniques.md](../../../specs/grammaire-des-mecaniques.md)
 
@@ -13,11 +13,11 @@ Thème : [10-une-grammaire-pour-les-mecaniques](00-contexte.md) · Index : [BACK
 **Sous-tâches Haiku** : libellés ; planche du catalogue ; lancer les vérifications.
 
 **Critères d'acceptation**
-- [ ] Les quatre familles de rangées rendent le même composant (test).
-- [ ] Aucune requête de plus au dépliage qu'aujourd'hui.
-- [ ] La planche « Mécaniques » montre la rangée.
-- [ ] `npm run typecheck && npm run lint && npm run test` passent.
+- [x] Les quatre familles de rangées rendent le même composant (test).
+- [x] Aucune requête de plus au dépliage qu'aujourd'hui.
+- [x] La planche « Mécaniques » montre la rangée.
+- [x] `npm run typecheck && npm run lint && npm run test` passent.
 
 **Dépend de.** V4-200.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026). `components/shell/initiative/RangeeDAction.tsx` porte l'anatomie du §2.2 (nom, puce, boutons, choix en `children`, résultat, grisé avec raison) ; les quatre familles passent dessus, avec les mêmes appels au serveur et les mêmes classes. La puce sert aujourd'hui à « Empoigné par » ; le coût reste dans la ligne de détail, comme avant. Le mot « Laisser » de la Paume vibratoire est resté (le §4 demande « Passer ») : aucune différence visible n'était voulue ici.
