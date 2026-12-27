@@ -390,7 +390,8 @@ export async function activateFeature(
     if (!activationUnlocked(block, found.id, effetsDuPorteur, params.ruleKey)) return { ok: false, reason: "token_required" };
   }
   // Le jeton qui accorde cette activation (le plus ancien d'abord) : ses valeurs entrent dans les formules, et il perd un usage.
-  const jeton = accordeeParJeton ? ((jetons ?? []) as GrantedActivation[]).find((j) => j.ruleKey === params.ruleKey && j.activationId === found.id) ?? null : null;
+  // V4-197 (Bastion de loi) : un jeton qui a encore assez d'usages pour cette activation.
+  const jeton = accordeeParJeton ? ((jetons ?? []) as GrantedActivation[]).find((j) => j.ruleKey === params.ruleKey && j.activationId === found.id && j.usesLeft >= (found.token_uses ?? 1)) ?? null : null;
   // V3.1-165 : l'option de lancement (Sort accéléré) change le coût du sort : son temps, et ses ressources s'ajoutent.
   let activation = found;
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (pas d'échec gestuel). */
@@ -788,7 +789,8 @@ export async function activateFeature(
   }
 
   // V4-197 (Châtiment d'exaltation, esquisse A) : le jet d'abord, le partage ensuite ; en combat seulement.
-  const partageChoisi = combatId !== null && effectNodes.some((e) => e.action === "temp_hp" && e.split === true && e.chosen === true);
+  const partageChoisi = combatId !== null && effectNodes.some((e) => (e.action === "temp_hp" || e.action === "heal") && e.split === true && e.chosen === true);
+  const partageDeSoins = effectNodes.some((e) => e.action === "heal" && e.split === true);
   const clePartage = `partage:${params.ruleKey}:${params.activationId}`;
   const totalGarde = partageChoisi ? await totalGardeCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, callerIsGm: params.callerIsGm }) : null;
   let partage: { total?: number; parts?: Record<string, number> } | undefined = totalGarde !== null ? { total: totalGarde } : undefined;
@@ -840,12 +842,13 @@ export async function activateFeature(
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
   // V4-197 (esquisse A) : le jet seul — le total (gardé pour ce tour : le relire ne relance pas), rien de dépensé.
   if (tirageSeul) {
-    const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + (e.action === "temp_hp" && e.who === `participant:${id}` ? e.amount : 0), 0);
-    const total = totalGarde ?? cibles.reduce((t, id) => t + parCible(id), 0);
+    const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + ((e.action === "temp_hp" || e.action === "heal") && e.who === `participant:${id}` ? e.amount : 0), 0);
+    // V4-197 (Chevauchée mécanique) : le total tiré, même si une cible n'en prend pas tout (`up_to_missing`).
+    const total = totalGarde ?? plan.plan.totalPartage ?? cibles.reduce((t, id) => t + parCible(id), 0);
     if (totalGarde === null) await garderUnTotalCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, cle: clePartage, total, callerIsGm: params.callerIsGm });
     return {
       ok: true,
-      changes: [`${activation.label.fr ?? params.activationId} : ${total} points de vie temporaires à répartir.`],
+      changes: [`${activation.label.fr ?? params.activationId} : ${total} points de vie${partageDeSoins ? "" : " temporaires"} à répartir.`],
       applied: [],
       used: { ...state.resources },
       overBudget: false,
@@ -1578,7 +1581,7 @@ export async function activateFeature(
   }
 
   // V3.1-163 (ADR 0101) : l'activation accordée a été jouée ; son jeton perd un usage, le dernier retire l'effet.
-  if (jeton) await consumeGrantedToken(supabase, effetsDuPorteur, { instanceId: jeton.instanceId, bearer: params.entityId });
+  if (jeton) await consumeGrantedToken(supabase, effetsDuPorteur, { instanceId: jeton.instanceId, bearer: params.entityId, ...(found.token_uses ? { uses: found.token_uses } : {}) });
 
   // V4-111 (brique A5) : une charge payée était peut-être la dernière d'un objet (d20 du serveur, l'objet détruit sur un 1).
   const derniereCharge = plan.plan.spend.length > 0
