@@ -2352,6 +2352,7 @@
       },
       "titre": "Météo calculée par le moteur"
     },
+    "tirageAuChoix": {"titre": "Deux tirages : {table}", "garder": "Garder", "rien": "Rien", "note": "Les autres attendent ton choix. Écrire une autre phrase garde le premier.", "echec": "Le tirage n'a pas pu être gardé."},
     "vigilant": {
       "titre": "Vigilant : échanger ton Initiative ?",
       "echanger": "Échanger",
@@ -3957,6 +3958,7 @@
     "enAttente": "En attente de la sauvegarde…"
   },
   "fiche": {
+    "tirageAuChoix": {"titre": "Deux tirages : {table}", "note": "Rien ne s'applique avant le choix. La même fenêtre est ouverte chez le MJ et chez la personne qui joue.", "garder": "Garder", "rien": "Rien", "erreur": "Le tirage n'a pas pu être gardé.", "dejaGarde": "L'un des deux tirages est déjà gardé."},
     "armeDAptitude": {"enPlus": "{nom} (action Bonus)", "enPlusDetail": "Après une attaque avec la lame ce tour", "portee": "Lancer {normale}/{longue} m", "botte": "Botte : {botte}", "proprietes": {"finesse": "Finesse", "light": "Légère", "thrown": "Lancer", "reach": "Allonge"}, "bottes": {"vex": "Ouverture", "nick": "Coup double", "sap": "Sape", "slow": "Ralentissement", "topple": "Renversement", "push": "Poussée", "graze": "Écorchure", "cleave": "Enchaînement"}},
     "regime": {
       "normes": "Normes",

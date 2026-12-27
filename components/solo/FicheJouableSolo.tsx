@@ -429,6 +429,7 @@ export default function FicheJouableSolo({
       encumbered: ficheBande.encumbrance.tier !== "none",
       xp: remote?.runtimeState.state.xp ?? 0,
       ...(remote ? { deathSaves: remote.runtimeState.state.death_saves } : {}),
+      ...(remote?.runtimeState.state.table_choice ? { tirageAuChoix: remote.runtimeState.state.table_choice } : {}),
     });
   }, [character, ficheBande, remote]);
 

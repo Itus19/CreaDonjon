@@ -16,12 +16,13 @@ import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
 import LieuSansRecit from "@/components/solo/LieuSansRecit";
 import PastilleJet from "@/components/solo/PastilleJet";
+import QuestionTirage from "@/components/solo/QuestionTirage";
 import QuestionVigilant from "@/components/solo/QuestionVigilant";
 import EcranDeFin from "@/components/solo/EcranDeFin";
 import { raconterTour } from "@/lib/ui/soloApi";
 import OngletChangements from "@/components/solo/OngletChangements";
 import type { TurnBudget } from "@/src/core/rules/turnBudget";
-import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
+import type { EncashedTurnOutcome, FilItem, IntentBarData, NarrationTourResponse, PendingTurnResponse, QuestionVigilantSolo, RaisonSansNarration, ReponseTirageSolo, ReponseVigilantSolo, SceneView, TurnOutcome } from "@/lib/solo/types";
 import BulleFlottante from "@/components/shared/BulleFlottante";
 import Dropdown from "@/components/shared/Dropdown";
 import { choixDepuisValeur, optionsChoix, valeurChoix, type FournisseursIaReponse } from "@/lib/ia/fournisseurs";
@@ -303,6 +304,12 @@ export default function SoloScreen({
     void apresGeste();
   }
 
+  /** V4-197 (Chaos maîtrisé) : le dé gardé est joué, puis les PNJ qui attendaient ; la fiche relue ferme la carte. */
+  function apresTirage(reponse: ReponseTirageSolo) {
+    setFaitsVigilant(reponse.faits);
+    void apresGeste();
+  }
+
   /** V3.2-213 : l'ouverture que l'IA n'a pas racontée au départ, redemandée depuis le fil. */
   async function raconterOuverture(eventId: string) {
     setTourEnCours(true);
@@ -517,6 +524,12 @@ export default function SoloScreen({
               <QuestionVigilant campaignId={campaignId} question={vigilant} onRepondu={apresVigilant} />
             </div>
           )}
+          {/* V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix, lus dans l'état de jeu de la fiche. */}
+          {jauges?.tirageAuChoix && (
+            <div className="mt-2 flex flex-col items-stretch gap-2">
+              <QuestionTirage campaignId={campaignId} choix={jauges.tirageAuChoix} onRepondu={apresTirage} />
+            </div>
+          )}
           {faitsVigilant.length > 0 && (
             <div className="mt-2 flex flex-col gap-1 text-sm text-ink-muted" role="status">
               {faitsVigilant.map((fait, i) => (
@@ -537,7 +550,7 @@ export default function SoloScreen({
                 actions={data.catalog.actions}
                 onEncaisse={(tour) => void apresJet(tour)}
                 onRejoue={(reponse, recit) => void apresRejeu(reponse, recit)}
-                bloquee={vigilant !== null}
+                bloquee={vigilant !== null || jauges?.tirageAuChoix !== undefined}
               />
             </div>
           )}

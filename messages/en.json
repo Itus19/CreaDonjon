@@ -2351,6 +2351,7 @@
       },
       "titre": "Weather computed by the engine"
     },
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "garder": "Keep", "rien": "Nothing", "note": "The others wait for your choice. Writing another line keeps the first.", "echec": "The roll could not be kept."},
     "vigilant": {
       "titre": "Alert: swap your Initiative?",
       "echanger": "Swap",
@@ -3952,6 +3953,7 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "note": "Nothing applies before the choice. The same window is open for the GM and the player.", "garder": "Keep", "rien": "Nothing", "erreur": "The roll could not be kept.", "dejaGarde": "One of the two rolls is already kept."},
     "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
       "normes": "Norms",

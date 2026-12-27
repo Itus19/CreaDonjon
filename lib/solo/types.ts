@@ -322,6 +322,11 @@ export interface QuestionVigilantSolo {
   partenaires: PartenaireVigilant[];
 }
 
+/** V4-197 (Chaos maîtrisé) : ce que rend le dé gardé d'un double tirage — l'entrée jouée, puis les PNJ qui attendaient. */
+export interface ReponseTirageSolo {
+  faits: string[];
+}
+
 /** Ce que rend la réponse à la question de Vigilant : la phrase, les plus rapides joués, l'attaque encore à lancer. */
 export interface ReponseVigilantSolo {
   faits: string[];
