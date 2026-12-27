@@ -34,7 +34,8 @@ Quelqu'un **fait quelque chose à son tour** (ou hors de son tour, pour une acti
 - Sans choix à faire, le bouton joue aussitôt et n'a pas de « ▸ ».
 - Une rangée injouable reste visible, grisée, avec sa raison au survol (action déjà dépensée, hors de portée).
 - **Où** : l'onglet Actions du volet de combat (PJ, monstre, créature pilotée), le même en solo. Jamais un menu « … », jamais un bouton isolé ailleurs dans l'écran.
-- **Composants d'aujourd'hui** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`.
+- **Composant commun** : `RangeeDAction` (V4-205), sous `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires` et `RangeesPaumeVibratoire`. Les autres passeront dessus par V4-206.
+- **Familles de rangées** : `RangeesLancer`, `RangeeDegager`, `RangeesLegendaires`, `RangeesObjetsJetes`, `RangeesPaumeVibratoire`, `SeLibererDeZone`, `SeTenirPret`, `ChoixDeLActionRestante`, `LigneDeSelle`, `LumiereDeLaCreature`.
 
 ### 2.3 Le geste sur le plan
 
@@ -113,6 +114,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (V4-205, V4-206), la capsule du tour (V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (V4-207), le geste sur le plan (V4-208 à V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.

@@ -1,7 +1,7 @@
 "use client";
 
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
-import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
+import { estNonIdentifie, planteInconnue, potionInconnueVue } from "@/src/core/rules/identification";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -789,6 +789,7 @@ export default function InventoryPanel({
 
   /** V4-95 : ce que la ligne montre de son identification ; `undefined` : rien (objet ordinaire et connu). */
   function identificationDe(item: InventoryItem, index: number): Parameters<typeof PastilleObjetInconnu>[0] | undefined {
+    if (planteInconnue(item)) return { inconnu: true, maudit: false, peutGouter: false };
     const ref = itemRef(item);
     const magique = item.magic !== undefined || item.spell !== undefined || (ref?.kind === "rule" && (objetsMagiques?.[ref.key] !== undefined || harmonisables?.has(ref.key) === true));
     const inconnu = estNonIdentifie(item);

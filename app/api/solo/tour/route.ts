@@ -533,19 +533,22 @@ export async function POST(request: NextRequest) {
         if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");
         // V3.2-54 — un PNJ de la pièce sans portrait reçoit son bloc « Apparence »,
         // nourri de ce que la narration vient de montrer. Best-effort, un par tour.
-        try {
-          await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
-            world: { id: world.id, slug: world.slug },
-            campaignId: campagne,
-            sessionEventId: eventId,
-            actorEntityId: parsed.data.entityId,
-            callerId: user.id,
-            locale,
-            narration: outcome.narration,
-          });
-        } catch (erreur) {
-          // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
-          console.error("Portrait d'un PNJ impossible", erreur);
+        // V4-17 (ADR 0148) : un récit en texte simple ne nourrit aucune page, et un tour ne fait qu'un appel ; le portrait attend V4-31.
+        if (!outcome.texteSimple) {
+          try {
+            await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
+              world: { id: world.id, slug: world.slug },
+              campaignId: campagne,
+              sessionEventId: eventId,
+              actorEntityId: parsed.data.entityId,
+              callerId: user.id,
+              locale,
+              narration: outcome.narration,
+            });
+          } catch (erreur) {
+            // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
+            console.error("Portrait d'un PNJ impossible", erreur);
+          }
         }
         marque("portraits des présents");
         // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête ; V3.2-19 : la scène si elle a bougé.

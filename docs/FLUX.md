@@ -199,10 +199,15 @@ sequenceDiagram
         N->>R: GET /fil (le résultat s'affiche, les trois points restent)
         R->>M: narrateSoloTurn
         M->>DB: contexte du tour (borné par l'audience), réglages « Récit »
-        M->>IA: appel 2 : la narration (solo_turn)
-        IA-->>M: récit + propositions structurées
-        opt Sortie refusée par la validation
-            M->>IA: appel 3 : seconde tentative
+        alt Récit en texte simple (cran petit, moyen, ou grand sans proposition, V4-17)
+            M->>IA: appel 2 : la narration (solo_turn), sans outil ni schéma
+            IA-->>M: le texte, affiché et journalisé, jamais relu comme une donnée
+        else Ancien récit (cran grand, l'IA propose encore)
+            M->>IA: appel 2 : la narration (solo_turn)
+            IA-->>M: récit + propositions structurées
+            opt Sortie refusée par la validation
+                M->>IA: appel 3 : seconde tentative
+            end
         end
         M->>DB: événement de récit, ai_usage_log
         R-->>N: 2e ligne : le récit (ou la raison de son absence)

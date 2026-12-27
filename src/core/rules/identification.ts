@@ -49,6 +49,11 @@ export function estNonIdentifie(item: Pick<InventoryItem, "identified">): boolea
   return item.identified === false;
 }
 
+/** V4-76 : une plante cueillie sans la reconnaître. À part de `identified` : un repos passé dessus ne la révèle pas (V4-77). */
+export function planteInconnue(item: Pick<InventoryItem, "wild">): boolean {
+  return item.wild?.known === false;
+}
+
 /** La clé de la fiche magique d'une ligne : celle posée sur sa base (`magic`), sinon sa référence de règle. */
 export function cleMagique(item: InventoryItem): string | null {
   if (item.magic?.kind === "rule") return item.magic.key;
@@ -85,10 +90,12 @@ export interface SecretDObjet {
   label?: string;
   magic?: InventoryItem["magic"];
   spell?: InventoryItem["spell"];
+  /** V4-76 : la clé d'une plante cueillie sans la reconnaître (son vrai nom est dans `label`). */
+  species?: string;
 }
 
 const zSecretDObjet = z
-  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional() })
+  .object({ ref: z.unknown().optional(), label: z.string().optional(), magic: z.unknown().optional(), spell: z.unknown().optional(), species: z.string().optional() })
   .strict();
 
 /** Un secret lu en base, ou `null` s'il ne se lit pas. */
