@@ -36,9 +36,9 @@ Thème : [01-le-poste-et-l-installateur](00-contexte.md) · Index : [BACKLOG_V4.
 
 | Mesure (spec §6) | Cible | Relevé (machine Windows de GitHub) |
 |---|---|---|
-| Du lancement à l'écran de connexion | 10 s | @@T@@ |
-| Mémoire du serveur | 0,4 Go | @@S@@ |
-| Mémoire de la fenêtre (tous ses processus, écran de connexion) | 0,5 Go | @@F@@ |
+| Du lancement à l'écran de connexion | 10 s | 3 s |
+| Mémoire du serveur | 0,4 Go | 0,17 Go |
+| Mémoire de la fenêtre (tous ses processus, écran de connexion) | 0,5 Go | 0,33 Go |
 | Taille de l'installateur | 250 Mo | 140 Mo |
 | Processus restants après la fermeture | aucun à 5 s | aucun |
 
