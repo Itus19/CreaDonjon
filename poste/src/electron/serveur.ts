@@ -38,7 +38,7 @@ export async function choisirPort(prefere: number | null): Promise<number> {
 
 export async function demarrerServeur(dossierDeLApp: string, port: number, env: Record<string, string>): Promise<Serveur> {
   const origine = `http://127.0.0.1:${port}`;
-  const fils: UtilityProcess = utilityProcess.fork(join(dossierDeLApp, "server.js"), [], {
+  const fils: UtilityProcess = utilityProcess.fork(join(__dirname, "depart.js"), [dossierDeLApp], {
     env,
     cwd: dossierDeLApp,
     stdio: "pipe",
