@@ -5,7 +5,7 @@ import type { CharacterActionContext } from "@/src/server/services/characterActi
 import type { RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
 
 /**
- * V4-211 (ADR 0188) — une option cochée au jet joue l'activation de SA fiche, telle que la fiche la porte :
+ * V4-211 (ADR 0190) — une option cochée au jet joue l'activation de SA fiche, telle que la fiche la porte :
  * une demande qui ne correspond à rien ne joue rien, et le jet part quand même. `activateFeature` simulé.
  */
 

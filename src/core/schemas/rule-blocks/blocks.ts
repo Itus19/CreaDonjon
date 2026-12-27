@@ -64,7 +64,7 @@ export const BLOCK_TYPES = [
   // V3.1-129 (ADR 0060) : la fondation des règles jouables.
   "resources",
   "activation",
-  // V4-211 (ADR 0188) : les options au jet.
+  // V4-211 (ADR 0190) : les options au jet.
   "roll_options",
   "coverage",
   // V3.1-217 (ADR 0102) : le système monétaire, sur la fiche « Pièces de monnaie ».

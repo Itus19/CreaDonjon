@@ -4,7 +4,7 @@ import { ACTIVATION_ROLLS, GESTURES_ON_ANOTHER_CREATURE, ROLL_GESTURES, zRollOpt
 import type { BlocDeFiche } from "@/src/core/rules/editeurDeFiche";
 
 /**
- * V4-211 (ADR 0188) — ce que l'éditeur du bloc `roll_options` calcule : changer ce qu'une option demande
+ * V4-211 (ADR 0190) — ce que l'éditeur du bloc `roll_options` calcule : changer ce qu'une option demande
  * enlève ce qui n'y a plus de sens, pour que la saisie reste valide sans que personne ait à y penser.
  */
 

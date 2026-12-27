@@ -1,5 +1,5 @@
 /**
- * V4-211 (ADR 0188) — les pastilles d'un jet, construites d'après les options que ses règles portent
+ * V4-211 (ADR 0190) — les pastilles d'un jet, construites d'après les options que ses règles portent
  * (bloc `roll_options`), jamais d'après une classe. Pur, sans next-intl : l'appelant fournit ses textes.
  */
 import { gestesPrisParLAction, jetsDArme, optionsDuJet, type OptionAuJet, type SortDuJet } from "@/src/core/rules/optionsAuJet";

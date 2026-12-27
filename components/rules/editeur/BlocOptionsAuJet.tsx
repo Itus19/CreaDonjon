@@ -12,7 +12,7 @@ const CHAMP = "rounded-md border border-edge bg-transparent px-2 py-1 text-sm te
 const LISTE = "w-64 rounded-md border border-edge bg-transparent px-2 py-1.5 text-sm text-ink outline-none";
 
 /**
- * V4-211 (brique A14, ADR 0188) — les options au jet d'une règle : ce qu'elle propose de cocher au moment
+ * V4-211 (brique A14, ADR 0190) — les options au jet d'une règle : ce qu'elle propose de cocher au moment
  * du jet. Une option joue une utilisation de la même fiche (une règle maison n'a besoin de rien d'autre), ou
  * un geste que le moteur connaît. Une école, des sorts nommés et la traduction n'ont pas de champ : gardés.
  */

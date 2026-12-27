@@ -33,7 +33,7 @@ const RAISONS: Readonly<Record<string, string>> = {
 };
 
 /**
- * V4-211 (brique A14, ADR 0188) — les options au jet qui jouent une activation de leur fiche (une règle maison
+ * V4-211 (brique A14, ADR 0190) — les options au jet qui jouent une activation de leur fiche (une règle maison
  * n'a besoin d'aucun code). L'option se relit sur la fiche du personnage, jamais sur la demande : le serveur
  * vérifie qu'il la porte, que son choix est fait, et qu'elle vaut pour ce jet ; `activateFeature` vérifie le
  * reste (coût, limites, cible). Une fermeture passée par les routes : `resolveTargetedRoll` ne peut importer

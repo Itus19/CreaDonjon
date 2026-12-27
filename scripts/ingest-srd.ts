@@ -1623,7 +1623,7 @@ function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: st
 }
 
 /**
- * V4-211 (brique A14, ADR 0188) — Ce qu'une règle propose de cocher au moment d'un jet (Témérité, Métamagie…),
+ * V4-211 (brique A14, ADR 0190) — Ce qu'une règle propose de cocher au moment d'un jet (Témérité, Métamagie…),
  * écrit à la main d'après le texte (`data/srd/roll-options-2024.json`). Une fiche saisie mais jamais rencontrée
  * arrête l'import complet : ses pastilles manqueraient à l'écran sans un mot. Propre au SRD 2024.
  */

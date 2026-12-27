@@ -3,7 +3,7 @@ import { zLocalized } from "./primitives";
 import { SPELL_SCHOOLS } from "./spellBlocks";
 
 /**
- * V4-211 (brique A14, ADR 0188) — l'option au jet : ce qu'une règle propose de cocher AU MOMENT où l'on
+ * V4-211 (brique A14, ADR 0190) — l'option au jet : ce qu'une règle propose de cocher AU MOMENT où l'on
  * lance un jet (Témérité, Coup brutal, Métamagie, Arme sacrée…). La fiche dit à quel jet, sous quel libellé,
  * et ce que cocher demande au serveur ; l'écran ne connaît plus aucune classe. Des données, jamais du code :
  * ce que l'option demande est soit un geste que le moteur sait jouer (liste fermée), soit une activation de
