@@ -135,7 +135,8 @@ export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as co
  * `damage_against_ally` (V4-197, Champ protecteur) : les dégâts que subit un allié ou soi-même, d'une attaque ou non ;
  * sa portée (`range`) se mesure jusqu'à la créature blessée.
  */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any"] as const;
+// V4-197 (Comme par hasard) : `other`, le jet d'une autre créature, alliée ou non.
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any", "other"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
@@ -252,6 +253,8 @@ export const zSpellCastTrigger = z.object({
   cantrip: z.literal(true).optional(),
   /** V4-197 : seulement après un sort qui rend des points de vie (le Calice de la Forme stellaire). */
   heals: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : en solo, jouée d'office après le sort ; à la table, proposée comme les autres. */
+  automatic: z.literal(true).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -377,6 +380,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("impose_disadvantage") }),
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
   z.object({ op: z.literal("straight") }),
+  /**
+   * V4-197 (Marée du chaos : l'Avantage « avant de lancer le d20 ») : un second d20, le plus haut gardé — la même loi
+   * qu'un jet à l'Avantage. Au Désavantage, les deux s'annulent (un d20 neuf) ; déjà à l'Avantage, rien ne change.
+   */
+  z.object({ op: z.literal("grant_advantage") }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
@@ -437,6 +445,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   set_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
   straight: ["attack", "save", "check", "d20"],
+  grant_advantage: ["attack", "save", "check", "d20"],
   floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],

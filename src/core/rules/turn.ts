@@ -543,6 +543,11 @@ export function applyEffects(state: TurnState, effects: readonly ResolvedEffect[
         changes.push({ kind: "hint", text: effect.text });
         break;
 
+      case "roll_table":
+        // V4-197 (Bouffée de Sorcellerie sauvage) : le dé de la table et l'entrée qu'il désigne, dits au journal ; ses effets suivent dans la liste.
+        changes.push({ kind: "roll", label: `${effect.label} (d${effect.die})`, value: effect.roll, ...(effect.entry ? { note: effect.entry } : {}) });
+        break;
+
       case "grant_inspiration":
         // ADR 0050 : l'etat du tour ne porte pas l'inspiration ; seul un
         // repos l'applique (`applyRestEffects`). Rapporte, jamais perdu.

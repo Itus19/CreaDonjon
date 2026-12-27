@@ -85,3 +85,24 @@ describe("ce que la fiche propose après un sort", () => {
     expect(proposalsAfterSpell(features, { school: "Enchantment", slotLevel: 0 })).toEqual([]);
   });
 });
+
+describe("V4-197 (Bouffée de Sorcellerie sauvage) — une suite jouée d'office en solo", () => {
+  it("`automatic` marque la proposition, après tout sort par un emplacement", () => {
+    const bloc: ActivationBlockData = zActivationBlockData.parse({
+      activations: [
+        {
+          id: "bouffee",
+          label: { fr: "Bouffée" },
+          cost: { action: "none", resources: [] },
+          targets: { kind: "self" },
+          effects: [{ action: "roll", label: "d20", formula: { op: "dice", count: 1, faces: 20 } }],
+          variants: null,
+          trigger: { on: "spell_cast", with_slot: true, automatic: true },
+        },
+      ],
+    });
+    const features = [{ key: "regle-maison-bouffee", label: "Bouffée", activation: bloc }];
+    expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 2 })).toEqual([{ ruleKey: "regle-maison-bouffee", activationId: "bouffee", label: "Bouffée", featureLabel: "Bouffée", dOffice: true }]);
+    expect(proposalsAfterSpell(features, { school: "Evocation", slotLevel: 0 })).toEqual([]);
+  });
+});

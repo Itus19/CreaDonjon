@@ -54,6 +54,8 @@ export interface SpellCastProposal {
   featureLabel: string;
   /** V4-197 (Coupe de vie) : l'utilisation suit un sort de soin (`heals`) ; elle se joue d'office en solo. */
   apresUnSoin?: true;
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : jouée d'office en solo après tout sort qui lui convient (`automatic`). */
+  dOffice?: true;
   /** V4-197 (esquisse A) : elle vise une créature, à `porteeM` mètres au plus (absente : sans limite connue). */
   cible?: { porteeM: number | null; soiFauteDeCible: boolean };
 }
@@ -67,7 +69,7 @@ export function proposalsAfterSpell(
     for (const a of f.activation?.activations ?? []) {
       if (a.trigger?.on !== "spell_cast" || !spellCastMatches(a.trigger, cast)) continue;
       const visee = a.targets.kind === "creature" ? { cible: { porteeM: a.targets.range?.value ?? null, soiFauteDeCible: a.targets.self_if_none === true } } : {};
-      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...visee });
+      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...(a.trigger.automatic ? { dOffice: true as const } : {}), ...visee });
     }
   }
   return out;

@@ -1608,6 +1608,25 @@ export async function castSoloSpell(
       }
     }
   }
+  // V4-197 (Bouffée de Sorcellerie sauvage, Marée du chaos) : après un sort par un emplacement, ce qui suit tout sort
+  // d'office (`automatic`) se joue, sur le personnage ; l'activation tranche le reste (une fois par tour, la ressource).
+  if (params.campaignId && slotLevel > 0) {
+    for (const suite of proposalsAfterSpell(ctx.sheet.features, { school: spell.school ?? null, slotLevel, heals: spell.genre === "heal" }).filter((x) => x.dOffice)) {
+      const r = await activateFeature(supabase, {
+        entityId: ctx.entityId,
+        campaignId: params.campaignId,
+        ruleKey: suite.ruleKey,
+        activationId: suite.activationId,
+        variantId: null,
+        targetParticipantIds: [],
+        callerId: params.callerId,
+        callerIsGm: true,
+        locale: params.locale,
+        skipBudget: true,
+      });
+      if (r.ok && r.changes.length > 0) facts.push(`${suite.label} : ${r.changes.join(" ")}`.trim());
+    }
+  }
   // V4-195 (Toile d'araignée) : un sort de feu qui atteint une toile sur le plan y met le feu, case par case.
   const typeDuSort = (detail.damage as { damage_type?: string } | undefined)?.damage_type ?? premierEffet?.summary.damageType;
   if (combatDuSort && target && params.campaignId && typeDuSort === "fire") {

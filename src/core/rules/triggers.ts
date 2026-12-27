@@ -251,6 +251,8 @@ export type EffectNode =
       pool?: true;
       /** V4-118 (H4) : ce qu'une cible prend au plus de la réserve (formule lue avec les nombres du lanceur). */
       max_per_target?: FormulaNode;
+      /** V4-197 : qui agit regagne autant de PV que ces dégâts. */
+      drain?: true;
     }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
@@ -512,6 +514,8 @@ export type ResolvedEffect =
       knock_out?: true;
       /** V4-197 (Bastion de loi) : le tour des PNJ du solo a déjà dépensé le jeton de réduction de la cible pour ce coup. */
       token_spent?: true;
+      /** V4-197 (Bouffée : drain nécrotique) : les dégâts d'un drain ; la liste d'effets rend autant de PV à qui agit. */
+      drain?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
       by?: string;
     }
@@ -672,6 +676,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles. */
         pool: z.literal(true).optional(),
         max_per_target: zFormulaNode.optional(),
+        /** V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que ces dégâts (le jet, avant les défenses de la cible). */
+        drain: z.literal(true).optional(),
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
@@ -1198,6 +1204,7 @@ function resolveEffect(
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
           ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
+          ...(effect.drain ? { drain: true as const } : {}),
           ...(effect.pool ? { pool: true as const } : {}),
         },
         branch: [],

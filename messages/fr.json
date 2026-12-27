@@ -945,7 +945,7 @@
         "deQui": "De qui",
         "quand": "Quand",
         "jets": { "attack": "Une attaque", "save": "Une sauvegarde", "check": "Un test", "d20": "Un d20 (attaque, sauvegarde ou test)", "damage": "Des dégâts" },
-        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "damage_against_self": "Des dégâts contre moi", "damage_against_ally": "Des dégâts contre un allié ou moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui" },
+        "sujets": { "self": "Moi", "attack_against_self": "Une attaque contre moi", "damage_against_self": "Des dégâts contre moi", "damage_against_ally": "Des dégâts contre un allié ou moi", "ally": "Un allié", "enemy": "Un ennemi", "any": "N'importe qui", "other": "Une autre créature" },
         "moments": { "rolled": "Le dé est lancé", "hit": "L'attaque touche", "failed": "Le jet est raté", "succeeded": "Le jet est réussi", "natural": "Le d20 donne une valeur précise", "critical": "L'attaque est un coup critique" },
         "valeurDuD20": "Valeur du d20 (1 à 20)",
         "seuilDuD20": "Seuil du d20 (cette valeur ou moins)",
@@ -975,6 +975,7 @@
           "force_hit": "L'attaque ratée touche",
           "impose_disadvantage": "Le jet subit le Désavantage",
           "straight": "Le jet n'a ni Avantage ni Désavantage",
+          "grant_advantage": "Le jet a l'Avantage",
           "reduce_damage": "Réduire les dégâts",
           "weapon_attack": "Attaque en retour contre l'auteur du jet",
           "convert_damage": "Changer le type des dégâts du coup"
