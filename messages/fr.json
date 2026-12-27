@@ -3794,15 +3794,17 @@
     "seReplacer": "Se replacer"
   },
   "voletCombat": {
+    "verbe": {"aide": "Aider", "influencer": "Influencer", "etudier": "Étudier", "utiliser": "Utiliser"},
+    "personneAAider": "Personne de ce camp à aider.",
     "sousLEau": "Sous l'eau",
     "selle": {
+      "quelleMonture": "Quelle monture ?",
       "mode": "Monture contrôlée ou libre",
       "controlee": "Contrôlée",
       "libre": "Libre",
-      "monterNom": "Monter…",
+      "monterNom": "Monter en selle",
       "monterTexte": "Monter une créature à 1,5 m, d'au moins une taille de plus, coûte la moitié de sa Vitesse.",
-      "monter": "Monter…",
-      "monterSur": "Monter : {monture}",
+      "monter": "Monter",
       "enSelle": "En selle sur {monture}",
       "porte": "Porte {cavalier}",
       "controleeTexte": "Monture contrôlée : elle va à sa vitesse, n'a plus de tour, et ne prend que Foncer, Se désengager ou Esquiver. Descendre coûte la moitié de la Vitesse.",
@@ -3879,8 +3881,7 @@
     "ajouterEtat": "Ajouter un état",
     "aucunEtatAPoser": "Aucun autre état à poser.",
     "actionsDeBase": "Actions de base",
-    "aider": "Aider…",
-    "aiderQui": "Aider : {nom}",
+    "aiderQui": "Qui aider ?",
     "fiche": "Fiche de {nom}",
     "monstreActions": "Les attaques et capacités de cette créature s'affichent à l'écran qui monte le volet.",
     "erreurGeste": "Le geste n'a pas pu être enregistré.",
@@ -3898,8 +3899,11 @@
       "arrivee": "Dans l'ordre d'arrivée"
     },
     "lumiere": {
-      "titre": "Lumière :",
-      "ajouter": "+ Lumière",
+      "eteindreVerbe": "Éteindre",
+      "quelle": "Quelle lumière ? (vive + faible)",
+      "allumer": "Allumer",
+      "aucune": "Aucune lumière en main",
+      "titre": "Lumière",
       "choix": "{nom} · {vive} m + {faible} m",
       "eteindre": "Éteindre : {nom}",
       "nom": {
@@ -3909,7 +3913,7 @@
       }
     },
     "restantes": {
-      "ouvrir": "{nom}…",
+      "choix": "Sur qui, et comment ?",
       "chargement": "Lecture des créatures et des outils…",
       "aucuneCible": "Aucune créature ne s'y prête.",
       "accepte": "accepte sans test",
@@ -3989,19 +3993,22 @@
     }
   },
   "combatJoueur": {
+    "verbe": {"tenter": "Tenter", "retendre": "Retendre", "ramasser": "Ramasser", "eteindre": "Éteindre", "secouer": "Secouer", "enflammer": "Enflammer"},
+    "coutAction": "Action",
+    "dd": "DD {dd}",
     "dansLAuraDe": "Dans l'aura de {nom}",
-    "seLiberer": "Se libérer de {zone} (DD {dd})",
-    "libererAllie": "Libérer {allie} de {zone} (DD {dd})",
+    "seLiberer": "Se libérer de {zone}",
+    "libererAllie": "Libérer {allie} de {zone}",
     "erreurSeLiberer": "La tentative n'a pas pu être jouée.",
     "secouer": "Secouer {allie}",
     "erreurSecouer": "Le geste n'a pas pu être joué.",
-    "enflammer": "Mettre le feu à {toile} (action)",
+    "enflammer": "Mettre le feu à {toile}",
     "erreurEnflammer": "Le feu n'a pas pu être mis.",
-    "eteindre": "Éteindre les flammes (action)",
+    "eteindre": "Éteindre les flammes",
     "erreurEteindre": "Les flammes n'ont pas pu être éteintes.",
-    "retendre": "Retendre {piege} (action)",
+    "retendre": "Retendre {piege}",
     "erreurRetendre": "Le piège n'a pas pu être retendu.",
-    "ramasser": "Ramasser {objet} (action)",
+    "ramasser": "Ramasser {objet}",
     "erreurRamasser": "L'objet n'a pas pu être ramassé.",
     "horsBudget": "(hors budget)",
     "actionEsquiver": "Esquiver",
@@ -6129,7 +6136,7 @@
     "erreur": "Le déplacement n'a pas pu être appliqué."
   },
   "pret": {
-    "bouton": "Se tenir prêt…",
+    "nom": "Se tenir prêt",
     "boutonPour": "Se tenir prêt : {nom}",
     "formulaire": "Préparer une action pour {nom}",
     "quoi": "Quoi",

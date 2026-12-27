@@ -40,6 +40,7 @@ import type { PastilleDeJet } from "@/lib/ui/outilDes";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { armesDesAptitudes, bottesEnPlusDesAptitudes, secondeLameOuverte } from "@/lib/ui/armesDAptitudeALaTable";
 import { armesAEnduireALaTable, cleMagiqueDe, objetsALaTable, objetsJetesALaTable, poisonsALaTable, sortsDesObjetsDuSac, type ChoixDeLancer } from "@/lib/ui/objetsALaTable";
+import RangeeDAction from "./RangeeDAction";
 import RangeesObjetsJetes from "./RangeesObjetsJetes";
 import Dropdown from "@/components/shared/Dropdown";
 
@@ -256,16 +257,9 @@ export default function ActionsParticipant({ details, contexte }: { details: Det
   return <p className="text-xs text-ink-muted">{t("aucuneAction")}</p>;
 }
 
+/** La rangée commune, avec les boutons de jet de la créature. */
 function Rangee({ nom, detail, children }: { nom: string; detail?: string; children: React.ReactNode }) {
-  return (
-    <li className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-sm font-semibold text-ink">{nom}</b>
-        {detail && <small className="truncate text-xs text-ink-muted">{detail}</small>}
-      </span>
-      {children}
-    </li>
-  );
+  return <RangeeDAction nom={nom} {...(detail ? { detail } : {})} commandes={children} />;
 }
 
 /** V4-115 : l'attaque d'une action légendaire, dans l'outil de dés comme les autres attaques du monstre. */
