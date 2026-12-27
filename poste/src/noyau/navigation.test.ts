@@ -12,6 +12,7 @@ describe("où s'ouvre une adresse (V4-5)", () => {
     ["mailto:a@b.fr", "navigateur"],
     ["file:///C:/Windows/System32/calc.exe", "refus"],
     ["javascript:alert(1)", "refus"],
+    ["data:text/html;charset=utf-8;base64,PGE+", "refus"],
     ["ms-settings:privacy", "refus"],
     ["pas une adresse", "refus"],
   ])("%s → %s", (adresse, attendu) => expect(destination(adresse, LOCALE)).toBe(attendu));

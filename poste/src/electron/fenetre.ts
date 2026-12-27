@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { app, BrowserWindow, Menu, session, shell, type MenuItemConstructorOptions, type WebContents } from "electron";
 import type { Message } from "../noyau/diagnostic";
@@ -8,7 +9,14 @@ import { noter } from "./journal";
 export type Geste = "reessayer" | "continuer" | "journal" | "quitter";
 const GESTES: ReadonlySet<string> = new Set<Geste>(["reessayer", "continuer", "journal", "quitter"]);
 
-const PAGE_DE_DEMARRAGE = join(__dirname, "..", "..", "pages", "demarrage.html");
+/**
+ * L'écran de démarrage, passé en `data:` : l'exécutable refuse à `file:` de
+ * lire dans l'archive de l'app (`grantFileProtocolExtraPrivileges`). Une page
+ * de l'app ne peut pas aller à une adresse `data:` (`destination`) : ce
+ * préfixe désigne donc toujours notre écran.
+ */
+const DEMARRAGE = "data:text/html;charset=utf-8;base64,";
+const pageDeDemarrage = () => DEMARRAGE + readFileSync(join(__dirname, "..", "..", "pages", "demarrage.html")).toString("base64");
 const FOND = "#14181b";
 
 /** L'app locale, une fois démarrée. `null` : rien d'autre que l'écran de démarrage ne s'affiche. */
@@ -29,7 +37,7 @@ function garder(contenu: WebContents, appoint: boolean): void {
       evenement.preventDefault();
       const geste = adresse.slice("poste:".length);
       // Seul l'écran de démarrage a des gestes : une page de l'app ne pilote pas le poste.
-      if (GESTES.has(geste) && contenu.getURL().startsWith("file:")) auGeste(geste as Geste);
+      if (GESTES.has(geste) && contenu.getURL().startsWith(DEMARRAGE)) auGeste(geste as Geste);
       return;
     }
     const ou = origine ? destination(adresse, origine) : "refus";
@@ -105,11 +113,11 @@ export function preparerSession(): void {
 /** Montre l'écran de démarrage, à l'étape dite ou sur une panne. La page ne reçoit que du texte. */
 export async function montrerDemarrage(fenetre: BrowserWindow, etat: { etape: number } | { panne: Message }): Promise<void> {
   if (fenetre.isDestroyed()) return;
-  if (!fenetre.webContents.getURL().startsWith("file:")) {
+  if (!fenetre.webContents.getURL().startsWith(DEMARRAGE)) {
     origine = null;
-    await fenetre.loadFile(PAGE_DE_DEMARRAGE, { query: { version: app.getVersion() } });
+    await fenetre.loadURL(pageDeDemarrage());
   }
-  await fenetre.webContents.executeJavaScript(`montrer(${JSON.stringify(etat)})`);
+  await fenetre.webContents.executeJavaScript(`montrer(${JSON.stringify({ ...etat, version: app.getVersion() })})`);
 }
 
 export async function montrerLApp(fenetre: BrowserWindow, origineLocale: string): Promise<void> {

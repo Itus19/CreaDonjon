@@ -51,10 +51,9 @@
   <footer id="version"></footer>
 </main>
 <script>
-  const version = new URLSearchParams(location.search).get("version");
-  document.getElementById("version").textContent = version ? "Version " + version : "";
   // Appelée par le processus principal (src/electron/fenetre.ts) ; du texte, jamais du HTML.
   function montrer(etat) {
+    document.getElementById("version").textContent = "Version " + etat.version;
     const panne = document.getElementById("panne");
     panne.hidden = !etat.panne;
     document.getElementById("etapes").hidden = !!etat.panne;
