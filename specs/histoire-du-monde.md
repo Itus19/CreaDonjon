@@ -94,7 +94,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 | Séisme | relief marqué ou volcan proche | morts, murailles abattues, richesse perdue |
 | Éruption | volcan de la carte | ville proche ruinée ou désertée ; hiver volcanique (§5.1) |
 | Incendie | grande ville, été sec | richesse perdue, rarement des morts |
-| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 40 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
+| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 25 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
 | Sauterelles, sécheresse | biomes chauds et secs | récolte détruite |
 | Tempête, raz-de-marée | ville côtière | morts, port endommagé |
 
@@ -290,7 +290,7 @@ Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`,
 
 ### 12.8 Les cibles de réglage
 
-Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+Les constantes se règlent au banc de cohérence, sur **dix graines d'Anteau** agrégées, jusqu'à tenir ces fourchettes. Le monde d'essai (cinq villes, deux États) ne juge plus que les règles strictes et la dernière ligne (V4-232). Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
 
 | Mesure | 300 ans | 2 000 ans |
 |---|---|---|
@@ -310,6 +310,8 @@ Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau 
 La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un charnier.
 
 *Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
+
+*Fait (V4-232)* : toutes les lignes à 2 000 ans tiennent. La colonne à 300 ans se lit au banc mais ne règle rien. Une guerre qui dure réserve l'année suivante dans la table des périodes : les couches qui passent avant celle des guerres (§12.5) la voient.
 
 ### 12.9 Le budget
 

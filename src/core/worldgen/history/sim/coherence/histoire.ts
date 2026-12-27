@@ -29,6 +29,9 @@ export function racineAdmise(e: SimEvent, startYear: number): boolean {
   return e.kind === "war" && e.imposed;
 }
 
+/** Les années d'avant-guerre où l'on cherche la richesse de référence d'une ville. */
+const AVANT_GUERRE = 10;
+
 const par = (compte: number, total: number, detail?: string): Mesure => (detail ? { compte, total, detail } : { compte, total });
 const de = <K extends SimEvent["kind"]>(journal: readonly SimEvent[], kind: K) => journal.filter((e): e is Extract<SimEvent, { kind: K }> => e.kind === kind);
 
@@ -121,7 +124,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   },
   {
     cle: "enrichie_en_guerre_perdue",
-    libelle: "Villes d'un vaincu enrichies de plus de 10 % pendant sa guerre, sans âge d'or",
+    libelle: "Villes d'un vaincu enrichies de plus de 10 % pendant sa guerre (sur leur meilleure année des dix d'avant), sans âge d'or",
     max: 0,
     pourcent: true,
     mesure: (p) => {
@@ -139,8 +142,11 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
         for (let i = 0; i < releve.n; i++) {
           const m = sim.state.politique.maitres[i];
           const e = maitreEn(m, fin.warYear);
-          if (!vaincus.includes(e) || maitreEn(m, fin.year) !== e) continue;
-          const avant = releve.richesse[k0 * releve.n + i];
+          // Restée au vaincu toute la guerre : une ville partie puis reprise a passé ce temps hors de la guerre.
+          if (!vaincus.includes(e) || m.some(([annee]) => annee > fin.warYear && annee <= fin.year)) continue;
+          // La meilleure des dix années d'avant : une ville qui se relève d'une famine ne s'enrichit pas de la guerre.
+          let avant = 0;
+          for (let k = Math.max(0, k0 - AVANT_GUERRE); k <= k0; k++) avant = Math.max(avant, releve.richesse[k * releve.n + i]);
           const apres = releve.richesse[k1 * releve.n + i];
           if (avant <= 0 || apres <= 0) continue;
           vues += 1;

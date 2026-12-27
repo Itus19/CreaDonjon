@@ -33,7 +33,7 @@ const FORCE_PAR_HABITANT = 0.02;
 /** Un allié ou un vassal entré en guerre compte pour la moitié de sa force. */
 const FORCE_ALLIE = 0.5;
 /** Chance de guerre par an et par paire voisine, avant les facteurs. */
-const GUERRE_BASE = 0.015;
+const GUERRE_BASE = 0.022;
 /** Le rapport de force compte entre ×0,5 et ×2. */
 const RAPPORT_MIN = 0.5;
 const RAPPORT_MAX = 2;
@@ -64,8 +64,8 @@ const CAPITALE_TIENT = 0.3;
 const ISSUE_ORIENTEE = 0.15;
 /** V3.2-192 — dans la fenêtre, la chance de guerre est multipliée par `1 + GAIN_GUERRE × gain`. */
 const GAIN_GUERRE = 2;
-/** La lassitude : +0,1 par an, plus les pertes (part de la population du camp, ×`LASSITUDE_PERTES`). */
-export const LASSITUDE_AN = 0.2;
+/** La lassitude : +0,12 par an, plus les pertes (part de la population du camp, ×`LASSITUDE_PERTES`). */
+export const LASSITUDE_AN = 0.12;
 const LASSITUDE_PERTES = 10;
 /** Un camp demande la paix au-delà de `0,3 + 0,7 × stabilité` de lassitude, sous −1 de trésor, ou après huit ans. */
 const PAIX_LASSITUDE = 0.3;
@@ -177,7 +177,14 @@ function vivant(state: WorldSimState, e: number): boolean {
   return e >= 0 && state.states[e].founded && state.states[e].mort === null;
 }
 
-/** Prolonge la période de guerre de la paire `cle` jusqu'à `year` (une guerre inventée) ou en ouvre une. */
+/**
+ * Porte jusqu'à `year` la période de guerre de la paire `cle` (une guerre
+ * inventée), ou en ouvre une. V4-232 : une guerre qui dure réserve aussi
+ * l'année suivante, et la paix la referme à son année. La couche des guerres
+ * passe après les récoltes, la population, l'économie et la politique : sans
+ * cette avance, aucune d'elles ne voyait une guerre inventée (commerce ouvert,
+ * armée au coût de la paix, relation d'après-guerre chaque année).
+ */
 function prolonger(state: WorldSimState, cle: string, debut: number, year: number): void {
   const periodes = state.busy.get(cle);
   const derniere = periodes?.[periodes.length - 1];
@@ -240,6 +247,14 @@ function touche(monde: MondeSim, t: TravailGuerres, i: number, autre: number): b
   return false;
 }
 
+/** V4-232 — les morts d'une guerre lointaine, partis de la capitale `c` (−1 : aucune). */
+function expedition(state: WorldSimState, c: number): number {
+  if (c < 0 || !state.sites[c].founded) return 0;
+  const morts = state.population.pop[c] * PERTES_MIN;
+  state.population.pop[c] -= morts;
+  return morts;
+}
+
 /** Une année de guerre : les pertes aux frontières, le score, un siège peut-être, la lassitude. */
 function jouer(state: WorldSimState, w: GuerreSim, year: number, graine: number, k: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres): void {
   const [a, b] = w.chefs;
@@ -265,6 +280,12 @@ function jouer(state: WorldSimState, w: GuerreSim, year: number, graine: number,
     state.economie.richesse[i] *= 1 - PILLAGE;
     if (x === a) mortsA += morts;
     else mortsB += morts;
+  }
+  // V4-232 : deux chefs qui ne se touchent plus (une ville de passage a changé de maître) se battent loin de chez eux ;
+  // chacun perd les gens partis de sa capitale.
+  if (mortsA + mortsB === 0) {
+    mortsA = expedition(state, tp.capitale[a]);
+    mortsB = expedition(state, tp.capitale[b]);
   }
 
   // Le siège : le camp qui mène prend une ville de l'autre (il reprend d'abord les siennes), la moins peuplée d'abord, la capitale en dernier.
@@ -401,6 +422,7 @@ export function tomber(state: WorldSimState, e: number, year: number, raison: st
 function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
   const g = state.guerres;
   g.enCours.splice(g.enCours.indexOf(w), 1);
+  if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, w.debut, year);
   const [a, b] = w.chefs;
   const ids = (es: number[]) => es.map((e) => state.states[e].id);
   const attackers = ids(camp(w, 0));
@@ -523,7 +545,7 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
   }
   for (const y of camp(w, 1)) t.nbGuerres[y] += 1;
   // Une guerre de la carte a déjà sa période réservée (état de départ) ; une guerre inventée ouvre la sienne.
-  if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, year, year);
+  if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, year, year + 1);
   state.guerres.enCours.push(w);
 }
 
@@ -599,7 +621,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       continue;
     }
     jouer(state, w, year, graine, k, monde, tp, t);
-    if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, w.debut, year);
+    if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, w.debut, year + 1);
     const [a, b] = w.chefs;
     const annees = year - w.debut + 1;
     // V3.2-196 : après le présent, une guerre de la carte qui durait encore finit comme les autres (spec §8).

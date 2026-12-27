@@ -261,6 +261,9 @@ export function changerDeMaitre(state: WorldSimState, i: number, e: number, year
   return true;
 }
 
+/** V4-232 — la dette pèse 0,03 par an, au plus autant qu'une défaite : au-delà, on s'y est fait, et l'État ne s'effondre pas d'elle seule. */
+const DETTE_MAX = 0.2;
+
 /** La cible de la stabilité et le terme négatif le plus lourd (pur). */
 export function cibleDeStabilite(termes: {
   paix: boolean;
@@ -281,7 +284,7 @@ export function cibleDeStabilite(termes: {
     ["famine", 0.15 * termes.famine],
     ["epidemie", 0.1 * termes.malades],
     ["defaite", termes.defaite ? 0.2 : 0],
-    ["dette", 0.03 * termes.anneesDeDette],
+    ["dette", Math.min(DETTE_MAX, 0.03 * termes.anneesDeDette)],
     ["peuples", 0.2 * termes.autrePeuple],
     ["eloignement", 0.1 * termes.loin],
     ["usurpation", termes.usurpation ? 0.1 : 0],
