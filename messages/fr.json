@@ -2150,6 +2150,53 @@
     "echecPnjRevenus": "PNJ revenus d'entre les morts : erreur — {message}"
   },
   "solo": {
+    "nature": {
+      "vide": "Rien trouvé ici pour l'instant.",
+      "plante": "Plante, {famille}",
+      "bete": "Bête, {famille}",
+      "dansNotreMonde": "Dans notre monde : {nom}",
+      "signes": "À quoi la reconnaître",
+      "parties": "On en prend",
+      "sertA": "Sert à",
+      "saison": "Saison",
+      "ou": "Où tu en as trouvé",
+      "trouve": "Ce que tu as trouvé",
+      "famille": "Famille",
+      "derniereFois": "Dernière fois",
+      "jour": "jour {jour}",
+      "inconnu": "inconnu",
+      "familles": {
+        "small_game": "petit gibier",
+        "big_game": "gros gibier",
+        "predators": "prédateur",
+        "fish": "poisson",
+        "fruits": "fruit",
+        "roots": "racine",
+        "mushrooms": "champignon",
+        "herbs": "herbe",
+        "wood": "bois"
+      },
+      "usages": {
+        "edible": "se nourrir",
+        "medicinal": "soigner",
+        "toxic": "empoisonner",
+        "timber": "construire et se chauffer",
+        "fiber": "tresser et tisser",
+        "aromatic": "parfumer",
+        "dye": "teindre",
+        "fodder": "nourrir les bêtes",
+        "magic": "la magie"
+      },
+      "saisons": {
+        "spring": "printemps",
+        "summer": "été",
+        "autumn": "automne",
+        "winter": "hiver",
+        "wet": "saison humide",
+        "dry": "saison sèche",
+        "all_year": "toute l'année"
+      }
+    },
     "coursConnus": {
       "vide": "Rien d'appris sur les prix d'ici.",
       "denree": "Denrée",
