@@ -1,6 +1,7 @@
 import * as Co from "./couches";
 import type { PopulationSim, WorldSimState } from "./etat";
 import type { Cause } from "./journal";
+import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -462,15 +463,17 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
     if (!state.states[a].founded || !state.states[b].founded) continue;
     const { debut, fin } = bornesDeGuerre(state, key, year);
     let r = pol.relation[a][b];
+    // V4-41 : deux peuples à longue mémoire gardent longtemps leurs amitiés et leurs griefs.
+    const derive = RELATION_DERIVE * 0.5 * (oubliDeLaVille(state, monde, t.capitale[a]) + oubliDeLaVille(state, monde, t.capitale[b]));
     if (debut || t.guerre[a * S + b] === 1) r = RELATION_GUERRE;
     else if (fin) r = RELATION_PAIX;
     else if (t.voisin[a * S + b] === 1) {
-      r -= RELATION_DERIVE * r;
+      r -= derive * r;
       let commun = false;
       for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
       if (commun) r += RELATION_ENNEMI_COMMUN;
       if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
-    } else r -= RELATION_DERIVE * r;
+    } else r -= derive * r;
     r = Math.min(1, Math.max(-1, r));
     pol.relation[a][b] = r;
     pol.relation[b][a] = r;

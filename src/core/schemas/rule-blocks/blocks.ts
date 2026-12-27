@@ -698,6 +698,8 @@ export const zSpeciesTraitsBlockData = z.object({
   sizes: z.array(zSpeciesSizeOption).optional(),
   speed: zQuantity.optional(),
   lifespan: z.string().optional(),
+  /** V4-41 : l'âge adulte, en années ; absent, un cinquième de la vie. */
+  adult_age: z.number().int().min(1).max(5_000).optional(),
   traits: z.array(zReference),
 });
 export type SpeciesTraitsBlockData = z.infer<typeof zSpeciesTraitsBlockData>;

@@ -8,6 +8,7 @@ import { migrer, type TravailMigrations } from "./migrations";
 import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 import { effetDe, heriterDesTraces } from "./reponses";
+import { naissancesDeLaVille, partagerLesNaissances } from "./longevite";
 
 /**
  * V3.2-189 (specs/histoire-du-monde.md §5.4, lignes directrices du ticket) —
@@ -105,10 +106,10 @@ export function debutDeLaConvergence(
   return presentYear - Math.max(30, Math.ceil(0.15 * years));
 }
 
-/** Le temps qu'il faut au moins à une ville pour atteindre `population` âmes. */
-export function delaiDeCroissance(population: number): number {
+/** Le temps qu'il faut au moins à une ville pour atteindre `population` âmes ; `rythme` : celui des naissances de son peuple (V4-41). */
+export function delaiDeCroissance(population: number, rythme = 1): number {
   return population > COLONS
-    ? Math.log(population / COLONS) / CROISSANCE_MAX
+    ? Math.log(population / COLONS) / (CROISSANCE_MAX * rythme)
     : 0;
 }
 
@@ -139,7 +140,9 @@ export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
 export function vivreUneSaison(state: WorldSimState, year: number, i: number, monde: MondeSim, morts: number): void {
   const p = state.population;
   const rec = state.recoltes;
-  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * effetDe(state, i, "croissance"));
+  const rythme = naissancesDeLaVille(state, monde, i);
+  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * rythme * effetDe(state, i, "croissance"));
+  partagerLesNaissances(state, monde, i, p.pop[i], pop, rythme);
   const debut = rec.famineDebut[i];
   const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]) * effetDe(state, i, "faim"), 0.25);
   pop *= (1 - morts) * (1 - faim);
@@ -188,7 +191,7 @@ export function planPopulation(
   const voulue = new Array<number>(n).fill(Infinity);
   for (let i = 0; i < n; i++)
     if (!monde.horsCarte[i])
-      voulue[i] = present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]));
+      voulue[i] = present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]));
   for (const war of world.anchors) {
     if (war.startYear < start) continue;
     for (const s of world.states) {
@@ -203,7 +206,7 @@ export function planPopulation(
     if (
       !monde.horsCarte[i] &&
       (voulue[i] < start ||
-        delaiDeCroissance(monde.popCarte[i]) > EXISTE_AU_DEPART * years)
+        delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]) > EXISTE_AU_DEPART * years)
     )
       graines[i] = 1;
 
@@ -274,7 +277,7 @@ export function planPopulation(
         monde.horsCarte[i] ||
         effective[i] <= voulue[i] ||
         voulue[i] >=
-          present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i]))
+          present - 1 - Math.ceil(delaiDeCroissance(monde.popCarte[i], monde.naissances[monde.peuple[i]]))
       )
         continue;
       graines[i] = 1;
@@ -594,11 +597,14 @@ export function stepPopulation(
     // V3.2-201 : une ville rattrapée de `k` saisons ne vit que le reste de l'année (ses morts d'avant sont déjà ôtées).
     const faites = state.rattrapage ? saisonsFaites(state, i, year) : 0;
     const dt = faites === 0 ? 1 : (4 - faites) / 4;
+    // V4-41 : une espèce qui vit longtemps a peu d'enfants, et pèse moins vite dans une ville mêlée.
+    const rythme = naissancesDeLaVille(state, monde, i);
     let pop = croitre(
       avant,
       plafondDeLaVille(state, monde, i),
-      dt * effetDe(state, i, "croissance"),
+      dt * rythme * effetDe(state, i, "croissance"),
     );
+    partagerLesNaissances(state, monde, i, avant, pop, rythme);
     const debutFamine = rec.famineDebut[i];
     const faimDeLAnnee =
       debutFamine === null

@@ -132,7 +132,6 @@ describe("la terre s'abîme (V4-40)", () => {
     }
     expect(rapports.length).toBeGreaterThan(5);
     expect(famines).toBeGreaterThan(5);
-    console.log(rapports.length, moyenne(rapports), moyenne(temoins), rapports.map((r) => r.toFixed(2)).join(" "));
     expect(moyenne(rapports)).toBeLessThan(0.9 * moyenne(temoins));
   });
 

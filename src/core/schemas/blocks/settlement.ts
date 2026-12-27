@@ -76,6 +76,10 @@ export const zSettlementHistoryPresent = z.object({
   traces: z.array(zTracePresente).max(TRACES_MAX).optional(),
   /** V4-40 : sa terre a cédé et ne s'est pas remise : comment, et depuis quand. */
   land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
+  /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
+  species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
+  /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
+  memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

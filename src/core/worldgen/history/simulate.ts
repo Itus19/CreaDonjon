@@ -1,5 +1,7 @@
 import type { NatureDeRuine } from "../milieu";
 import { languesDuMonde } from "../langue";
+import { especesDuMonde } from "../longevite";
+import { oubliDeLaVille } from "./sim/longevite";
 import { renommagesDesVilles } from "./renommages";
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
@@ -252,12 +254,14 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
-  const lineages = simulateLineages(world, { presentYear, events: kept }, langues);
+  const finsDeRegne = new Map<string, number[]>();
+  for (const e of sim.journal) if (e.kind === "ruler_death") finsDeRegne.set(e.stateId, [...(finsDeRegne.get(e.stateId) ?? []), e.year]);
+  const lineages = simulateLineages(world, { presentYear, events: kept }, langues, finsDeRegne);
   // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const figures = figuresOf(
     sim.journal,
-    mondeDesFigures(world, sim.state.states, lineages, langues),
+    mondeDesFigures(world, sim.state.states, lineages, langues, especesDuMonde(world)),
     kept.length,
   );
   // V3.2-199 — les légendes, après coup : la religion de chaque ville et de chaque État au présent.
@@ -266,6 +270,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     seed: world.seed,
     presentYear,
     religionDeVille,
+    ...(sim.monde.longevif ? { oubliDeVille: new Map(sim.monde.siteIds.map((id, i) => [id, oubliDeLaVille(sim.state, sim.monde, i)])) } : {}),
     religionDEtat: new Map(world.states.flatMap((s) => (religionDeVille.has(s.capitalSiteId) ? [[s.id, religionDeVille.get(s.capitalSiteId)!] as const] : []))),
     figures,
   });

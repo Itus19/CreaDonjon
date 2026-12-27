@@ -141,9 +141,10 @@ const AGE_LABELS: Record<Occupant["ageBand"], string> = { young: "jeune", adult:
 /**
  * Un libellé sans nom (« aubergiste, d'âge mûr », « habitué·e, pilier de
  * bar, jeune ») : une personne calculée n'a pas de nom tant qu'on n'a pas
- * interagi avec elle (§3). Le nom viendra du générateur, jamais de l'IA.
+ * interagi avec elle (§3). V4-41 : `espece`, dite quand la carte en donne une à son peuple.
+ * Le nom viendra du générateur, jamais de l'IA.
  */
-export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">): string {
+export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" | "ageBand">, espece?: string): string {
   const archetype = archetypeParCle(o.archetype)?.label.toLowerCase() ?? o.archetype;
   const who =
     o.role === "head" || o.role === "staff"
@@ -155,7 +156,7 @@ export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" |
           : o.role === "passing"
             ? `de passage, ${archetype}`
             : "client·e de passage";
-  return `${who}, ${AGE_LABELS[o.ageBand]}`;
+  return `${who}, ${AGE_LABELS[o.ageBand]}${espece ? ` (${espece.toLowerCase()})` : ""}`;
 }
 
 /** Qui est arrivé, qui est parti, entre deux listes d'identifiants (dans l'ordre de la liste d'après, puis d'avant). */

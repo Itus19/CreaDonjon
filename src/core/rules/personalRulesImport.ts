@@ -495,6 +495,7 @@ const zSpeciesFields = z.object({
   sizes: z.array(z.object({ label: z.string().min(1), range: z.string().optional() })).optional(),
   speed: z.number().positive({ error: "vitesse absente (en pieds, comme le SRD)" }).optional(),
   lifespan: z.string().optional(),
+  adult_age: z.number().int().min(1).max(5_000).optional(),
   traits: z.array(zSlug),
   /** V4-58 : une fiche de lignage nomme son espèce ; elle n'a alors ni taille ni vitesse à elle. */
   lineage_of: zSlug.optional(),
@@ -524,6 +525,7 @@ function buildSpecies(raw: RawRecord): Built {
         sizes: fields.sizes,
         ...(fields.speed !== undefined ? { speed: { value: fields.speed, unit: "ft" } } : {}),
         lifespan: fields.lifespan,
+        adult_age: fields.adult_age,
         traits: fields.traits.map((key) => ({ kind: "rule", key })),
       },
       150

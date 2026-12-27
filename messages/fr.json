@@ -674,6 +674,7 @@
         "tailles": "Tailles au choix",
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
+        "ageAdulte": "Âge adulte, en années",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -5728,7 +5729,16 @@
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
       "copier": "Copier",
-      "copie": "Copiée"
+      "copie": "Copiée",
+      "peuples": {
+        "titre": "Les peuples de la carte",
+        "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
+        "tirer": "Tirer au sort",
+        "tousHumains": "Tous humains",
+        "option": "{espece}, {ans} ans",
+        "choisir": "Espèce du peuple {peuple}",
+        "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"
+      }
     },
     "temps": {
       "titre": "Le temps",

@@ -49,6 +49,8 @@ export interface MondeDesLegendes {
   religionDeVille: ReadonlyMap<string, string>;
   religionDEtat: ReadonlyMap<string, string>;
   figures: readonly Figure[];
+  /** V4-41 — à quelle vitesse on oublie dans une ville (1 : une vie de référence) : une longue mémoire déforme moins. */
+  oubliDeVille?: ReadonlyMap<string, number>;
 }
 
 export function legendesOf(journal: readonly SimEvent[], monde: MondeDesLegendes): Legende[] {
@@ -77,14 +79,16 @@ export function legendesOf(journal: readonly SimEvent[], monde: MondeDesLegendes
     const rng = new SeededRng(deriveSeed(monde.seed, "history:legendes", id));
     const age = monde.presentYear - e.year;
     // Plus le fait est vieux, plus la légende grossit : de ×1,5 à ×6 (au dixième près).
-    const grossi = Math.round(Math.min(6, 1.5 + (age / 500) * (0.5 + rng.nextInt(100) / 100)) * 10) / 10;
+    const { etats, villes } = sujetsDe(e);
+    const oubli = villes.map((v) => monde.oubliDeVille?.get(v)).find((o) => o !== undefined) ?? 1;
+    const gonfle = Math.min(6, 1.5 + (age / 500) * (0.5 + rng.nextInt(100) / 100));
+    const grossi = Math.round((1 + (gonfle - 1) * Math.min(1, oubli)) * 10) / 10;
     const guerre = e.kind === "war_end" || e.kind === "town_taken";
     const tirageVainqueur = rng.nextInt(10);
     const vainqueur: Legende["vainqueur"] = !guerre ? "intact" : tirageVainqueur < 6 ? "magnifie" : tirageVainqueur < 8 ? "inverse" : "intact";
     // Une fois sur deux, un dieu en est la cause : celui de la ville, sinon de l'État, du fait.
-    const { etats, villes } = sujetsDe(e);
     const dieu = rng.nextInt(2) === 0 ? (villes.map((v) => monde.religionDeVille.get(v)).find((r) => r) ?? etats.map((s) => monde.religionDEtat.get(s)).find((r) => r) ?? null) : null;
-    const ampleur = Math.max(1, Math.round(age / 10));
+    const ampleur = Math.max(1, Math.round((age / 10) * Math.min(1, oubli)));
     const decalage = rng.nextInt(2 * ampleur + 1) - ampleur;
     out.push({ factId: id, year: e.year, grossi, vainqueur, religionId: dieu, figureId: figureDe.get(id) ?? null, decalage });
   }

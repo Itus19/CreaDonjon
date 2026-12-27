@@ -2,6 +2,7 @@ import { NB_AXES as NOMBRE_D_AXES, type Mores } from "../../moeurs";
 import type { AbstractWorld } from "../../world";
 import { graineDeLAnnee, tirage } from "./couches";
 import type { WorldSimState } from "./etat";
+import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
 
@@ -262,10 +263,12 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     const inflexion = Math.floor(tirage(graine, i, 0) * A);
     // V4-40 : une vallée isolée s'écarte plus vite, moitié plus au bout du monde.
     const inflexionIci = INFLEXION * (1 + SEUL_AU_MONDE * monde.isolement[i]) * bruit(i, 1);
+    // V4-41 : un peuple qui vit longtemps change moins vite.
+    const elan = oubliDeLaVille(state, monde, i);
     for (let a = 0; a < A; a++) {
       const k = i * A + a;
       const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? inflexionIci : 0);
-      m.villes[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
+      m.villes[k] = borne(v[k] + elan * (h * (d[a] - RETOUR * v[k]) + hasard));
     }
   }
 }

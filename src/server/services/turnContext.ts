@@ -3,7 +3,7 @@ import { ABSENTS_MAX, absentsDeLaVille, rattachesALaVille, type Absent } from "@
 import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaTerre, secretDesMoeurs, secretDesTraces } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaTerre, secretDesTemoins, secretDesMoeurs, secretDesTraces } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -262,9 +262,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[] }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null> }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [] };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map() };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -377,7 +377,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames };
+  return { npcs, secrets, trueNames, ages: ageById };
 }
 
 /**
@@ -983,7 +983,7 @@ export async function buildSoloTurnContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
     resolveAllQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -1034,7 +1034,9 @@ export async function buildSoloTurnContext(
   const retour = scene?.retourEnVille && scene.life?.cityId === scene.retourEnVille.cityId && scene.life.locationId === scene.locationId ? [{ name: scene.retourEnVille.nom, text: scene.retourEnVille.secret }] : [];
   // V4-36 : ce que la ville garde de ses crises ; le réglage de la partie n'est lu que si elle en garde quelque chose.
   const coutumes = secretDesTraces(scene, true).length > 0 ? secretDesTraces(scene, (await recit()).themes_durs) : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene)];
+  // V4-41 : qui, parmi les présents, a vu de ses yeux l'histoire de la ville.
+  const temoins = secretDesTemoins(scene, (await today)?.year ?? null, realNpcs.map((n) => ({ entityId: n.id, name: n.name, age: presents.ages.get(n.id) ?? null })));
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
@@ -1127,7 +1129,7 @@ export async function buildSoloGmQuestionContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
     resolveQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, null).then((h) => h.narrations),
   ]);

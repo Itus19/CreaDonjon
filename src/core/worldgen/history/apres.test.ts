@@ -1,3 +1,4 @@
+import { regneMaximal } from "../longevite";
 import { describe, expect, it } from "vitest";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { houseTitle } from "./timeline";
@@ -24,13 +25,13 @@ const frise: TimelineEntry[] = [
 describe("regnesDeLaFrise (V3.2-158)", () => {
   it("retrouve le règne en cours de chaque État : son numéro et sa maison", () => {
     const regnes = regnesDeLaFrise(frise, etats);
-    expect(regnes.s1).toEqual({ stateId: "s1", ordinal: 3, houseId: "calmont", houseName: "Calmont", name: null });
-    expect(regnes.s2).toEqual({ stateId: "s2", ordinal: 1, houseId: "dren", houseName: "Dren", name: null });
+    expect(regnes.s1).toEqual({ stateId: "s1", ordinal: 3, houseId: "calmont", houseName: "Calmont", name: null, depuis: 960 });
+    expect(regnes.s2).toEqual({ stateId: "s2", ordinal: 1, houseId: "dren", houseName: "Dren", name: null, depuis: null });
   });
 
   it("préfère les avènements d'après le présent, écrits par une absence précédente", () => {
     const apres = [...frise, entree("apres:succession:s1:4:calmont", 1010, accessionTitle("Isane Calmont", "Tarnelle"), "death")];
-    expect(regnesDeLaFrise(apres, etats).s1).toEqual({ stateId: "s1", ordinal: 4, houseId: "calmont", houseName: "Calmont", name: "Isane Calmont" });
+    expect(regnesDeLaFrise(apres, etats).s1).toEqual({ stateId: "s1", ordinal: 4, houseId: "calmont", houseName: "Calmont", name: "Isane Calmont", depuis: 1010 });
   });
 
   it("ignore un État sans maison connue", () => {
@@ -64,6 +65,21 @@ describe("successionsApres", () => {
     }
     const annees = r.successions.map((s) => s.year);
     expect(annees).toEqual([...annees].sort((a, b) => a - b));
+  });
+
+  it("V4-41 : un peuple qui vit longtemps change moins souvent de souverain, et personne ne règne au-delà de sa vie", () => {
+    const elfe = { key: "elf", name: "Elfe", lifespan: 750, adult: 150 };
+    const ephemere = { key: "e", name: "Éphémère", lifespan: 20, adult: 4 };
+    const compte = (vies?: Map<string, typeof elfe>) => Array.from({ length: 30 }, (_, i) => successionsApres({ ...base, graine: i + 1, mois: 600, vies }).successions.length).reduce((a, b) => a + b, 0);
+    expect(compte(new Map([["s1", elfe], ["s2", elfe]])) * 3).toBeLessThan(compte());
+    for (let graine = 1; graine <= 20; graine++) {
+      const { successions } = successionsApres({ ...base, graine, mois: 1200, vies: new Map([["s1", ephemere], ["s2", ephemere]]) });
+      for (const etat of ["s1", "s2"]) {
+        const ans = [1000, ...successions.filter((s) => s.stateId === etat).map((s) => s.year)];
+        // Un an de marge : la fin tombe dans l'année où la limite est atteinte.
+        for (let k = 1; k < ans.length; k++) expect(ans[k]! - ans[k - 1]!).toBeLessThanOrEqual(regneMaximal(ephemere) + 1);
+      }
+    }
   });
 
   it("chaîne les règnes : le suivant succède au précédent nommé, numéro après numéro", () => {

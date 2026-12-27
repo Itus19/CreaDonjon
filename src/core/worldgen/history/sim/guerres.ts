@@ -3,6 +3,7 @@ import * as Co from "./couches";
 import { pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { facteurDeGuerre } from "./moeurs";
+import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
@@ -214,6 +215,11 @@ function rancuneContre(state: WorldSimState, a: number, b: number): { poids: num
     if (!sources.includes(r.source)) sources.push(r.source);
   }
   return { poids, sources };
+}
+
+/** Une trêve se tient dix ans, plus longtemps entre des peuples qui se souviennent de l'avoir signée (V4-41). */
+function treveEntre(state: WorldSimState, monde: MondeSim, a: number, b: number): number {
+  return TREVE / Math.max(oubliDeLaVille(state, monde, a), oubliDeLaVille(state, monde, b));
 }
 
 /** Les comptes de l'année : qui tient chaque ville, la force et la recette de chaque État, qui est en guerre contre qui. */
@@ -570,9 +576,10 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
   for (let e = 0; e < S; e++) {
     const rancunes = g.rancunes[e];
     if (rancunes.length > 0) {
+      const oubli = RANCUNE_OUBLI * oubliDeLaVille(state, monde, tp.capitale[e]);
       let k = 0;
       for (const r of rancunes) {
-        r.poids *= 1 - RANCUNE_OUBLI;
+        r.poids *= 1 - oubli;
         if (r.poids >= RANCUNE_MIN) rancunes[k++] = r;
       }
       rancunes.length = k;
@@ -638,7 +645,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
-      if (paix !== null && year - paix < TREVE && Math.max(ra.poids, rb.poids) < RANCUNE_TENACE) continue;
+      if (paix !== null && year - paix < treveEntre(state, monde, tp.capitale[a], tp.capitale[b]) && Math.max(ra.poids, rb.poids) < RANCUNE_TENACE) continue;
       // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
       // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.
       if (g.suzerain[a] === b || g.suzerain[b] === a) {

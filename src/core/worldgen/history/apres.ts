@@ -4,6 +4,7 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import type { SuccessionRacontee } from "../../rules/annees";
 import { deriveSeed } from "../seed";
 import type { Langue } from "../langue";
+import { facteurDeVie, regneMaximal, type EspeceDePeuple } from "../longevite";
 import { givenName, houseIdOf, houseName } from "./lineages";
 import { houseNameOfTitle, houseTitle } from "./timeline";
 
@@ -27,6 +28,8 @@ export interface Regne {
   houseName: string;
   /** `null` : le nom du souverain en place au présent n'est pas écrit dans la frise. */
   name: string | null;
+  /** V4-41 — l'année où le règne a commencé, quand la frise la dit : personne ne règne plus longtemps qu'il ne vit. */
+  depuis?: number | null;
 }
 
 /** Une succession, avec ce qu'il faut pour écrire la frise et raconter. */
@@ -72,15 +75,22 @@ export function regnesDeLaFrise(entries: readonly TimelineEntry[], etats: readon
   const regnes: Record<string, Regne> = {};
   for (const etat of etats) {
     let finsDeRegne = 0;
+    let depuis: number | null = null;
     let usurpation: { year: number; houseId: string } | null = null;
     let avenement: { ordinal: number; houseId: string; name: string | null } | null = null;
     for (const e of entries) {
       const fin = /^history:ruler_death:(.+):(\d+)$/.exec(e.id);
-      if (fin && fin[1] === etat.id) finsDeRegne = Math.max(finsDeRegne, Number(fin[2]));
+      if (fin && fin[1] === etat.id) {
+        finsDeRegne = Math.max(finsDeRegne, Number(fin[2]));
+        depuis = Math.max(depuis ?? e.date.year, e.date.year);
+      }
       const u = /^(?:history|apres):usurpation:(-?\d+):(.+):([^:]+):([^:]+)$/.exec(e.id);
       if (u && u[2] === etat.id && (!usurpation || Number(u[1]) >= usurpation.year)) usurpation = { year: Number(u[1]), houseId: u[3]! };
       const a = /^apres:succession:(.+):(\d+):([^:]+)$/.exec(e.id);
-      if (a && a[1] === etat.id && (!avenement || Number(a[2]) > avenement.ordinal)) avenement = { ordinal: Number(a[2]), houseId: a[3]!, name: rulerNameOfTitle(e.title) };
+      if (a && a[1] === etat.id && (!avenement || Number(a[2]) > avenement.ordinal)) {
+        avenement = { ordinal: Number(a[2]), houseId: a[3]!, name: rulerNameOfTitle(e.title) };
+        depuis = Math.max(depuis ?? e.date.year, e.date.year);
+      }
     }
     const fondatrice = [...(maisonsDeLEtat.get(etat.id) ?? [])].sort((x, y) => x.year - y.year)[0]?.id ?? null;
     const houseId = avenement?.houseId ?? usurpation?.houseId ?? fondatrice;
@@ -91,6 +101,7 @@ export function regnesDeLaFrise(entries: readonly TimelineEntry[], etats: readon
       houseId,
       houseName: nomDeMaison.get(houseId) ?? houseId,
       name: avenement?.name ?? null,
+      depuis,
     };
   }
   return regnes;
@@ -119,6 +130,8 @@ export function successionsApres(p: {
   maisons: readonly string[];
   /** V4-37 — la langue du peuple de chaque État, pour nommer qui règne. */
   langues?: ReadonlyMap<string, Langue>;
+  /** V4-41 — l'espèce du peuple de chaque État, qui dit combien de temps on y règne. */
+  vies?: ReadonlyMap<string, EspeceDePeuple>;
 }): { regnes: Record<string, Regne>; successions: Succession[]; entrees: TimelineEntry[] } {
   const regnes: Record<string, Regne> = { ...p.regnes };
   const successions: Succession[] = [];
@@ -129,11 +142,18 @@ export function successionsApres(p: {
   for (const etat of [...p.etats].sort((a, b) => a.id.localeCompare(b.id))) {
     let regne = regnes[etat.id];
     if (!regne) continue;
+    const espece = p.vies?.get(etat.id);
+    const finMoyenne = FIN_DE_REGNE * facteurDeVie(espece);
+    // La frise ne garde pas toutes les fins de règne : un début trop ancien pour cette espèce en cache d'autres, et le règne se compte d'aujourd'hui.
+    const connu = typeof regne.depuis === "number" && p.depuisAnnee - regne.depuis < regneMaximal(espece);
+    if (!connu) regne = { ...regne, depuis: p.depuisAnnee };
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence-regnes", p.depuisJour, etat.id));
     for (let debut = 0; debut < p.mois; debut += 12) {
       const duree = Math.min(12, p.mois - debut);
-      const chance = 1 - Math.pow(1 - 1 / FIN_DE_REGNE, duree / 12);
-      if (rng.nextInt(1_000_000) >= chance * 1_000_000) continue;
+      const chance = 1 - Math.pow(1 - 1 / finMoyenne, duree / 12);
+      const tirage = rng.nextInt(1_000_000);
+      const auBoutDeSaVie = p.depuisAnnee + Math.floor(debut / 12) - (regne.depuis ?? p.depuisAnnee) >= regneMaximal(espece);
+      if (!auBoutDeSaVie && tirage >= chance * 1_000_000) continue;
       const year = p.depuisAnnee + Math.floor((debut + rng.nextInt(duree)) / 12);
       let houseId = regne.houseId;
       let nomMaison = regne.houseName;
@@ -169,7 +189,7 @@ export function successionsApres(p: {
         visibility,
         scope: usurpation ? "major" : "notable",
       });
-      regne = { stateId: etat.id, ordinal, houseId, houseName: nomMaison, name: nouveau };
+      regne = { stateId: etat.id, ordinal, houseId, houseName: nomMaison, name: nouveau, depuis: year };
       regnes[etat.id] = regne;
     }
   }

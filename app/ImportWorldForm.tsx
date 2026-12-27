@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Dropdown from "@/components/shared/Dropdown";
 import FriseDuCalcul from "@/components/shared/FriseDuCalcul";
+import { chargerLesEspeces } from "@/lib/histoire/especes";
 import { useCalculDeLHistoire } from "@/lib/histoire/useCalculDeLHistoire";
 
 /**
@@ -56,7 +57,11 @@ export default function ImportWorldForm({ canUseSoloMode }: { canUseSoloMode: bo
       setPending(true);
       try {
         // Le simulateur tourne dans un Web Worker : l'accueil reste réactif et ne charge pas le noyau.
-        const calcule = await histoire.lancer({ json });
+        // V4-41 : les peuples dont la langue dit l'espèce (« Elven ») la reçoivent ; le choix complet est sur l'écran « Nouvelle partie ».
+        const { peuplesDeLaCarte, choixDOffice, especesChoisies } = await import("@/src/core/worldgen/azgaar/peuples");
+        const peuples = peuplesDeLaCarte(json);
+        const especes = peuples.some((p) => p.proposee !== null) ? especesChoisies(choixDOffice(peuples), await chargerLesEspeces()) : undefined;
+        const calcule = await histoire.lancer({ json, ...(especes ? { especes } : {}) });
         if (!calcule) return;
         const { data, summary } = calcule;
         setParsedData(data);

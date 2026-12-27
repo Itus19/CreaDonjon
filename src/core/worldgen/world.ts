@@ -3,6 +3,7 @@ import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
+import { zEspeceDePeuple } from "./longevite";
 import { zRessources } from "./milieu";
 
 /**
@@ -67,6 +68,8 @@ export const zWorldCulture = z.object({
   name: z.string().trim().min(1).max(120),
   /** V4-37 — le peuple dont il est issu, quand la carte le dit : leurs langues se ressemblent. */
   parentId: zId.optional(),
+  /** V4-41 — son espèce et ce qu'elle vit, recopiés du ruleset à la création du monde ; sans elle, une vie de référence. */
+  species: zEspeceDePeuple.optional(),
 });
 
 export const zWorldState = z.object({

@@ -86,7 +86,7 @@ interface Context {
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
-const regnes: Step = (state, year, { world, emit }) => {
+const regnes: Step = (state, year, { world, monde, emit }) => {
   const rng = rngOf(world.seed, "regnes", year);
   for (const s of state.states) {
     if (!s.founded) continue;
@@ -95,7 +95,12 @@ const regnes: Step = (state, year, { world, emit }) => {
       s.reignOrdinal += 1;
       s.reignEnd = null;
     }
-    if (s.reignEnd === null) s.reignEnd = year + REIGN_MIN + rng.nextInt(REIGN_SPREAD);
+    if (s.reignEnd === null) {
+      const duree = REIGN_MIN + rng.nextInt(REIGN_SPREAD);
+      // V4-41 : on règne à la mesure de sa vie, jamais au-delà.
+      const vie = s.cultureId === null ? undefined : monde.regnes.get(s.cultureId);
+      s.reignEnd = year + (vie ? Math.min(vie.max, Math.max(1, Math.round(duree * vie.facteur))) : duree);
+    }
   }
 };
 

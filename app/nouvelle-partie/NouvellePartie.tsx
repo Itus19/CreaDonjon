@@ -12,6 +12,10 @@ import { DEFAULT_TABLE_SETTINGS, type CampaignTableSettingsPatch } from "@/src/c
 import { mergeRecit } from "@/src/core/campaigns/recit";
 import { drawGameSeed, isGameSeed } from "@/src/core/worldgen/gameSeed";
 import { lancerPartieSoloAction } from "./actions";
+import PeuplesDeLaCarte from "@/components/solo/nouvellePartie/PeuplesDeLaCarte";
+import { chargerLesEspeces } from "@/lib/histoire/especes";
+import type { PeupleDeCarte } from "@/src/core/worldgen/azgaar/peuples";
+import type { EspeceDePeuple } from "@/src/core/worldgen/longevite";
 import SectionTemps from "@/components/solo/nouvellePartie/SectionTemps";
 import { calendrierDeLaPartie, type TempsDeLaPartie } from "@/lib/solo/nouvellePartie";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "@/src/core/worldgen/azgaar/bornes";
@@ -55,7 +59,9 @@ export default function NouvellePartie({
   const [rulesetId, setRulesetId] = useState(rulesets[0]?.id ?? "");
   const [mondeId, setMondeId] = useState(mondeInitial ?? mondes[0]?.id ?? "");
   // V3.2-184 : le fichier lu est gardé, et converti au lancement avec l'âge du monde choisi.
-  const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number } | null>(null);
+  const [carte, setCarte] = useState<{ json: unknown; resume: string; presentYear: number; minYears: number; peuples: PeupleDeCarte[]; especes: EspeceDePeuple[] } | null>(null);
+  // V4-41 : l'espèce de chaque peuple de la carte, par clé de fiche.
+  const [especesDesPeuples, setEspecesDesPeuples] = useState<Record<string, string>>({});
   const [temps, setTemps] = useState<TempsDeLaPartie>({ calendrier: "gregorian", depart: { mode: "random" }, annee: 1 });
   const [ageMonde, setAgeMonde] = useState(WORLD_AGE_MIN);
   const [lectureCarte, setLectureCarte] = useState(false);
@@ -98,9 +104,15 @@ export default function NouvellePartie({
         return;
       }
       // Chargé à la demande : le convertisseur n'alourdit pas l'écran, et le fichier ne transite pas par une fonction Vercel.
-      const { azgaarFileToWorldExport } = await import("@/src/core/worldgen/azgaar/toWorldExport");
+      const [{ azgaarFileToWorldExport }, { peuplesDeLaCarte, choixDOffice }, especes] = await Promise.all([
+        import("@/src/core/worldgen/azgaar/toWorldExport"),
+        import("@/src/core/worldgen/azgaar/peuples"),
+        chargerLesEspeces(),
+      ]);
       const { summary } = azgaarFileToWorldExport(json);
-      setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears });
+      const peuples = peuplesDeLaCarte(json);
+      setCarte({ json, resume: `« ${summary.name} », ${summary.notables} villes notables, ${summary.sites} lieux en tout`, presentYear: summary.presentYear, minYears: summary.minYears, peuples, especes });
+      setEspecesDesPeuples(choixDOffice(peuples));
       if (nom === t("monde.nomParDefaut")) setNom(summary.name);
     } catch (e) {
       console.error("Carte Azgaar illisible", e);
@@ -110,13 +122,22 @@ export default function NouvellePartie({
     }
   }
 
+  /** Un tirage neuf à chaque clic ; le choix gardé est celui que l'écran montre. */
+  async function tirerLesPeuples() {
+    if (!carte) return;
+    const { tirerLesEspeces } = await import("@/src/core/worldgen/azgaar/peuples");
+    setEspecesDesPeuples(tirerLesEspeces(carte.peuples, carte.especes.map((e) => e.key), drawGameSeed()));
+  }
+
   async function lancer() {
     if (!pret || occupe) return;
     setOccupe(true);
     setErreur(null);
     try {
       if (source === "carte" && carte) {
-        const calcule = await histoire.lancer({ json: carte.json, years: ageMonde });
+        const { especesChoisies } = await import("@/src/core/worldgen/azgaar/peuples");
+        const especes = especesChoisies(especesDesPeuples, carte.especes);
+        const calcule = await histoire.lancer({ json: carte.json, years: ageMonde, ...(especes ? { especes } : {}) });
         // Annulé : rien n'est écrit, l'écran reste tel quel.
         if (!calcule) return;
         const { data } = calcule;
@@ -182,6 +203,16 @@ export default function NouvellePartie({
             <input type="file" accept="application/json,.json" onChange={(e) => void lireCarte(e.target.files?.[0])} className="text-sm text-ink" />
             {lectureCarte && <span className="text-xs text-ink-muted">{t("monde.carteLecture")}</span>}
             {carte && <span className="text-xs text-ink-muted">{t("monde.carteLue", { resume: carte.resume })}</span>}
+            {carte && (
+              <PeuplesDeLaCarte
+                peuples={carte.peuples}
+                especes={carte.especes}
+                choix={especesDesPeuples}
+                onChoix={(peuple, espece) => setEspecesDesPeuples((avant) => ({ ...avant, [peuple]: espece }))}
+                onTirer={() => void tirerLesPeuples()}
+                onTousHumains={() => setEspecesDesPeuples(Object.fromEntries(carte.peuples.map((p) => [p.id, "human"])))}
+              />
+            )}
           </div>
         )}
       </div>

@@ -1,3 +1,4 @@
+import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/memoire";
 import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
 import type { SceneState } from "./scene";
@@ -122,7 +123,7 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
     id: occupantId(o),
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
-    name: occupantLabel(o),
+    name: occupantLabel(o, especeDe(o, life.settlement.history_present?.species)?.name),
     trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
   }));
   // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
@@ -240,6 +241,36 @@ export function secretDesTraces(scene: SceneState | null, themesDurs: boolean): 
   const traces: readonly TracePresente[] = (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.traces) || [];
   const usages = usagesDesTraces(traces, themesDurs);
   return usages.length === 0 ? [] : [{ name: "Lois et coutumes de la ville", text: `${usages.join(" ")} Ces usages se voient dans la vie des gens d'ici, sans qu'on les explique.` }];
+}
+
+/**
+ * V4-41 — qui, parmi les présents, a vu de ses yeux un fait de l'histoire de
+ * la ville : les gens calculés d'ici (personnel, habitués), et les PNJ du wiki
+ * qui y travaillent et dont l'âge est connu. Réservé au MJ.
+ */
+export function secretDesTemoins(scene: SceneState | null, annee: number | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present?.memory) return [];
+  const vus = visibles(scene);
+  const moment = { day: scene.time.day, hour: scene.time.hour };
+  const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
+  const calcules = gens
+    .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species) }] : []));
+  // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
+  const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
+  const duWiki = pnj.flatMap((p) => {
+    if (!graines.has(p.entityId)) return [];
+    const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
+    if (o && (o.role === "lodger" || o.role === "passing")) return [];
+    const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
+    return age === null ? [] : [{ name: p.name, age }];
+  });
+  return temoinsParmi([...duWiki, ...calcules], present.memory, annee).map((t) => ({
+    name: t.name,
+    text: `Témoin, ${t.age} ans : a vu ici, de ses yeux, ${t.faits.map(([y, f]) => `${f} (an ${y})`).join(", ")}. En parle comme d'un souvenir, jamais comme d'une légende.`,
+  }));
 }
 
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */

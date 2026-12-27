@@ -673,6 +673,7 @@
         "tailles": "Sizes to choose from",
         "fourchetteAide": "Range (\"about 4–7 feet tall\")",
         "longevite": "Lifespan",
+        "ageAdulte": "Adult age, in years",
         "traits": "Traits",
         "nomTrait": "Trait name",
         "texteTrait": "Trait text",
@@ -5724,7 +5725,16 @@
       "sourceVierge": "A blank world",
       "sourceCopie": "Copy of one of your worlds",
       "copier": "Copy",
-      "copie": "Copied"
+      "copie": "Copied",
+      "peuples": {
+        "titre": "The peoples of the map",
+        "aide": "Each people's species sets how long they live: births, reigns, grudges and memories all depend on it.",
+        "tirer": "Draw at random",
+        "tousHumains": "All human",
+        "option": "{espece}, {ans} years",
+        "choisir": "Species of the {peuple} people",
+        "villes": "{n, plural, =0 {no town} one {# town} other {# towns}}"
+      }
     },
     "temps": {
       "titre": "Time",

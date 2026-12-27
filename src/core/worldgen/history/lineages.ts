@@ -101,7 +101,7 @@ export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): st
   return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
-export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world)): Lineages {
+export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map()): Lineages {
   const rng = new SeededRng(deriveSeed(world.seed, "history", 2));
   const houses: House[] = [];
   const rulers: Ruler[] = [];
@@ -142,6 +142,9 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
     // Un règne par fin de règne gardée, puis celui qui dure au présent.
     const reigns = [...deaths.map((d) => ({ ordinal: d.rulerOrdinal, end: d.year as number | null })), { ordinal: (deaths.at(-1)?.rulerOrdinal ?? 0) + 1, end: null }];
     for (const [i, reign] of reigns.entries()) {
+      // V4-41 : le tamis n'a pas gardé toutes les fins de règne. Ce règne-ci commence à la dernière qui a eu lieu avant sa fin :
+      // personne ne règne plus longtemps qu'il ne vit.
+      for (const fin of finsDeRegne.get(state.id) ?? []) if (fin > start && (reign.end === null || fin < reign.end)) start = fin;
       if (i > 0) {
         const defeat = paix
           .filter((w) => w.year <= start && w.year >= start - DEFEAT_WINDOW && warLosers(w).includes(state.id))

@@ -17,8 +17,10 @@ import {
 import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core/rules/scene";
 import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
+import { viesDesEspeces } from "./longevites";
 import { givenName } from "@/src/core/worldgen/history/lineages";
 import { languesDesEtats } from "@/src/core/worldgen/langue";
+import { viesDesEtats } from "@/src/core/worldgen/longevite";
 import { langueDuLieu } from "@/src/core/rules/sceneLife";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
@@ -92,15 +94,20 @@ export async function laisserPasserLesAnnees(
   const dejaMorts = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.death_saves.fail === 3).map((e) => e.entity_id));
   // V4-110 : une personne pétrifiée ne vieillit pas (ni mort de l'âge, ni enfant pendant l'absence).
   const petrifies = new Set(etats.filter((e) => zRuntimeState.safeParse(e.state).data?.conditions?.includes("petrified") === true).map((e) => e.entity_id));
+  // V4-41 : la longévité vient de la fiche de l'espèce, pas d'une table.
+  const cleDe = (id: string): string | null => {
+    const espece = (ficheDe.get(id)?.data as { species?: { kind?: string; key?: string } | null } | null | undefined)?.species;
+    return espece?.kind === "rule" ? (espece.key ?? null) : null;
+  };
+  const vies = await viesDesEspeces(supabase, p.worldId, candidats.flatMap((id) => cleDe(id) ?? []));
   const personnes: PersonneDuMonde[] = candidats
     .filter((id) => !dejaMorts.has(id) && !lifeDatesFromCharacter(ficheDe.get(id)?.data).death)
     .map((id) => {
       const data = ficheDe.get(id)?.data ?? null;
-      const espece = (data as { species?: { kind?: string; key?: string } | null } | null)?.species;
       // V4-167 : l'Archidruide (druide de niveau 20) ne vieillit que d'un an par décennie.
       const classes = (data as { classes?: unknown } | null)?.classes;
       const lent = Array.isArray(classes) && archidruide(classes.filter(estUneClasse));
-      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, espece: espece?.kind === "rule" ? (espece.key ?? null) : null, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
+      return { id, age: data ? ageFromCharacter(data, aujourdhui) : null, vie: vies.get(cleDe(id) ?? "") ?? 1, ...(petrifies.has(id) ? { petrifie: true } : {}), ...(lent ? { vieillitLentement: true } : {}) };
     });
 
   // 1. Les morts.
@@ -207,7 +214,7 @@ async function faireVivreLeMonde(
     regnes: ({ entries, world }) => {
       const depuisAnnee = p.anneeDuJour ?? world.presentYear + Math.floor((p.scene.time.day - 1) / p.longueurAn);
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
-      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world) });
+      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world) });
       return { entrees: r.entrees, successions: r.successions };
     },
   });

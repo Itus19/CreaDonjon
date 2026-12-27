@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDesTemoins, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -278,5 +278,40 @@ describe("V4-196 (G3) — l'horloge compte le temps passé en ville", () => {
   it("une ville écrite à la main (sans site de carte) ne compte rien", () => {
     const scene = advanceSceneTime(aLAuberge(8), 60);
     expect(scene.tempsEnVille).toBeUndefined();
+  });
+});
+
+describe("les témoins (V4-41)", () => {
+  const memoire: [number, string][] = [[700, "une épidémie"], [960, "la ville passée à Tarnelle"]];
+  const chez = (vie: number, adulte: number, workers: { entityId: string }[] = []) => {
+    const settlement: SettlementBlockData = { ...ville, peoples: [{ key: "c-1", share: 100 }], history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, species: [{ people: "c-1", name: "Elfe", lifespan: vie, adult: adulte }], memory: memoire } };
+    const scene = enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" });
+    return poserLaVie(scene, { placeType: "inn", settlement, workers });
+  };
+
+  it("un PNJ d'ici assez âgé est reconnu témoin d'un fait ancien ; un plus jeune, ou quelqu'un d'ailleurs, ne l'est pas", () => {
+    const scene = chez(20, 4, [{ entityId: "aubergiste" }]);
+    const doyen = secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 400 }]);
+    expect(doyen).toHaveLength(1);
+    expect(doyen[0]!.name).toBe("Ilwen");
+    expect(doyen[0]!.text).toContain("une épidémie (an 700)");
+    expect(doyen[0]!.text).toContain("la ville passée à Tarnelle (an 960)");
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 60 }])[0]!.text).not.toContain("une épidémie");
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 30 }])).toEqual([]);
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "voyageuse", name: "Ilwen", age: 400 }])).toEqual([]);
+    expect(secretDesTemoins(scene, null, [{ entityId: "aubergiste", name: "Ilwen", age: 400 }])).toEqual([]);
+  });
+
+  it("les gens calculés d'un peuple qui vit longtemps se souviennent ; ceux d'un peuple bref, non", () => {
+    const elfes = secretDesTemoins(chez(750, 150), 1000);
+    expect(elfes.length).toBeGreaterThan(0);
+    expect(elfes.length).toBeLessThanOrEqual(2);
+    expect(secretDesTemoins(chez(30, 6), 1000)).toEqual([]);
+    expect(secretDesTemoins(emptyScene(AUBERGE, { day: 1, hour: 8, minute: 0 }), 1000)).toEqual([]);
+  });
+
+  it("le peuple se lit sur l'esquisse quand la carte lui donne une espèce", () => {
+    expect(chez(750, 150).sketches.some((s) => s.name.endsWith("(elfe)"))).toBe(true);
+    expect(aLAuberge(20).sketches.some((s) => s.name.includes("("))).toBe(false);
   });
 });

@@ -1,5 +1,6 @@
 import type { Biome } from "../../biomes";
 import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
+import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
 import type { AbstractWorld } from "../../world";
 
 export { CLIMAT_DU_BIOME };
@@ -44,6 +45,13 @@ export interface MondeSim {
   /** V3.2-189 — le peuple de chaque ville (indice dans `peupleIds`), `peupleIds.length` pour aucun. */
   peuple: Int32Array;
   peupleIds: readonly string[];
+  /** V4-41 — par peuple (le dernier rang : aucun), le rythme de ses naissances et celui de son oubli ; 1 pour une vie de référence. */
+  naissances: Float64Array;
+  memoire: Float64Array;
+  /** V4-41 — au moins un peuple ne vit pas une vie de référence. */
+  longevif: boolean;
+  /** V4-41 — par peuple qui a une espèce : combien de fois plus longtemps on y règne, et la durée qu'un règne ne dépasse pas. */
+  regnes: ReadonlyMap<string, { facteur: number; max: number }>;
   /** Température moyenne (°C) et précipitations (0 à 100) de chaque ville. */
   T: Float64Array;
   P: Float64Array;
@@ -139,6 +147,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const free = new Map((world.freeSites ?? []).map((f) => [f.id, f]));
   const peupleIds = world.cultures.map((c) => c.id).sort();
   const peupleIndice = new Map(peupleIds.map((id, k) => [id, k]));
+  const vies = new Map(world.cultures.map((c) => [c.id, facteurDeVie(c.species)]));
+  const vieDe = (k: number) => (k < peupleIds.length ? (vies.get(peupleIds[k]) ?? 1) : 1);
+  const naissances = Float64Array.from({ length: peupleIds.length + 1 }, (_, k) => rythmeDesNaissances(vieDe(k)));
+  const memoire = Float64Array.from({ length: peupleIds.length + 1 }, (_, k) => rythmeDeLaMemoire(vieDe(k)));
 
   const T = new Float64Array(n);
   const P = new Float64Array(n);
@@ -243,6 +255,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     horsCarte,
     peuple,
     peupleIds,
+    naissances,
+    memoire,
+    longevif: naissances.some((v) => v !== 1),
+    regnes: new Map(world.cultures.flatMap((c) => (c.species ? [[c.id, { facteur: facteurDeVie(c.species), max: regneMaximal(c.species) }] as const] : []))),
     T,
     P,
     riviere,

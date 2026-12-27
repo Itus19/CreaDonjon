@@ -6,7 +6,6 @@ import {
   DUREES_D_ABSENCE,
   MORTS_MAX,
   estomper,
-  facteurDEspece,
   faitsDeLAbsence,
   joursDAbsence,
   libelleDeDuree,
@@ -46,14 +45,7 @@ describe("libelleDeDuree", () => {
   });
 });
 
-describe("facteurDEspece et risqueAnnuel", () => {
-  it("allonge la vie des espèces longévives, et seulement elles", () => {
-    expect(facteurDEspece("species.elf")).toBeGreaterThan(5);
-    expect(facteurDEspece("Nain")).toBeGreaterThan(3);
-    expect(facteurDEspece("human")).toBe(1);
-    expect(facteurDEspece(null)).toBe(1);
-  });
-
+describe("risqueAnnuel", () => {
   it("monte avec l'âge, et garde un risque d'adulte quand l'âge est inconnu", () => {
     expect(risqueAnnuel(30)).toBeLessThan(risqueAnnuel(60));
     expect(risqueAnnuel(60)).toBeLessThan(risqueAnnuel(85));
@@ -62,7 +54,7 @@ describe("facteurDEspece et risqueAnnuel", () => {
 });
 
 describe("tirerLesMorts", () => {
-  const foule = Array.from({ length: 200 }, (_, i) => ({ id: `pnj-${String(i).padStart(3, "0")}`, age: 30, espece: null }));
+  const foule = Array.from({ length: 200 }, (_, i) => ({ id: `pnj-${String(i).padStart(3, "0")}`, age: 30, vie: 1 }));
 
   it("est déterministe : même graine, mêmes morts", () => {
     const a = tirerLesMorts({ personnes: foule, mois: 120, graine: 42, depuisJour: 10 });
@@ -84,7 +76,7 @@ describe("tirerLesMorts", () => {
   });
 
   it("épargne l'elfe de trois cents ans que tuerait un âge humain", () => {
-    const elfes = foule.map((p) => ({ ...p, age: 300, espece: "species.elf" }));
+    const elfes = foule.map((p) => ({ ...p, age: 300, vie: 750 / 90 }));
     const humains = foule.map((p) => ({ ...p, age: 300 }));
     expect(tirerLesMorts({ personnes: elfes, mois: 12, graine: 3, depuisJour: 1, max: 1000 }).length).toBeLessThan(40);
     expect(tirerLesMorts({ personnes: humains, mois: 12, graine: 3, depuisJour: 1, max: 1000 }).length).toBeGreaterThan(40);
@@ -153,7 +145,7 @@ describe("phraseDUneMortPendantLAbsence", () => {
 
 describe("tirerLesNaissances", () => {
   const prenom = () => "Ilda";
-  const couple = (i: number, ageA: number | null, ageB: number | null) => ({ a: { id: `a${i}`, age: ageA, espece: null }, b: { id: `b${i}`, age: ageB, espece: null } });
+  const couple = (i: number, ageA: number | null, ageB: number | null) => ({ a: { id: `a${i}`, age: ageA, vie: 1 }, b: { id: `b${i}`, age: ageB, vie: 1 } });
   const jeunes = Array.from({ length: 30 }, (_, i) => couple(i, 25, 27));
 
   it("V4-110 : un couple dont l'un est pétrifié n'a pas d'enfant", () => {

@@ -1,5 +1,6 @@
 import { SeededRng } from "../../dice/rng";
 import type { Langue } from "../langue";
+import { ageAdulte, facteurDeVie, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
 import { deriveSeed } from "../seed";
 import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
 import { idOf, type SimEvent } from "./sim/journal";
@@ -65,6 +66,8 @@ export interface MondeDesFigures {
   lineages: Lineages;
   /** V4-37 — la langue de chaque peuple, d'où sortent les noms. */
   langues?: ReadonlyMap<string, Langue>;
+  /** V4-41 — l'espèce de chaque peuple qui en a une. */
+  especes?: ReadonlyMap<string, EspeceDePeuple>;
 }
 
 /** Un exode fait naître la personne qui le mène dès tant de partants. */
@@ -242,6 +245,8 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
   for (const c of candidats) {
     const rng = new SeededRng(deriveSeed(monde.seed, "history:figures", c.eventId));
     const annee = c.event.year;
+    const espece = c.cultureId === null ? undefined : monde.especes?.get(c.cultureId);
+    const vie = facteurDeVie(espece);
     // Une carrière : une figure du même rôle et du même État, vivante, d'un seul événement, le reprend une fois sur trois.
     const reprise =
       c.stateId === null
@@ -251,8 +256,8 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
               f.role === c.role &&
               f.stateId === c.stateId &&
               f.events.length === 1 &&
-              annee - premiereAnnee(f) <= CARRIERE_ANS &&
-              annee - f.birthYear <= AGE_MAX_CARRIERE &&
+              annee - premiereAnnee(f) <= CARRIERE_ANS * vie &&
+              annee - f.birthYear <= AGE_MAX_CARRIERE * vie &&
               (f.deathYear === null || f.deathYear > annee),
           );
     if (reprise && rng.nextInt(3) === 0) {
@@ -261,9 +266,11 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
       reprise.importance = Math.max(reprise.importance, Math.round((c.event.importance + 1) * 100) / 100);
       continue;
     }
-    const birthYear = annee - (25 + rng.nextInt(26));
+    // V4-41 : les âges d'une vie de référence, étirés à la longueur de celle de son espèce.
+    const adulte = espece?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+    const birthYear = annee - Math.max(adulte, Math.round((25 + rng.nextInt(26)) * vie));
     const meurtALEvenement = c.perilleux && rng.nextInt(3) === 0;
-    const mort = meurtALEvenement ? annee : Math.max(annee, birthYear + 55 + rng.nextInt(26));
+    const mort = meurtALEvenement ? annee : Math.max(annee, birthYear + Math.round((55 + rng.nextInt(26)) * vie));
     const genre = genreDe(rng);
     const prenom = prenomDu(rng, monde, c.cultureId);
     let house = c.house;
@@ -357,6 +364,7 @@ export function mondeDesFigures(
   states: ReadonlyArray<{ id: string; cultureId: string | null; capitales: ReadonlyArray<readonly [number, string]>; passe: boolean }>,
   lineages: Lineages,
   langues?: ReadonlyMap<string, Langue>,
+  especes?: ReadonlyMap<string, EspeceDePeuple>,
 ): MondeDesFigures {
   const surLaCarte = new Set(world.states.map((s) => s.id));
   return {
@@ -369,6 +377,7 @@ export function mondeDesFigures(
     states: states.map((s) => ({ id: s.id, cultureId: s.cultureId, capitals: s.capitales, onMap: !s.passe && surLaCarte.has(s.id) })),
     lineages,
     ...(langues ? { langues } : {}),
+    ...(especes && especes.size > 0 ? { especes } : {}),
   };
 }
 
