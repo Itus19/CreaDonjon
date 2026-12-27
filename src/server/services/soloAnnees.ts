@@ -211,10 +211,10 @@ async function faireVivreLeMonde(
     scene: p.scene,
     jusquA: p.anneeDuRetour ?? ((world) => world.presentYear + Math.floor((p.scene.time.day - 1 + p.joursDAbsence) / p.longueurAn)),
     sansEtatGarde: "regnes",
-    regnes: ({ entries, world }) => {
+    regnes: ({ entries, world, trones }) => {
       const depuisAnnee = p.anneeDuJour ?? world.presentYear + Math.floor((p.scene.time.day - 1) / p.longueurAn);
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
-      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world) });
+      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world), vies: viesDesEtats(world), ...(trones ? { trones } : {}) });
       return { entrees: r.entrees, successions: r.successions };
     },
   });

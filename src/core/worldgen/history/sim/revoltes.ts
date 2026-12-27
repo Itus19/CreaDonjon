@@ -139,8 +139,8 @@ function etatDeLaCarteANaitre(state: WorldSimState, villes: readonly number[], t
   return -1;
 }
 
-/** Les villes `villes` de l'État `de` forment un État : celui de la carte dont elles tiennent la capitale, sinon un nouveau. */
-function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+/** Les villes `villes` de l'État `de` forment un État : celui de la carte dont elles tiennent la capitale, sinon un nouveau ; rend son indice. */
+export function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): number {
   const carte = etatDeLaCarteANaitre(state, villes, tp);
   let e: number;
   if (carte >= 0) {
@@ -162,6 +162,7 @@ function fonder(state: WorldSimState, villes: readonly number[], de: number, yea
   const rel = state.politique.relation;
   rel[e][de] = RELATION_SECESSION;
   rel[de][e] = RELATION_SECESSION;
+  return e;
 }
 
 /** L'État `e` s'effondre : ses groupes peuplés deviennent des États, le reste va au voisin du même peuple ou devient libre. */

@@ -67,6 +67,19 @@ describe("successionsApres", () => {
     expect(annees).toEqual([...annees].sort((a, b) => a - b));
   });
 
+  it("V4-44 : quand le monde a vécu ces années, les règnes finissent aux dates jouées et suivent la loi du trône", () => {
+    const id = "s1";
+    const fins = Array.from({ length: 40 }, (_, i) => 1000 + 3 * i);
+    const joue = (loi: "primogeniture" | "election", crises: number[]) => successionsApres({ ...base, regnes: regnesDeLaFrise(frise, etats), mois: 120 * 12, trones: new Map([[id, { loi, fins, crises }]]) });
+    const ses = (r: ReturnType<typeof joue>) => r.entrees.filter((e) => e.id.includes(`:${id}:`));
+    const accessions = (r: ReturnType<typeof joue>) => ses(r).filter((e) => (e.summary ?? "").includes("succède à la maison"));
+    const usurpations = (r: ReturnType<typeof joue>) => ses(r).filter((e) => (e.summary ?? "").includes("renverse"));
+    expect(joue("primogeniture", []).successions.filter((s) => s.stateId === id).map((s) => s.year)).toEqual(fins);
+    expect(accessions(joue("primogeniture", [])).length).toBe(0);
+    expect(accessions(joue("election", [])).length).toBeGreaterThan(5);
+    expect(usurpations(joue("primogeniture", fins)).length).toBeGreaterThan(usurpations(joue("primogeniture", [])).length);
+  });
+
   it("V4-41 : un peuple qui vit longtemps change moins souvent de souverain, et personne ne règne au-delà de sa vie", () => {
     const elfe = { key: "elf", name: "Elfe", lifespan: 750, adult: 150 };
     const ephemere = { key: "e", name: "Éphémère", lifespan: 20, adult: 4 };

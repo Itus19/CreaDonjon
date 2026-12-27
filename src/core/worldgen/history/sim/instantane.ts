@@ -52,6 +52,8 @@ export const zSimSnapshot = z.object({
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
       terres: z.record(z.string(), z.unknown()).optional(),
+      /** V4-44 — absentes d'un instantané écrit avant : chaque trône tire alors sa loi. */
+      successions: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),

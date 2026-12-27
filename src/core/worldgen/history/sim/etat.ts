@@ -6,6 +6,7 @@ import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
+import type { SuccessionsSim } from "./trones";
 import type { TerresSim } from "./terres";
 
 /**
@@ -330,6 +331,8 @@ export interface WorldSimState {
   reponses?: ReponsesSim;
   /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
   terres?: TerresSim;
+  /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
+  successions?: SuccessionsSim;
 }
 
 /**

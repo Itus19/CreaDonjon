@@ -1,3 +1,4 @@
+import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/memoire";
 import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
@@ -231,6 +232,14 @@ export function secretDesMoeurs(scene: SceneState | null): { name: string; text:
   const mores = scene === null ? undefined : moeursDuLieu(scene);
   const phrase = mores === undefined ? null : phraseDesMoeurs(mores);
   return phrase === null ? [] : [{ name: "Mœurs de la ville", text: `La ville est ${phrase}. Cela se voit à la conduite des gens d'ici ; montre-le par leurs gestes, sans l'expliquer.` }];
+}
+
+/** V4-44 — le trône dont la ville dépend, réservé au MJ : sa loi, et la régence ou la crise dont on parle. */
+export function secretDuTrone(scene: SceneState | null): { name: string; text: string }[] {
+  const trone = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.throne : undefined;
+  if (!trone) return [];
+  const trouble = phraseDuTrouble(trone);
+  return [{ name: "Le trône", text: `${phraseDuTrone(trone)}${trouble ? ` ${trouble} Les gens d'ici le savent, s'en inquiètent et prennent parti.` : " Tout le monde ici le sait ; n'en parle que si l'on y vient."}` }];
 }
 
 /**

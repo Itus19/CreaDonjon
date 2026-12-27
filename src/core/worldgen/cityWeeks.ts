@@ -148,19 +148,20 @@ export interface Rumeur {
 const GUERRE_DEFORMEE_SAUTS = 6;
 
 /** La phrase d'une rumeur du présent de l'histoire, ou `null` si elle ne vient pas jusqu'ici. */
-function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
+function phraseDeLHistoire(genre: "famine" | "epidemie" | "guerre" | "trone", ville: string, sauts: number | null, h: SettlementHistoryPresent): string | null {
   const proche = sauts !== null && sauts <= 3;
   if (genre === "guerre") {
     if (proche) return `On dit que ${ville} est en guerre ; les routes de ce côté ne sont plus sûres.`;
     return sauts !== null && sauts <= GUERRE_DEFORMEE_SAUTS ? "Des voyageurs parlent d'une guerre lointaine, sans savoir dire où." : null;
   }
   if (!proche) return null;
+  if (genre === "trone") return h.throne?.trouble?.kind === "regency" ? `À ${ville}, dit-on, c'est une régence qui gouverne : qui a hérité est encore enfant.` : `On dit que le trône dont dépend ${ville} est disputé ; chacun choisit son camp.`;
   if (genre === "famine") return h.famine?.end === null ? `On dit que la famine ronge ${ville} depuis l'an ${h.famine.since}.` : `On dit que ${ville} se relève à peine d'une famine.`;
   return h.epidemic?.end === null ? `Une fièvre frappe ${ville}, dit-on ; on évite d'y aller.` : `${ville} sort d'une épidémie, raconte-t-on.`;
 }
 
 /**
- * V3.2-195 (spec §7.5) — la famine, l'épidémie et la guerre que l'histoire
+ * V3.2-195 (spec §7.5) — la famine, l'épidémie, la guerre et le trône disputé (V4-44) que l'histoire
  * laisse aux autres villes arrivent ici en rumeurs, une par événement de
  * l'histoire (la ville la plus proche le raconte), avec leur source. Elles
  * arrivent la semaine du délai de la distance, puis restent dans l'air : la
@@ -175,10 +176,12 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
     const sauts = distanceEnSauts(params.hereId, src.cityId, params.edges);
     const delai = delaiDeRumeur(sauts);
     if (params.toWeek < delai) continue;
-    const sujets: Array<["famine" | "epidemie" | "guerre", string | null]> = [
+    const sujets: Array<["famine" | "epidemie" | "guerre" | "trone", string | null]> = [
       ["famine", h.famine?.source ?? null],
       ["epidemie", h.epidemic?.source ?? null],
       ["guerre", h.war],
+      // V4-44 : la régence ou la crise d'un trône voisin.
+      ["trone", h.throne?.trouble?.source ?? null],
     ];
     for (const [genre, source] of sujets) {
       if (!source) continue;

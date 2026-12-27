@@ -1,4 +1,5 @@
 import type { NatureDeRuine } from "../milieu";
+import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
 import { languesDuMonde } from "../langue";
 import { especesDuMonde } from "../longevite";
 import { oubliDeLaVille } from "./sim/longevite";
@@ -13,6 +14,7 @@ import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tami
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
+import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
@@ -135,7 +137,26 @@ export type HistoryEvent =
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
-  | { kind: "land_ruined"; year: number; siteId: string; nature: NatureDeRuine; severity: number };
+  | { kind: "land_ruined"; year: number; siteId: string; nature: NatureDeRuine; severity: number }
+  /**
+   * V4-44 — ce qu'une fin de règne a fait du trône : une régence, une crise
+   * (`reason`), un royaume partagé (`otherStateId` : la couronne neuve), deux
+   * couronnes unies, un mariage entre deux maisons. `newLaw` : la loi que la
+   * crise a fait changer. `endYear` : pour une régence ou une crise, `null`
+   * tant qu'elle dure.
+   */
+  | {
+      kind: "succession";
+      year: number;
+      endYear: number | null;
+      stateId: string;
+      otherStateId: string | null;
+      outcome: "regency" | "crisis" | "partition" | "union" | "marriage";
+      law: LoiDeSuccession;
+      newLaw: LoiDeSuccession | null;
+      reason: RaisonDeCrise | null;
+      siteIds: string[];
+    };
 
 export interface Chronicle {
   startYear: number;
@@ -225,6 +246,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   response: 28,
   town_renamed: 29,
   land_ruined: 30,
+  succession: 31,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -256,7 +278,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     .map((x) => toHistoryEvent(x.event));
   const finsDeRegne = new Map<string, number[]>();
   for (const e of sim.journal) if (e.kind === "ruler_death") finsDeRegne.set(e.stateId, [...(finsDeRegne.get(e.stateId) ?? []), e.year]);
-  const lineages = simulateLineages(world, { presentYear, events: kept }, langues, finsDeRegne);
+  const lineages = simulateLineages(world, { presentYear, events: kept }, langues, finsDeRegne, tronesDeLHistoire(sim));
   // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const figures = figuresOf(

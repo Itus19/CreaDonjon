@@ -2,6 +2,7 @@ import { SeededRng } from "../../dice/rng";
 import { composeFragmentName } from "../../generators/nameFragments";
 import { languesDuMonde, nommer, type Langue } from "../langue";
 import { deriveSeed } from "../seed";
+import type { LoiDeSuccession } from "../succession";
 import { stateNeighbors, type AbstractWorld } from "../world";
 import type { HistoryEvent } from "./simulate";
 
@@ -56,6 +57,8 @@ export type LineageEvent =
       /** La guerre perdue juste avant, si c'est elle qui a coûté le trône (couche 3). */
       afterWarYear: number | null;
     }
+  /** V4-44 — une autre maison monte sur le trône selon la loi, sans le prendre : elle est élue, ou désignée. */
+  | { kind: "accession"; year: number; stateId: string; houseId: string; fromHouseId: string; law: LoiDeSuccession }
   | { kind: "exile"; year: number; houseId: string; fromStateId: string; siteId: string };
 
 export interface Lineages {
@@ -68,6 +71,17 @@ export interface Lineages {
 const USURPATION_ODDS = 7;
 /** Après une défaite, une sur tant. */
 const USURPATION_ODDS_AFTER_DEFEAT = 2;
+/** V4-44 : après une crise de succession, une sur tant. */
+const USURPATION_ODDS_AFTER_CRISIS = 3;
+/** V4-44 : la chance qu'une élection, ou une désignation, porte une autre maison ; elle revient une fois sur deux à une maison qui a déjà régné. */
+export const AUTRE_MAISON: Partial<Record<LoiDeSuccession, number>> = { election: 0.5, designation: 0.2 };
+
+/** Ce que la simulation dit de chaque trône : sa loi à chaque époque, et l'année de ses crises. */
+export interface TronesDeLHistoire {
+  loi(stateId: string, year: number): LoiDeSuccession;
+  crise(stateId: string, year: number): boolean;
+}
+
 /** Une défaite compte pour la succession qui la suit de près. */
 const DEFEAT_WINDOW = 3;
 
@@ -101,7 +115,7 @@ export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): st
   return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
-export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map()): Lineages {
+export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map(), trones?: TronesDeLHistoire): Lineages {
   const rng = new SeededRng(deriveSeed(world.seed, "history", 2));
   const houses: House[] = [];
   const rulers: Ruler[] = [];
@@ -149,12 +163,19 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
         const defeat = paix
           .filter((w) => w.year <= start && w.year >= start - DEFEAT_WINDOW && warLosers(w).includes(state.id))
           .sort((a, b) => b.year - a.year)[0];
-        if (rng.nextInt(defeat ? USURPATION_ODDS_AFTER_DEFEAT : USURPATION_ODDS) === 0) {
+        const loi = trones?.loi(state.id, start) ?? "primogeniture";
+        const chances = defeat ? USURPATION_ODDS_AFTER_DEFEAT : trones?.crise(state.id, start) ? USURPATION_ODDS_AFTER_CRISIS : USURPATION_ODDS;
+        if (rng.nextInt(chances) === 0) {
           const deposed = house;
           house = newHouse(state.id, start);
           events.push({ kind: "usurpation", year: start, stateId: state.id, usurperHouseId: house.id, deposedHouseId: deposed.id, afterWarYear: defeat?.year ?? null });
           const site = exileSite(state.id);
           if (site) events.push({ kind: "exile", year: start, houseId: deposed.id, fromStateId: state.id, siteId: site });
+        } else if (rng.nextInt(1_000) < 1_000 * (AUTRE_MAISON[loi] ?? 0)) {
+          const avant = house;
+          const connues = houses.filter((h) => h.stateId === state.id && h.id !== avant.id);
+          house = connues.length > 0 && rng.nextInt(2) === 0 ? pick(rng, connues) : newHouse(state.id, start);
+          events.push({ kind: "accession", year: start, stateId: state.id, houseId: house.id, fromHouseId: avant.id, law: loi });
         }
       }
       rulers.push({ name: `${givenName(rng, langueDe.get(state.id))} ${house.name}`, houseId: house.id, stateId: state.id, ordinal: reign.ordinal, startYear: start, endYear: reign.end });

@@ -216,5 +216,13 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return since === null ? [] : [[siteId, monde.nature[i], since] as [string, number, number]];
   });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}) };
+  // V4-44 : qui monte sur chaque trône, et ce qui s'y passe.
+  const thrones: NonNullable<HistorySummary["present"]>["thrones"] = state.successions && state.states.flatMap((s, e) => {
+    const trone = state.successions!.trones[e];
+    if (!s.founded || s.mort !== null || !trone) return [];
+    const x = trone.trouble && trone.trouble.jusqua > present - 1 ? trone.trouble : null;
+    return [[s.id, trone.loi, trone.eligibles, x ? [x.genre, x.depuis, x.raison] : null] as NonNullable<NonNullable<HistorySummary["present"]>["thrones"]>[number]];
+  });
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}) };
 }

@@ -227,6 +227,10 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return cause.tone === "crise" ? "après une crise" : "au sortir d'un âge d'or";
     case "schism":
       return "après un schisme";
+    case "succession":
+      return { regency: "sous une régence", crisis: "pendant une crise de succession", partition: `après le partage du royaume en ${cause.year}`, union: `après l'union des couronnes en ${cause.year}`, marriage: `par un mariage de ${cause.year}` }[cause.outcome];
+    case "ruler_death":
+      return "à la fin d'un règne";
     case "state_birth":
       return `après la sécession de ${cause.year}`;
     case "uprising":

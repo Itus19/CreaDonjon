@@ -9,7 +9,10 @@ import { importanceOf, relierLesCauses, type Cause, type CartePourLesCauses, typ
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
 import { indexerMonde, type MondeSim } from "./monde";
-import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
+import { succeder, veillerSurLeTrone, type OutilsDuTrone } from "./successions";
+import { successionsInitiales } from "./trones";
+import type { LoiDeSuccession } from "../../succession";
+import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
@@ -45,6 +48,8 @@ export interface SimulationOptions {
   instantane?: boolean;
   /** V3.2-196 (tests) — continuer tant d'années au-delà du présent, convergence coupée, avant d'écrire ce qui dure encore. */
   anneesApres?: number;
+  /** V4-44 (tests) — la même loi de succession pour tous les royaumes. */
+  loiDeSuccession?: LoiDeSuccession;
 }
 
 export interface Simulation {
@@ -79,6 +84,8 @@ interface Context {
   travailTerres: TravailTerres;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
+  /** V4-44 (tests) — la même loi de succession pour tous. */
+  loiDeSuccession?: LoiDeSuccession;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -86,15 +93,23 @@ interface Context {
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
-const regnes: Step = (state, year, { world, monde, emit }) => {
+const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit }) => {
+  const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}) };
+  if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
   const rng = rngOf(world.seed, "regnes", year);
-  for (const s of state.states) {
+  // Un État né d'un partage cette année entre dans la liste, et tire son premier règne.
+  for (let e = 0; e < state.states.length; e++) {
+    const s = state.states[e];
     if (!s.founded) continue;
     if (s.reignEnd === year) {
       emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal });
       s.reignOrdinal += 1;
       s.reignEnd = null;
-    }
+      // V4-44 : la loi du royaume dit qui hérite, et ce que cela coûte.
+      succeder(state, e, year, trone);
+      if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
+      if (!s.founded) continue;
+    } else veillerSurLeTrone(state, e, year, trone);
     if (s.reignEnd === null) {
       const duree = REIGN_MIN + rng.nextInt(REIGN_SPREAD);
       // V4-41 : on règne à la mesure de sa vie, jamais au-delà.
@@ -203,9 +218,11 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
   if (actives.has("terres")) state.terres = terresInitiales(monde);
+  if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
   ctx.travailTerres.plan = planTerres;
+  ctx.loiDeSuccession = options.loiDeSuccession;
 
   // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
   if (actives.has("convergence")) {
@@ -365,6 +382,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.
   state.terres ??= terresInitiales(monde);
+  // V4-44 : et chaque trône tire sa loi à la première année.
+  state.successions ??= successionsInitiales();
   poserLesTerres(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);

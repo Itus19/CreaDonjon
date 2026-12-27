@@ -30,6 +30,8 @@ export type Cause =
   | { kind: "crise"; because: string[] }
   /** V4-40 — une terre trop exploitée cède ; `because` : la sécheresse en cours. */
   | { kind: "usure"; because: string[] }
+  /** V4-44 — ce qui a mis un trône en jeu ; `because` : la fin du règne, le mariage ou le partage d'où cela vient. */
+  | { kind: "sans_heritier" | "heritier_enfant" | "heritiers_rivaux" | "vote_conteste" | "choix_conteste" | "partage" | "mariage" | "avenement"; because: string[] }
   /**
    * V4-223 — ce qui a vidé une ville ou chassé un exode, relié après coup au
    * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
@@ -88,6 +90,8 @@ export function idOf(event: HistoryEvent): string {
     case "economic_era":
     case "state_birth":
       return eventId(event.kind, event.year, event.stateId);
+    case "succession":
+      return eventId(event.kind, event.year, `${event.stateId}:${event.outcome}`);
     case "climate_era":
       return eventId(event.kind, event.year, event.tone);
     case "state_religion":
@@ -142,6 +146,9 @@ export function familleOf(event: HistoryEvent): Famille {
       return "population";
     case "ruler_death":
       return "regnes";
+    // V4-44 : un trône disputé, divisé ou uni est affaire de politique ; une régence et un mariage, affaire de règne.
+    case "succession":
+      return event.outcome === "regency" || event.outcome === "marriage" ? "regnes" : "politique";
     // V3.2-199 — les religions comptent avec la politique (le tamis n'a pas de famille à elles).
     case "state_religion":
     case "schism":
@@ -220,6 +227,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [], villes: [] };
     case "state_religion":
       return { etats: [event.stateId], villes: [] };
+    case "succession":
+      return { etats: event.otherStateId === null ? [event.stateId] : [event.stateId, event.otherStateId], villes: event.siteIds };
     case "schism":
       return { etats: [event.stateId], villes: event.siteIds };
     case "response":
@@ -247,6 +256,8 @@ function villesTouchees(event: HistoryEvent): number {
 
 /** La durée en années ; ce qui dure encore au présent compte jusqu'au présent. */
 function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
+  // V4-44 : un partage, une union et un mariage ne durent pas, ils ont lieu.
+  if (event.kind === "succession" && event.outcome !== "regency" && event.outcome !== "crisis") return 0;
   if (event.kind === "war_end") return event.year - event.warYear;
   if ("endYear" in event) return (event.endYear ?? presentYear ?? event.year) - event.year;
   return 0;
@@ -272,6 +283,9 @@ function rompt(event: HistoryEvent): boolean {
     // V4-36 : la première fois qu'une loi, une coutume ou un savoir paraît au monde.
     case "response":
       return event.first;
+    // V4-44 : un royaume divisé, ou deux couronnes en une.
+    case "succession":
+      return event.outcome === "partition" || event.outcome === "union" || event.outcome === "crisis";
     default:
       return false;
   }
@@ -296,7 +310,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   const rang = capitaleOuCarte ? 2 : ctx !== undefined && villes.some((id) => ctx.estCite(id)) ? 1 : 0;
   const duree = Math.min(2, dureeDe(event, ctx?.presentYear) / 5);
   const rupture = rompt(event) ? 2 : 0;
-  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + duree + rupture) * 100) / 100);
+  // V4-44 : même loin de la carte, une couronne est en jeu.
+  const couronne = event.kind === "succession" && rang === 0 ? 1 : 0;
+  return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture) * 100) / 100);
 }
 
 /** L'événement tel que la chronique le rend : sans importance ni cause. */

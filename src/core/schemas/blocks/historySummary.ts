@@ -1,3 +1,4 @@
+import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { zLangue } from "../../worldgen/langue";
@@ -121,6 +122,21 @@ export const zHistoryPresent = z.object({
   traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
   /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
   land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
+  /**
+   * V4-44 (spec §19) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
+   * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
+   */
+  thrones: z
+    .array(
+      z.tuple([
+        zId,
+        z.number().int().min(0).max(LOIS_DE_SUCCESSION.length - 1),
+        z.number().int().min(0).max(ELIGIBLES.length - 1),
+        z.tuple([z.union([z.literal(0), z.literal(1)]), zAnnee, z.number().int().min(-1).max(RAISONS_DE_CRISE.length - 1)]).nullable(),
+      ])
+    )
+    .max(2_000)
+    .optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

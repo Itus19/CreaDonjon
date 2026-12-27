@@ -3,6 +3,7 @@ import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
+import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
 import type { RoleDeFigure } from "./figures";
 import { APRES_LA_CRISE, TRACES } from "../reponses";
@@ -398,6 +399,35 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.first ? "major" : event.siteCount >= 5 ? "notable" : "detail",
       };
     }
+    // V4-44 — ce qu'une fin de règne a fait du trône.
+    if (event.kind === "succession") {
+      const ici = nameOf(event.stateId);
+      const autre = event.otherStateId === null ? "" : nameOf(event.otherStateId);
+      const TITRES: Record<typeof event.outcome, string> = {
+        regency: `Régence ${de(ici)}`,
+        crisis: `Crise de succession ${de(ici)}`,
+        partition: `Partage ${de(ici)} : ${autre} a sa propre couronne`,
+        union: `${capitalize(ici)} et ${autre} sous une même maison`,
+        marriage: `Mariage entre les maisons ${de(ici)} et ${de(autre)}`,
+      };
+      const texte = {
+        regency: "Qui hérite est encore enfant ; d'autres gouvernent en son nom.",
+        crisis: `${event.reason === null ? "" : `${capitalize(PHRASE_DE_LA_RAISON[event.reason])}.`}${event.newLaw === null ? "" : ` La loi change : ${NOM_DE_LA_LOI[event.newLaw]} remplace ${NOM_DE_LA_LOI[event.law]}.`}`.trim(),
+        partition: "Les enfants du trône se divisent les villes.",
+        union: "Personne n'héritait ; un mariage ancien donnait un droit à l'autre maison.",
+        marriage: "",
+      }[event.outcome];
+      const duree = event.outcome === "regency" || event.outcome === "crisis";
+      return {
+        id: `history:${idOf(event)}`,
+        date: duree ? yearDate(event.year, event.endYear) : yearDate(event.year),
+        kind: event.outcome === "partition" ? "secession" : event.outcome === "crisis" ? "betrayal" : "custom",
+        title: TITRES[event.outcome],
+        summary: texte,
+        visibility,
+        scope: event.outcome === "partition" || event.outcome === "union" ? "major" : event.outcome === "crisis" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "town_renamed") {
       return {
         id: `history:${idOf(event)}`,
@@ -454,8 +484,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     visibility,
     scope: "detail",
   }));
-  const lineageEntries: TimelineEntry[] = lineages.events.map((e) =>
-    e.kind === "usurpation"
+  const lineageEntries: TimelineEntry[] = lineages.events.map((e): TimelineEntry =>
+    e.kind === "accession"
+      ? {
+          id: `history:accession:${e.year}:${e.stateId}:${e.houseId}:${e.fromHouseId}`,
+          date: yearDate(e.year),
+          kind: "custom",
+          title: `${capitalize(houseOf(e.houseId))} succède à ${houseOf(e.fromHouseId)} sur le trône ${de(nameOf(e.stateId))}`,
+          summary: e.law === "election" ? "Le trône s'y gagne par élection." : "Qui régnait a choisi hors de sa maison.",
+          visibility,
+          scope: "detail",
+        }
+      : e.kind === "usurpation"
       ? {
           id: `history:usurpation:${e.year}:${e.stateId}:${e.usurperHouseId}:${e.deposedHouseId}`,
           date: yearDate(e.year),

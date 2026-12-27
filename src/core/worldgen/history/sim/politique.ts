@@ -8,6 +8,7 @@ import type { HistoryEvent } from "../simulate";
 import { ecartDesMoeurs, liberteDe } from "./moeurs";
 import { debutDeLaConvergence } from "./population";
 import { stabiliteDesTraces } from "./reponses";
+import { troubleDeLEtat } from "./trones";
 
 /**
  * V3.2-191, première partie (specs/histoire-du-monde.md §5.6, lignes
@@ -69,7 +70,7 @@ export interface PlanPolitique {
 }
 
 /** Les distances en liens depuis un ensemble de villes (parcours en largeur sur tous les liens). */
-function liensDepuis(monde: MondeSim, sources: readonly number[]): Int32Array {
+export function liensDepuis(monde: MondeSim, sources: readonly number[]): Int32Array {
   const dist = new Int32Array(monde.siteIds.length).fill(-1);
   const file: number[] = [];
   for (const s of sources) {
@@ -282,6 +283,8 @@ export function cibleDeStabilite(termes: {
   liberte?: number;
   /** V4-36 — ce que les lois et les coutumes nées des crises ajoutent ou retirent. */
   traces?: number;
+  /** V4-44 — une régence ou une crise de succession. */
+  trone?: number;
 }): { cible: number; cause: string | null } {
   const negatifs: Array<[string, number]> = [
     ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
@@ -292,6 +295,7 @@ export function cibleDeStabilite(termes: {
     ["peuples", 0.2 * termes.autrePeuple],
     ["eloignement", 0.1 * termes.loin],
     ["usurpation", termes.usurpation ? 0.1 : 0],
+    ["succession", termes.trone ?? 0],
     ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
   ];
   const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) + (termes.traces ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
@@ -537,6 +541,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       ecartMoeurs: t.ecartMoeurs[e] / Math.max(1, t.pop[e]),
       liberte: t.liberte[e] / Math.max(1, t.pop[e]),
       traces: t.traces[e] / Math.max(1, t.pop[e]),
+      trone: troubleDeLEtat(state, e),
     });
     // V3.2-192 : dans la fenêtre de convergence, la cible d'un État hors carte baisse de 0,02 par an (cumulé).
     const malus = etat.passe && year >= t.convergence ? CONVERGENCE_MALUS * (year - t.convergence + 1) : 0;

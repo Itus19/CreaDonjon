@@ -1,3 +1,4 @@
+import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
@@ -39,6 +40,8 @@ export interface PresentDeVille {
   langue: Langue | null;
   /** V4-40 — sa terre a cédé et ne s'est pas remise ; `null` sinon. */
   terre: { nature: NatureDeRuine; depuis: number } | null;
+  /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
+  trone: Trone | null;
 }
 
 /** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
@@ -52,6 +55,19 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
 function langueDesPeuples(resume: HistorySummary, peuples: ReadonlyArray<readonly [string, number]>): Langue | null {
   const premier = [...peuples].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
   return resume.tongues?.find(([id]) => id === premier)?.[1] ?? null;
+}
+
+/** V4-44 — le trône d'un État au présent. */
+export function troneDuResume(resume: HistorySummary | undefined, stateId: string | null | undefined): Trone | null {
+  const t = resume?.present?.thrones?.find((x) => x[0] === stateId);
+  if (!t) return null;
+  const [id, loi, qui, trouble] = t;
+  const kind = trouble?.[0] === 1 ? ("crisis" as const) : ("regency" as const);
+  return {
+    law: LOIS_DE_SUCCESSION[loi]!,
+    heirs: ELIGIBLES[qui]!,
+    ...(trouble ? { trouble: { kind, since: trouble[1], reason: RAISONS_DE_CRISE[trouble[2]] ?? null, source: `succession:${trouble[1]}:${id}:${kind}` } } : {}),
+  };
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -80,6 +96,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
+    trone: troneDuResume(resume, maitre),
   };
 }
 
@@ -110,5 +127,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
+    ...(present.trone ? { throne: present.trone } : {}),
   };
 }
