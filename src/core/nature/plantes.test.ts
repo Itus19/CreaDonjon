@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import flore from "@/data/nature/flore.json";
 import { ligneNommeeDansLaPhrase, type SecretDObjet } from "../rules/identification";
+import { demandeLaCarte } from "../rules/demandeCarte";
+import { apportsDuTexte, chuteDemandee, sousLEauDemande } from "../rules/survival";
 import type { InventoryBlockData, InventoryItem } from "../schemas/blocks/inventory";
 import { PLANTS } from "./catalogue";
+import { gesteDeRecolte } from "./lexique";
 import { ddPourReconnaitre, reconnaitre, voirLesTrouvailles, type Savoir } from "./reconnaitre";
 import { seMange, type Trouvaille, type TrouvailleVue } from "./recolte";
 import { ajouterAuSac, connaitLesPlantes, gesteSurUnePlante, retirerDuSac, revelerDansLeSac, tirerLesFausses, vraiePlante, type SacEtSecrets } from "./sac";
@@ -124,6 +127,18 @@ describe("la phrase", () => {
     expect(lire("J'examine la plante")).toEqual(["etudier", "Baies noir"]);
     expect(lire("Je montre mes plantes à l'herboriste")).toEqual(["montrer", "Baies noir"]);
     expect(lire("Je demande à la guérisseuse quelle est cette plante")?.[0]).toBe("montrer");
+  });
+  it("les phrases des boutons du sac visent la bonne ligne, pour chaque plante du catalogue", () => {
+    const inconnues = PLANTS.filter((p) => p.wild).map((p, i) => ({ id: `i${i}`, label: p.wild!.signs, qty: 1, wild: { family: p.wild!.family, known: false } }) as InventoryItem);
+    for (const i of inconnues) {
+      const signes = nom(i);
+      for (const [geste, t] of [["gouter", `Je goûte la plante inconnue (${signes}).`], ["etudier", `J'étudie la plante inconnue (${signes}).`]]) {
+        const g = gesteSurUnePlante(t!, inconnues, ligneNommeeDansLaPhrase);
+        expect([g?.geste, g?.ligne && nom(g.ligne)], t).toEqual([geste, signes]);
+        // … et rien d'autre ne s'y lit : ni repas, ni récolte, ni commande à l'auberge, ni plongée.
+        expect([apportsDuTexte(t!), gesteDeRecolte(t!), demandeLaCarte(t!), chuteDemandee(t!), sousLEauDemande(t!)], t).toEqual([null, false, false, null, false]);
+      }
+    }
   });
   it("ne prend pas une autre phrase pour une plante", () => {
     for (const t of ["Je mange une ration", "Je goûte la potion", "J'examine la porte", "Je demande des herbes à l'herboriste", "Je dors"]) expect(lire(t), t).toBeNull();

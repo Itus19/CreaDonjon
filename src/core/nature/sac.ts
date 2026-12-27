@@ -136,7 +136,8 @@ export type GesteDePlante = "gouter" | "manger" | "etudier" | "montrer";
 export function gesteSurUnePlante(phrase: string, lignes: readonly InventoryItem[], nommee: (phrase: string, lignes: readonly { id: string; nom: string }[]) => string | null): { geste: GesteDePlante; ligne: InventoryItem | null } | null {
   const plantes = lignes.filter((i) => i.wild && i.qty > 0 && i.wild.family !== "small_game" && i.wild.family !== "fish" && i.wild.family !== "big_game");
   if (plantes.length === 0) return null;
-  const t = normaliser(phrase);
+  // Entre parenthèses, les signes de la plante (« la tige se mange ») ne sont pas un geste.
+  const t = normaliser(phrase.replace(/\([^)]*\)/g, " "));
   const geste: GesteDePlante | null = MONTRER.test(t) ? "montrer" : GOUTER.test(t) ? "gouter" : MANGER.test(t) ? "manger" : ETUDIER.test(t) ? "etudier" : null;
   if (!geste) return null;
   const id = nommee(phrase, plantes.map((i) => ({ id: i.id, nom: "label" in i ? i.label : "" })));
