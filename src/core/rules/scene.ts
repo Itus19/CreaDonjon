@@ -27,7 +27,10 @@ import { zStoredRedThread, type StoredRedThread } from "../intrigues/redThread";
 import { zScenePositions, type ScenePositions } from "./scenePositions";
 import { zRueDeLaScene, zTronconsParcourus, type RueDeLaScene } from "../worldgen/ville/marcheEnVille";
 import { zVoyage, type Voyage } from "../voyage/etat";
-import { VENTES_SUIVIES_MAX, zMarchandage, zVentesRecentes, type Marchandage, type VentesRecentes } from "../economie/memoire";
+import {
+  CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, VENTES_SUIVIES_MAX, zConnaisseurConnu, zEstimationTentee, zMarchandage, zVentesRecentes,
+  type ConnaisseurConnu, type EstimationTentee, type Marchandage, type VentesRecentes,
+} from "../economie/memoire";
 import { PRELEVEMENTS_SUIVIS_MAX, zPrelevementGarde, type PrelevementGarde } from "../nature/memoire";
 import { zVisiteDeVille, VISITES_GARDEES, type VisiteDeVille } from "../worldgen/history/visiteDeVille";
 import { CERCLES_CONNUS_MAX, compterLeTempsEnVille, VILLES_SUIVIES, type CercleConnu, type TempsEnVille } from "./voyageLointain";
@@ -205,6 +208,9 @@ export interface SceneState {
   marchandage?: Marchandage;
   /** V4-75 : ce qui a été chassé, pêché ou cueilli, contrée par contrée ; la réserve s'en remet avec le temps. Facultatif, sans changer `__v`. */
   prelevements?: PrelevementGarde[];
+  /** V4-102 : les connaisseurs rencontrés, et les objets du sac dont le personnage a cherché la valeur. Facultatifs, sans changer `__v`. */
+  connaisseurs?: ConnaisseurConnu[];
+  estimations?: EstimationTentee[];
   /**
    * ADR 0130 — la partie attend un nouveau personnage : le précédent est mort
    * et quelqu'un d'autre reprend. La scène garde le lieu et l'heure de la mort
@@ -686,6 +692,8 @@ export const zSceneState = z.object({
   ventes: z.array(zVentesRecentes).max(VENTES_SUIVIES_MAX).optional(),
   marchandage: zMarchandage.optional(),
   prelevements: z.array(zPrelevementGarde).max(PRELEVEMENTS_SUIVIS_MAX).optional(),
+  connaisseurs: z.array(zConnaisseurConnu).max(CONNAISSEURS_CONNUS_MAX).optional(),
+  estimations: z.array(zEstimationTentee).max(ESTIMATIONS_SUIVIES_MAX).optional(),
   room: z
     .object({ locationId: z.string().min(1), name: z.string().min(1).max(80), description: z.string().max(600), anchored: z.boolean() })
     .nullable()

@@ -10,7 +10,7 @@ import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { ACTIONS_SRD } from "@/src/core/rules/actionsSrd";
 import { COIN_VALUE_CP, totalValueCp, type CoinType } from "@/src/core/rules/currency";
 import { canCastSpell, lancableParEmplacement } from "@/src/core/rules/castableSpells";
-import { lancersDeLObjet, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
+import { estConsommable, lancersDeLObjet, SORT_INSCRIT } from "@/src/core/rules/objetQuiLance";
 import { usesProficiency } from "@/src/core/rules/sheet";
 import { SKILLS, type Skill } from "@/src/core/rules/abilities";
 import { splitCp } from "@/src/core/rules/tradeIntent";
@@ -149,8 +149,7 @@ export function ficheAFabriquer(p: { cle: string; nom: string; fiche: ResolvedEn
     nom: p.nom,
     rarete: props?.rarity ?? null,
     categorie: props?.category ?? null,
-    // Un consommable : une potion, ou un objet que son propre usage consume.
-    consommable: /potion/i.test(props?.category ?? "") || lancers.some((l) => l.consomme),
+    consommable: estConsommable(props?.category, act.success ? act.data : null, p.cle),
     sorts: lancers.filter((l) => l.spell !== SORT_INSCRIT).map((l) => l.spell),
     recoit,
     base: p.base ? ficheDObjet(p.base.cle, p.base.nom, p.base.blocs, p.blocsDesOutils) : null,
@@ -269,7 +268,7 @@ function tailleDeLaScene(scene: SceneState): TailleDeLieu | null {
 }
 
 /** Les objets du ruleset, avec leurs noms anglais et français, pour lire la phrase. */
-async function catalogueDesObjets(supabase: TypedClient, rulesetId: string): Promise<{ cle: string; type: string; nom: string; noms: string[] }[]> {
+export async function catalogueDesObjets(supabase: TypedClient, rulesetId: string): Promise<{ cle: string; type: string; nom: string; noms: string[] }[]> {
   const chain = await walkRulesetChain(supabase, rulesetId);
   const parCle = new Map<string, { cle: string; type: string; nom: string; noms: string[] }>();
   for (const link of chain) {

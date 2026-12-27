@@ -2207,6 +2207,30 @@
       "vu": "vu sur place",
       "entendu": "par ouï-dire"
     },
+    "objetsRares": {
+      "aria": "Objets magiques du sac et personnes qui s'y connaissent",
+      "pastille": "Objets rares",
+      "sac": "Dans le sac",
+      "inconnue": "Valeur inconnue",
+      "introuvable": "Valeur inconnue : il faut l'avis de quelqu'un qui s'y connaît",
+      "inestimable": "Pièce unique, sans prix",
+      "vaut": "Vaut environ {prix}",
+      "estimer": "Estimer",
+      "estimerObjet": "Estimer la valeur : {objet}",
+      "vendre": "Vendre",
+      "vendreObjet": "Vendre {objet} pour {prix}",
+      "aVendre": "À vendre : {piece}",
+      "acheter": "Acheter",
+      "acheterPiece": "Acheter {piece} pour {prix}",
+      "commande": {
+        "attente": "Commande en cours : {piece}",
+        "prete": "Commande arrivée : {piece}",
+        "introuvable": "Commande sans résultat : {piece}"
+      },
+      "commander": "Commander une pièce",
+      "retourner": "Retourner chez {nom}",
+      "chercher": "Chercher quelqu'un qui s'y connaît"
+    },
     "comptoir": {
       "aria": "Denrées en gros",
       "pastille": "Denrées",
