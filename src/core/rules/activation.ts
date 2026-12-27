@@ -352,6 +352,8 @@ export const MECHANICAL_BLOCK_TYPES = [
   "triggers",
   "resources",
   "activation",
+  // V4-211 : ce qu'elle propose de cocher à un jet.
+  "roll_options",
   "effects",
   "weapon",
   "armor",

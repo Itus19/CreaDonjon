@@ -10,6 +10,7 @@ import { SAVE_OUTCOMES, zDurableEffect } from "./effectVocabulary";
 import { zCreatureActionPlay, zCreatureEntryId, zCreatureUsage } from "./creatureBlocks";
 import { zCreatureSpeeds } from "../../rules/vitessesCreature";
 import { zFeatBlockData, zPrerequisitesBlockData } from "./featBlocks";
+import { zRollOptionsBlockData } from "./rollOptions";
 
 /**
  * Catalogue V1 des blocs de regles (specs/regles-blocs.md §5). Cinq blocs
@@ -63,6 +64,8 @@ export const BLOCK_TYPES = [
   // V3.1-129 (ADR 0060) : la fondation des règles jouables.
   "resources",
   "activation",
+  // V4-211 (ADR 0188) : les options au jet.
+  "roll_options",
   "coverage",
   // V3.1-217 (ADR 0102) : le système monétaire, sur la fiche « Pièces de monnaie ».
   "currency_system",
@@ -797,6 +800,7 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   choices: zChoicesBlockData,
   resources: zRuleResourcesBlockData,
   activation: zActivationBlockData,
+  roll_options: zRollOptionsBlockData,
   coverage: zCoverageBlockData,
   currency_system: zCurrencySystemBlockData,
   feat: zFeatBlockData,
