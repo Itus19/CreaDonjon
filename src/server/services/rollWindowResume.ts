@@ -34,7 +34,7 @@ import { serverRng } from "@/src/server/services/rng";
 import { coutDesFrappes, sournoiseSansLesDes, type FrappeMalicieuse } from "@/src/core/rules/roublard";
 import { jouerFrappesTable, lireFrappesChoisies, poserFrappesChoisies } from "@/src/server/services/frappeMalicieuseTable";
 import { finirApresUneAction } from "@/src/server/services/effectExpiry";
-import { lireAutreCible, offreUneAutreCible, poserAutreCible } from "@/src/server/services/autreCibleTable";
+import { lireAutreCible, lireOptionApres, offreUneAutreCible, poserAutreCible, poserOptionApres } from "@/src/server/services/autreCibleTable";
 import { reprendreApresDegatsALaTable, zResumeDegatsSubis } from "@/src/server/services/reactionApresDegatsTable";
 
 type TypedClient = SupabaseClient<Database>;
@@ -141,8 +141,14 @@ async function resumeIfAuthor(supabase: TypedClient, closed: RollWindowRow | nul
 /** Répondre « utiliser » ou « passer » ; ferme la fenêtre si c'était la dernière réponse, et la reprend si l'appelant en est l'auteur. */
 export async function answerRollWindow(
   supabase: TypedClient,
-  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[]; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondTarget?: string },
+  params: { windowId: string; index: number; use: boolean; callerId: string; locale: Locale; strikes?: readonly string[]; /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe. */ secondTarget?: string; /** V4-197 (Échappatoire brumeuse) : l'option après la téléportation. */ after?: string },
 ): Promise<RollWindowAnswerResult> {
+  // V4-197 (Échappatoire brumeuse) : l'option qui suivra la téléportation, revérifiée et écrite AVANT la réponse.
+  if (params.use && params.after) {
+    const row = await getRollWindow(supabase, params.windowId);
+    if (!row) return { ok: false, reason: "not_found" };
+    if (!(await poserOptionApres(supabase, { row, index: params.index, option: params.after }))) return { ok: false, reason: "invalid_target" };
+  }
   // V4-125 (esquisse A) : les Frappes malicieuses cochées, revérifiées et écrites AVANT la réponse (la reprise les relit).
   if (params.use && params.strikes && params.strikes.length > 0) {
     const row = await getRollWindow(supabase, params.windowId);
@@ -332,6 +338,14 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
       });
       if (suite.ok) suites.push(...suite.changes);
       else if (suite.reason !== "target_filtered") console.error("Suite de la réaction non jouée", c.ruleKey, c.suite, suite.reason);
+      // V4-197 (Échappatoire brumeuse) : l'option choisie dans la fenêtre suit la téléportation (sa place de départ notée).
+      const option = suite.ok && c.apres ? await lireOptionApres(supabase, { campaignId: params.campaignId, combatId: state.combatId, participantId: c.participantId, windowId: params.windowId, index: i, liste: c.apres, callerIsGm: authorIsGm }) : null;
+      if (option) {
+        const [regle, activation] = option.split("#");
+        const joue = await activateFeature(supabase, { entityId: c.actorId, campaignId: params.campaignId, ruleKey: regle!, activationId: activation!, variantId: null, targetParticipantIds: [], callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, skipBudget: true, enchainee: true });
+        if (joue.ok) suites.push(...joue.changes);
+        else console.error("Option après la téléportation non jouée", option, joue.reason);
+      }
     }
     // V4-125 : les Frappes malicieuses cochées avec l'Attaque sournoise : leurs dés sortent avant le jet, leurs effets après.
     const choisies = c.cunning
