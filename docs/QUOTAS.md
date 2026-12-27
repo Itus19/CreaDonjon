@@ -53,6 +53,8 @@ Il n'y a **pas de second délai de grâce** si l'on déborde à nouveau.
 
 **Au-delà**, Vercel peut mettre le déploiement **en pause** après un usage « durable » hors limites. En général, il prévient d'abord. La reprise se fait projet par projet, à la main, après avoir réduit la consommation ou changé de plan.
 
+**GitHub** (V4-7) : la page d'accueil demande la dernière version de l'app installée une fois par heure au plus pour tout le portail (60 demandes par heure permises sans compte). Le téléchargement part de GitHub : il ne coûte rien à Vercel ni à Supabase.
+
 ## 2. Les réflexes, dans notre code
 
 Chaque réflexe renvoie à une règle déjà écrite ailleurs. Ce sont les mêmes règles : la rapidité et les quotas vont dans le même sens.

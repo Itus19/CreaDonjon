@@ -1899,15 +1899,21 @@
       "identite": "Identité",
       "connexion": "Connexion",
       "ia": "Mon fournisseur d'IA",
+      "app": "L'app sur ton ordinateur",
       "invitation": "Mon lien d'invitation",
       "apparence": "Apparence",
       "langue": "Langue",
       "suppression": "Supprimer le compte"
     },
     "sectionsCourt": {
+      "app": "L'app",
       "invitation": "Invitation",
       "suppression": "Supprimer"
     },
+    "appIntro": "Pour mener une table ou jouer en solo avec une IA qui tourne chez toi, installe l'app : elle s'ouvre dans sa propre fenêtre, avec les mêmes mondes et le même compte.",
+    "appTelecharger": "Télécharger pour Windows",
+    "appVersion": "Version {version} · {date} · {taille} Mo",
+    "appAvertissement": "À la première ouverture, Windows prévient que l'éditeur est inconnu : clique sur « Informations complémentaires », puis « Exécuter quand même ». L'app se met ensuite à jour toute seule.",
     "contexteMene": "MJ {nombre, plural, one {d'un monde} other {de # mondes}}",
     "contexteJoue": "joue {nombre, plural, one {dans un monde} other {dans # mondes}}",
     "contexteSolo": "{nombre, plural, one {un monde} other {# mondes}} en solo",

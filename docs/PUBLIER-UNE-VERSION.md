@@ -22,6 +22,8 @@ L'étiquette doit être sur `master` et porter la version de `poste/package.json
 
 Une fois le jeu ouvert, l'app demande à GitHub s'il existe plus récent. Elle le propose, télécharge pendant qu'on joue, puis propose de redémarrer ; refuser installe à la fermeture. Sans Internet, ou si GitHub ne répond pas en trois secondes, elle ne dit rien et réessaie au prochain démarrage.
 
+Sur le portail, la page Compte propose l'installateur de cette version aux personnes qui mènent une table ou jouent en solo (V4-7), dans l'heure qui suit la publication.
+
 Le fichier reçu est comparé à la somme SHA-512 publiée avec la version ; un fichier abîmé est refusé. L'app n'est pas signée (un certificat est payant) : la somme protège d'un téléchargement abîmé, pas d'une personne qui aurait la main sur le dépôt GitHub. Garde l'accès à ce compte avec une double authentification.
 
 ## Revenir en arrière
