@@ -1,3 +1,4 @@
+import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { zLangue } from "../../worldgen/langue";
 import { zMores } from "../../worldgen/moeurs";
@@ -24,7 +25,7 @@ const zMaitre = z.tuple([zAnnee, zId.nullable()]);
  * pour peser moins (V3.2-193 : 110 Ko de fléaux sur 229 avec les noms, pour
  * Anteau à 2 000 ans). Un genre nouveau s'ajoute à la fin, jamais au milieu.
  */
-export const GENRES_DE_FLEAU = ["epidemic", "famine", "flood", "storm", "earthquake", "fire", "locusts", "eruption", "ruin"] as const;
+export const GENRES_DE_FLEAU = ["epidemic", "famine", "flood", "storm", "earthquake", "fire", "locusts", "eruption", "ruin", "land_ruined"] as const;
 
 /**
  * Une ville qui a existé : `[ville, fondation, maîtres successifs, population
@@ -118,6 +119,8 @@ export const zHistoryPresent = z.object({
    * elle vient d'ailleurs]`. Une ville sans trace n'y est pas. Absent d'un résumé écrit avant ce ticket.
    */
   traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
+  /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
+  land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

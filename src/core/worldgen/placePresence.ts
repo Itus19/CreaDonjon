@@ -133,6 +133,9 @@ const TRADE_LABELS: Record<string, string> = {
   hermit: "ermite",
 };
 
+/** V4-40 — qui travaille de ses mains fait un métier du lieu : on dit « mineur·euse » plutôt que « journalier·ère » dans une ville de mines. */
+const METIER_LIBRE: ReadonlySet<string> = new Set(["artisan", "journalier"]);
+
 const AGE_LABELS: Record<Occupant["ageBand"], string> = { young: "jeune", adult: "d'âge mûr", elder: "âgé·e" };
 
 /**
@@ -146,7 +149,7 @@ export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" |
     o.role === "head" || o.role === "staff"
       ? (TRADE_LABELS[o.trade ?? ""] ?? archetype)
       : o.role === "regular"
-        ? `habitué·e, ${archetype}`
+        ? `habitué·e, ${(METIER_LIBRE.has(o.archetype) && o.trade) || archetype}`
         : o.role === "lodger"
           ? "client·e d'une chambre"
           : o.role === "passing"

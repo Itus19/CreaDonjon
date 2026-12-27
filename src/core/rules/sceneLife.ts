@@ -1,3 +1,4 @@
+import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
 import type { SceneState } from "./scene";
 import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
@@ -239,6 +240,12 @@ export function secretDesTraces(scene: SceneState | null, themesDurs: boolean): 
   const traces: readonly TracePresente[] = (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.traces) || [];
   const usages = usagesDesTraces(traces, themesDurs);
   return usages.length === 0 ? [] : [{ name: "Lois et coutumes de la ville", text: `${usages.join(" ")} Ces usages se voient dans la vie des gens d'ici, sans qu'on les explique.` }];
+}
+
+/** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */
+export function secretDeLaTerre(scene: SceneState | null): { name: string; text: string }[] {
+  const terre = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.land : undefined;
+  return terre === undefined ? [] : [{ name: "La terre autour de la ville", text: `${RUINES_DE_TERRE[terre.nature].usage} C'est ainsi depuis l'an ${terre.since} ; on le voit aux champs, au marché et aux conversations.` }];
 }
 
 /**

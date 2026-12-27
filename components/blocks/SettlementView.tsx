@@ -1,4 +1,5 @@
 import { useTranslations } from "next-intl";
+import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
 import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
@@ -8,17 +9,21 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * (un détail de tirage, pas une information du lieu). V4-35 (esquisse B) :
  * les mœurs en puces, trois au plus, en doré quand un trait est très marqué ;
  * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35. V4-36 : ce
- * que ses crises lui ont laissé, une ligne par trace, avec son origine.
+ * que ses crises lui ont laissé, une ligne par trace, avec son origine. V4-40 :
+ * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
   const t = useTranslations("fiche.ville");
   const liste = (parts: readonly SettlementShare[]) => (parts.length === 0 ? t("aucun") : parts.map((p) => t("poidsEntre", { cle: p.key, poids: p.share })).join(", "));
+  const terre = data.history_present?.land;
   const lignes: { libelle: string; valeur: string }[] = [
     { libelle: t("population"), valeur: data.population.toLocaleString("fr-FR") },
     { libelle: t("rang"), valeur: t(`zones.${data.zone}`) },
     { libelle: t("richesse"), valeur: t(`richesses.${data.wealth}`) },
     { libelle: t("biome"), valeur: t(`biomes.${data.biome}`) },
     { libelle: t("peuples"), valeur: liste(data.peoples) },
+    ...(data.resources && data.resources.length > 0 ? [{ libelle: t("ressources"), valeur: data.resources.map((r) => NOM_DE_RESSOURCE[r]).join(", ") }] : []),
+    ...(terre ? [{ libelle: t("terre"), valeur: `${RUINES_DE_TERRE[terre.nature].etat}, depuis l'an ${terre.since}` }] : []),
     { libelle: t("metiers"), valeur: liste(data.trades) },
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];

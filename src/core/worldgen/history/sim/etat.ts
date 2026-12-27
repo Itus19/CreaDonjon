@@ -6,6 +6,7 @@ import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
+import type { TerresSim } from "./terres";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -269,8 +270,8 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | null;
   because: string[];
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];
@@ -327,6 +328,8 @@ export interface WorldSimState {
   moeurs?: MoeursSim;
   /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
   reponses?: ReponsesSim;
+  /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
+  terres?: TerresSim;
 }
 
 /**

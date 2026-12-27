@@ -7,6 +7,7 @@ import { catastrophesDeLaSaison, tiragesDeRegion } from "./sim/catastrophes";
 import { recolteDeLaSaison, travailRecoltes } from "./sim/recoltes";
 import { vivreUneSaison } from "./sim/population";
 import { indexerMonde } from "./sim/monde";
+import { poserLesTerres } from "./sim/terres";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
 import { importanceOf, type SimEvent } from "./sim/journal";
 
@@ -73,6 +74,7 @@ export function rattraper(p: {
 
   const world = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const monde = indexerMonde(world);
+  poserLesTerres(state, monde);
   const events: SimEvent[] = [];
   const emit = (event: HistoryEvent) => events.push({ ...event, importance: importanceOf(event) });
 

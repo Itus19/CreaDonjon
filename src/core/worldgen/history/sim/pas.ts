@@ -11,11 +11,12 @@ import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } f
 import { indexerMonde, type MondeSim } from "./monde";
 import { planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
-import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
+import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -75,6 +76,7 @@ interface Context {
   travailReligions: TravailReligions;
   travailMoeurs: TravailMoeurs;
   travailReponses: TravailReponses;
+  travailTerres: TravailTerres;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   avecEconomie: boolean;
@@ -118,6 +120,9 @@ const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emi
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
+// V4-40 : les terres, avant tout ce qui lit la capacité et les bois ; l'état des pluies de l'année est déjà connu.
+const terres: Step = (state, year, { world, monde, travailTerres: t, emit }) => stepTerres(state, year, graineDeLAnnee(world.seed, "terres", year), monde, t, emit);
+
 const population: Step = (state, year, { monde, travailPopulation: travail, emit }) => stepPopulation(state, year, monde, travail, emit);
 
 const politique: Step = (state, year, { world, monde, travailPolitique: travail, emit }) =>
@@ -136,7 +141,7 @@ const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMo
 // V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
 const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, reponses, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, reponses, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -182,6 +187,9 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   }
   const actives = new Set(options.couches ?? COUCHES);
   const monde = indexerMonde(world);
+  // V4-40 : dans le passé, la terre dit ce que chaque ville nourrit ; les villes du départ le savent déjà.
+  const planTerres = actives.has("terres") ? planDesTerres(world, monde, years, debutDeLaConvergence(world.presentYear, years)) : null;
+  if (planTerres) monde.capacite.set(planTerres.passe);
   const plan = planPopulation(world, monde, years);
   const state = initialState(world, years, monde, plan, planPolitique(world, monde, years, plan));
   // V3.2-199 : les religions de la carte, quand elle en a et que la couche est active.
@@ -189,8 +197,10 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
+  if (actives.has("terres")) state.terres = terresInitiales(monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
+  ctx.travailTerres.plan = planTerres;
 
   // V3.2-192 : la fenêtre de convergence, que les couches population, politique et guerres lisent quand la couche est active.
   if (actives.has("convergence")) {
@@ -260,6 +270,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
     travailReponses: travailReponses(monde),
+    travailTerres: { plan: null },
     journal,
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
@@ -347,6 +358,9 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.moeurs ??= moeursInitiales(world, monde, state);
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
   state.reponses ??= reponsesInitiales(monde);
+  // V4-40 : et ses terres sont intactes.
+  state.terres ??= terresInitiales(monde);
+  poserLesTerres(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);

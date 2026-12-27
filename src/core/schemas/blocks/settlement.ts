@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zMores } from "../../worldgen/moeurs";
 import { zLangue } from "../../worldgen/langue";
+import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
@@ -73,6 +74,8 @@ export const zSettlementHistoryPresent = z.object({
   tongue: zLangue.optional(),
   /** V4-36 : ses lois, ses coutumes et ses savoirs nés des crises, le plus vif d'abord. Facultatif, comme les mœurs. */
   traces: z.array(zTracePresente).max(TRACES_MAX).optional(),
+  /** V4-40 : sa terre a cédé et ne s'est pas remise : comment, et depuis quand. */
+  land: z.object({ nature: z.enum(NATURES_DE_RUINE), since: z.number().int() }).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 
@@ -87,6 +90,8 @@ export const zSettlementBlockData = z.object({
   climate: zSettlementClimate.optional(),
   /** V3.2-130 : les traits de la ville sur la carte. Facultatif, donc sans changement de version. */
   townFeatures: zSettlementTownFeatures.optional(),
+  /** V4-40 : ce que donnent son sol et ses bois. Absent d'une ville écrite à la main ou importée avant : rien n'en dépend alors. */
+  resources: zRessources.optional(),
   peoples: z.array(zSettlementShare).max(32).refine(uniqueKeys, "Un peuple apparaît deux fois").default([]),
   trades: z.array(zSettlementShare).max(64).refine(uniqueKeys, "Un métier apparaît deux fois").default([]),
   /**

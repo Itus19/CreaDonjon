@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { facteursDesTraces } from "./reponses";
+import { alignerLesReponses } from "./reponses";
 import type { WorldSimState } from "./etat";
 
 /**
@@ -50,6 +50,8 @@ export const zSimSnapshot = z.object({
       moeurs: z.record(z.string(), z.unknown()).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
+      /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
+      terres: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),
@@ -103,7 +105,7 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
 export function depuisInstantane(snapshot: SimSnapshot): WorldSimState {
   const copie = structuredClone(zSimSnapshot.parse(snapshot).etat);
   const state = { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
-  if (state.reponses) state.reponses = facteursDesTraces(state.reponses);
+  if (state.reponses) state.reponses = alignerLesReponses(state.reponses);
   return state;
 }
 

@@ -1,3 +1,4 @@
+import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
@@ -36,6 +37,8 @@ export interface PresentDeVille {
   traces: TracePresente[] | null;
   /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
   langue: Langue | null;
+  /** V4-40 — sa terre a cédé et ne s'est pas remise ; `null` sinon. */
+  terre: { nature: NatureDeRuine; depuis: number } | null;
 }
 
 /** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
@@ -63,6 +66,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
+  const terre = present.land?.find((t) => t[0] === siteId);
   return {
     famine: famine ? { depuis: famine[0], fin: famine[1], force: famine[2], source: famine[3] } : null,
     epidemie: epidemie ? { depuis: epidemie[0], fin: epidemie[1], source: epidemie[2] } : null,
@@ -75,6 +79,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
+    terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
   };
 }
 
@@ -104,5 +109,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.moeurs ? { mores: present.moeurs } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
+    ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
   };
 }

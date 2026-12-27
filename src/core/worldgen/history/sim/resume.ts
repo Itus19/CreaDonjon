@@ -210,5 +210,11 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return ici.length === 0 ? [] : [[siteId, ici.map((x) => [CLES_DE_TRACES.indexOf(x.key), x.since, CRISES.indexOf(x.crisis), x.borrowed ? 1 : 0])] as NonNullable<NonNullable<HistorySummary["present"]>["traces"]>[number]];
   });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}) };
+  // V4-40 : les terres à bout des villes qui vivent.
+  const land: NonNullable<HistorySummary["present"]>["land"] = state.terres && monde.siteIds.flatMap((siteId, i) => {
+    const since = state.sites[i].founded ? state.terres!.cedee[i] : null;
+    return since === null ? [] : [[siteId, monde.nature[i], since] as [string, number, number]];
+  });
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}) };
 }

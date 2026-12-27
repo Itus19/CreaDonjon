@@ -154,7 +154,7 @@ export function catastrophesDeLaSaison(
     fleaux.push([genre, force]);
   };
 
-  if (saison === SAISON_INDICE[SAISON.flood] && conditions.crue(monde.riviere[i] === 1, precipitationOf(c, r)) && tirage(graine, i, RANG.crue) < chanceSur(CRUE_CHANCE, 1)) {
+  if (saison === SAISON_INDICE[SAISON.flood] && conditions.crue(monde.riviere[i] === 1, precipitationOf(c, r)) && tirage(graine, i, RANG.crue) < chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) {
     const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
     state.recoltes.stock[i] *= CRUE_RESERVES;
     frapperIci("flood", morts);
@@ -342,7 +342,8 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   // 2. Les crues, au printemps : les villes d'un fleuve, une année très pluvieuse.
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i]))) continue;
-    if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1)) continue;
+    // V4-40 : sans bois en amont, la crue vient plus souvent (jusqu'à deux fois).
+    if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) continue;
     const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
     tuer(state, i, morts);
     rec.stock[i] *= CRUE_RESERVES;

@@ -124,6 +124,8 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
       enGuerre.clear();
       for (const w of state.guerres.enCours) {
         for (const e of [...w.chefs, ...w.allies[0], ...w.allies[1]]) enGuerre.add(e);
+        // L'année de la déclaration ne se joue pas ; une guerre finie dès sa première année jouée n'est plus là pour être vue.
+        if (w.debut === year) continue;
         // Sans morts, chaque année ajoute exactement `LASSITUDE_AN` à chaque camp ; les pertes y ajoutent leur part.
         const cle = `${w.debut}:${w.chefs[0]}:${w.chefs[1]}`;
         const tue = w.lassitude.some((l) => Math.abs(l / LASSITUDE_AN - Math.round(l / LASSITUDE_AN)) > 1e-6) ? 1 : 0;

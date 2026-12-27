@@ -206,6 +206,8 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return "après une crue";
     case "storm":
       return "après une tempête";
+    case "land_ruined":
+      return "quand la terre a cédé";
     case "earthquake":
       return "après un séisme";
     case "locusts":

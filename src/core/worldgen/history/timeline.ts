@@ -1,3 +1,4 @@
+import { RUINES_DE_TERRE } from "../milieu";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -162,6 +163,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: event.wealthLoss >= 0.3 ? "notable" : "detail",
+      };
+    }
+    // V4-40 — une terre trop exploitée qui cède.
+    if (event.kind === "land_ruined") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${RUINES_DE_TERRE[event.nature].titre} à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: event.severity >= 0.4 ? "notable" : "detail",
       };
     }
     if (event.kind === "epidemic") {

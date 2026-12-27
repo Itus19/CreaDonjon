@@ -264,6 +264,9 @@ function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year:
   if (perte[i * TERMES + TERME_SAUTERELLES] > 0 && state.catastrophes.malusRecolte[i] < 1) {
     ajouterCause(liste, eventId("locusts", year, monde.regionIds[r]));
   }
+  // V4-40 : la terre qui a cédé et ne s'est pas remise.
+  const cedee = state.terres?.cedee[i] ?? null;
+  if (cedee !== null) ajouterCause(liste, eventId("land_ruined", cedee, monde.siteIds[i]));
   // Un âge froid qui a déjà duré assez pour s'écrire : on peut le citer.
   if (perte[i * TERMES + TERME_FROID] > 0 && c.ereTon === "froid" && c.ereDebut !== null && year - c.ereDebut >= Cl.ERE_DUREE_MIN) {
     ajouterCause(liste, eventId("climate_era", c.ereDebut, "froid"));
@@ -280,8 +283,13 @@ function ecrireFamine(state: WorldSimState, monde: MondeSim, r: number, fin: num
     total += rec.regionFamineCause[r * TERMES + k];
     if (rec.regionFamineCause[r * TERMES + k] > rec.regionFamineCause[r * TERMES + pire]) pire = k;
   }
+  // V4-40 : ce que l'usure des terres a retiré aux récoltes se compte à part, à côté des termes de l'année.
+  const terre = state.terres?.famine[r] ?? 0;
+  const pireTerme = rec.regionFamineCause[r * TERMES + pire];
+  total += terre;
   const part = (k: number) => (total > 0 ? rec.regionFamineCause[r * TERMES + k] / total : 0);
-  const because = rec.regionFamineBecause[r].filter((id) => part(TERME_DE_PREFIXE[id.split(":")[0]] ?? pire) >= PART_CAUSE);
+  const partDeTerre = total > 0 ? terre / total : 0;
+  const because = rec.regionFamineBecause[r].filter((id) => id.startsWith("land_ruined:") ? partDeTerre >= PART_CAUSE : part(TERME_DE_PREFIXE[id.split(":")[0]] ?? pire) >= PART_CAUSE);
   emit(
     {
       kind: "famine",
@@ -291,8 +299,9 @@ function ecrireFamine(state: WorldSimState, monde: MondeSim, r: number, fin: num
       siteIds: rec.regionFamineVilles[r].map((i) => monde.siteIds[i]).sort(),
       severity: Math.round(rec.regionFamineForce[r] * 100) / 100,
     },
-    { kind: CAUSES[pire], part: Math.round(part(pire) * 100) / 100, because },
+    terre > pireTerme ? { kind: "terre", part: Math.round(partDeTerre * 100) / 100, because } : { kind: CAUSES[pire], part: Math.round(part(pire) * 100) / 100, because },
   );
+  if (state.terres) state.terres.famine[r] = 0;
   rec.regionFamineDebut[r] = null;
   rec.regionFamineAnnee[r] = null;
   rec.regionFamineForce[r] = 0;
@@ -367,6 +376,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
     rec.regionFamineForce[r] = Math.max(rec.regionFamineForce[r], rec.manque[i]);
     if (!rec.regionFamineVilles[r].includes(i)) rec.regionFamineVilles[r].push(i);
     for (let k = 0; k < TERMES; k++) rec.regionFamineCause[r * TERMES + k] += rec.perte[i * TERMES + k];
+    if (state.terres) state.terres.famine[r] += Math.max(0, 1 - monde.facteurTerre[i]);
     causesDeLaVille(state, monde, i, year, rec.regionFamineBecause[r]);
   }
   for (let r = 0; r < monde.regionIds.length; r++) {

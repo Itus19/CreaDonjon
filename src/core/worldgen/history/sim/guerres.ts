@@ -1,3 +1,4 @@
+import { RESSOURCES, RESSOURCES_CONVOITEES } from "../../milieu";
 import * as Co from "./couches";
 import { pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
@@ -27,6 +28,9 @@ import { effetDe } from "./reponses";
 
 const tirage = Co.tirage;
 
+/** V4-40 — les ressources qu'un État envie à un autre, en bits de `MondeSim.ressources`. */
+const CONVOITEES = RESSOURCES_CONVOITEES.reduce((b, r) => b | (1 << RESSOURCES.indexOf(r)), 0);
+
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
 /** La force : 2 % de la population en armes, selon le trésor et la stabilité. */
@@ -40,6 +44,8 @@ const RAPPORT_MIN = 0.5;
 const RAPPORT_MAX = 2;
 /** Une famine dans plus d'une ville sur quatre de l'attaquant, aucune chez l'autre : la disette pousse à la guerre. */
 const DISETTE_PART = 0.25;
+/** V4-40 — le voisin a du métal, du sel ou des gemmes que l'on n'a pas chez soi. */
+const CONVOITISE = 1.2;
 /** Au-dessus de 0,6, deux États sont alliés ; l'allié entre en guerre avec la chance `relation`. */
 const ALLIANCE = 0.6;
 /** Au plus deux guerres à la fois par État. */
@@ -139,7 +145,7 @@ export function forceDe(pop: number, tresor: number, stabilite: number): number 
  * La chance par an qu'un État `a` déclare la guerre à son voisin `b` (pur),
  * et le facteur le plus lourd, qui en est la cause.
  */
-export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number }): {
+export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; convoitise?: boolean }): {
   chance: number;
   cause: NonNullable<GuerreSim["cause"]>;
 } {
@@ -151,6 +157,7 @@ export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune
     ["hostilite", 1 - termes.relation],
     ["expansion", termes.expansionnisme],
   ];
+  if (termes.convoitise) facteurs.push(["convoitise", CONVOITISE]);
   let chance = GUERRE_BASE;
   let cause = facteurs[0][0];
   let pire = 0;
@@ -238,6 +245,12 @@ function comptes(state: WorldSimState, tp: TravailPolitique, t: TravailGuerres):
 function touche(monde: MondeSim, t: TravailGuerres, i: number, autre: number): boolean {
   const voisins = monde.voisins[i];
   for (let v = 0; v < voisins.length; v++) if (t.tient[voisins[v]] === autre) return true;
+  return false;
+}
+
+/** Les deux États tiennent-ils encore des villes voisines, occupations comprises ? */
+function seTouchent(monde: MondeSim, t: TravailGuerres, a: number, b: number): boolean {
+  for (let i = 0; i < t.tient.length; i++) if (t.tient[i] === a && touche(monde, t, i, b)) return true;
   return false;
 }
 
@@ -612,6 +625,9 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
 
   // 4. Les déclarations : chaque paire d'États voisins en paix, dans l'ordre des indices.
   comptes(state, tp, t);
+  // V4-40 : ce que chaque État tire de ses villes, un bit par ressource convoitée.
+  const tresors = new Uint8Array(S);
+  for (let i = 0; i < pol.maitre.length; i++) if (pol.maitre[i] >= 0 && state.sites[i].founded) tresors[pol.maitre[i]] |= monde.ressources[i] & CONVOITEES;
   for (let a = 0; a < S; a++) {
     if (!vivant(state, a) || t.nbGuerres[a] >= GUERRES_MAX) continue;
     for (let b = a + 1; b < S; b++) {
@@ -631,8 +647,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         if (state.states[s].stabilite > SUZERAIN_FORT && state.states[v].stabilite <= state.states[s].stabilite) continue;
       }
       const disette = (x: number, y: number) => tp.villes[x] > 0 && tp.affamees[x] / tp.villes[x] > DISETTE_PART && tp.affamees[y] === 0;
-      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra.poids, disette: disette(a, b), relation, expansionnisme: 1 });
-      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb.poids, disette: disette(b, a), relation, expansionnisme: 1 });
+      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra.poids, disette: disette(a, b), relation, expansionnisme: 1, convoitise: (tresors[b] & ~tresors[a]) !== 0 });
+      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb.poids, disette: disette(b, a), relation, expansionnisme: 1, convoitise: (tresors[a] & ~tresors[b]) !== 0 });
       const k = a * S + b;
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
@@ -650,6 +666,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         }
       }
       if (u >= Math.max(cab, cba)) continue;
+      // V4-40 : pas de guerre sans front, quand un tiers occupe toutes les villes qui se touchaient.
+      if (!seTouchent(monde, t, a, b)) continue;
       // Entre un vassal et son suzerain, c'est toujours le vassal qui se lève.
       const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : cab >= cba;
       const [att, def, choix, sources] = aAttaque ? [a, b, ab, ra.sources] : [b, a, ba, rb.sources];

@@ -1,3 +1,4 @@
+import type { NatureDeRuine } from "../milieu";
 import { languesDuMonde } from "../langue";
 import { renommagesDesVilles } from "./renommages";
 import type { AbstractWorld } from "../world";
@@ -130,7 +131,9 @@ export type HistoryEvent =
    */
   | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
-  | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string };
+  | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
+  /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
+  | { kind: "land_ruined"; year: number; siteId: string; nature: NatureDeRuine; severity: number };
 
 export interface Chronicle {
   startYear: number;
@@ -219,6 +222,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   schism: 27,
   response: 28,
   town_renamed: 29,
+  land_ruined: 30,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

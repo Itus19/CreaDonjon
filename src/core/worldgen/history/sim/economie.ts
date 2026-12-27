@@ -242,7 +242,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
       ouvert += t.ouvertureLien[d + v];
       possible += 1;
     }
-    t.revenus[i] = monde.productivite[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-40 : une terre usée rapporte moins.
+    t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }

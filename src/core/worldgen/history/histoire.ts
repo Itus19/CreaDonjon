@@ -35,6 +35,7 @@ const FLEAUX: Record<string, string> = {
   fire: "Incendie",
   locusts: "Sauterelles",
   eruption: "Éruption",
+  land_ruined: "Terres à bout",
 };
 
 const CHUTES: Record<string, string> = {

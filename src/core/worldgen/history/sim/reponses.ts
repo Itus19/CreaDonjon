@@ -80,7 +80,7 @@ const NT = CLES_DE_TRACES.length;
 const RANG_DE = Object.fromEntries(CLES_DE_TRACES.map((k, r) => [k, r])) as Record<CleDeTrace, number>;
 
 type Facteur = Exclude<keyof EffetsDeTrace, "stabilite">;
-const FACTEURS = ["contagion", "virulence", "faim", "secheresse", "recolte", "croissance", "richesse", "accueil", "catastrophe", "guerre", "siege", "revolte"] as const satisfies readonly Facteur[];
+const FACTEURS = ["contagion", "virulence", "faim", "secheresse", "recolte", "terre", "croissance", "richesse", "accueil", "catastrophe", "guerre", "siege", "revolte"] as const satisfies readonly Facteur[];
 /** L'écart à 1 de chaque facteur, par trace : lu à chaque ville et chaque année, donc à plat et sans objet. */
 const ECART: Record<Facteur, Float64Array> = Object.fromEntries(FACTEURS.map((f) => [f, Float64Array.from(CLES_DE_TRACES, (k) => (TRACES[k].effets[f] ?? 1) - 1)])) as Record<Facteur, Float64Array>;
 const STABILITE = Float64Array.from(CLES_DE_TRACES, (k) => TRACES[k].effets.stabilite ?? 0);
@@ -119,6 +119,18 @@ export function facteursDesTraces(r: Omit<ReponsesSim, "facteurs">): ReponsesSim
   return complet;
 }
 
+/**
+ * V4-40 — un instantané écrit quand le catalogue était plus court : le
+ * catalogue ne fait que grandir par la fin, on élargit donc les tableaux par
+ * crise et par trace, à l'ancien rang de chacune.
+ */
+export function alignerLesReponses(r: Omit<ReponsesSim, "facteurs">): ReponsesSim {
+  const n = r.traces.length;
+  const avant = n > 0 ? r.vecu.length / n : NC;
+  const elargir = (v: readonly number[], vide: number) => (avant === NC ? [...v] : Array.from({ length: n * NC }, (_, k) => (k % NC < avant ? (v[Math.floor(k / NC) * avant + (k % NC)] ?? vide) : vide)));
+  return facteursDesTraces({ ...r, vecu: elargir(r.vecu, 0), derniere: elargir(r.derniere, -1), connues: Array.from({ length: NT }, (_, k) => r.connues[k] ?? 0) });
+}
+
 /** Ce que les traces de la ville `i` ajoutent à la stabilité de son État. */
 export function stabiliteDesTraces(state: WorldSimState, i: number): number {
   const liste = state.reponses?.traces[i];
@@ -139,6 +151,8 @@ export interface Societe {
   stabilite: number;
   traces: readonly number[];
   vecu: number;
+  /** V4-40 — sa terre, de −1 (ingrate) à 1 (grasse) ; 0 sans la connaître. */
+  terre?: number;
 }
 
 const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -147,7 +161,7 @@ const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(m
 export function poidsDe(r: ReponsePossible, s: Societe): number {
   let f = 1;
   if (r.moeurs) for (let a = 0; a < NB_AXES; a++) f *= borner(1 + (r.moeurs[MORES_AXES[a]] ?? 0) * (s.moeurs[a] ?? 0), 0.1, 3);
-  f *= borner(1 + (r.richesse ?? 0) * s.richesse, 0.1, 3) * borner(1 + (r.stabilite ?? 0) * s.stabilite, 0.1, 3);
+  f *= borner(1 + (r.richesse ?? 0) * s.richesse, 0.1, 3) * borner(1 + (r.stabilite ?? 0) * s.stabilite, 0.1, 3) * borner(1 + (r.terre ?? 0) * (s.terre ?? 0), 0.1, 3);
   if (r.apres?.some((k) => s.traces.includes(RANG_DE[k]))) f *= 2;
   const famille = TRACES[r.trace].famille;
   // Ce qu'on a déjà vécu instruit : on s'organise et on invente davantage à la deuxième, à la troisième fois.
@@ -219,7 +233,7 @@ export function heriterDesTraces(state: WorldSimState, i: number, mere: number, 
   }
 }
 
-function societeDe(state: WorldSimState, i: number, crise: number): Societe {
+function societeDe(state: WorldSimState, monde: MondeSim, i: number, crise: number): Societe {
   const e = state.politique.maitre[i] ?? -1;
   return {
     moeurs: state.moeurs ? state.moeurs.villes.slice(i * NB_AXES, (i + 1) * NB_AXES) : [],
@@ -228,6 +242,7 @@ function societeDe(state: WorldSimState, i: number, crise: number): Societe {
     stabilite: e < 0 ? 0 : 2 * state.states[e].stabilite - 1,
     traces: state.reponses!.traces[i].map((x) => x[0]),
     vecu: state.reponses!.vecu[i * NC + crise],
+    terre: borner(2 * (monde.fertilite[i] - 0.7), -1, 1),
   };
 }
 
@@ -250,6 +265,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
       return { crise: "disaster", villes: e.siteIds };
     case "eruption":
       return { crise: "disaster", villes: e.siteIds };
+    case "land_ruined":
+      return { crise: "land_ruin", villes: [e.siteId] };
     case "fire":
       return e.wealthLoss >= INCENDIE_MARQUANT ? { crise: "disaster", villes: [e.siteId] } : null;
     case "town_taken":
@@ -343,7 +360,7 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
     const choix = new Map<number, number[]>();
     const repondre = (i: number): number | null => {
       if (i < 0 || !state.sites[i].founded || !eprouver(r, i, c, year)) return null;
-      const cle = choisirReponse(epreuve.crise, societeDe(state, i, c), tirage(graine, i, c));
+      const cle = choisirReponse(epreuve.crise, societeDe(state, monde, i, c), tirage(graine, i, c));
       r.vecu[i * NC + c] += 1;
       if (cle === null) return null;
       const trace = RANG_DE[cle];

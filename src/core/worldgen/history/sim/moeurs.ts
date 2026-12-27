@@ -61,6 +61,8 @@ const RETOUR = 0.001;
 /** L'écart type d'un pas : le courant d'une région, et l'inflexion d'une ville (sur un axe tiré au sort). */
 const COURANT = 0.028;
 const INFLEXION = 0.09;
+/** V4-40 — ce que l'isolement complet ajoute à l'inflexion d'une ville. */
+const SEUL_AU_MONDE = 0.5;
 /** Une ville se rapproche de ses voisines de 0,6 % par an au plus près ; la même foi compte pour moitié en plus. */
 const CONTACT = 0.006;
 const MEME_FOI = 1.5;
@@ -258,9 +260,11 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     d[AXE_FORCE] += ARMEMENT * climat;
 
     const inflexion = Math.floor(tirage(graine, i, 0) * A);
+    // V4-40 : une vallée isolée s'écarte plus vite, moitié plus au bout du monde.
+    const inflexionIci = INFLEXION * (1 + SEUL_AU_MONDE * monde.isolement[i]) * bruit(i, 1);
     for (let a = 0; a < A; a++) {
       const k = i * A + a;
-      const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? INFLEXION * bruit(i, 1) : 0);
+      const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? inflexionIci : 0);
       m.villes[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
     }
   }

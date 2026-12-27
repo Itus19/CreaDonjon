@@ -13,7 +13,7 @@ export type Cause =
    * plus lourd (`part` : sa part de la perte, 0 à 1) et les événements dont la
    * famine découle (`because`, leurs identifiants `eventId`).
    */
-  | { kind: "secheresse" | "eruption" | "froid" | "pluies" | "sauterelles"; part: number; because: string[] }
+  | { kind: "secheresse" | "eruption" | "froid" | "pluies" | "sauterelles" | "terre"; part: number; because: string[] }
   /** V3.2-188 — une crue (la pluie de l'année), un incendie (la sécheresse en cours), une épidémie (ce qui pesait à sa naissance). */
   | { kind: "pluie" | "densite" | "famine" | "guerre"; because: string[] }
   /** V3.2-189 — une fondation : la pression d'une ville mère, ou la date limite du plan ; `because` : la fondation de la ville mère. */
@@ -21,13 +21,15 @@ export type Cause =
   /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
   | { kind: "paix" | "commerce"; because: string[] }
   /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
-  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
+  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise"; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
   | { kind: "reglement"; because: string[] }
   /** V4-37 — une ville renommée : sa prise, ou les usages du vainqueur qu'elle a pris. */
   | { kind: "conquete"; because: string[] }
   /** V4-36 — une réponse : la crise du journal qu'elle suit. */
   | { kind: "crise"; because: string[] }
+  /** V4-40 — une terre trop exploitée cède ; `because` : la sécheresse en cours. */
+  | { kind: "usure"; because: string[] }
   /**
    * V4-223 — ce qui a vidé une ville ou chassé un exode, relié après coup au
    * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
@@ -79,6 +81,7 @@ export function idOf(event: HistoryEvent): string {
     case "storm":
       return eventId(event.kind, event.year, event.regionId);
     case "fire":
+    case "land_ruined":
       return eventId(event.kind, event.year, event.siteId);
     case "epidemic":
       return eventId(event.kind, event.year, event.originSiteId);
@@ -114,6 +117,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "locusts":
     case "storm":
     case "fire":
+    case "land_ruined":
     case "epidemic":
       return "catastrophes";
     case "war":
@@ -198,6 +202,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "independence":
       return { etats: [event.fromStateId], villes: [event.siteId] };
     case "fire":
+    case "land_ruined":
       return { etats: [], villes: [event.siteId] };
     case "epidemic":
       return { etats: [], villes: [event.originSiteId, ...event.siteIds.filter((id) => id !== event.originSiteId)] };
@@ -394,7 +399,7 @@ export interface CartePourLesCauses {
 }
 
 /** Les fléaux d'une ville que `reason` peut nommer, du genre du journal. */
-const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "locusts", "storm", "eruption"]);
+const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "locusts", "storm", "eruption", "land_ruined"]);
 
 /**
  * V4-223 — relie après coup les ruines et les exodes au fléau dont le moteur
