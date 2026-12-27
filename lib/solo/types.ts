@@ -369,6 +369,8 @@ export type FilItem =
       text: string;
       /** `npcName`/`attitude` : `null` pour une réplique écrite avant qu'on les garde (le fil montre alors la bulle seule). */
       npcReaction: { npcId: string; text: string; npcName: string | null; attitude: string | null } | null;
+      /** V4-18 : le récit s'est arrêté en route ; `tourId` sert à le redemander. Absent pour un récit entier. */
+      coupe?: { raison: "delai" | "echec"; tourId: string | null };
     }
   | { id: string; seq: number; createdAt: string; kind: "player_action"; text: string; facts: string[] }
   | {
@@ -406,7 +408,7 @@ export type FilItem =
    * un tour, les lignes `rule_application` et `world_update`. `last` : le seul
    * tour qu'on peut annuler. Construite à la lecture, jamais écrite.
    */
-  | { id: string; seq: number; createdAt: string; kind: "turn_summary"; time: string | null; changes: string[]; hints: string[]; ignored: string[]; worldNotes: number; last: boolean }
+  | { id: string; seq: number; createdAt: string; kind: "turn_summary"; time: string | null; changes: string[]; hints: string[]; ignored: string[]; worldNotes: number; last: boolean; /** V4-18 : le tour est resté sans récit ; l'événement que « Raconter ce tour » redemande. */ aRaconter?: string | null }
   /**
    * V3.2-94 — la carte d'une quête qu'un PNJ confie : ce qu'elle demande et
    * rapporte, et si elle attend encore une réponse. L'état se lit dans le

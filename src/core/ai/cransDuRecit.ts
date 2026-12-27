@@ -93,7 +93,7 @@ export interface ConseilDeCran {
   motsParSeconde: number | null;
 }
 
-/** L'attente visée pour un tour, sous le délai de 45 s de l'adaptateur (`openAiCompatible.ts`), qui couperait un récit plus long. */
+/** L'attente visée pour un tour entier : sous le délai de 45 s d'un fournisseur distant ; en local rien ne coupe (V4-18), mais on attend quand même. */
 const ATTENTE_VISEE_S = 40;
 /** En dessous, un seul appel lent ou rapide ferait changer le conseil. */
 const MESURES_MIN = 2;

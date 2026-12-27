@@ -147,7 +147,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `agenda-mj` | Agenda du MJ (V3.2-32) | components/solo/AgendaMj.tsx (dans le panneau de scène ouvert) | 4 |
 | `jauges` | Jauges circulaires | FicheJouableEnTete.tsx (JaugeCirculaire) | 9 |
 | `solo-fiche` | Fiche compacte du mode solo | FicheJouableEnTete.tsx | 6 |
-| `fil` | Fil du mode solo | components/solo/Fil.tsx | 7 |
+| `fil` | Fil du mode solo | components/solo/Fil.tsx · components/solo/RecitEnCours.tsx (V4-18) | 9 |
 | `pastille-jet` | Pastille de jet dans le fil | components/solo/PastilleJet.tsx · SoloScreen.tsx · shared/DeAnime.tsx (CarreDe) · V3.2-20, V3.2-24, V4-119 | 7 |
 | `barre-intention` | Barre d'intention « Que fais-tu ? » | IntentBar.tsx · SoloScreen.tsx · shared/BulleFlottante.tsx · Dropdown forme="pastille" · LigneDeVoyage.tsx · Comptoir.tsx · V3.2-230 · V4-86 | 35 |
 | `echange` | Échange compris par le moteur | components/solo/IntentBar.tsx · V3.2-10 | 7 |

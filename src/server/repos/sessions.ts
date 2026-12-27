@@ -188,22 +188,16 @@ export async function findEventByFromEvent(supabase: TypedClient, sessionId: str
   return data ? mergeGmDetails(data as unknown as EventWithGmDetails) : null;
 }
 
-/**
- * V3.2-20 — Un événement de ce genre porte-t-il déjà ce `from_event` ? Le
- * garde-fou de `POST .../raconter` : une première narration ne s'écrit
- * qu'une fois, même si le client rappelle la route (`findEventByFromEvent`
- * refuserait de choisir entre plusieurs narrations, d'où `limit(1)`).
- */
-export async function hasEventFromEvent(supabase: TypedClient, sessionId: string, kind: string, fromEventId: string): Promise<boolean> {
+/** V4-18 — Les récits déjà écrits d'un tour, et s'ils ont été coupés en route (`payload.coupe`). Deux ou trois lignes au plus. */
+export async function listRecitsDuTour(supabase: TypedClient, sessionId: string, fromEventId: string): Promise<{ coupe: boolean }[]> {
   const { data, error } = await supabase
     .from("session_events")
-    .select("id")
+    .select("coupe:payload->>coupe")
     .eq("session_id", sessionId)
-    .eq("kind", kind)
-    .eq("payload->>from_event", fromEventId)
-    .limit(1);
+    .eq("kind", "narration")
+    .eq("payload->>from_event", fromEventId);
   if (error) throw new Error(error.message);
-  return (data ?? []).length > 0;
+  return (data ?? []).map((r) => ({ coupe: (r as { coupe: string | null }).coupe !== null }));
 }
 
 /**

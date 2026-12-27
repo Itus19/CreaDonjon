@@ -209,3 +209,40 @@ export function nettoyerRecit(brut: string): string | null {
   const fin = Math.max(...[".", "!", "?", "…", "»"].map((c) => texte.lastIndexOf(c)));
   return fin > 0 ? texte.slice(0, fin + 1) : texte;
 }
+
+/**
+ * V4-18 — Ce qu'on peut déjà montrer d'un récit qui s'écrit : la même mise en
+ * forme que `nettoyerRecit`, sans rien couper à la fin, et sans montrer une
+ * réflexion, une balise ou un titre qui n'est pas encore fermé.
+ */
+export function apercuDuRecit(brut: string): string {
+  const texte = brut
+    .replace(/<think(?:ing)?>[\s\S]*?(<\/think(?:ing)?>|$)/gi, "")
+    .replace(/<\/?[a-z]*$/i, "")
+    .trimStart()
+    .replace(/^```[a-z]*\s*\n/i, "")
+    .replace(/\n?`{1,3}\s*$/, "")
+    .trimStart();
+  // Une première ligne qui a l'allure d'un titre ou d'une clôture attend sa fin : `nettoyerRecit` la retirera peut-être.
+  if (/^(?:#|`{1,3}|\**\s*(?:récit|narration)\b)[^\n]*$/i.test(texte)) return "";
+  return texte.replace(/^(?:#+\s*[^\n]*\n+|\**\s*(?:récit|narration)\s*:?\s*\**\s*:?\s*\n+)/i, "").trimStart();
+}
+
+/** V4-18 — De l'aperçu montré au suivant : garder les `garde` premiers caractères, puis écrire `texte`. */
+export interface MorceauDeRecit {
+  garde: number;
+  texte: string;
+}
+
+/** Le morceau qui mène de `avant` à `apres`, ou `null` si rien ne change. */
+export function morceauEntre(avant: string, apres: string): MorceauDeRecit | null {
+  if (avant === apres) return null;
+  let garde = 0;
+  while (garde < avant.length && garde < apres.length && avant[garde] === apres[garde]) garde += 1;
+  return { garde, texte: apres.slice(garde) };
+}
+
+/** Les paragraphes déjà finis d'un récit qui s'écrit : ce que montre « réduire les animations ». */
+export function paragraphesFinis(texte: string): string {
+  return texte.slice(0, texte.lastIndexOf("\n") + 1).trimEnd();
+}

@@ -33,6 +33,7 @@ function scriptedProvider(result: CompletionResult): AiProvider {
     async complete() {
       return result;
     },
+    completeEnFlux: () => Promise.reject(new Error("ce test ne diffuse rien")),
     async embed() {
       return [];
     },
