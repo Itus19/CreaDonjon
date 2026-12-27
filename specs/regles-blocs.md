@@ -217,6 +217,14 @@ L'augmentation de caractéristique d'un don n'est pas un bloc : c'est un choix `
 
 Toute mécanique d'une aptitude de sous-classe vit sur sa fiche (`modifiers`, `choices`, `granted_spells`, `resources`, `activation`) ; la clé de ses choix reste `<sous-classe>.<aptitude>.<choix>`. Clés : celles de l'import SRD, sinon `<sous-classe>-<identifiant du nom>`. Une sous-classe écrite avant V4-57 se relit par `subclassFeaturesV1ToV2` si la table brute de l'import est là ; `scripts/convertir-sous-classes-v4-57.ts` réécrit les autres en base. La fiche minimale : `class` exige `class_progression`, `class_basics` et `subclass_slot` ; `subclass` exige `subclass_features`. Au 10 décembre, elle couvre les 12 classes et les 12 sous-classes du SRD 2024, et les 36 sous-classes personnelles.
 
+**L'option au jet (V4-211, ADR 0190).** Ce qu'une règle propose de cocher dans l'outil de dés, au moment du jet :
+
+| Bloc | Layout | Contenu |
+|---|---|---|
+| `roll_options` | `key_values` | `options`, vingt au plus : `id` (unique dans la fiche), `label` et `detail` localisés, `rolls` (`weapon_attack`, `unarmed_attack`, `after_weapon_attack`, `weapon_damage`, `unarmed_damage`, `spell_attack`, `spell_save`, `spell_effect`, `heal`, `spell_attack_missed`), `asks` : `{ kind: "gesture", gesture }` (liste fermée `ROLL_GESTURES`) ou `{ kind: "activation", activation }` (une activation de la même fiche). Conditions facultatives : `if_option` (une réponse aux choix de la fiche), `after` (un geste pris à l'attaque, aux dégâts seulement), `spell` (`min_level`, `max_level`, `schools`, `keys`), `other_creature_m` (une pastille par créature à cette distance de la cible) |
+
+Sur une fiche `feature` (aptitude, trait, don) ou `spell` (Coup au but). Données du SRD : `data/srd/roll-options-2024.json`.
+
 **La fiche d'espèce, de lignage et d'historique standard (V4-58, ADR 0156).** Une espèce garde `species_traits` ; un lignage est une entrée `species` qui nomme son espèce :
 
 | Bloc | Layout | Contenu |

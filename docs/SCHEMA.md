@@ -542,6 +542,8 @@ Blocs V1 : `description`, `spell_casting`, `effects`, `scaling`, `class_progress
 
 **Aptitudes de sous-classe** (V3.1-117, ADR 0046 ; refondu par V4-57, ADR 0155). Le bloc `subclass_features` (v2) cite des fiches `feature` par renvoi `{ feature, level }`, comme `class_progression` ; leur mécanique vit sur leur fiche : `modifiers`, `choices`, et `granted_spells` (sorts toujours préparés, niveau de CLASSE). La sous-classe choisie (`CreationSelection.classes[].subclass`, lue sur `character.classes[].subclass`) rejoint le lot résolu ; ses aptitudes atteintes donnent leurs effets (couche 3) et leurs choix, toujours sous la clé `<sous-classe>.<aptitude>.<choix>` (ex. `circle-of-the-land-subclass.circle-of-the-land-spells.land`). Une colonne propre à la sous-classe (`columns`, `rows`) se fond dans la progression de la classe. Valeurs SRD : `data/srd/modifiers-2024.json`, `choices-2024.json`, `granted-spells-2024.json`.
 
+**Options au jet** (V4-211, ADR 0190). Le bloc `roll_options` d'une fiche `feature` ou `spell` dit ce que la règle propose de cocher à un jet ; forme au §5 de `specs/regles-blocs.md`, lu dans le lot résolu (`features[].rollOptions`, `spellRollOptions`), jamais stocké sur le personnage. Les réponses qui ouvrent une option (`if_option`) se lisent dans `character.choices`. Valeurs SRD : `data/srd/roll-options-2024.json`.
+
 ### 9.2 Traductions
 
 ```sql
