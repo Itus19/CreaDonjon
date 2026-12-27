@@ -677,3 +677,46 @@ Les métiers d'une ville importée suivent sa terre (mines, salines, coupes, pê
 188 terres cèdent, dont 127 forêts ; 157 villes ont une terre à bout au présent ; 299 famines viennent surtout de la terre. À l'an 1 000, fertilité et taille des villes sont liées à 0,7. La couche prend 135 ms ; la simulation entière reste à 3 s, comme avant.
 
 Deux mesures du banc de cohérence sortent un peu de leur cible, et vont à V4-232 : les villes ayant changé de maître (56 % pour 60 à 90) et les famines longues (50,1 % pour 30 à 50).
+
+## 18. La longévité des espèces (V4-41, 27 décembre)
+
+Tous les peuples ne vivent pas le même temps, et cela change leurs naissances, leur mémoire et leurs règnes. Code : `src/core/worldgen/longevite.ts` (les rythmes), `history/sim/longevite.ts` (la simulation), `history/memoire.ts` (les témoins).
+
+### 18.1 D'où viennent les âges
+
+- La longévité se lit sur la **fiche de l'espèce** (bloc `species_traits`, `lifespan`), jamais dans une table du code : `services/longevites.ts`. Pour « jusqu'à » ou un intervalle, on garde le plus grand âge dit.
+- L'âge adulte est `adult_age` si la fiche le donne, sinon un cinquième de la vie (18 ans pour 90).
+- Un lignage prend l'âge de son espèce ; une fiche muette, celui de la fiche officielle de même clé.
+- La vie de référence est de 90 ans. **Un peuple sans espèce, ou d'une espèce de 90 ans, vit exactement comme avant ce ticket.**
+
+### 18.2 L'espèce d'un peuple
+
+- Une carte d'Azgaar ne dit pas l'espèce de ses peuples. L'écran « Nouvelle partie » la propose d'après leur langue (« Elven », « Dwarven »…), sinon Humain ; on la change peuple par peuple, on la tire au sort, ou on remet tout le monde humain.
+- Au tirage, un peu plus d'un tiers des peuples restent humains, et un peuple issu d'un autre garde son espèce.
+- L'import depuis l'accueil n'applique que ce que dit la langue.
+- L'espèce est copiée dans le monde à sa création (`cultures[].species`) : l'histoire ne change pas si la fiche change ensuite.
+
+### 18.3 Ce que cela change dans l'histoire
+
+Soit *f* la longévité divisée par 90.
+
+| Quoi | Règle | À 750 ans de vie |
+|---|---|---|
+| Naissances d'une ville, et part d'un peuple dans une ville mêlée | × *f* puissance −0,7, entre 0,2 et 1,2 | cinq fois moins |
+| Dérive des mœurs, oubli des rancunes, usure des relations | × *f* puissance −0,6, entre 0,25 et 1,2 | quatre fois moins vite |
+| Durée d'un règne | × *f*, jamais plus que de l'âge adulte à la fin de la vie | de l'ordre de deux siècles |
+| Âge des figures | × *f*, jamais enfant au moment d'agir | vit encore des siècles après |
+| Légendes d'une ville | d'autant moins déformées qu'on y oublie lentement | presque fidèles |
+
+Le présent de la carte reste tenu (§6), même pour un peuple qui a peu d'enfants. Après le présent, les successions suivent la même mesure (`apres.ts`), et les PNJ du wiki vieillissent selon la fiche de leur espèce (`annees.ts`).
+
+### 18.4 Les témoins
+
+- La page d'une ville garde au plus douze faits de son histoire (maîtres, fléaux, refondation, ancien nom), aussi loin que vit l'espèce la plus âgée de ses habitants (`history_present.memory`, avec `species`).
+- En partie, le moteur compare chaque fait à l'âge des présents **qui vivent ici** : le personnel et les habitués calculés, et les PNJ du wiki qui y travaillent. Une personne se souvient de ce qu'elle a vu à partir de 8 ans. Qui est de passage n'est témoin de rien.
+- Le récit reçoit au plus deux témoins et trois faits chacun, parmi les secrets du lieu, avec la consigne d'en parler comme d'un souvenir.
+- Une personne calculée a un âge fixe, tiré dans sa tranche à la mesure de son espèce, et son espèce se lit sur son étiquette : « aubergiste, âgé·e (elfe) ».
+
+### 18.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
+
+Le temps de calcul ne bouge pas. 50 villes sur 74 ont une mémoire (34 sans espèces), avec 2,8 faits en moyenne au lieu de 0,6.

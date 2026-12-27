@@ -1,4 +1,4 @@
-# ☐ V4-41 — Les espèces ne vivent pas le même temps · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-41 — Les espèces ne vivent pas le même temps · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,10 +15,17 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Deux peuples de longévités différentes, partis du même état, divergent en population et en mœurs de façon mesurable (test).
-- [ ] Un règne ne dépasse jamais la longévité de son espèce (test).
-- [ ] En partie, un PNJ témoin d'un fait ancien est reconnu comme tel par le moteur (test).
+- [x] Deux peuples de longévités différentes, partis du même état, divergent en population et en mœurs de façon mesurable (test).
+- [x] Un règne ne dépasse jamais la longévité de son espèce (test).
+- [x] En partie, un PNJ témoin d'un fait ancien est reconnu comme tel par le moteur (test).
 
 **Dépend de.** V4-35.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §18 (écrite par Opus dans ce fil).
+- **Les âges** : lus sur les fiches d'espèce (`services/longevites.ts`) ; la table en dur de `annees.ts` a disparu ; `adult_age` s'ajoute au bloc `species_traits`, facultatif.
+- **La simulation** : naissances, parts d'une ville mêlée, mœurs, rancunes, relations, règnes, figures et légendes suivent la longévité. Sans espèce, le monde est celui d'avant.
+- **À la création du monde** : l'écran « Nouvelle partie » demande l'espèce de chaque peuple de la carte (esquisse A), ou les tire au sort.
+- **En partie** : la ville garde les faits dont on se souvient, et le moteur dit au récit qui, parmi les présents, les a vus.
+- **Après le présent** : successions et vieillesse suivent aussi la longévité.
+- **Sans migration.** Une carte déjà importée garde ses peuples sans espèce.
