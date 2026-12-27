@@ -232,18 +232,17 @@ export async function plantesPourLOuvrage(supabase: TypedClient, p: QuiAgit & { 
 
 // ——— Les gestes du tour ———
 
-/** Quelqu'un ici connaît-il les plantes ? Son nom, ou `null`. Deux lectures s'il y a des présents. */
-async function connaisseurIci(supabase: TypedClient, scene: SceneState, pj: string): Promise<string | null> {
-  const croquis = esquissesIci(scene).find((s) => connaitLesPlantes(`${s.name} ${s.trait}`));
-  if (croquis) return croquis.name;
+/** Qui est là, et son métier (ou ce qu'on voit d'une silhouette). Deux lectures s'il y a des présents. */
+export async function gensDIci(supabase: TypedClient, scene: SceneState, pj: string): Promise<{ nom: string; metier: string }[]> {
+  const croquis = esquissesIci(scene).map((s) => ({ nom: s.name, metier: `${s.name} ${s.trait}` }));
   const ids = [...new Set(presentsIci(scene).map((x) => x.entityId))].filter((id) => id !== pj);
-  if (ids.length === 0) return null;
+  if (ids.length === 0) return croquis;
   const [fiches, infobox] = await Promise.all([listEntitiesByIds(supabase, ids), listBlocksByTypeForEntities(supabase, ids, "infobox")]);
   const metier = (id: string) => infobox.filter((b) => b.entity_id === id).flatMap((b) => {
     const lu = zInfoboxBlockData.safeParse(b.data);
     return lu.success ? [metierDesEntrees(lu.data.entries) ?? ""] : [];
   }).join(" ");
-  return fiches.find((f) => connaitLesPlantes(`${f.name} ${metier(f.id)}`))?.name ?? null;
+  return [...croquis, ...fiches.map((f) => ({ nom: f.name, metier: `${f.name} ${metier(f.id)}` }))];
 }
 
 /**
@@ -257,7 +256,7 @@ export async function gesteDePlanteSolo(supabase: TypedClient, p: QuiAgit & { ct
   const nom = p.ctx.entityName;
 
   if (lu.geste === "montrer") {
-    const qui = await connaisseurIci(supabase, p.scene, p.entityId);
+    const qui = (await gensDIci(supabase, p.scene, p.entityId)).find((g) => connaitLesPlantes(g.metier))?.nom;
     if (!qui) return ["Personne ici ne s'y connaît en plantes."];
     const vues = await changerLeSac(supabase, p, (sac, secrets) => {
       const lignes = sac.inv.items.flatMap((i) => {
