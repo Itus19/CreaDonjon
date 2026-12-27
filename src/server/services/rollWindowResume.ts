@@ -308,7 +308,7 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     }
     // V4-197 (Esquive des ombres) : la suite d'une réaction à une attaque qui vise celui qui réagit (se téléporter ensuite).
     const surSoi = cibleDuJet === null && state.roll.target === c.actorId;
-    if (c.suite && (cibleDuJet || surSoi)) {
+    if (c.suite && !c.surLAuteur && (cibleDuJet || surSoi)) {
       const suite = await activateFeature(supabase, {
         entityId: c.actorId,
         campaignId: params.campaignId,
@@ -359,6 +359,26 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
 
   const { roll } = applyRollOperations(state.roll, used.map((c) => ({ actorId: c.actorId, operations: c.operations, numbers: c.numbers })), serverRng);
   const preset = { natural: roll.natural, total: roll.total };
+  // V4-197 (Charmantes défenses) : la suite sur l'auteur du jet, après le jet modifié ; elle lit les dégâts qui restent.
+  for (const c of used) {
+    if (!c.suite || !c.surLAuteur || !roll.roller.startsWith("participant:")) continue;
+    const suite = await activateFeature(supabase, {
+      entityId: c.actorId,
+      campaignId: params.campaignId,
+      ruleKey: c.ruleKey,
+      activationId: c.suite,
+      variantId: null,
+      targetParticipantIds: [roll.roller.slice("participant:".length)],
+      callerId: params.callerId,
+      callerIsGm: authorIsGm,
+      locale: params.locale,
+      skipBudget: true,
+      enchainee: true,
+      nombresDuJet: { "roll.total": Math.max(0, roll.total) },
+    });
+    if (suite.ok) suites.push(...suite.changes);
+    else if (suite.reason !== "target_filtered") console.error("Suite sur l'assaillant non jouée", c.ruleKey, c.suite, suite.reason);
+  }
   // V4-197 (Défense glorieuse, Esprit de la vengeance) : les attaques en retour de la même réaction, après le jet.
   suites.push(...(await jouerLesAttaquesEnRetour(supabase, { campaignId: params.campaignId, combatId: state.combatId, callerId: params.callerId, callerIsGm: authorIsGm, locale: params.locale, retours: attaquesEnRetour(roll, used) })));
 

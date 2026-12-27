@@ -5,6 +5,7 @@ import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
+import { consommerDepart, departDisponible, teleportHorsCombatRecent } from "@/src/core/rules/departDeTeleportation";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -34,7 +35,7 @@ import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCre
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lecteurDeLumiere, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
-import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
+import { noterLaTeleportSansPlan, noterLeDepart, teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { arriveeDansLaPiece, issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { planDeLaPiece, positionsDuCombat } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
@@ -51,6 +52,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
@@ -85,7 +87,7 @@ import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortDansLAttaque, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, poserRepli, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, reecrireLesUsagesDuTour, spendTurnBudgetFor, usagesDuTour } from "@/src/server/services/turnBudgetWrite";
-import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, turnUsageOf, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
@@ -156,6 +158,8 @@ export type ActivateFeatureFailure =
   | "teleport_unseen"
   /** V4-197 (Foulée d'ombre) : le point d'arrivée n'est pas dans la lumière que la règle demande. */
   | "teleport_unlit"
+  /** V4-197 (Foulée des fées) : l'option d'après une téléportation, sans téléportation récente par la règle (ou déjà suivie d'une option). */
+  | "no_teleport"
   /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
   | "innate_uses_left"
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
@@ -265,6 +269,8 @@ export async function activateFeature(
     retraits?: readonly string[];
     /** V4-146 : l'arme de corps à corps tenue à laquelle l'effet posé sur soi est lié (Arme sacrée) ; il tombe quand elle quitte la main. */
     armeLiee?: string;
+    /** V4-197 (Charmantes défenses) : des nombres du jet que la suite lit (`roll.total` : les dégâts subis, après la réaction). */
+    nombresDuJet?: Readonly<Record<string, number>>;
     /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
     enchainee?: true;
     /**
@@ -550,6 +556,27 @@ export async function activateFeature(
   // V3.1-169 (ADR 0077) : le plan. Une zone calcule ses cibles ; une portée se vérifie quand les deux sont posés.
   const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
   const lanceur = participants.find((p) => p.entity_id === params.entityId);
+  // V4-197 (Foulée des fées) : l'option qui suit une téléportation (`after_teleport`). Sur un plan, la place de départ
+  // notée à la téléportation est exigée (elle sera consommée) ; sans plan, rien ne se mesure : le MJ tranche.
+  let departLu: { ligneId: string; combat: CombatRow } | null = null;
+  let depart: { x: number; y: number } | null = null;
+  /** V4-197 : sans plan, la téléportation notée dans l'état de jeu (`teleport:<règle>`), à remettre à zéro. */
+  let teleportSansPlan: string | null = null;
+  if (activation.after_teleport) {
+    const combatTp = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    const enCombat = combatTp && combatTp.status === "running" ? combatTp : null;
+    const lignesTp = !enCombat ? [] : combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, enCombat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: enCombat.id });
+    const moiTp = lignesTp.find((p) => p.entity_id === params.entityId);
+    if (enCombat && moiTp && posDe(moiTp)) {
+      depart = departDisponible(turnUsageOf(moiTp.turn_usage).once, { round: enCombat.round, regles: activation.after_teleport.rules });
+      if (!depart) return { ok: false, reason: "no_teleport" };
+      departLu = { ligneId: moiTp.id, combat: enCombat };
+    } else {
+      const etatTp = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+      teleportSansPlan = teleportHorsCombatRecent(etatTp.resources, { regles: activation.after_teleport.rules, minute: Math.floor(Date.now() / 60000) });
+      if (!teleportSansPlan) return { ok: false, reason: "no_teleport" };
+    }
+  }
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur (sans emplacement) d'au moins 3 m porte plus loin.
   const porteeDeBase = activation.targets.range?.value;
   const portee = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
@@ -574,7 +601,8 @@ export async function activateFeature(
     const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
       areaTargets({
         area: activation.targets.area!,
-        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: posDe(depuis) },
+        // V4-197 (Foulée provocatrice) : « l'espace que vous venez de quitter » : la zone part de la place de départ.
+        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: activation.targets.area!.from_departure && depart && depuis === lanceur ? depart : posDe(depuis) },
         ...(params.area?.point ? { point: params.area.point } : {}),
         ...(params.area?.aim ? { aim: params.area.aim } : {}),
         ...(portee !== undefined ? { range: portee } : {}),
@@ -737,7 +765,7 @@ export async function activateFeature(
   if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
     // V4-197 : ses effets qui durent, déjà lus (`requires bears_effect` : une activation offerte tant qu'un effet dure).
-    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
+    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: params.nombresDuJet ? { ...actorNumbers, ...params.nombresDuJet } : actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
   };
   const abilities = savedAbilities(effectNodes);
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
@@ -849,7 +877,8 @@ export async function activateFeature(
         ? [params.entityId]
         : cibles.map((id) => `participant:${id}`),
     ctx: sceneCtx,
-    resources: deDeVie ? [...sheet.resources, { key: CLE_DE_DE_VIE, max: deDeVie.restants }] : sheet.resources,
+    // V4-197 (Échappatoire brumeuse) : les usages gratuits des sorts accordés se dépensent comme des ressources.
+    resources: [...sheet.resources, ...ressourcesDesLancersGratuits(sheet.grantedSpells), ...(deDeVie ? [{ key: CLE_DE_DE_VIE, max: deDeVie.restants }] : [])],
     used: state.resources,
     // Le budget d'action de la table n'est pas tenu en base : le moteur ne le paie pas ici (la boucle du solo le tient).
     budget: null,
@@ -944,7 +973,7 @@ export async function activateFeature(
   /** V4-147 : la portée signée d'une téléportation sans point choisi, pour « Choisir sur le plan » (jeton sur le plan seulement). */
   const poseSignee = (combat: CombatRow | null, ligne: CombatParticipantRow | undefined, porteeM: number, decrit: boolean) =>
     combat && combat.status === "running" && ligne && posDe(ligne)
-      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, engineSigningKeyFromEnv()), participantId: ligne.id, porteeM } }
+      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit, ...(ligne.entity_id === params.entityId ? { regle: params.ruleKey } : {}) }, engineSigningKeyFromEnv()), participantId: ligne.id, porteeM } }
       : {};
   /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
   const effetsDeTeleport: ResolvedEffect[] = [];
@@ -1004,9 +1033,13 @@ export async function activateFeature(
       if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : "teleport_unseen" };
       arrivees.push({ combat: combatTp, ligne: moi, vers: la }, { combat: combatTp, ligne: autreLigne, vers: depuis });
     } else if (!combatTp || !moi || !depuis) {
+      // V4-197 (Foulée des fées) : sans place sur un plan, la téléportation se note dans l'état de jeu.
+      await noterLaTeleportSansPlan(supabase, { entityId: params.entityId, campaignId: params.campaignId, regle: params.ruleKey, callerId: params.callerId, callerIsGm: params.callerIsGm });
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
     } else if (!(destinationTp ??= await arriveeEnchaineeSolo())) {
+      // V4-197 (Foulée des fées) : le jeton se posera à la main ; le départ se note dès maintenant.
+      await noterLeDepart(supabase, { campaignId: params.campaignId, combat: combatTp, ligneId: moi.id, depuis, regle: params.ruleKey, callerIsGm: params.callerIsGm });
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter", ...poseSignee(combatTp, moi, teleport.range_m, decrit) });
     } else {
@@ -1244,7 +1277,7 @@ export async function activateFeature(
   // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
   for (const arrivee of arrivees) {
     // Une joueuse n'écrit que son propre jeton (RLS) : l'autre place d'un échange revient au MJ.
-    const ecrit = (params.callerIsGm || arrivee.ligne.entity_id === params.entityId) && (await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale }));
+    const ecrit = (params.callerIsGm || arrivee.ligne.entity_id === params.entityId) && (await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, ...(arrivee.ligne.entity_id === params.entityId ? { regle: params.ruleKey } : {}) }));
     phrasesTeleport.push(ecrit ? `${arrivee.ligne.label} se téléporte.` : `La place de ${arrivee.ligne.label} n'a pas pu être écrite : le MJ pose le jeton.`);
   }
 
@@ -1694,6 +1727,24 @@ export async function activateFeature(
     const { poserLePiegeDuSort } = await import("@/src/server/services/pieges");
     const pose = await poserLePiegeDuSort(supabase, { campaignId: params.campaignId, locationId: scene.locationId, piece: pieceCourante(scene), objet: null, cle: e.trap, sort: { dd: e.dc, type: e.damage_type, des: e.dice }, userId: params.callerId });
     glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${chiffres}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${chiffres}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
+  }
+
+  // V4-197 (Foulée des fées) : une seule option par téléportation : la place de départ est consommée (ligne relue,
+  // le compte du tour a pu changer pendant l'activation).
+  if (departLu) {
+    const lignes = params.callerIsGm ? await listCombatParticipants(supabase, departLu.combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: departLu.combat.id });
+    const ligne = lignes.find((l) => l.id === departLu!.ligneId);
+    if (ligne) {
+      const usage = turnUsageOf(ligne.turn_usage);
+      const apres = { ...usage, once: consommerDepart(usage.once) };
+      if (params.callerIsGm) await updateCombatParticipant(supabase, ligne.id, { turnUsage: apres as unknown as Json });
+      else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: apres }] });
+    }
+  }
+
+  if (teleportSansPlan) {
+    const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: { resources: { ...etat.resources, [teleportSansPlan]: 0 } }, note: `${activation.label.fr ?? activation.id} : la téléportation a son option`, actor: params.callerIsGm ? "gm" : "player", actorUserId: params.callerId });
   }
 
   // V4-197 (Arme occulte) : le lien posé sur la ligne du sac, ou l'arme liée remise en main (reprise ailleurs s'il le faut).

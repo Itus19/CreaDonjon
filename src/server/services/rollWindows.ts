@@ -2,6 +2,7 @@ import "server-only";
 import { jouerUneSuiteAutomatique } from "@/src/server/services/suitesAutomatiques";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { FREE_CAST_PREFIX, ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -141,6 +142,8 @@ const zWindowChoice = z.object({
   cunning: zVueDeFrappe.optional(),
   /** V4-137 : l'activation enchaînée sur la cible du jet (`follow_up`, Frappe occulte : À terre). */
   suite: z.string().min(1).max(100).optional(),
+  /** V4-197 (Charmantes défenses, `follow_up_roller`) : la suite vise l'auteur du jet, après le jet modifié. */
+  surLAuteur: z.literal(true).optional(),
   /**
    * V4-197 (Balayage, esquisse A) : la suite vise une autre créature (`follow_up_other`), l'une de ces lignes du
    * combat, les plus blessées d'abord ; la réponse en choisit une (revérifiée contre cette liste), sinon la première.
@@ -561,6 +564,7 @@ export async function interveneOnRoll(
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
+    ...(activationOf(e)?.follow_up_roller ? { surLAuteur: true as const } : {}),
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
     ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
     ...((autour.get(e) ?? []).length > 0 ? { autour: autour.get(e)! } : {}),
@@ -736,9 +740,11 @@ function freeSlotLevels(ctx: CharacterActionContext, state: { spell_slots_used: 
 /** Le plus petit emplacement libre d'au moins `base` (ordinaire, puis la réserve de pacte) ; `null` s'il n'y en a plus. */
 /** V4-137 (Buveuse de vie) : un coût en dé de vie se paie tant qu'il en reste un (clé réservée, hors des ressources de la fiche). */
 function ressourcesDe(ctx: CharacterActionContext, state: { hit_dice: Record<string, number> }, a: Activation): { key: string; max: number }[] {
-  if (!a.cost.resources.some((r) => r.key === CLE_DE_DE_VIE)) return ctx.sheet.resources;
+  // V4-197 (Échappatoire brumeuse) : un usage gratuit d'un sort accordé se dépense comme une ressource.
+  const fiche = a.cost.resources.some((r) => r.key.startsWith(FREE_CAST_PREFIX)) ? [...ctx.sheet.resources, ...ressourcesDesLancersGratuits(ctx.sheet.grantedSpells)] : ctx.sheet.resources;
+  if (!a.cost.resources.some((r) => r.key === CLE_DE_DE_VIE)) return fiche;
   const de = deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice });
-  return [...ctx.sheet.resources, { key: CLE_DE_DE_VIE, max: de?.restants ?? 0 }];
+  return [...fiche, { key: CLE_DE_DE_VIE, max: de?.restants ?? 0 }];
 }
 
 /** V4-137 : le niveau des emplacements de pacte s'il en reste un (et qu'il atteint `base`), sinon rien. */

@@ -257,6 +257,10 @@ export const zSpellCastTrigger = z.object({
   automatic: z.literal(true).optional(),
   /** V4-197 (Bouffée de Sorcellerie sauvage) : seulement un sort de la liste de cette classe (`sorcerer`), lue sur sa fiche (`spell_casting.classes`). */
   class_list: z.string().min(1).max(40).optional(),
+  /** V4-197 (Foulée des fées) : seulement après l'un de ces sorts (leurs clés : `misty-step`). */
+  spells: z.array(z.string().min(1)).min(1).max(20).optional(),
+  /** V4-197 (Magie envoûtante) : seulement un sort lancé par l'action (son temps d'incantation), pas l'action Bonus ni la Réaction. */
+  action_cast: z.literal(true).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -527,6 +531,11 @@ export const zActivation = z.object({
    * (Frappe soudaine) : une nouvelle attaque, avec l'arme tenue, contre une autre créature à cette distance de la cible
    * (`autresPresDeLaCible`), choisie dans la fenêtre ; sans suite (l'attaque est la suite), sur une attaque ou ses dégâts.
    */
+  /**
+   * V4-197 (Charmantes défenses) : la suite vise l'auteur du jet (l'assaillant), jouée APRÈS le jet modifié par les
+   * réactions ; elle lit `roll.total` (les dégâts tels qu'ils restent). Sur des dégâts subis d'une créature seulement.
+   */
+  follow_up_roller: z.literal(true).optional(),
   follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) }), z.object({ around_m: z.number().positive().max(9) }), z.object({ seen_within_m: z.number().positive().max(36) }), z.object({ attack_within_m: z.number().positive().max(9) })]).optional(),
   /**
    * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
@@ -549,6 +558,12 @@ export const zActivation = z.object({
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
    */
   keeps_replaced_duration: z.literal(true).optional(),
+  /**
+   * V4-197 (Foulée des fées : « chaque fois que vous lancez ce sort, l'un des effets suivants ») : jouée juste après une
+   * téléportation de qui agit par l'une de ces règles (`misty-step`, ou l'aptitude qui la lance) ; sur un plan, elle
+   * demande la place de départ notée à la téléportation et la consomme (une seule option par téléportation).
+   */
+  after_teleport: z.object({ rules: z.array(z.string().min(1)).min(1).max(10) }).strict().optional(),
   /** V4-197 (Carte stellaire : « un rite de 1 heure ») : refusée en plein combat. */
   out_of_combat: z.literal(true).optional(),
   /**
