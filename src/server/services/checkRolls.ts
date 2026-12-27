@@ -477,7 +477,9 @@ export async function rollSkillCheck(
   const governingAbility = ABILITY_LABELS[SKILL_ABILITIES[params.skill]];
   const etats = testSelonEtats(await etatsDuPersonnage(supabase, ctx, { callerIsGm: isAdmin, locale: params.locale }), { ability: SKILL_ABILITIES[params.skill] });
   // V4-173 (ex-V4-141) : contre la créature visée, les modificateurs en situation de la fiche (la Marque du chasseur).
-  const vise = params.cible && params.campaignId ? await faitsDuTestVise(supabase, { ctx, campaignId: params.campaignId, cible: params.cible, callerIsGm: isAdmin }) : null;
+  // V4-195 : `entity:<id>` (l'entité charmée visée hors combat) se lit comme l'id nu d'une entité présente.
+  const cibleLue = params.cible?.startsWith("entity:") ? params.cible.slice("entity:".length) : params.cible;
+  const vise = cibleLue && params.campaignId ? await faitsDuTestVise(supabase, { ctx, campaignId: params.campaignId, cible: cibleLue, callerIsGm: isAdmin }) : null;
   const enSituation = vise ? testEnSituation(ctx.sheet, params.skill, SKILL_ABILITIES[params.skill], vise.faits) : null;
   // V4-195 (Charmé à la table, esquisse A) : la créature cochée « Charmé par toi » ; le serveur vérifie le charme.
   const charme = params.cible && params.campaignId && estUnTestSocial(params.skill) ? await charmeeParLePersonnage(supabase, { campaignId: params.campaignId, sourceId: ctx.entityId, cible: params.cible, callerIsGm: isAdmin }) : null;

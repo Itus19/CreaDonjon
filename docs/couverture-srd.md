@@ -19,8 +19,8 @@ Ce que « jouable » veut dire : voir l'ADR 0100. Fichier généré, ne pas l'é
 | Sous-classes | 12 | 0 | 0 | 12 | 100 % |
 | Espèces | 5 | 22 | 6 | 33 | 15 % |
 | Monstres | 128 | 206 | 0 | 334 | 38 % |
-| États | 9 | 6 | 0 | 15 | 60 % |
-| **Ensemble** | 762 | 265 | 463 | 1490 | 51 % |
+| États | 10 | 5 | 0 | 15 | 67 % |
+| **Ensemble** | 763 | 264 | 463 | 1490 | 51 % |
 
 ## Lacunes par brique
 
@@ -40,7 +40,7 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 | `ending_event` (Événement de fin) | 0 |
 | `monster_action` (Action de monstre) | 1 |
 | `monster_trait` (Trait de monstre) | 339 |
-| `other` (Autre) | 41 |
+| `other` (Autre) | 40 |
 
 ## Règles concernées, par brique
 
@@ -406,14 +406,13 @@ Chaque lacune compte une fois, sur la fiche qui la porte : une espèce ou une so
 - Jeune dragon blanc (`young-white-dragon`) : Ice Walk
 - Zombi (`zombie`) : Undead Fortitude
 
-### `other` (Autre) — 41
+### `other` (Autre) — 40
 
 - Animation des morts (`animate-dead`) : La créature reste sous votre contrôle pendant 24 heures
 - Malédiction (`bestow-curse`) : La cible a le Désavantage aux jets d’attaque contre vous.
 - Malédiction (`bestow-curse`) : par un jet d’attaque ou un sort
 - Clignotement (`blink`) : Lancez 1d6 à la fin de chacun de vos tours
 - Apaisement des émotions (`calm-emotions`) : celle-ci devient indifférente à leur égard
-- Charmé (`charmed`) : L'avantage de la source aux tests sociaux contre le porteur
 - Flamme éternelle (`continual-flame`) : Une flamme jaillit d’un objet que vous touchez physiquement.
 - Ténèbres (`darkness`) : vous pouvez lancer le sort sur un objet porté par personne
 - Ténèbres (`darkness`) : Si tout ou partie de ce sort chevauche la zone de Lumière vive ou faible créée par un sort du 2e niveau ou inférieur

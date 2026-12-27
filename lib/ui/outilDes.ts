@@ -372,7 +372,8 @@ export function cheminAction(action: ActionFiche): "ability-check" | "skill-chec
 /** La partie propre au test dans le corps de la requête (`ability`, `skill`, ou rien pour l'initiative). */
 export function corpsAction(action: ActionFiche, cibleId?: string | null): { ability: Ability } | { skill: Skill; cible?: string } | Record<string, never> {
   if (action.kind === "ability" || action.kind === "save") return { ability: action.ability };
-  if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: `participant:${cibleId}` } : {}) };
+  // V4-195 : une cible déjà préfixée (`entity:<id>`, hors combat) part telle quelle ; sinon, c'est une ligne du combat.
+  if (action.kind === "skill") return { skill: action.skill, ...(cibleId ? { cible: cibleId.includes(":") ? cibleId : `participant:${cibleId}` } : {}) };
   return {};
 }
 
