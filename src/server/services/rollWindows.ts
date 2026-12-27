@@ -144,6 +144,8 @@ const zWindowChoice = z.object({
   suite: z.string().min(1).max(100).optional(),
   /** V4-197 (Charmantes défenses, `follow_up_roller`) : la suite vise l'auteur du jet, après le jet modifié. */
   surLAuteur: z.literal(true).optional(),
+  /** V4-197 (Échappatoire brumeuse) : les options qui peuvent suivre la téléportation de la suite (`<règle>#<activation>`), une au choix. */
+  apres: z.array(z.object({ id: z.string().min(1).max(200), nom: z.string() })).min(1).max(8).optional(),
   /**
    * V4-197 (Balayage, esquisse A) : la suite vise une autre créature (`follow_up_other`), l'une de ces lignes du
    * combat, les plus blessées d'abord ; la réponse en choisit une (revérifiée contre cette liste), sinon la première.
@@ -190,6 +192,11 @@ export interface ReactorPool {
   teams: Record<string, string>;
   /** V3.1-169 (ADR 0077) : la position sur le plan de chaque acteur posé, pour la portée des réactions. */
   positions: Record<string, { x: number; y: number }>;
+  /**
+   * V4-197 (Échappatoire brumeuse) : par acteur, les options qui suivent une téléportation (`after_teleport`), leurs
+   * règles de téléportation, pour les offrir dans la fenêtre d'une réaction qui téléporte ensuite.
+   */
+  apresTeleport?: Record<string, { id: string; nom: string; regles: readonly string[] }[]>;
 }
 
 /**
@@ -246,6 +253,8 @@ export async function gatherReactors(
     const ctx = params.loaded?.find((c) => c.entityId === pc.entity_id) ?? (await resolveCharacterActionContext(supabase, pc.entity_id, params.campaignId, params.locale));
     if (!ctx) continue;
     const features = ctx.sheet.features.filter((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll"));
+    const apres = ctx.sheet.features.flatMap((f) => (f.activation?.activations ?? []).flatMap((a) => (a.after_teleport ? [{ id: `${f.key}#${a.id}`, nom: a.label.fr ?? a.label.en ?? a.id, regles: a.after_teleport.rules }] : [])));
+    if (apres.length > 0) pool.apresTeleport = { ...pool.apresTeleport, [pc.entity_id]: apres };
     const sorts = await reactionSpells(supabase, ctx);
     const effetsActifs = effetsDe(pc.entity_id);
     const etrangeres = await foreignGrantedReactions(supabase, ctx, effetsActifs);
@@ -395,6 +404,8 @@ export const zChoixPublic = z.object({
   autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
   /** V4-197 (Manœuvre tactique) : ces autres cibles sont des alliés qui reçoivent un ordre. */
   autres_allies: z.literal(true).optional(),
+  /** V4-197 (Échappatoire brumeuse) : les options qui peuvent suivre la téléportation de la suite ; la réponse en choisit une, ou aucune. */
+  options_apres: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
   participant_id: z.string().nullable().optional(),
 });
 
@@ -545,6 +556,9 @@ export async function interveneOnRoll(
       autres.set(e, liste);
     }
   }
+  // V4-197 (Échappatoire brumeuse) : une réaction dont la suite téléporte, et les options qui suivent cette règle.
+  const apresDe = (e: EligibleReaction): { id: string; nom: string }[] =>
+    activationOf(e)?.follow_up ? (params.pool.apresTeleport?.[e.actorId] ?? []).filter((o) => o.regles.includes(e.ruleKey)).map((o) => ({ id: o.id, nom: o.nom })).slice(0, 8) : [];
   const autourDeLaCibleSeul = (e: EligibleReaction) => { const f = activationOf(e)?.follow_up_other; return f !== undefined && "around_m" in f; };
   const offertes = ordered.filter((e) => !activationOf(e)?.follow_up_other || autourDeLaCibleSeul(e) || (autres.get(e) ?? []).length > 0);
   if (offertes.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
@@ -565,6 +579,7 @@ export async function interveneOnRoll(
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
     ...(activationOf(e)?.follow_up_roller ? { surLAuteur: true as const } : {}),
+    ...(apresDe(e).length > 0 ? { apres: apresDe(e) } : {}),
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
     ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
     ...((autour.get(e) ?? []).length > 0 ? { autour: autour.get(e)! } : {}),
@@ -608,6 +623,7 @@ export async function interveneOnRoll(
         ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
         ...((autres.get(e) ?? []).length > 0 ? { autres_cibles: autres.get(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
         ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { autres_allies: true } : {}),
+        ...(apresDe(e).length > 0 ? { options_apres: apresDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
       })).concat(allies.map((a) => a.view)),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },
