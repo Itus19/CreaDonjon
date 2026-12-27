@@ -5,6 +5,7 @@ import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
+import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 
 /**
@@ -426,6 +427,7 @@ function fonder(
         (1 - PART_DU_PAYS) * p.parts[mere * K + k] +
         (k === monde.peuple[i] ? PART_DU_PAYS : 0);
     coloniserReligion(state, i, mere, PART_DU_PAYS);
+    melangerMoeurs(state, i, mere, PART_DU_PAYS, 1 - PART_DU_PAYS);
   } else {
     for (let k = 0; k < K; k++)
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
@@ -639,6 +641,7 @@ export function stepPopulation(
       const K = p.nbParts;
       const total = p.pop[vers] + partis;
       melangerReligions(state, vers, i, p.pop[vers], partis);
+      melangerMoeurs(state, vers, i, p.pop[vers], partis);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] + p.parts[i * K + k] * partis) /
@@ -695,6 +698,7 @@ export function stepPopulation(
       const K = p.nbParts;
       const total = p.pop[vers] + p.pop[i];
       melangerReligions(state, vers, i, p.pop[vers], p.pop[i]);
+      melangerMoeurs(state, vers, i, p.pop[vers], p.pop[i]);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] +

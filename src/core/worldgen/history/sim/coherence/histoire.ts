@@ -314,5 +314,6 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
-  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
 ];

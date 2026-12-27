@@ -4,6 +4,7 @@ import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
 import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from "./politique";
+import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
 
 /**
@@ -294,16 +295,22 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       let total = 0;
       let autres = 0;
       let distance = 0;
+      let liberte = 0;
+      let ecart = 0;
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
+        if (state.moeurs) {
+          liberte += pop[i] * liberteDe(state, i);
+          ecart += pop[i] * ecartDesMoeurs(state.moeurs, i, c);
+        }
         const dl = liens[i] ?? -1;
         distance += dl < 0 ? LIENS_LOIN : dl;
       }
       if (total <= 0) continue;
       const eloignement = Math.min(1, Math.max(0, (distance / (f - d) - LIENS_PRES) / (LIENS_LOIN - LIENS_PRES)));
-      const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total));
+      const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total)) * (state.moeurs ? facteurDeRevolte(liberte / total, ecart / total) : 1);
       // Le tirage du groupe se conditionne au premier (chance × 8 au plus) : la loi de chaque groupe reste `chance`.
       if (tirage(graine, 1_000_000 + e, 1 + g) * REVOLTE_BASE * instable * 8 >= chance) continue;
       const forceEtat = t.force[e] * etat.stabilite * (enGuerre(e) ? EN_GUERRE : 1);

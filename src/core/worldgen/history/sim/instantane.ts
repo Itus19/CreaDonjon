@@ -45,6 +45,8 @@ export const zSimSnapshot = z.object({
       /** V3.2-201 — absent tant qu'aucune ville n'a été rattrapée. */
       /** V3.2-199 — absentes d'une carte sans religions, et d'un instantané écrit avant. */
       religions: z.record(z.string(), z.unknown()).optional(),
+      /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
+      moeurs: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),
