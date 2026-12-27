@@ -1,5 +1,5 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
-import type { WorldSimState } from "./etat";
+import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
@@ -160,17 +160,13 @@ function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailEconomie)
   const S = state.states.length;
   t.guerre.fill(0);
   t.enGuerre.fill(0);
-  for (const [key, periodes] of state.busy) {
-    for (let k = 0; k < periodes.length; k++) {
-      if (year < periodes[k][0] || year > periodes[k][1]) continue;
-      const paire = t.paires.get(key);
-      if (paire === undefined || paire[0] < 0 || paire[1] < 0) break;
-      t.guerre[paire[0] * S + paire[1]] = 1;
-      t.guerre[paire[1] * S + paire[0]] = 1;
-      t.enGuerre[paire[0]] = 1;
-      t.enGuerre[paire[1]] = 1;
-      break;
-    }
+  for (const key of guerresDUneAnnee(state, year).enCours) {
+    const paire = t.paires.get(key);
+    if (paire === undefined || paire[0] < 0 || paire[1] < 0) continue;
+    t.guerre[paire[0] * S + paire[1]] = 1;
+    t.guerre[paire[1] * S + paire[0]] = 1;
+    t.enGuerre[paire[0]] = 1;
+    t.enGuerre[paire[1]] = 1;
   }
 }
 

@@ -1,5 +1,5 @@
 import * as Co from "./couches";
-import type { PopulationSim, WorldSimState } from "./etat";
+import { guerresDUneAnnee, type PopulationSim, type WorldSimState } from "./etat";
 import type { Cause, FacteurDInstabilite } from "./journal";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
@@ -184,6 +184,11 @@ export interface TravailPolitique {
   /** Par État, cette année : en guerre (et avec qui), villes, pop, villes en famine, malades, pop d'un autre peuple, villes loin. */
   enGuerre: Uint8Array;
   guerre: Uint8Array;
+  /** V4-233 — par paire : une guerre commence cette année ; une guerre a fini l'an passé. */
+  debutDeGuerre: Uint8Array;
+  finDeGuerre: Uint8Array;
+  /** Les États vivants de l'année (brouillon). */
+  vivants: number[];
   villes: Int32Array;
   pop: Float64Array;
   affamees: Int32Array;
@@ -224,6 +229,9 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     carteChangee: true,
     enGuerre: new Uint8Array(S),
     guerre: new Uint8Array(S * S),
+    debutDeGuerre: new Uint8Array(S * S),
+    finDeGuerre: new Uint8Array(S * S),
+    vivants: [],
     villes: new Int32Array(S),
     pop: new Float64Array(S),
     affamees: new Int32Array(S),
@@ -279,57 +287,63 @@ export function cibleDeStabilite(termes: {
   ecartMoeurs?: number;
   liberte?: number;
 }): { cible: number; cause: FacteurDInstabilite | null } {
-  const negatifs: Array<[FacteurDInstabilite, number]> = [
-    ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
-    ["famine", 0.15 * termes.famine],
-    ["epidemie", 0.1 * termes.malades],
-    ["defaite", termes.defaite ? 0.2 : 0],
-    ["dette", Math.min(DETTE_MAX, 0.03 * termes.anneesDeDette)],
-    ["peuples", 0.2 * termes.autrePeuple],
-    ["eloignement", 0.1 * termes.loin],
-    ["usurpation", termes.usurpation ? 0.1 : 0],
-    ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
-  ];
-  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
+  // Sans tableau ni objet neuf : appelé pour chaque État chaque année (spec §12.2).
+  const famine = 0.15 * termes.famine;
+  const epidemie = 0.1 * termes.malades;
+  const defaite = termes.defaite ? 0.2 : 0;
+  const dette = Math.min(DETTE_MAX, 0.03 * termes.anneesDeDette);
+  const peuples = 0.2 * termes.autrePeuple;
+  const eloignement = 0.1 * termes.loin;
+  const usurpation = termes.usurpation ? 0.1 : 0;
+  const moeurs = MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0);
+  // La pauvreté compte déjà dans le terme de richesse : elle peut être la cause, elle ne s'ajoute pas.
+  const cible =
+    0.7 +
+    (termes.paix ? 0.1 : 0) +
+    0.1 * (termes.richesse - 1) -
+    OBEISSANCE * (termes.liberte ?? 0) -
+    (famine + epidemie + defaite + dette + peuples + eloignement + usurpation + moeurs);
   let cause: FacteurDInstabilite | null = null;
   let pire = 0;
-  for (const [nom, poids] of negatifs) {
-    if (poids > pire) {
-      pire = poids;
-      cause = nom;
-    }
-  }
+  const peser = (nom: FacteurDInstabilite, poids: number) => {
+    if (poids <= pire) return;
+    pire = poids;
+    cause = nom;
+  };
+  peser("pauvrete", Math.max(0, -0.1 * (termes.richesse - 1)));
+  peser("famine", famine);
+  peser("epidemie", epidemie);
+  peser("defaite", defaite);
+  peser("dette", dette);
+  peser("peuples", peuples);
+  peser("eloignement", eloignement);
+  peser("usurpation", usurpation);
+  peser("moeurs", moeurs);
   return { cible: Math.min(1, Math.max(0, cible)), cause };
 }
 
-/** Les guerres de l'année (les périodes réservées dans `busy`), par État et par paire. */
+/** Les guerres de l'année (les périodes réservées dans `busy`), par État et par paire, et les paires où une guerre commence ou a fini l'an passé. */
 function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailPolitique): void {
   const S = state.states.length;
   t.enGuerre.fill(0);
   t.guerre.fill(0);
-  for (const [key, periodes] of state.busy) {
-    for (let k = 0; k < periodes.length; k++) {
-      if (year < periodes[k][0] || year > periodes[k][1]) continue;
+  t.debutDeGuerre.fill(0);
+  t.finDeGuerre.fill(0);
+  const { enCours, commencees, finies } = guerresDUneAnnee(state, year);
+  const marquer = (cles: readonly string[], table: Uint8Array) => {
+    for (const key of cles) {
       const paire = t.paires.get(key);
-      if (paire === undefined) break;
-      t.guerre[paire[0] * S + paire[1]] = 1;
-      t.guerre[paire[1] * S + paire[0]] = 1;
+      if (paire === undefined) continue;
+      table[paire[0] * S + paire[1]] = 1;
+      table[paire[1] * S + paire[0]] = 1;
+      if (table !== t.guerre) continue;
       t.enGuerre[paire[0]] = 1;
       t.enGuerre[paire[1]] = 1;
-      break;
     }
-  }
-}
-
-/** La guerre entre `a` et `b` commence (`debut`) ou a fini l'an dernier (`fin`) cette année. */
-function bornesDeGuerre(state: WorldSimState, key: string, year: number): { debut: boolean; fin: boolean } {
-  let debut = false;
-  let fin = false;
-  for (const [f, to] of state.busy.get(key) ?? []) {
-    if (f === year) debut = true;
-    if (to === year - 1) fin = true;
-  }
-  return { debut, fin };
+  };
+  marquer(enCours, t.guerre);
+  marquer(commencees, t.debutDeGuerre);
+  marquer(finies, t.finDeGuerre);
 }
 
 /** Recalcule les voisinages entre États d'après les maîtres des villes vivantes. */
@@ -399,6 +413,8 @@ export function assurerTaillePolitique(state: WorldSimState, monde: MondeSim, t:
   t.liensDeLaCapitale = liensDeLaCapitale;
   t.voisin = new Uint8Array(S * S);
   t.guerre = new Uint8Array(S * S);
+  t.debutDeGuerre = new Uint8Array(S * S);
+  t.finDeGuerre = new Uint8Array(S * S);
   t.enGuerre = new Uint8Array(S);
   t.villes = new Int32Array(S);
   t.pop = new Float64Array(S);
@@ -458,22 +474,28 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
 
   // 3. Les relations entre États voisins : la guerre, la paix, la dérive, l'ennemi commun, le commerce.
   guerresDeLAnnee(state, year, t);
-  for (const [key, [a, b]] of t.paires) {
-    if (!state.states[a].founded || !state.states[b].founded) continue;
-    const { debut, fin } = bornesDeGuerre(state, key, year);
-    let r = pol.relation[a][b];
-    if (debut || t.guerre[a * S + b] === 1) r = RELATION_GUERRE;
-    else if (fin) r = RELATION_PAIX;
-    else if (t.voisin[a * S + b] === 1) {
-      r -= RELATION_DERIVE * r;
-      let commun = false;
-      for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
-      if (commun) r += RELATION_ENNEMI_COMMUN;
-      if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
-    } else r -= RELATION_DERIVE * r;
-    r = Math.min(1, Math.max(-1, r));
-    pol.relation[a][b] = r;
-    pol.relation[b][a] = r;
+  // Les paires d'États vivants seulement : en deux mille ans, les morts sont dix fois plus nombreux (V4-233).
+  t.vivants.length = 0;
+  for (let e = 0; e < S; e++) if (state.states[e].founded) t.vivants.push(e);
+  for (let x = 0; x < t.vivants.length; x++) {
+    const a = t.vivants[x];
+    for (let y = x + 1; y < t.vivants.length; y++) {
+      const b = t.vivants[y];
+      let r = pol.relation[a][b];
+      if (t.debutDeGuerre[a * S + b] === 1 || t.guerre[a * S + b] === 1) r = RELATION_GUERRE;
+      else if (t.finDeGuerre[a * S + b] === 1) r = RELATION_PAIX;
+      else if (t.voisin[a * S + b] === 1) {
+        r -= RELATION_DERIVE * r;
+        let commun = false;
+        // Un ennemi commun est en guerre : inutile de le chercher si `a` ne l'est pas.
+        if (t.enGuerre[a] === 1) for (let c = 0; c < S && !commun; c++) commun = c !== a && c !== b && t.guerre[a * S + c] === 1 && t.guerre[b * S + c] === 1;
+        if (commun) r += RELATION_ENNEMI_COMMUN;
+        if (t.guerre[a * S + b] === 0) r += RELATION_COMMERCE;
+      } else r -= RELATION_DERIVE * r;
+      r = Math.min(1, Math.max(-1, r));
+      pol.relation[a][b] = r;
+      pol.relation[b][a] = r;
+    }
   }
 
   // 4. La stabilité de chaque État vivant, vers sa cible ; l'étendue la plus grande.

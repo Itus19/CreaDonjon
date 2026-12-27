@@ -1,5 +1,5 @@
 import * as Co from "./couches";
-import { pairKey, type GuerreSim, type WorldSimState } from "./etat";
+import { oublierLesGuerresLues, pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { facteurDeGuerre } from "./moeurs";
 import type { MondeSim } from "./monde";
@@ -143,23 +143,21 @@ export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune
   cause: NonNullable<GuerreSim["cause"]>;
 } {
   const rapport = Math.min(RAPPORT_MAX, Math.max(RAPPORT_MIN, termes.forceA / Math.max(1e-9, termes.forceB)));
-  const facteurs: Array<[NonNullable<GuerreSim["cause"]>, number]> = [
-    ["rapport_de_force", rapport],
-    ["rancune", 1 + termes.rancune],
-    ["disette", termes.disette ? 2 : 1],
-    ["hostilite", 1 - termes.relation],
-    ["expansion", termes.expansionnisme],
-  ];
+  // Sans tableau ni objet neuf par facteur : appelé deux fois par paire voisine et par an (spec §12.2).
   let chance = GUERRE_BASE;
-  let cause = facteurs[0][0];
+  let cause: NonNullable<GuerreSim["cause"]> = "rapport_de_force";
   let pire = 0;
-  for (const [nom, f] of facteurs) {
+  const peser = (nom: NonNullable<GuerreSim["cause"]>, f: number) => {
     chance *= f;
-    if (f > pire) {
-      pire = f;
-      cause = nom;
-    }
-  }
+    if (f <= pire) return;
+    pire = f;
+    cause = nom;
+  };
+  peser("rapport_de_force", rapport);
+  peser("rancune", 1 + termes.rancune);
+  peser("disette", termes.disette ? 2 : 1);
+  peser("hostilite", 1 - termes.relation);
+  peser("expansion", termes.expansionnisme);
   return { chance, cause };
 }
 
@@ -191,6 +189,7 @@ function prolonger(state: WorldSimState, cle: string, debut: number, year: numbe
   if (derniere !== undefined && derniere[0] === debut) derniere[1] = year;
   else if (periodes !== undefined) periodes.push([debut, year]);
   else state.busy.set(cle, [[debut, year]]);
+  oublierLesGuerresLues(state);
 }
 
 /** Les membres d'un camp (le chef d'abord). */
@@ -204,15 +203,16 @@ function forceDuCamp(w: GuerreSim, c: 0 | 1, t: TravailGuerres): number {
   return f;
 }
 
-function rancuneContre(state: WorldSimState, a: number, b: number): { poids: number; sources: string[] } {
+/** Le poids des rancunes de `a` contre `b`. */
+function rancuneContre(state: WorldSimState, a: number, b: number): number {
   let poids = 0;
-  const sources: string[] = [];
-  for (const r of state.guerres.rancunes[a]) {
-    if (r.contre !== b) continue;
-    poids += r.poids;
-    if (!sources.includes(r.source)) sources.push(r.source);
-  }
-  return { poids, sources };
+  for (const r of state.guerres.rancunes[a]) if (r.contre === b) poids += r.poids;
+  return poids;
+}
+
+/** Les événements d'où viennent les rancunes de `a` contre `b`, relevés seulement quand une guerre éclate. */
+function sourcesDeRancune(state: WorldSimState, a: number, b: number): string[] {
+  return [...new Set(state.guerres.rancunes[a].filter((r) => r.contre === b).map((r) => r.source))];
 }
 
 /** Les comptes de l'année : qui tient chaque ville, la force et la recette de chaque État, qui est en guerre contre qui. */
@@ -652,7 +652,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
-      if (paix !== null && year - paix < TREVE && Math.max(ra.poids, rb.poids) < RANCUNE_TENACE) continue;
+      if (paix !== null && year - paix < TREVE && Math.max(ra, rb) < RANCUNE_TENACE) continue;
       // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
       // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.
       if (g.suzerain[a] === b || g.suzerain[b] === a) {
@@ -661,8 +661,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         if (state.states[s].stabilite > SUZERAIN_FORT && state.states[v].stabilite <= state.states[s].stabilite) continue;
       }
       const disette = (x: number, y: number) => tp.villes[x] > 0 && tp.affamees[x] / tp.villes[x] > DISETTE_PART && tp.affamees[y] === 0;
-      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra.poids, disette: disette(a, b), relation, expansionnisme: 1 });
-      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb.poids, disette: disette(b, a), relation, expansionnisme: 1 });
+      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1 });
+      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1 });
       const k = a * S + b;
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
@@ -682,11 +682,11 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       if (u >= Math.max(cab, cba)) continue;
       // Entre un vassal et son suzerain, c'est toujours le vassal qui se lève.
       const aAttaque = g.suzerain[a] === b ? true : g.suzerain[b] === a ? false : cab >= cba;
-      const [att, def, choix, sources] = aAttaque ? [a, b, ab, ra.sources] : [b, a, ba, rb.sources];
+      const [att, def, choix] = aAttaque ? [a, b, ab] : [b, a, ba];
       const pris = new Set([a, b]);
       const alliesAtt = suivre(state, att, def, graine, k, pris, t);
       const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);
-      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sources : [] });
+      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : [] });
     }
   }
 }
