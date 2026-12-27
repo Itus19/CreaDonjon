@@ -12,6 +12,8 @@ Ni Git, ni Node, ni fichier de réglages.
 
 Tes mondes restent en ligne : il faut Internet. Fermer la fenêtre arrête tout. Les comptes, les invitations et les partages s'ouvrent dans ton navigateur, sur le site.
 
+**Les mises à jour** : l'app les propose après s'être ouverte, les télécharge pendant que tu joues, et les installe quand tu redémarres ou fermes. Publier une version : [`PUBLIER-UNE-VERSION.md`](PUBLIER-UNE-VERSION.md).
+
 **Ce qui vit sur ta machine**, dans `%APPDATA%\CreaDonjon` : ta session, tes clés d'IA (chiffrées, protégées par ta session Windows), et `journal.log`, qui dit les étapes du démarrage, les pannes et la mémoire occupée. Désinstaller l'app laisse ce dossier.
 
 **Construire l'installateur** : `npm ci`, puis dans `poste/`, `npm ci` et `npm run construire` (cinq minutes). Il sort dans `poste/sortie/`. `npm run essayer` l'installe et vérifie qu'il s'ouvre et se ferme proprement. GitHub fait les deux sur une machine Windows à chaque PR qui touche `poste/`, et garde l'installateur deux semaines (onglet « Actions », « Installateur »). Pour essayer la fenêtre sans installer : `npm run essai`, puis `npx electron .`.

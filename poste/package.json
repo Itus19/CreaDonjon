@@ -10,10 +10,14 @@
     "typecheck": "tsc --noEmit",
     "construire": "node scripts/construire.mjs",
     "essai": "node scripts/construire.mjs --sans-installateur",
-    "essayer": "node scripts/essayer-installe.mjs"
+    "essayer": "node scripts/essayer-installe.mjs",
+    "essayer:maj": "node scripts/essayer-mise-a-jour.mjs"
   },
   "devDependencies": {
     "electron": "45.8.2",
     "electron-builder": "26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
   }
 }
