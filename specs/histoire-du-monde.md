@@ -560,4 +560,46 @@ Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajout
 
 ### 18.3 Mesures (Anteau, 2 000 ans)
 
-Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans , sous les 150 ms de la §12.9 (`temps_monnaie`).
+Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans, sous les 150 ms de la §12.9 (`temps_monnaie`).
+
+## 19. Les lieux d'aventure (V4-43, 27 décembre)
+
+Un lieu d'aventure est ce qu'un fait de l'histoire a vidé. Le calcul (`history/lieuxAventure.ts`) passe après la simulation, comme les légendes et les artefacts : il ne change pas l'histoire et ne coûte rien au pas annuel.
+
+### 19.1 D'où ils viennent
+
+Un ou deux lieux par région, chacun né d'un fait **gardé dans la frise**. Le genre se tire d'abord, le fait ensuite : une région pleine d'épidémies garde une chance d'avoir son temple.
+
+| Genre | Fait |
+|---|---|
+| Ville morte | `ruin` (elle garde son nom, son emplacement et sa page de ruine) |
+| Tombeau | `state_fall`, près de la dernière capitale |
+| Forteresse | `town_taken`, `war_end` |
+| Lazaret | `epidemic` |
+| Mine | une crise (`economic_era`), près d'une ville à 500 m d'altitude ou plus |
+| Temple | `state_religion`, `schism` |
+| Village | famine, sécheresse, crue, séisme, tempête, sauterelles, éruption, incendie, exode, gibier décimé, hiver des loups |
+| Camp | `uprising`, `tax_revolt` |
+
+Une région sans fait local prend une guerre de son État, sinon un âge du climat. Le lieu est à 3 à 18 km d'une ville de la carte (la distance de la ruine pour une ville morte).
+
+Le résumé garde sept valeurs par lieu (`history.places`). Un monde créé avant ce ticket n'en a pas.
+
+### 19.2 Ce qu'ils contiennent
+
+`contenuDuLieu` le redéduit à graine fixe, sans rien stocker : le peuple qui l'a bâti et la langue des inscriptions, ce qui y est resté, ce qui s'y est installé, ses pièces, son piège. Les artefacts y ont leur place : la couronne dans le tombeau de son royaume, la relique ou l'épée d'une figure là où son fait s'est joué.
+
+**Aucun chiffre n'est écrit ici** (règle 8). Un objet laissé est une fiche d'équipement du SRD, avec son prix ; un piège, une fiche du SRD à la tranche du niveau de qui entre ; les occupants, des fiches du ruleset au budget de rencontre, jamais au-dessus du niveau du personnage.
+
+### 19.3 En jeu
+
+1. **On en entend parler.** À l'auberge, à la taverne ou au marché, certains jours, ou en demandant (« y a-t-il des ruines par ici ? », « que sais-tu du Tombeau royal ? »). La page naît alors, avec « Ce qu'on en dit ». Le nom et la distance sont vrais ; le reste l'est une fois sur trois. Quand le fait a sa légende (§5.8), la rumeur la suit : la date décalée, les morts grossis, un dieu pour cause. La vérité est dans la section « Histoire », réservée au MJ : le récit la connaît et ne la dit pas (ADR 0117).
+2. **On y va par la route** (`carteAvecLesLieux`) : un lieu connu est une étape au bout d'un sentier, avec ses heures de marche et ses imprévus. On en repart de même.
+3. **On y entre.** La première fois naissent ce qu'on y voit, les pièces (leur plan se tire à la demande, avec quatre gabarits de ruine sans feu ni lumière), ce qui y est caché et le piège. Ce qui occupe le lieu attaque.
+4. **On fouille, puis on prend** (« je prends le livre », « j'emporte tout ») : seul ce qui a été trouvé entre dans le sac. « Annuler ce tour » le remet à sa place.
+
+Les repaires des puissances attendent V4-42 ; la langue de nommage d'un peuple (V4-37) nommera ces lieux quand elle sera fusionnée.
+
+### 19.4 Mesures (Anteau)
+
+Les 149 régions habitées ont toutes un ou deux lieux, à 200, 500, 1 000 et 2 000 ans (189 à 203 lieux), tous avec leur cause dans la frise. Le résumé grossit d'environ 15 ko.

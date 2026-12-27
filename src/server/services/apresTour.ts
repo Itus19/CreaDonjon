@@ -14,6 +14,7 @@ import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScen
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
+import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
 
 type TypedClient = SupabaseClient<Database>;
@@ -232,7 +233,24 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     }
   };
 
-  const [quetes, indices, , cache, , pieges, negoce] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges(), chaineNegoce()]);
+  // V4-43 — « y a-t-il des ruines par ici ? » : ce qu'on raconte d'un lieu des environs. N'écrit ni la scène, ni le sac.
+  const chaineLieux = async (): Promise<SortieChaine> => {
+    try {
+      return await repondreSurLesLieux(supabase, { worldId: world.id, campaignId, callerId, entityId, text: p.text });
+    } catch (erreur) {
+      console.error("Histoires des environs impossibles à raconter", erreur);
+      return { facts: [], sceneARelire: false };
+    }
+  };
+
+  const [quetes, indices, , cache, , pieges, negoce, lieux] = await Promise.all([chaineQuetes(), chaineIndices(), chaineCa(), chaineDissimulation(), chaineRumeurs(), chainePieges(), chaineNegoce(), chaineLieux()]);
+  // V4-43 — prendre ce qu'on a trouvé dans un lieu d'aventure : après les quêtes et les indices, qui touchent au sac et aux facettes.
+  let prises: string[] = [];
+  try {
+    prises = await prendreCeQuOnATrouve(supabase, { world, campaignId, callerId, entityId, eventId, locale, text: p.text });
+  } catch (erreur) {
+    console.error("Trouvaille impossible à prendre", erreur);
+  }
   marque("quêtes, indices, CA, dissimulation, rumeurs (ensemble)");
 
   // ── Phase 2 ─────────────────────────────────────────────────────────────────
@@ -265,10 +283,10 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // L'ordre des faits est celui d'avant : quêtes, indices, pistes, dissimulation.
   result.record.facts.push(...quetes.facts, ...indices.facts, ...pistesOuvertes);
   if (cache) result.record.facts.push(cache);
-  result.record.facts.push(...pieges, ...negoce.facts);
+  result.record.facts.push(...pieges, ...negoce.facts, ...lieux.facts, ...prises);
 
   // L'écran ne relit la colonne Quêtes et le Wiki qu'avec une scène dans la réponse (docs/CABLAGE.md C5).
-  if (quetes.sceneARelire || negoce.sceneARelire || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
+  if (quetes.sceneARelire || negoce.sceneARelire || lieux.sceneARelire || prises.length > 0 || pistesOuvertes.length > 0 || decouverts > 0 || p.sceneARelire) {
     try {
       const view = await loadSceneView(supabase, { campaignId, worldId: world.id });
       if (view) result.scene = view;

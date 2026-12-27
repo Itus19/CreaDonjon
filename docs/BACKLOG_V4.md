@@ -217,7 +217,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☐ | Opus | sans | Les espèces ne vivent pas le même temps | — |
 | [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
-| [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
+| [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
 | [V4-44](backlog-v4/07-un-monde-neuf-a-chaque-partie/44-les-regles-de-succession.md) | ☐ | Opus | sans | Les règles de succession et de famille | — |
 | [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
 | [V4-46](backlog-v4/07-un-monde-neuf-a-chaque-partie/46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes | — |

@@ -178,6 +178,23 @@ export const zResumeArtefact = z.tuple([
 ]);
 export type ResumeArtefact = z.infer<typeof zResumeArtefact>;
 
+/**
+ * V4-43 — un lieu d'aventure : genre (`GENRES_DE_LIEU`), nom, ville de la
+ * carte d'où l'on y va, distance en km, fait de la frise qui l'a vidé
+ * (`idOf`), emplacement d'une ville morte, État du fait. Son contenu ne se
+ * garde pas : il se redéduit, à graine fixe (`contenuDuLieu`).
+ */
+export const zResumeLieu = z.tuple([
+  z.number().int().min(0).max(7),
+  z.string().min(1).max(200),
+  zId,
+  z.number().nonnegative(),
+  z.string().min(1).max(200),
+  zId.nullable(),
+  zId.nullable(),
+]);
+export type ResumeLieu = z.infer<typeof zResumeLieu>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -195,6 +212,8 @@ export const zHistorySummary = z.object({
   legends: z.array(zResumeLegende).max(500).optional(),
   /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */
   artefacts: z.array(zResumeArtefact).max(200).optional(),
+  /** V4-43 — les lieux d'aventure ; absents d'un résumé écrit avant ce ticket. */
+  places: z.array(zResumeLieu).max(5_000).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;

@@ -33,6 +33,11 @@ export const zRoom = z.object({
    * car le wiki l'emporte. Facultatif et sans changer `__v`.
    */
   features: z.array(z.string().trim().min(1).max(60)).max(12).optional(),
+  /**
+   * V4-43 — le gabarit du plan de la pièce (`SPACE_TEMPLATES`), quand son nom ne le dit pas : la salle d'une ruine n'a
+   * ni comptoir ni feu. Facultatif et sans changer `__v` ; une clé inconnue retombe sur le nom.
+   */
+  kind: z.string().regex(/^[a-z0-9-]{1,40}$/).optional(),
 });
 export type Room = z.infer<typeof zRoom>;
 
