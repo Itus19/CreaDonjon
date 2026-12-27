@@ -147,6 +147,24 @@ export async function listRecentEventsByKinds(supabase: TypedClient, sessionId: 
   return data;
 }
 
+/**
+ * V4-17 — Le temps qu'ont pris les derniers récits de CE compte, toutes parties
+ * confondues, du plus récent au plus ancien (`payload.mesure`, écrit par
+ * `mesureDuRecit`) ; `null` pour un récit d'avant V4-17. Seul ce champ du
+ * payload est lu (index `session_events_actor_user_id_fk_idx`).
+ */
+export async function listMesuresDesRecits(supabase: TypedClient, userId: string, limit: number): Promise<unknown[]> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("mesure:payload->mesure")
+    .eq("actor_user_id", userId)
+    .eq("kind", "narration")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data.map((ligne) => ligne.mesure);
+}
+
 export async function getSessionEventById(supabase: TypedClient, id: string): Promise<SessionEventRow | null> {
   const { data, error } = await supabase
     .from("session_events")
