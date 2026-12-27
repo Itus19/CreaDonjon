@@ -104,6 +104,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       }
       if (v.ruinedYear !== null) lignes.push({ year: v.ruinedYear, text: "La ville est désertée." });
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
+      // V4-37 : ses noms d'avant, dans la langue de qui la tenait.
+      for (const [site, annee, nom] of resume.oldNames ?? []) if (site === v.siteId && !annees.has(annee)) lignes.push({ year: annee, text: `Jusque-là, la ville s'appelait ${nom}.` });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
       if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
       // V4-36 : ce qu'elle garde de ses crises.

@@ -3,6 +3,7 @@ import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import type { SuccessionRacontee } from "../../rules/annees";
 import { deriveSeed } from "../seed";
+import type { Langue } from "../langue";
 import { givenName, houseIdOf, houseName } from "./lineages";
 import { houseNameOfTitle, houseTitle } from "./timeline";
 
@@ -116,6 +117,8 @@ export function successionsApres(p: {
   depuisJour: number;
   /** Les noms de maison déjà pris dans le monde : une maison neuve n'en reprend aucun. */
   maisons: readonly string[];
+  /** V4-37 — la langue du peuple de chaque État, pour nommer qui règne. */
+  langues?: ReadonlyMap<string, Langue>;
 }): { regnes: Record<string, Regne>; successions: Succession[]; entrees: TimelineEntry[] } {
   const regnes: Record<string, Regne> = { ...p.regnes };
   const successions: Succession[] = [];
@@ -136,14 +139,14 @@ export function successionsApres(p: {
       let nomMaison = regne.houseName;
       const usurpation = rng.nextInt(USURPATION) === 0;
       if (usurpation) {
-        let nom = houseName(rng);
+        let nom = houseName(rng, p.langues?.get(etat.id));
         for (let n = 2; pris.has(nom.toLowerCase()); n++) nom = `${nom.replace(/ \d+$/, "")} ${n}`;
         pris.add(nom.toLowerCase());
         nomMaison = nom;
         houseId = houseIdOf(nom);
         entrees.push({ id: `apres:house:${houseId}:${etat.id}`, date: annee(year), kind: "founding", title: houseTitle(nom), summary: "", visibility, scope: "detail" });
       }
-      const nouveau = `${givenName(rng)} ${nomMaison}`;
+      const nouveau = `${givenName(rng, p.langues?.get(etat.id))} ${nomMaison}`;
       const ordinal = regne.ordinal + 1;
       const succession: Succession = {
         stateId: etat.id,

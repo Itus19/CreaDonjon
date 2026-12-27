@@ -1,5 +1,6 @@
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
+import type { Langue } from "../langue";
 import type { Mores } from "../moeurs";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
@@ -33,6 +34,8 @@ export interface PresentDeVille {
   moeurs: Mores | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
   traces: TracePresente[] | null;
+  /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
+  langue: Langue | null;
 }
 
 /** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
@@ -40,6 +43,12 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
   const toutes = resume?.present?.traces;
   if (!toutes) return null;
   return (toutes.find((t) => t[0] === siteId)?.[1] ?? []).map(([trace, since, crise, ailleurs]) => ({ key: CLES_DE_TRACES[trace], since, crisis: CRISES[crise], borrowed: ailleurs === 1 }));
+}
+
+/** V4-37 — la langue du peuple le plus nombreux de cette liste. */
+function langueDesPeuples(resume: HistorySummary, peuples: ReadonlyArray<readonly [string, number]>): Langue | null {
+  const premier = [...peuples].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0];
+  return resume.tongues?.find(([id]) => id === premier)?.[1] ?? null;
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -65,6 +74,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
     traces: tracesDuResume(resume, siteId),
+    langue: langueDesPeuples(resume, ville?.peoples ?? []),
   };
 }
 
@@ -93,5 +103,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
+    ...(present.langue ? { tongue: present.langue } : {}),
   };
 }

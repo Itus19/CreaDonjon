@@ -18,6 +18,8 @@ import { anneeDuJourDeJeu, sceneCalendarDate, type SceneState } from "@/src/core
 import { archidruide } from "@/src/core/rules/druide";
 import { regnesDeLaFrise, successionsApres } from "@/src/core/worldgen/history/apres";
 import { givenName } from "@/src/core/worldgen/history/lineages";
+import { languesDesEtats } from "@/src/core/worldgen/langue";
+import { langueDuLieu } from "@/src/core/rules/sceneLife";
 import { houseNameOfTitle } from "@/src/core/worldgen/history/timeline";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { addRelation } from "@/src/server/services/relations";
@@ -116,7 +118,7 @@ export async function laisserPasserLesAnnees(
   const couples = familles
     .filter((r) => (r.relation_type === "married_to" || r.relation_type === "partner_of") && vivants.has(r.source_entity_id) && vivants.has(r.target_entity_id))
     .map((r) => ({ a: vivants.get(r.source_entity_id)!, b: vivants.get(r.target_entity_id)! }));
-  const naissances = tirerLesNaissances({ couples, mois: p.mois, graine, depuisJour: p.scene.time.day, morts: new Map(morts.map((m) => [m.id, m.moisDeLaMort])), prenom: givenName });
+  const naissances = tirerLesNaissances({ couples, mois: p.mois, graine, depuisJour: p.scene.time.day, morts: new Map(morts.map((m) => [m.id, m.moisDeLaMort])), prenom: (rng) => givenName(rng, langueDuLieu(p.scene)) });
   const noms = new Map(gens.map((g) => [g.id, g.name]));
   let nes = 0;
   for (const n of naissances) {
@@ -205,7 +207,7 @@ async function faireVivreLeMonde(
     regnes: ({ entries, world }) => {
       const depuisAnnee = p.anneeDuJour ?? world.presentYear + Math.floor((p.scene.time.day - 1) / p.longueurAn);
       const etats = world.states.map((s) => ({ id: s.id, name: s.name }));
-      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null) });
+      const r = successionsApres({ depuisAnnee, mois: p.mois, graine: p.graine, depuisJour: p.scene.time.day, regnes: regnesDeLaFrise(entries, etats), etats, maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null), langues: languesDesEtats(world) });
       return { entrees: r.entrees, successions: r.successions };
     },
   });

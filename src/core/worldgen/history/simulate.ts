@@ -1,3 +1,5 @@
+import { languesDuMonde } from "../langue";
+import { renommagesDesVilles } from "./renommages";
 import type { AbstractWorld } from "../world";
 import { simulateLineages, type Lineages } from "./lineages";
 import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figures";
@@ -126,7 +128,9 @@ export type HistoryEvent =
    * V4-36 — ce qu'une société fait d'une crise : la trace (`TRACES`) qu'elle laisse, les villes où elle s'installe (les vingt premières, la capitale
    * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
    */
-  | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean };
+  | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean }
+  /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
+  | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string };
 
 export interface Chronicle {
   startYear: number;
@@ -214,6 +218,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   state_religion: 26,
   schism: 27,
   response: 28,
+  town_renamed: 29,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
@@ -231,6 +236,10 @@ export function simulateHistory(world: AbstractWorld, options: HistoryOptions): 
 export function* simulateHistoryParSiecles(world: AbstractWorld, options: HistoryOptions): Generator<AvancementDuCalcul, Chronicle> {
   const sim = yield* runSimulationParSiecles(world, { years: options.years, instantane: options.instantane === true });
   const presentYear = world.presentYear;
+  // V4-37 — la langue de chaque peuple, et les noms que des villes ont perdus avec leur maître.
+  const langues = languesDuMonde(world);
+  const renommages = renommagesDesVilles(sim, world, langues);
+  sim.journal.push(...renommages);
 
   const climate = presentClimate(sim.state.climat.series);
   // Le tamis (V3.2-193), puis l'ordre chronologique.
@@ -239,12 +248,12 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     .map((index) => ({ event: sim.journal[index], index }))
     .sort((x, y) => x.event.year - y.event.year || KIND_ORDER[x.event.kind] - KIND_ORDER[y.event.kind] || x.index - y.index)
     .map((x) => toHistoryEvent(x.event));
-  const lineages = simulateLineages(world, { presentYear, events: kept });
+  const lineages = simulateLineages(world, { presentYear, events: kept }, langues);
   // V3.2-200 — les figures, après coup, sur tout le journal (une figure vivante naît souvent d'un événement récent que le tamis écarte) ;
   // au plus une pour dix entrées de frise, et la frise nomme celles dont l'événement est gardé.
   const figures = figuresOf(
     sim.journal,
-    mondeDesFigures(world, sim.state.states, lineages),
+    mondeDesFigures(world, sim.state.states, lineages, langues),
     kept.length,
   );
   // V3.2-199 — les légendes, après coup : la religion de chaque ville et de chaque État au présent.
@@ -282,7 +291,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume) },
+    summary: { ...resumeDeLHistoire(sim, world, climate), figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), tongues: [...langues], oldNames: renommages.map((r) => [r.siteId, r.year, r.from]) },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,

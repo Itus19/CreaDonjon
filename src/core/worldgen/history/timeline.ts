@@ -385,6 +385,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.first ? "major" : event.siteCount >= 5 ? "notable" : "detail",
       };
     }
+    if (event.kind === "town_renamed") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${event.from} devient ${event.to}, sous ${nameOf(event.stateId)}`,
+        summary: "",
+        visibility,
+        scope: "detail",
+      };
+    }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);
     return {
       id: `history:ruler_death:${event.stateId}:${event.rulerOrdinal}`,

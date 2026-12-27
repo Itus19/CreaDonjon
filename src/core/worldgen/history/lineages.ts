@@ -1,5 +1,6 @@
 import { SeededRng } from "../../dice/rng";
 import { composeFragmentName } from "../../generators/nameFragments";
+import { languesDuMonde, nommer, type Langue } from "../langue";
 import { deriveSeed } from "../seed";
 import { stateNeighbors, type AbstractWorld } from "../world";
 import type { HistoryEvent } from "./simulate";
@@ -78,13 +79,15 @@ const HOUSE_END = ["el", "n", "ec", "ard", "mont", "ier", "ane", "ot", "in", "as
 
 const pick = <T>(rng: SeededRng, items: readonly T[]): T => items[rng.nextInt(items.length)]!;
 
-/** Un prénom de souverain ; exporté pour les règnes d'après le présent (`apres.ts`, V3.2-158). */
-export function givenName(rng: SeededRng): string {
+/** Un prénom de souverain, dans la langue de son peuple (V4-37) quand on la connaît ; exporté pour les règnes d'après le présent (`apres.ts`, V3.2-158). */
+export function givenName(rng: SeededRng, langue?: Langue | null): string {
+  if (langue) return nommer(langue, "people", rng);
   return composeFragmentName(pick(rng, GIVEN_START), rng.nextInt(4) === 0 ? pick(rng, GIVEN_MID) : null, pick(rng, GIVEN_END));
 }
 
 /** Un nom de maison ; mêmes tirages que la naissance d'une maison, exporté pour `apres.ts` (V3.2-158). */
-export function houseName(rng: SeededRng): string {
+export function houseName(rng: SeededRng, langue?: Langue | null): string {
+  if (langue) return nommer(langue, "houses", rng);
   return composeFragmentName(pick(rng, HOUSE_START), null, pick(rng, HOUSE_END));
 }
 
@@ -98,7 +101,7 @@ export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): st
   return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
-export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }): Lineages {
+export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world)): Lineages {
   const rng = new SeededRng(deriveSeed(world.seed, "history", 2));
   const houses: House[] = [];
   const rulers: Ruler[] = [];
@@ -106,8 +109,9 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   const takenNames = new Set<string>();
   const neighbors = stateNeighbors(world);
 
+  const langueDe = new Map(world.states.map((s) => [s.id, s.cultureId === null ? undefined : langues.get(s.cultureId)]));
   const newHouse = (stateId: string, year: number): House => {
-    let name = houseName(rng);
+    let name = houseName(rng, langueDe.get(stateId));
     for (let n = 2; takenNames.has(name.toLowerCase()); n++) name = `${name.replace(/ \d+$/, "")} ${n}`;
     takenNames.add(name.toLowerCase());
     const house = { id: houseIdOf(name), name, stateId, foundedYear: year };
@@ -150,7 +154,7 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
           if (site) events.push({ kind: "exile", year: start, houseId: deposed.id, fromStateId: state.id, siteId: site });
         }
       }
-      rulers.push({ name: `${givenName(rng)} ${house.name}`, houseId: house.id, stateId: state.id, ordinal: reign.ordinal, startYear: start, endYear: reign.end });
+      rulers.push({ name: `${givenName(rng, langueDe.get(state.id))} ${house.name}`, houseId: house.id, stateId: state.id, ordinal: reign.ordinal, startYear: start, endYear: reign.end });
       if (reign.end !== null) start = reign.end;
     }
   }

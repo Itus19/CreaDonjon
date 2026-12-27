@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zLangue } from "../../worldgen/langue";
 import { zMores } from "../../worldgen/moeurs";
 import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 
@@ -189,6 +190,10 @@ export const zHistorySummary = z.object({
   legends: z.array(zResumeLegende).max(500).optional(),
   /** V3.2-199 — les artefacts ; absents d'un résumé écrit avant ce ticket. */
   artefacts: z.array(zResumeArtefact).max(200).optional(),
+  /** V4-37 (spec §16) — la langue de nommage de chaque peuple ; absente d'un résumé écrit avant ce ticket. */
+  tongues: z.array(z.tuple([zId, zLangue])).max(200).optional(),
+  /** V4-37 — les noms perdus des villes : `[ville, année où elle en change, ancien nom]`. */
+  oldNames: z.array(z.tuple([zId, zAnnee, z.string().min(1).max(120)])).max(10_000).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;

@@ -9,6 +9,7 @@ import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type 
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
+import type { Langue } from "../worldgen/langue";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
@@ -216,6 +217,11 @@ export function amitieDansLaScene(scene: SceneState | null, personne: string, co
   const aGages = Object.values(scene.gages ?? {}).some((gens) => gens.some((g) => g.entityId === personne));
   const suit = [...Object.values(scene.compagnons ?? {}), ...Object.values(scene.familiers ?? {})].some((c) => c.entityId === personne);
   return aGages || suit ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
+}
+
+/** V4-37 — la langue de la ville où l'on est, pour nommer une personne qu'on y croise ; rien en route, ni dans un monde plus ancien. */
+export function langueDuLieu(scene: SceneState | null): Langue | null {
+  return (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.tongue) || null;
 }
 
 /** V4-35 — les mœurs de la ville pour la narration, à part, réservées au MJ : le récit les montre par les gens. */

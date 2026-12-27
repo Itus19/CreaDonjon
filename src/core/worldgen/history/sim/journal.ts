@@ -24,6 +24,8 @@ export type Cause =
   | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
   | { kind: "reglement"; because: string[] }
+  /** V4-37 — une ville renommée : sa prise, ou les usages du vainqueur qu'elle a pris. */
+  | { kind: "conquete"; because: string[] }
   /** V4-36 — une réponse : la crise du journal qu'elle suit. */
   | { kind: "crise"; because: string[] }
   /**
@@ -55,6 +57,7 @@ export function idOf(event: HistoryEvent): string {
     case "war_end":
       return eventId(event.kind, event.year, [...event.attackers, ...event.defenders].join("+"));
     case "town_taken":
+    case "town_renamed":
     case "rallying":
     case "independence":
       return eventId(event.kind, event.year, event.siteId);
@@ -140,6 +143,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "schism":
       return "politique";
     case "response":
+    case "town_renamed":
       return "societe";
   }
 }
@@ -166,6 +170,8 @@ export interface ContexteImportance {
 /** Les États et les villes qu'un événement met en cause : l'importance (rang) et le tamis (couverture par sujet) les lisent. */
 export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string[] } {
   switch (event.kind) {
+    case "town_renamed":
+      return { etats: [event.stateId], villes: [event.siteId] };
     case "founding":
     case "refounding":
     case "ruin":
@@ -245,6 +251,7 @@ function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
 function rompt(event: HistoryEvent): boolean {
   switch (event.kind) {
     case "town_taken":
+    case "town_renamed":
     case "state_birth":
     case "state_fall":
     case "ruin":

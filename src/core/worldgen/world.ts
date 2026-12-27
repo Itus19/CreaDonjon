@@ -61,7 +61,12 @@ export const zWorldLink = z.object({
 });
 export type WorldLink = z.infer<typeof zWorldLink>;
 
-export const zWorldCulture = z.object({ id: zId, name: z.string().trim().min(1).max(120) });
+export const zWorldCulture = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(120),
+  /** V4-37 — le peuple dont il est issu, quand la carte le dit : leurs langues se ressemblent. */
+  parentId: zId.optional(),
+});
 
 export const zWorldState = z.object({
   id: zId,

@@ -1,5 +1,5 @@
 import { SeededRng } from "../../dice/rng";
-import { composeFragmentName } from "../../generators/nameFragments";
+import type { Langue } from "../langue";
 import { deriveSeed } from "../seed";
 import { givenName, houseIdOf, houseName, warLosers, type Lineages } from "./lineages";
 import { idOf, type SimEvent } from "./sim/journal";
@@ -63,6 +63,8 @@ export interface MondeDesFigures {
   /** Tous les États de l'histoire : `capitals` en `[année, ville]`, dans l'ordre ; `onMap` : un État de la carte, vivant au présent. */
   states: ReadonlyArray<{ id: string; cultureId: string | null; capitals: ReadonlyArray<readonly [number, string]>; onMap: boolean }>;
   lineages: Lineages;
+  /** V4-37 — la langue de chaque peuple, d'où sortent les noms. */
+  langues?: ReadonlyMap<string, Langue>;
 }
 
 /** Un exode fait naître la personne qui le mène dès tant de partants. */
@@ -93,7 +95,6 @@ interface Candidat {
   house: { id: string; name: string } | null;
 }
 
-const pick = <T>(rng: SeededRng, items: readonly T[]): T => items[rng.nextInt(items.length)]!;
 
 /** Les figures d'un journal, déjà tamisées : au plus une pour `ENTREES_PAR_FIGURE` entrées. */
 export function figuresOf(journal: readonly SimEvent[], monde: MondeDesFigures, entrees = journal.length): Figure[] {
@@ -267,7 +268,7 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
     const prenom = prenomDu(rng, monde, c.cultureId);
     let house = c.house;
     if (house !== null && house.id === "") {
-      const name = houseName(rng);
+      const name = houseName(rng, c.cultureId === null ? null : monde.langues?.get(c.cultureId));
       house = { id: houseIdOf(name), name };
     }
     const surname = house?.name ?? prenomDu(rng, monde, c.cultureId);
@@ -339,20 +340,9 @@ function cultureDeRegion(monde: MondeDesFigures, regionId: string): string | nul
   return [...compte].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
 }
 
-/**
- * Un nom tiré des noms de lieux de son peuple, comme une ville hors carte
- * sans nom libre (`freeSiteName`) : le début d'un nom et la fin d'un autre.
- * Sans peuple ni lieu, les syllabes des souverains.
- */
+/** V4-37 — un nom dans la langue de son peuple ; sans langue, les syllabes des souverains. */
 function prenomDu(rng: SeededRng, monde: MondeDesFigures, cultureId: string | null): string {
-  const noms = cultureId === null ? [] : monde.sites.filter((s) => s.cultureId === cultureId).map((s) => s.name.split(/[\s-]/)[0] ?? s.name).filter((n) => n.length >= 4);
-  if (noms.length < 2) return givenName(rng);
-  const a = pick(rng, noms);
-  const b = pick(rng, noms);
-  // Un nom de personne reste court : deux à quatre lettres du début de l'un, deux à quatre de la fin de l'autre.
-  const debut = a.slice(0, 2 + rng.nextInt(3));
-  const fin = b.slice(-(2 + rng.nextInt(3))).toLowerCase();
-  return composeFragmentName(debut, null, fin);
+  return givenName(rng, cultureId === null ? null : monde.langues?.get(cultureId));
 }
 
 /** Le monde des figures d'après le monde abstrait et les États de la simulation. */
@@ -366,6 +356,7 @@ export function mondeDesFigures(
   },
   states: ReadonlyArray<{ id: string; cultureId: string | null; capitales: ReadonlyArray<readonly [number, string]>; passe: boolean }>,
   lineages: Lineages,
+  langues?: ReadonlyMap<string, Langue>,
 ): MondeDesFigures {
   const surLaCarte = new Set(world.states.map((s) => s.id));
   return {
@@ -377,6 +368,7 @@ export function mondeDesFigures(
     ],
     states: states.map((s) => ({ id: s.id, cultureId: s.cultureId, capitals: s.capitales, onMap: !s.passe && surLaCarte.has(s.id) })),
     lineages,
+    ...(langues ? { langues } : {}),
   };
 }
 

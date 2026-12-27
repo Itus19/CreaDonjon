@@ -11,6 +11,7 @@ import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { WORLD_TIMELINE_KIND } from "@/src/core/timeline/worldTimeline";
 import { blockLabel } from "@/src/core/ai/npcPortrait";
 import { regnesDeLaFrise, successionsApres, type Succession } from "@/src/core/worldgen/history/apres";
+import { languesDesEtats } from "@/src/core/worldgen/langue";
 import { fusionnerEntrees, nomDeGuerre, resumeApres, vivreLAbsence, type AbsenceDuMonde } from "@/src/core/worldgen/history/absence";
 import { ajouterAuBlocHistoire, lignesDesEntrees, TITRE_HISTOIRE } from "@/src/core/worldgen/history/histoire";
 import { compresserInstantane, decompresserInstantane, type InstantaneGarde } from "@/src/core/worldgen/history/sim/instantane";
@@ -173,6 +174,7 @@ export async function faireVivreLAnneeDeJeu(
         graine,
         depuisJour: p.scene.time.day,
         maisons: entries.map((e) => houseNameOfTitle(e.title)).filter((n): n is string => n !== null),
+        langues: languesDesEtats(world),
       });
       return { entrees: r.entrees, successions: r.successions };
     },

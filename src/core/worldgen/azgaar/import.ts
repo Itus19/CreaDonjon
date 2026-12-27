@@ -86,7 +86,7 @@ const zAzgaarState = z.object({
   removed: z.boolean().optional(),
 });
 
-const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional() });
+const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional(), origins: z.array(z.number().int().nullable()).nullish() });
 
 /** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
 const zAzgaarGood = z.object({ name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
@@ -353,7 +353,11 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
   const seed = worldSeed(map.info.seed);
   const { pack, settings } = map;
 
-  const cultures = pack.cultures.filter((c) => c.i !== 0 && !c.removed).map((c) => ({ id: `c-${c.i}`, name: c.name }));
+  const cultures = pack.cultures.filter((c) => c.i !== 0 && !c.removed).map((c) => {
+    // V4-37 : le peuple dont il est issu, s'il est encore sur la carte (0 : les terres sauvages, personne).
+    const parent = c.origins?.find((o) => typeof o === "number" && o > 0 && o !== c.i && pack.cultures.some((q) => q.i === o && !q.removed));
+    return { id: `c-${c.i}`, name: c.name, ...(typeof parent === "number" ? { parentId: `c-${parent}` } : {}) };
+  });
   const cultureIds = new Set(cultures.map((c) => c.id));
   const cultureId = (i: number | undefined) => (i !== undefined && cultureIds.has(`c-${i}`) ? `c-${i}` : null);
 
