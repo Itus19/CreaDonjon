@@ -49,6 +49,8 @@ export interface Piste {
 export interface TraqueDuTour {
   /** `null` : pas ici ; le temps n'est pas compté. */
   minutes: number | null;
+  /** V4-98 : la contrée battue ; `null` : pas ici. */
+  contree: string | null;
   fait: string;
   piste: Piste | null;
 }
@@ -62,7 +64,7 @@ export async function tenterUneTraque(
   const visee = traqueEcrite(p.texte);
   if (!visee || p.scene.activeCombatId) return null;
   const pays = await paysDuTour(supabase, p);
-  if (pays === "pas_ici") return { minutes: null, fait: PAS_ICI, piste: null };
+  if (pays === "pas_ici") return { minutes: null, contree: null, fait: PAS_ICI, piste: null };
   const { contree, terrain } = pays;
   const date = dateDeNature(p.scene.time.day, p.contexte.calendar, contree.climat.latitude);
   const niveaux = niveauxDeLaContree(contree, date, pressionDeLaContree(p.scene.prelevements ?? [], contree.id, date));
@@ -72,8 +74,8 @@ export async function tenterUneTraque(
   const bete = betePistee(contree, date.jour, niveaux, visee.especes, pxMax);
   // Le dé est lancé dans tous les cas : un pays vide se joue comme un autre.
   const total = p.jetDeSurvie();
-  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, fait: phraseSansPiste, piste: null };
-  return { minutes: MINUTES_DE_TRAQUE, fait: phraseDeLaPiste(bete, total), piste: { bete, contree: contree.id, joursParAn: date.joursParAn } };
+  if (!bete || total < ddDeLaPiste(terrain, bete, niveaux)) return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseSansPiste, piste: null };
+  return { minutes: MINUTES_DE_TRAQUE, contree: contree.id, fait: phraseDeLaPiste(bete, total), piste: { bete, contree: contree.id, joursParAn: date.joursParAn } };
 }
 
 const perceptionPassive = (f: StatblockBlockData) => 10 + (Object.entries(f.skills ?? {}).find(([cle]) => /^perception$/i.test(cle))?.[1] ?? abilityModifier(f.abilities.wis));

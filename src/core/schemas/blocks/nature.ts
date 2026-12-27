@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { RESERVE_FAMILIES } from "../../nature/familles";
+import { ORIGINES_D_EMPREINTE, TEINTES } from "../../nature/teintes";
 import { zBlockReference } from "./reference";
 
 /**
@@ -8,7 +9,8 @@ import { zBlockReference } from "./reference";
  *
  * - `species` (« Espèce »), sur la page d'une plante ou d'une bête : ce qu'on
  *   en voit, son usage, le rappel de l'espèce réelle, et où on en a trouvé ;
- * - `place_finds` (« Trouvailles »), sur la page d'un lieu : ce qu'on y a pris.
+ * - `place_finds` (« Trouvailles »), sur la page d'un lieu : ce qu'on y a pris,
+ *   et ce qu'on sait de sa magie (V4-98).
  *
  * Ce sont des souvenirs datés, comme « Cours connus » (ADR 0186) : ni le
  * niveau d'une réserve ni une chance d'y trouver quelque chose n'y est. Une
@@ -50,7 +52,26 @@ export const zPlaceFind = z.object({
   family: z.enum(RESERVE_FAMILIES),
   ...zJourDeTrouvaille,
 });
-export const zPlaceFindsBlockData = z.object({ __v: z.literal(1), entries: z.array(zPlaceFind).max(PLACE_FINDS_MAX) });
+/**
+ * V4-98 — ce que le personnage sait de la magie de cette terre, et depuis
+ * quand : un souvenir, pas l'empreinte du jour, qui se recalcule. Tant qu'il
+ * n'a vu ou entendu que des signes, ni le niveau ni la teinte n'y sont
+ * (règle 5).
+ */
+export const zPlaceMagic = z.object({
+  level: z.enum(["faint", "marked", "strong"]).nullable(),
+  tint: z.enum(TEINTES).nullable(),
+  origin: z.enum(ORIGINES_D_EMPREINTE).nullable(),
+  /** La marque vient d'une contrée voisine. */
+  nearby: z.boolean(),
+  sign: z.string().min(1).max(200).nullable(),
+  how: z.enum(["sign", "arcana", "told"]),
+  /** Qui l'a dit. */
+  from: z.string().min(1).max(200).nullable(),
+  ...zJourDeTrouvaille,
+});
+export type PlaceMagic = z.infer<typeof zPlaceMagic>;
+export const zPlaceFindsBlockData = z.object({ __v: z.literal(1), magic: zPlaceMagic.optional(), entries: z.array(zPlaceFind).max(PLACE_FINDS_MAX) });
 export type PlaceFind = z.infer<typeof zPlaceFind>;
 export type PlaceFindsBlockData = z.infer<typeof zPlaceFindsBlockData>;
 
