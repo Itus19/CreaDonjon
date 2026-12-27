@@ -9,6 +9,7 @@ import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type 
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
 import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
+import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
@@ -222,6 +223,16 @@ export function secretDesMoeurs(scene: SceneState | null): { name: string; text:
   const mores = scene === null ? undefined : moeursDuLieu(scene);
   const phrase = mores === undefined ? null : phraseDesMoeurs(mores);
   return phrase === null ? [] : [{ name: "Mœurs de la ville", text: `La ville est ${phrase}. Cela se voit à la conduite des gens d'ici ; montre-le par leurs gestes, sans l'expliquer.` }];
+}
+
+/**
+ * V4-36 — ce que la ville garde de ses crises passées, réservé au MJ : quatre
+ * usages au plus, les plus vifs, sans ceux que la partie tient hors champ.
+ */
+export function secretDesTraces(scene: SceneState | null, themesDurs: boolean): { name: string; text: string }[] {
+  const traces: readonly TracePresente[] = (scene !== null && scene.life?.locationId === scene.locationId && scene.life.settlement.history_present?.traces) || [];
+  const usages = usagesDesTraces(traces, themesDurs);
+  return usages.length === 0 ? [] : [{ name: "Lois et coutumes de la ville", text: `${usages.join(" ")} Ces usages se voient dans la vie des gens d'ici, sans qu'on les explique.` }];
 }
 
 /**

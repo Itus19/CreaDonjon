@@ -5,6 +5,7 @@ import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-187 (specs/histoire-du-monde.md §5.2, lignes directrices du ticket) —
@@ -222,6 +223,18 @@ export function travailRecoltes(monde: MondeSim): TravailRecoltes {
   return { fondee: new Uint8Array(n), recolte: new Float64Array(n), termes: new Float64Array(TERMES), habituelle };
 }
 
+/** V4-36 — ce que la ville a appris de ses crises : des canaux amortissent la sécheresse, de meilleures cultures donnent plus tous les ans. */
+function recolteAmenagee(state: WorldSimState, i: number, indice: number, termes: Float64Array): number {
+  const sec = effetDe(state, i, "secheresse");
+  let sauve = 0;
+  if (sec !== 1 && termes[TERME_SECHERESSE] > 0) {
+    // Une perte forte ne se rattrape pas au-delà de l'année ordinaire.
+    sauve = Math.min((1 - sec) * termes[TERME_SECHERESSE], Math.max(0, 1 - indice));
+    termes[TERME_SECHERESSE] *= sec;
+  }
+  return (indice + sauve) * effetDe(state, i, "recolte");
+}
+
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
 const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
@@ -317,6 +330,7 @@ export function stepRecoltes(state: WorldSimState, year: number, graine: number,
     }
     const r = monde.region[i];
     let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
+    indice = recolteAmenagee(state, i, indice, termes);
     // V3.2-188 — ce que les catastrophes de l'année (les sauterelles) laissent de la récolte.
     const malus = state.catastrophes.malusRecolte[i];
     if (malus < 1) {
@@ -392,6 +406,7 @@ export function recolteDeLaSaison(state: WorldSimState, year: number, saison: nu
   const r = monde.region[i];
   const termes = travail.termes;
   let indice = recolteDe(monde.T[i], monde.P[i], monde.riviere[i] === 1, c.global + c.regionTemp[r], precipitationOf(c, r), travail.habituelle[i], tirage(graine, i, 0), rec.volcan[i] > 0, termes);
+  indice = recolteAmenagee(state, i, indice, termes);
   const malus = state.catastrophes.malusRecolte[i];
   if (malus < 1) {
     termes[TERME_SAUTERELLES] = indice * (1 - malus);

@@ -24,6 +24,8 @@ export type Cause =
   | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
   | { kind: "reglement"; because: string[] }
+  /** V4-36 — une réponse : la crise du journal qu'elle suit. */
+  | { kind: "crise"; because: string[] }
   /**
    * V4-223 — ce qui a vidé une ville ou chassé un exode, relié après coup au
    * fléau que le moteur a noté (`relierLesCauses`) : une épidémie,
@@ -86,6 +88,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.stateId);
     case "schism":
       return eventId(event.kind, event.year, event.religionId);
+    case "response":
+      return eventId(event.kind, event.year, `${event.siteIds[0] ?? ""}:${event.trace}`);
   }
 }
 
@@ -93,7 +97,7 @@ export function idOf(event: HistoryEvent): string {
  * V3.2-187 (spec §12.10) — la famille d'un événement. Le tamis de V3.2-193
  * (`tamis.ts`) n'en laisse aucune dépasser 30 % de la frise.
  */
-export type Famille = "climat" | "catastrophes" | "population" | "economie" | "politique" | "fondations" | "regnes";
+export type Famille = "climat" | "catastrophes" | "population" | "economie" | "politique" | "fondations" | "regnes" | "societe";
 
 export function familleOf(event: HistoryEvent): Famille {
   switch (event.kind) {
@@ -135,6 +139,8 @@ export function familleOf(event: HistoryEvent): Famille {
     case "state_religion":
     case "schism":
       return "politique";
+    case "response":
+      return "societe";
   }
 }
 
@@ -205,6 +211,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
       return { etats: [event.stateId], villes: [] };
     case "schism":
       return { etats: [event.stateId], villes: event.siteIds };
+    case "response":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteIds };
   }
 }
 
@@ -222,7 +230,7 @@ function mortsDe(event: HistoryEvent, ctx: ContexteImportance | undefined): numb
 /** Les villes touchées : un âge du climat les touche toutes. */
 function villesTouchees(event: HistoryEvent): number {
   if (event.kind === "climate_era") return Number.POSITIVE_INFINITY;
-  if (event.kind === "epidemic") return event.siteCount;
+  if (event.kind === "epidemic" || event.kind === "response") return event.siteCount;
   return sujetsDe(event).villes.length;
 }
 
@@ -249,6 +257,9 @@ function rompt(event: HistoryEvent): boolean {
     case "uprising":
     case "war_end":
       return event.siteIds.length > 0;
+    // V4-36 : la première fois qu'une loi, une coutume ou un savoir paraît au monde.
+    case "response":
+      return event.first;
     default:
       return false;
   }

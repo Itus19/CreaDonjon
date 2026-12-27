@@ -5,6 +5,7 @@ import { etatsEnGuerre, pairKey, overlaps, retenirFleau, saisonsFaites, type Epi
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-188 (specs/histoire-du-monde.md §5.3, lignes directrices du ticket) —
@@ -154,7 +155,7 @@ export function catastrophesDeLaSaison(
   };
 
   if (saison === SAISON_INDICE[SAISON.flood] && conditions.crue(monde.riviere[i] === 1, precipitationOf(c, r)) && tirage(graine, i, RANG.crue) < chanceSur(CRUE_CHANCE, 1)) {
-    const morts = 0.01 + 0.04 * tirage(graine, i, RANG.crueMorts);
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
     state.recoltes.stock[i] *= CRUE_RESERVES;
     frapperIci("flood", morts);
     frappes.push(["flood", i, morts]);
@@ -177,7 +178,7 @@ export function catastrophesDeLaSaison(
     frappes.push(["locusts", i, 0]);
   }
   if (saison === SAISON_INDICE[SAISON.storm] && conditions.tempete(monde.cotiere[i] === 1) && tirage(graine, i, RANG.tempete) < chanceSur(TEMPETE_CHANCE, 1)) {
-    const morts = 0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts);
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     frapperIci("storm", morts);
     frappes.push(["storm", i, morts]);
@@ -193,7 +194,7 @@ export function catastrophesDeLaSaison(
       const km = monde.voisinsMer[i][v] ? EPIDEMIE_MER_KM : monde.voisinsKm[i][v];
       const guerre = enGuerre(state, state.sites[j].stateId, state.sites[i].stateId, year);
       // Le même tirage que le pas annuel pour la contagion de `j` vers `i`.
-      if (tirage(graine, i, RANG.contagion + j) < chanceDeContagion(state.population.pop[j], state.population.pop[i], km, guerre)) {
+      if (tirage(graine, i, RANG.contagion + j) < chanceDeContagion(state.population.pop[j], state.population.pop[i], km, guerre) * effetDe(state, i, "contagion")) {
         frapperIci("epidemic", attraper(state, year, graine, i, k.epidemieDe[j]));
       }
     }
@@ -223,8 +224,10 @@ function attraper(state: WorldSimState, year: number, graine: number, i: number,
   k.epidemieDe[i] = e;
   epidemie.villes.push(i);
   epidemie.malades += 1;
-  epidemie.morts += state.population.pop[i] * epidemie.virulence;
-  return epidemie.virulence;
+  // V4-36 : ce que la ville a appris des épidémies passées sauve une part de ses malades.
+  const meurent = epidemie.virulence * effetDe(state, i, "virulence");
+  epidemie.morts += state.population.pop[i] * meurent;
+  return meurent;
 }
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
@@ -340,7 +343,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i]))) continue;
     if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1)) continue;
-    const morts = 0.01 + 0.04 * tirage(graine, i, RANG.crueMorts);
+    const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
     tuer(state, i, morts);
     rec.stock[i] *= CRUE_RESERVES;
     retenirFleau(state.fleaux[i], [year, "flood", morts]);
@@ -354,7 +357,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
     if (!regions.seismes[r]) continue;
     for (const i of monde.regionVilles[r]) {
       if (!fondee[i] || !conditions.seisme(monde.altitude[i], monde.menaceVolcan[i] === 1)) continue;
-      const morts = 0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts);
+      const morts = (0.02 + 0.08 * tirage(graine, i, RANG.seismeMorts)) * effetDe(state, i, "catastrophe");
       tuer(state, i, morts);
       perdreRichesse(state, i, SEISME_RICHESSE);
       k.muraillesAbattuesJusqua[i] = year + SEISME_MURAILLES - 1;
@@ -399,7 +402,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm] || !conditions.tempete(monde.cotiere[i] === 1)) continue;
     if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
-    const morts = 0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts);
+    const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
     tuer(state, i, morts);
     if (monde.port[i]) k.portAbimeJusqua[i] = year + TEMPETE_PORT - 1;
     retenirFleau(state.fleaux[i], [year, "storm", morts]);
@@ -425,9 +428,10 @@ function infecter(state: WorldSimState, year: number, graine: number, monde: Mon
   travail.infecteeCetteAnnee[i] = 1;
   epidemie.villes.push(i);
   epidemie.malades += 1;
-  epidemie.morts += state.population.pop[i] * epidemie.virulence;
-  tuer(state, i, epidemie.virulence);
-  retenirFleau(state.fleaux[i], [epidemie.debut, "epidemic", epidemie.virulence]);
+  const meurent = epidemie.virulence * effetDe(state, i, "virulence");
+  epidemie.morts += state.population.pop[i] * meurent;
+  tuer(state, i, meurent);
+  retenirFleau(state.fleaux[i], [epidemie.debut, "epidemic", meurent]);
 }
 
 function stepEpidemies(state: WorldSimState, year: number, graine: number, monde: MondeSim, travail: TravailCatastrophes, emit: Emit): void {
@@ -445,7 +449,7 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
       if (!fondee[j] || k.maladeJusqua[j] !== null || (k.immuniseJusqua[j] ?? -Infinity) >= year) continue;
       const km = monde.voisinsMer[i][v] ? EPIDEMIE_MER_KM : monde.voisinsKm[i][v];
       const guerre = enGuerre(state, state.sites[i].stateId, state.sites[j].stateId, year);
-      if (tirage(graine, j, RANG.contagion + i) < chanceDeContagion(state.population.pop[i], state.population.pop[j], km, guerre)) infecter(state, year, graine, monde, travail, j, k.epidemieDe[i]);
+      if (tirage(graine, j, RANG.contagion + i) < chanceDeContagion(state.population.pop[i], state.population.pop[j], km, guerre) * effetDe(state, j, "contagion")) infecter(state, year, graine, monde, travail, j, k.epidemieDe[i]);
     }
   }
 

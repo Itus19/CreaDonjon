@@ -1,12 +1,14 @@
 import { useTranslations } from "next-intl";
 import { traitsDesMoeurs } from "@/src/core/worldgen/moeurs";
+import { origineDeLaTrace, TRACES } from "@/src/core/worldgen/reponses";
 import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 /**
  * G-3 — le bloc « Ville » en lecture : des paires clé/valeur, sans la graine
  * (un détail de tirage, pas une information du lieu). V4-35 (esquisse B) :
  * les mœurs en puces, trois au plus, en doré quand un trait est très marqué ;
- * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35.
+ * pas de ligne pour une ville aux mœurs mesurées, ni avant V4-35. V4-36 : ce
+ * que ses crises lui ont laissé, une ligne par trace, avec son origine.
  */
 export default function SettlementView({ data }: { data: SettlementBlockData }) {
   const t = useTranslations("fiche.ville");
@@ -20,6 +22,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
     { libelle: t("metiers"), valeur: liste(data.trades) },
   ];
   const moeurs = data.history_present?.mores ? traitsDesMoeurs(data.history_present.mores) : [];
+  const traces = data.history_present?.traces ?? [];
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
@@ -38,6 +41,20 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
                 {m.mot}
               </span>
             ))}
+          </dd>
+        </div>
+      )}
+      {traces.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("traces")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {traces.map((x) => (
+                <li key={x.key} className="text-ink">
+                  {TRACES[x.key].nom} <span className="text-ink-muted">· {origineDeLaTrace(x)}</span>
+                </li>
+              ))}
+            </ul>
           </dd>
         </div>
       )}

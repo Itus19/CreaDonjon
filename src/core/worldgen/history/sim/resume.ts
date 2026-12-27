@@ -2,7 +2,9 @@ import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
 import { idOf } from "./journal";
+import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
+import { tracesDeLaVille } from "./reponses";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -202,5 +204,11 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}) };
+  // V4-36 : ce que les crises ont laissé à chaque ville qui vit.
+  const traces: NonNullable<HistorySummary["present"]>["traces"] = state.reponses && monde.siteIds.flatMap((siteId, i) => {
+    const ici = state.sites[i].founded ? tracesDeLaVille(state, i) : [];
+    return ici.length === 0 ? [] : [[siteId, ici.map((x) => [CLES_DE_TRACES.indexOf(x.key), x.since, CRISES.indexOf(x.crisis), x.borrowed ? 1 : 0])] as NonNullable<NonNullable<HistorySummary["present"]>["traces"]>[number]];
+  });
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}) };
 }

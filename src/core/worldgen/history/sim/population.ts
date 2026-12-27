@@ -7,6 +7,7 @@ import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
 import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
+import { effetDe, heriterDesTraces } from "./reponses";
 
 /**
  * V3.2-189 (specs/histoire-du-monde.md §5.4, lignes directrices du ticket) —
@@ -138,9 +139,9 @@ export function plafondDeLaVille(state: WorldSimState, monde: MondeSim, i: numbe
 export function vivreUneSaison(state: WorldSimState, year: number, i: number, monde: MondeSim, morts: number): void {
   const p = state.population;
   const rec = state.recoltes;
-  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25);
+  let pop = croitre(p.pop[i], plafondDeLaVille(state, monde, i), 0.25 * effetDe(state, i, "croissance"));
   const debut = rec.famineDebut[i];
-  const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]), 0.25);
+  const faim = debut === null ? 0 : 1 - Math.pow(1 - mortsDeFamine(year - debut + 1, rec.famineForce[i]) * effetDe(state, i, "faim"), 0.25);
   pop *= (1 - morts) * (1 - faim);
   if (faim > 0.0125 || morts > 0) p.dernierFleau[i] = faim >= morts ? "famine" : (state.fleaux[i][0]?.[1] ?? "catastrophe");
   p.pop[i] = pop;
@@ -432,6 +433,7 @@ function fonder(
     for (let k = 0; k < K; k++)
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
   }
+  heriterDesTraces(state, i, mere, year);
   const refondation = p.ruinee[i] !== null;
   p.pop[i] = colons;
   p.fondeeEn[i] = year;
@@ -595,13 +597,13 @@ export function stepPopulation(
     let pop = croitre(
       avant,
       plafondDeLaVille(state, monde, i),
-      dt,
+      dt * effetDe(state, i, "croissance"),
     );
     const debutFamine = rec.famineDebut[i];
     const faimDeLAnnee =
       debutFamine === null
         ? 0
-        : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]);
+        : mortsDeFamine(year - debutFamine + 1, rec.famineForce[i]) * effetDe(state, i, "faim");
     const faim = faites === 0 ? faimDeLAnnee : 1 - Math.pow(1 - faimDeLAnnee, dt);
     const catastrophe = cat.mortsDeLAnnee[i];
     pop *= (1 - catastrophe) * (1 - faim);

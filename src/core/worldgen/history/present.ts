@@ -1,6 +1,7 @@
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Mores } from "../moeurs";
+import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
 /**
  * V3.2-195 (spec §7.5, lignes directrices) — la porte d'entrée du présent :
@@ -30,6 +31,15 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
+  traces: TracePresente[] | null;
+}
+
+/** V4-36 — les traces d'une ville relues du résumé ; `null` pour une histoire plus ancienne, vide pour une ville qui n'en a pas. */
+export function tracesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): TracePresente[] | null {
+  const toutes = resume?.present?.traces;
+  if (!toutes) return null;
+  return (toutes.find((t) => t[0] === siteId)?.[1] ?? []).map(([trace, since, crise, ailleurs]) => ({ key: CLES_DE_TRACES[trace], since, crisis: CRISES[crise], borrowed: ailleurs === 1 }));
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -54,6 +64,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    traces: tracesDuResume(resume, siteId),
   };
 }
 
@@ -81,5 +92,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
   };
 }

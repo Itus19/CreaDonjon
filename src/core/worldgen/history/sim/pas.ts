@@ -15,6 +15,7 @@ import { planPopulation, stepPopulation, travailPopulation, type TravailPopulati
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
+import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -73,6 +74,9 @@ interface Context {
   travailConvergence: TravailConvergence;
   travailReligions: TravailReligions;
   travailMoeurs: TravailMoeurs;
+  travailReponses: TravailReponses;
+  /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
+  journal: readonly SimEvent[];
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -129,7 +133,10 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, convergence };
+// V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
+const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, reponses, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -181,6 +188,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -251,6 +259,8 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
     travailMoeurs: tMoeurs,
+    travailReponses: travailReponses(monde),
+    journal,
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
@@ -292,6 +302,7 @@ function sansConvergence(ctx: Context): void {
 
 /** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
 function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
+  ctx.travailReponses.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
@@ -334,6 +345,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.
+  state.reponses ??= reponsesInitiales(monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);

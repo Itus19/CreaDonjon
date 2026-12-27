@@ -5,6 +5,7 @@ import { LENT_ECART_TYPE } from "./climat";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { ReligionsSim } from "./religions";
+import type { ReponsesSim } from "./reponses";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -324,6 +325,8 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
+  reponses?: ReponsesSim;
 }
 
 /**

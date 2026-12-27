@@ -4,6 +4,7 @@ import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
 import { idOf } from "./sim/journal";
 import type { RoleDeFigure } from "./figures";
+import { APRES_LA_CRISE, TRACES } from "../reponses";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -366,6 +367,22 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: villes.length > 0 ? `Les villes ${de(nameOf(event.stateId))} le suivent : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
         visibility,
         scope: "major",
+      };
+    }
+    // V4-36 — ce qu'une société a fait d'une crise : la loi, la coutume ou le savoir qu'elle en garde.
+    if (event.kind === "response") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const autres = event.siteCount - Math.min(3, villes.length);
+      const trace = TRACES[event.trace];
+      const ou = event.stateId !== null && trace.loi ? nameOf(event.stateId) : `${listNames(villes.slice(0, 3))}${autres > 0 ? ` et ${autres === 1 ? "une autre ville" : `${autres} autres villes`}` : ""}`;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${trace.nom} ${APRES_LA_CRISE[event.crisis]} : ${ou}`,
+        summary: event.first ? "C'est la première fois au monde." : "",
+        visibility,
+        scope: event.first ? "major" : event.siteCount >= 5 ? "notable" : "detail",
       };
     }
     const ruler = chronicle.lineages?.rulers.find((r) => r.stateId === event.stateId && r.ordinal === event.rulerOrdinal);

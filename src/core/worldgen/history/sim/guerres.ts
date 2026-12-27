@@ -6,6 +6,7 @@ import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-191, deuxième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -284,7 +285,7 @@ function jouer(state: WorldSimState, w: GuerreSim, year: number, graine: number,
     for (let c = 0; c < cand.length; c++) {
       const i = cand[c];
       const murs = t.murailles[i] === 1 && (state.catastrophes.muraillesAbattuesJusqua[i] ?? -Infinity) < year;
-      if (tirage(graine, i, 20 + k) >= (murs ? MURAILLES : 1) * (i === capO ? CAPITALE_TIENT : 1)) continue;
+      if (tirage(graine, i, 20 + k) >= (murs ? MURAILLES : 1) * (i === capO ? CAPITALE_TIENT : 1) * effetDe(state, i, "siege")) continue;
       const pos = w.occupees.indexOf(i);
       if (maitre[i] === L) {
         // Une ville reprise : elle n'est plus occupée.
@@ -637,8 +638,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
       // que la carte donne à l'attaquant) ; en phase stricte, un État hors carte ne déclare plus de guerre.
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
-      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]);
-      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]);
+      let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
+      let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
       if (year >= tp.convergence) {
         if (u >= (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
         cab *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, a, b);

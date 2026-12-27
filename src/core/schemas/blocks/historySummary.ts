@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zMores } from "../../worldgen/moeurs";
+import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 
 /**
  * V3.2-193 (spec §7.2) — le résumé compact de l'histoire simulée, gardé dans
@@ -111,6 +112,11 @@ export const zHistoryPresent = z.object({
    * résumé écrit avant ce ticket : le jeu garde son comportement d'avant.
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
+  /**
+   * V4-36 (spec §15) — ce que les crises ont laissé à chaque ville, la trace la plus vive d'abord : `[rang de la trace, année, rang de la crise, 1 si
+   * elle vient d'ailleurs]`. Une ville sans trace n'y est pas. Absent d'un résumé écrit avant ce ticket.
+   */
+  traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

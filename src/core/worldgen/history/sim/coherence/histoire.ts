@@ -2,6 +2,7 @@ import type { SimEvent } from "../journal";
 import { indexDuJournal } from "../journal";
 import type { Couche } from "../couches";
 import { ecartsDesMoeurs } from "../moeurs";
+import { divergenceDesReponses } from "../reponses";
 import type { Mesure, Passage, Verification } from "./banc";
 
 /**
@@ -319,6 +320,18 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     },
   },
 
+  // — Les réponses aux crises (V4-36, §15.6) —
+  {
+    cle: "capitales_aux_traces_differentes",
+    libelle: "Part des lois, coutumes et savoirs que deux capitales ne partagent pas",
+    min: 0.5,
+    pourcent: true,
+    mesure: (p) => {
+      const { entreCapitales, paires } = divergenceDesReponses(p.sim);
+      return par(entreCapitales * paires, paires);
+    },
+  },
+
   // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
   budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
   budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
@@ -328,5 +341,6 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
   budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
-  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "moeurs", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["reponses"], 150, "temps_reponses", "Temps de la couche des réponses aux crises (ms)"),
+  budget(["climat", "catastrophes", "recoltes", "population", "economie", "politique", "regnes", "guerres", "religions", "moeurs", "reponses", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
 ];

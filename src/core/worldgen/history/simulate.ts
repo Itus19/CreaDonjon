@@ -9,6 +9,7 @@ import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
+import type { CleDeTrace, Crise } from "../reponses";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
@@ -120,7 +121,12 @@ export type HistoryEvent =
   /** V3.2-199 — la religion d'un État (celle de sa capitale) change. */
   | { kind: "state_religion"; year: number; stateId: string; religionId: string; religionName: string; fromReligionId: string; fromReligionName: string }
   /** V3.2-199 — un schisme : une branche (« Rite de … ») naît de sa religion mère et prend les villes d'un État (les vingt premières dans `siteIds`). */
-  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] };
+  | { kind: "schism"; year: number; religionId: string; name: string; parentId: string; parentName: string; stateId: string; siteIds: string[] }
+  /**
+   * V4-36 — ce qu'une société fait d'une crise : la trace (`TRACES`) qu'elle laisse, les villes où elle s'installe (les vingt premières, la capitale
+   * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
+   */
+  | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean };
 
 export interface Chronicle {
   startYear: number;
@@ -207,6 +213,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   ruler_death: 25,
   state_religion: 26,
   schism: 27,
+  response: 28,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -44,6 +44,8 @@ export const TIMELINE_ENTRY_KINDS = [
   "ruin",
   "treaty",
   "climate",
+  // V4-36 — une loi, une coutume ou un savoir né d'une crise.
+  "society",
 ] as const;
 export type TimelineEntryKind = (typeof TIMELINE_ENTRY_KINDS)[number];
 

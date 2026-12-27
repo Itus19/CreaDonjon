@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { facteursDesTraces } from "./reponses";
 import type { WorldSimState } from "./etat";
 
 /**
@@ -47,6 +48,8 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
+      /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
+      reponses: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
     })
     .strict(),
@@ -85,6 +88,8 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
     politique: { ...state.politique, maitres: state.politique.maitres.map((m) => m.slice(-1)) },
     states: state.states.map((s) => ({ ...s, capitales: s.capitales.slice(-1), etendueMaxVilles: s.mort !== null ? [] : s.etendueMaxVilles })),
     // V3.2-201 : seuls les fléaux des dernières années, que la visite suivante d'une ville compare ; les autres sont dans la frise.
+    // V4-36 : les facteurs se relisent des traces.
+    ...(state.reponses ? { reponses: { ...state.reponses, facteurs: [] } } : {}),
     fleaux: state.fleaux.map((m) => m.filter(([annee]) => annee >= state.year - FLEAUX_RECENTS_ANS)),
   };
   return zSimSnapshot.parse({ __v: 1, derniereAnnee: state.year - 1, etat: arrondirTout(allege) });
@@ -97,7 +102,9 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
  */
 export function depuisInstantane(snapshot: SimSnapshot): WorldSimState {
   const copie = structuredClone(zSimSnapshot.parse(snapshot).etat);
-  return { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
+  const state = { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
+  if (state.reponses) state.reponses = facteursDesTraces(state.reponses);
+  return state;
 }
 
 /**

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zMores } from "../../worldgen/moeurs";
+import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
 
@@ -67,6 +68,8 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /** V4-36 : ses lois, ses coutumes et ses savoirs nés des crises, le plus vif d'abord. Facultatif, comme les mœurs. */
+  traces: z.array(zTracePresente).max(TRACES_MAX).optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

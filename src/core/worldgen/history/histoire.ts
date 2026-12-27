@@ -3,7 +3,9 @@ import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary
 import type { TextBlockData } from "../../schemas/blocks/text";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { phraseDesMoeurs } from "../moeurs";
+import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
+import { tracesDuResume } from "./present";
 
 /**
  * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
@@ -104,6 +106,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
       if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
+      // V4-36 : ce qu'elle garde de ses crises.
+      for (const x of tracesDuResume(resume, v.siteId) ?? []) lignes.push({ year: resume.presentYear, text: `${TRACES[x.key].nom} (${origineDeLaTrace(x)}).` });
     }
   } else {
     const e = resume.states.map(etatDuResume).find((s) => s.stateId === sujet.stateId);
@@ -120,6 +124,9 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       const mores = resume.present?.mores?.towns.find((t) => t[0] === siege)?.[1];
       const phrase = mores ? phraseDesMoeurs(mores) : null;
       if (siege !== undefined && phrase) lignes.push({ year: resume.presentYear, text: `Sa capitale, ${ville(siege)}, est ${phrase}.` });
+      // V4-36 : ses lois, celles que sa capitale tient.
+      const lois = siege === undefined ? [] : (tracesDuResume(resume, siege) ?? []).filter((x) => TRACES[x.key].loi);
+      if (lois.length > 0) lignes.push({ year: resume.presentYear, text: `Ses lois : ${lois.map((x) => `${TRACES[x.key].nom.toLowerCase()} (${origineDeLaTrace(x)})`).join(", ")}.` });
     }
   }
 

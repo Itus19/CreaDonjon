@@ -3,6 +3,7 @@ import type { WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-190 (specs/histoire-du-monde.md §5.5, lignes directrices du ticket) —
@@ -262,7 +263,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   t.malades.fill(0);
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
-    const revenu = t.revenus[i] / eco.reference;
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse");
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {

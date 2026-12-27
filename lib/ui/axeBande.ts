@@ -151,6 +151,8 @@ const TEINTES: Record<TimelineEntryKind, TeinteGenre> = {
   ruin: "danger",
   treaty: "players",
   climate: "neutre",
+  // V4-36 — une société change : ce n'est ni un malheur ni un bonheur.
+  society: "neutre",
 };
 
 export function teinteGenre(kind: TimelineEntryKind): TeinteGenre {
@@ -187,6 +189,7 @@ const SIGNES: Record<TimelineEntryKind, string> = {
   ruin: "□",
   treaty: "=",
   climate: "~",
+  society: "¶",
 };
 
 export function signeGenre(kind: TimelineEntryKind): string {
@@ -215,6 +218,7 @@ const FAMILLE: Record<TimelineEntryKind, FamilleDeFrise> = {
   fall: "politique",
   treaty: "politique",
   climate: "climat",
+  society: "politique",
   famine: "climat",
   founding: "fondations",
   ruin: "fondations",

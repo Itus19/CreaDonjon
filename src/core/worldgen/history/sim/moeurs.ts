@@ -1,9 +1,12 @@
-import { NB_AXES, type Mores } from "../../moeurs";
+import { NB_AXES as NOMBRE_D_AXES, type Mores } from "../../moeurs";
 import type { AbstractWorld } from "../../world";
 import { graineDeLAnnee, tirage } from "./couches";
 import type { WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 import { religionPremiere } from "./religions";
+
+/** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
+const NB_AXES = NOMBRE_D_AXES;
 
 /**
  * V4-35 (spec §14) — la couche des mœurs. Par ville, une valeur de −1 à 1 sur
@@ -241,7 +244,8 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
       for (let a = 0; a < A; a++) d[a] += pas * (v[j * A + a] - v[i * A + a]);
     }
 
-    const c = e >= 0 ? (t.indiceDe.get(state.states[e].capitalSiteId) ?? -1) : -1;
+    const siege = e >= 0 ? state.states[e] : undefined;
+    const c = siege ? (t.indiceDe.get(siege.capitales[siege.capitales.length - 1]?.[1] ?? siege.capitalSiteId) ?? -1) : -1;
     if (c >= 0 && c !== i && state.sites[c].founded) {
       const memoire = state.politique.maitres[i];
       const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;

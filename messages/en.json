@@ -4007,6 +4007,7 @@
       "peuples": "Peoples",
       "metiers": "Trades",
       "moeurs": "Customs",
+      "traces": "Laws and customs",
       "cle": "Name",
       "poids": "Weight",
       "ajouterPeuple": "Add a people",
@@ -4652,7 +4653,8 @@
         "town_taken": "Town taken",
         "ruin": "Ruined town",
         "treaty": "Treaty",
-        "climate": "Climate"
+        "climate": "Climate",
+        "society": "Law, custom, knowledge"
       },
       "axe": "Timeline axis",
       "axeAide": "Tap the axis to add an event at that date; drag for a period. The golden line: today in the game.",

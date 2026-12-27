@@ -223,6 +223,12 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return "essaimée d'une ville plus ancienne";
     case "economic_era":
       return cause.tone === "crise" ? "après une crise" : "au sortir d'un âge d'or";
+    case "schism":
+      return "après un schisme";
+    case "state_birth":
+      return `après la sécession de ${cause.year}`;
+    case "uprising":
+      return `après le soulèvement de ${cause.year}`;
     default:
       return `à la suite des événements de ${cause.year}`;
   }

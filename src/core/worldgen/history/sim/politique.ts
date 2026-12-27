@@ -6,6 +6,7 @@ import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { ecartDesMoeurs, liberteDe } from "./moeurs";
 import { debutDeLaConvergence } from "./population";
+import { stabiliteDesTraces } from "./reponses";
 
 /**
  * V3.2-191, première partie (specs/histoire-du-monde.md §5.6, lignes
@@ -193,6 +194,8 @@ export interface TravailPolitique {
   /** V4-35 — par État, pondérés par la population : l'écart des mœurs de ses villes à celles de la capitale, et leur goût de la liberté. */
   ecartMoeurs: Float64Array;
   liberte: Float64Array;
+  /** V4-36 — par État, pondéré par la population : ce que les traces de ses villes ajoutent à sa stabilité. */
+  traces: Float64Array;
   paires: Map<string, [number, number]>;
   /**
    * V3.2-192 — la fenêtre de convergence (`Infinity` quand la couche est
@@ -232,6 +235,7 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
     loin: new Int32Array(S),
     ecartMoeurs: new Float64Array(S),
     liberte: new Float64Array(S),
+    traces: new Float64Array(S),
     paires,
     convergence: Infinity,
     stricte: Infinity,
@@ -275,6 +279,8 @@ export function cibleDeStabilite(termes: {
   /** V4-35 — l'écart moyen des mœurs à celles de la capitale (0 à 1), et le goût moyen de la liberté (−1 à 1). */
   ecartMoeurs?: number;
   liberte?: number;
+  /** V4-36 — ce que les lois et les coutumes nées des crises ajoutent ou retirent. */
+  traces?: number;
 }): { cible: number; cause: string | null } {
   const negatifs: Array<[string, number]> = [
     ["pauvrete", Math.max(0, -0.1 * (termes.richesse - 1))],
@@ -287,7 +293,7 @@ export function cibleDeStabilite(termes: {
     ["usurpation", termes.usurpation ? 0.1 : 0],
     ["moeurs", MOEURS_DIVISEES * (termes.ecartMoeurs ?? 0)],
   ];
-  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
+  const cible = 0.7 + (termes.paix ? 0.1 : 0) + 0.1 * (termes.richesse - 1) - OBEISSANCE * (termes.liberte ?? 0) + (termes.traces ?? 0) - negatifs.slice(1).reduce((s, [, v]) => s + v, 0);
   let cause: string | null = null;
   let pire = 0;
   for (const [nom, poids] of negatifs) {
@@ -401,6 +407,7 @@ export function assurerTaillePolitique(state: WorldSimState, monde: MondeSim, t:
   t.loin = new Int32Array(S);
   t.ecartMoeurs = new Float64Array(S);
   t.liberte = new Float64Array(S);
+  t.traces = new Float64Array(S);
   t.carteChangee = true;
 }
 
@@ -478,6 +485,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
   t.loin.fill(0);
   t.ecartMoeurs.fill(0);
   t.liberte.fill(0);
+  t.traces.fill(0);
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
     if (!etat.founded) continue;
@@ -494,6 +502,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
     if (e < 0 || !state.sites[i].founded) continue;
     t.villes[e] += 1;
     t.pop[e] += p.pop[i];
+    t.traces[e] += p.pop[i] * stabiliteDesTraces(state, i);
     if (state.recoltes.famineDebut[i] !== null) t.affamees[e] += 1;
     if (state.catastrophes.maladeJusqua[i] !== null) t.malades[e] += 1;
     const c = t.capitale[e];
@@ -524,6 +533,7 @@ export function stepPolitique(state: WorldSimState, year: number, monde: MondeSi
       usurpation: false,
       ecartMoeurs: t.ecartMoeurs[e] / Math.max(1, t.pop[e]),
       liberte: t.liberte[e] / Math.max(1, t.pop[e]),
+      traces: t.traces[e] / Math.max(1, t.pop[e]),
     });
     // V3.2-192 : dans la fenêtre de convergence, la cible d'un État hors carte baisse de 0,02 par an (cumulé).
     const malus = etat.passe && year >= t.convergence ? CONVERGENCE_MALUS * (year - t.convergence + 1) : 0;
