@@ -5,6 +5,7 @@ import { LENT_ECART_TYPE } from "./climat";
 import type { FacteurDInstabilite } from "./journal";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
+import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
 
 /**
@@ -354,6 +355,8 @@ export interface WorldSimState {
   moeurs?: MoeursSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
+  /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
+  nature?: NatureSim;
 }
 
 /**

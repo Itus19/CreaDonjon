@@ -2164,6 +2164,15 @@
       "derniereFois": "Last time",
       "jour": "day {jour}",
       "inconnu": "unknown",
+      "planteInconnue": "unknown plant",
+      "sertASac": "Good for: {usages}",
+      "frais": "keeps three days",
+      "gouter": "Taste",
+      "gouterAide": "One bite is enough to know what it is, good or bad.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Study",
+      "etudierAide": "One Nature check per plant per day; an herbalism kit helps.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "small game",
         "big_game": "big game",
@@ -2184,7 +2193,8 @@
         "aromatic": "scent",
         "dye": "dye",
         "fodder": "feed animals",
-        "magic": "magic"
+        "magic": "magic",
+        "hide": "selling"
       },
       "saisons": {
         "spring": "spring",
@@ -2234,13 +2244,6 @@
       "obeir": "Obey"
     },
     "bandeauTour": {
-      "aria": "What is left of your turn",
-      "titre": "Your turn:",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attack} other {# attacks}}",
-      "bonus": "Bonus action",
-      "metres": "{metres, number} m",
-      "depensee": "spent",
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },

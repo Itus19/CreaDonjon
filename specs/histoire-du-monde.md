@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions et les mœurs (§14), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions et les mœurs (§14), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -560,4 +560,4 @@ Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajout
 
 ### 18.3 Mesures (Anteau, 2 000 ans)
 
-Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans ; son budget est de 50 ms (`temps_monnaie`).
+Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans , sous les 150 ms de la §12.9 (`temps_monnaie`).

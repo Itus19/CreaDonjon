@@ -11,7 +11,7 @@ Le cap tient (`docs/CAP.md`) : **le moteur simule, l'IA raconte**. Aucun animal,
 | Biomes | Les 13 biomes d'Azgaar (`src/core/worldgen/biomes.ts`), portés par chaque ville (`settlement.biome`) et chaque cellule de la carte | Rien |
 | Terrains de route | 8 terrains du SRD avec leur DD de cueillette (`src/core/voyage/terrain.ts`) | Rien |
 | Chercher à manger | Une heure, Survie contre le DD du terrain, d6 + Sagesse livres de nourriture et autant d'eau (`src/core/voyage/cueillette.ts`, V3.2-233) | La même « nourriture » partout, en toute saison, sans fin. Chasser, cueillir et pêcher sont un seul geste |
-| Bêtes de la route | Une table maison par terrain, 8 listes (`FAUNE` dans `src/core/voyage/rencontre.ts`) : le SRD ne donne pas d'habitat | Des listes par biome (la jungle, la taïga et la forêt tempérée partagent aujourd'hui la même) ; un lien avec le gibier |
+| Bêtes de la route | Celles de la contrée et de sa réserve depuis V4-78 (avant : une table maison par terrain, 8 listes) | — |
 | Faune du SRD | 85 bêtes sur 316 créatures (`data/srd/srd-2024.json`) : loup, cerf, ours, élan, sanglier, lion, tigre, éléphant, chameau, crocodile, ours polaire, mammouth, requins… | Le petit gibier (lièvre, perdrix, canard), absent du SRD, et un habitat pour chacune |
 | Flore | Rien. Le SRD n'a que des objets (potion de soins, antitoxine, poisons) | Tout le catalogue |
 | Climat et saison | La météo se calcule par lieu et par date (`src/core/weather/`, ADR 0116) ; l'histoire a un climat et des récoltes par année (`sim/climat.ts`, `sim/recoltes.ts`, ADR 0137) | La nature sauvage n'en dépend pas |
@@ -125,85 +125,36 @@ Chaque empreinte a une **teinte**, liste fermée, qui dit d'où elle vient : `fi
 - **Fixe par monde et par espèce** : dans un monde donné, l'ortie altérée a toujours la même propriété. Le personnage l'apprend une fois, le wiki la garde ; un autre monde en tire une autre.
 - **Rare et lente** : au plus une trouvaille sur dix dans une terre à forte empreinte ; un pied altéré met des années à revenir (pression propre), pour qu'un remède puissant ne se cueille pas à volonté.
 - **En ville**, un geste net (« je cueille des baies ») répond qu'il faut sortir, sans prendre de temps ; une phrase qui nomme la nature (« dans la campagne ») suffit à sortir. En mer, rien. L'eau garde la règle du terrain (V4-76).
-- **Reconnaître** : un test d'Arcanes (Intelligence), pas de Nature ; sans lui, la plante passe pour l'espèce ordinaire, avec un signe en plus (une lueur, une tiédeur, une odeur d'orage).
-- **Les chiffres viennent des règles** : « un cran plus fort » et chaque propriété tirée pointent une règle du vocabulaire d'effets commun (V4-61) ; le catalogue ne porte aucun chiffre.
-- **L'envers** : une empreinte `death` ou `shadow` peut aussi **gâter** : une comestible altérée devient toxique. Le tirage le dit, et le personnage ne le sait qu'en la reconnaissant.
-
-**Les bêtes altérées.** Même mécanisme, et le SRD a déjà les fiches : les formes géantes et sanguinaires sont les formes altérées des bêtes ordinaires (loup → loup sanguinaire, sanglier → sanglier géant, araignée → araignée géante ; table dans `docs/nature/faune.md`). Elles vivent surtout dans les terres marquées. Aucun chiffre n'est inventé. Les traits tirés (une résistance, un souffle) attendent les fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe qui valent cher et servent d'ingrédient.
-
-**Les denrées altérées** : `specs/economie-des-denrees.md` §3.2.
-
-**Dans l'histoire du monde.** Une terre à forte empreinte attire (mages, cueilleurs, convoitises) ou repousse (terre gâtée) : ce sont des causes pour les autres couches, pas des dés.
-
-### 3.9 Les terres perdues et les fossiles
-
-Choix de l'auteur (9 décembre 2026).
-
-- **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure, allosaure, ankylosaure, archélon, ptéranodon) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
-- **Les fossiles** : des os de ces bêtes affleurent dans certains coins (falaises, carrières, déserts, berges ravinées), tirés à graine fixe d'après le relief. On les trouve en fouillant (Investigation ou Nature). Les peuples voisins les ont expliqués à leur façon, dragons ou géants : une source de légendes (`history/legendes.ts`) et de noms de lieux. Un beau fossile se vend aux connaisseurs (`specs/economie-des-denrees.md` §6.1).
-
-## 4. La réserve d'une contrée
-
-### 4.1 Les familles
-
-Liste fermée : `small_game` (petit gibier), `big_game` (gros gibier), `predators` (prédateurs), `fish` (poisson et coquillages), `fruits` (baies, fruits, noix), `roots` (racines, tubercules, pousses), `mushrooms` (champignons), `herbs` (herbes médicinales et aromatiques), `wood` (bois et fibres).
-
-### 4.2 La contrée
-
-Une **contrée** est le pays autour d'un site de la carte (ville, bourg ou hameau du monde abstrait, `WorldSite`). Un tronçon de route appartient à la contrée du site le plus proche ; il garde son propre relief (colline, montagne). Le mot « zone » est déjà pris ailleurs : on dit « contrée ».
-
-### 4.3 Le niveau
-
-Cinq niveaux, dits en mots : **rien, rare, ordinaire, abondant, foisonnant**. Le calcul, pur et à graine fixe :
-
-```
-niveau = base(biome, relief, famille)
-       × saison(climat du lieu, mois, famille)    le climat vient de src/core/weather
-       × météo récente(famille)                   pluie → champignons ; gel, neige → racines, herbes
-       × année(climat et récolte de la région)    sim/climat.ts, sim/recoltes.ts
-       − pression(contrée, famille)               la seule valeur gardée
-```
-
-- `base` est une table maison, 13 biomes × 9 familles.
-- La **pression de fond** vient de la population : autour d'une grande ville, le gibier est rare sans que personne n'ait rien stocké (elle se déduit de `settlement.population`).
-- La **pression gardée** naît des prélèvements du personnage et des grands événements de l'histoire (une famine vide les bois). Elle **s'efface avec le temps**, à un rythme par famille : des semaines pour les herbes et les champignons, une saison pour le petit gibier, des années pour le gros gibier, des décennies pour le bois. Elle se rattrape à la lecture, comme une ville à l'arrivée (V3.2-201).
-
-Réglages de V4-75 (`src/core/nature/reserve.ts`), à ajuster au jeu :
-
-- Un climat est **tropical** (saisons `wet` et `dry`) quand son mois le plus froid reste au-dessus de 18 °C et qu'il y pleut ; sinon il a quatre saisons. Un désert chaud n'a donc pas de saison des pluies.
-- La **météo récente** relit le ciel des vingt derniers jours, à la même graine que la météo affichée : pluie pour les champignons, gel ou neige au sol pour les champignons (rien), les racines, les herbes, les fruits et le poisson.
-- L'**année** reprend la perte de récolte de l'histoire (`pertesDe`), d'après l'écart de température et la sécheresse que l'histoire laisse au présent.
-- La **pression de fond** raréfie (jusqu'à 60 % du gros gibier autour de 20 000 personnes) sans jamais éteindre à elle seule une réserve.
-- La pression s'efface en fraction de l'**année du monde**, quelle que soit sa longueur.
-
-### 4.4 Ce que le niveau change
-
-- **Le DD** : celui du terrain du SRD, moins 2 par cran d'abondance, plus 2 par cran de rareté.
-- **Le rendement** : celui d'aujourd'hui, multiplié selon le niveau.
-- **Les rencontres** : des prédateurs nombreux et un gibier rare font des bêtes affamées, plus hardies près des routes et des villages.
-- **Les étals** : ce que vend une ville suit la saison et le pays ; le prix monte quand la réserve baisse.
-- **Le récit** : le moteur donne un ou deux détails de nature vrais (ce qui fleurit, ce qui manque).
-
-## 5. En jeu
-
-- **Chercher** se précise : cueillir (fruits, racines, champignons, herbes), poser des collets ou chasser le petit gibier, pêcher, ramasser du bois. La phrase écrite choisit la famille ; « je cherche de quoi manger » prend la meilleure du lieu.
-- **Ce qu'on trouve a un nom.** L'espèce est tirée parmi celles du biome, du relief et de la période, pondérée par la rareté, avec une graine faite de la partie, de la contrée, du jour et de la famille : au même endroit le même jour, on trouve les mêmes plantes.
-- **Reconnaître** : un test de Nature (Intelligence), plus facile pour une plante commune ou du pays d'origine du personnage, dit le nom et les usages. Sinon la plante reste « inconnue », avec ses signes. Un sosie toxique se confond sur un échec. Une herboriste peut la nommer.
-- **S'en servir** : manger (nourriture, ou poison si on s'est trompé), vendre, et fabriquer avec les règles existantes (matériel d'herboriste : potion de soins, antitoxine ; matériel d'empoisonneur : poison). Les recettes viennent des règles d'objets (V4-59), jamais du catalogue.
-- **La traque du gros gibier** réutilise le moteur : Survie pour trouver la piste, Discrétion pour approcher, puis une attaque qui ouvre un combat contre la fiche du SRD (ADR 0121). La carcasse donne des kilos de viande et une peau.
+- **Reconnaître** (V4-77) : Intelligence (Nature), DD 10, 15 ou 20 pour une plante commune, peu commune ou rare ; DD 10 avec le matériel d'herboriste (SRD). D'office pour une bête, une espèce déjà connue, et une plante commune du pays d'origine du personnage. Sinon la plante reste « inconnue », avec ses signes ; manquée de cinq ou plus, elle est prise pour son sosie, sans que rien le dise. La goûter, l'étudier (une réponse par jour) ou la montrer à une personne du métier donne son nom.
+- **S'en servir** (V4-77) : manger (nourriture ; une plante toxique est le poison d'ingestion « sang d'assassin » du SRD, avec l'Avantage pour une simple bouchée), vendre (prix des herbes en gros, multiplié par la rareté, au cours de la ville), et fabriquer avec les règles existantes : les simples paient les matières du matériel d'herboriste, les toxiques celles du matériel d'empoisonneur. Aucun de ces chiffres ne vit dans le catalogue.
+- **La traque du gros gibier** réutilise le moteur : Survie pour trouver la piste, Discrétion pour approcher, puis une attaque qui ouvre un combat contre la fiche du SRD (ADR 0121). La carcasse donne des kilos de viande et une peau. Détail (V4-78) : quatre heures par tentative ; manquée, une proie détale, un prédateur ou un gibier qui charge fait face ; une heure pour dépecer 50 kg au plus, selon la place du sac ; la viande et le poisson se gâtent après trois jours ; la peau vaut la moitié du prix des fourrures en gros, à son poids.
 - **Le wiki de la partie** : la page d'une plante ou d'une bête naît à la découverte, avec ce que le personnage en sait ; la page d'un lieu liste ce qu'il y a déjà trouvé.
 
 ## 6. Dans l'histoire du monde
 
-Une couche « nature », annuelle, par ville, dans `src/core/worldgen/history/sim/` (règles communes de `specs/histoire-du-monde.md` §12) : deux indices, le gibier et les prédateurs du pays. Elle **réagit** aux autres couches et n'ajoute aucun dé nu (§12.6) :
+*Règles de construction de V4-79 (27 décembre 2026), écrites d'après les choix de l'auteur du 9 décembre ; à relire par Fable.* Code : `src/core/worldgen/history/sim/nature.ts`, dans les règles communes de `specs/histoire-du-monde.md` §12.
 
-- une année froide ou sèche fait baisser le gibier ;
-- une famine pousse à chasser : le gibier s'effondre, ce qui aggrave l'année suivante ;
-- une guerre ou une épidémie vide les campagnes : le gibier revient, les loups aussi ;
-- un gibier effondré avec beaucoup de prédateurs donne un « hiver des loups » aux portes des villages ;
-- une réponse possible d'un État (V4-36) : mettre une forêt en défens, ce qui crée le braconnage (V4-47).
+**Le modèle.** Une couche annuelle, après la population. Deux indices par ville, le **gibier** et les **prédateurs** du pays ; 1 veut dire : ce que ce pays porte une année ordinaire, avec les gens que la carte y met. La couche **réagit** aux autres et n'ajoute aucun dé (§12.6). Elle ne leur rend rien : ni les récoltes ni les populations ne lisent le gibier, donc l'histoire et la convergence vers le présent sont les mêmes avec ou sans elle (un test le vérifie).
 
-Au présent de la partie, ces indices deviennent la pression de départ des contrées. Le budget de temps de la spec (§12.9) se mesure avant et après.
+| Ce qui arrive | Effet |
+|---|---|
+| le temps passe | le gibier revient de 12 % de l'écart par an vers ce que le pays porte |
+| la ville se vide, ou déborde | le pays porte jusqu'à 35 % de plus, ou 30 % de moins |
+| guerre de son État, épidémie dans la ville | les campagnes se vident : le pays porte 20 points de plus, pour le gibier et pour les loups |
+| mauvaise année (récolte sous 0,85) | les bêtes perdent 40 % de ce qui manque à ce seuil |
+| famine | on chasse à proportion du manque, 60 % du gibier au plus |
+| les prédateurs | ils suivent le gibier de 10 % de l'écart par an, donc avec des années de retard |
+
+**Les événements**, un par région :
+
+- **Gibier décimé** : une ville passe sous 0,5. Il s'écrit à sa fin (tout le pays est revenu à 0,7), avec sa cause : la famine, ou ce qui a perdu les récoltes (sécheresse, froid, éruption, sauterelles), et l'événement d'où elle vient.
+- **Hiver des loups** : gibier décimé, prédateurs encore au-dessus de 0,9, et une année froide. Sa cause garde les deux chiffres et le gibier décimé qu'il suit. La battue ramène les loups à 60 % ; il n'y en a qu'un tant que le gibier n'est pas revenu.
+
+**Dans le jeu.** Le résumé garde les villes qui s'écartent de l'ordinaire (`present.nature`, en dixièmes). La réserve de la contrée (§4) les lit : le gros gibier et les prédateurs en plein, le petit gibier à moitié. Chasse, traque et rencontres de la route suivent donc l'histoire. À l'arrivée dans une ville (V3.2-201), l'année du gibier se joue à l'automne, et le résumé la retient. Un monde plus ancien n'a rien : ses contrées sont à l'ordinaire, jusqu'à ce qu'une année y passe.
+
+**Mesures** (Anteau, 681 villes, 27 décembre) : 145 ms à 2 000 ans pour un budget de 150 ms. Un pays connaît un gibier décimé tous les 120 ans environ, un hiver des loups tous les 600 ans (tous les 400 ans sur les trois premiers siècles). La frise garde une cinquantaine d'hivers des loups à 300 ans, une vingtaine à 2 000 ans.
+
+**Plus tard.** La forêt mise en défens par un État est une réponse à une crise (V4-36) ; le braconnage la suit (V4-47). Le bois coupé et la terre usée relèvent de V4-40.
 
 ## 7. Ce qu'on ne fait pas
 

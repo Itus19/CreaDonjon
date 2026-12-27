@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { describe, expect, it } from "vitest";
 import { PlaceFindsView, SpeciesView } from "@/components/blocks/NatureViews";
+import PlanteDuSac from "@/components/blocks/PlanteDuSac";
+import type { InventoryItem } from "@/src/core/schemas/blocks/inventory";
 import { PERIODS, PLANT_USES } from "@/src/core/nature/catalogue";
 import { RESERVE_FAMILIES } from "@/src/core/nature/familles";
 import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
@@ -54,8 +56,23 @@ describe("V4-76 — les blocs « Espèce » et « Trouvailles »", () => {
   it("chaque famille, usage et période du catalogue a son libellé, dans les deux langues", () => {
     for (const { solo } of [messages, en]) {
       expect(Object.keys(solo.nature.familles).sort()).toEqual([...RESERVE_FAMILIES].sort());
-      expect(Object.keys(solo.nature.usages).sort()).toEqual([...PLANT_USES].sort());
+      expect(Object.keys(solo.nature.usages).sort()).toEqual([...PLANT_USES, "hide"].sort()); // V4-78 : la peau d'une bête, vendue.
       expect(Object.keys(solo.nature.saisons).sort()).toEqual([...PERIODS].sort());
     }
+  });
+});
+
+describe("V4-77 — une plante dans le sac", () => {
+  const ligne = (label: string, wild: InventoryItem["wild"]) => ({ id: "l", label, qty: 2, wild }) as InventoryItem;
+  it("reconnue, dit à quoi elle sert ; inconnue, propose de la goûter et de l'étudier en jeu seulement", () => {
+    expect(avec(createElement(PlanteDuSac, { item: ligne("Grande consoude", { family: "herbs", known: true, species: "symphytum_officinale", uses: ["medicinal", "edible"] }) }))).toContain("Sert à : soigner, se nourrir");
+    const inconnue = ligne("Baies noires", { family: "fruits", known: false });
+    const enJeu = avec(createElement(PlanteDuSac, { item: inconnue, onPhrase: () => undefined }));
+    for (const mot of ["plante inconnue", "Goûter", "Étudier"]) expect(enJeu).toContain(mot);
+    expect(avec(createElement(PlanteDuSac, { item: inconnue }))).not.toContain("<button");
+    const viande = avec(createElement(PlanteDuSac, { item: ligne("Viande de cerf", { family: "big_game", known: true, species: "deer", edible: true, uses: ["edible"], fresh_until: 13 }) }));
+    expect(viande).toContain("Sert à : se nourrir · se garde trois jours");
+    expect(avec(createElement(PlanteDuSac, { item: ligne("Peau de cerf", { family: "big_game", known: true, species: "deer", edible: false, uses: ["hide"] }) }))).toContain("Sert à : la vendre");
+    expect(avec(createElement(PlanteDuSac, { item: ligne("Épée", undefined) }))).toBe("");
   });
 });

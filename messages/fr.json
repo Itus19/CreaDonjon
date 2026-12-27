@@ -2165,6 +2165,15 @@
       "derniereFois": "Dernière fois",
       "jour": "jour {jour}",
       "inconnu": "inconnu",
+      "planteInconnue": "plante inconnue",
+      "sertASac": "Sert à : {usages}",
+      "frais": "se garde trois jours",
+      "gouter": "Goûter",
+      "gouterAide": "Une bouchée suffit à savoir ce que c'est, bon ou mauvais.",
+      "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
+      "etudier": "Étudier",
+      "etudierAide": "Un test de Nature par plante et par jour ; le matériel d'herboriste aide.",
+      "etudierPhrase": "J'étudie la plante inconnue ({signes}).",
       "familles": {
         "small_game": "petit gibier",
         "big_game": "gros gibier",
@@ -2185,7 +2194,8 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
-        "magic": "la magie"
+        "magic": "la magie",
+        "hide": "la vendre"
       },
       "saisons": {
         "spring": "printemps",
@@ -2235,13 +2245,6 @@
       "obeir": "Obéir"
     },
     "bandeauTour": {
-      "aria": "Ce qui reste de ton tour",
-      "titre": "Ton tour :",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
-      "bonus": "Action bonus",
-      "metres": "{metres, number} m",
-      "depensee": "dépensée",
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },

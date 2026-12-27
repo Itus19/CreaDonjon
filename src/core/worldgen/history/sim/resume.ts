@@ -3,6 +3,7 @@ import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/hi
 import type { Simulation } from "./pas";
 import { eventId, idOf } from "./journal";
 import { moresAuRang } from "./moeurs";
+import { natureAuRang } from "./nature";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -214,5 +215,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       })
     : [];
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(money.length > 0 ? { money } : {}) };
+  // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
+  const nat = state.nature;
+  const nature: NonNullable<HistorySummary["present"]>["nature"] =
+    nat &&
+    monde.siteIds.flatMap((siteId, i) => {
+      const rang = state.sites[i].founded ? natureAuRang(nat, i) : null;
+      return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
+    });
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(money.length > 0 ? { money } : {}) };
 }
