@@ -1,0 +1,19 @@
+/**
+ * V4-5 (spec app-sur-le-poste P5) — la fenêtre n'est pas un navigateur : elle
+ * n'affiche que l'app locale. Une autre adresse du web s'ouvre dans le
+ * navigateur de la personne ; le reste (`file:`, `javascript:`, programmes…)
+ * est refusé.
+ */
+export type Destination = "app" | "navigateur" | "refus";
+
+export function destination(adresse: string, origineLocale: string): Destination {
+  if (!URL.canParse(adresse)) return "refus";
+  const url = new URL(adresse);
+  if (url.origin === origineLocale) return "app";
+  return url.protocol === "https:" || url.protocol === "http:" || url.protocol === "mailto:" ? "navigateur" : "refus";
+}
+
+/** Ce qu'une page peut demander à l'ordinateur : copier un texte, passer en plein écran. Ni caméra, ni micro, ni position, ni notification. */
+export function permissionAccordee(permission: string): boolean {
+  return permission === "clipboard-sanitized-write" || permission === "fullscreen";
+}
