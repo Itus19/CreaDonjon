@@ -53,6 +53,17 @@ export function consentAuSort(attitude: AttitudeDnd): boolean {
   return ATTITUDES_QUI_CONSENTENT.includes(attitude);
 }
 
+/** Les compétences des tests sociaux (Charisme) : celles que l'Avantage d'une source charmeuse touche. */
+export const COMPETENCES_SOCIALES = ["deception", "intimidation", "performance", "persuasion"] as const;
+
+/**
+ * V4-195 (Charme-personne, état Charmé, brique `source_link.source_social_advantage`) — la créature charmée par
+ * `sourceId` : sa source a l'Avantage aux tests sociaux contre elle. Lu sur ses effets posés (l'état et sa source).
+ */
+export function charmeeParLaSource(effets: readonly { conditions: readonly string[]; source: string }[], sourceId: string): boolean {
+  return effets.some((e) => e.source === sourceId && e.conditions.includes("charmed"));
+}
+
 export interface CreatureInfluencee {
   attitude: AttitudeDnd;
   /** En combat : son esprit (ADR 0122) ; hors combat, `null`. */

@@ -209,3 +209,9 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - Les dés radiants du niveau s'ajoutent à la touche, doublés au critique.
 - **Cases de toile brûlées sur le plan**, sur le modèle d'une brèche de mur, donc sans esquisse : la zone du plan porte `toile {cases, brulees}`. Une case brûlée se dessine comme le fond du plan, bordée de pointillés ; une case qui brûle encore est teintée de danger.
 - Dernière limite comblée ensuite (demande de l'auteur) : à la table, le sort de zone d'un monstre enflamme toute son aire, posée au centre des cibles cochées, ou partant du monstre vers ce centre pour un cône ou une ligne (`auFeuDesCiblesCochees`).
+
+## Fait, trentième lot : les sorts du domaine de la Ruse (nouvelle PR, 27 décembre)
+
+Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invisibilité, Passage sans trace, Motif hypnotique, Antidétection), deux lacunes restaient :
+- **Passage sans trace** : « ne laisse aucune trace ». En solo, un PNJ qui piste le personnage portant le sort échoue sans dé (`sansTraces`, `passageSansTrace.ts`, lu dans `jouerJetDePnj`).
+- **Charmé** (Charme-personne) : la source a l'Avantage aux tests sociaux contre le porteur. En solo, le test de Tromperie, Intimidation, Représentation ou Persuasion du personnage sur la créature qu'il a charmée prend l'Avantage (`charmeeParLaSource`). À la table, le test social n'a pas de cible : l'Avantage se coche à la main dans l'outil de dés.

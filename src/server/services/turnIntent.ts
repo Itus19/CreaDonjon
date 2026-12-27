@@ -87,7 +87,7 @@ import {
 } from "@/src/server/services/checkRolls";
 import { resolveBlockReferences } from "@/src/server/services/referenceChips";
 import { getSceneState } from "@/src/server/repos/sceneStates";
-import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
+import { charmeeParLaSource, COMPETENCES_SOCIALES, DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
@@ -1756,6 +1756,11 @@ export async function proposeIntentRequest(
     basis.what = `${basis.what}, ${influence.note}`;
     if (influence.avantage !== "normal") basis.advantage = combinerTous(basis.advantage ?? choice.advantage, influence.avantage);
   }
+  // V4-195 (Charmé) : la créature que le personnage a charmée lui accorde l'Avantage aux tests sociaux contre elle.
+  if (choice.kind === "skill_check" && (COMPETENCES_SOCIALES as readonly string[]).includes(choice.actionId) && target && (await charmeeParLePj(supabase, { campaignId: params.campaignId, pjEntityId: params.entityId, targetId: target.id }))) {
+    basis.advantage = combinerTous(basis.advantage ?? choice.advantage, "advantage");
+    basis.what = `${basis.what} (${target.label} est sous son charme : avantage)`;
+  }
   // La Tromperie garde son DD opposé (V3.2-82) ; les autres influences prennent celui de la règle.
   const ddInfluence = influence?.kind === "test" && !(choice.kind === "skill_check" && choice.actionId === "deception") ? influence.dd : null;
 
@@ -2739,4 +2744,17 @@ async function resoudreInitiative(
     actor: "system",
   });
   return { record: { kind: "roll", facts, eventId, detail: payload, effects: [] }, chained };
+}
+
+/**
+ * V4-195 (Charmé) — la cible (présent `entity:` ou ligne `participant:`) porte-t-elle un charme du personnage ?
+ * Coût (QUOTAS) : une lecture des effets de la cible, seulement pour un test social qui la vise.
+ */
+async function charmeeParLePj(supabase: TypedClient, p: { campaignId: string; pjEntityId: string; targetId: string }): Promise<boolean> {
+  const entite = p.targetId.startsWith("entity:") ? p.targetId.slice("entity:".length) : null;
+  const ligne = p.targetId.startsWith("participant:") ? p.targetId.slice("participant:".length) : null;
+  if (!entite && !ligne) return false;
+  const rows = await listFeatureEffectsForBearers(supabase, { campaignId: p.campaignId, entityIds: entite ? [entite] : [], participantIds: ligne ? [ligne] : [] });
+  const effets = rows.flatMap((r) => effectFromRow(r, entite ?? `participant:${ligne}`) ?? []);
+  return charmeeParLaSource(effets, p.pjEntityId);
 }
