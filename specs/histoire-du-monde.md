@@ -268,6 +268,7 @@ La **capacité** d'une ville de la carte est `1,15 × sa population de la carte`
 
 - Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
 - Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- *Fait (V4-231)* : les faits politiques aussi. Une sécession, un soulèvement ou un effondrement porte `instabilite` (le facteur le plus lourd, et depuis quand) ; une source qui s'écrit plus tard que son effet (une famine, une guerre s'écrivent à leur fin) est reliée après la simulation, par `relierLesCauses`.
 - On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
 - Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
 
