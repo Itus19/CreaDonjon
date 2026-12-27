@@ -61,6 +61,8 @@ exiger(ecoute.length === 1 && ecoute[0].includes(`127.0.0.1:${port}`), "le serve
 
 // `sharp` sous Electron pour Windows : l'image d'un téléversement passe par lui.
 const image = `const s=require(${JSON.stringify(join(installe, "resources/app/node_modules/sharp"))});s({create:{width:64,height:64,channels:3,background:"red"}}).webp().toBuffer().then(b=>console.log(b.subarray(8,12).toString()))`;
+// L'Electron de développement ne se télécharge qu'à la demande ; l'exécutable livré refuse, lui, de servir de Node.
+execFileSync(process.execPath, [join(POSTE, "node_modules/electron/install.js")], { stdio: "inherit" });
 const sortieImage = execFileSync(join(POSTE, "node_modules/electron/dist/electron.exe"), ["-e", image], { env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" }, encoding: "utf8" });
 exiger(sortieImage.trim() === "WEBP", "une image se convertit avec le `sharp` livré");
 
