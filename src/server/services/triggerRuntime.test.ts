@@ -70,6 +70,12 @@ describe("buildActorState", () => {
     expect(n).toMatchObject({ "ability.cha": 4, "ac": 15, "speed": 30, "proficiency": 3, "hp.max": 27 });
   });
 
+  it("V4-197 : expose le niveau de personnage et celui de chaque classe (`level`, `class.<cle>.level`)", () => {
+    const n = buildActorState({ ...sheet, prerequisiteFacts: { level: 11, classLevels: { warlock: 10, fighter: 1 } } } as unknown as DerivedSheet).numbers;
+    expect(n).toMatchObject({ level: 11, "class.warlock.level": 10, "class.fighter.level": 1 });
+    expect(buildActorState(sheet).numbers["level"]).toBeUndefined();
+  });
+
   it("reprend les conditions de l'etat d'execution, que `has_condition` interroge", () => {
     expect(buildActorState(sheet, runtime).conditions).toEqual(["concentrating", "prone"]);
   });

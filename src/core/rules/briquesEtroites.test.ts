@@ -571,3 +571,28 @@ describe("H9 — l'Épuisement qui tue (`mortParEpuisement`)", () => {
     expect(mortParEpuisement(etat(6, 3)).mort).toBe(false);
   });
 });
+
+describe("V4-197 (Vengeance aveuglante) — un soin de la moitié du maximum de la cible", () => {
+  it("`half_of_max` : la moitié du maximum, arrondie à l'inférieur ; maximum inconnu : la formule écrite", () => {
+    const r = runEffectList({
+      effects: [{ action: "heal", who: "target", amount: { op: "num", value: 1 }, half_of_max: true }],
+      durableEffects: [],
+      actorId: "lanceur",
+      targetIds: ["a", "b"],
+      ctx: {
+        actors: {
+          lanceur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 0, "hp.max": 31 } },
+          b: { conditions: [], features: [], numbers: {} },
+        },
+      },
+      originId: "vengeance",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 15], ["b", 1]]);
+  });
+});

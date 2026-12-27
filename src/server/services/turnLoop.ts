@@ -394,6 +394,8 @@ export async function playTurn(
     choice: IntentChoice;
     /** V4-114 (esquisse solo A) : l'ordre que suit le personnage ce tour (`conduiteDuTourDuPj`, lu par la route). */
     sousConduite?: NonNullable<Awaited<ReturnType<typeof conduiteDuTourDuPj>>>;
+    /** V4-197 (Vengeance aveuglante) : ce qui a joué avant le tour (le personnage relevé), en tête de ses changements. */
+    faitsAvant?: readonly string[];
   }
 ): Promise<ServerTurnOutcome | { error: IntentErrorReason }> {
   // V3.2-246 : une ligne de mesure par étape sous CREADONJON_MESURE=1, rien sinon.
@@ -402,7 +404,7 @@ export async function playTurn(
   // ici, puis passée à la résolution et à l'application du tour.
   // V4-191 : une question de Vigilant laissée sans réponse (embuscade) vaut « Garder » ; les plus rapides jouent d'abord.
   // V4-197 (Chaos maîtrisé) : un double tirage laissé sans réponse garde le premier dé ; les PNJ qui l'attendaient jouent.
-  const avantVigilant = [...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
+  const avantVigilant = [...(params.faitsAvant ?? []), ...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   marque("contexte du personnage");
   if (!ctx) return { error: "not_found" };

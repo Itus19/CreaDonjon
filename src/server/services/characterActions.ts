@@ -1517,7 +1517,8 @@ async function restTriggersPatch(
       ...(out.error ? [`Déclencheurs interrompus : ${out.error.message}`] : []),
     ];
     return {
-      patch: { hp: { current: result.state.hp.current }, conditions: result.state.conditions, inspiration: result.state.inspiration },
+      // V4-197 (Résilience céleste) : les PV temporaires d'un déclencheur de repos.
+      patch: { hp: { current: result.state.hp.current, temp: result.state.hp.temp }, conditions: result.state.conditions, inspiration: result.state.inspiration },
       notes,
     };
   } catch (err) {

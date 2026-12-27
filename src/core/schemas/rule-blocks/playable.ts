@@ -261,6 +261,11 @@ export const zSpellCastTrigger = z.object({
   spells: z.array(z.string().min(1)).min(1).max(20).optional(),
   /** V4-197 (Magie envoûtante) : seulement un sort lancé par l'action (son temps d'incantation), pas l'action Bonus ni la Réaction. */
   action_cast: z.literal(true).optional(),
+  /**
+   * V4-197 (Âme radiante) : seulement un sort qui inflige des dégâts de l'un de ces types (`radiant`, `fire`) : celui de
+   * sa formule, ou l'énergie choisie ou transmutée au lancer ; un sort sans type connu n'en propose pas.
+   */
+  damage_types: z.array(z.string().min(1)).min(1).max(13).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -283,12 +288,13 @@ export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
  */
 /** V4-197 (Déplacement exaltant) : `turn_ended`, une autre créature finit son tour (à `range` de celui qui réagit). */
 /** V4-197 (Branches de l'arbre) : `turn_started`, une autre créature commence son tour (à `range` de celui qui réagit). */
-export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended", "turn_started"] as const;
+/** V4-197 (Vengeance aveuglante) : `death_save`, on est sur le point de faire un jet contre la mort (en solo, joué avant le jet). */
+export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended", "turn_started", "death_save"] as const;
 export type ReactionEvent = (typeof REACTION_EVENTS)[number];
 export const EVENT_SUBJECTS = ["self", "ally", "enemy", "any"] as const;
 export type EventSubject = (typeof EVENT_SUBJECTS)[number];
 /** Les événements que l'on subit soi-même : leur sujet est toujours `self`. */
-const EVENEMENTS_SUR_SOI: readonly ReactionEvent[] = ["damaged", "drops_to_zero", "initiative"];
+const EVENEMENTS_SUR_SOI: readonly ReactionEvent[] = ["damaged", "drops_to_zero", "initiative", "death_save"];
 
 export const zEventTrigger = z
   .object({
@@ -305,7 +311,7 @@ export const zEventTrigger = z
     const chuteDUnAllie = t.event === "drops_to_zero" && t.subject === "ally";
     if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
     if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
-    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
+    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative" || t.event === "death_save") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
   });
 export type EventTrigger = z.infer<typeof zEventTrigger>;
 
