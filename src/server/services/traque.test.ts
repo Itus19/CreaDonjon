@@ -97,7 +97,7 @@ describe("V4-78 — la traque", () => {
   it("un jet raté et une bête absente du pays donnent la même réponse ; en ville, rien ne se traque", async () => {
     const rate = await traquer("Je traque un cerf", 1);
     expect(rate).toEqual(await traquer("Je traque un lion", 30));
-    expect(rate).toEqual({ minutes: 240, fait: "Quatre heures à chercher une piste : tu n'as rien trouvé.", piste: null });
+    expect(rate).toEqual({ minutes: 240, contree: "s1", contree: "s1", fait: "Quatre heures à chercher une piste : tu n'as rien trouvé.", piste: null });
     expect(await traquer("Je traque un cerf", 30, "ville")).toMatchObject({ minutes: null, piste: null });
     expect(await traquer("Je traque le voleur")).toBeNull();
   });
