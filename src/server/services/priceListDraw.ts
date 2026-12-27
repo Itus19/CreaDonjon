@@ -18,8 +18,8 @@ import { infoboxEntriesByPlace, placeChain } from "@/src/server/services/sceneGe
 import { getRuleEntryForWorld } from "@/src/server/services/rules";
 import { familleDuPlat } from "@/src/core/economie/plats";
 import { LEXIQUE_DES_PLATS_FR } from "@/src/i18n/denreesFr";
-import { villeDeLaScene } from "@/src/core/rules/scene";
 import { carteDeLaScene } from "@/src/server/services/marche";
+import { etalDuLieu } from "@/src/core/worldgen/placePresence";
 import type { Locale } from "@/src/i18n/request";
 
 type TypedClient = SupabaseClient<Database>;
@@ -61,23 +61,27 @@ async function lodgingPrice(supabase: TypedClient, worldId: string, tier: string
  * Coût (docs/QUOTAS.md) : une lecture des relations du monde, une des
  * infobox de la chaîne de lieux, une recherche de l'entité des générateurs et
  * de la section, le tirage lui-même (une lecture par table de la section),
- * et la résolution d'une fiche de règle. Appelé sur un geste, jamais en boucle.
+ * et la résolution d'une fiche de règle. Un marché ou une herboristerie (V4-80)
+ * s'arrête aux deux premières lectures. Appelé sur un geste, jamais en boucle.
  */
 export async function drawPriceListForLocation(
   supabase: TypedClient,
-  params: { worldId: string; locationId: string; locale: Locale }
+  params: { worldId: string; locationId: string; name: string; locale: Locale }
 ): Promise<{ data: PriceListBlockData } | { error: PriceListDrawError }> {
+  const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
+  const chain = placeChain(params.locationId, edges);
+  const places = await infoboxEntriesByPlace(supabase, chain);
+  const seed = seedFromId(params.locationId);
+  // V4-80 : un marché ou une herboristerie ne garde que ce qu'il est ; ce qu'il vend se calcule d'après le pays et la semaine.
+  const shop = etalDuLieu(params.name, places[0] ?? []);
+  if (shop) return { data: { __v: 1, wealth: null, seed, shop, offers: [] } };
+
   const tool = GENERATOR_TOOLS.find((t) => t.key === TAVERN_TOOL_KEY);
   const generatorsEntity = await findEntityByKind(supabase, params.worldId, "generateur");
   if (!tool || !generatorsEntity) return { error: "no_generators" };
   const menuBlockId = await findGeneratorBlockIdByKey(supabase, generatorsEntity.id, MENU_SECTION_KEY);
   if (!menuBlockId) return { error: "no_menu" };
 
-  const edges = await listPartOfRelationsForWorld(supabase, params.worldId);
-  const chain = placeChain(params.locationId, edges);
-  const places = await infoboxEntriesByPlace(supabase, chain);
-
-  const seed = seedFromId(params.locationId);
   const rng = new SeededRng(seed);
   const variant = resolveSceneVariant(tool.variants ?? [], places, {}, rng);
   const variantKeys = Object.fromEntries(Object.entries(variant).map(([axis, v]) => [axis, v.key]));
@@ -119,7 +123,7 @@ export async function drawPriceListForBlock(
   if (block.block_type !== "price_list") return { error: "not_a_price_list" };
   const entity = await getEntityById(supabase, block.entity_id);
   if (!entity) return { error: "not_found" };
-  return drawPriceListForLocation(supabase, { worldId: entity.world_id, locationId: entity.id, locale: params.locale });
+  return drawPriceListForLocation(supabase, { worldId: entity.world_id, locationId: entity.id, name: entity.name, locale: params.locale });
 }
 
 /**
@@ -153,7 +157,7 @@ export async function drawPriceListForScene(
 
   const auPrixDIci = async (carte: PriceListBlockData): Promise<PriceListBlockData> => ({
     ...carte,
-    offers: (await carteDeLaScene(supabase, { worldId: params.worldId, offers: carte.offers, scene })).offers,
+    offers: (await carteDeLaScene(supabase, { worldId: params.worldId, campaignId: params.campaignId, carte, scene })).offers,
   });
 
   const existing = await listBlocksByTypeForEntities(supabase, [location.id], "price_list");
@@ -164,7 +168,7 @@ export async function drawPriceListForScene(
     return { error: "write_failed" };
   }
 
-  const drawn = await drawPriceListForLocation(supabase, { worldId: params.worldId, locationId: location.id, locale: params.locale });
+  const drawn = await drawPriceListForLocation(supabase, { worldId: params.worldId, locationId: location.id, name: location.name, locale: params.locale });
   if ("error" in drawn) return drawn;
   const written = await createBlockWithData(supabase, {
     entityId: location.id,
