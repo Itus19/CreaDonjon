@@ -7,6 +7,7 @@ import {
 import {
   DD_DU_MARCHANDAGE, chargeDesBetes, coursDeLaVille, demandeLesPrix, issueDuMarchandage, marchandageDansLaPhrase, prixDeVente, rumeurDePrix, type ChargeEnRoute, type RumeurDePrix,
 } from "@/src/core/economie/negoce";
+import { estUnePeau, valeurDeLaPeau } from "@/src/core/nature/traque";
 import { denreeDeLaRecolte, valeurDeLEspece } from "@/src/core/nature/usages";
 import { itemCostPrice, priceCp } from "@/src/core/rules/priceList";
 import { anneeDuJourDeJeu, sceneCalendarDate, villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
@@ -79,7 +80,7 @@ export async function commerceDIci(
   const siteId = scene ? villeDeLaScene(scene) : null;
   const ouvert = scene !== null && comptoirOuvert(scene, p.archetypes);
   // V4-77 : une plante, un poisson, un collet se vendent si l'on sait ce que c'est (une inconnue, non).
-  const cueilli = (item: InventoryItem) => (item.wild?.known && item.wild.species ? { cp: valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
+  const cueilli = (item: InventoryItem) => (estUnePeau(item) && item.wild?.species ? { cp: valeurDeLaPeau(item.wild.species), famille: "cloth" as const } : item.wild?.known && item.wild.species ? { cp: valeurDeLEspece(item.wild.species, item.wild.family), famille: denreeDeLaRecolte(item.wild.species, item.wild.family) } : null);
   const prixDe = (item: InventoryItem): number | null => {
     if (item.wild) return cueilli(item)?.cp ?? null;
     const cle = cleDeRegle(item);

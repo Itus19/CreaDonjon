@@ -11,6 +11,10 @@ import { chargeDuMoyenLoue, type ChargeEnRoute } from "@/src/core/economie/negoc
 import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, phraseTropCharge, RAISON_FR } from "@/src/core/voyage/phrases";
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
+import type { CalendarConfig } from "@/src/core/calendar/types";
+import { betesDuPays, phraseDesTraces, type BetesDuPays } from "@/src/core/nature/betes";
+import { contreeDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
+import { CALENDRIER_SANS_SAISONS, dateDeNature, type Contree } from "@/src/core/nature/reserve";
 import type { GenreDeRencontre } from "@/src/core/voyage/rencontre";
 import type { Skill } from "@/src/core/rules/sheet";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
@@ -62,7 +66,7 @@ export interface TourDeRoute {
   /** V3.2-228 — le soir ou la nuit : la scène passe au campement (une pièce de la page de la route). */
   halte?: true;
   /** V3.2-227 — une rencontre hostile a arrêté la route : qui surgit, à faire prendre corps après le changement de lieu. */
-  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
+  rencontre?: { genre: GenreDeRencontre; terrain: TravelTerrain; seed: number; danger: RoadDanger; /** V4-78 : les bêtes de la contrée. */ pays?: BetesDuPays["rencontre"]; /** V4-240 : le bloc de la menace dont les créatures surgissent. */ menaceId?: string };
 }
 
 const refus = (fait: string, voyage?: Voyage): TourDeRoute => ({ minutes: null, voyage, faits: [fait], lieu: null, epuisement: 0 });
@@ -86,6 +90,8 @@ export async function preparerLaRoute(
     natifDeLAltitude?: boolean;
     /** V4-86 — ce que porte le personnage et ce qu'il peut porter, bêtes comprises ; `null` : pas de règle de charge. */
     charge?: ChargeEnRoute | null;
+    /** V4-78 — le calendrier du monde (déjà lu avec la météo) : la saison règle la réserve, donc les bêtes. `null` : une année sans saisons. */
+    calendrier?: CalendarConfig | null;
   }
 ): Promise<TourDeRoute | null> {
   const { scene, text } = p;
@@ -190,16 +196,31 @@ export async function preparerLaRoute(
   const menaces = await menacesSurLesRoutes(supabase, { worldId: p.worldId, places: carte.map.places });
   voyage = { ...voyage, menaces: menaces.length > 0 ? menaces : undefined };
   let arrete: ImprevuTire | null = null;
+  // V4-78 : les bêtes suivent la contrée du tronçon et sa réserve ; un calcul par bout de tronçon, sans lecture.
+  const parBout = new Map<string, { contree: Contree; betes: BetesDuPays } | null>();
+  const betesIci = (t: TronconDeVoyage, kmFaits: number) => {
+    const cle = `${cleDeRoute(t)}|${siteDuTroncon(t, kmFaits)}`;
+    if (!parBout.has(cle)) {
+      const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed);
+      parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) } : null);
+    }
+    return parBout.get(cle) ?? null;
+  };
   const faitsImprevus: string[] = [];
   const imprevu = (fin: { day: number; hour: number }, t: TronconDeVoyage, kmFaits: number): EffetImprevu | null => {
     // V3.2-232 — en mer, le catalogue de la mer ; les DD d'un jet y sont ceux de la côte.
     const terrain = t.kind === "sea" ? "coastal" : t.terrain;
     if (!terrain) return null;
     const menace = t.kind === "sea" ? null : menaceDuTroncon(menaces, t);
-    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}) } });
+    const pays = betesIci(t, kmFaits);
+    const tire = imprevuALHeure({ worldSeed: graine, danger, day: fin.day, hour: fin.hour, lieu: { cle: cleDeRoute(t), kind: t.kind, terrain, kmDeLaVille: Math.min(kmFaits, t.km - kmFaits), regime, ...(menace ? { menace: menace.stage } : {}), ...(pays ? { betes: pays.betes.facteur } : {}) } });
     if (!tire) return null;
     const type = typeImprevu(tire.key);
     if (!type) return null;
+    if (tire.genre === "signe") {
+      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed) : null) ?? type.phrase);
+      return null;
+    }
     if (arreteLaRoute(tire.genre)) {
       arrete = tire;
       faitsImprevus.push(type.phrase);
@@ -246,7 +267,9 @@ export async function preparerLaRoute(
         : tronconDeLArret.terrain
           ? tireArret.key === "menace"
             ? { genre: "menace", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, menaceId: menaceDuTroncon(menaces, tronconDeLArret)?.blockId }
-            : { genre: tireArret.key === "brigands" ? "brigands" : "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+            : tireArret.key === "brigands"
+              ? { genre: "brigands", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger }
+              : { genre: "bete", terrain: tronconDeLArret.terrain, seed: tireArret.seed, danger, pays: betesIci(tronconDeLArret, pas.voyage.kmFaits)?.betes.rencontre }
           : undefined
       : undefined;
   let epuisement = 0;

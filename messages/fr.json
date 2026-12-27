@@ -2238,6 +2238,7 @@
       "inconnu": "inconnu",
       "planteInconnue": "plante inconnue",
       "sertASac": "Sert à : {usages}",
+      "frais": "se garde trois jours",
       "gouter": "Goûter",
       "gouterAide": "Une bouchée suffit à savoir ce que c'est, bon ou mauvais.",
       "gouterPhrase": "Je goûte la plante inconnue ({signes}).",
@@ -2264,7 +2265,8 @@
         "aromatic": "parfumer",
         "dye": "teindre",
         "fodder": "nourrir les bêtes",
-        "magic": "la magie"
+        "magic": "la magie",
+        "hide": "la vendre"
       },
       "saisons": {
         "spring": "printemps",

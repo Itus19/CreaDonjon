@@ -15,7 +15,7 @@ import { niveauxDeLaContree, periodeDe, type Contree, type DateDeNature, type Ni
  * trouvailles. Un lieu vide et un jet raté donnent la même réponse (spec §2.6).
  */
 
-/** Les familles d'une heure de récolte : le gros gibier et les prédateurs se traquent (V4-78). */
+/** Les familles d'une heure de récolte : le gros gibier et les prédateurs se traquent (`traque.ts`). */
 export const FAMILLES_COMESTIBLES = ["fruits", "small_game", "fish", "roots", "mushrooms"] as const satisfies readonly ReserveFamily[];
 
 export interface EspecePossible {
@@ -204,6 +204,8 @@ export interface TrouvailleVue extends Trouvaille {
   known: boolean;
   /** Le nom écrit partout : le sien, celui du sosie, ou ses signes. */
   nom: string;
+  /** V4-78 — le dernier jour où une viande ou un poisson frais se mange. */
+  frais?: number;
   /** Règle 5 — combien de ces portions sont en vérité une autre espèce ; ne quitte jamais le serveur. */
   fausses?: { species: string; label: string; portions: number; place?: string };
   /** Règle 5 — la clé et le nom d'une plante inconnue, pour son secret ; `nom` n'en dit que les signes. */

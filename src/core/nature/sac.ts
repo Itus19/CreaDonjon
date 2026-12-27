@@ -45,7 +45,7 @@ export function usagesDeLEspece(species: string): readonly PlantUse[] {
   return PLANTS.find((p) => p.key === species)?.wild?.uses ?? [];
 }
 
-type Apport = Pick<TrouvailleVue, "key" | "nom" | "family" | "known" | "edible" | "uses" | "portions" | "fausses" | "vraie">;
+type Apport = Pick<TrouvailleVue, "key" | "nom" | "family" | "known" | "edible" | "uses" | "portions" | "fausses" | "vraie" | "frais">;
 
 /** Une ligne par espèce qu'on croit connaître, une par suite de signes sinon : la même récolte s'ajoute à la précédente. */
 export function ajouterAuSac(depart: SacEtSecrets, apports: readonly Apport[], dejaSecrets: SecretsDuSac, nouvelId: NouvelId): SacEtSecrets {
@@ -54,7 +54,8 @@ export function ajouterAuSac(depart: SacEtSecrets, apports: readonly Apport[], d
   const connus: SecretsDuSac = new Map([...dejaSecrets, ...secrets]);
   for (const t of apports) {
     if (t.portions <= 0) continue;
-    const k = items.findIndex((i) => i.wild && i.wild.known === t.known && (t.known ? i.wild.species === t.key : i.wild.family === t.family && "label" in i && i.label === t.nom));
+    // V4-78 : une viande d'un autre jour fait un autre tas, et une peau n'est pas de la viande.
+    const k = items.findIndex((i) => i.wild && i.wild.known === t.known && i.wild.fresh_until === t.frais && !i.wild.uses?.includes("hide") && (t.known ? i.wild.species === t.key : i.wild.family === t.family && "label" in i && i.label === t.nom));
     const ligne = k >= 0 ? items[k]! : null;
     if (ligne && !t.known) {
       items[k] = { ...ligne, qty: ligne.qty + t.portions };
@@ -75,7 +76,7 @@ export function ajouterAuSac(depart: SacEtSecrets, apports: readonly Apport[], d
       id,
       label: t.nom,
       qty,
-      wild: { family: t.family, known: t.known, ...(t.known ? { species: t.key, edible: t.edible, ...(t.uses.length > 0 ? { uses: [...t.uses] } : {}) } : {}) },
+      wild: { family: t.family, known: t.known, ...(t.known ? { species: t.key, edible: t.edible, ...(t.uses.length > 0 ? { uses: [...t.uses] } : {}) } : {}), ...(t.frais !== undefined ? { fresh_until: t.frais } : {}) },
     } as InventoryItem;
     if (k >= 0) items[k] = neuve;
     else items.push(neuve);
