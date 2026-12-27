@@ -3,7 +3,7 @@ import { ABSENTS_MAX, absentsDeLaVille, rattachesALaVille, type Absent } from "@
 import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { nouvellesNonDites, phraseDeNouvelle } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -26,7 +26,7 @@ import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
 import { buildGmQuestionContext } from "@/src/core/ai/gmQuestionContext";
-import { relationshipAxisLabel } from "@/src/core/psyche/bands";
+import { bandTierFor, relationshipAxisLabel } from "@/src/core/psyche/bands";
 import { zRelationshipBlockData } from "@/src/core/schemas/blocks/relationship";
 import { esquissesAilleurs, esquissesIci, pieceCourante, presentsAilleurs, presentsIci } from "@/src/core/rules/scenePresence";
 import { getSceneState } from "@/src/server/repos/sceneStates";
@@ -244,6 +244,12 @@ function vraiNomSecret(trueName: string): string {
   return `Son vrai nom est ${trueName}. Le personnage ne le connaît pas : ne l'écris pas, sauf si ce PNJ se présente ou qu'on le lui apprend.`;
 }
 
+/** Le mot de l'attitude générale ; `null` quand on ne sait rien : une personne inconnue ne se dit que si l'accueil de sa ville penche (V4-35). */
+function motDeLAttitude(value: number | null, connue: boolean): string | null {
+  if (value === null || (!connue && bandTierFor(value) === "neutral")) return null;
+  return relationshipAxisLabel(GENERAL_ATTITUDE_AXIS, value);
+}
+
 async function resolvePresentNpcs(
   supabase: TypedClient,
   params: {
@@ -256,6 +262,8 @@ async function resolvePresentNpcs(
     today?: Promise<GameDate | null>;
     /** V3.2-137 — le réglage « Récit » permet-il les scènes intimes ? Lu une fois par tour, à la demande (`docs/QUOTAS.md` Q1). */
     scenesIntimes?: () => Promise<boolean>;
+    /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
+    scene: SceneState | null;
   }
 ): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
@@ -315,11 +323,14 @@ async function resolvePresentNpcs(
   for (const p of others) {
     // V3.2-15 (ADR 0111) : le mot dit ce que le PNJ LAISSE VOIR ; ce qu'il ressent, s'il feint, part dans ses secrets.
     const attitude = attitudeById.get(p.entityId);
-    const value = attitude ? (attitude.facade?.[GENERAL_ATTITUDE_AXIS] ?? attitude.ressenti[GENERAL_ATTITUDE_AXIS]) : undefined;
+    // V4-35 : sans façade, l'accueil de sa ville compte tant qu'aucun vrai lien n'est fait.
+    const connue = attitude?.ressenti[GENERAL_ATTITUDE_AXIS] ?? null;
+    const facade = attitude?.facade?.[GENERAL_ATTITUDE_AXIS];
+    const value = facade ?? amitieDansLaScene(params.scene, p.entityId, connue);
     npcs.push({
       id: p.entityId,
       name: knownAs.get(p.entityId) ?? nameById.get(p.entityId) ?? p.entityId,
-      attitudeLabel: value === undefined ? null : relationshipAxisLabel(GENERAL_ATTITUDE_AXIS, value),
+      attitudeLabel: motDeLAttitude(value, connue !== null || facade !== undefined),
       zone: p.zone,
       ...(pronounsById.has(p.entityId) ? { pronouns: pronounsById.get(p.entityId) } : {}),
       ...(descriptionById.has(p.entityId) ? { description: descriptionById.get(p.entityId) } : {}),
@@ -430,11 +441,11 @@ async function resolveLifeNews(
   });
 }
 
-function sketchesAsNpcs(sketches: { id: string; name: string; trait: string; zone: TurnContextNpc["zone"]; disposition?: string }[]): TurnContextNpc[] {
-  return sketches.map((s) => {
+function sketchesAsNpcs(scene: SceneState): TurnContextNpc[] {
+  return esquissesIci(scene).map((s) => {
     // V3.2-64 : l'humeur qu'une narration a vue chez une esquisse, comme fait établi.
     const noticed = remarquesSurPnj({ objets: [], parle: null, humeur: s.disposition ?? null });
-    return { id: s.id, name: s.name, attitudeLabel: null, zone: s.zone, note: s.trait, ...(noticed ? { noticed } : {}) };
+    return { id: s.id, name: s.name, attitudeLabel: motDeLAttitude(amitieDansLaScene(scene, s.id, null), false), zone: s.zone, note: s.trait, ...(noticed ? { noticed } : {}) };
   });
 }
 
@@ -979,7 +990,7 @@ export async function buildSoloTurnContext(
   const [locationEntity, presents, allQuests, history, player, money, locationPage, moveTargets, elsewhere, weatherCtx] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
-      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes })
+      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveAllQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
@@ -1031,8 +1042,8 @@ export async function buildSoloTurnContext(
   const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
   const retour = scene?.retourEnVille && scene.life?.cityId === scene.retourEnVille.cityId && scene.life.locationId === scene.locationId ? [{ name: scene.retourEnVille.nom, text: scene.retourEnVille.secret }] : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour];
-  const npcs = [...realNpcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene)];
+  const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));
@@ -1123,12 +1134,12 @@ export async function buildSoloGmQuestionContext(
   const [locationEntity, presents, quests, recentNarrations] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
-      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene) })
+      ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), scene })
       : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
     resolveQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, null).then((h) => h.narrations),
   ]);
-  const npcs = [...presents.npcs, ...sketchesAsNpcs(scene ? esquissesIci(scene) : [])];
+  const npcs = [...presents.npcs, ...(scene ? sketchesAsNpcs(scene) : [])];
 
   return {
     text: buildGmQuestionContext({

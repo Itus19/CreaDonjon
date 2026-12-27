@@ -5,6 +5,7 @@ import type { Skill } from "@/src/core/rules/abilities";
 import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitSansTest, influenceEnAttente, influenceExigeDEtreCompris, lireDemande, nomsDesLangues, testDInfluence, type AttitudeDnd } from "@/src/core/rules/influence";
 import { etudeDeLaCreature } from "@/src/core/rules/etudier";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
+import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -36,7 +37,7 @@ export type InfluenceALaPose =
  * V4-90 — un test de Charisme (ou de Dressage) du personnage solo sur un
  * présent de la scène est l'action Influence (option A de l'auteur) : la
  * demande, lue par le lexique fermé, croisée avec son attitude (axe amitié ;
- * en combat, son camp) et, en combat, son but et son moral. Accord ou refus
+ * en combat, son camp ; V4-35 : l'accueil de sa ville tant qu'ils ne se connaissent pas) et, en combat, son but et son moral. Accord ou refus
  * sans test ; sinon le DD et l'avantage de la règle 2024. `null` : pas une
  * influence (autre compétence, Dressage sur un humanoïde). Coût : le bloc de
  * stats du présent, son attitude envers le personnage, la scène ; en combat,
@@ -60,7 +61,7 @@ export async function influenceALaPose(
     const pj = lignes.find((l) => l.entity_id === p.pcEntityId);
     if (pnj && pj) camp = pnj.is_ally === pj.is_ally ? "allie" : "ennemi";
   }
-  const attitude = attitudeDnd({ amitie: typeof axe === "number" ? axe : null, camp });
+  const attitude = attitudeDnd({ amitie: amitieDansLaScene(scene, p.npcId, typeof axe === "number" ? axe : null), camp });
   const esprit = scene?.combatMinds?.esprits[p.npcId];
   const demande = lireDemande(p.text, DEMANDES_FR);
   // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu.

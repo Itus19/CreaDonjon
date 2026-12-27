@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { cleServiceRole } from "@/lib/supabase/cleService";
 
 /**
  * Client service-role : contourne TOUTE la RLS, sur TOUTES les tables.
@@ -42,7 +43,7 @@ import type { Database } from "@/src/types/database";
 export const createShareLinkServiceClient = cache(function createShareLinkServiceClient() {
   return createSupabaseClient<Database>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.SUPABASE_SERVICE_ROLE_KEY!,
+    cleServiceRole(),
     { auth: { persistSession: false } },
   );
 });

@@ -2,6 +2,7 @@ import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
 import { idOf } from "./journal";
+import { moresAuRang } from "./moeurs";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -128,8 +129,8 @@ export const REFUGIES_ANS = 10;
  * V3.2-195 (spec §7.5) — le présent que le jeu lit : par ville de la carte
  * frappée récemment, sa famine, son épidémie et ses réfugiés ; par État
  * vivant, sa stabilité et sa guerre en cours ; par région, l'écart de
- * température et la sécheresse en cours. Lu dans l'état final et le journal,
- * sans dé. Seules les villes touchées y entrent, pour peser peu.
+ * température et la sécheresse en cours ; V4-35 : les mœurs de chaque ville. Lu dans l'état final et le journal,
+ * sans dé. Seules les villes touchées entrent dans `towns`, pour peser peu.
  */
 export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, presentYear?: number): NonNullable<HistorySummary["present"]> {
   const { state, monde, journal } = sim;
@@ -194,5 +195,12 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     w.occupees.filter((_, k) => (w.prisesEn[k] ?? -Infinity) >= present - 1).flatMap((i) => (monde.siteIds[i] === undefined ? [] : [monde.siteIds[i]])),
   ]);
 
-  return { towns, states, regions, wars };
+  // V4-35 : les mœurs des villes qui vivent, et celles dont chaque peuple est parti.
+  const m = state.moeurs;
+  const mores: NonNullable<HistorySummary["present"]>["mores"] = m && {
+    towns: monde.siteIds.flatMap((siteId, i) => (state.sites[i].founded ? [[siteId, moresAuRang(m.villes, i)] as [string, ReturnType<typeof moresAuRang>]] : [])),
+    peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
+  };
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}) };
 }

@@ -21,7 +21,7 @@ vi.mock("@/src/server/services/combatPositions", () => ({
   },
 }));
 vi.mock("@/src/server/services/deplacementForceSolo", () => ({ metresFr: (m: number) => `${String(m).replace(".", ",")} m` }));
-vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
+vi.mock("@/src/server/services/engineSigning", () => ({ cleDesJetons: () => ({ id: "k", secret: Buffer.alloc(32, 7) }) }));
 
 const { jouerDeplacementsForces } = await import("./deplacementForceTable");
 const { annonceDePoussee } = await import("./annonceDePoussee");

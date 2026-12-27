@@ -30,7 +30,7 @@ import type { Locale } from "@/src/i18n/request";
 import { vitesseRalentie } from "@/src/core/rules/weaponMastery";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
-import { applySignedEngineChange, engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { applySignedEngineChange, cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lirePlacement } from "@/src/server/services/jetonsDeDeplacement";
 import { typeDeLaLigne } from "@/src/server/services/typesDesSources";
 import { serverRng } from "@/src/server/services/rng";
@@ -645,7 +645,7 @@ export async function placerUnJetonSigne(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; userId: string; jeton: string; locale: Locale },
 ): Promise<{ ok: true; participantId: string; position: Point } | { ok: false; reason: "invalid_token" | "not_found" | "ended" | "not_yours" | "refused" }> {
-  const lu = lirePlacement(params.jeton, engineSigningKeyFromEnv());
+  const lu = lirePlacement(params.jeton, cleDesJetons());
   if (!lu || lu.combat !== params.combatId) return { ok: false, reason: "invalid_token" };
   const combat = await getCombatById(supabase, params.combatId);
   if (!combat || combat.campaign_id !== params.campaignId) return { ok: false, reason: "not_found" };

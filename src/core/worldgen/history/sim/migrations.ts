@@ -2,6 +2,7 @@ import { etatsEnGuerre, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
+import { accueillirMoeurs, appliquerArriveesMoeurs, facteurDAccueil, type TravailMoeurs } from "./moeurs";
 import { accueillirReligion, appliquerArriveesReligion, type TravailReligions } from "./religions";
 
 /**
@@ -117,12 +118,15 @@ export interface TravailMigrations {
   poids: Float64Array;
   /** V3.2-199 — les religions arrivées avec les migrants (absentes sans religions). */
   religions?: TravailReligions;
+  /** V4-35 — les mœurs arrivées avec les migrants. */
+  moeurs?: TravailMoeurs;
 }
 
 export function travailMigrations(
   monde: MondeSim,
   nbParts: number,
   religions?: TravailReligions,
+  moeurs?: TravailMoeurs,
 ): TravailMigrations {
   const n = monde.siteIds.length;
   const cles = monde.regionIds.length * CAUSES_DE_DEPART.length;
@@ -137,6 +141,7 @@ export function travailMigrations(
     difficile: new Uint8Array(n),
     poids: new Float64Array(Math.max(1, ...monde.voisins.map((v) => v.length))),
     ...(religions ? { religions } : {}),
+    ...(moeurs ? { moeurs } : {}),
   };
 }
 
@@ -199,7 +204,7 @@ export function migrer(
     for (let v = 0; v < voisins.length; v++) {
       const j = voisins[v];
       poids[v] = state.sites[j].founded
-        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v])
+        ? attraitDe(p.pop[j], monde.capacite[j], difficile[j] === 1, km[v]) * facteurDAccueil(state, j)
         : 0;
       total += poids[v];
     }
@@ -222,6 +227,7 @@ export function migrer(
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
       accueillirReligion(state, travail.religions, j, i, venus);
+      accueillirMoeurs(state, travail.moeurs, j, i, venus);
       const fuyards = (fuite * poids[v]) / total;
       if (
         cle >= 0 &&
@@ -245,6 +251,7 @@ export function migrer(
       partsArrivees[j * K + k] = 0;
     }
     appliquerArriveesReligion(state, travail.religions, j, p.pop[j], venus);
+    appliquerArriveesMoeurs(state, travail.moeurs, j, p.pop[j], venus);
     p.pop[j] = total;
     arrivees[j] = 0;
   }

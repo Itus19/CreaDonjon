@@ -1,10 +1,13 @@
 import "server-only";
-import { createHmac, randomUUID, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { canonicalJson, zEngineTrapSpring, zEngineChange, zEngineReadRequest, zEngineRaiseDead, zEngineUsageChange, zEngineWindowOpen, zEngineWindowResume, type EngineChange } from "@/src/core/rules/engineChange";
+import { modePoste } from "@/lib/poste/mode";
+import { corpsASigner, type DemandeDeSignature } from "@/src/core/rules/demandeDeSignature";
+import { canonicalJson, zEngineChange, zEngineReadRequest, type EngineChange } from "@/src/core/rules/engineChange";
 import { applyEngineChange, readCombatTrapsSigned, springTrapSigned, openRollWindowSigned, readCombatEffectsSigned, readCombatSigned, raiseDeadSigned, readCombatStatblocksSigned, resumeRollWindowSigned, setParticipantUsageSigned, type CombatParticipantRow } from "@/src/server/repos/engineChanges";
+import { demanderSignatureAuPortail } from "@/src/server/services/signatureAuPortail";
 import type { ActiveEffectRow } from "@/src/server/repos/activeEffects";
 
 type TypedClient = SupabaseClient<Database>;
@@ -49,9 +52,32 @@ export function signEngineChange(
   return { payload, signature: createHmac("sha256", key.secret).update(payload, "utf8").digest("hex") };
 }
 
+/** V4-4 : signe une demande avec cette clé ; jette si son corps ne respecte pas le schéma de son genre. */
+export function signerAvecLaCle(demande: DemandeDeSignature, key: EngineSigningKey): { payload: string; signature: string } {
+  return signBody(corpsASigner(demande, { key_id: key.id, nonce: randomUUID(), issued_at: new Date().toISOString() }), key);
+}
+
+/** V4-4 (ADR 0187) : le portail signe avec sa clé ; un poste, qui ne l'a pas, le lui demande. */
+async function signer(supabase: TypedClient, demande: DemandeDeSignature): Promise<{ payload: string; signature: string }> {
+  if (modePoste()) return demanderSignatureAuPortail(supabase, demande);
+  return signerAvecLaCle(demande, engineSigningKeyFromEnv());
+}
+
+/**
+ * V4-4 — la clé des jetons que CE serveur signe et relit lui-même (dégâts,
+ * placement, téléportation, réserve) : la base ne les voit pas. Sur un poste,
+ * une clé jetable tirée au démarrage suffit ; un jeton ne survit pas à un
+ * redémarrage. Gardée sur `globalThis` : chaque route a sa copie du module.
+ */
+const PORTE_CLE = globalThis as typeof globalThis & { cleDesJetonsDuPoste?: EngineSigningKey };
+export function cleDesJetons(): EngineSigningKey {
+  if (!modePoste()) return engineSigningKeyFromEnv();
+  return (PORTE_CLE.cleDesJetonsDuPoste ??= { id: "poste", secret: randomBytes(32) });
+}
+
 /** Signe avec la clé de l'environnement et applique, avec le client de l'utilisateur. */
 export async function applySignedEngineChange(supabase: TypedClient, params: { campaignId: string; changes: EngineChangeLine[]; nonce?: string }): Promise<void> {
-  const { payload, signature } = signEngineChange(params, engineSigningKeyFromEnv());
+  const { payload, signature } = await signer(supabase, { genre: "changement", ...(params.nonce ? { nonce: params.nonce } : {}), corps: { campaign_id: params.campaignId, changes: params.changes } });
   await applyEngineChange(supabase, payload, signature);
 }
 
@@ -68,6 +94,10 @@ export function signEngineRead(params: { campaignId: string; combatId: string; n
   return { payload, signature: createHmac("sha256", key.secret).update(payload, "utf8").digest("hex") };
 }
 
+function demandeDeLecture(params: { campaignId: string; combatId: string }): DemandeDeSignature {
+  return { genre: "lecture", corps: { campaign_id: params.campaignId, combat_id: params.combatId } };
+}
+
 function signBody(body: unknown, key: EngineSigningKey): { payload: string; signature: string } {
   const payload = canonicalJson(body);
   return { payload, signature: createHmac("sha256", key.secret).update(payload, "utf8").digest("hex") };
@@ -78,24 +108,20 @@ export async function openRollWindow(
   supabase: TypedClient,
   params: { campaignId: string; window: { combat_id: string | null; kind: "attack" | "save" | "check" | "damage"; label: string; view: Record<string, unknown>; choices: ({ user_id: string | null } & Record<string, unknown>)[]; state: Record<string, unknown> } },
 ): Promise<string> {
-  const key = engineSigningKeyFromEnv();
-  const body = zEngineWindowOpen.parse({ key_id: key.id, nonce: randomUUID(), issued_at: new Date().toISOString(), campaign_id: params.campaignId, window: params.window });
-  const { payload, signature } = signBody(body, key);
+  const { payload, signature } = await signer(supabase, { genre: "fenetre_ouvrir", corps: { campaign_id: params.campaignId, window: params.window } });
   return openRollWindowSigned(supabase, payload, signature);
 }
 
 /** V3.1-160 — l'état figé d'une fenêtre fermée, une seule fois, pour l'auteur du jet. */
 export async function resumeRollWindowState(supabase: TypedClient, params: { campaignId: string; windowId: string }): Promise<unknown> {
-  const key = engineSigningKeyFromEnv();
-  const body = zEngineWindowResume.parse({ key_id: key.id, nonce: randomUUID(), issued_at: new Date().toISOString(), campaign_id: params.campaignId, window_id: params.windowId });
-  const { payload, signature } = signBody(body, key);
+  const { payload, signature } = await signer(supabase, { genre: "fenetre_reprendre", corps: { campaign_id: params.campaignId, window_id: params.windowId } });
   return resumeRollWindowSigned(supabase, payload, signature);
 }
 
 /** Lit les participants d'un combat au nom d'un joueur : la base ne les rend qu'à une demande signée. */
 /** V3.1-130 (ADR 0073) : les effets du combat, pour un joueur qui ne les lit pas (même demande signée que les participants). */
 export async function readCombatEffectsForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<ActiveEffectRow[]> {
-  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  const { payload, signature } = await signer(supabase, demandeDeLecture(params));
   return readCombatEffectsSigned(supabase, payload, signature);
 }
 
@@ -104,7 +130,7 @@ export async function readCombatEffectsForEngine(supabase: TypedClient, params: 
  * un PNJ du wiki au bloc réservé au MJ. Ce que le moteur en tire (« peut contrer ») n'est jamais rendu tel quel.
  */
 export async function readCombatStatblocksForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<{ entity_id: string; data: unknown }[]> {
-  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  const { payload, signature } = await signer(supabase, demandeDeLecture(params));
   return readCombatStatblocksSigned(supabase, payload, signature);
 }
 
@@ -113,37 +139,33 @@ export async function setParticipantUsageForEngine(
   supabase: TypedClient,
   params: { campaignId: string; participantId: string; resourcesUsed?: Record<string, number>; concentration?: { label: string } | null }
 ): Promise<void> {
-  const key = engineSigningKeyFromEnv();
-  const body = zEngineUsageChange.parse({
-    key_id: key.id,
-    nonce: randomUUID(),
-    issued_at: new Date().toISOString(),
-    campaign_id: params.campaignId,
-    participant_id: params.participantId,
-    ...(params.resourcesUsed ? { resources_used: params.resourcesUsed } : {}),
-    ...(params.concentration !== undefined ? { concentration: params.concentration } : {}),
+  const { payload, signature } = await signer(supabase, {
+    genre: "usages",
+    corps: {
+      campaign_id: params.campaignId,
+      participant_id: params.participantId,
+      ...(params.resourcesUsed ? { resources_used: params.resourcesUsed } : {}),
+      ...(params.concentration !== undefined ? { concentration: params.concentration } : {}),
+    },
   });
-  const { payload, signature } = signBody(body, key);
   await setParticipantUsageSigned(supabase, payload, signature);
 }
 
 /** V4-175 — relever une fiche ou une ligne au nom d'une joueuse : PV rendus, jets contre la mort remis à zéro, Inconscient levé. */
 export async function raiseDeadForEngine(supabase: TypedClient, params: { campaignId: string; target: { entityId: string } | { participantId: string }; hp: number }): Promise<void> {
-  const key = engineSigningKeyFromEnv();
-  const body = zEngineRaiseDead.parse({
-    key_id: key.id,
-    nonce: randomUUID(),
-    issued_at: new Date().toISOString(),
-    campaign_id: params.campaignId,
-    ...("entityId" in params.target ? { entity_id: params.target.entityId } : { participant_id: params.target.participantId }),
-    hp: params.hp,
+  const { payload, signature } = await signer(supabase, {
+    genre: "relever",
+    corps: {
+      campaign_id: params.campaignId,
+      ...("entityId" in params.target ? { entity_id: params.target.entityId } : { participant_id: params.target.participantId }),
+      hp: params.hp,
+    },
   });
-  const { payload, signature } = signBody(body, key);
   await raiseDeadSigned(supabase, payload, signature);
 }
 
 export async function readCombatParticipantsSigned(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<CombatParticipantRow[]> {
-  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  const { payload, signature } = await signer(supabase, demandeDeLecture(params));
   return readCombatSigned(supabase, payload, signature);
 }
 
@@ -219,7 +241,7 @@ export function verifyDamageToken(token: string, key: EngineSigningKey, now: Dat
 
 /** V4-96 (esquisse C) — les blocs « Pièges » posés sur le plan de ce combat, lus au nom de la personne qui bouge son jeton. */
 export async function readCombatTrapsForEngine(supabase: TypedClient, params: { campaignId: string; combatId: string }): Promise<{ block_id: string; entity_id: string; version: number; data: unknown }[]> {
-  const { payload, signature } = signEngineRead(params, engineSigningKeyFromEnv());
+  const { payload, signature } = await signer(supabase, demandeDeLecture(params));
   return readCombatTrapsSigned(supabase, payload, signature);
 }
 
@@ -228,18 +250,16 @@ export async function springTrapForEngine(
   supabase: TypedClient,
   params: { campaignId: string; combatId: string; blockId: string; expectedVersion: number; trap: unknown; obstacles: unknown },
 ): Promise<void> {
-  const key = engineSigningKeyFromEnv();
-  const body = zEngineTrapSpring.parse({
-    key_id: key.id,
-    nonce: randomUUID(),
-    issued_at: new Date().toISOString(),
-    campaign_id: params.campaignId,
-    combat_id: params.combatId,
-    block_id: params.blockId,
-    expected_version: params.expectedVersion,
-    trap: params.trap,
-    obstacles: params.obstacles,
+  const { payload, signature } = await signer(supabase, {
+    genre: "piege",
+    corps: {
+      campaign_id: params.campaignId,
+      combat_id: params.combatId,
+      block_id: params.blockId,
+      expected_version: params.expectedVersion,
+      trap: params.trap,
+      obstacles: params.obstacles,
+    },
   });
-  const { payload, signature } = signBody(body, key);
   await springTrapSigned(supabase, payload, signature);
 }

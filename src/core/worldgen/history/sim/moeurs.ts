@@ -1,0 +1,268 @@
+import { NB_AXES, type Mores } from "../../moeurs";
+import type { AbstractWorld } from "../../world";
+import { graineDeLAnnee, tirage } from "./couches";
+import type { WorldSimState } from "./etat";
+import type { MondeSim } from "./monde";
+import { religionPremiere } from "./religions";
+
+/**
+ * V4-35 (spec §14) — la couche des mœurs. Par ville, une valeur de −1 à 1 sur
+ * chacun des six axes de `worldgen/moeurs.ts`, à plat comme les parts de
+ * peuples.
+ *
+ * - **Au départ**, chaque peuple tire ses mœurs, sans lien avec son espèce ni
+ *   son climat ; une ville naît avec celles de ses peuples, à un écart près.
+ * - **La dérive** : chaque région a son courant, chaque ville ses inflexions,
+ *   et le temps ramène lentement vers la mesure. Une ville sans voisines ne
+ *   suit que sa propre dérive : elle diverge de son peuple.
+ * - **La rencontre** : les villes reliées se rapprochent (le commerce ouvert et
+ *   la même foi y aident) ; une ville tenue glisse vers la capitale de son
+ *   maître ; les migrants apportent leurs mœurs (`accueillirMoeurs`).
+ * - **La crainte** : de part et d'autre d'une frontière brouillée, ou dans la
+ *   génération qui suit une conquête par un autre peuple, on se raidit au
+ *   lieu de se rapprocher : on se ferme et on s'arme. Une frontière en paix
+ *   fait l'inverse, plus lentement.
+ *
+ * La carte ne dit rien des mœurs : la convergence ne les touche pas.
+ * Tirages : la graine de la couche (`tirage`). Tout est en tableaux.
+ */
+export interface MoeursSim {
+  /** `NB_AXES` valeurs par ville. */
+  villes: number[];
+  /** Les mœurs tirées au départ pour chaque peuple (`monde.peupleIds`) : ce dont ses villes descendent. */
+  peuples: number[];
+}
+
+export interface TravailMoeurs {
+  /** Ce qu'apportent les migrants de l'année, pondéré par leur nombre. */
+  arrivees: Float64Array;
+  delta: Float64Array;
+  /** La proximité de chaque voisine (`monde.voisins`). */
+  proximite: readonly (readonly number[])[];
+  /** Le courant de l'année de chaque région. */
+  courant: Float64Array;
+  indiceDe: Map<string, number>;
+  /** La religion première de chaque ville au début du pas ; −2 pour une ville qui ne vit pas. */
+  foi: Int32Array;
+  /** Les mœurs des villes au début du pas. */
+  avant: Float64Array;
+}
+
+/** Un peuple tire chaque axe entre −0,8 et 0,8 ; une ville s'écarte de ses peuples de 0,15 au plus au départ. */
+const TIRAGE_DU_PEUPLE = 0.8;
+const ECART_DE_DEPART = 0.15;
+/** Les mœurs changent lentement : la couche passe tous les cinq ans, de cinq ans d'un coup. */
+export const PAS_DES_MOEURS = 5;
+/** Le temps ramène vers la mesure de 0,1 % par an. */
+const RETOUR = 0.001;
+/** L'écart type d'un pas : le courant d'une région, et l'inflexion d'une ville (sur un axe tiré au sort). */
+const COURANT = 0.028;
+const INFLEXION = 0.09;
+/** Une ville se rapproche de ses voisines de 0,6 % par an au plus près ; la même foi compte pour moitié en plus. */
+const CONTACT = 0.006;
+const MEME_FOI = 1.5;
+/** Une ville tenue glisse de 0,8 % par an vers la capitale de son maître. */
+const TUTELLE = 0.008;
+/** La génération qui suit une conquête par un autre peuple se raidit. */
+export const RAIDEUR_ANNEES = 30;
+/** Sous cette relation, deux États voisins se craignent (la guerre vaut −1, la paix récente −0,5). */
+const CRAINTE = -0.25;
+/** Ce que la crainte fait par an : fermer, armer, et accuser les différences avec celui qu'on craint. */
+const FERMETURE = 0.005;
+const ARMEMENT = 0.003;
+const RAIDISSEMENT = 0.002;
+/** Une frontière en paix fait l'inverse, plus lentement : ce que la crainte a fermé et armé se défait. */
+const PAIX_AUX_FRONTIERES = 0.4;
+const [AXE_LIBERTE, AXE_OUVERTURE, AXE_FORCE] = [1, 2, 5];
+
+const borne = (v: number) => (v < -1 ? -1 : v > 1 ? 1 : v);
+
+/**
+ * Les mœurs au départ (ou celles d'un instantané écrit avant V4-35, d'après
+ * les peuples du jour). Une ville sans peuple connu suit un tirage de sa région.
+ */
+export function moeursInitiales(world: AbstractWorld, monde: MondeSim, state: WorldSimState): MoeursSim {
+  const graine = graineDeLAnnee(world.seed, "moeurs", -1);
+  const n = monde.siteIds.length;
+  const K = monde.peupleIds.length;
+  const tirer = (cle: number, a: number) => TIRAGE_DU_PEUPLE * (2 * tirage(graine, cle, a) - 1);
+  const peuples = new Array<number>(K * NB_AXES);
+  for (let k = 0; k < K; k++) for (let a = 0; a < NB_AXES; a++) peuples[k * NB_AXES + a] = tirer(k, a);
+  const villes = new Array<number>(n * NB_AXES);
+  const p = state.population;
+  for (let i = 0; i < n; i++) {
+    // Une ville pas encore fondée n'a pas de parts : elle prend le peuple du pays, que ses colons trouveront sur place.
+    const habitee = state.sites[i].founded;
+    for (let a = 0; a < NB_AXES; a++) {
+      const duPays = tirer(1_000_000 + monde.region[i], a);
+      let v = 0;
+      for (let k = 0; k <= K; k++) {
+        const part = habitee ? (p.parts[i * p.nbParts + k] ?? 0) : k === monde.peuple[i] ? 1 : 0;
+        if (part > 0) v += part * (k < K ? peuples[k * NB_AXES + a] : duPays);
+      }
+      villes[i * NB_AXES + a] = borne(v + ECART_DE_DEPART * (2 * tirage(graine, 2_000_000 + i, a) - 1));
+    }
+  }
+  return { villes, peuples };
+}
+
+export function travailMoeurs(monde: MondeSim, state: WorldSimState): TravailMoeurs {
+  const n = monde.siteIds.length;
+  return {
+    arrivees: new Float64Array(state.moeurs ? n * NB_AXES : 0),
+    delta: new Float64Array(NB_AXES),
+    proximite: monde.voisinsKm.map((kms) => kms.map((km) => 1 / (1 + km / 50))),
+    courant: new Float64Array(monde.regionIds.length * NB_AXES),
+    indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])),
+    foi: new Int32Array(n),
+    avant: new Float64Array(n * NB_AXES),
+  };
+}
+
+/** `partis` personnes de `depuis` rejoignent `vers` : ses mœurs deviennent la moyenne des deux, au prorata. */
+export function melangerMoeurs(state: WorldSimState, vers: number, depuis: number, poidsVers: number, partis: number): void {
+  const v = state.moeurs?.villes;
+  const total = poidsVers + partis;
+  if (v === undefined || total <= 0) return;
+  for (let a = 0; a < NB_AXES; a++) v[vers * NB_AXES + a] = (v[vers * NB_AXES + a] * poidsVers + v[depuis * NB_AXES + a] * partis) / total;
+}
+
+/** Les migrants de l'année, partis de `i` vers `j`. */
+export function accueillirMoeurs(state: WorldSimState, t: TravailMoeurs | undefined, j: number, i: number, venus: number): void {
+  const v = state.moeurs?.villes;
+  if (v === undefined || t === undefined) return;
+  for (let a = 0; a < NB_AXES; a++) t.arrivees[j * NB_AXES + a] += v[i * NB_AXES + a] * venus;
+}
+
+/** Les arrivées de l'année se mêlent aux mœurs de `j`. */
+export function appliquerArriveesMoeurs(state: WorldSimState, t: TravailMoeurs | undefined, j: number, popAvant: number, venus: number): void {
+  const v = state.moeurs?.villes;
+  if (v === undefined || t === undefined) return;
+  for (let a = 0; a < NB_AXES; a++) {
+    const c = j * NB_AXES + a;
+    v[c] = (v[c] * popAvant + t.arrivees[c]) / (popAvant + venus);
+    t.arrivees[c] = 0;
+  }
+}
+
+/** L'écart entre les mœurs de deux villes, de 0 (les mêmes) à 1 (opposées en tout). */
+export function ecartDesMoeurs(m: MoeursSim, i: number, j: number): number {
+  let somme = 0;
+  for (let a = 0; a < NB_AXES; a++) somme += Math.abs(m.villes[i * NB_AXES + a] - m.villes[j * NB_AXES + a]);
+  return somme / (2 * NB_AXES);
+}
+
+/**
+ * Pour le réglage (aperçu, banc de cohérence) : l'écart moyen entre deux
+ * villes reliées, et entre deux villes prises loin l'une de l'autre dans
+ * l'ordre des indices et tenues par deux États. Zéro quand rien n'est mesurable.
+ */
+export function ecartsDesMoeurs(sim: { state: WorldSimState; monde: MondeSim }): { proche: number; loin: number } {
+  const m = sim.state.moeurs;
+  const n = sim.monde.siteIds.length;
+  const vit = (i: number) => sim.state.sites[i].founded;
+  const sommes = { proche: 0, nProche: 0, loin: 0, nLoin: 0 };
+  for (let i = 0; m !== undefined && i < n; i++) {
+    if (!vit(i)) continue;
+    for (const j of sim.monde.voisins[i]) {
+      if (!vit(j)) continue;
+      sommes.proche += ecartDesMoeurs(m, i, j);
+      sommes.nProche += 1;
+    }
+    for (let k = 1; k <= 3; k++) {
+      const j = (i + Math.floor((k * n) / 4)) % n;
+      if (j === i || !vit(j) || sim.monde.voisins[i].includes(j) || sim.state.politique.maitre[i] === sim.state.politique.maitre[j]) continue;
+      sommes.loin += ecartDesMoeurs(m, i, j);
+      sommes.nLoin += 1;
+    }
+  }
+  return { proche: sommes.nProche > 0 ? sommes.proche / sommes.nProche : 0, loin: sommes.nLoin > 0 ? sommes.loin / sommes.nLoin : 0 };
+}
+
+/** Le goût de la liberté d'une ville (−1 : on y obéit), 0 sans mœurs. */
+export function liberteDe(state: WorldSimState, i: number): number {
+  return state.moeurs?.villes[i * NB_AXES + AXE_LIBERTE] ?? 0;
+}
+
+/** Les migrants vont plus volontiers vers une ville ouverte : ×0,5 (fermée) à ×1,5 (ouverte) ; 1 sans mœurs. */
+export function facteurDAccueil(state: WorldSimState, i: number): number {
+  return 1 + 0.5 * (state.moeurs?.villes[i * NB_AXES + AXE_OUVERTURE] ?? 0);
+}
+
+/** Un État dont la capitale aime la force déclare plus souvent la guerre : ×0,6 à ×1,4 ; 1 sans mœurs ou sans capitale. */
+export function facteurDeGuerre(state: WorldSimState, capitale: number): number {
+  return capitale < 0 ? 1 : 1 + 0.4 * (state.moeurs?.villes[capitale * NB_AXES + AXE_FORCE] ?? 0);
+}
+
+/** Des gens épris de liberté, ou aux mœurs loin de celles de la capitale, se révoltent plus : ×0,5 à ×2 (pur). */
+export function facteurDeRevolte(liberte: number, ecart: number): number {
+  return Math.min(2, Math.max(0.5, 1 + 0.5 * liberte + 2 * (ecart - 0.15)));
+}
+
+export function stepMoeurs(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailMoeurs): void {
+  const m = state.moeurs;
+  if (m === undefined || (year - state.startYear) % PAS_DES_MOEURS !== 0) return;
+  const A = NB_AXES;
+  const n = monde.siteIds.length;
+  const v = t.avant;
+  v.set(m.villes);
+  const pop = state.population.pop;
+  const maitre = state.politique.maitre;
+  const relation = state.politique.relation;
+  const r = state.religions;
+  const h = PAS_DES_MOEURS;
+  // Somme de deux uniformes, recentrée : écart type 1, bornée à ±2,45.
+  const bruit = (cle: number, k: number) => (tirage(graine, cle, k) + tirage(graine, cle, k + 1) - 1) * Math.sqrt(6);
+
+  for (let g = 0; g < monde.regionIds.length; g++) for (let a = 0; a < A; a++) t.courant[g * A + a] = COURANT * bruit(1_000_000 + g, 2 * a);
+
+  for (let i = 0; i < n; i++) t.foi[i] = !state.sites[i].founded ? -2 : r ? religionPremiere(r, i) : -1;
+
+  for (let i = 0; i < n; i++) {
+    if (t.foi[i] === -2) continue;
+    const d = t.delta;
+    d.fill(0);
+    let peur = 0;
+    let paix = 0;
+    const e = maitre[i] ?? -1;
+    const foi = t.foi[i];
+    const voisins = monde.voisins[i];
+    // Ce qui passe par les routes : une ville fermée au commerce ou aux étrangers se laisse moins gagner.
+    const passage = state.economie.ouverture[i] * (1 + 0.5 * v[i * A + AXE_OUVERTURE]);
+    for (let q = 0; q < voisins.length; q++) {
+      const j = voisins[q];
+      if (t.foi[j] === -2) continue;
+      const f = maitre[j] ?? -1;
+      const poids = (t.proximite[i][q] * pop[j]) / (pop[i] + pop[j] + 1);
+      const craint = e >= 0 && f >= 0 && e !== f && relation[e][f] < CRAINTE;
+      if (craint) peur = Math.max(peur, t.proximite[i][q]);
+      else if (e >= 0 && f >= 0 && e !== f) paix = Math.max(paix, t.proximite[i][q]);
+      const pas = craint ? -RAIDISSEMENT * poids : CONTACT * poids * passage * (foi >= 0 && t.foi[j] === foi ? MEME_FOI : 1);
+      for (let a = 0; a < A; a++) d[a] += pas * (v[j * A + a] - v[i * A + a]);
+    }
+
+    const c = e >= 0 ? (t.indiceDe.get(state.states[e].capitalSiteId) ?? -1) : -1;
+    if (c >= 0 && c !== i && state.sites[c].founded) {
+      const memoire = state.politique.maitres[i];
+      const depuis = memoire[memoire.length - 1]?.[0] ?? state.startYear;
+      const conquise = depuis > (state.population.fondeeEn[i] ?? state.startYear) && year - depuis < RAIDEUR_ANNEES && monde.peuple[c] !== monde.peuple[i];
+      if (conquise) peur = 1;
+      else for (let a = 0; a < A; a++) d[a] += TUTELLE * (v[c * A + a] - v[i * A + a]);
+    }
+    const climat = peur > 0 ? peur : -PAIX_AUX_FRONTIERES * paix;
+    d[AXE_OUVERTURE] -= FERMETURE * climat;
+    d[AXE_FORCE] += ARMEMENT * climat;
+
+    const inflexion = Math.floor(tirage(graine, i, 0) * A);
+    for (let a = 0; a < A; a++) {
+      const k = i * A + a;
+      const hasard = t.courant[monde.region[i] * A + a] + (a === inflexion ? INFLEXION * bruit(i, 1) : 0);
+      m.villes[k] = borne(v[k] + h * (d[a] - RETOUR * v[k]) + hasard);
+    }
+  }
+}
+
+/** Les mœurs à plat de rang `i` (une ville, un peuple), en dixièmes. */
+export function moresAuRang(valeurs: readonly number[], i: number): Mores {
+  return Array.from({ length: NB_AXES }, (_, a) => Math.round(10 * (valeurs[i * NB_AXES + a] ?? 0)) || 0) as Mores;
+}

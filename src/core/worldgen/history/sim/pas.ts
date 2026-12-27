@@ -14,6 +14,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
+import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
 /**
@@ -71,6 +72,7 @@ interface Context {
   travailRevoltes: TravailRevoltes;
   travailConvergence: TravailConvergence;
   travailReligions: TravailReligions;
+  travailMoeurs: TravailMoeurs;
   avecEconomie: boolean;
   avecRecoltes: boolean;
   emit: (event: HistoryEvent, cause?: Cause) => void;
@@ -124,7 +126,10 @@ const convergence: Step = (state, year, { world, monde, travailPolitique, travai
 // V3.2-199 : les religions, après les guerres (les maîtres de l'année sont connus), avant la convergence.
 const religions: Step = (state, year, { world, monde, travailReligions: t, emit }) => stepReligions(state, year, graineDeLAnnee(world.seed, "religions", year), monde, t, emit);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, convergence };
+// V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
+const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
+
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -175,6 +180,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   // V3.2-199 : les religions de la carte, quand elle en a et que la couche est active.
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
+  if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -236,13 +242,15 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     etatDeLaCarte: (id) => etatsDeLaCarte.has(id),
   };
   const tReligions = travailReligions(world, monde, state);
+  const tMoeurs = travailMoeurs(monde, state);
   return {
     world,
     monde,
     travail: travailRecoltes(monde),
     travailCatastrophes: travailCatastrophes(monde),
-    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions)),
+    travailPopulation: travailPopulation(world, state, monde, travailMigrations(monde, state.population.nbParts, tReligions, tMoeurs)),
     travailReligions: tReligions,
+    travailMoeurs: tMoeurs,
     travailEconomie: travailEconomie(state, monde),
     travailPolitique: travailPolitique(state, monde),
     travailGuerres: travailGuerres(world, state, monde),
@@ -323,7 +331,10 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const state = structuredClone(instantane);
   const events: SimEvent[] = [];
   if (nombre === 0) return { state, events };
-  const ctx = contexte(world, indexerMonde(world), state, events, COUCHES_APRES);
+  const monde = indexerMonde(world);
+  // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
+  state.moeurs ??= moeursInitiales(world, monde, state);
+  const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);
   return { state, events };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zMores } from "../../worldgen/moeurs";
 import { BIOMES } from "../../worldgen/biomes";
 import { zSettlementClimate } from "../../weather/climate";
 
@@ -64,6 +65,8 @@ export const zSettlementHistoryPresent = z.object({
   epidemic: z.object({ since: z.number().int(), end: z.number().int().nullable(), source: zSource }).nullable(),
   refugees: z.number().int().nonnegative(),
   war: zSource.nullable(),
+  /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
+  mores: zMores.optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 
