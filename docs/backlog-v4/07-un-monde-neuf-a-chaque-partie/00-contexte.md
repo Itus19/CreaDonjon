@@ -36,7 +36,7 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-43](43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☐ | Opus | sans | Les lieux d'aventure naissent de l'histoire |
 | [V4-44](44-les-regles-de-succession.md) | ☑ | Opus | sans | Les règles de succession et de famille |
 | [V4-45](45-la-memoire-et-le-mensonge.md) | ☐ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version |
-| [V4-46](46-la-vitesse-des-nouvelles.md) | ☐ | Opus | sans | Les nouvelles voyagent à la vitesse des routes |
+| [V4-46](46-la-vitesse-des-nouvelles.md) | ☑ | Opus | sans | Les nouvelles voyagent à la vitesse des routes |
 | [V4-47](47-la-loi-et-le-crime.md) | ☐ | Opus | sans | La loi et le crime |
 | [V4-48](48-la-monnaie-et-la-dette.md) | ☐ | Opus | sans | La monnaie et la dette |
 | [V4-49](49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes |

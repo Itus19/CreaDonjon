@@ -220,7 +220,22 @@ Il passe par les règles (décision 12) : un vol à la tire oppose l'Escamotage 
 
 **Le rattrapage** se borne : au-delà d'un an d'absence, on tire par mois. On garde, pour chaque ville, la date de la dernière semaine tirée.
 
-**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance. C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance (§8.1). C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+
+### 8.1 Les nouvelles voyagent à la vitesse des routes (V4-46)
+
+Code : `src/core/worldgen/nouvelles.ts` (les règles), `src/server/services/nouvelles.ts` (le jeu).
+
+**Le délai.** Une journée pour partir, puis le temps d'un cheval au pas normal ou d'un voilier, par le réseau des voyages (ADR 0139, mêmes vitesses). L'hiver ralentit les routes (× 1,25), les sentiers (× 1,5) et la mer (× 2). Un tronçon qui touche une ville en épidémie prend deux fois plus de temps, une ville d'un État en guerre une fois et demie. Une ville que rien ne relie n'apprend rien. Hors d'une carte, le délai suit l'arbre des lieux, comme avant.
+
+- La scène garde les délais vers la ville où l'on est (`delaisDeNouvelles`), relus en changeant de ville et une fois par mois : aucun tour n'en paie la lecture.
+- La réputation du personnage suit les mêmes routes (`reputation.md` §3).
+
+**La déformation.** Plus une nouvelle vient de loin, plus elle risque d'arriver exagérée, minimisée, ou attribuée à la mauvaise ville (de 14 % à une étape à 60 % au plus). Une à trois semaines plus tard, une suivante la contredit.
+
+**Ce que l'on ignore ici.** La scène garde les douze dernières nouvelles que le personnage a vues ou entendues (`nouvellesSues`). Tant que la route n'a pas apporté l'une d'elles, le récit sait, parmi les secrets, que personne ici ne peut en parler.
+
+**L'annoncer.** Le personnage qui arrive avant la nouvelle peut la dire (« j'annonce que la fièvre court à Clairval »). Le moteur la reconnaît parmi ce qu'il sait vraiment ; il faut quelqu'un pour l'entendre. La ville la sait alors, les présents s'en souviennent, et le service rendu devient un haut fait : notable pour une alerte (épidémie, disette, émeute, réfugiés), mineur sinon. Quand la route l'apporte ensuite, elle confirme ce que le personnage avait dit. « Annuler ce tour » défait le tout.
 
 ## 9. Ce que voient le joueur et l'IA
 
