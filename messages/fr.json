@@ -2235,13 +2235,6 @@
       "obeir": "Obéir"
     },
     "bandeauTour": {
-      "aria": "Ce qui reste de ton tour",
-      "titre": "Ton tour :",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attaque} other {# attaques}}",
-      "bonus": "Action bonus",
-      "metres": "{metres, number} m",
-      "depensee": "dépensée",
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
     },

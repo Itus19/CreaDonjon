@@ -2234,13 +2234,6 @@
       "obeir": "Obey"
     },
     "bandeauTour": {
-      "aria": "What is left of your turn",
-      "titre": "Your turn:",
-      "action": "Action",
-      "attaques": "{n, plural, one {# attack} other {# attacks}}",
-      "bonus": "Bonus action",
-      "metres": "{metres, number} m",
-      "depensee": "spent",
       "finir": "End turn",
       "phraseFin": "je finis mon tour"
     },

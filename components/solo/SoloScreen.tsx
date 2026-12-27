@@ -165,6 +165,7 @@ export default function SoloScreen({
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   /** V4-64 (ADR 0151) : en combat, le compte du tour du personnage, relu avec le fil ; `null` hors combat. */
   const [tourDuPj, setTourDuPj] = useState<TurnBudget | null>(null);
+  const [reactionDuPjDepensee, setReactionDuPjDepensee] = useState<boolean | undefined>(undefined);
   /** V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, relu avec le fil. */
   /** V4-114 : la phrase qu'« Obéir » pose dans le champ (l'attaque de Confusion), lue par la barre comme une frappe. */
   const [texteAProposer, setTexteAProposer] = useState<{ id: number; texte: string } | null>(null);
@@ -212,8 +213,9 @@ export default function SoloScreen({
     // V4-64 : `pj` — en combat, le fil rend aussi le compte du tour du personnage (le bandeau du tour).
     const res = await fetch(`/api/campaigns/${campaignId}/fil?pj=${entityId}${apres === null ? "" : `&apres=${apres}`}`);
     if (!res.ok) return null;
-    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; conduiteDuPj?: ConduiteDuPjVue | null };
+    const body = (await res.json()) as { items: FilItem[]; depuis?: number; combatId?: string | null; tourDuPj?: TurnBudget | null; reactionDuPjDepensee?: boolean; conduiteDuPj?: ConduiteDuPjVue | null };
     setTourDuPj(body.tourDuPj ?? null);
+    setReactionDuPjDepensee(body.reactionDuPjDepensee);
     setConduiteDuPj(body.conduiteDuPj ?? null);
     const items = recollerFil(connus, body.items, body.depuis ?? 0, apres !== null);
     filRef.current = items;
@@ -576,6 +578,7 @@ export default function SoloScreen({
         {/* V4-64 (ADR 0151) : en combat, ce qui reste du tour et « Finir le tour ». */}
         <BandeauDuTour
           tour={pending !== null || mort ? null : tourDuPj}
+          reactionDepensee={reactionDuPjDepensee}
           vitesseMetres={donneesBarre.actor.vitesseMetres}
           occupe={tourEnCours || pending !== null}
           onFinir={() => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: t("bandeauTour.phraseFin") }))}

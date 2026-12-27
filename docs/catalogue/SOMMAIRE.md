@@ -78,7 +78,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `demande` | La demande | CarteDeDemande, PileDeDemandes, FenetreDeDemande · branchement : V4-203 (table), V4-204 (solo) | 10 |
 | `rangee` | La rangée d'action | RangeeDAction (le composant commun, V4-205) · à venir : V4-206 | 4 |
 | `plan` | Le geste sur le plan | PlanCombat et ses modes · en solo PlanDeLaPiece · à venir : V4-208 à V4-210 | 3 |
-| `capsule` | La capsule du tour | CapsuleDuTour · à venir : V4-207 (le même composant à la table et en solo) | 3 |
+| `capsule` | La capsule du tour | CapsuleDuTour (le même à la table et en solo, V4-207) | 4 |
 | `option` | L'option au jet | OutilDes, pastilles de rangeesDePastilles (déjà commun) | 2 |
 | `pastille` | La pastille sur la créature | CapsuleDesEtats · à venir : V4-211 (ressources par classe) | 3 |
 | `outil-mj` | L'outil du MJ hors combat | PanneauDesAfflictions, PanneauDuMilieu, TrapsBlockEditor (déjà commun) | 4 |
