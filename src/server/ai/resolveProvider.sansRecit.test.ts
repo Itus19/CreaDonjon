@@ -13,7 +13,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: (...a: unknown[]) => lireReglages(...a) }));
 vi.mock("@/src/server/repos/aiProviders", () => ({ listAiProvidersWithChoice: (...a: unknown[]) => lireFournisseurs(...a) }));
 
-import { partieSansRecit, resolveProviderForCampaign } from "./resolveProvider";
+import { partieSansRecit, resolveProviderAnnexe, resolveProviderForCampaign } from "./resolveProvider";
 
 const supabase = {} as never;
 const fournisseurDuCompte = { providers: [{ id: "p1", base_url: "http://localhost:1234/v1", models: ["m"], secret: null, updated_at: "2026-12-01T00:00:00Z" }], choice: null };
@@ -44,6 +44,28 @@ describe("le cran « sans récit » coupe tout appel d'IA", () => {
     expect(await partieSansRecit(supabase, "c1")).toBe(false);
     lireReglages.mockResolvedValue(undefined);
     expect(await partieSansRecit(supabase, "c2")).toBe(false);
+  });
+});
+
+describe("V4-26 — le modèle ne sert qu'à raconter dès que l'IA conte", () => {
+  it.each([
+    ["petit", {}, false],
+    ["moyen", {}, false],
+    ["grand", { ia_propose: false }, false],
+    ["grand", {}, true],
+    ["aucun", {}, false],
+  ] as const)("cran %s, %o : un fournisseur pour les travaux d'à-côté ? %s", async (cran, reste, attendu) => {
+    lireFournisseurs.mockResolvedValue(fournisseurDuCompte);
+    lireReglages.mockResolvedValue({ recit: { cran, ...reste } });
+    expect((await resolveProviderAnnexe(supabase, { userId: "u1", campaignId: "c1" })) !== null).toBe(attendu);
+  });
+
+  it("un modèle local a sa file, partagée par toutes les demandes au même serveur", async () => {
+    lireFournisseurs.mockResolvedValue(fournisseurDuCompte);
+    lireReglages.mockResolvedValue({});
+    expect((await resolveProviderForCampaign(supabase, { userId: "u1", campaignId: "c1" }))?.file).toBe("localhost:1234");
+    lireFournisseurs.mockResolvedValue({ ...fournisseurDuCompte, providers: [{ ...fournisseurDuCompte.providers[0]!, base_url: "https://ia.exemple.com/v1" }] });
+    expect((await resolveProviderForCampaign(supabase, { userId: "u1", campaignId: "c1" }))?.file).toBeUndefined();
   });
 });
 

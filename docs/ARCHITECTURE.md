@@ -58,7 +58,7 @@ flowchart TD
 | `lib/` | Les **schémas Zod** des entrées (`lib/<domaine>/schemas.ts`) et les **clients Supabase** (`lib/supabase/`). | `src/core/` |
 | `src/server/services/` | La **logique métier** : qui a le droit, dans quel ordre on fait les choses. Un service assemble des repos et des calculs du noyau. | repos, `ai/`, `src/core/`, d'autres services (sans boucle, V3.1-120) |
 | `src/server/repos/` | Les **requêtes Supabase**, et rien d'autre (règle absolue 20). Un repo ne décide rien : il lit ou écrit. | `src/core/` (types) |
-| `src/server/ai/` | Les **appels d'IA** (règle 12) : `callAi.ts` journalise chaque appel, `provider.ts` définit l'interface `AiProvider`, `adapters/` branche un fournisseur. | repos, `src/core/` |
+| `src/server/ai/` | Les **appels d'IA** (règle 12) : `callAi.ts` journalise chaque appel, `fileLocale.ts` n'en laisse partir qu'un à la fois vers un modèle local, le récit d'abord, `provider.ts` définit l'interface `AiProvider`, `adapters/` branche un fournisseur. | repos, `src/core/` |
 | `src/core/` | Le **noyau pur** : fiche dérivée, déclencheurs, formules, visibilité, permissions. **N'importe rien** de Next, de React, de Supabase ni du réseau (règle 19, vérifiée par ESLint). C'est là que vit la logique difficile, testée en millisecondes. | rien d'extérieur |
 
 Autour :
