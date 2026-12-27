@@ -6,7 +6,7 @@ import { deriveSeed } from "./seed";
 /**
  * V4-35 (specs/histoire-du-monde.md §14) — les mœurs d'une société : six
  * axes, de −1 à 1 dans la simulation, en dixièmes (−10 à 10) partout ailleurs.
- * Jamais montrées en nombres : `motsDesMoeurs` les dit.
+ * Jamais montrées en nombres : `traitsDesMoeurs` les dit.
  *
  * Le signe de chaque axe est celui de son second bout. Cinq axes prolongent
  * un pôle de conviction des PNJ (`worldview`) : une ville et les gens qui y
@@ -51,18 +51,21 @@ const MOTS: Record<MoresAxis, readonly [Mots, Mots]> = {
   warlike: [{ f: "pacifique", m: "pacifique" }, { f: "belliqueuse", m: "belliqueux" }],
 };
 
-/** Les traits marqués, le plus fort d'abord (`max` au plus) ; vide pour des mœurs mesurées. */
-export function motsDesMoeurs(mores: Mores, genre: "f" | "m" = "f", max = 3): string[] {
+/** Les traits marqués, le plus fort d'abord (`max` au plus), et s'ils le sont très ; vide pour des mœurs mesurées. */
+export function traitsDesMoeurs(mores: Mores, genre: "f" | "m" = "f", max = 3): { mot: string; fort: boolean }[] {
   return MORES_AXES.map((axe, a) => ({ axe, v: mores[a] / 10, a }))
     .filter((x) => Math.abs(x.v) >= SEUIL_DU_MOT)
     .sort((x, y) => Math.abs(y.v) - Math.abs(x.v) || x.a - y.a)
     .slice(0, max)
-    .map(({ axe, v }) => `${Math.abs(v) >= SEUIL_FORT ? "très " : ""}${MOTS[axe][v > 0 ? 1 : 0][genre]}`);
+    .map(({ axe, v }) => {
+      const fort = Math.abs(v) >= SEUIL_FORT;
+      return { mot: `${fort ? "très " : ""}${MOTS[axe][v > 0 ? 1 : 0][genre]}`, fort };
+    });
 }
 
 /** « pieuse, solidaire et méfiante envers les étrangers » ; `null` pour des mœurs mesurées. */
 export function phraseDesMoeurs(mores: Mores, genre: "f" | "m" = "f", max = 3): string | null {
-  const mots = motsDesMoeurs(mores, genre, max);
+  const mots = traitsDesMoeurs(mores, genre, max).map((t) => t.mot);
   if (mots.length === 0) return null;
   return mots.length === 1 ? mots[0] : `${mots.slice(0, -1).join(", ")} et ${mots[mots.length - 1]}`;
 }

@@ -27,7 +27,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 - **Spec** : `specs/histoire-du-monde.md` §14, écrite par Opus et non par Fable. Six axes : les quatre du ticket, plus entraide et goût de la force, choisis par l'auteur.
 - **La couche** `sim/moeurs.ts` : tirage par peuple, dérive par région et par ville, rapprochement par les routes, la foi, la tutelle et les migrants, raidissement par la crainte. Sans migration de base ; un monde plus ancien reçoit ses mœurs à sa prochaine année simulée.
 - **Les effets** : stabilité, révoltes, migrations, guerres, régime, convictions et tempérament des personnes calculées, accueil du personnage (action Influence et récit).
-- **En mots** : section « Histoire » des villes et des États, et bloc Ville.
+- **En mots** : section « Histoire » des villes et des États, et bloc Ville en puces (esquisse B, choisie par l'auteur).
 - **Critères** : tests dans `sim/moeurs.test.ts` et `worldgen/moeurs.test.ts`. Le test de ressemblance tourne sur le grand monde de test de 681 villes ; sur l'export d'Anteau, le banc de cohérence donne un écart de 0,05 entre villes reliées contre 0,14 entre États.
 - **Temps** sur Anteau, 2 000 ans, même machine : 1,62 s avant, 1,81 s après, dont 110 ms pour la couche. Le budget total du §12.9 (1,5 s) était déjà dépassé avant : V4-233.
 - **Reste à d'autres tickets** : les réponses aux crises (V4-36), les axes de l'intime (V4-49).

@@ -7,7 +7,7 @@ import { zSettlementBlockData, type SettlementBlockData } from "../schemas/block
 import { histoireDe } from "./history/histoire";
 import { MONDE_ESSAI } from "./history/mondeEssai";
 import { simulateHistory } from "./history/simulate";
-import { amitieDansLaVille, convictionsDansLaVille, motsDesMoeurs, phraseDesMoeurs, premierAbord, type Mores } from "./moeurs";
+import { amitieDansLaVille, convictionsDansLaVille, phraseDesMoeurs, premierAbord, traitsDesMoeurs, type Mores } from "./moeurs";
 import { initialRegime } from "./regime";
 import { villeAuPresent } from "./toWorldExport";
 
@@ -32,7 +32,8 @@ describe("les mœurs en mots (V4-35)", () => {
   it("dit les traits les plus marqués, accordés, et jamais un nombre", () => {
     expect(phraseDesMoeurs(FERMEE)).toBe("très méfiante envers les étrangers, très autoritaire et très belliqueuse");
     expect(phraseDesMoeurs(FERMEE, "m", 1)).toBe("très méfiant envers les étrangers");
-    expect(motsDesMoeurs(OUVERTE)).toHaveLength(3);
+    expect(traitsDesMoeurs(OUVERTE)).toHaveLength(3);
+    expect(traitsDesMoeurs([0, 0, 0, 6, 3, 0])).toEqual([{ mot: "très pieuse", fort: true }, { mot: "solidaire", fort: false }]);
     expect(phraseDesMoeurs(FERMEE)).not.toMatch(/\d/);
   });
 

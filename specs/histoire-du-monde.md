@@ -509,7 +509,7 @@ Les réponses aux crises (V4-36) liront les mêmes valeurs.
 
 ### 14.5 Ce que les mœurs changent dans le jeu
 
-- **Le résumé** garde les mœurs des villes qui vivent et celles dont chaque peuple est parti (`present.mores`, facultatif). Le bloc Ville reçoit les siennes (`history_present.mores`). Un monde plus ancien n'a rien, et garde son comportement d'avant.
+- **Le résumé** garde les mœurs des villes qui vivent et celles dont chaque peuple est parti (`present.mores`, facultatif). Le bloc Ville reçoit les siennes (`history_present.mores`) et les montre en puces au MJ (esquisse B, choisie le 27 décembre). Un monde plus ancien n'a rien, et garde son comportement d'avant.
 - **La section « Histoire »** d'une page (§7.3) les dit à l'année du présent, avec celles du peuple d'origine quand elles diffèrent ; la page d'un État dit celles de sa capitale.
 - **Le régime** (`regime.ts`) : l'autorité renforce l'emprise (20 points au plus) et la légitimité (10) ; l'entraide et la piété, la cohésion (15 et 5) ; l'entraide fait reculer le crime (8).
 - **Les personnes calculées** (notables, proches, habitants) ont leurs convictions tirées autour des mœurs, avec un écart personnel plus grand que le poids de la ville : un conformiste vit dans une ville ouverte. Leur tirage d'origine ne change pas, il est seulement déplacé.

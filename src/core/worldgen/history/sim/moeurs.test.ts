@@ -37,7 +37,7 @@ describe("la couche des mœurs (V4-35)", () => {
   it("les villes d'un même peuple partent proches, et deux peuples tirent des mœurs différentes", () => {
     const sim = runSimulation(MONDE_ESSAI, { years: 10 });
     const m = moeursInitiales(MONDE_ESSAI, sim.monde, sim.state);
-    const [h, b, o] = ["v-hornver", "v-berton", "v-ostral"].map((id) => sim.monde.siteIds.indexOf(id));
+    const [h, b] = ["v-hornver", "v-berton"].map((id) => sim.monde.siteIds.indexOf(id));
     expect(ecartDesMoeurs(m, h, b)).toBeLessThan(0.16);
     expect(m.peuples).toHaveLength(2 * NB_AXES);
     expect(m.peuples.slice(0, NB_AXES)).not.toEqual(m.peuples.slice(NB_AXES));
