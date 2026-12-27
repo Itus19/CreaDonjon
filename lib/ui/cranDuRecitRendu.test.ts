@@ -9,10 +9,10 @@ import fr from "@/messages/fr.json";
 
 function rendre(patch: Partial<RecitSettings>, locale: "fr" | "en" = "fr"): string {
   return renderToStaticMarkup(
+    // eslint-disable-next-line react/no-children-prop
     createElement(NextIntlClientProvider, {
       locale,
       messages: locale === "fr" ? fr : en,
-      // eslint-disable-next-line react/no-children-prop
       children: createElement(CranDuRecit, { recit: { ...DEFAULT_RECIT, ...patch }, occupe: false, onChange: vi.fn() }),
     }),
   );
