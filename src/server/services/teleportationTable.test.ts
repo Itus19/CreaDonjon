@@ -16,7 +16,7 @@ let mode = "table";
 let resources: Record<string, number> = {};
 let lignes: { id: string; entity_id: string | null; label: string; pos_x: number | null; pos_y: number | null }[] = [];
 const ecrits: { vers: { x: number; y: number } }[] = [];
-vi.mock("@/src/server/services/engineSigning", () => ({ engineSigningKeyFromEnv: () => CLE, readCombatParticipantsSigned: async () => lignes }));
+vi.mock("@/src/server/services/engineSigning", () => ({ cleDesJetons: () => CLE, readCombatParticipantsSigned: async () => lignes }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignById: async () => ({ mode }) }));
 vi.mock("@/src/server/repos/combats", () => ({ getActiveCombatForCampaign: async () => ({ id: COMBAT, status: "running", lighting: "bright" }), listCombatParticipants: async () => lignes }));
 vi.mock("@/src/server/services/combatPerception", () => ({ voitLePoint: async () => true }));

@@ -8,7 +8,7 @@ import type { TurnActor } from "@/src/core/rules/turn";
 import { getActiveCombatForCampaign, listCombatParticipants } from "@/src/server/repos/combats";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { getCampaign } from "@/src/server/services/campaigns";
-import { engineSigningKeyFromEnv, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
+import { cleDesJetons, readCombatParticipantsSigned } from "@/src/server/services/engineSigning";
 import { lireReserve, RESERVE_JETON } from "@/src/server/services/jetonDeReserve";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
 import { applyResolvedEffects, targetDamageDefenses } from "@/src/server/services/targetedRoll";
@@ -39,7 +39,7 @@ export async function infligerLaReserve(
   p: { entityId: string; campaignId: string; jeton: string; parts: Readonly<Record<string, number>>; callerId: string; callerIsGm: boolean; locale: Locale; now?: Date },
 ): Promise<{ ok: true; changes: string[] } | { ok: false; reason: InfligerRefus }> {
   const now = p.now ?? new Date();
-  const jeton = lireReserve(p.jeton, engineSigningKeyFromEnv(), now);
+  const jeton = lireReserve(p.jeton, cleDesJetons(), now);
   if (!jeton || jeton.entity !== p.entityId) return { ok: false, reason: "token_invalid" };
   if (!partsPermises(jeton, jeton.cibles, p.parts)) return { ok: false, reason: "parts_invalid" };
   const combat = await getActiveCombatForCampaign(supabase, p.campaignId);
