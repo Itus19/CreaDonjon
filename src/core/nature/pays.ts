@@ -2,6 +2,8 @@ import type { TronconDeVoyage } from "../voyage/etat";
 import type { TravelTerrain } from "../voyage/terrain";
 import { climateOf, DEFAULT_WORLD_CLIMATE, type Climate } from "../weather/climate";
 import { BIOMES, type Biome } from "../worldgen/biomes";
+import { natureDuPresent } from "../worldgen/history/present";
+import type { HistorySummary } from "../schemas/blocks/historySummary";
 import type { WorldSite } from "../worldgen/world";
 import { reliefDuTerrain } from "./recolte";
 import { contreeDuSite, type Contree } from "./reserve";
@@ -29,12 +31,12 @@ export function reliefDuTroncon(terrain: TravelTerrain, site: Pick<WorldSite, "r
 }
 
 /** La contrée d'un tronçon de terre ; `null` en mer, ou sur un très vieux voyage sans carte ni ciel. */
-export function contreeDuTroncon(sites: readonly WorldSite[], t: TronconDeVoyage, kmFaits: number, graineDePartie: number): Contree | null {
+export function contreeDuTroncon(sites: readonly WorldSite[], t: TronconDeVoyage, kmFaits: number, graineDePartie: number, histoire?: HistorySummary): Contree | null {
   if (t.kind === "sea" || !t.terrain) return null;
   const id = siteDuTroncon(t, kmFaits);
   const site = sites.find((s) => s.id === id);
   const relief = reliefDuTroncon(t.terrain, site);
-  if (site) return contreeDuSite(site, { graineDePartie, relief });
+  if (site) return contreeDuSite(site, { graineDePartie, relief, histoire: natureDuPresent(histoire, site.id) });
   const ciel = id === t.from ? t.ciel?.from : t.ciel?.to;
   const biome: Biome | undefined = BIOMES.find((b) => b === ciel?.biome);
   if (!ciel || !biome) return null;
