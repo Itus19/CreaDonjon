@@ -11,7 +11,7 @@ import { daterSortMineurBlessant, ouvreLaVitalite } from "@/src/server/services/
 import type { RefusIntervention } from "@/src/core/rules/clerc";
 import { trancherLesRelevers } from "@/src/server/services/releverParReaction";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
-import { briquesDeLEffet, effectFromRow, evenementsDesAuteurs } from "@/src/core/rules/durableEffects";
+import { briquesDeLEffet, effectFromRow, evenementsDesAuteurs, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
 import { demandeDeMalediction, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
@@ -137,6 +137,7 @@ import { ABILITY_LABELS, type Ability } from "@/src/core/rules/abilities";
 import { COUP_AU_BUT, desRadiantsDuCoupAuBut } from "@/src/core/rules/coupAuBut";
 import { payerLancerDObjet, preparerLancerDObjet, refusDObjet, type ItemCastRefusal, type LancerDObjetPrepare } from "@/src/server/services/objetsQuiLancent";
 import { serverRng } from "@/src/server/services/rng";
+import { reduireParLesJetonsALaTable } from "@/src/server/services/jetonsALaTable";
 import { decrireDesSaisis, rngDeLaTable } from "@/src/core/dice/deLaTable";
 import { jouerSortDeZoneALaTable, type DemandeDeZone } from "@/src/server/services/sortDeZoneALaTable";
 import type { ReserveARepartir } from "@/src/server/services/jetonDeReserve";
@@ -458,6 +459,7 @@ export async function applyResolvedEffects(
   // V4-195 (Lien de protection) : une créature liée reporte ses dégâts sur son lanceur. Lu seulement quand des dégâts
   // tombent : une lecture des effets des blessés ; chez une joueuse à la table, la lecture signée des effets du combat
   // (elle ne lit pas ceux des autres autrement), et le report s'écrit par le même changement signé que ses dégâts.
+  const faitsDesJetons: string[] = [];
   const blessesIci = [...new Set(params.effects.flatMap((e) => (e.action === "deal_damage" && e.amount > 0 && actors[e.who] ? [e.who] : [])))];
   if (blessesIci.length > 0 && (!params.signedWrites || params.combatId)) {
     const ligneDe = (cle: string) => participants.find((p) => `participant:${p.id}` === cle || (p.entity_id !== null && p.entity_id === cle));
@@ -474,15 +476,24 @@ export async function applyResolvedEffects(
             entityIds: [...porteurs.keys()].filter((k) => !k.startsWith("participant:")),
             participantIds: [...porteurs.keys()].filter((k) => k.startsWith("participant:")).map((k) => k.slice("participant:".length)),
           });
+    const jetonsParLigne = new Map<string, ActiveDurableEffect[]>();
     for (const row of rows) {
       const porteur = row.combat_participant_id ? `participant:${row.combat_participant_id}` : (row.entity_id ?? "");
       const e = effectFromRow(row, porteur);
       const who = porteurs.get(porteur);
+      // V4-197 (Bastion de loi) : le jeton d'une créature menée par le MJ (pas un PJ : lui répond dans sa fenêtre).
+      if (e && who && !params.signedWrites && who.startsWith("participant:") && !pcEntityIds.has(e.bearer) && e.tokenGrants !== null && e.tokenUsesLeft > 0)
+        jetonsParLigne.set(who, [...(jetonsParLigne.get(who) ?? []), e]);
       if (!e?.lieALaSource || !who) continue;
       // La source : sa clé d'acteur du tour (le personnage qui agit, ou sa ligne de combat).
       const ligneSource = actors[e.source] ? null : ligneDe(e.source);
       const vers = actors[e.source] ? e.source : ligneSource ? `participant:${ligneSource.id}` : null;
       if (vers && actors[vers]) actors[who] = { ...actors[who]!, lienDeDegats: { vers, label: e.label } };
+    }
+    if (jetonsParLigne.size > 0) {
+      const reduits = await reduireParLesJetonsALaTable(supabase, { campaignId: params.campaignId, effects: params.effects, jetonsParLigne, noms: names });
+      params = { ...params, effects: reduits.effects };
+      faitsDesJetons.push(...reduits.faits);
     }
   }
 
@@ -515,7 +526,7 @@ export async function applyResolvedEffects(
       console.error("Régénération à 0 PV non lue", who, err);
     }
   }
-  const hintsRompues: string[] = [];
+  const hintsRompues: string[] = [...faitsDesJetons];
 
   const persisted: string[] = [];
   const signes: EngineChangeLine[] = [];

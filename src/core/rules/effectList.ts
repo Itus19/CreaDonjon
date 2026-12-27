@@ -57,6 +57,8 @@ export type EffectListResult =
       applied: ActiveDurableEffect[];
       /** V4-118 (H4) : la première réserve de dégâts de la liste — lancée, son plafond, ses parts par cible. */
       reserve?: ReserveDeDegats;
+      /** V4-197 : le total d'un partage de PV (`split`), tiré avant le plafond de chaque cible. */
+      totalPartage?: number;
     }
   | { ok: false; reason: EffectListRefusal; detail: string };
 
@@ -192,9 +194,14 @@ export function runEffectList(p: {
     });
     // V4-197 (Châtiment d'exaltation) : des PV temporaires lancés une fois, partagés (parts choisies, sinon égales).
     const partages = new Map<number, number[]>();
+    const partagesTotaux = new Map<number, number>();
     liste.forEach((e, i) => {
-      if (e.action !== "temp_hp" || !e.split || p.targetIds.length === 0) return;
+      // V4-197 (Chevauchée mécanique) : un soin partagé aussi.
+      if ((e.action !== "temp_hp" && e.action !== "heal") || !e.split || p.targetIds.length === 0) return;
       const total = Math.max(0, Math.floor(p.partage?.total ?? nombre(e.amount, refs, p.rng)));
+      partagesTotaux.set(i, total);
+      // V4-197 (Chevauchée mécanique) : un soin à réserve sans parts choisies se donne dans l'ordre (`pool`), pas à parts égales.
+      if (e.action === "heal" && e.pool && !p.partage?.parts) return;
       partages.set(i, partagerLesPv(total, p.targetIds, p.partage?.parts));
     });
     const aDesEclats = liste.some(estUnEclat);
@@ -203,7 +210,7 @@ export function runEffectList(p: {
         reserves.size === 0 && parts.size === 0 && partages.size === 0
           ? liste
           : liste.map((e, i): EffectNode => {
-              if (partages.has(i) && e.action === "temp_hp") return { ...e, amount: { op: "num", value: partages.get(i)![k]! } };
+              if (partages.has(i) && (e.action === "temp_hp" || e.action === "heal")) return { ...e, amount: { op: "num", value: partages.get(i)![k]! } };
               if (reserves.has(i) && e.action === "heal") return { ...e, amount: { op: "num", value: reserves.get(i)! } };
               const info = parts.get(i);
               if (!info) return e;
@@ -238,6 +245,8 @@ export function runEffectList(p: {
       if (e.action !== "apply_effect") continue;
       const def = p.durableEffects.find((d) => d.id === e.effect);
       if (!def) throw new Refus("unknown_effect", e.effect);
+      // V4-197 (Chevauchée mécanique) : un effet sur soi, dans une liste jouée pour chaque cible, ne se pose qu'une fois.
+      if (applied.some((a) => a.effectId === def.id && a.bearer === e.who && a.activationId === p.originId)) continue;
       // V3.1-195 : le DD du JS répété se calcule ICI, avec les nombres de la source, et se fige.
       const repeatSaveDc = def.repeat_save ? nombre(def.repeat_save.dc, refs, p.rng) : undefined;
       // V4-193 : et celui de la libération (Frappe piégeuse : le DD du sort).
@@ -247,6 +256,7 @@ export function runEffectList(p: {
       // V3.1-163 (ADR 0101) : les valeurs du jeton aussi (le dé du barde, selon le niveau du barde).
       // V4-197 (Jeu de jambes défensif) : les ajouts lancés une fois à la pose.
       const frozen = def.frozen_modifiers?.map((m) => nombre(m.value, refs, p.rng));
+      const tokenUses = def.token?.uses_formula ? Math.max(1, Math.trunc(nombre(def.token.uses_formula, refs, p.rng))) : undefined;
       const tokenValues = def.token?.values ? Object.fromEntries(Object.entries(def.token.values).map(([k, f]) => [k, nombre(f, refs, p.rng)])) : undefined;
       // V4-108 : la zone et l'effet de chaque tour se figent aussi (DD du lanceur, niveau d'emplacement) ; les dés restent des dés.
       let zone: ReturnType<typeof figerZone> | undefined;
@@ -276,6 +286,7 @@ export function runEffectList(p: {
           ...(escapeDc !== undefined ? { escapeDc } : {}),
           ...(wardDc !== undefined ? { wardDc } : {}),
           ...(tokenValues ? { tokenValues } : {}),
+          ...(tokenUses !== undefined ? { tokenUses } : {}),
           ...(frozen ? { frozen } : {}),
           ...(refs["slot.level"] !== undefined ? { slotLevel: refs["slot.level"] } : {}),
           // V4-112 (C20) : un effet posé avec un emplacement est un sort de ce niveau (Dissipation de la magie).
@@ -285,7 +296,8 @@ export function runEffectList(p: {
         }),
       );
     }
-    return { ok: true, effects, applied, ...(reserve ? { reserve } : {}) };
+    const totalPartage = [...partagesTotaux.values()][0];
+    return { ok: true, effects, applied, ...(reserve ? { reserve } : {}), ...(totalPartage !== undefined ? { totalPartage } : {}) };
   } catch (err) {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };
     throw err;

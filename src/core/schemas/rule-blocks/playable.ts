@@ -161,6 +161,8 @@ export const zRollTrigger = z
     skills: z.array(z.string().min(1)).min(1).max(18).optional(),
     /** V4-197 (Frappe psionique) : seulement un jet d'une arme (le jet porte ses propriétés ; un sort n'en a pas). */
     weapon_only: z.literal(true).optional(),
+    /** V4-197 (Équilibre restauré) : seulement un d20 lancé avec l'Avantage ou le Désavantage. */
+    advantage_state: z.literal(true).optional(),
     range: z.object({ value: z.number().positive(), unit: z.literal("m") }).optional(),
     /** V4-197 (Frappe psionique : « une cible dans un rayon de 9 m ») : `range` se mesure jusqu'à la cible du jet. */
     range_to_target: z.literal(true).optional(),
@@ -373,6 +375,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet — un second d20, le plus bas gardé. */
   z.object({ op: z.literal("impose_disadvantage") }),
+  /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
+  z.object({ op: z.literal("straight") }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
@@ -432,6 +436,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
+  straight: ["attack", "save", "check", "d20"],
   floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
@@ -523,6 +528,11 @@ export const zActivation = z.object({
    * le possesseur de la règle ne la joue pas lui-même (le barde vaillant ne s'inspire pas).
    */
   token_only: z.literal(true).optional(),
+  /**
+   * V4-197 (Bastion de loi : « dépenser un ou plusieurs de ces dés ») : jouée par un jeton, elle en dépense tant d'usages
+   * d'un coup, et n'est offerte que s'il en reste assez ; absent : un usage.
+   */
+  token_uses: z.number().int().min(2).max(10).optional(),
   /**
    * V4-197 (Constellations scintillantes : « changer la constellation ») : l'effet posé qui en remplace un autre
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.

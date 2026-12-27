@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { activationNommee, partsDansLaPhrase } from "@/src/core/rules/aptitudeParLaPhrase";
+import { activationNommee, partsDansLaPhrase, quantiteDansLaPhrase } from "@/src/core/rules/aptitudeParLaPhrase";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
@@ -92,6 +92,8 @@ export async function aptitudeParLaPhraseSolo(
       // V4-197 (Arme occulte) : la phrase nomme l'arme à lier ou à convoquer ; elle répartit aussi une réserve de dégâts.
       phrase: p.text,
       ...(parts ? { partage: { parts } } : {}),
+      // V4-197 (Bastion de loi) : une quantité à choisir se dit (« avec 3 points ») ; rien de dit, la plus petite.
+      ...(choisie.activation.amount ? { amount: quantiteDansLaPhrase(p.text) ?? 1 } : {}),
       ...(place && place !== "aucune" && place.destination ? { destination: place.destination } : {}),
     });
   let r = place === "aucune" ? null : await jouer();
