@@ -599,3 +599,40 @@ Les autres mesures du banc bougent vers leurs cibles : temps passé en guerre de
 | Instantané compressé | 94 ko | 116 ko |
 
 La couche dépasse le budget de 150 ms du §12.9, et le total s'en éloigne : une part vient des guerres, deux fois plus nombreuses. V4-233 reprend ce budget pour toutes les couches.
+
+## 16. Les langues de nommage (V4-37, 27 décembre)
+
+Chaque peuple a ses sons : ses villes, ses gens et ses maisons se reconnaissent à l'oreille. Code : `src/core/worldgen/langue.ts`, `history/renommages.ts`.
+
+### 16.1 D'où vient une langue
+
+Trois sources ont été comparées :
+
+| Source | Pour | Contre |
+|---|---|---|
+| Les bases de noms d'Azgaar, ou des listes de Wikidata | des noms attestés | ce sont des noms de villes réelles, pas de personnes ; elles n'existent plus sans import (V4-38) |
+| Une génération pure | aucune donnée, aucune licence | les gens ne sonnent pas comme les villes de la carte |
+| **Apprendre des villes du monde** (retenue), avec la génération pure en secours | les gens sonnent comme leurs villes ; marche avec toute carte, aucune donnée ajoutée | il faut assez de villes |
+
+La règle, dans l'ordre : au moins dix villes de deux syllabes ou plus, la langue s'en apprend ; sinon, un peuple parent (`parentId`, lu des origines d'Azgaar) lui donne la sienne, à deux glissements de consonnes, une voyelle et quelques terminaisons près ; sinon, elle se tire d'une palette de sons, et les palettes tournent avant de se répéter. `NOTICE.md` ne change pas.
+
+### 16.2 Ce qu'est une langue
+
+Six petites listes : débuts de syllabe, voyelles, fins de syllabe, et des terminaisons pour les lieux, les personnes et les maisons. À l'apprentissage, on garde les sons fréquents chez ce peuple **et** plus fréquents chez lui qu'ailleurs. Un son qu'une bouche française ne dit pas sans buter est rogné. Un nom a deux ou trois syllabes ; il ne bégaie pas, n'aligne pas quatre consonnes, et les terminaisons sont épicènes, comme les prénoms d'avant.
+
+### 16.3 Qui s'en sert
+
+- Les règnes, les maisons et les figures de l'histoire, avant et après le présent.
+- Le tirage de secours d'une personne croisée ou d'un enfant né en jeu : la langue du peuple le plus nombreux de la ville où l'on est (`history_present.tongue`). Les tables de noms du monde, quand le MJ en a, l'emportent toujours.
+- Un nom déjà donné ne change pas. Un monde plus ancien garde les siens ; ses règnes suivants prennent la langue de leur État.
+- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. V4-52 y puisera pour les siens.
+
+### 16.4 Les villes qui changent de nom
+
+Le nom de la carte est celui du présent. Après la simulation, on remonte donc le temps : une ville prise par un État d'un autre peuple a pu porter avant un nom dans la langue de son ancien maître. C'est toujours le cas si elle a pris les usages du vainqueur (§15) ; sinon, une fois sur six, si elle a été tenue cinquante ans. Deux noms perdus au plus par ville. La section « Histoire » de la page le dit ; la frise aussi, quand le tamis garde le fait, ce qui est rare. Sur Anteau à 2 000 ans, 90 changements de nom.
+
+Après le présent, une ville prise garde son nom : sa page le porte, et les gens de la table le connaissent.
+
+### 16.5 Mesures
+
+Un trieur qui a entendu cent noms de chaque peuple range ensuite plus de neuf noms sur dix du bon côté (test). Les langues pèsent 4 ko dans le résumé d'Anteau.

@@ -1,4 +1,4 @@
-# ☐ V4-37 — Une langue de nommage par peuple · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-37 — Une langue de nommage par peuple · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,10 +13,16 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Cent noms de deux peuples : une personne les trie à l'oreille sans se tromper souvent (vérification de l'auteur).
-- [ ] Aucun nom imprononçable ni doublon dans une même région (tests).
-- [ ] La même graine donne les mêmes noms.
+- [ ] Cent noms de deux peuples : une personne les trie à l'oreille sans se tromper souvent (vérification de l'auteur, en fin de V4 ; un trieur automatique en range plus de neuf sur dix).
+- [x] Aucun nom imprononçable ni doublon dans une même région (tests).
+- [x] La même graine donne les mêmes noms.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §16, avec la comparaison des sources. Retenu : apprendre les sons des villes que la carte donne au peuple, et tirer une langue pure quand il en a trop peu. Aucune donnée ni licence ajoutée.
+- **Le module** `src/core/worldgen/langue.ts` : langues à graine fixe, langues filles pour les peuples parents, noms de lieux, de personnes et de maisons, sans doublon.
+- **Qui s'en sert** : règnes, maisons et figures de l'histoire, règnes d'après le présent, personnes croisées en ville et enfants nés en jeu quand le monde n'a pas de table de noms.
+- **Les villes conquises** : certaines ont perdu leur nom avec leur maître (`history/renommages.ts`) ; leur page dit l'ancien.
+- **Sans migration** : deux champs facultatifs de plus au résumé (`tongues`, `oldNames`), un au bloc Ville (`tongue`).
+- **Reste** : les dieux, qu'aucune donnée ne nomme aujourd'hui (V4-52).
