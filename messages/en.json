@@ -2250,6 +2250,30 @@
       "vu": "seen on the spot",
       "entendu": "from hearsay"
     },
+    "objetsRares": {
+      "aria": "Magic items in the bag and people who know their worth",
+      "pastille": "Rare items",
+      "sac": "In the bag",
+      "inconnue": "Value unknown",
+      "introuvable": "Value unknown: someone knowledgeable must appraise it",
+      "inestimable": "One of a kind, priceless",
+      "vaut": "Worth about {prix}",
+      "estimer": "Appraise",
+      "estimerObjet": "Appraise {objet}",
+      "vendre": "Sell",
+      "vendreObjet": "Sell {objet} for {prix}",
+      "aVendre": "For sale: {piece}",
+      "acheter": "Buy",
+      "acheterPiece": "Buy {piece} for {prix}",
+      "commande": {
+        "attente": "Being sought: {piece}",
+        "prete": "Order arrived: {piece}",
+        "introuvable": "Order not found: {piece}"
+      },
+      "commander": "Order an item",
+      "retourner": "Go back to {nom}",
+      "chercher": "Look for someone who knows"
+    },
     "comptoir": {
       "aria": "Bulk goods",
       "pastille": "Goods",

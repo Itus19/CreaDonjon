@@ -91,6 +91,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
 import { cleDUsage } from "@/src/core/rules/npcSpells";
@@ -617,7 +618,7 @@ export async function buildIntentBarData(
   ]);
   const targets: IntentTarget[] = targetDetails.map((t) => ({ id: t.id, label: t.label, terms: targetTerms(t.label) }));
   // V4-86 : après la vague, parce que le comptoir s'ouvre d'après le métier des présents.
-  const commerce = await commerceDIci(supabase, {
+  const enGros = await commerceDIci(supabase, {
     worldId: params.world.id,
     scene,
     archetypes: services?.archetypes ?? new Map(),
@@ -626,12 +627,15 @@ export async function buildIntentBarData(
     nameOf,
     sheet: ctx.sheet,
   });
+  // V4-102 : un objet magique suit son propre marché.
+  const rares = await objetsRaresDIci(supabase, { scene, pcEntityId: params.entityId, rulesetId: ctx.rulesetId, items, raresParCle: ctx.raresParCle ?? {}, costByKey: ctx.costByKey, entrees: enGros.items });
+  const commerce: CommerceDIci = { ...enGros, items: rares.items, offers: [...enGros.offers, ...rares.offers] };
 
   return {
     // V4-64 : la vitesse en mètres, pour le bandeau du tour en combat (les mètres qui restent).
     actor: { entityId: ctx.entityId, name: ctx.entityName, vitesseMetres: feetToPlanMetres(ctx.sheet.speed.value) },
     catalog: { actions, targets, verbs: INTENT_VERBS_FR, hypotheticalMarkers: INTENT_HYPOTHETICAL_MARKERS_FR, spellVerbs: SPELL_CAST_VERBS_FR },
-    trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
+    trade: { ...buildTradeCatalog(ctx, commerce, priceList, scene), ...(rares.vue ? { objetsRares: rares.vue } : {}), ...(services ? { hires: services.hires, engages: services.engages, spellServices: services.spellServices } : {}) },
     targetDetails,
     // V3.2-96 : les sorts aussi, pour que l'avertissement « règle non jouable » les nomme avant qu'ils entrent en jeu.
     ruleKeys: [...ctx.sheet.features.map((f) => f.key).filter((k) => !k.startsWith("choice:")), ...spells.map((s) => s.key)],
@@ -681,7 +685,7 @@ export type SansJet =
  */
 export type IntentChoice =
   | { kind: "weapon_attack"; actionId: string; targetId: TargetId | null; advantage: AdvantageState; /** Combat à deux armes : l'attaque en plus d'une arme Légère. */ extra?: "light" }
-  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true }
+  | { kind: "skill_check"; actionId: Skill; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier; marchandage?: true; /** V4-102 : l'objet du sac dont on cherche la valeur. */ estimation?: { objet: string } }
   | { kind: "ability_check"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   | { kind: "saving_throw"; actionId: Ability; targetId: TargetId | null; advantage: AdvantageState; dc: number | null; tier?: CheckTier }
   /** V3.2-96 : un sort, au niveau d'emplacement choisi (0 pour un sort mineur). Le serveur lance tout, comme les boutons de la fiche. */
@@ -892,7 +896,9 @@ async function executeTrade(
   let trade: Trade | null = null;
   let label: string;
   let priceCp: number | null = null;
-  const qty = choice.direction === "settle" ? 1 : (choice.qty ?? 1);
+  // V4-102 : la pièce d'un connaisseur est unique, quoi que dise la phrase.
+  const unique = choice.direction === "buy" && data.trade.offers.some((o) => o.id === choice.entryId && o.connaisseur);
+  const qty = choice.direction === "settle" || unique ? 1 : (choice.qty ?? 1);
   /** V3.2-106 : la rubrique de l'offre achetée, que la faim et la soif lisent dans le journal du tour. */
   let group: string | null = null;
   /** V4-85 : pourquoi ce prix s'écarte nettement de l'ordinaire (« C'est cher ici : … »). */
@@ -921,6 +927,7 @@ async function executeTrade(
       if (!sceneAfter) return { error: "tab_full" };
     } else {
       trade = tradeForOffer(offer, qty, offer.wild && sceneBefore ? fraisJusquA(offer.wild.family, sceneBefore.time.day) : undefined);
+      if (offer.connaisseur && sceneBefore) sceneAfter = apresUnAchatRare(sceneBefore, offer.connaisseur, offer.id, priceCp);
     }
   } else {
     const item = data.trade.items.find((i) => i.id === choice.entryId);
@@ -930,6 +937,8 @@ async function executeTrade(
       priceCp = prixDeRevente(item, qty);
       if (priceCp === null) return { error: item.lot ? "no_buyer_here" : "no_resale_price" };
       trade = tradeForSale(item.id, priceCp, qty);
+      raisonDuPrix = item.raisonDuPrix ?? null;
+      if (item.connaisseur && sceneBefore) sceneAfter = apresUneVenteRare(sceneBefore, item.connaisseur.cle, priceCp);
       // V4-86 : le marché d'ici s'en souvient quelques jours, et la prochaine se vendra moins cher.
       if (item.vente && sceneBefore) sceneAfter = { ...sceneBefore, ventes: noterDesVentes(sceneBefore.ventes ?? [], { ...item.vente, jour: sceneBefore.time.day, qty }) };
     } else {
@@ -1602,6 +1611,7 @@ function buildPendingBasis(
       advantage: combineAdvantage(choice.advantage, avantageDeTestDeLaFiche(ctx.sheet, { kind: "skill", key: choice.actionId })),
       ...plancherDuTest(ctx.sheet, SKILL_ABILITIES[choice.actionId]),
       ...(choice.marchandage ? { marchandage: true as const } : {}),
+      ...(choice.estimation ? { estimation: choice.estimation } : {}),
     };
   }
 
@@ -2622,8 +2632,11 @@ async function finishResolution(
   }
 
   // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
-  const sceneAvantMarchandage = pending.marchandage ? await getSceneState(supabase, params.campaignId) : null;
+  const sceneAvantMarchandage = pending.marchandage || pending.estimation ? await getSceneState(supabase, params.campaignId) : null;
   const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
+
+  // V4-102 : ce que vaut un objet : su ou non, une fois pour toutes.
+  const estimation = pending.estimation && verdict !== null ? await retenirLEstimation(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, objet: pending.estimation.objet, sait: verdict === "success", ctx, locale: params.locale }) : null;
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
@@ -2637,6 +2650,7 @@ async function finishResolution(
       ".",
     ...(cache ? [cache] : []),
     ...(marchandage ? [marchandage] : []),
+    ...(estimation ? [estimation] : []),
   ];
   const intent = {
     text: pending.player_action_text,

@@ -5,8 +5,10 @@ import { priceCp } from "./priceList";
 import { marchandageDansLaPhrase, prixDeVente, type Reprise } from "../economie/negoce";
 import { portionEnLivres } from "../nature/portions";
 import { quantiteAvant } from "./quantite";
+import { normalizeForMatching } from "../linker/normalize";
 import type { NiveauDAbondance } from "../economie/familles";
 import type { ComptoirVue } from "../economie/comptoir";
+import type { ObjetsRaresVue } from "../economie/connaisseurs";
 import type { PriceListGroup, PriceListOffer } from "../schemas/blocks/priceList";
 
 /**
@@ -55,6 +57,8 @@ export interface TradeOfferEntry {
   lot?: { cle: string; poidsLb: number; niveau: NiveauDAbondance };
   /** V4-80 : une chose de la nature ou des champs, à la portion ; elle entre dans le sac sous son nom. */
   wild?: NonNullable<PriceListOffer["wild"]>;
+  /** V4-102 : la pièce unique que vend un connaisseur présent. */
+  connaisseur?: string;
 }
 
 /** Un objet du sac de la personne qui joue. */
@@ -76,6 +80,10 @@ export interface TradeItemEntry {
   qty?: number;
   /** V4-86 : la clé du lot de denrée, quand c'en est un. */
   lot?: string;
+  /** V4-102 : le connaisseur présent qui l'achète ; sa bourse borne le total. */
+  connaisseur?: { cle: string; plafondCp: number };
+  /** V4-102 : ce qui explique l'offre, en une phrase prête pour les faits du tour. */
+  raisonDuPrix?: string;
 }
 
 /** V4-97 — une personne présente qu'on peut engager (son métier convient), ou déjà engagée (à congédier). */
@@ -128,6 +136,8 @@ export interface TradeCatalog {
   spellServices?: TradeSpellServiceEntry[];
   /** V4-86 : le comptoir des denrées en gros, quand quelqu'un ici en fait commerce. */
   comptoir?: ComptoirVue;
+  /** V4-102 : les objets magiques du sac et les connaisseurs présents. */
+  objetsRares?: ObjetsRaresVue;
 }
 
 /** L'identifiant de l'ardoise comme objet d'un règlement : elle n'a pas d'autre entrée au catalogue. */
@@ -228,6 +238,8 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
 
   const objectHit = direction === "buy" ? firstMatch(text, catalog.offers) : firstMatch(text, catalog.items);
   if (!objectHit) {
+    // V4-102 : passer commande à un connaisseur présent n'est pas acheter : le moteur la prend après le tour.
+    if (/^command/.test(normalizeForMatching(verbHit.matchedText)) && (catalog.objetsRares?.connaisseurs.length ?? 0) > 0) return null;
     return direction === "buy" && !catalog.hasPriceList ? { kind: "no_price_list", verb: verbHit.matchedText } : null;
   }
 
@@ -252,6 +264,7 @@ export function interpretTrade(rawText: string, catalog: TradeCatalog, targets: 
 /** Ce qu'on tire de `qty` exemplaires d'un objet du sac ici ; `null` sans prix connu. */
 export function prixDeRevente(item: TradeItemEntry, qty: number): number | null {
   if (item.resaleCp === null) return null;
+  if (item.connaisseur) return Math.min(item.resaleCp * qty, item.connaisseur.plafondCp);
   return item.reprise ? prixDeVente(item.reprise, qty) : item.resaleCp * qty;
 }
 

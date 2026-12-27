@@ -33,6 +33,7 @@ import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppear
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
+import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
 import { decideClassement } from "@/src/core/rules/classementDuTour";
@@ -314,6 +315,11 @@ export async function POST(request: NextRequest) {
     !reponseQuete && !aTerre && ddNegociation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
       ? await ddPourMarchander(supabase, { campaignId, phrase: parsed.data.text })
       : null;
+  // V4-102 : « j'estime la valeur de la cape » — Arcanes ou Histoire, un seul essai par objet.
+  const estimation =
+    !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
+      ? await ddPourEstimer(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text, locale })
+      : null;
   marque("avant le tour (à terre, quête, négociation)");
   if (aTerre) {
     choice = { kind: "free" };
@@ -325,6 +331,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (marchandage !== null) {
     choice = { kind: "skill_check", actionId: marchandage.competence, targetId: null, advantage: "normal", dc: marchandage.dc, marchandage: true };
+  } else if (estimation !== null && "etat" in estimation) {
+    choice = { kind: "free" };
+  } else if (estimation !== null) {
+    choice = { kind: "skill_check", actionId: estimation.competence, targetId: null, advantage: "normal", dc: estimation.dc, estimation: { objet: estimation.objet } };
   } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
     // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
     choice = { kind: "free" };
@@ -471,6 +481,8 @@ export async function POST(request: NextRequest) {
 
     // V3.2-276 : les suites du tour (esquisses, fiches, quêtes, indices, CA, dissimulation, rumeurs, découverte)
     // partent ensemble là où elles ne dépendent pas l'une de l'autre ; l'ordre réel est écrit dans `apresTour.ts`.
+    const estimationSansDe: EstimationSansDe | null =
+      estimation === null ? null : "etat" in estimation ? estimation : common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { objet: estimation.objet, etat: "automatique" } : null;
     await jouerApresTour(supabase, {
       campaignId: parsed.data.campaignId,
       world: { id: world.id, slug: world.slug },
@@ -485,6 +497,7 @@ export async function POST(request: NextRequest) {
       aTerre: Boolean(aTerre),
       negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
+      estimation: estimationSansDe,
       indicesRemarques,
       sceneARelire,
       marque,

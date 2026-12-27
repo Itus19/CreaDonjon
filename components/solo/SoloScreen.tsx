@@ -11,6 +11,7 @@ import IntentBar from "@/components/solo/IntentBar";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
+import ObjetsRares from "@/components/solo/ObjetsRares";
 import LigneDeVoyage from "@/components/solo/LigneDeVoyage";
 import type { FicheConnue } from "@/src/core/linker/recit";
 import Fil from "@/components/solo/Fil";
@@ -597,6 +598,11 @@ export default function SoloScreen({
           comptoir={pending !== null || mort ? undefined : donneesBarre.trade.comptoir}
           occupe={tourEnCours}
           onProposer={proposer}
+        />
+        <ObjetsRares
+          vue={pending !== null || mort ? undefined : donneesBarre.trade.objetsRares}
+          occupe={tourEnCours}
+          onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
         />
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}
