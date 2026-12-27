@@ -236,7 +236,7 @@ export interface TurnContextInput {
   absents?: { id: string; label: string }[];
 }
 
-/** Exportes : V3-D4 (`gmQuestionContext.ts`) en est le second consommateur — meme lieu, memes PNJ, memes quetes, pour une question hors du temps de jeu plutot qu'une narration de tour. */
+/** Exportés : la conteuse (`conteuse.ts`) en est le second lecteur. */
 export const LIGHTING_LABELS: Record<TurnContextInput["lighting"], string> = {
   bright: "plein jour",
   dim: "pénombre",
