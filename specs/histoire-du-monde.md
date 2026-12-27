@@ -720,3 +720,49 @@ Le présent de la carte reste tenu (§6), même pour un peuple qui a peu d'enfan
 ### 18.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
 
 Le temps de calcul ne bouge pas. 50 villes sur 74 ont une mémoire (34 sans espèces), avec 2,8 faits en moyenne au lieu de 0,6.
+
+## 19. Les règles de succession (V4-44, 27 décembre)
+
+Chaque royaume a sa façon de choisir qui règne, et c'est elle qui fabrique les crises. Code : `src/core/worldgen/succession.ts` (les lois et leurs phrases), `history/sim/successions.ts` (la simulation), `history/sim/trones.ts` (l'état des trônes), `history/lineages.ts` (les maisons).
+
+### 19.1 Les lois
+
+Tirées une fois, à graine fixe, d'après les mœurs de la capitale (§14). Aucune société n'est condamnée à une seule loi.
+
+| Loi | Ce qui la rend probable | Ce qu'elle risque |
+|---|---|---|
+| L'aînesse | la tradition, l'ordre | peu de crises, mais un trône parfois vide ou un enfant sur le trône |
+| Le partage entre héritiers | l'entraide, la tradition | le royaume éclate |
+| L'élection | la liberté | un vote contesté ; le trône change souvent de maison |
+| La désignation | l'autorité, la force | un choix contesté |
+
+Qui peut régner : tout le monde, les hommes seuls ou les femmes seules (à égalité). Une société fermée réserve plus souvent le trône, et reste alors plus souvent sans héritier.
+
+### 19.2 Ce qui arrive à la fin d'un règne
+
+| Fait | Quand | Effet |
+|---|---|---|
+| Régence | qui hérite est encore enfant (3 à 13 ans) | la stabilité visée baisse de 0,06 |
+| Crise | personne n'hérite, plusieurs prétendent, le vote ou le choix est contesté ; plus souvent dans un royaume fragile | la stabilité tombe de 0,15, et sa cible de 0,3 pendant 1 à 6 ans ; une crise sur quatre change la loi |
+| Partage | au moins six villes, loi du partage | une couronne neuve prend les villes les plus proches de son siège, avec la même loi |
+| Union | trône vide, et un mariage de moins de 80 ans avec le voisin | un royaume se fond dans l'autre ; un État de la carte garde sa couronne, sous celle du voisin |
+| Mariage | succession calme, voisin ami | les relations montent, et chacun gagne un droit sur le trône de l'autre |
+
+Chaque fait est au journal (`succession:<année>:<État>:<issue>`) avec la fin de règne qui l'a causé ; une crise dit aussi sa raison. Dans la fenêtre de convergence (§6), ni partage ni union : la carte reprend la main.
+
+### 19.3 Les maisons
+
+- Une usurpation arrive une fois sur trois juste après une crise.
+- Une élection porte une autre maison une fois sur deux, une désignation une fois sur cinq : une maison qui a déjà régné, ou une maison neuve. Personne n'est renversé, donc aucune rancune n'en naît.
+- Après le présent, les règnes finissent aux dates que la simulation a jouées et suivent la même loi (`apres.ts`). Un monde sans simulation gardée tire ses règnes comme avant.
+
+### 19.4 Ce que le jeu en montre
+
+- Le résumé garde les trônes du présent (`present.thrones`), et la page d'une ville celui dont elle dépend (`history_present.throne`) : une ligne « Trône » dans le bloc « Ville ».
+- La section « Histoire » d'un État dit sa loi et le trouble en cours.
+- Le récit le reçoit parmi les secrets du lieu ; une régence ou une crise voisine arrive en rumeur, avec sa source.
+- Les traits des enfants (qui ressemble à qui) attendent les traits hérités de V4-33.
+
+### 19.5 Mesures (Anteau, 2 000 ans)
+
+855 règnes, 99 crises, 54 régences, 86 mariages, 17 partages et 7 unions ; l'histoire complète prend 3 à 3,5 s. Le banc de cohérence (§12.8) passe de 21 à 19 écarts : les villes changent maintenant de maître assez souvent.
