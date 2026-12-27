@@ -409,3 +409,31 @@ export function sansConcentrationPermise(p: { spellKey: string; aptitudes: reado
 export function sansConcentrationDemandee(texte: string): boolean {
   return /\bsans (concentration|me concentrer|se concentrer)\b/.test(sansAccents(texte));
 }
+
+/** V4-197 (Sorcellerie psionique) : la phrase paie-t-elle le sort par les points de sorcellerie (« par la sorcellerie ») ? */
+export function sorcellerieAuLieuDEmplacement(texte: string): boolean {
+  return /\b(avec|par|en depensant) (mes |des |les )?points? de sorcellerie\b|\bpar (la|ma) sorcellerie\b/.test(sansAccents(texte));
+}
+
+/** Une aptitude qui offre une option de lancement (forme lue : seulement ce dont le solo a besoin). */
+export interface AptitudeAOptions {
+  key: string;
+  activation?: { activations: readonly { cast_options?: readonly { id: string; only_spells?: readonly string[]; replaces_slot?: true; no_components?: true; cost: { resources: readonly { key: string }[] } }[] }[] } | null;
+}
+
+/**
+ * V4-197 (Sorcellerie psionique) — l'option de lancement qui paie CE sort à la place de son emplacement (ses ressources,
+ * au niveau du sort), ou `null`. La première trouvée l'emporte.
+ */
+export function optionQuiRemplaceLEmplacement(features: readonly AptitudeAOptions[], spellKey: string): { ruleKey: string; optionId: string; ressource: string; sansComposantes: boolean } | null {
+  for (const f of features) {
+    for (const a of f.activation?.activations ?? []) {
+      for (const o of a.cast_options ?? []) {
+        if (!o.replaces_slot || (o.only_spells && !o.only_spells.includes(spellKey))) continue;
+        const ressource = o.cost.resources[0]?.key;
+        if (ressource) return { ruleKey: f.key, optionId: o.id, ressource, sansComposantes: o.no_components === true };
+      }
+    }
+  }
+  return null;
+}

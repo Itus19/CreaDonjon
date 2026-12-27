@@ -208,6 +208,14 @@ export async function jouerLutteSolo(
           if (fiche) dd = Math.max(dd, ddDEvasion(fiche.actions) ?? ddDeLaFiche(fiche));
         }
       }
+      // V4-197 (Révélation incarnée : Déplacement sinueux) : il glisse hors de la prise pour 1,50 m de déplacement, sans jet.
+      if (ctx.sheet.evasionParLeDeplacement) {
+        if (etatsDe(pj).includes(MARQUE_ENTRAVE_PAR_PRISE)) {
+          await patchCombatParticipant(supabase, { participantId: pj.id, patch: { conditions: etatsDe(pj).filter((c) => !["grappled", "restrained", MARQUE_ENTRAVE_PAR_PRISE].includes(cleDEtat(c))) }, actorUserId: params.callerId, note: "S'est glissé hors de la prise" });
+        } else await retirerEtat(pj, "grappled", "S'est glissé hors de la prise");
+        if (tenue) await deleteFeatureEffect(supabase, tenue.effetId);
+        return sansCout(`${qui} se glisse hors de la prise${agrippeur ? ` de ${agrippeur.label}` : ""} pour 1,50 m de déplacement, sans jet.`);
+      }
       const paye = await payer("action");
       if (paye.interdit) return { geste: { budget: paye.budget, over: true, neuf, lu, interdit: paye.interdit }, fait: `${qui} ne peut pas tenter de se dégager.` };
       const skills: Skill[] = ["athletics", "acrobatics"];

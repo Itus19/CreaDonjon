@@ -37,6 +37,14 @@ describe("optionsDeLancement", () => {
       { ruleKey: "metamagic", optionId: "twinned", label: { fr: "Sort accéléré" } },
     ]);
   });
+  it("V4-197 : une option réservée à certains sorts ne s'offre qu'à eux, et dit qu'elle remplace l'emplacement", () => {
+    const activation = {
+      activations: [{ id: "psi", cast_options: [{ id: "psi", label: { fr: "Par les points" }, cost: { resources: [] }, changes: {}, only_spells: ["mind-spike"], replaces_slot: true }] }],
+      durable_effects: [],
+    } as unknown as ActivationBlockData;
+    expect(optionsDeLancement([{ key: "psionique", activation }], "action", undefined, "mind-spike")).toEqual([{ ruleKey: "psionique", optionId: "psi", label: { fr: "Par les points" }, remplaceEmplacement: true }]);
+    expect(optionsDeLancement([{ key: "psionique", activation }], "action", undefined, "fireball")).toEqual([]);
+  });
 });
 
 describe("sortsJouables", () => {

@@ -553,6 +553,8 @@ export interface DerivedSheet {
   opportunityHit?: { speedZero: boolean; moveHalf: boolean };
   /** V4-197 (Ange vengeur, cible `fly.hover`) : son vol est stationnaire, il ne tombe pas À terre ou Neutralisé en l'air. */
   hover?: true;
+  /** V4-197 (Révélation incarnée : Déplacement sinueux) : se dégager d'une empoignade sans jet ni action, pour 1,50 m de déplacement (cible `escape.by_movement`). */
+  evasionParLeDeplacement?: true;
   /** V4-197 (Vision ombreuse, cible `sight.unseen_by_darkvision`) : dans les Ténèbres, Invisible pour la vision dans le noir. */
   unseenByDarkvision?: true;
   /**
@@ -1429,6 +1431,7 @@ export function characterSheet(
   const opportuniteVitesseZero = drapeau("opportunity_hit.speed_zero");
   const opportuniteDemiDeplacement = drapeau("opportunity_hit.move_half");
   const hover = drapeau("fly.hover");
+  const evasionParLeDeplacement = drapeau("escape.by_movement");
   const unseenByDarkvision = drapeau("sight.unseen_by_darkvision");
   const teleportCompanions: Record<string, number> = {};
   for (const m of allModifiers) {
@@ -1597,7 +1600,7 @@ export function characterSheet(
     senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
-    ...(hover ? { hover: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
+    ...(hover ? { hover: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
     ...(martialArtsDie !== undefined ? { martialArtsDie } : {}),
     ...(armeDeSort ? { armeDeSort } : {}),
     ...(armeNaturelle ? { armeNaturelle } : {}),

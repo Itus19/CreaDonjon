@@ -127,6 +127,8 @@ export function applyCastOption(cost: ActivationCost, option: CastOption): Activ
     ...cost,
     action: option.changes.action ?? cost.action,
     resources: [...cost.resources, ...option.cost.resources],
+    // V4-197 (Sorcellerie psionique) : payé par la ressource, le sort ne dépense pas d'emplacement.
+    ...(option.replaces_slot ? { slot: undefined } : {}),
   };
 }
 

@@ -268,12 +268,12 @@ function CarteCapacite(
   // V3.1-166 : un sort se lance avec un emplacement (niveau de base ou plus) et, au choix, une option de lancement d'une aptitude.
   const niveauDeBase = activation.cost.slot?.level ?? 0;
   const offerts = p.sort && p.emplacements ? emplacementsOfferts({ base: niveauDeBase, ...p.emplacements }) : [];
-  const options = p.sort ? optionsDeLancement(p.features, activation.cost.action, p.effets) : [];
+  const options = p.sort ? optionsDeLancement(p.features, activation.cost.action, p.effets, p.ruleKey) : [];
   const [niveauChoisi, setNiveauChoisi] = useState<number | null>(null);
   const [optionChoisie, setOptionChoisie] = useState<string | null>(null);
   const niveauEffectif = offerts.some((o) => o.niveau === niveauChoisi) ? niveauChoisi : (offerts[0]?.niveau ?? null);
   const optionLancement = options.find((o) => `${o.ruleKey}:${o.optionId}` === optionChoisie);
-  const sansEmplacement = p.sort === true && niveauDeBase > 0 && niveauEffectif === null;
+  const sansEmplacement = p.sort === true && niveauDeBase > 0 && niveauEffectif === null && !optionLancement?.remplaceEmplacement;
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur d'au moins 3 m porte plus loin ; le serveur refait le calcul.
   const porteeDeBase = activation.targets.range?.value;
   const porteeDeLaZone = porteeDeBase !== undefined && p.sort === true && niveauDeBase === 0 ? porteeDuSortMineur(porteeDeBase, p.nombres[PORTEE_SORT_MINEUR] ?? 0) : porteeDeBase;
@@ -390,7 +390,7 @@ function CarteCapacite(
           ...(p.sort
             ? {
                 spell: {
-                  slotLevel: niveauDeBase > 0 ? (niveauEffectif ?? niveauDeBase) : 0,
+                  slotLevel: niveauDeBase > 0 ? (optionLancement?.remplaceEmplacement ? niveauDeBase : (niveauEffectif ?? niveauDeBase)) : 0,
                   ...(optionLancement ? { castOption: { ruleKey: optionLancement.ruleKey, optionId: optionLancement.optionId } } : {}),
                 },
               }

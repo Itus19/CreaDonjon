@@ -97,6 +97,12 @@ describe("les options de lancement", () => {
     const r = applyCastOption(cost, { id: "quickened", label: { fr: "Sort accéléré" }, cost: { resources: [{ key: "sorcery-points", amount: f("2") }] }, changes: { action: "bonus" } });
     expect(r).toEqual({ action: "bonus", resources: [{ key: "sorcery-points", amount: f("2") }], slot: { level: 1 } });
   });
+  it("V4-197 (Sorcellerie psionique) : l'option qui paie à la place de l'emplacement retire l'emplacement du coût", () => {
+    const cost = { action: "magic" as const, resources: [], slot: { level: 2 } };
+    const r = applyCastOption(cost, { id: "psi", label: { fr: "Par les points" }, cost: { resources: [{ key: "sorcery-points", amount: f("{slot.level}") }] }, changes: {}, replaces_slot: true });
+    expect(r.slot).toBeUndefined();
+    expect(r.resources).toEqual([{ key: "sorcery-points", amount: f("{slot.level}") }]);
+  });
 });
 
 const BENEDICTION: ActivationBlockData = zActivationBlockData.parse({

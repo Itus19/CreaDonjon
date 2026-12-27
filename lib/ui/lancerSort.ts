@@ -46,10 +46,12 @@ export interface OptionLancement {
   ruleKey: string;
   optionId: string;
   label: Record<string, string>;
+  /** V4-197 (Sorcellerie psionique) : l'option paie à la place de l'emplacement : le sort part à son niveau. */
+  remplaceEmplacement?: true;
 }
 
 /** Les options de lancement que les aptitudes du personnage offrent (Sort accéléré de la Métamagie). */
-export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[], actionDuSort?: string, effets?: readonly Pick<ActiveDurableEffect, "effectId">[]): OptionLancement[] {
+export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key" | "activation">[], actionDuSort?: string, effets?: readonly Pick<ActiveDurableEffect, "effectId">[], cleDuSort?: string): OptionLancement[] {
   // V4-197 (Sorts rapides) : une option dont l'activation exige un effet porté (Champion des anciens) ne s'offre que pendant qu'il dure.
   const permise = (a: { requires?: unknown }) => {
     const r = a.requires as { op?: string; who?: string; key?: string } | undefined;
@@ -60,7 +62,9 @@ export function optionsDeLancement(features: readonly Pick<ResolvedFeature, "key
       (a.cast_options ?? [])
         // V4-197 : une option pour les sorts d'une action seulement (Sorts rapides) ne s'offre pas aux autres.
         .filter((o) => !o.only_action_spells || actionDuSort === undefined || actionDuSort === "action" || actionDuSort === "magic")
-        .map((o) => ({ ruleKey: f.key, optionId: o.id, label: o.label })),
+        // V4-197 (Sorcellerie psionique) : une option réservée à certains sorts ne s'offre qu'à eux.
+        .filter((o) => !o.only_spells || (cleDuSort !== undefined && o.only_spells.includes(cleDuSort)))
+        .map((o) => ({ ruleKey: f.key, optionId: o.id, label: o.label, ...(o.replaces_slot ? { remplaceEmplacement: true as const } : {}) })),
     ),
   );
 }
