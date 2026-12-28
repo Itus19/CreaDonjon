@@ -155,7 +155,7 @@ export function reventeIci(p: {
 /** Ce que l'écran montre du comptoir (esquisse A) : mots et nombres déjà faits par le serveur. `phrase` : ce qu'écrit une ligne touchée. */
 export interface ComptoirVue {
   ville: string;
-  lots: { id: string; label: string; poidsLb: number; priceCp: number; niveau: NiveauDAbondance; raison: string | null; phrase: string }[];
+  lots: { id: string; label: string; /** `null` : une dose (V4-218), qui ne pèse rien. */ poidsLb: number | null; priceCp: number; niveau: NiveauDAbondance; raison: string | null; phrase: string }[];
   /** Ce qui manque ici, donc introuvable, et qui s'y vendrait cher. */
   manque: string[];
   /** V4-87 : ce que l'État règle du commerce d'ici, une phrase par denrée. */
