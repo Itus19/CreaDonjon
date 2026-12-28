@@ -144,7 +144,7 @@ import { expireFeatureEffects } from "@/src/server/services/effectExpiry";
 import { listFeatureEffectsForEntity } from "@/src/server/repos/activeEffects";
 import { avecLesSecrets } from "@/src/server/services/afflictionsSecretes";
 import { activeEffectsForSheet, effectFromRow, sortsVoles, type ActiveDurableEffect } from "@/src/core/rules/durableEffects";
-import { entraveDuRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
+import { entraveDuRepos, epuisementSansRepos, pvNonSoignables } from "@/src/core/rules/afflictions";
 import { sameGameDate } from "@/src/core/calendar/sameGameDate";
 
 type TypedClient = SupabaseClient<Database>;
@@ -1762,7 +1762,8 @@ export async function takeLongRest(
   const basePatch: RuntimeStatePatch = {
     ...(entrave.reposLongSansSoin ? {} : healedByRest(state, ctx.sheet.hitPoints.max, Math.max(state.hp.current, ctx.sheet.hitPoints.max - pvNonSoignables(ctx.activeEffects, params.entityId)))),
     hit_dice: nextHitDice,
-    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement),
+    // V4-218 : le manque d'une dépendance sévère tient bon, quel que soit le repos.
+    exhaustion: params.retireEpuisement === false || entrave.reposLongSansSoin ? state.exhaustion : Math.max(niveauApresReposLong(state.exhaustion, ctx.echelleDEpuisement), Math.min(state.exhaustion, epuisementSansRepos(ctx.activeEffects, params.entityId))),
     // Chaque niveau consomme remis a 0 : `{}` ne remettait rien, la fusion
     // se faisant cle par cle (`clearedSpellSlots`).
     spell_slots_used: clearedSpellSlots(state.spell_slots_used),
