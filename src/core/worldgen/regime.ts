@@ -4,6 +4,7 @@ import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
 import { MORES_AXES, type MoresAxis } from "./moeurs";
+import { hostile } from "./puissances";
 import { deriveSeed } from "./seed";
 
 /**
@@ -226,6 +227,15 @@ function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, popu
   if (h.war) {
     add("stability", -5);
     add("grip", 5);
+  }
+  // V4-42 : la peur vide les marchés ; qui règne ou veille tient les gens.
+  if (h.power) {
+    const poids = h.power.seat ? 1 : 0.7;
+    if (hostile(h.power.conduct)) {
+      add("prosperity", -12 * poids);
+      add("stability", -8 * poids);
+    } else if (h.power.conduct === "rules") add("grip", 15 * poids);
+    else add("stability", 5 * poids);
   }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));

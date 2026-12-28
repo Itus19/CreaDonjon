@@ -6,6 +6,7 @@ import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
 /**
@@ -48,6 +49,10 @@ export interface PresentDeVille {
   fois: FoiDeVille[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
+  /** V4-42 — la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée ; `null` sans rien de tel, ou pour une histoire plus ancienne. */
+  puissance: PuissancePresente | null;
+  magie: PlaceDeLaMagie | null;
+  marqueDeLaTerre: TerreMarqueePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -72,6 +77,27 @@ export function foisDuResume(resume: HistorySummary | undefined, siteId: string 
     const c = resume!.present!.creeds?.[rang];
     return c ? [{ id: c[0], name: c[1], family: c[2], share, status: STATUTS_DE_FOI[statut]!, ways: c[3].map((x) => CLES_D_ECARTS[x]!) }] : [];
   });
+}
+
+/** V4-42 — la puissance qui tient cette ville ; celle qui y siège d'abord. */
+export function puissanceDuResume(resume: HistorySummary | undefined, siteId: string | undefined): PuissancePresente | null {
+  const siennes = (resume?.present?.powers ?? []).filter((p) => p[0] === siteId || (siteId !== undefined && p[5].includes(siteId)));
+  const p = siennes.find((x) => x[0] === siteId) ?? siennes[0];
+  if (!p) return null;
+  const kind = GENRES_DE_PUISSANCE[p[1]]!;
+  return { kind, name: p[4], conduct: CONDUITES[p[2]]!, since: p[3], seat: p[0] === siteId, source: `power_rise:${p[3]}:${p[0]}:${kind}` };
+}
+
+/** V4-42 — la magie d'une ville, de 0 à 1 ; `undefined` pour une histoire plus ancienne. */
+export function magieDuResume(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): number | undefined {
+  const toutes = resume?.present?.magic;
+  return toutes === undefined ? undefined : (toutes.find((m) => m[0] === siteId)?.[1] ?? 0) / 10;
+}
+
+/** V4-42 — la terre maudite ou sacrée d'une ville ou d'une ruine. */
+export function terreMarqueeDuResume(resume: HistorySummary | undefined, siteId: string | undefined): TerreMarqueePresente | null {
+  const t = resume?.present?.hallows?.find((h) => h[0] === siteId);
+  return t ? { sacred: t[1] === 1, since: t[2] } : null;
 }
 
 /** V4-37 — la langue du peuple le plus nombreux de cette liste. */
@@ -106,6 +132,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
+  const magie = magieDuResume(resume, siteId);
   const terre = present.land?.find((t) => t[0] === siteId);
   return {
     famine: famine ? { depuis: famine[0], fin: famine[1], force: famine[2], source: famine[3] } : null,
@@ -120,6 +147,9 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
+    puissance: puissanceDuResume(resume, siteId),
+    magie: magie === undefined ? null : placeDeLaMagie(magie),
+    marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
     trone: troneDuResume(resume, maitre),
     marques: marquesDuResume(resume, siteId),
     fois: foisDuResume(resume, siteId),
@@ -176,5 +206,8 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.trone ? { throne: present.trone } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
     ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
+    ...(present.puissance ? { power: present.puissance } : {}),
+    ...(present.magie ? { magic: present.magie } : {}),
+    ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
   };
 }

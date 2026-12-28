@@ -350,8 +350,9 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["courants"], null, "temps_courants", "Temps des courants religieux (ms, lecture, hors budget du §12.9)"),
   budget(["moeurs"], 150, "temps_moeurs", "Temps de la couche des mœurs (ms)"),
   budget(["reponses"], 150, "temps_reponses", "Temps de la couche des réponses aux crises (ms)"),
+  budget(["puissances"], 150, "temps_puissances", "Temps de la couche des puissances et de la magie (ms)"),
   budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "politique", "regnes", "guerres", "religions", "moeurs", "reponses", "violences", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];

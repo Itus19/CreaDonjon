@@ -38,6 +38,7 @@ const FLEAUX: Record<string, string> = {
   locusts: "Sauterelles",
   eruption: "Éruption",
   land_ruined: "Terres à bout",
+  magic_disaster: "Un sortilège qui tourne mal",
 };
 
 const CHUTES: Record<string, string> = {
