@@ -2,6 +2,7 @@ import { passagesDuJour, type GenreDePassage, type RepereDeLAnnee } from "./pass
 import { SeededRng, type Rng } from "../dice/rng";
 import type { SettlementBlockData, SettlementShare, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle, type PlaceKind } from "./archetypes";
+import { conditionDe, routineTeintee } from "./condition";
 import { agendaDe, type LigneAgenda } from "./agenda";
 import { position, type LifeMoment } from "./position";
 import { deriveSeed } from "./seed";
@@ -524,8 +525,10 @@ export function materializeOccupants(
   }
   const present: PresentOccupant[] = [];
   for (const o of attachedPeople(settlement, place, moment.day, workers, annee)) {
-    const archetype = archetypeParCle(o.archetype);
-    if (!archetype) continue;
+    const ordinaire = archetypeParCle(o.archetype);
+    if (!ordinaire) continue;
+    // V4-221 : le manque teinte la journée des gens d'ici ; qui tient le lieu ou y travaille garde sa place.
+    const archetype = o.role === "regular" ? routineTeintee(ordinaire, conditionDe({ seed: o.seed, archetype: o.archetype }, settlement)) : ordinaire;
     // V3.2-32 : l'agenda et les états de la personne écrasent sa routine.
     const exceptions = agendaDe(agenda, { seed: o.seed, ...(o.entityId ? { entityId: o.entityId } : {}) });
     const where = position({ seed: o.seed, archetype, places: o.places, ...(o.stay ? { stay: o.stay } : {}), ...exceptions }, moment);

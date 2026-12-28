@@ -71,9 +71,23 @@ describe("appliquer les faits à l'histoire (§13.8)", () => {
     const ruine = structuredClone(present);
     ruine.sites[i]!.founded = false;
     expect(appliquer([fait("reserves_detruites", 0.5)], ruine).state).toEqual(ruine);
-    const r = appliquer([fait("reserves_detruites", 0.5, { ville: "v-nulle" }), fait("mort_de_notable", 0.15, { etat: "s-nul", rang: "souverain" }), fait("bande_touchee", 12, { bande: "b" }), fait("captifs_liberes", 12)]);
+    const r = appliquer([fait("reserves_detruites", 0.5, { ville: "v-nulle" }), fait("mort_de_notable", 0.15, { etat: "s-nul", rang: "souverain" }), fait("bande_touchee", 12, { bande: "b" })]);
     expect(r.state).toEqual(present);
     expect(r.journal).toEqual([]);
+  });
+
+  it("des captifs délivrés rejoignent la population libre, sans jamais passer sous zéro ; sans personne à délivrer, rien (V4-219)", () => {
+    const tenue = (part: number) => {
+      const s = structuredClone(present);
+      s.servitude!.asservis[i] = part;
+      return s;
+    };
+    const pop = present.population.pop[i]!;
+    const apres = (part: number, gens: number) => appliquer([fait("captifs_liberes", gens)], tenue(part));
+    expect(apres(0.2, 12).state.servitude!.asservis[i]).toBeCloseTo(0.2 - 12 / pop, 9);
+    expect(apres(0.2, 12).state.population.pop[i]).toBe(pop);
+    expect(apres(0.001, pop).state.servitude!.asservis[i]).toBe(0);
+    expect(apres(0, 12).journal).toEqual([]);
   });
 
   it("chaque fait appliqué entre au journal avec sa cause", () => {

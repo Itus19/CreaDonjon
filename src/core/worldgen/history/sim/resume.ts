@@ -1,3 +1,7 @@
+import { MARCHES_AUX_CAPTIFS } from "../../servitude";
+import { marcheDe } from "./servitude";
+import { societeDeLaVille } from "./societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
 import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
@@ -271,6 +275,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[siteId, marques] as [string, typeof marques]];
   });
 
+  // V4-219 : ce que la loi fait de la servitude, et les villes où des gens sont tenus ou vendus.
+  const sv = state.servitude;
+  const bondage: NonNullable<HistorySummary["present"]>["bondage"] = sv && {
+    laws: state.states.flatMap((s, e) => (s.founded && s.mort === null ? [[s.id, [...sv.formes[e]]] as [string, number[]]] : [])),
+    towns: monde.siteIds.flatMap((siteId, i) => {
+      const part = state.sites[i].founded ? Math.round(100 * sv.asservis[i]) : 0;
+      const marche = MARCHES_AUX_CAPTIFS.indexOf(marcheDe(state, monde, i));
+      return part === 0 && marche === 0 ? [] : [[siteId, part, state.states[sv.origine[i]]?.id ?? null, marche] as [string, number, string | null, number]];
+    }),
+  };
   // V4-42 : les puissances en place, la magie des villes, les terres marquées, et ce qui a marqué la magie du monde.
   const pui = state.puissances;
   const surnaturel: Partial<Pick<NonNullable<HistorySummary["present"]>, "powers" | "magic" | "hallows" | "prodigies">> = pui
@@ -283,6 +297,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     : {};
 
   const foi = state.religions && croyancesAuPresent(state, monde);
+
+  // V4-39 : les classes et les institutions de chaque ville qui vit.
+  const societies: NonNullable<HistorySummary["present"]>["societies"] =
+    state.societe &&
+    monde.siteIds.flatMap((siteId, i) => {
+      if (!state.sites[i].founded) return [];
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""));
+      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin)] as [number, number, number, number]);
+      return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
+    });
 
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
@@ -323,7 +347,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */

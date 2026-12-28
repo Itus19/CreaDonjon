@@ -6,6 +6,7 @@ import { attitudeDnd, classerDemande, comprendLaPersonne, estUneInfluence, faitS
 import { etudeDeLaCreature } from "@/src/core/rules/etudier";
 import { typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
 import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
+import { offreDeLArgent } from "@/src/core/worldgen/condition";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
@@ -14,6 +15,7 @@ import { apaiseeParLeSort, attitudeApaisee } from "@/src/core/rules/apaisement";
 import { effectFromRow } from "@/src/core/rules/durableEffects";
 import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
 import { getSceneState } from "@/src/server/repos/sceneStates";
+import { offreFaceAuManque } from "@/src/server/services/conditionDesGens";
 import { DEMANDES_FR, LANGUAGE_LABELS_FR, SKILL_LABELS_FR } from "@/src/i18n/fr";
 
 type TypedClient = SupabaseClient<Database>;
@@ -44,11 +46,12 @@ export type InfluenceALaPose =
  * sans test ; sinon le DD et l'avantage de la règle 2024. `null` : pas une
  * influence (autre compétence, Dressage sur un humanoïde). Coût : le bloc de
  * stats du présent, son attitude envers le personnage, la scène ; en combat,
- * les lignes du combat.
+ * les lignes du combat. V4-221 : et, quand la phrase offre de l'argent, sa
+ * condition matérielle (`offreFaceAuManque`).
  */
 export async function influenceALaPose(
   supabase: TypedClient,
-  p: { campaignId: string; pcEntityId: string; npcId: string; skill: Skill; text: string; qui: string; cible: string; /** V4-183 : les langues du personnage (clés du SRD). */ langues?: readonly string[] },
+  p: { worldId: string; campaignId: string; pcEntityId: string; npcId: string; skill: Skill; text: string; qui: string; cible: string; /** V4-183 : les langues du personnage (clés du SRD). */ langues?: readonly string[] },
 ): Promise<InfluenceALaPose | null> {
   const profil = await profilDuPnj(supabase, p.npcId);
   if (!estUneInfluence(p.skill, profil.type)) return null;
@@ -86,8 +89,13 @@ export async function influenceALaPose(
   const classe = classerDemande(demande, { attitude, combat: camp && esprit ? { but: esprit.but, etat: esprit.etat } : null });
   if (classe.disposition !== "hesitante") return { kind: "sans_test", fait: faitSansTest({ qui: p.qui, cible: p.cible, disposition: classe.disposition, raison: classe.raison }) };
   const test = testDInfluence({ intelligence: profil.intelligence, attitude });
+  // V4-221 : le manque rend l'argent plus tentant ; une ligne rouge ne cède jamais. Une menace n'est pas une offre.
+  const offre = p.skill !== "intimidation" && offreDeLArgent(p.text) ? await offreFaceAuManque(supabase, { worldId: p.worldId, scene, npcId: p.npcId }) : null;
+  if (offre?.kind === "ligne_rouge") return { kind: "sans_test", fait: `${p.cible} refuse net l'argent de ${p.qui} : c'est une ligne que cette personne ne franchit pour rien au monde.` };
+  const tentation = offre?.bonus ?? 0;
   const pourquoi = test.avantage === "advantage" ? " : avantage" : test.avantage === "disadvantage" ? " : désavantage" : "";
-  return { kind: "test", ...test, note: `pour influencer ${p.cible}, qui hésite (${ATTITUDE_FR[attitude]}${pourquoi})`, demande };
+  const manque = tentation > 0 ? ` ; l'argent tente cette personne (DD abaissé de ${tentation})` : "";
+  return { kind: "test", ...test, dd: test.dd - tentation, note: `pour influencer ${p.cible}, qui hésite (${ATTITUDE_FR[attitude]}${pourquoi})${manque}`, demande };
 }
 
 /**

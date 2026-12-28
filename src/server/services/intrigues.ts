@@ -12,6 +12,8 @@ import { nomDuProche } from "@/src/core/family/family";
 import type { CastPerson, CastPool } from "@/src/core/intrigues/casting";
 import { templateByKey } from "@/src/core/intrigues/gabaritsDeSuite";
 import { INTRIGUE_TEMPLATES } from "@/src/core/intrigues/gabarits";
+import { avecLesInstitutions } from "@/src/core/intrigues/appartenances";
+import { avecLeManque, manqueDesIntrigues } from "@/src/core/intrigues/manque";
 import { archetypesOfSheets, placesOfCity, poolFromWiki } from "@/src/core/intrigues/pool";
 import { aDonnerUnePage, avecLesMoeurs, isComputedPersonId, notablesOfCity, replacePeople, withNotables, type Notable } from "@/src/core/intrigues/notables";
 import { grudgeNotables, habitantsDeLaRancune, siftGrudges, type Grudge } from "@/src/core/intrigues/sifting";
@@ -313,7 +315,8 @@ export async function faireVivreLesIntrigues(
     if (voisines.length > 0) famille = familleDeLaVille({ ...entreeFamille, voisines });
   }
   const vivierNu = avecLaFamille(withNotables(wikiPool, notables, materialized), famille.gens, famille.liens.relations);
-  const vivier: CastPool = { ...vivierNu, people: avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens) };
+  // V4-221 : et ce que le manque pèse sur chacun (condition `in_need`) ; V4-39 : et l'institution dont il est. Sans lecture de plus.
+  const vivier: CastPool = { ...vivierNu, people: avecLesInstitutions(avecLeManque(avecLesMaisons([...vivierNu.people, ...gensDAilleurs], famille.liens), settlement, vivierNu.siteId, manqueDesIntrigues(stored.map((s) => s.state))), settlement, vivierNu.siteId, materialized) };
   // V4-51 : un artefact renommé, porté au vu de tous là où quelqu'un le réclame, devient un tort de cette semaine.
   const convoitise =
     player && torts && !caughtUp && settlement.siteId && rancunes.resume?.artefacts?.length

@@ -218,6 +218,13 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
         // Une frise et rien d'autre : ce que le personnage a fait se retient.
         case "haut_fait":
           break;
+        // V4-219 : les gens délivrés rejoignent la population libre ; sans personne à délivrer, le fait se jette.
+        case "captifs_liberes": {
+          const tenus = i < 0 ? 0 : (state.servitude?.asservis[i] ?? 0);
+          if (tenus <= 0 || pop <= 0 || force <= 0) continue;
+          state.servitude!.asservis[i] = Math.max(0, tenus - force / pop);
+          break;
+        }
         // V4-216 : ses morts, puis la moitié du reste qui la quitte quand son chef tombe ; un autre prend la suite, ou il n'y a plus de bande.
         case "bande_touchee": {
           const bande = state.bandes?.find((b) => b.id === f.bande);
@@ -230,9 +237,6 @@ export function appliquerLesFaits(state: WorldSimState, year: number, faits: rea
           }
           break;
         }
-        // Les captifs (V4-219) n'ont pas encore d'état dans l'histoire : le fait se jette.
-        case "captifs_liberes":
-          continue;
       }
       if (ville !== undefined) comptes.set(f.id, f.force);
       emit(

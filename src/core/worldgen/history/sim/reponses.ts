@@ -7,6 +7,7 @@ import { idOf, type Cause, type SimEvent } from "./journal";
 import { melangerMoeurs } from "./moeurs";
 import type { MondeSim } from "./monde";
 import { melangerReligions, schismesDeLAnDernier } from "./religions";
+import { effetDesInstitutions } from "./societe";
 
 /** Copié ici : lu des millions de fois par histoire, une constante du module évite un détour par l'export. */
 const NB_AXES = NOMBRE_D_AXES;
@@ -88,6 +89,8 @@ const MOEURS = CLES_DE_TRACES.map((k) => MORES_AXES.map((axe) => TRACES[k].moeur
 /** Les seuls axes que chaque trace pousse, et de combien. */
 const POUSSEES = MOEURS.map((m) => m.flatMap((v, a) => (v === 0 ? [] : [[a, PAS_DES_TRACES * POUSSEE * v] as const])));
 const LOI = CLES_DE_TRACES.map((k) => TRACES[k].loi === true);
+/** Ce qu'on apprend et qui se perd : le reste est une loi, une coutume ou une foi. */
+const SAVOIR = CLES_DE_TRACES.map((k) => TRACES[k].famille === "inventer");
 const INTIME = CLES_DE_TRACES.map((k) => TRACES[k].intime === true);
 /** Deux traces s'excluent dès que l'une chasse l'autre. */
 const EXCLUES = CLES_DE_TRACES.map((k) => CLES_DE_TRACES.map((l) => (TRACES[k].chasse?.includes(l) || TRACES[l].chasse?.includes(k) ? 1 : 0)));
@@ -229,6 +232,14 @@ export function poser(state: WorldSimState, i: number, trace: number, force: num
   relireFacteurs(r, i);
 }
 
+/** V4-219 — retire une trace d'une ville : ce que l'on y tenait n'a plus cours. */
+export function oter(state: WorldSimState, i: number, cle: CleDeTrace): void {
+  const r = state.reponses;
+  if (r === undefined || !r.traces[i].some((x) => x[0] === RANG_DE[cle])) return;
+  r.traces[i] = r.traces[i].filter((x) => x[0] !== RANG_DE[cle]);
+  relireFacteurs(r, i);
+}
+
 /** Une ville fondée ou refondée : elle repart de zéro, avec les usages que ses colons apportent de leur mère. */
 export function heriterDesTraces(state: WorldSimState, i: number, mere: number, year: number): void {
   const r = state.reponses;
@@ -292,6 +303,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
       return e.fromStateId === null ? null : { crise: "revolt", etat: e.fromStateId };
     case "uprising":
       return { crise: "revolt", etat: e.fromStateId };
+    case "servile_revolt":
+      return e.stateId === null ? null : { crise: "servile_revolt", etat: e.stateId };
     default:
       return null;
   }
@@ -407,6 +420,8 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
     for (const [trace, villes] of choix) {
       const premiere = r.connues[trace] === 0;
       r.connues[trace] = 1;
+      // V4-219 : une abolition est une loi du royaume, que la couche de la servitude écrit elle-même.
+      if (CLES_DE_TRACES[trace] === "abolition") continue;
       emit(
         {
           kind: "response",
@@ -464,8 +479,10 @@ function vieillir(state: WorldSimState, year: number, graine: number, monde: Mon
     if (liste.length === 0) continue;
     const usure = PAS_DES_TRACES * USURE * (p.pop[i] < 0.5 * p.popMax[i] ? 2 : 1);
     let oublie = false;
+    const oubli = effetDesInstitutions(state, i, "savoirs");
     for (const x of liste) {
-      x[1] -= usure;
+      // V4-39 : une école garde les savoirs que la ville a appris ; un tribunal de la foi les use.
+      x[1] -= SAVOIR[x[0]] ? usure * oubli : usure;
       if (x[1] < OUBLI) oublie = true;
       if (m) for (const [a, v] of POUSSEES[x[0]]) m[i * NB_AXES + a] = borner(m[i * NB_AXES + a] + v * x[1], -1, 1);
     }

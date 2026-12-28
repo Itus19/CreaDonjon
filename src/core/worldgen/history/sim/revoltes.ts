@@ -7,6 +7,8 @@ import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from 
 import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
 import { effetDe } from "./reponses";
+import { facteurDeSociete } from "./societe";
+import { causeDeServitude, chanceDeRevolteServile } from "./servitude";
 
 /**
  * V3.2-191, troisième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -57,6 +59,11 @@ const SOULEVEMENT = 0.03;
  */
 const ANNEXION_ANNEES = 50;
 const ANNEXION_CHANCE = 0.03;
+
+/** V4-219 — une révolte servile : la chance de l'emporter, et ce qu'y ajoute le nombre ; sinon, un tiers des gens tenus s'échappe ou meurt. */
+const SERVILE_VICTOIRE = 0.2;
+const SERVILE_RESTE = 0.67;
+const SERVILE_RICHESSE = 0.1;
 
 /** Ce que la couche garde d'une année à l'autre : les groupes de l'année (réutilisés). */
 export interface TravailRevoltes {
@@ -294,12 +301,35 @@ function causeDuSoulevement(state: WorldSimState, villes: readonly number[], x: 
   return instabiliteDe(state, x, year) ?? { kind: "limite", because: [] };
 }
 
+/**
+ * V4-219 (spec §13.6) — les gens tenus se soulèvent, ville par ville : plus ils
+ * sont nombreux, plus l'État vacille, et deux fois plus pendant une famine.
+ */
+function revoltesServiles(state: WorldSimState, year: number, graine: number, monde: MondeSim, emit: Emit): void {
+  const s = state.servitude;
+  if (s === undefined) return;
+  for (let i = 0; i < monde.siteIds.length; i++) {
+    const chance = chanceDeRevolteServile(state, i);
+    if (chance === 0 || tirage(graine, 3_000_000 + i, 0) >= chance) continue;
+    const e = state.politique.maitre[i];
+    const cause = causeDeServitude(state, i);
+    const libres = tirage(graine, 3_000_000 + i, 1) < SERVILE_VICTOIRE + s.asservis[i];
+    const morts = (ECHEC_MORTS + ECHEC_MORTS_ECART * tirage(graine, 3_000_000 + i, 2)) * state.population.pop[i];
+    state.population.pop[i] -= morts;
+    state.economie.richesse[i] *= 1 - SERVILE_RICHESSE;
+    s.asservis[i] = libres ? 0 : s.asservis[i] * SERVILE_RESTE;
+    if (e >= 0) state.states[e].stabilite = Math.max(0, state.states[e].stabilite - ECHEC_STABILITE);
+    emit({ kind: "servile_revolt", year, siteId: monde.siteIds[i], stateId: state.states[e]?.id ?? null, freed: libres, deaths: Math.round(morts) }, cause);
+  }
+}
+
 export function stepRevoltes(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, tr: TravailRevoltes, emit: Emit): void {
   const S = state.states.length;
   const pol = state.politique;
   const pop = state.population.pop;
   const K = state.population.nbParts;
   const enGuerre = (e: number) => state.guerres.enCours.some((w) => w.chefs[0] === e || w.chefs[1] === e);
+  revoltesServiles(state, year, graine, monde, emit);
   // Les États nés cette année (une sécession) attendent l'an prochain.
   for (let e = 0; e < S; e++) {
     const etat = state.states[e];
@@ -338,6 +368,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
     const nb = groupes(state, e, monde, tp, tr, false);
     const kc = peuplePremier(state, c);
     const liens = tp.liens[e];
+    const guerre = enGuerre(e);
     for (let g = 0; g < nb; g++) {
       const d = tr.debut[g];
       const f = tr.debut[g + 1];
@@ -350,7 +381,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
-        coutumes += pop[i] * effetDe(state, i, "revolte");
+        coutumes += pop[i] * effetDe(state, i, "revolte") * facteurDeSociete(state, monde, i, guerre);
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
         if (state.moeurs) {
           liberte += pop[i] * liberteDe(state, i);

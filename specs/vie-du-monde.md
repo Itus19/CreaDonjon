@@ -123,6 +123,8 @@ Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi,
 
 Les pôles du bloc `personality` modulent les probabilités, sans changer l'archétype : un extraverti reste plus longtemps à la taverne, un prudent rentre avant la nuit, un curieux passe au marché. Une aspiration peut ajouter un créneau (celle qui « cherche un mari pour sa fille » va au temple le jour de la fête). L'effet est borné, pour qu'un archétype reste reconnaissable.
 
+Le manque la teinte aussi (V4-221, §16.6) : un habitué sans travail traîne dans la rue, un affamé est à la soupe du temple à midi.
+
 ### 4.4 L'archétype sur la fiche, et celui d'un PNJ écrit à la main
 
 L'archétype de vie **remplace** l'archétype visuel actuel du bloc `personality` (`src/core/psyche/archetype.ts`, deux pôles dominants : « Curieux et impulsif »), qui n'apportait rien de plus (décision 3). Il garde sa place sur la fiche et sa structure (un nom, une couleur de jeton), mais désigne désormais un vrai profil, avec sa routine. Le nom reste « archétype ».
@@ -445,6 +447,19 @@ Une seule règle pour le personnage et pour les PNJ : `src/core/rules/dependance
 **Un PNJ qui consomme** (V4-217) ne garde rien : `dependancePnj.ts` rejoue ses 120 derniers jours au moins avec ces mêmes fonctions et des dés tirés de sa graine et du jour. Le personnage voit des signes (sueur, tremblements, air absent), jamais la substance ni le mot (règle 5). Ce qu'il en tire (pression +25, vendre un secret pour une dose, garder une dose donnée) est à V4-221, avec les exceptions datées du §16.2.
 
 **Acheter une dose** : une fumerie, ou quelqu'un qui revend, propose l'opium et quatre autres drogues qui changent chaque semaine, au prix de leur fiche et au cours local des drogues (loi, taxe, marché noir). Les substances magiques ne s'y vendent pas.
+
+### 16.7 Ce que le code a fixé (V4-221, 28 décembre 2026)
+
+- **Le rang est fixe, la ville le décale.** Le tirage ne lit que la graine et l'archétype ; richesse et famine de la ville font monter ou descendre d'un cran ou deux, sauf pour les 40 % de gens qu'elles épargnent. La date de découverte ne compte donc pas. Une fiche du wiki sans graine en a une, tirée de la ville et de son identifiant.
+- **Rien ne se garde ici** : qui a été ruiné (état `ruined`) ou pris parce qu'il n'avait plus rien (rôle `in_need`) se relit des intrigues (`intrigues/manque.ts`).
+- **« Dans le besoin »** veut dire une pression de 50 au moins (`DANS_LE_BESOIN`).
+- **L'offre d'argent** se reconnaît par un lexique fermé dans la phrase du joueur. Le bonus abaisse le DD. Une ligne rouge écrite sur la fiche se lit par mots-clés, pente par pente ; l'IA n'en juge pas.
+- **Les vols** ont pour auteur un présent dont la pente cède, ou un malfrat ; à défaut, quelqu'un de passage.
+- **Au récit**, deux présents au plus par tour. Une personne asservie n'y est pas : son statut se dit déjà.
+- **Le personnage** est jugé au train de vie qu'il a vécu ; sans train de vie connu, il passe pour quelqu'un d'ordinaire. Ses vêtements et sa monture ne comptent pas encore.
+- **La dépendance** (V4-218) pèse 25 de plus quand la dose manque, pour les personnes que le personnage a devant lui : l'offre d'argent et le récit en tiennent compte. Les intrigues et les vols, tirés pour toute la ville, l'ignorent.
+- **Les classes et les institutions** (V4-39, `specs/histoire-du-monde.md` §27) : la classe d'une personne suit son métier et son aisance ; qui est d'une guilde ou d'un ordre n'est jamais dans la misère, sauf par une intrigue.
+- **En attente** : bandes (V4-216).
 
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 

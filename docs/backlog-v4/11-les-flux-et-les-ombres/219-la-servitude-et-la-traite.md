@@ -1,4 +1,4 @@
-# ☐ V4-219 — La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-219 — La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -39,10 +39,17 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Sur vingt graines, la part de personnes asservies d'une ville monte après une guerre gagnée par un État esclavagiste, jamais sans cause (test).
-- [ ] Là où l'esclavage est interdit, aucun marché ouvert n'existe ; la traite passe par le marché noir (test).
-- [ ] Une révolte servile ou une abolition suit toujours une cause lisible au journal (test).
+- [x] Sur vingt graines, la part de personnes asservies d'une ville monte après une guerre gagnée par un État esclavagiste, jamais sans cause (test).
+- [x] Là où l'esclavage est interdit, aucun marché ouvert n'existe ; la traite passe par le marché noir (test).
+- [x] Une révolte servile ou une abolition suit toujours une cause lisible au journal (test).
 
 **Dépend de.** V4-50 (les formes de violence), V4-35, V4-39. Avec V4-47, V4-48, V4-88, V4-216.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre).
+- La couche `servitude` de l'histoire : la loi de chaque État sur les huit formes, la part de gens tenus par ville, d'où ils viennent, les villes-marchés, les ventes, les fuites, les révoltes serviles, les abolitions et les retours, chacun avec sa cause au journal. Personne n'est créé ni perdu.
+- Le présent : le résumé et le bloc Ville la gardent ; une ligne « Servitude » dans le bloc Ville ; la violence de la ville, ses événements de travail forcé et le récit du MJ la lisent ; les gens tirés ont un statut (tenu, serf, affranchi, ancien captif, marchand, maître).
+- Six lignes au banc de cohérence, dont un invariant : aucune hausse sans entrée datée (invariant). Mesures sur Anteau, dix graines : 58 % des États en ont admis une forme dure, 11 % de gens tenus dans leurs villes, 1,4 révolte servile par siècle et pour vingt États, une abolition dans tous les mondes.
+- Deux défauts d'avant corrigés en passant : la chute d'un État pouvait citer la naissance d'un autre déjà là au départ, absente du journal ; et une capitale déplacée après le présent revenait à celle de la carte à chaque année jouée (dix fois un an ne donnait pas dix ans d'un coup).
+- Une vérification du banc précisée : une ville du camp vaincu qui passe de 0,38 à 0,43 de richesse sort de la misère, elle ne s'est pas enrichie de la guerre (un cas sur 240 000 ; le seuil est la moitié de la richesse ordinaire).
+- Écarts à la consigne, expliqués au §13.6 de la spec : l'ordre de la couche, le réglage des entrées et des sorties, et le budget (110 à 140 ms au lieu de 40).
+- Reste, faute des tickets dont cela dépend : les raids des bandes (V4-216), les captifs au marché noir (V4-88 : la ville dit déjà que la traite s'y cache), l'effet des classes (V4-39), et le fait `captifs_liberes` quand le personnage libère ou rachète quelqu'un (V4-220, à brancher dès que les deux sont fusionnés).
