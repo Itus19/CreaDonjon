@@ -80,6 +80,17 @@ export interface MondeSim {
   /** V3.2-188 — la distance de chaque lien de `voisins` (km), et 1 si c'est un lien de mer. */
   voisinsKm: readonly (readonly number[])[];
   voisinsMer: readonly (readonly number[])[];
+  /**
+   * V4-214 — les liens de terre, une fois chacun (`liens.a[l] < liens.b[l]`),
+   * dans l'ordre des villes puis de leurs voisines : l'indice `l` est celui des
+   * tableaux de la couche « routes ». `demi[l]` : la place du lien, vu de `a`
+   * puis de `b`, dans les tableaux à plat des demi-liens (`debutLiens[i] + v`) ;
+   * `duDemi` : l'inverse (−1 pour la mer). `route` : 1 si la carte donne le lien
+   * pour une route ; `carte` : 1 si les deux bouts sont des villes de la carte.
+   */
+  liens: { a: Int32Array; b: Int32Array; demi: readonly [Int32Array, Int32Array]; route: Uint8Array; carte: Uint8Array };
+  debutLiens: Int32Array;
+  duDemi: Int32Array;
   /** V3.2-188 — altitude (m), côte, port, et menace d'un volcan (dans son rayon), par ville. */
   altitude: Float64Array;
   cotiere: Uint8Array;
@@ -179,21 +190,26 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     regionVilles[r].push(i);
   });
 
-  // Les liens de chaque ville, triés par indice de la voisine : [voisine, km, mer].
-  const liens: Array<Array<[number, number, number]>> = siteIds.map(() => []);
-  const tousLesLiens = [...world.links, ...(world.freeSites ?? []).map((f) => ({ a: f.id, b: f.link.siteId, distanceKm: f.link.distanceKm, kind: "road" as const }))];
+  // Les liens de chaque ville, triés par indice de la voisine : [voisine, km, mer, route de la carte].
+  const liens: Array<Array<[number, number, number, number]>> = siteIds.map(() => []);
+  const tousLesLiens = [...world.links, ...(world.freeSites ?? []).map((f) => ({ a: f.id, b: f.link.siteId, distanceKm: f.link.distanceKm, kind: "trail" as const }))];
   for (const link of tousLesLiens) {
     const a = indice.get(link.a);
     const b = indice.get(link.b);
     if (a === undefined || b === undefined || a === b) continue;
     const mer = link.kind === "sea" ? 1 : 0;
-    liens[a].push([b, link.distanceKm, mer]);
-    liens[b].push([a, link.distanceKm, mer]);
+    const route = link.kind === "road" ? 1 : 0;
+    liens[a].push([b, link.distanceKm, mer, route]);
+    liens[b].push([a, link.distanceKm, mer, route]);
   }
   for (const list of liens) list.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
   const voisins = liens.map((l) => l.map((x) => x[0]));
   const voisinsKm = liens.map((l) => l.map((x) => x[1]));
   const voisinsMer = liens.map((l) => l.map((x) => x[2]));
+
+  const debutLiens = new Int32Array(n + 1);
+  for (let i = 0; i < n; i++) debutLiens[i + 1] = debutLiens[i] + liens[i].length;
+  const { liensDeTerre, duDemi } = indexerLesLiens(liens, debutLiens, horsCarte);
 
   const volcans = [...(world.volcanoes ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))
@@ -218,6 +234,9 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     voisins,
     voisinsKm,
     voisinsMer,
+    liens: liensDeTerre,
+    debutLiens,
+    duDemi,
     altitude,
     cotiere,
     port,
@@ -225,5 +244,35 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     popCarte,
     capacite,
     productivite,
+  };
+}
+
+/** V4-214 — chaque lien de terre une seule fois, et sa place dans les tableaux des deux bouts. */
+function indexerLesLiens(
+  liens: ReadonlyArray<ReadonlyArray<readonly [number, number, number, number]>>,
+  debut: Int32Array,
+  horsCarte: Uint8Array,
+): { liensDeTerre: MondeSim["liens"]; duDemi: Int32Array } {
+  const duDemi = new Int32Array(debut[liens.length]).fill(-1);
+  const trouves: Array<{ a: number; b: number; da: number; db: number; route: number }> = [];
+  liens.forEach((voisines, a) => {
+    voisines.forEach(([b, km, mer, route], v) => {
+      if (mer === 1 || b < a) return;
+      const retour = liens[b].findIndex((x, w) => x[0] === a && x[1] === km && x[2] === 0 && duDemi[debut[b] + w] < 0);
+      if (retour < 0) return;
+      const l = trouves.push({ a, b, da: debut[a] + v, db: debut[b] + retour, route }) - 1;
+      duDemi[debut[a] + v] = l;
+      duDemi[debut[b] + retour] = l;
+    });
+  });
+  return {
+    duDemi,
+    liensDeTerre: {
+      a: Int32Array.from(trouves, (l) => l.a),
+      b: Int32Array.from(trouves, (l) => l.b),
+      demi: [Int32Array.from(trouves, (l) => l.da), Int32Array.from(trouves, (l) => l.db)],
+      route: Uint8Array.from(trouves, (l) => l.route),
+      carte: Uint8Array.from(trouves, (l) => (horsCarte[l.a] || horsCarte[l.b] ? 0 : 1)),
+    },
   };
 }

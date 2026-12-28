@@ -1681,6 +1681,11 @@ scene_states
 - bloc `generated_world`, instantané, clé `rattrapage.faits` (facultative) : la part des faits qu'un rattrapage a déjà comptée cette année.
 - les morts et les hauts faits se lisent dans `pc_deeds` et sur les fiches (`death`), au pas annuel.
 
+**Le trafic des routes (V4-214).** Trois ajouts facultatifs, sans table ni colonne :
+- bloc `generated_world`, instantané, clé `routes` : `usage`, `genre` (0 effacé, 1 sentier, 2 route) et `depuis`, un nombre par lien de terre. Le trafic lui-même n'est jamais gardé.
+- bloc `generated_world`, `roads[].relais` : les relais déjà nés en page, `{ rang, nom, entity }`.
+- `state.voyage` : `troncons[].trafic` (`cran`, `garde`), figé pour le trajet, et `relais`, celui où l'on fait étape.
+
 **Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
 
 **RLS** alignée sur la campagne, sans règle parallèle : `app.is_world_member(app.campaign_world_id(...))` en lecture, `app.is_world_admin(...)` en écriture — le même idiome que `campaign_characters` et `campaign_members`.

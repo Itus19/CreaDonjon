@@ -3,6 +3,8 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
+import { compresserInstantane, versInstantane } from "@/src/core/worldgen/history/sim/instantane";
+import { runSimulation } from "@/src/core/worldgen/history/sim/pas";
 import type { GeneratedWorldBlockData } from "@/src/core/schemas/blocks/generatedWorld";
 
 /**
@@ -13,6 +15,9 @@ const base = {
   places: [{ siteId: "v-hornver", entity: { kind: "entity" as const, id: "page-hornver" } }] as GeneratedWorldBlockData["places"],
   roads: [] as NonNullable<GeneratedWorldBlockData["roads"]>,
   creees: [] as string[],
+  /** V4-214 — l'instantané de l'histoire gardé avec la carte, et les blocs nés avec les pages. */
+  simulation: undefined as GeneratedWorldBlockData["simulation"],
+  blocs: [] as { entityId: string; blockType: string; data: unknown }[],
   carte: true,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
   /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
@@ -31,7 +36,7 @@ vi.mock("@/src/server/repos/blocks", () => ({
   // V4-240 : aucune menace dans ce monde.
   listBlocksOfTypeForWorld: async () => [],
   listBlocksByTypeForEntities: async () => [
-    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
+    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads, ...(base.simulation ? { simulation: base.simulation } : {}) } },
   ],
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
@@ -41,7 +46,7 @@ vi.mock("@/src/server/services/entities", () => ({
     return p.items.map((i) => ({ id: `page-${i.name}`, slug: i.name.toLowerCase(), name: i.name }));
   },
 }));
-vi.mock("@/src/server/repos/worldExport", () => ({ insertImportedBlocks: async () => undefined, insertImportedRelations: async () => undefined }));
+vi.mock("@/src/server/repos/worldExport", () => ({ insertImportedBlocks: async (_s: unknown, blocs: typeof base.blocs) => void base.blocs.push(...blocs), insertImportedRelations: async () => undefined }));
 vi.mock("@/src/server/services/blocks", () => ({
   updateBlockContent: async (_s: unknown, p: { data: GeneratedWorldBlockData }) => {
     base.places = p.data.places;
@@ -83,6 +88,8 @@ beforeEach(() => {
   base.places = [{ siteId: "v-hornver", entity: { kind: "entity", id: "page-hornver" } }];
   base.roads = [];
   base.creees = [];
+  base.simulation = undefined;
+  base.blocs = [];
   base.carte = true;
   base.imprevuA = null;
   base.mer = false;
@@ -243,5 +250,42 @@ describe("la charge au départ (V4-86)", () => {
   it("sans règle de charge, rien ne retient", async () => {
     const r = await preparerLaRoute(supabase, { ...p(aHornver(), "je pars pour Ostral"), charge: null });
     expect(r?.minutes).toBeGreaterThan(0);
+  });
+});
+
+describe("le trafic de la route vient de l'histoire (V4-214)", () => {
+  beforeEach(async () => {
+    base.simulation = await compresserInstantane(versInstantane(runSimulation(MONDE_ESSAI, { years: 400, instantane: true }).instantane!));
+  });
+
+  it("la route retient son passage, le dit, et sa page l'écrit une seule fois", async () => {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(tour?.voyage?.troncons.every((t) => t.trafic !== undefined)).toBe(true);
+    expect(tour?.voyage?.troncons[0]?.trafic?.cran).toBe("grand_axe");
+    expect(tour?.faits.some((f) => f.startsWith("La route de Berton : c'est un grand axe"))).toBe(true);
+    const page = base.blocs.filter((b) => b.entityId === "page-Route de Berton à Hornver");
+    expect(page).toHaveLength(1);
+    expect(JSON.stringify(page[0].data)).toContain("À son premier passage : c'est un grand axe");
+  });
+
+  it("après une journée de marche, on fait étape au relais, dont la page naît une seule fois ; on en repart le lendemain", async () => {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    const nom = tour!.voyage!.relais!.nom;
+    expect(nom).toMatch(/^Relais /);
+    expect(tour?.lieu).toBe(`page-${nom}`);
+    expect(tour?.halte).toBeUndefined();
+    expect(tour?.voyage?.kmFaits).toBe(30);
+    expect(tour?.faits.some((f) => f.includes("une auberge au bord du chemin"))).toBe(true);
+    expect(base.roads[0].relais).toEqual([{ rang: 1, nom, entity: { kind: "entity", id: `page-${nom}` } }]);
+
+    const auRelais: SceneState = { ...aHornver(), locationId: `page-${nom}`, voyage: tour!.voyage, time: { day: 3, hour: 8, minute: 0 } };
+    const suite = await preparerLaRoute(supabase, p(auRelais, "Je reprends la route."));
+    expect(suite?.voyage?.relais).toBeUndefined();
+    expect(suite?.voyage?.index).toBe(1);
+
+    base.creees = [];
+    const encore = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    expect(encore?.lieu).toBe(`page-${nom}`);
+    expect(base.creees).toEqual([]);
   });
 });

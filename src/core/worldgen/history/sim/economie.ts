@@ -14,6 +14,8 @@ import type { HistoryEvent } from "../simulate";
 
 /** Le volume d'un lien baisse de moitié à 80 km. */
 const DISTANCE_COMMERCE = 80;
+/** V4-214 (spec §13.2) — une route porte mieux qu'un sentier : le volume du lien, multiplié d'autant. */
+export const BONUS_D_UNE_ROUTE = 1.15;
 /** La part du commerce dans le revenu par tête. */
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
@@ -99,8 +101,7 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
   const n = monde.siteIds.length;
   const S = state.states.length;
   const indiceEtat = new Map(state.states.map((s, e) => [s.id, e]));
-  const debut = new Int32Array(n + 1);
-  for (let i = 0; i < n; i++) debut[i + 1] = debut[i] + monde.voisins[i].length;
+  const debut = monde.debutLiens;
   const paires = new Map<string, [number, number]>();
   for (const key of state.busy.keys()) {
     const [a, b] = key.split("|");
@@ -185,6 +186,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const sites = state.sites;
   // V3.2-191 : l'État d'une ville est son maître du moment.
   const maitre = state.politique.maitre;
+  const genre = state.routes?.genre;
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -207,7 +209,8 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       // L'embargo (relation sous −0,5) attend les relations de V3.2-191.
       const o = ouvertureDuLien(entre, ailleurs, abime, false);
       t.ouvertureLien[d + v] = o;
-      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o);
+      const l = monde.duDemi[d + v];
+      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
     }
   }
 }

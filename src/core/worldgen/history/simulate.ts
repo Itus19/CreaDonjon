@@ -126,7 +126,11 @@ export type HistoryEvent =
    * V4-220 (spec §13.8) — un fait de la partie que l'histoire a pris en compte
    * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
    */
-  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null };
+  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null }
+  /** V4-214 — un chemin gagne un genre entre deux villes : un sentier devient une route (`road`), ou un chemin effacé se retrace (`trail`). `stateIds` : les maîtres de ses bouts. */
+  | { kind: "road_built"; year: number; siteIds: [string, string]; stateIds: string[]; to: "road" | "trail" }
+  /** V4-214 — un chemin perd un genre : une route redevient un sentier (`trail`), ou le sentier s'efface (`erased`). */
+  | { kind: "road_lost"; year: number; siteIds: [string, string]; stateIds: string[]; to: "trail" | "erased" };
 
 export interface Chronicle {
   startYear: number;
@@ -214,6 +218,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   state_religion: 26,
   schism: 27,
   played_fact: 28,
+  road_built: 29,
+  road_lost: 30,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -4,7 +4,7 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { grandMonde } from "./grandMondeEssai";
 import { simulateHistory } from "./simulate";
-import { appliquerLeWiki, fusionnerEntrees, vivreLAbsence, type IciDuPersonnage } from "./absence";
+import { appliquerLeWiki, cheminsApresLAbsence, fusionnerEntrees, vivreLAbsence, type IciDuPersonnage } from "./absence";
 import { compresserInstantane, decompresserInstantane, depuisInstantane, versInstantane } from "./sim/instantane";
 import { runSimulation } from "./sim/pas";
 
@@ -152,5 +152,19 @@ describe("instantané gardé compressé", () => {
 
   it("refuse un instantané illisible", async () => {
     await expect(decompresserInstantane({ __v: 1, derniereAnnee: 1, gz: "AAAA" })).rejects.toThrow();
+  });
+});
+
+describe("les chemins après le présent (V4-214)", () => {
+  it("un sentier devenu une route l'est sur la carte ; sans changement, la carte ne bouge pas", () => {
+    const { state, monde } = runSimulation(MONDE_ESSAI, { years: 300 });
+    expect(cheminsApresLAbsence(MONDE_ESSAI, state).links).toBe(MONDE_ESSAI.links);
+    const l = Array.from(monde.liens.route).indexOf(0);
+    const change = structuredClone(state);
+    change.routes!.genre[l] = 2;
+    const [a, b] = [monde.siteIds[monde.liens.a[l]], monde.siteIds[monde.liens.b[l]]];
+    const { links } = cheminsApresLAbsence(MONDE_ESSAI, change);
+    expect(links).toHaveLength(MONDE_ESSAI.links.length);
+    expect(links.find((x) => [x.a, x.b].includes(a) && [x.a, x.b].includes(b))?.kind).toBe("road");
   });
 });

@@ -326,6 +326,21 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-214 — ce que le trafic laisse sur les liens de terre ; absent d'un instantané écrit avant. */
+  routes?: RoutesSim;
+}
+
+/**
+ * V4-214 (spec §13.2) — les liens de terre, dans l'ordre de `MondeSim.liens`.
+ * Le trafic de l'année n'est jamais gardé : seulement sa moyenne lente et ce
+ * qu'elle a fait du chemin.
+ */
+export interface RoutesSim {
+  usage: number[];
+  /** 0 effacé, 1 sentier, 2 route. */
+  genre: number[];
+  /** L'année du dernier changement de genre : jamais deux en vingt ans. */
+  depuis: number[];
 }
 
 /**

@@ -15,6 +15,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
+import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
 
@@ -118,6 +119,10 @@ const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, a
 
 const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
 
+// V4-214 : ce que le trafic de l'année laisse sur les chemins ; après l'économie (le volume) et la population (les passages).
+const routes: Step = (state, year, { world, monde, travailEconomie, travailPopulation: t, emit }) =>
+  stepRoutes(state, year, graineDeLAnnee(world.seed, "routes", state.startYear), monde, travailEconomie, t.migrations, emit);
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -136,7 +141,7 @@ const religions: Step = (state, year, { world, monde, travailReligions: t, emit 
 // V4-35 : les mœurs, après les religions (la foi et le maître de l'année sont connus) ; la carte n'en dit rien, la convergence ne les touche pas.
 const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMoeurs(state, year, graineDeLAnnee(world.seed, "moeurs", year), monde, t);
 
-const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, politique, regnes, guerres, religions, moeurs, convergence };
+const STEPS: Record<Couche, Step> = { climat, catastrophes, recoltes, population, economie, routes, politique, regnes, guerres, religions, moeurs, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -188,6 +193,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   const religionsDuDepart = actives.has("religions") ? religionsInitiales(world, monde, state.states.length) : undefined;
   if (religionsDuDepart) state.religions = religionsDuDepart;
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
+  if (actives.has("routes")) state.routes = routesInitiales(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
 
@@ -347,6 +353,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-214 : de même pour les chemins, qui repartent alors de la carte.
+  if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
   ctx.faits = faits;

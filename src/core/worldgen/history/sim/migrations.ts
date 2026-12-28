@@ -105,6 +105,8 @@ export function attraitDe(
 export interface TravailMigrations {
   enGuerre: Set<string>;
   arrivees: Float64Array;
+  /** V4-214 — les gens passés cette année par chaque demi-lien (`monde.debutLiens`), pour le trafic des routes. */
+  passages: Float64Array;
   partsArrivees: Float64Array;
   /** Par région de départ et par cause : les personnes parties en exode, et leurs villes d'arrivée. */
   exode: Float64Array;
@@ -133,6 +135,7 @@ export function travailMigrations(
   return {
     enGuerre: new Set(),
     arrivees: new Float64Array(n),
+    passages: new Float64Array(monde.debutLiens[n]),
     partsArrivees: new Float64Array(n * nbParts),
     exode: new Float64Array(cles),
     exodeVers: Array.from({ length: cles }, () => []),
@@ -148,11 +151,11 @@ export function travailMigrations(
 function enDifficulte(
   state: WorldSimState,
   j: number,
-  travail: TravailMigrations,
+  enGuerre: ReadonlySet<string>,
 ): boolean {
   const stateId = state.sites[j].stateId;
   return (
-    (stateId !== null && travail.enGuerre.has(stateId)) ||
+    (stateId !== null && enGuerre.has(stateId)) ||
     state.catastrophes.maladeJusqua[j] !== null ||
     state.recoltes.famineDebut[j] !== null
   );
@@ -168,11 +171,12 @@ export function migrer(
   const p = state.population;
   const K = p.nbParts;
   const n = monde.siteIds.length;
-  const { arrivees, partsArrivees, depart, difficile, poids } = travail;
+  const { arrivees, partsArrivees, depart, difficile, poids, passages } = travail;
+  passages.fill(0);
   etatsEnGuerre(state, year, travail.enGuerre);
   for (let j = 0; j < n; j++)
     difficile[j] =
-      state.sites[j].founded && enDifficulte(state, j, travail) ? 1 : 0;
+      state.sites[j].founded && enDifficulte(state, j, travail.enGuerre) ? 1 : 0;
   const lente = (year - state.startYear) % PAS_LENT === 0;
   const echange = lente ? ECHANGE * PAS_LENT : 0;
 
@@ -224,6 +228,7 @@ export function migrer(
       if (poids[v] <= 0) continue;
       const venus = (flux * poids[v]) / total;
       arrivees[j] += venus;
+      passages[monde.debutLiens[i] + v] = venus;
       for (let k = 0; k < K; k++)
         partsArrivees[j * K + k] += p.parts[i * K + k] * venus;
       accueillirReligion(state, travail.religions, j, i, venus);
@@ -289,4 +294,33 @@ export function migrer(
     travail.exode[cle] = 0;
     travail.exodeVers[cle] = [];
   }
+}
+
+/**
+ * V4-214 — les gens qui passent en un an d'une ville à une voisine (le demi-lien
+ * `v` de la ville `i`), relus de l'état : les départs et les échanges ordinaires
+ * de `migrer`, répartis de la même façon, sans rien déplacer.
+ */
+export function passagesDuDemiLien(state: WorldSimState, year: number, monde: MondeSim, i: number, v: number): number {
+  if (!state.sites[i].founded || !state.sites[monde.voisins[i][v]].founded) return 0;
+  const p = state.population;
+  const enGuerre = new Set<string>();
+  etatsEnGuerre(state, year, enGuerre);
+  const poidsDe = (w: number): number => {
+    const j = monde.voisins[i][w];
+    if (!state.sites[j].founded) return 0;
+    return attraitDe(p.pop[j], monde.capacite[j], enDifficulte(state, j, enGuerre), monde.voisinsKm[i][w]) * facteurDAccueil(state, j);
+  };
+  let total = 0;
+  for (let w = 0; w < monde.voisins[i].length; w++) total += poidsDe(w);
+  if (total <= 0) return 0;
+  const stateId = state.sites[i].stateId;
+  const { part } = departDe(
+    state.recoltes.famineDebut[i] !== null ? state.recoltes.manque[i] : 0,
+    stateId !== null && enGuerre.has(stateId),
+    state.catastrophes.maladeJusqua[i] !== null,
+    1,
+    p.pop[i] / monde.capacite[i],
+  );
+  return ((part + ECHANGE) * p.pop[i] * poidsDe(v)) / total;
 }

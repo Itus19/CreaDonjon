@@ -1,5 +1,5 @@
 import { typeImprevu } from "./imprevus";
-import { RYTHME_FR, TERRAIN_FR } from "./phrases";
+import { phraseDuTrafic, RYTHME_FR, TERRAIN_FR } from "./phrases";
 import { kmRestants, type Voyage } from "./route";
 
 /**
@@ -15,8 +15,12 @@ export function ligneDeRoute(voyage: Voyage): string {
     t.kind === "sea"
       ? `en mer, à bord d'un navire, vers ${t.toName}`
       : `${t.kind === "trail" ? "sur un sentier" : "sur la route"} vers ${t.toName}, terrain : ${TERRAIN_FR[t.terrain ?? "grassland"]}, rythme ${RYTHME_FR[t.rythme ?? "normal"]}`;
+  // V4-214 — au relais, le personnage est dans une auberge, plus sur le chemin.
+  if (voyage.relais) return `Le personnage voyage vers ${voyage.destinationName} et fait étape au ${voyage.relais.nom.charAt(0).toLowerCase()}${voyage.relais.nom.slice(1)}, une auberge au bord du chemin. Il reste ${Math.max(0, Math.round(kmRestants(voyage)))} km.`;
   const reste = Math.max(0, Math.round(kmRestants(voyage)));
+  const passage = phraseDuTrafic(t);
   const lignes = [`Le personnage voyage vers ${voyage.destinationName} : ${ou}. Il reste ${reste} km jusqu'à ${voyage.destinationName}.`];
+  if (passage) lignes.push(passage);
   if (voyage.arret === "soir") lignes.push("Le jour de marche est fini : halte pour la nuit.");
   if (voyage.arret === "nuit") lignes.push("La nuit est tombée : halte au bord du chemin.");
   if (voyage.arret === "imprevu" && voyage.imprevu) {

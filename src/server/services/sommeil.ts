@@ -38,7 +38,8 @@ export async function nuitDuSommeil(
   const { scene } = p;
   const voyage = scene.voyage;
   const troncon = voyage?.troncons[voyage.index];
-  if (voyage && troncon && troncon.kind !== "sea" && troncon.terrain) {
+  // V4-214 : au relais, on dort dans une auberge ; la nuit y est celle d'un lieu, pas celle du chemin.
+  if (voyage && !voyage.relais && troncon && troncon.kind !== "sea" && troncon.terrain) {
     const reglages = await readTableSettings(supabase, p.campaignId);
     const danger: RoadDanger = reglages === "not_found" ? "normal" : reglages.solo_road_danger;
     const graine = voyage.graine ?? (reglages === "not_found" ? 0 : reglages.world_seed);
@@ -46,7 +47,7 @@ export async function nuitDuSommeil(
     const cle = `${troncon.from < troncon.to ? troncon.from : troncon.to}|${troncon.from < troncon.to ? troncon.to : troncon.from}|${troncon.kind}`;
     // V4-240 : la menace qui rôdait sur ce tronçon au dernier tour de route.
     const menace = menaceDuTroncon(voyage.menaces, troncon);
-    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}) };
+    const lieu = { cle, kind: troncon.kind, terrain, kmDeLaVille: Math.min(voyage.kmFaits, troncon.km - voyage.kmFaits), regime: (voyage.regime ?? null) as RegimeValues | null, ...(menace ? { menace: menace.stage } : {}), ...(troncon.trafic ? { trafic: troncon.trafic } : {}) };
     let rencontre: NuitDuSommeil["rencontre"];
     const tirer = (fin: GameTime): EvenementDeNuit | null => {
       const tire = imprevuALHeure({ worldSeed: graine, lieu, danger, day: fin.day, hour: fin.hour, dort: true });
