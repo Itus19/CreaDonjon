@@ -238,6 +238,7 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
       const clauses = [
         villes.length > 0 ? `${listNames(vaincus.slice(0, 1).map(nameOf))} cède ${listNames(villes.slice(0, 5))}${villes.length > 5 ? ` et ${villes.length - 5} autres villes` : ""}.` : "",
+        event.deaths && event.deaths[0] + event.deaths[1] > 0 ? `Morts : ${(event.deaths[0] + event.deaths[1]).toLocaleString("fr-FR")}.` : "",
         event.tribute ? "Un tribut est versé." : "",
         event.vassal ? `${listNames(vaincus.slice(0, 1).map(nameOf))} devient vassal ${de(nameOf(vainqueurs[0] ?? ""))}.` : "",
       ].filter((c) => c !== "");

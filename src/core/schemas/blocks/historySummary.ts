@@ -195,6 +195,32 @@ export const zResumeLieu = z.tuple([
 ]);
 export type ResumeLieu = z.infer<typeof zResumeLieu>;
 
+/**
+ * V4-45 — un fait entre deux camps, tel qu'il s'est passé : l'événement
+ * (`idOf`), le premier camp (qui attaque, qui prend, la foi qui naît), le
+ * second, l'issue (0 : personne ne gagne, 1 : le premier, 2 : le second), les
+ * morts de chacun, la ville en cause, l'État et le nom de la foi d'un schisme.
+ * La version de chaque peuple ne se garde pas : elle se redéduit (`recits.ts`).
+ */
+export const zResumeRecit = z.tuple([
+  z.string().min(1).max(400),
+  z.array(zId).min(1).max(200),
+  z.array(zId).min(1).max(200),
+  z.number().int().min(0).max(2),
+  z.tuple([z.number().int().nonnegative(), z.number().int().nonnegative()]).nullable(),
+  zId.nullable(),
+  z.tuple([zId, z.string().min(1).max(200), z.string().min(1).max(200)]).nullable(),
+]);
+export type ResumeRecit = z.infer<typeof zResumeRecit>;
+
+/**
+ * V4-45 — un nom qu'un État a effacé : 0 une maison déchue, 1 un culte
+ * interdit ; son identifiant, son nom, l'État, l'année, et ce qui en garde la
+ * trace (une ville d'un autre État, ou un lieu d'aventure).
+ */
+export const zResumeEfface = z.tuple([z.union([z.literal(0), z.literal(1)]), zId, z.string().min(1).max(200), zId, zAnnee, zId.nullable(), z.string().min(1).max(160).nullable()]);
+export type ResumeEfface = z.infer<typeof zResumeEfface>;
+
 export const zHistorySummary = z.object({
   __v: z.literal(1),
   startYear: zAnnee,
@@ -214,6 +240,10 @@ export const zHistorySummary = z.object({
   artefacts: z.array(zResumeArtefact).max(200).optional(),
   /** V4-43 — les lieux d'aventure ; absents d'un résumé écrit avant ce ticket. */
   places: z.array(zResumeLieu).max(5_000).optional(),
+  /** V4-45 — les faits dont chaque camp garde sa version ; absents d'un résumé écrit avant ce ticket. */
+  accounts: z.array(zResumeRecit).max(500).optional(),
+  /** V4-45 — les noms effacés, et qui s'en souvient ; absents d'un résumé écrit avant ce ticket. */
+  erased: z.array(zResumeEfface).max(500).optional(),
 });
 export type HistorySummary = z.infer<typeof zHistorySummary>;
 export type ResumeVille = z.infer<typeof zResumeVille>;

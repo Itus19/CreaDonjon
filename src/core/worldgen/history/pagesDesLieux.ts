@@ -328,7 +328,7 @@ export function ceQuOnEnDit(lieu: LieuDAventure, c: ContenuDuLieu, p: { world: A
   return { texte: `${morceaux[0]} : ${morceaux[1]}, ${morceaux[2]}.`, exact };
 }
 
-function ilYA(annees: number): string {
+export function ilYA(annees: number): string {
   if (annees < 5) return "il y a peu";
   if (annees < 60) return `il y a une ${annees < 15 ? "dizaine" : annees < 25 ? "vingtaine" : annees < 35 ? "trentaine" : annees < 45 ? "quarantaine" : "cinquantaine"} d'années`;
   if (annees < 150) return "il y a un siècle";

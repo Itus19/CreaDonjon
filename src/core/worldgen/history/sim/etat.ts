@@ -292,6 +292,8 @@ export interface GuerreSim {
   /** Positif : l'attaquant mène. */
   score: number;
   lassitude: [number, number];
+  /** V4-45 — les morts de chaque camp depuis le début ; absent d'une guerre ouverte avant ce ticket (instantané). */
+  pertes?: [number, number];
   /** Les villes de chaque chef au début de la guerre. */
   villesAuDebut: [number, number];
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */

@@ -603,3 +603,43 @@ Les repaires des puissances attendent V4-42 ; la langue de nommage d'un peuple (
 ### 19.4 Mesures (Anteau)
 
 Les 149 régions habitées ont toutes un ou deux lieux, à 200, 500, 1 000 et 2 000 ans (189 à 203 lieux), tous avec leur cause dans la frise. Le résumé grossit d'environ 15 ko.
+
+## 20. La mémoire et le mensonge (V4-45, 28 décembre)
+
+La frise dit ce qui s'est passé ; personne ne la lit que le MJ. Ce qu'on entend en jeu est une **version**, celle d'un peuple. Le calcul passe après la simulation et ne change pas l'histoire.
+
+### 20.1 Ce qui se garde
+
+Le résumé (`history/memoire.ts`) garde deux choses, à l'exclusion de toute version :
+
+- **les faits à deux camps** (`accounts`) : au plus 80 paix, 50 sièges et 20 schismes. Ceux dont une légende est née et les derniers de chaque État passent d'abord. Une guerre compte les morts de ses deux chefs (`war_end.deaths`), dits aussi dans la frise ;
+- **les noms effacés** (`erased`), un par État au plus : une maison chassée du trône, un culte que l'État a quitté (six fois sur dix). **Un nom dont plus rien ne se souviendrait n'est pas effacé** : il faut une ville d'un autre État qui a accueilli l'exil ou garde le culte, ou un temple oublié (§19).
+
+### 20.2 Les versions
+
+`versionDe` les redéduit à graine fixe (`history/recits.ts`). Deux personnes du même camp disent la même chose.
+
+| | Ce que dit chaque camp |
+|---|---|
+| Qui a commencé | Toujours l'autre |
+| Qui a gagné | Le vainqueur le dit ; le vaincu parle de trahison, ou d'une victoire à lui ; après une paix blanche, c'est l'autre qui a demandé la paix |
+| Les morts | Qui gagne diminue les siens et grossit ceux d'en face ; qui perd fait l'inverse. Une légende grossit encore (§5.8) |
+| Une ville prise | Reprise « de droit », ou volée et pillée |
+| Un schisme | La vraie foi sauvée, ou des égarés |
+
+Une personne garde la version de **son peuple** quand il n'est que d'un côté ; sinon celle de l'État qui tenait la ville **à l'époque** ; sinon celle de son État. Loin des deux camps, on ne tranche pas. Une légende sans deux camps change de dieu avec la ville qui la raconte.
+
+Un nom effacé se tait chez qui l'a effacé (« on a martelé son nom sur les pierres »), jusque dans le titre de sa page, et se dit là où l'on s'en souvient.
+
+### 20.3 Qui raconte, et comment
+
+Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou son État, chacun peut le savoir : à la veillée, en chanson à l'auberge, ou par les livres d'un temple ou d'une famille noble. Ce qui est arrivé ailleurs ne se raconte que par qui voyage, qui prie (la foi, les fléaux) ou qui monte la garde (la guerre). Une ville épargnée par l'histoire se raconte ce qui est arrivé à la plus proche, le long des routes.
+
+`choisirUnRecit` prend d'abord ce que la phrase nomme, puis le sujet demandé, puis une version jamais entendue, une histoire d'ici, et une piste vers un lieu ou un objet.
+
+### 20.4 En jeu
+
+1. **On demande** (« connais-tu une vieille légende ? », « parle-moi de la guerre ») à une personne ou à la cantonade ; ou l'on arrive un soir à l'auberge, et l'on chante. L'IA reçoit la version en fait établi, et n'y ajoute rien (ADR 0148).
+2. **Le wiki** ouvre une page pour le fait, avec les seules versions entendues : « Selon Bran (Romnyvania) : … ». La vérité y est, dans un bloc réservé au MJ.
+3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
+4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.

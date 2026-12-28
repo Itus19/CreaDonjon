@@ -4,7 +4,8 @@ import { figureEnResume, figuresOf, mondeDesFigures, type Figure } from "./figur
 import { legendeEnResume, legendesOf, type Legende } from "./legendes";
 import { artefactEnResume, artefactsOf, type Artefact } from "./artefacts";
 import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
-import { toHistoryEvent } from "./sim/journal";
+import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
+import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
@@ -102,6 +103,8 @@ export type HistoryEvent =
       siteIds: string[];
       tribute: boolean;
       vassal: boolean;
+      /** V4-45 — les morts des attaquants et des défenseurs (les deux chefs) ; absents d'une guerre ouverte avant ce ticket. */
+      deaths?: [number, number];
     }
   /** V3.2-191 — une ville prise au siège (l'année du siège), gardée à la paix. */
   | { kind: "town_taken"; year: number; siteId: string; fromStateId: string; toStateId: string }
@@ -287,6 +290,10 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
   const resume = resumeDeLHistoire(sim, world, climate);
   // V4-43 — les lieux d'aventure, après coup, sur les seuls faits gardés : la cause de chacun se lit dans la frise.
   const places = lieuxDAventureOf(world, { events: kept, ruins: resume.ruins, pastStates });
+  // V4-45 — les faits que deux camps se racontent autrement (ceux de la frise, et ceux dont une légende est née), et les noms effacés.
+  const enLegende = new Set(legends.map((l) => l.factId));
+  const accounts = faitsDesDeuxCamps([...new Map([...kept, ...sim.journal.filter((e) => enLegende.has(idOf(e))).map(toHistoryEvent)].map((e) => [idOf(e), e])).values()], enLegende);
+  const erased = effacementsOf(world, { events: kept, lineages, places });
   return {
     startYear: sim.startYear,
     presentYear,
@@ -297,7 +304,7 @@ export function* simulateHistoryParSiecles(world: AbstractWorld, options: Histor
     figures,
     legends,
     climate,
-    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume) },
+    summary: { ...resume, figures: figures.map(figureEnResume), legends: legends.map(legendeEnResume), artefacts: artefacts.map(artefactEnResume), places: places.map(lieuEnResume), accounts, erased },
     wealth: richessesDuPresent(sim.state, sim.monde),
     pastStates,
     artefacts,
