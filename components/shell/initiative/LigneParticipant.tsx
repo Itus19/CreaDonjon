@@ -377,10 +377,6 @@ export default function LigneParticipant({
                 ]}
               />
             )}
-            {/* V4-67 (esquisse A) : Se tenir prêt pour ce participant ; le rappel s'affiche sous sa ligne au tour d'un ennemi. */}
-            {enCours && <SeTenirPret campaignId={campaignId} combatId={combatId} participantId={p.id} nom={p.label} taille="sm" classeBouton={PETIT_BOUTON} onPrepare={apresJet} />}
-            {/* V4-108 (esquisse A) : se libérer d'une zone qui entrave (la Toile), seulement pour qui y est pris. */}
-            {enCours && !sansSecours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} classeBouton={PETIT_BOUTON} sonTour onFait={apresJet} />}
             {actionCommune && (
               <span role="status" className="text-xs text-ink-soft">
                 {t(resultatActionCommune(actionCommune).cle, { action: t(CLE_ACTION[actionCommune.action]), etat: resultatActionCommune(actionCommune).etat ?? "" })}
@@ -395,6 +391,16 @@ export default function LigneParticipant({
               {t("retirerCourt")}
             </button>
           </div>
+
+          {/* V4-67, V4-108 : se tenir prêt ; se libérer d'une zone, seulement pour qui y est pris. */}
+          {enCours && (
+            <>
+              <ul>
+                <SeTenirPret nom={t("seTenirPret")} campaignId={campaignId} combatId={combatId} participantId={p.id} onPrepare={apresJet} />
+              </ul>
+              {!sansSecours && <SeLibererDeZone campaignId={campaignId} combatId={combatId} participantId={p.id} etats={etats} cle={etats.join(",")} sonTour onFait={apresJet} />}
+            </>
+          )}
 
           {tempOuvert && (
             <div className="flex items-center gap-2 text-xs">

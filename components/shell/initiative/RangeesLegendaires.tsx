@@ -93,7 +93,8 @@ export default function RangeesLegendaires({
             detail={detail.join(" · ")}
             boutons={[
               {
-                libelle: <>{t("lancer")} ▸</>,
+                // Une attaque ouvre l'outil de dés ; un geste joue aussitôt.
+                libelle: a.jeu.kind === "attaque" ? <>{t("lancer")} ▸</> : t("lancer"),
                 onClick: () => void jouer(a),
                 inactif: !contexte.enCours || contexte.sonTour || !a.possible || busy,
                 raison: !contexte.enCours ? t("jetsApresDebut") : contexte.sonTour ? t("legendaireSonTour") : undefined,

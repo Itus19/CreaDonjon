@@ -1,17 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
-import ActionsMenu from "@/components/shared/ActionsMenu";
+import RangeeDAction, { PastilleDeChoix, type BoutonDeRangee, type ResultatDeRangee } from "@/components/shell/initiative/RangeeDAction";
 import { jouerGesteDeSelle, type GesteDeSelle } from "@/lib/ui/initiativeApi";
 import type { SelleDuVolet } from "@/lib/ui/selleDuVolet";
 
 /**
- * V4-188 (esquisse 1A) — la ligne du combat monté, sous les actions de base :
- * à pied, « Monter… » ouvre la liste des montures possibles ; en selle,
- * « Descendre » et, la monture contrôlée, ses trois pastilles (Foncer, Se
- * désengager, Esquiver) ; le MJ bascule la monture Contrôlée / Libre. Le
- * serveur arbitre (distance, taille, mouvement, une fois par tour).
+ * V4-188 (esquisse 1A), sur la rangée commune depuis V4-206 — le combat monté, sous les actions de base : à pied,
+ * « Monter ▸ » propose les montures possibles ; en selle, « Descendre » et, la monture contrôlée, ses trois ordres
+ * (Foncer, Se désengager, Esquiver), toujours en vue ; le MJ bascule la monture Contrôlée / Libre. Le serveur
+ * arbitre (distance, taille, mouvement, une fois par tour).
  */
 export default function LigneDeSelle({
   campaignId,
@@ -19,7 +18,6 @@ export default function LigneDeSelle({
   participantId,
   selle,
   estMj,
-  classeBouton,
   apresGeste,
 }: {
   campaignId: string;
@@ -27,23 +25,24 @@ export default function LigneDeSelle({
   participantId: string;
   selle: SelleDuVolet;
   estMj: boolean;
-  classeBouton: string;
   apresGeste?: () => void;
 }) {
   const t = useTranslations("voletCombat.selle");
   const [occupe, setOccupe] = useState(false);
-  const [retour, setRetour] = useState<{ texte: string; erreur: boolean } | null>(null);
+  const [ouvert, setOuvert] = useState(false);
+  const [resultat, setResultat] = useState<ResultatDeRangee | null>(null);
 
-  async function jouer(geste: GesteDeSelle, opts: { qui?: string; montureId?: string } = {}) {
+  async function jouer(geste: GesteDeSelle, montureId?: string) {
     setOccupe(true);
-    setRetour(null);
+    setResultat(null);
     try {
-      const r = await jouerGesteDeSelle(campaignId, combatId, { participantId: opts.qui ?? participantId, geste, ...(opts.montureId ? { montureId: opts.montureId } : {}) }, t("erreur"));
-      setRetour({ texte: r.fait, erreur: false });
+      const r = await jouerGesteDeSelle(campaignId, combatId, { participantId, geste, ...(montureId ? { montureId } : {}) }, t("erreur"));
+      setResultat({ faits: [r.fait], erreur: false });
+      setOuvert(false);
       apresGeste?.();
     } catch (e) {
       console.error("Geste de selle en échec", e);
-      setRetour({ texte: e instanceof Error ? e.message : t("erreur"), erreur: true });
+      setResultat({ faits: [e instanceof Error ? e.message : t("erreur")], erreur: true });
     } finally {
       setOccupe(false);
     }
@@ -53,61 +52,49 @@ export default function LigneDeSelle({
   if (selle.kind === "monture" && !estMj) return null;
   if (selle.kind === "a_pied" && selle.montures.length === 0) return null;
 
-  const pastille = (actif: boolean) =>
-    `shrink-0 rounded-full border px-3 py-1 text-xs transition-colors disabled:opacity-50 ${actif ? "border-accent bg-accent/10 text-accent" : "border-edge text-ink hover:border-accent hover:text-accent"}`;
-  const bascule = (controlee: boolean, qui: string) =>
-    estMj ? (
-      <span className="flex gap-1" role="group" aria-label={t("mode")}>
-        <button type="button" disabled={occupe || controlee} aria-pressed={controlee} onClick={() => void jouer("controlee", { qui })} className={pastille(controlee)}>
-          {t("controlee")}
-        </button>
-        <button type="button" disabled={occupe || !controlee} aria-pressed={!controlee} onClick={() => void jouer("libre", { qui })} className={pastille(!controlee)}>
-          {t("libre")}
-        </button>
-      </span>
-    ) : null;
+  const bouton = (geste: GesteDeSelle, libelle: string, plus: { montureId?: string; actif?: boolean } = {}) => (
+    <PastilleDeChoix key={plus.montureId ?? geste} actif={plus.actif} inactif={occupe} onClick={() => !plus.actif && void jouer(geste, plus.montureId)}>
+      {libelle}
+    </PastilleDeChoix>
+  );
+
+  let nom: string;
+  let texte: string;
+  let titre = t("mode");
+  let choix: ReactNode = null;
+  const boutons: BoutonDeRangee[] = [];
+  if (selle.kind === "a_pied") {
+    nom = t("monterNom");
+    texte = t("monterTexte");
+    titre = t("quelleMonture");
+    boutons.push({ libelle: <>{t("monter")} ▸</>, onClick: () => setOuvert((o) => !o), inactif: occupe, deplie: ouvert });
+    if (ouvert) choix = <div className="flex flex-wrap gap-1.5">{selle.montures.map((m) => bouton("monter", m.label, { montureId: m.id }))}</div>;
+  } else {
+    const { controlee } = selle;
+    nom = selle.kind === "cavalier" ? t("enSelle", { monture: selle.monture.label }) : t("porte", { cavalier: selle.cavalier.label });
+    texte = t(controlee ? "controleeTexte" : "libreTexte");
+    const ordres = selle.kind === "cavalier" && controlee;
+    if (selle.kind === "cavalier") {
+      boutons.push({ libelle: t("descendre"), onClick: () => void jouer("descendre"), inactif: occupe });
+      if (ordres) titre = t("ordres", { monture: selle.monture.label });
+    }
+    if (ordres || estMj)
+      choix = (
+        <>
+          {ordres && <div className="flex flex-wrap gap-1.5">{(["dash", "disengage", "dodge"] as const).map((g) => bouton(g, t(`ordre.${g}`)))}</div>}
+          {estMj && (
+            <div role="group" aria-label={t("mode")} className="flex flex-wrap gap-1.5">
+              {bouton("controlee", t("controlee"), { actif: controlee })}
+              {bouton("libre", t("libre"), { actif: !controlee })}
+            </div>
+          )}
+        </>
+      );
+  }
 
   return (
-    <li className="flex flex-col gap-1 border-b border-edge/40 pb-2 last:border-b-0" data-testid="ligne-de-selle">
-      <div className="flex flex-wrap items-start gap-2">
-        <span className="flex min-w-36 flex-1 flex-col gap-0.5">
-          <b className="text-sm text-ink">
-            {selle.kind === "a_pied" ? t("monterNom") : selle.kind === "cavalier" ? t("enSelle", { monture: selle.monture.label }) : t("porte", { cavalier: selle.cavalier.label })}
-          </b>
-          <span className="text-xs leading-relaxed text-ink-muted">
-            {selle.kind === "a_pied" ? t("monterTexte") : selle.controlee ? t("controleeTexte") : t("libreTexte")}
-          </span>
-        </span>
-        {selle.kind === "a_pied" && (
-          <ActionsMenu
-            label={t("monter")}
-            aria-label={t("monterNom")}
-            triggerClassName={classeBouton}
-            items={selle.montures.map((m) => ({ label: t("monterSur", { monture: m.label }), onSelect: () => void jouer("monter", { montureId: m.id }) }))}
-          />
-        )}
-        {selle.kind === "cavalier" && (
-          <button type="button" disabled={occupe} onClick={() => void jouer("descendre")} className={classeBouton}>
-            {t("descendre")}
-          </button>
-        )}
-      </div>
-      {selle.kind === "cavalier" && selle.controlee && (
-        <span className="flex flex-wrap gap-1" role="group" aria-label={t("ordres", { monture: selle.monture.label })}>
-          {(["dash", "disengage", "dodge"] as const).map((g) => (
-            <button key={g} type="button" disabled={occupe} onClick={() => void jouer(g)} className={pastille(false)}>
-              {t(`ordre.${g}`)}
-            </button>
-          ))}
-        </span>
-      )}
-      {selle.kind === "cavalier" && bascule(selle.controlee, participantId)}
-      {selle.kind === "monture" && bascule(selle.controlee, participantId)}
-      {retour && (
-        <p role={retour.erreur ? "alert" : "status"} className={`text-xs ${retour.erreur ? "text-danger" : "text-ink-muted"}`}>
-          {retour.texte}
-        </p>
-      )}
-    </li>
+    <RangeeDAction nom={nom} texte={texte} boutons={boutons} titreDuChoix={titre} resultat={resultat}>
+      {choix}
+    </RangeeDAction>
   );
 }

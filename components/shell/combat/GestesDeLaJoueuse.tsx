@@ -7,7 +7,6 @@ import CreaturePilotee from "./CreaturePilotee";
 import SeLibererDeZone from "./SeLibererDeZone";
 
 const CARTE = "rounded-[18px] border border-edge bg-panel p-3 backdrop-blur-[var(--blur)]";
-const BOUTON_GESTE = "min-h-11 rounded-full border border-edge px-4 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
 /**
  * Ce que l'ancien écran offrait à côté de l'économie d'action et que le volet de
@@ -33,7 +32,7 @@ export default function GestesDeLaJoueuse({
   const pilotees = participants.filter((p) => p.mine);
   return (
     <div aria-label={t("gestesAria")} className="flex shrink-0 flex-col gap-2 empty:hidden">
-      {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} classeBouton={BOUTON_GESTE} sonTour={moi.isCurrent} onFait={onFait} />}
+      {moi && <SeLibererDeZone campaignId={campaignId} combatId={combat.id} participantId={moi.id} etats={moi.conditions} cle={`${combat.round}:${combat.turnIndex}:${moi.conditions.join(",")}`} sonTour={moi.isCurrent} onFait={onFait} />}
       {pilotees.map((p) => (
         <div key={p.id} className={CARTE}>
           <CreaturePilotee

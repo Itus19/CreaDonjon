@@ -2,73 +2,56 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import RangeeDAction, { PastilleDeChoix } from "@/components/shell/initiative/RangeeDAction";
 import { LUMIERES_DES_CREATURES, lireMarqueDeLumiere, lumiereDeLObjet, marqueDeLumiere, sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 
 /**
- * V4-187 (esquisse A, choix de l'auteur) — la lumière que tient une créature
- * sans fiche (un gobelin, un garde du bestiaire) : une ligne « Lumière » dans
- * son panneau. « + Lumière » ouvre Torche, Lanterne à capuchon, Bougie ; en
- * choisir une l'allume sans dépenser d'action (le MJ corrige), la pastille
- * dorée l'éteint. La lumière est une marque `lumiere:<clé>` sur la ligne de
- * combat : la vue la lit, la Bourrasque souffle une flamme nue.
+ * V4-187, sur la rangée commune depuis V4-206 — la lumière que tient une créature sans fiche (un gobelin, un garde
+ * du bestiaire) : « Allumer ▸ » propose Torche, Lanterne à capuchon, Bougie, « Éteindre » la retire. Sans dépenser
+ * d'action (le MJ corrige). La lumière est une marque `lumiere:<clé>` sur la ligne de combat : la vue la lit, la
+ * Bourrasque souffle une flamme nue.
  */
 export default function LumiereDeLaCreature({ conditions, occupe, permis, onChanger }: { conditions: readonly string[]; occupe: boolean; permis: boolean; onChanger: (conditions: string[]) => void }) {
   const t = useTranslations("voletCombat.lumiere");
-  const [menu, setMenu] = useState(false);
+  const [ouvert, setOuvert] = useState(false);
   const allumee = conditions.map((c) => lireMarqueDeLumiere(c)).find((m) => m !== null) ?? null;
   const sansLumiere = sansMarquesDeLumiere(conditions);
-  const metres = (m: number) => m.toLocaleString("fr-FR");
+  const portees = (cle: (typeof LUMIERES_DES_CREATURES)[number]) => {
+    const l = lumiereDeLObjet(cle);
+    return l ? t("choix", { nom: t(`nom.${cle}`), vive: l.vive.toLocaleString("fr-FR"), faible: l.faible.toLocaleString("fr-FR") }) : null;
+  };
+  const inactif = occupe || !permis;
 
   return (
-    <div role="group" aria-label={t("titre")} className="flex shrink-0 flex-wrap items-center gap-1.5 text-xs">
-      <span className="text-ink-muted">{t("titre")}</span>
-      {allumee ? (
-        <button
-          type="button"
-          disabled={occupe || !permis}
-          onClick={() => onChanger(sansLumiere)}
-          aria-label={t("eteindre", { nom: t(`nom.${allumee.lumiere.cle}`) })}
-          data-testid="volet-lumiere-eteindre"
-          className="rounded-full border border-accent bg-accent/15 px-2 py-0.5 font-semibold text-accent disabled:opacity-40"
-        >
-          {t(`nom.${allumee.lumiere.cle}`)} <span aria-hidden>✕</span>
-        </button>
-      ) : (
-        <span className="relative">
-          <button
-            type="button"
-            disabled={occupe || !permis}
-            aria-expanded={menu}
-            onClick={() => setMenu((m) => !m)}
-            data-testid="volet-lumiere-ajouter"
-            className="rounded-full border border-accent/60 px-2 py-0.5 text-accent disabled:cursor-not-allowed disabled:opacity-40"
-          >
-            {t("ajouter")}
-          </button>
-          {menu && (
-            <span role="menu" className="absolute left-0 top-full z-10 mt-1 flex min-w-max flex-col rounded border border-edge-strong bg-panel-raised py-1 shadow-lg">
-              {LUMIERES_DES_CREATURES.map((cle) => {
-                const l = lumiereDeLObjet(cle);
-                if (!l) return null;
-                return (
-                  <button
+    <ul>
+      <RangeeDAction
+        nom={t("titre")}
+        detail={allumee ? t(`nom.${allumee.lumiere.cle}`) : t("aucune")}
+        boutons={[allumee ? { libelle: t("eteindre"), onClick: () => onChanger(sansLumiere), inactif } : { libelle: <>{t("allumer")} ▸</>, onClick: () => setOuvert((o) => !o), inactif, deplie: ouvert }]}
+        titreDuChoix={t("laquelle")}
+      >
+        {ouvert && !allumee && (
+          <div className="flex flex-wrap gap-1.5">
+            {LUMIERES_DES_CREATURES.map((cle) => {
+              const libelle = portees(cle);
+              return (
+                libelle && (
+                  <PastilleDeChoix
                     key={cle}
-                    type="button"
-                    role="menuitem"
+                    inactif={inactif}
                     onClick={() => {
-                      setMenu(false);
+                      setOuvert(false);
                       onChanger([...sansLumiere, marqueDeLumiere(cle)]);
                     }}
-                    className="px-3 py-1 text-left text-ink hover:bg-accent/10 hover:text-accent"
                   >
-                    {t("choix", { nom: t(`nom.${cle}`), vive: metres(l.vive), faible: metres(l.faible) })}
-                  </button>
-                );
-              })}
-            </span>
-          )}
-        </span>
-      )}
-    </div>
+                    {libelle}
+                  </PastilleDeChoix>
+                )
+              );
+            })}
+          </div>
+        )}
+      </RangeeDAction>
+    </ul>
   );
 }

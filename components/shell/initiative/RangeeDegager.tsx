@@ -70,7 +70,7 @@ export default function RangeeDegager({
       puce={apercu ? t("empoignePar", { nom: apercu.agrippeur }) : undefined}
       detail={detail}
       detailEnErreur={erreurApercu !== null}
-      boutons={[{ libelle: <>{t("tenter")} ▸</>, onClick: () => void tenter(), inactif: !contexte.enCours || busy || !apercu, raison: contexte.enCours ? undefined : t("jetsApresDebut") }]}
+      boutons={[{ libelle: t("tenter"), onClick: () => void tenter(), inactif: !contexte.enCours || busy || !apercu, raison: contexte.enCours ? undefined : t("jetsApresDebut") }]}
       resultat={resultat}
     />
   );

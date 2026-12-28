@@ -15,8 +15,6 @@ import { estObjetDeSort } from "@/src/core/rules/targeting";
 import ExposerAUneAffliction from "@/components/shell/afflictions/ExposerAUneAffliction";
 import SeLibererDeZone from "./SeLibererDeZone";
 
-/** V4-166 : le bouton d'un secours en haut du volet, la forme des gestes de la joueuse (`GestesDeLaJoueuse`). */
-const BOUTON_SECOURS = "min-h-9 rounded-full border border-accent px-4 py-1 text-sm text-ink transition-colors hover:bg-panel-raised disabled:opacity-50";
 
 /**
  * V4-158 — le volet de la créature sélectionnée, monté dans la colonne de
@@ -115,8 +113,8 @@ export default function VoletDeLaSelection({
     <div className="flex min-h-full flex-col gap-2">
       {/* V4-166 : « Se libérer de la Toile », s'éteindre, retendre, ramasser, secouer : en vue, seulement quand la créature le peut (rien sinon). */}
       {enCours && (
-        <div className="flex shrink-0 flex-wrap items-center gap-2 empty:hidden">
-          <SeLibererDeZone key={p.id} campaignId={campaignId} combatId={combat.id} participantId={p.id} etats={etatsDe(p)} cle={`${combat.round}:${combat.turn_index}:${etatsDe(p).join(",")}`} classeBouton={BOUTON_SECOURS} sonTour={actif} onFait={apresGeste} />
+        <div className="shrink-0 empty:hidden">
+          <SeLibererDeZone key={p.id} campaignId={campaignId} combatId={combat.id} participantId={p.id} etats={etatsDe(p)} cle={`${combat.round}:${combat.turn_index}:${etatsDe(p).join(",")}`} sonTour={actif} onFait={apresGeste} />
         </div>
       )}
       <div className="min-h-0 flex-1">

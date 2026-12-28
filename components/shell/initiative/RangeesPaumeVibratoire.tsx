@@ -69,8 +69,8 @@ export default function RangeesPaumeVibratoire({
           nom={t("paumeVibratoire", { cible: v.label })}
           detail={t("paumeVibratoireDetail")}
           boutons={[
-            { libelle: <>{t("achever")} ▸</>, onClick: () => void finir(v, "achever"), inactif: !contexte.enCours || busy, raison: contexte.enCours ? undefined : t("jetsApresDebut") },
-            { libelle: t("laisser"), onClick: () => void finir(v, "laisser"), inactif: busy },
+            { libelle: t("achever"), onClick: () => void finir(v, "achever"), inactif: !contexte.enCours || busy, raison: contexte.enCours ? undefined : t("jetsApresDebut") },
+            { libelle: t("passer"), onClick: () => void finir(v, "laisser"), inactif: busy },
           ]}
         />
       ))}
