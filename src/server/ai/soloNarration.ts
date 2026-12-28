@@ -20,7 +20,6 @@ import { revelerNomsDits } from "@/src/server/services/nomPourLaTable";
 import { advanceSceneAfterNarration } from "@/src/server/services/narrationScene";
 import type { GameTime } from "@/src/core/rules/scene";
 import type { SceneView } from "@/lib/solo/types";
-import { loadSceneView } from "@/src/server/services/soloScene";
 import { findEventByFromEvent, getSessionEventById, insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
