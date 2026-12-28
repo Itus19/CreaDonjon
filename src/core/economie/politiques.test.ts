@@ -5,7 +5,7 @@ import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { priceCp } from "../rules/priceList";
 import { MONDE_ESSAI } from "../worldgen/history/mondeEssai";
 import { FAMILLES_DE_DENREES, nomDeLaFamille, NIVEAUX_D_ABONDANCE } from "./familles";
-import { editsConnus, facetteDEdit, OCTROI, peageDeLaPorte, phraseDeLEdit, POLITIQUES, PRIX_FIXE, SURCOTE, zPolitiquesDuLieu, type PolitiqueDuLieu } from "./politiques";
+import { avecLaLoiDesDrogues, editsConnus, facetteDEdit, OCTROI, peageDeLaPorte, phraseDeLEdit, POLITIQUES, PRIX_FIXE, SURCOTE, zPolitiquesDuLieu, type PolitiqueDuLieu } from "./politiques";
 import { appliquerLeMarche, commerceDuMonde, commerceSousPolitiques, facteurPourQuiVend, horsDesEtals, marcheSousPolitiquesSeules, sousLaPolitique, type DenreeAuMarche } from "./prix";
 
 const denree = (d: Partial<DenreeAuMarche>): DenreeAuMarche => ({ niveau: "ordinaire", facteur: 1, raison: null, ...d });
@@ -106,5 +106,16 @@ describe("dire et retenir une politique", () => {
 
   it("refuse deux politiques pour une même denrée", () => {
     expect(zPolitiquesDuLieu.safeParse([{ policy: "tax", family: "salt" }, { policy: "ban", family: "salt" }]).success).toBe(false);
+  });
+});
+
+describe("les drogues suivent la même règle — V4-217", () => {
+  it("le statut légal d'un État vaut une politique, sauf si la ville en règle déjà une", () => {
+    expect(avecLaLoiDesDrogues([], [4, 0, 0, 0])).toEqual([{ policy: "ban", family: "drugs" }]);
+    expect(avecLaLoiDesDrogues([], [1, 0, 0, 0])).toEqual([{ policy: "tax", family: "drugs" }]);
+    expect(avecLaLoiDesDrogues([], [0, 4, 4, 4])).toEqual([]);
+    expect(avecLaLoiDesDrogues([], undefined)).toEqual([]);
+    const posee = [{ policy: "licensed", family: "drugs" }] as const;
+    expect(avecLaLoiDesDrogues(posee, [4, 0, 0, 0])).toBe(posee);
   });
 });
