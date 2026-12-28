@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, varianteDeLEtiquette, volSansOpportunite } from "./convocation";
+import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, fouleeDeLEsprit, varianteDeLEtiquette, volSansOpportunite, zoneDeTenebresDeFoulee } from "./convocation";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
 import { actionsBonusDeMonture, genreDeMonture, niveauDuConvoque, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
@@ -509,5 +509,23 @@ describe("V4-197 — Repli aérien : une créature qui vole ne provoque pas d'at
   });
   it("la forme terre, non", () => {
     expect(volSansOpportunite(stat, traits, "Esprit bestial (terre)")).toBe(false);
+  });
+});
+
+describe("V4-197 (Convocation de fée) : la Foulée féerique de l'esprit", () => {
+  const actions = [
+    { name: "Lame féerique", description: "Corps à corps." },
+    { name: "Foulée féerique (action Bonus)", description: "Téléportation jusqu'à 9 m vers un espace libre visible, puis selon l'humeur." },
+  ];
+  it("lue de ses actions, avec l'humeur de sa forme et le DD de son maître", () => {
+    expect(fouleeDeLEsprit(actions, "rieuse", 15)).toEqual({ kind: "foulee", nom: "Foulée féerique", cle: "foulee-feerique", portee: 9, humeur: "rieuse", dc: 15 });
+    expect(fouleeDeLEsprit(actions, "fuming", 15)?.humeur).toBe("furibonde");
+  });
+  it("sans humeur connue, la téléportation seule ; sans l'action, rien", () => {
+    expect(fouleeDeLEsprit(actions, null, null)?.humeur).toBeNull();
+    expect(fouleeDeLEsprit([actions[0]!], "rieuse", 15)).toBeNull();
+  });
+  it("l'humeur espiègle pose un cube de ténèbres magiques de 3 m, sur son objet", () => {
+    expect(zoneDeTenebresDeFoulee()).toEqual({ area: { shape: "cube", size: 3, origin: "point" }, anchor: "spell_object", affects: "all", scene: { darkness: "magical" } });
   });
 });

@@ -273,6 +273,7 @@ import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { laisserLesAssommes, lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { zoneDeTenebresDeFoulee } from "@/src/core/rules/convocation";
 import { CACHETTE, illusionDeCachette, illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
 import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
 import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
@@ -310,6 +311,8 @@ const ALLONGE_LA_PLUS_LONGUE_M = 4.5;
 const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
 /** V4-184 : la clé de l'objet et de l'effet du Nuage d'encre (zone posée par une réaction de pieuvre). */
 const CLE_NUAGE_D_ENCRE = "ink-cloud";
+/** V4-197 (Foulée féerique, humeur espiègle) : la clé du cube de ténèbres et de son objet de sort. */
+const CLE_TENEBRES_DE_FOULEE = "foulee-feerique-tenebres";
 
 /**
  * ADR 0121, point 5 (V3.2-73) — Les PNJ du combat jouent leur tour, entre deux
@@ -975,6 +978,8 @@ async function jouerTourDesPnjSansSelles(
   };
   /** V4-140 : ceux qui ont déjà joué leur action bonus ce tour (une seule par tour). */
   const bonusJoues = new Set<string>();
+  /** V4-197 (Foulée féerique, humeur furibonde) : l'avantage à la prochaine attaque de l'esprit, ce tour. */
+  const avantagesDeFoulee = new Set<string>();
   /** Sa Vitesse ce tour : ralentie (bottes, Visée), divisée par deux sous un Souffle de lenteur (V4-184). */
   /**
    * V4-184 : affaibli par un Souffle affaiblissant (sa marque) : le désavantage en Force, et le malus aux dégâts du souffle
@@ -2391,6 +2396,7 @@ async function jouerTourDesPnjSansSelles(
         aideRecue = aideRecue.filter((id) => id !== pnj.entity_id);
         aideChangee = true;
       }
+      const furie = avantagesDeFoulee.delete(pnj.id);
       // V4-173 : la Défense contre les attaques multiples posée par son premier coup compte pour les suivants.
       const etatsCible = [...etatsActuels(cible), ...clesDEtats(cible).filter((c) => lireDefenseMultiattaque(c) !== null && !etatsActuels(cible).includes(c))];
       // V4-140 : caché (sa Ruse au tour d'avant), il attaque avec l'avantage, et l'attaque le révèle.
@@ -2404,7 +2410,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-184 : affaibli par un souffle, le désavantage à ses attaques de Force (au corps à corps) et le malus aux dégâts.
       const affaibli = affaibliDe(pnj);
       const enForce = attaque.melee && !attaque.ranged;
-      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 || disparuAvant ? "advantage" : "normal" });
+      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || furie || crie || cacheAvant.length > 0 || disparuAvant ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
       // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
@@ -2425,6 +2431,7 @@ async function jouerTourDesPnjSansSelles(
       const fauves = fauvesDeLAttaque({ effets: effetsDuCombatLus, lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), attaquant: pnj, cible, posDe: (l) => at[l.id] ?? null });
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(furie ? ["furibonde : avantage"] : []),
         ...(crie ? ["cri de guerre : avantage"] : []),
         ...(affaibli ? [`affaibli : ${enForce ? "désavantage, " : ""}-${affaibli.malusAuxDegats} aux dégâts`] : []),
         ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
@@ -3702,11 +3709,99 @@ async function jouerTourDesPnjSansSelles(
    * encore effrayé : une sauvegarde de Sagesse contre le DD de son maître ; ratée, Effrayé jusqu'à la fin du prochain
    * tour du maître.
    */
+  /**
+   * V4-197 (Convocation de fée) — la Foulée féerique de l'esprit, son action Bonus à chaque tour, avant son action : il
+   * se téléporte (sa portée, sur le plan) au plus près de sa cible quand il n'est pas à son contact, puis son humeur
+   * joue. Furibonde : l'avantage à sa prochaine attaque de ce tour. Rieuse : la créature ennemie qu'il voit à 3 m ou
+   * moins (sa cible d'abord), pas déjà charmée ni immunisée, fait une sauvegarde de Sagesse contre le DD de son maître ;
+   * ratée, Charmée par son maître et par lui, 1 minute ou jusqu'à ce qu'elle subisse des dégâts. Espiègle : un cube de
+   * 3 m de ténèbres magiques sur un point à 1,50 m de lui (sur sa cible à son contact, sinon sur lui), sur son objet de
+   * sort, jusqu'à la fin de son prochain tour. Sans plan, la téléportation et le cube restent au récit.
+   */
+  const jouerLaFoulee = async (pnj: CombatParticipantRow, convoque: ConvoqueEnScene, visee: CombatParticipantRow | undefined, f: Extract<NonNullable<ConvoqueEnScene["bonus"]>[number], { kind: "foulee" }>) => {
+    depenserActionBonus(pnj, null);
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
+    const ennemi = (l: CombatParticipantRow) => l.is_ally !== pnj.is_ally && auCombat(l) && !estObjetDeSort(l);
+    const cible = visee && ennemi(visee) ? visee : lignes.filter(ennemi).sort((a, b) => (loin(a) ?? 0) - (loin(b) ?? 0))[0];
+    let saut = "";
+    const ecart = cible ? loin(cible) : null;
+    if (cible && ecart !== null && ecart > CONTACT_METRES + 1e-9) {
+      const arrivee = sauterVers(null, pnj, cible, f.portee);
+      const franchi = arrivee && at[pnj.id] ? await franchirParTeleport(pnj, at[pnj.id]!, arrivee.point) : null;
+      if (franchi) faits.push(franchi.phrase);
+      if (arrivee && (!franchi || franchi.reussi)) {
+        await deplacer(pnj, arrivee.point);
+        saut = arrivee.contact ? ` au contact ${deNom(cible.label)}` : ` vers ${cible.label} (${metresFr(arrivee.metres)})`;
+      }
+    } else if (cible && ecart === null) saut = ` près ${deNom(cible.label)}`;
+    faits.push(`${pnj.label} use de sa ${f.nom} (action bonus) : elle se téléporte${saut || " d'un pas, sur place"}.`);
+    if (f.humeur === "furibonde") {
+      avantagesDeFoulee.add(pnj.id);
+      faits.push(`Furibonde, elle aura l'avantage à sa prochaine attaque de ce tour.`);
+      return;
+    }
+    if (f.humeur === "rieuse" && f.dc !== null) {
+      const proche = (l: CombatParticipantRow) => {
+        const d = loin(l);
+        return d !== null ? d <= 3 + 0.01 : contactEntre(pnj, l) !== false;
+      };
+      const immunise = (l: CombatParticipantRow) => (l.entity_id ? (statblocks.get(l.entity_id)?.defenses?.condition_immunities ?? []) : []).some((x) => /^(?:charm|charme)/i.test(x.normalize("NFD").replace(/\p{M}/gu, "")));
+      const prend = (l: CombatParticipantRow) => ennemi(l) && proche(l) && !clesDEtats(l).includes("charmed") && !immunise(l);
+      const charmee = cible && prend(cible) ? cible : lignes.filter(prend).sort((a, b) => (loin(a) ?? 0) - (loin(b) ?? 0))[0];
+      if (!charmee) return;
+      const jet = resoudreJetPnj(await sauvegardeDe(charmee, "wis"), f.dc, serverRng, null);
+      const lu = `sauvegarde de Sagesse : ${jet.total} (dé : ${jet.naturel}) contre DD ${f.dc}`;
+      if (jet.reussi) {
+        faits.push(`Rieuse, elle charme ${charmee.label} d'un éclat de rire (${lu}), sans effet.`);
+        return;
+      }
+      const maitre = lignes.find((l) => l.entity_id === convoque.maitreId);
+      await toucher(charmee, 0, ["charmed"]);
+      await tenirLEtatDuSort(charmee, { sortKey: f.cle, nom: f.nom, etats: ["charmed"], concentration: false, repete: null, lanceurId: maitre?.id ?? pnj.id, rounds: 10, finSurDegats: true });
+      faits.push(`Rieuse, elle charme ${charmee.label} d'un éclat de rire (${lu}) : Charmé par ${maitre?.label ?? pnj.label} et par elle, 1 minute ou jusqu'à ce qu'il subisse des dégâts.`);
+      return;
+    }
+    if (f.humeur === "espiegle") {
+      if (!surLePlanPnj(pnj)) {
+        faits.push(`Espiègle, elle emplit de ténèbres magiques un cube de 3 m tout près d'elle, jusqu'à la fin de son prochain tour.`);
+        return;
+      }
+      const surLaCible = cible && at[cible.id] && contactEntre(pnj, cible) === true;
+      const centre = surLaCible ? at[cible.id]! : at[pnj.id]!;
+      const objet = await insertSummonedParticipant(supabase, {
+        id: randomUUID(),
+        summoner: { ...pnj, pos_x: centre.x, pos_y: centre.y },
+        ruleKey: CLE_TENEBRES_DE_FOULEE,
+        label: `Ténèbres (${f.nom})`,
+        ac: null,
+        hpMax: null,
+        controlledBy: null,
+        sourceRuleKey: CLE_TENEBRES_DE_FOULEE,
+      });
+      const effet = { ...effetDEtatsDuSort({ sortKey: CLE_TENEBRES_DE_FOULEE, nom: objet.label, porteur: `participant:${pnj.id}`, lanceurId: pnj.id, etats: [], concentration: false, repete: null, round: combat.round, finDuProchainTourDuPorteur: true }), zone: zoneDeTenebresDeFoulee() };
+      const row = effectToRow(effet, CLE_TENEBRES_DE_FOULEE);
+      await insertFeatureEffect(supabase, {
+        campaignId: params.campaignId,
+        bearer: { participantId: pnj.id },
+        label: row.label,
+        sourceKey: row.source_key,
+        modifiers: row.modifiers as unknown as Json,
+        duration: row.duration as unknown as Json,
+        payload: row.payload as unknown as Json,
+      });
+      faits.push(`Espiègle, elle emplit de ténèbres magiques un cube de 3 m ${surLaCible ? `sur ${cible!.label}` : "autour d'elle"}, jusqu'à la fin de son prochain tour : aucune lumière ni vision dans le noir n'y perce.`);
+    }
+  };
   const bonusDuConvoque = async (pnj: CombatParticipantRow, convoque: ConvoqueEnScene, visee: CombatParticipantRow | undefined) => {
     if (bonusJoues.has(pnj.id)) return;
     const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
     const libres = (convoque.bonus ?? []).filter((b) => !(utilises[b.cle] ?? 0));
     const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const foulee = libres.find((b) => b.kind === "foulee");
+    if (foulee?.kind === "foulee") {
+      await jouerLaFoulee(pnj, convoque, visee, foulee);
+      return;
+    }
     const soin = libres.find((b) => b.kind === "soin");
     if (soin?.kind === "soin") {
       const blesse = lignes

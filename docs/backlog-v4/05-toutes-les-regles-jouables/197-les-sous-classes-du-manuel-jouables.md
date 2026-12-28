@@ -399,3 +399,11 @@ Choix de l'auteur : la bête a sa page du wiki et suit le personnage comme un fa
 - Omniprésence : la seconde cible du Croc-en-jambe se mesure depuis la main du mage du roublard (`prochesDeLaMainDuMage`) ; à la table, parmi les créatures qu'elle touche presque, dans la fenêtre de l'Attaque sournoise ; en solo, d'office l'ennemi le plus proche d'elle. Sans main posée, pas de seconde cible. La carte du second Croc-en-jambe au clic est retirée.
 - Voleur de sorts : un sort qu'aucune fiche ne décrit n'est pas volé, et le fait le dit.
 - Embuscade magique, « pendant ce tour » : la règle de sauvegarde gagne `for_the_turn`. L'état de la lanceuse (Invisible, ou Cachée) se lit au lancer et se garde, daté de son tour, sur son compte de tour (`clesDesEtatsAuLancer`, `etatsTenusDuLancer`, service `etatsAuLancer.ts`). Une seconde sauvegarde contre ce sort plus tard dans le même tour garde le désavantage, même si le sort a fait tomber l'Invisibilité : une autre demande de sauvegarde à la table, ou une zone qui frappe une créature poussée dedans. En solo, les zones ne frappent qu'au tour des PNJ : rien à garder. La lacune de la carte de couverture saisie le 8 novembre est remplacée.
+
+*Convocation de fée, la Foulée féerique en solo (28 décembre).* L'esprit féerique joue son action Bonus à chaque tour, avant son action (`fouleeDeLEsprit`, lue de ses actions avec l'humeur de sa forme). Il se téléporte au plus près de sa cible quand il n'est pas à son contact (sa portée, une place libre qu'il voit sur le plan ; une barrière qui arrête la téléportation demande sa sauvegarde), puis son humeur joue :
+
+- furibonde : l'avantage à sa prochaine attaque du tour ;
+- rieuse : la créature ennemie à 3 m ou moins (sa cible d'abord), ni charmée ni immunisée, fait une sauvegarde de Sagesse contre le DD du maître ; ratée, elle est Charmée par le maître et par l'esprit, 1 minute ou jusqu'à ce qu'elle subisse des dégâts ;
+- espiègle : un cube de 3 m de ténèbres magiques sur son objet de sort (`zoneDeTenebresDeFoulee`), sur sa cible à son contact, sinon sur lui, jusqu'à la fin de son prochain tour.
+
+Sans plan, la téléportation et le cube restent au récit. Reste la table : la créature pilotée ne l'offre pas encore.

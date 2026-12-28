@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { auraDeDebutDeTour, moitieDesPv, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
+import { auraDeDebutDeTour, fouleeDeLEsprit, moitieDesPv, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { regenerationDesTraits } from "@/src/core/rules/legendaires";
@@ -92,7 +92,9 @@ export async function convoquerEnSolo(
     const entrees = actions.success ? actions.data.actions : [];
     const reservees = entrees.some((a) => /\b(?:Fiend|Fey|Celestial) Only\b|\b(?:Fiélon|Fée|Céleste) uniquement\b/i.test(a.name));
     const genre = reservees ? genreDeMonture(params.text) : null;
-    const bonus = genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : [];
+    // V4-197 (Convocation de fée) : la Foulée féerique de l'esprit, avec l'humeur de sa forme.
+    const foulee = fouleeDeLEsprit(entrees, c.variant, profil.save_dc);
+    const bonus = [...(genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : []), ...(foulee ? [foulee] : [])];
     // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
     const attaques = attaquesLues.map((a) => {
       const type = genre ? typeDeDegatsDuGenre(entrees.find((e) => e.name === a.name)?.description ?? "", genre.genre) : null;

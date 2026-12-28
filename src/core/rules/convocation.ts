@@ -5,6 +5,7 @@ import type { CreatureVariant, StatBlockBlockData } from "@/src/core/schemas/rul
 import type { NpcAttack, NpcDamage } from "./npcRolls";
 import { zCreatureChoices, type CreatureChoices, type EffectNode } from "./triggers";
 import { varianteDansLaPhrase } from "./varianteDansLaPhrase";
+import type { ZoneFigee } from "./zones";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée, calculé au lancer
@@ -445,7 +446,37 @@ export function genreDeMonture(texte: string): { genre: GenreDeMonture; nomme: b
 /** Une action bonus de créature convoquée que le tour solo sait jouer, chiffrée au lancer. */
 export type ActionBonusDeConvoque =
   | { kind: "regard"; nom: string; cle: string; ability: "wis"; dc: number; portee: number; etat: "frightened" }
-  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number };
+  | { kind: "soin"; nom: string; cle: string; count: number; faces: number; bonus: number; portee: number }
+  /** V4-197 (Convocation de fée) : la Foulée féerique, à chaque tour, puis ce que fait son humeur. */
+  | { kind: "foulee"; nom: string; cle: string; portee: number; humeur: HumeurDeFoulee | null; dc: number | null };
+
+export const HUMEURS_DE_FOULEE = ["furibonde", "rieuse", "espiegle"] as const;
+export type HumeurDeFoulee = (typeof HUMEURS_DE_FOULEE)[number];
+const HUMEUR_EN: Readonly<Record<string, HumeurDeFoulee>> = { fuming: "furibonde", mirthful: "rieuse", tricksy: "espiegle" };
+const FOULEE = /^(?:foulee feerique|fey step)\b/;
+const PORTEE_DE_FOULEE = /(?:jusqu'a ([\d,]+) m|up to (\d+) feet)/;
+
+/**
+ * V4-197 (Convocation de fée) — la Foulée féerique de l'esprit féerique, lue de ses actions (« Foulée féerique (action
+ * Bonus) ») : sa portée de téléportation (9 m par défaut), l'humeur de sa forme (furibonde : l'avantage à sa prochaine
+ * attaque du tour ; rieuse : une créature à 3 m charmée sur une sauvegarde de Sagesse ratée ; espiègle : un cube de
+ * ténèbres magiques) et le DD des sorts de son maître. Sans limite d'usage : elle revient à chaque tour. `null` : pas
+ * de Foulée.
+ */
+export function fouleeDeLEsprit(actions: readonly { name: string; description: string }[], varianteId: string | null | undefined, dc: number | null): Extract<ActionBonusDeConvoque, { kind: "foulee" }> | null {
+  const a = actions.find((x) => FOULEE.test(plat(x.name)));
+  if (!a) return null;
+  const m = PORTEE_DE_FOULEE.exec(plat(a.description));
+  const portee = m ? metresDe(m[2], m[1]) : 9;
+  const v = varianteId ? plat(varianteId) : null;
+  const humeur = v === null ? null : ((HUMEURS_DE_FOULEE as readonly string[]).includes(v) ? (v as HumeurDeFoulee) : (HUMEUR_EN[v] ?? null));
+  return { kind: "foulee", nom: a.name.replace(/\s*\(.*$/, "").trim(), cle: "foulee-feerique", portee, humeur, dc };
+}
+
+/** V4-197 (Foulée féerique, humeur espiègle) — le cube de 3 m de ténèbres magiques, posé sur son objet (un point du plan). */
+export function zoneDeTenebresDeFoulee(): ZoneFigee {
+  return { area: { shape: "cube", size: 3, origin: "point" }, anchor: "spell_object", affects: "all", scene: { darkness: "magical" } };
+}
 
 const SEULEMENT: readonly [GenreDeMonture, RegExp][] = [
   ["fiend", /\b(?:fiend only|fielon uniquement)\b/],
