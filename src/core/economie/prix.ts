@@ -1,4 +1,7 @@
 import { prixMultiplie } from "../rules/priceList";
+import type { SuitUneReserve } from "../nature/carteDuPays";
+import type { ReserveFamily } from "../nature/familles";
+import type { NiveauDeReserve } from "../nature/reserve";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
@@ -25,6 +28,15 @@ export const FACTEUR_DU_NIVEAU: Readonly<Record<NiveauDAbondance, number>> = {
   ordinaire: 1,
   abondant: 0.75,
   surabondant: FACTEUR_MIN,
+};
+
+/** V4-80 : le même facteur pour ce qui vient de la réserve d'une contrée (`specs/faune-et-flore.md` §6) ; à « rien », l'offre disparaît. */
+const FACTEUR_DE_LA_RESERVE: Readonly<Record<NiveauDeReserve, number>> = {
+  rien: FACTEUR_DU_NIVEAU.penurie,
+  rare: FACTEUR_DU_NIVEAU.rare,
+  ordinaire: FACTEUR_DU_NIVEAU.ordinaire,
+  abondant: FACTEUR_DU_NIVEAU.abondant,
+  foisonnant: FACTEUR_DU_NIVEAU.surabondant,
 };
 
 /** Un écart « net », dont on dit la raison : à partir d'un quart en plus, ou à moitié prix. */
@@ -141,23 +153,48 @@ export interface CarteAuMarche {
   offers: PriceListOffer[];
   /** Les familles de la carte dont le prix s'écarte nettement, ou qui manquent : de quoi dire pourquoi. */
   ecarts: { famille: FamilleDeDenree; raison: RaisonDePrix; absente: boolean }[];
+  /** V4-80 : ce que la saison et la réserve du pays y changent ; absent pour une carte qui ne les suit pas. */
+  nature?: {
+    /** Les offres chères parce que leur réserve est maigre. */
+    raretes: ReadonlyMap<string, ReserveFamily>;
+    /** Ce qui manque à la carte de la maison cette semaine. */
+    horsSaison: readonly ReserveFamily[];
+  };
 }
 
-/** La carte d'un lieu au marché de sa ville : le prix d'ici, sans ce qui est en pénurie. Sans marché connu, la carte telle quelle. */
-export function appliquerLeMarche(offres: readonly PriceListOffer[], marche: Marche | null): CarteAuMarche {
-  if (!marche) return { offers: [...offres], ecarts: [] };
+/**
+ * La carte d'un lieu au marché de sa ville : le prix d'ici, sans ce qui est en
+ * pénurie. Sans marché connu, le prix de base.
+ *
+ * V4-80 : une offre qui vient de la nature du pays (`reserves`) suit le plus
+ * rare des deux, sa réserve ou sa denrée, jamais leur produit : la rareté ne
+ * se compte pas deux fois. Elle disparaît quand sa réserve est vide, et
+ * seulement là : une ville sans boucherie a encore ses chasseurs.
+ */
+export function appliquerLeMarche(offres: readonly PriceListOffer[], marche: Marche | null, reserves: ReadonlyMap<string, SuitUneReserve> = new Map()): Omit<CarteAuMarche, "nature"> & { raretes: Map<string, ReserveFamily> } {
   const offers: PriceListOffer[] = [];
   const ecarts = new Map<FamilleDeDenree, CarteAuMarche["ecarts"][number]>();
+  const raretes = new Map<string, ReserveFamily>();
   for (const o of offres) {
     const famille = familleDeLOffre(o);
-    if (!famille) {
+    const cote = famille ? marche?.[famille] : undefined;
+    const reserve = reserves.get(o.id);
+    if (reserve) {
+      if (reserve.niveau === "rien") continue;
+      const nature = FACTEUR_DE_LA_RESERVE[reserve.niveau];
+      const facteur = Math.max(nature, cote?.facteur ?? 0);
+      if (cote?.raison && cote.facteur > nature && famille) ecarts.set(famille, { famille, raison: cote.raison, absente: ecarts.get(famille)?.absente ?? false });
+      else if (nature >= NET_CHER) raretes.set(o.id, reserve.famille);
+      offers.push(facteur === 1 ? o : { ...o, price: prixMultiplie(o.price, facteur) });
+      continue;
+    }
+    if (!famille || !cote) {
       offers.push(o);
       continue;
     }
-    const { niveau, facteur, raison } = marche[famille];
-    const absente = niveau === "penurie";
-    if (raison) ecarts.set(famille, { famille, raison, absente });
-    if (!absente) offers.push(facteur === 1 ? o : { ...o, price: prixMultiplie(o.price, facteur) });
+    const absente = cote.niveau === "penurie";
+    if (cote.raison) ecarts.set(famille, { famille, raison: cote.raison, absente });
+    if (!absente) offers.push(cote.facteur === 1 ? o : { ...o, price: prixMultiplie(o.price, cote.facteur) });
   }
-  return { offers, ecarts: [...ecarts.values()] };
+  return { offers, ecarts: [...ecarts.values()], raretes };
 }

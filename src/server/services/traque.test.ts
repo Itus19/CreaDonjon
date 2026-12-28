@@ -16,7 +16,7 @@ const VIDE: InventoryBlockData = { __v: 1, items: [], containers: [], currency: 
 const base = { scene: emptyScene("bois") as SceneState, sac: VIDE, combats: [] as Record<string, unknown>[], fiches: [] as string[], pages: [] as unknown[] };
 
 vi.mock("server-only", () => ({}));
-vi.mock("@/src/server/services/marche", () => ({ marchesDe: async () => ({ world: { seed: 3, sites: [SITE] }, commerce: {}, siteDeLaPage: new Map([["ville", "s1"]]) }) }));
+vi.mock("@/src/server/services/marche", () => ({ marchesDe: async () => ({ world: { seed: 3, sites: [SITE], links: [], volcanoes: [], presentYear: 100 }, commerce: {}, siteDeLaPage: new Map([["ville", "s1"]]) }) }));
 vi.mock("@/src/server/repos/campaigns", () => ({ getCampaignTableSettingsRaw: async () => ({ world_seed: 42 }) }));
 vi.mock("@/src/server/repos/relations", () => ({ listPartOfRelationsForWorld: async () => [{ source_entity_id: "bois", target_entity_id: "ville" }] }));
 vi.mock("@/src/server/services/campaigns", () => ({ getCampaign: async () => ({ rulesetId: "rs" }) }));
@@ -100,6 +100,17 @@ describe("V4-78 — la traque", () => {
     expect(rate).toEqual({ minutes: 240, contree: "s1", fait: "Quatre heures à chercher une piste : tu n'as rien trouvé.", piste: null });
     expect(await traquer("Je traque un cerf", 30, "ville")).toMatchObject({ minutes: null, piste: null });
     expect(await traquer("Je traque le voleur")).toBeNull();
+  });
+
+  it("V4-100 : une bête altérée dit ce qui la distingue ; son butin entre au sac, à part de la viande", async () => {
+    const a = await approcherLaBete(supabase, { ...qui, piste: { ...piste("winter-wolf"), signe: "du givre sur l'échine" }, jetDeDiscretion: () => 30 });
+    expect(a.faits).toContain("La magie l'a changée : du givre sur l'échine.");
+    await apresLeCombatDesBetes(supabase, { campaignId: "c", callerId: "u", gagne: true, morts: new Set(["page-Loup arctique"]) });
+    expect(base.scene.prelevements).toMatchObject([{ famille: "predators" }]);
+    const depecage = depecer(base.scene.carcasses!, { locationId: "bois", jour: 4, placeLb: null, phrase: "Je dépèce le loup arctique" })!;
+    const r = await rangerLaCarcasse(supabase, { worldId: "w", campaignId: "c", entityId: "pj", userId: "u", scene: base.scene, calendrier: calendar, depecage });
+    expect(r).toEqual({ fait: "Une heure à dépecer la carcasse de loup arctique : peau givrée de loup arctique.", carcasses: [] });
+    expect(base.sac.items).toMatchObject([{ label: "Peau givrée de loup arctique", qty: 1, remains: { kind: "hide", species: "winter-wolf" } }]);
   });
 
   it("une espèce sans fiche emprunte celle de son modèle", async () => {

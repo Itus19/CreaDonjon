@@ -1,6 +1,7 @@
 import "server-only";
 import type { WorldCapabilities } from "@/src/core/rules/capacitesDeMonde";
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { estUnPiedDuSac } from "@/src/core/nature/sac";
 import type { Database, Json } from "@/src/types/database";
 import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
 import type { PalierDeVie } from "@/src/core/rules/servicesSrd";
@@ -67,7 +68,7 @@ function vivresPortes(sac: InventoryBlockData | null): { ration: string | null; 
   let outre = false;
   for (const item of sac?.items ?? []) {
     if (item.qty <= 0) continue;
-    if (item.wild?.known && item.wild.edible && "label" in item && item.qty >= 1 && (!cueilli || item.qty > cueilli.portions)) cueilli = { id: item.id, nom: item.label, portions: Math.floor(item.qty) };
+    if (item.wild?.known && item.wild.edible && !estUnPiedDuSac(item) && "label" in item && item.qty >= 1 && (!cueilli || item.qty > cueilli.portions)) cueilli = { id: item.id, nom: item.label, portions: Math.floor(item.qty) };
     const nom = "label" in item ? item.label : item.ref.kind === "rule" ? item.ref.key : "";
     const sorte = sorteDeVivre(nom);
     if (sorte === "ration" && ration === null) ration = item.id;

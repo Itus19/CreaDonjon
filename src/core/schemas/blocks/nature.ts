@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { CLES_D_ALTERATION } from "../../nature/clesDAlteration";
 import { RESERVE_FAMILIES } from "../../nature/familles";
 import { ORIGINES_D_EMPREINTE, TEINTES } from "../../nature/teintes";
 import { zBlockReference } from "./reference";
@@ -40,6 +41,8 @@ export const zSpeciesBlockData = z.object({
   parts: z.array(z.string().min(1).max(60)).max(8),
   uses: z.array(z.string().regex(/^[a-z]+$/)).max(12),
   periods: z.array(z.string().regex(/^[a-z_]+$/)).max(8),
+  /** V4-99 — ce que cette espèce devient, altérée par la magie, dans ce monde : appris une fois, vrai partout. */
+  altered: z.object({ property: z.enum(CLES_D_ALTERATION), name: z.string().min(1).max(200), sign: z.string().min(1).max(200), ...zJourDeTrouvaille }).optional(),
   finds: z.array(z.object({ place: zBlockReference, name: z.string().min(1).max(200), ...zJourDeTrouvaille })).max(SPECIES_PLACES_MAX),
 });
 export type SpeciesBlockData = z.infer<typeof zSpeciesBlockData>;

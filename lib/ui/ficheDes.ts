@@ -74,6 +74,8 @@ export interface SortFiche {
   modificateurAttaque: number;
   /** V3.1-205 : l'école (`spell_casting.school`), pour proposer ce qu'un sort lancé déclenche ; `null` si inconnue. */
   ecole: string | null;
+  /** V4-197 : les listes de classes du sort (`spell_casting.classes`), pour ce qui ne suit qu'un sort d'une liste (la Bouffée de magie sauvage). */
+  listes?: readonly string[];
   /** V4-144 : la zone du sort (`spell_casting.area`) ; présente, le lancer ciblé coche plusieurs créatures. */
   zone?: ZoneDeSort | null;
   /** V4-151 : deux cibles cochées au plus (le Verbe de la création). */

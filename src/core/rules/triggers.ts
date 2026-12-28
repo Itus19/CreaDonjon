@@ -251,6 +251,8 @@ export type EffectNode =
       pool?: true;
       /** V4-118 (H4) : ce qu'une cible prend au plus de la réserve (formule lue avec les nombres du lanceur). */
       max_per_target?: FormulaNode;
+      /** V4-197 : qui agit regagne autant de PV que ces dégâts. */
+      drain?: true;
     }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
@@ -387,7 +389,18 @@ export type EffectNode =
    * la créature qui sort du sac). Remplace « le MJ décide » quand le SRD
    * donne une table (`tableTiree.ts`).
    */
-  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[]; without_replacement?: true }
+  | {
+      action: "roll_table";
+      label: string;
+      die: number;
+      entries: RollTableEntry[];
+      without_replacement?: true;
+      /**
+       * V4-197 (Chaos maîtrisé) : quand la condition tient (lue sur qui agit), deux dés et l'un au choix ; rien ne
+       * s'applique avant ce choix. Le dé gardé revient par `TriggerContext.tableChoices` (vérifié par le serveur).
+       */
+      choice_if?: ConditionNode;
+    }
   /**
    * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
    * `range_m` mètres : la magie (Détection de la magie), des créatures par type
@@ -512,6 +525,8 @@ export type ResolvedEffect =
       knock_out?: true;
       /** V4-197 (Bastion de loi) : le tour des PNJ du solo a déjà dépensé le jeton de réduction de la cible pour ce coup. */
       token_spent?: true;
+      /** V4-197 (Bouffée : drain nécrotique) : les dégâts d'un drain ; la liste d'effets rend autant de PV à qui agit. */
+      drain?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
       by?: string;
     }
@@ -546,6 +561,8 @@ export type ResolvedEffect =
       entry: string | null;
       /** V4-118 (H13) : sans remise, ce qui est tiré désormais (`key` dans les usages, `mask` : un bit par entrée) ; `empty` : plus rien à tirer. */
       drawn?: { key: string; mask: number; empty?: true };
+      /** V4-197 (Chaos maîtrisé) : les deux dés et leurs entrées, en attente du choix ; aucune entrée n'est jouée. */
+      choice?: { rolls: [number, number]; entries: [string | null, string | null] };
     }
   | { action: "reveal"; who: string; what: RevealEffectKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
@@ -672,6 +689,8 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles. */
         pool: z.literal(true).optional(),
         max_per_target: zFormulaNode.optional(),
+        /** V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que ces dégâts (le jet, avant les défenses de la cible). */
+        drain: z.literal(true).optional(),
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
@@ -837,6 +856,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
           .min(2)
           .max(40), // V4-196 : le Tarot fantasmagorique a 33 entrées ; sans remise, trente au plus (ci-dessous).
         without_replacement: z.literal(true).optional(),
+        choice_if: zCondition.optional(),
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);
@@ -899,6 +919,8 @@ export interface TriggerContext {
   actors: Readonly<Record<string, TriggerActorState>>;
   /** V4-118 (H13) : les entrées déjà tirées des tables sans remise, par clé (`tableSansRemiseCle`), un bit par entrée. */
   tablesDrawn?: Readonly<Record<string, number>>;
+  /** V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage, par libellé de table ; le serveur l'a vérifié parmi ceux qu'il a lancés. */
+  tableChoices?: Readonly<Record<string, number>>;
 }
 
 export interface FiredEvent {
@@ -1198,6 +1220,7 @@ function resolveEffect(
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
           ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
+          ...(effect.drain ? { drain: true as const } : {}),
           ...(effect.pool ? { pool: true as const } : {}),
         },
         branch: [],
@@ -1301,6 +1324,20 @@ function resolveEffect(
     case "roll_table": {
       // V4-114 (G4) : le dé est lancé ICI, par le moteur (règle 8) ; l'entrée désignée se joue dans la foulée.
       if (!effect.without_replacement) {
+        // V4-197 (Chaos maîtrisé) : le dé gardé joue son entrée ; sinon, deux dés et rien avant le choix.
+        const garde = ctx.tableChoices?.[effect.label];
+        if (garde !== undefined) {
+          const entree = effect.entries.find((e) => e.from <= garde && garde <= e.to) ?? null;
+          return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: garde, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+        }
+        if (effect.choice_if && evalCondition(effect.choice_if, ctx, fired, rng)) {
+          const a = tirerSurTable(effect.die, effect.entries, rng);
+          const b = tirerSurTable(effect.die, effect.entries, rng);
+          return {
+            resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: a.roll, entry: null, choice: { rolls: [a.roll, b.roll], entries: [a.entree?.label ?? null, b.entree?.label ?? null] } },
+            branch: [],
+          };
+        }
         const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
         return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
       }

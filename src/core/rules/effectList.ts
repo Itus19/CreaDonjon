@@ -233,6 +233,9 @@ export function runEffectList(p: {
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
       }
+      // V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que les dégâts d'un drain.
+      const draine = effects.slice(avant).reduce((s, e) => s + (e.action === "deal_damage" && e.drain ? Math.max(0, e.amount) : 0), 0);
+      if (draine > 0) effects.push({ action: "heal", who: p.actorId, amount: draine });
       if (reserves.size > 0) {
         const recu = effects.slice(avant).reduce((s, e) => s + (e.action === "heal" && e.who === cible ? e.amount : 0), 0);
         // Une seule réserve par liste en pratique (Survivance) ; s'il y en a plusieurs, chacune perd ce que la cible a reçu.
