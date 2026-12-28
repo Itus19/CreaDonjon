@@ -7,6 +7,7 @@ import {
 } from "@/src/core/economie/connaisseurs";
 import { facteurDeLaScene, quelquUnIci } from "@/src/core/economie/comptoir";
 import { CONNAISSEURS_CONNUS_MAX, ESTIMATIONS_SUIVIES_MAX, type ConnaisseurConnu, type MetierDeConnaisseur, type PieceRare } from "@/src/core/economie/memoire";
+import { valeurDesRestes } from "@/src/core/nature/betesAlterees";
 import { SeededRng } from "@/src/core/dice/rng";
 import { laVilleDit } from "@/src/core/reputation/rue";
 import { normalizeForMatching } from "@/src/core/linker/normalize";
@@ -75,7 +76,15 @@ function coutCp(costByKey: Couts, cle: string | null): number | null {
   return prix ? priceCp(prix) : null;
 }
 
-/** Les objets magiques reconnus du sac. Un objet non identifié n'y est pas : il ne doit rien laisser deviner. */
+/** V4-100 : ce que des bêtes altérées ont laissé ; aucune fiche à lire. */
+function restesDuSac(items: readonly InventoryItem[]): ObjetRare[] {
+  return items.flatMap((item) => {
+    const reste = item.qty > 0 && item.remains ? valeurDesRestes(item.remains) : null;
+    return reste ? [{ item, aEstimer: { rarete: null, categorie: null, consommable: false, reste }, estimation: reste.valeurCp, aUneBase: false }] : [];
+  });
+}
+
+/** Les objets magiques reconnus du sac, et les restes de bêtes altérées. Un objet non identifié n'y est pas : il ne doit rien laisser deviner. */
 async function objetsRaresDuSac(supabase: TypedClient, p: { rulesetId: string; items: readonly InventoryItem[]; raresParCle: Readonly<Record<string, FicheRare>>; costByKey: Couts }): Promise<ObjetRare[]> {
   const candidats = p.items.flatMap((item) => {
     if (item.qty <= 0 || estNonIdentifie(item)) return [];
@@ -89,7 +98,7 @@ async function objetsRaresDuSac(supabase: TypedClient, p: { rulesetId: string; i
   });
   const sorts = candidats.flatMap((c) => (c.cle === FABRICATION_SRD.parchemin.cle && "spell" in c.item && cleDe(c.item.spell) ? [cleDe(c.item.spell)!] : []));
   const blocs = sorts.length > 0 ? await resolveEntryBlocksInRulesetBatch(supabase, p.rulesetId, sorts) : null;
-  return candidats.flatMap(({ item, cle, fiche, base }) => {
+  const magiques = candidats.flatMap(({ item, cle, fiche, base }): ObjetRare[] => {
     let niveauDuSort: number | undefined;
     if (cle === FABRICATION_SRD.parchemin.cle) {
       const sort = "spell" in item ? cleDe(item.spell) : null;
@@ -101,6 +110,7 @@ async function objetsRaresDuSac(supabase: TypedClient, p: { rulesetId: string; i
     const estimation = estimationDe(aEstimer);
     return estimation === null ? [] : [{ item, aEstimer, estimation, aUneBase: base !== null }];
   });
+  return [...magiques, ...restesDuSac(p.items)];
 }
 
 const raresDuPersonnage = (supabase: TypedClient, ctx: CharacterActionContext) =>

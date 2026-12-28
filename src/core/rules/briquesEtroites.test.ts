@@ -215,6 +215,21 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(dOffice.ok && dOffice.totalPartage).toBe(100);
   });
 
+  it("V4-197 : un drain rend à qui agit la somme des dégâts infligés à chaque cible", () => {
+    const r = runEffectList({
+      effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, damage_type: "necrotic", drain: true }],
+      durableEffects: [],
+      actorId: "lanceur",
+      targetIds: ["a", "b"],
+      ctx: { actors: { lanceur: { conditions: [], features: [], numbers: {} }, a: { conditions: [], features: [], numbers: {} }, b: { conditions: [], features: [], numbers: {} } } },
+      originId: "drain",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok && r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["lanceur", 4], ["lanceur", 4]]);
+  });
+
   it("V4-197 : un jeton dont les usages se figent à la pose (autant de dés que de points dépensés)", () => {
     const def = zDurableEffect.parse({
       id: "rempart",

@@ -92,6 +92,7 @@ import {
 import type { PendingRequest, PendingRequestKind } from "@/src/core/schemas/runtimeState";
 import { listCombatParticipants, listCombatsForCampaign, updateCombatParticipant } from "@/src/server/repos/combats";
 import { jouerTourDesPnj } from "@/src/server/services/soloNpcTurns";
+import { tirageEnAttenteSolo, tirageSansReponseSolo } from "@/src/server/services/tirageAuChoixSolo";
 import { ouvrirQuestionVigilantSolo, trancherVigilantSolo, vigilantEnAttenteSolo } from "@/src/server/services/vigilantSolo";
 import type { RefusVigilant } from "@/src/core/rules/vigilant";
 import { depenserGesteSolo, lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
@@ -153,6 +154,7 @@ import { repondreALaConfrontation } from "@/src/server/services/confrontation";
 import { MINUTES_DE_CUEILLETTE } from "@/src/core/voyage/cueillette";
 import { BIOMES } from "@/src/core/worldgen/biomes";
 import { mangerSurPlace } from "@/src/core/nature/recolte";
+import { gesteSurUnPiedSolo, unPiedNourrit } from "@/src/server/services/piedsAlteres";
 import { gesteDePlanteSolo, testDeNature } from "@/src/server/services/plantes";
 import { depecageEcrit, depecer, type Depecage } from "@/src/core/nature/traque";
 import { approcherLaBete, jeterLesViandes, rangerLaCarcasse, tenterUneTraque, type TraqueDuTour } from "@/src/server/services/traque";
@@ -409,7 +411,8 @@ export async function playTurn(
   // V3.2-274 : la fiche (ruleset assemblé, fiche dérivée) est calculée UNE fois
   // ici, puis passée à la résolution et à l'application du tour.
   // V4-191 : une question de Vigilant laissée sans réponse (embuscade) vaut « Garder » ; les plus rapides jouent d'abord.
-  const avantVigilant = await vigilantSansReponse(supabase, params);
+  // V4-197 (Chaos maîtrisé) : un double tirage laissé sans réponse garde le premier dé ; les PNJ qui l'attendaient jouent.
+  const avantVigilant = [...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   marque("contexte du personnage");
   if (!ctx) return { error: "not_found" };
@@ -460,6 +463,8 @@ export async function playTurn(
     const vigilant = await ouvrirQuestionVigilantSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId });
     if (vigilant) return { ...joue, vigilant };
   }
+  // V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix ; les PNJ jouent après la réponse.
+  if (await tirageEnAttenteSolo(supabase, params)) return avecAvant(joue, avantVigilant);
   const pnj = await jouerTourDesPnj(supabase, { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale, ...(joue.embuscade ? { avantLePjSeulement: true } : {}) });
   marque("tour des PNJ");
   return avecAvant(pnj.length > 0 ? { ...joue, changes: [...joue.changes, ...pnj] } : joue, avantVigilant);
@@ -535,7 +540,7 @@ export async function playEncashedTurn(
     origin: "volet" | "a_la_main";
   }
 ): Promise<EncashedTurn> {
-  const avant = await vigilantSansReponse(supabase, params);
+  const avant = [...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
   const outcome = await resolveIntentRequest(supabase, params);
   if ("error" in outcome || "window" in outcome) return outcome;
   return finishEncashedTurn(supabase, params, outcome, [], avant);
@@ -554,7 +559,7 @@ export async function playEncashedTurnFromRoll(
   /** V4-119 : `offrirInspiration`, la pastille du jet propose la relance par l'Inspiration héroïque (esquisse B). */
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale; offrirInspiration?: boolean }
 ): Promise<EncashedTurn | InspirationOffer> {
-  const avant = await vigilantSansReponse(supabase, params);
+  const avant = [...(await tirageSansReponseSolo(supabase, params)), ...(await vigilantSansReponse(supabase, params))];
   const outcome = params.offrirInspiration ? await resolveIntentRequestFromRollOrOffer(supabase, params) : await resolveIntentRequestFromRoll(supabase, params);
   if ("error" in outcome || "window" in outcome || "inspiration" in outcome) return outcome;
   return finishEncashedTurn(supabase, params, outcome, [], avant);
@@ -648,6 +653,8 @@ async function finishEncashedTurn(
     const fin = await finDuTourDuPj(supabase, tour, { ctx: outcome.ctx ?? (() => resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale)), finDemandee: false });
     if (!fin) return { ...joue, chained: null };
   }
+  // V4-197 (Chaos maîtrisé, esquisse solo A) : deux tirages attendent un choix ; les PNJ jouent après la réponse.
+  if (await tirageEnAttenteSolo(supabase, params)) return { ...joue, chained: null };
   // ADR 0121 (V3.2-73) : le tour du personnage fini, les PNJ du combat jouent le leur.
   const pnj = await jouerTourDesPnj(supabase, pnjParams);
   return { ...joue, changes: [...joue.changes, ...pnj], chained: null };
@@ -1315,6 +1322,7 @@ async function applyResolvedTurn(
             scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, contexte: dangersDuTour.contexte, motsDuLieu: dangersDuTour.motsDuLieu,
             jetDeSurvie: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("survival", "normal"), modSagesse: ctx.sheet.abilities.wis.mod,
             nature: { jet: () => testDeNature(ctx), origine: scene.terroir?.[params.entityId] ?? null },
+            arcanes: () => jetDeCompetenceDuServeur(ctx.sheet.skills)("arcana", "normal"),
           });
         } catch (e) {
           // Le tour passe d'abord : sans lecture du pays, l'horloge suit son cours habituel.
@@ -1382,6 +1390,11 @@ async function applyResolvedTurn(
         });
         repas = avant.repas;
         survie = avant;
+        if (await unPiedNourrit(supabase, { entityId: params.entityId, items: ctx.inventoryData?.items ?? [], texte: params.text })) {
+          // V4-99 : ce pied altéré vaut la journée entière.
+          survie = { ...avant, etat: consommer(avant.etat, { nourritureKg: NOURRITURE_QUOTA_KG }) };
+          repas = { ...repas, nourritureKg: repas.nourritureKg + NOURRITURE_QUOTA_KG };
+        }
         if (recolte?.heure) {
           // V4-76 : on boit l'eau trouvée et on mange sur place ce qui manque à la journée ; le reste va au sac.
           mangeSurPlace = mangerSurPlace(recolte.heure.trouvailles, NOURRITURE_QUOTA_KG - avant.etat.nourritureKg);
@@ -1401,7 +1414,7 @@ async function applyResolvedTurn(
       }
       // V4-76 : la pression sur la contrée part avec la scène ; le sac et les pages s'écrivent au jour de la récolte.
       if (recolte?.heure?.prelevements && dangersDuTour?.contexte) {
-        scene = { ...scene, prelevements: recolte.heure.prelevements };
+        scene = { ...scene, prelevements: recolte.heure.prelevements, ...(recolte.heure.pieds ? { piedsAlteres: recolte.heure.pieds } : {}) };
         try {
           faitsDeLaRecolte = await rangerLaRecolte(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, entityId: params.entityId, userId: params.callerId, scene, calendrier: dangersDuTour.contexte.calendar, trouvailles: recolte.heure.trouvailles, especes: recolte.heure.especes, mange: mangeSurPlace });
         } catch (e) {
@@ -2097,7 +2110,10 @@ async function applyResolvedTurn(
   let faitDIdentification: string | null = null;
   try {
     // V4-77 — goûter, manger, étudier ou montrer une plante du sac ; sinon, un objet inconnu.
-    const plante = scene && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ctx, scene, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId }) : null;
+    const quiAgit = { ctx, texte: params.text, worldId: ctx.worldId, campaignId: params.campaignId, userId: params.callerId, entityId: params.entityId };
+    // V4-99 — un pied altéré d'abord : l'employer, l'étudier, le montrer.
+    const pied = scene && !recolte?.heure && dangersDuTour?.contexte ? await gesteSurUnPiedSolo(supabase, { ...quiAgit, scene, calendrier: dangersDuTour.contexte.calendar }) : null;
+    const plante = pied ?? (scene && !recolte?.heure ? await gesteDePlanteSolo(supabase, { ...quiAgit, scene }) : null);
     faitDIdentification = plante?.join(" ") ?? await identificationDuTourSolo(supabase, {
       worldId: ctx.worldId,
       entityId: params.entityId,

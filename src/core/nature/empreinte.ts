@@ -1,3 +1,5 @@
+import { yearLength } from "../calendar/sortKey";
+import type { CalendarConfig } from "../calendar/types";
 import { SeededRng } from "../dice/rng";
 import { reliefDe } from "../economie/familles";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
@@ -161,4 +163,11 @@ export function empreinteMagique(monde: MondeMarque, faits: readonly FaitMagique
   const forte = marques.reduce<(typeof marques)[number] | null>((m, x) => (m === null || x.force > m.force ? x : m), null);
   const niveau = forte && SEUILS.find(([, seuil]) => forte.force >= seuil)?.[0];
   return forte && niveau ? { niveau, teinte: forte.teinte, origine: forte.origine, voisine: forte.voisine } : AUCUNE;
+}
+
+/** Ce que la magie a laissé dans cette contrée, ce jour de la partie : les années jouées s'ajoutent au présent de la carte. */
+export function empreinteDuJour(monde: { world: MondeMarque & Pick<AbstractWorld, "presentYear">; history?: Pick<HistorySummary, "artefacts"> }, contree: string, jour: number, calendrier: CalendarConfig): Empreinte {
+  const longueur = yearLength(calendrier);
+  const annee = monde.world.presentYear + (longueur > 0 ? Math.floor((jour - 1) / longueur) : 0);
+  return empreinteMagique(monde.world, faitsMagiques(monde.world.seed, monde.history), contree, annee);
 }

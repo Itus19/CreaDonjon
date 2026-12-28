@@ -151,6 +151,107 @@ La page du lieu le garde en tête de ses « Trouvailles », avec sa date et qui 
 
 - **Fixe par monde et par espèce** : dans un monde donné, l'ortie altérée a toujours la même propriété. Le personnage l'apprend une fois, le wiki la garde ; un autre monde en tire une autre.
 - **Rare et lente** : au plus une trouvaille sur dix dans une terre à forte empreinte ; un pied altéré met des années à revenir (pression propre), pour qu'un remède puissant ne se cueille pas à volonté.
+- **Reconnaître** : un test d'Arcanes (Intelligence), pas de Nature ; sans lui, la plante passe pour l'espèce ordinaire, avec un signe en plus (une lueur, une tiédeur, une odeur d'orage).
+- **Les chiffres viennent des règles** : « un cran plus fort » et chaque propriété tirée pointent une règle du vocabulaire d'effets commun (V4-61) ; le catalogue ne porte aucun chiffre.
+- **L'envers** : une empreinte `death` ou `shadow` peut aussi **gâter** : une comestible altérée devient toxique. Le tirage le dit, et le personnage ne le sait qu'en la reconnaissant.
+
+*Règles de construction de V4-99 (27 décembre 2026), à relire par Fable.* Code : `src/core/nature/alterations.ts` (le tirage), `reglesDesPlantes.ts` (les règles, tous les nombres).
+
+- **La propriété** ne dépend que du monde et de l'espèce, jamais de la terre où on la cueille. Sur cent espèces, vingt tirent une propriété de la table, une comestible sur dix se gâte, les autres font l'un de leurs usages en mieux.
+- **La teinte** pèse sur ce qui pousse : une terre de feu altère pleinement les espèces dont la propriété est de feu, aux six dixièmes celles qui font leur usage en mieux, aux deux dixièmes celles d'une autre teinte. Seules `death` et `shadow` donnent des plantes gâtées. Ainsi l'ortie altérée reste la même partout, et la terre se devine à ce qu'on y trouve.
+- **La chance**, par espèce trouvée et reconnue : 10 % au plus sous une empreinte forte, 5 % sous une nette, 2 % sous une faible. Un pied donne une portion. La contrée n'en redonne pas avant trois ans.
+- **Reconnaître** : qui ne reconnaît pas l'espèce ordinaire ne voit rien, et le pied reste là. Sinon, Intelligence (Arcanes) DD 15, ou d'office si le monde l'a déjà apprise. Raté, elle entre au sac comme « Ortie étrange », avec son signe ; l'étudier (un test par jour), la montrer à une personne qui connaît les plantes ou la magie, ou s'en servir dit ce qu'elle est.
+- **Ses noms** : « Givrelle (ortie) » pour une propriété tirée, « Ortie (pied altéré) » ou « (pied gâté) » sinon ; le nom du monde remplacera celui de l'espèce (§3.7, V4-37).
+
+| Altération | Règle |
+|---|---|
+| comestible | nourrit pour la journée |
+| médicinale | tient lieu des matières d'un ouvrage d'herboriste, qui donne deux doses : deux Potions de guérison soignent comme une supérieure |
+| toxique | avalée, le poison « Torpeur » du SRD ; tient lieu des matières d'un poison, deux doses |
+| bois, fibre, teinture, aromatique | tient lieu des matières d'un ouvrage de son métier |
+| fourrage | se vend ; aucune règle ne suit la fatigue d'une monture |
+| gâtée | le poison « Sang d'assassin » du SRD |
+| Larme-de-lune | soigne 2d4 + 2 ; ou un remède en trois doses |
+| Sangreline | Avantage aux jets de sauvegarde contre la mort, 24 heures |
+| Givrelle, Braisier | Résistance au feu, au froid, une heure |
+| Veilleuse | lumière faible à 3 mètres, huit heures |
+| Songe-creux | le poison « Essence éthérée » du SRD, avalé |
+| Herbe-aux-menteurs, Racine-écho, Sourdine | Avantage en Intuition, en Arcanes, en Discrétion, une heure |
+| Algue-souffle | respirer sous l'eau, dix minutes |
+| Épine-de-fer | tient lieu des matières d'un ouvrage de forge ou de bois |
+| Liane-mère | soigne 4d4 + 4, et un niveau d'Épuisement |
+
+Une portion remplace 50 po de matières au plus, et seulement si la phrase la nomme : la nourriture et la matière ordinaires n'y puisent jamais. Reconnue, elle se vend dix fois le prix de l'espèce ; étrange, au prix de l'ordinaire.
+
+**Les bêtes altérées.** Même mécanisme, et le SRD a déjà les fiches : les formes géantes et sanguinaires sont les formes altérées des bêtes ordinaires (loup → loup sanguinaire, sanglier → sanglier géant, araignée → araignée géante ; table dans `docs/nature/faune.md`). Elles vivent surtout dans les terres marquées. Aucun chiffre n'est inventé. Les traits tirés (une résistance, un souffle) attendent les fiches de créatures standard (V4-60). Une bête altérée laisse une peau, des os ou un organe qui valent cher et servent d'ingrédient.
+
+*Règles de construction de V4-100 (28 décembre 2026), à relire par Fable.* Code : `src/core/nature/betesAlterees.ts` ; la table, les restes et les signes sont dans `data/nature/betes-alterees.json`.
+
+- **La part** : sur cent rencontres de bêtes, 5 sont altérées dans un pays ordinaire, 15 sous une empreinte faible, 35 sous une nette, 65 sous une forte. Le tirage choisit d'abord entre altérée et ordinaire, puis l'espèce, parmi celles que le budget de la rencontre permet.
+- **Où** : une forme altérée garde ses biomes. Quand la teinte de la terre a sa propre forme (`winter-wolf` sous `cold`, `worg` sous `shadow`), cette forme remplace les autres partout où vit l'espèce ordinaire. Une terre marquée enhardit même les formes paisibles (lézard géant, mille-pattes).
+- **La traque** suit la même part. Qui piste un loup peut trouver au bout ce que la magie en a fait, si le combat reste dans son budget élevé ; qui nomme une forme altérée ne la trouve que les jours où la terre en envoie. Sinon, la réponse est celle d'une piste ratée.
+- **Le signe** : un fait du tour dit ce qui distingue la bête, d'après la teinte (du givre sur l'échine, une ombre trop longue). C'est aussi un indice sur la terre.
+- **Les restes** : chaque forme laisse une peau, un os ou un organe, pris en premier au dépeçage. Sa valeur vient de sa fiche : 5 pa par point d'expérience, soit 10 po pour un loup sanguinaire, 145 po pour un singe géant. Personne ne l'affiche : Arcanes ou Histoire DD 13, ou un connaisseur au goût des restes de bêtes (`specs/economie-des-denrees.md` §6.1).
+- **L'ingrédient** : nommé dans la phrase, un reste tient lieu de matières à hauteur de sa valeur, pour un ouvrage de son métier (la peau au cuir et au tissu, l'os au bois, au bijou et à la forge, l'organe à l'alchimie, aux herbes et aux poisons) ou pour tout objet magique.
+- **La réserve** : la mort d'une forme sans famille propre (loup arctique, worg, ours-hibou) pèse sur celle de l'espèce dont elle vient.
+
+**Les denrées altérées** : `specs/economie-des-denrees.md` §3.2.
+
+**Dans l'histoire du monde.** Une terre à forte empreinte attire (mages, cueilleurs, convoitises) ou repousse (terre gâtée) : ce sont des causes pour les autres couches, pas des dés.
+
+### 3.9 Les terres perdues et les fossiles
+
+Choix de l'auteur (9 décembre 2026).
+
+- **Les terres perdues** : les dinosaures du SRD (tricératops, tyrannosaure, plésiosaure, allosaure, ankylosaure, archélon, ptéranodon) ne vivent que dans une région marquée « terres perdues » (une île, une vallée fermée, un plateau), tirée à la création du monde ; un monde peut n'en avoir aucune.
+- **Les fossiles** : des os de ces bêtes affleurent dans certains coins (falaises, carrières, déserts, berges ravinées), tirés à graine fixe d'après le relief. On les trouve en fouillant (Investigation ou Nature). Les peuples voisins les ont expliqués à leur façon, dragons ou géants : une source de légendes (`history/legendes.ts`) et de noms de lieux. Un beau fossile se vend aux connaisseurs (`specs/economie-des-denrees.md` §6.1).
+
+## 4. La réserve d'une contrée
+
+### 4.1 Les familles
+
+Liste fermée : `small_game` (petit gibier), `big_game` (gros gibier), `predators` (prédateurs), `fish` (poisson et coquillages), `fruits` (baies, fruits, noix), `roots` (racines, tubercules, pousses), `mushrooms` (champignons), `herbs` (herbes médicinales et aromatiques), `wood` (bois et fibres).
+
+### 4.2 La contrée
+
+Une **contrée** est le pays autour d'un site de la carte (ville, bourg ou hameau du monde abstrait, `WorldSite`). Un tronçon de route appartient à la contrée du site le plus proche ; il garde son propre relief (colline, montagne). Le mot « zone » est déjà pris ailleurs : on dit « contrée ».
+
+### 4.3 Le niveau
+
+Cinq niveaux, dits en mots : **rien, rare, ordinaire, abondant, foisonnant**. Le calcul, pur et à graine fixe :
+
+```
+niveau = base(biome, relief, famille)
+       × saison(climat du lieu, mois, famille)    le climat vient de src/core/weather
+       × météo récente(famille)                   pluie → champignons ; gel, neige → racines, herbes
+       × année(climat et récolte de la région)    sim/climat.ts, sim/recoltes.ts
+       − pression(contrée, famille)               la seule valeur gardée
+```
+
+- `base` est une table maison, 13 biomes × 9 familles.
+- La **pression de fond** vient de la population : autour d'une grande ville, le gibier est rare sans que personne n'ait rien stocké (elle se déduit de `settlement.population`).
+- La **pression gardée** naît des prélèvements du personnage et des grands événements de l'histoire (une famine vide les bois). Elle **s'efface avec le temps**, à un rythme par famille : des semaines pour les herbes et les champignons, une saison pour le petit gibier, des années pour le gros gibier, des décennies pour le bois. Elle se rattrape à la lecture, comme une ville à l'arrivée (V3.2-201).
+
+Réglages de V4-75 (`src/core/nature/reserve.ts`), à ajuster au jeu :
+
+- Un climat est **tropical** (saisons `wet` et `dry`) quand son mois le plus froid reste au-dessus de 18 °C et qu'il y pleut ; sinon il a quatre saisons. Un désert chaud n'a donc pas de saison des pluies.
+- La **météo récente** relit le ciel des vingt derniers jours, à la même graine que la météo affichée : pluie pour les champignons, gel ou neige au sol pour les champignons (rien), les racines, les herbes, les fruits et le poisson.
+- L'**année** reprend la perte de récolte de l'histoire (`pertesDe`), d'après l'écart de température et la sécheresse que l'histoire laisse au présent.
+- La **pression de fond** raréfie (jusqu'à 60 % du gros gibier autour de 20 000 personnes) sans jamais éteindre à elle seule une réserve.
+- La pression s'efface en fraction de l'**année du monde**, quelle que soit sa longueur.
+
+### 4.4 Ce que le niveau change
+
+- **Le DD** : celui du terrain du SRD, moins 2 par cran d'abondance, plus 2 par cran de rareté.
+- **Le rendement** : celui d'aujourd'hui, multiplié selon le niveau.
+- **Les rencontres** : des prédateurs nombreux et un gibier rare font des bêtes affamées, plus hardies près des routes et des villages.
+- **Les étals** : ce que vend une ville suit la saison et le pays ; le prix monte quand la réserve baisse.
+- **Le récit** : le moteur donne un ou deux détails de nature vrais (ce qui fleurit, ce qui manque).
+
+## 5. En jeu
+
+- **Chercher** se précise : cueillir (fruits, racines, champignons, herbes), poser des collets ou chasser le petit gibier, pêcher, ramasser du bois. La phrase écrite choisit la famille ; « je cherche de quoi manger » prend la meilleure du lieu.
+- **Ce qu'on trouve a un nom.** L'espèce est tirée parmi celles du biome, du relief et de la période, pondérée par la rareté, avec une graine faite de la partie, de la contrée, du jour et de la famille : au même endroit le même jour, on trouve les mêmes plantes.
 - **En ville**, un geste net (« je cueille des baies ») répond qu'il faut sortir, sans prendre de temps ; une phrase qui nomme la nature (« dans la campagne ») suffit à sortir. En mer, rien. L'eau garde la règle du terrain (V4-76).
 - **Reconnaître** (V4-77) : Intelligence (Nature), DD 10, 15 ou 20 pour une plante commune, peu commune ou rare ; DD 10 avec le matériel d'herboriste (SRD). D'office pour une bête, une espèce déjà connue, et une plante commune du pays d'origine du personnage. Sinon la plante reste « inconnue », avec ses signes ; manquée de cinq ou plus, elle est prise pour son sosie, sans que rien le dise. La goûter, l'étudier (une réponse par jour) ou la montrer à une personne du métier donne son nom.
 - **S'en servir** (V4-77) : manger (nourriture ; une plante toxique est le poison d'ingestion « sang d'assassin » du SRD, avec l'Avantage pour une simple bouchée), vendre (prix des herbes en gros, multiplié par la rareté, au cours de la ville), et fabriquer avec les règles existantes : les simples paient les matières du matériel d'herboriste, les toxiques celles du matériel d'empoisonneur. Aucun de ces chiffres ne vit dans le catalogue.
