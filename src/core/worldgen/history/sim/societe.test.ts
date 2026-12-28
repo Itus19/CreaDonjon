@@ -127,8 +127,14 @@ describe("la couche de la société (V4-39)", () => {
     delete vieux.societe;
     expect(avancerDesAnnees(vieux, mondes[2]!, 3).state.societe!.villes).toHaveLength(vieux.sites.length);
     const relu = depuisInstantane(versInstantane(longues[2]!.state));
-    const arrondi = (s: WorldSimState) => s.societe!.villes.map((v) => v.map((x) => [x[0], x[1].toFixed(6), x[2], x[3]]));
-    expect(arrondi(relu)).toEqual(arrondi(longues[2]!.state));
+    // L'instantané arrondit les forces au millième.
+    longues[2]!.state.societe!.villes.forEach((v, i) =>
+      v.forEach((x, q) => {
+        const y = relu.societe!.villes[i]![q]!;
+        expect([y[0], y[2], y[3]]).toEqual([x[0], x[2], x[3]]);
+        expect(Math.abs(y[1] - x[1])).toBeLessThanOrEqual(0.0005 + 1e-9);
+      })
+    );
     expect(avancerDesAnnees(relu, mondes[2]!, 6).state.societe).toEqual(avancerDesAnnees(relu, mondes[2]!, 6).state.societe);
   });
 });
