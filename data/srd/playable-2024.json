@@ -18310,35 +18310,6 @@
       ]
     }
   },
-  "bestow-curse": {
-    "_regle": "V4-194 — Malédiction : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "La cible a le Désavantage aux jets d’attaque contre vous.",
-          "missing": "Le Désavantage contre le seul lanceur se joue (variante « Désavantage contre le lanceur ») ; la sauvegarde de Sagesse au début de chaque tour aussi (variante « Action perdue ») : un échec interdit l'action jusqu'à la fin du tour, en solo comme à la table (V4-195).",
-          "brick": "other"
-        },
-        {
-          "text": "par un jet d’attaque ou un sort",
-          "missing": "Les 1d8 nécrotiques s'ajoutent aux jets d'attaque, et en solo aux sorts à sauvegarde ou sans jet (cible par cible) ; à la table, ceux d'un sort à sauvegarde se lancent à la main (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
-  "fear": {
-    "_regle": "V4-194 — Terreur : ce que la charge ne joue pas.",
-    "coverage": {
-      "gaps": [
-        {
-          "text": "Si la créature termine son tour en un espace d’où elle ne vous a plus dans son champ de vision, elle effectue un jet de sauvegarde de Sagesse.",
-          "missing": "Le JS refait à la fin d'un tour hors de vue du lanceur se joue en solo et à la table, selon la vue du moteur (lumière, sens, états, zones de vue) ; un mur d'un plan de table n'est pas lu, le MJ tranche (V4-195).",
-          "brick": "other"
-        }
-      ]
-    }
-  },
   "sleet-storm": {
     "_regle": "V4-194 — Tempête de neige (sort, niveau 3, concentration 1 minute) : un Cylindre de 6 m de rayon et 12 m de haut en un point à 45 m ; Visibilité nulle, Terrain difficile ; qui y entre pour la première fois d'un tour ou y commence son tour : JS de Dextérité ou À terre. Zone posée sur l'objet du sort (V4-108).",
     "activation": {
