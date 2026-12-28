@@ -17,8 +17,7 @@ import DieIcon from "@/components/shared/DieIcon";
 import { useDiceRoll } from "@/components/shell/DiceRollPanel";
 import { ErreurLancer, type SortieJet } from "@/lib/ui/outilDes";
 import { preReglageDepuisDemande, sortieAttenteInspiration, sortieAttenteReactions, sortieJetDepuisTour } from "@/lib/ui/solo";
-import { encaisserDepuisPastille, raconterTour } from "@/lib/ui/soloApi";
-import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
+import { encaisserDepuisPastille, lireTourSolo, raconterTour } from "@/lib/ui/soloApi";
 
 const JET_CONTRE_LA_MORT = "Jet contre la mort";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
@@ -468,7 +467,7 @@ export default function IntentBar({
       // rend sa phrase au joueur). `changeText` remet aussi la correction à zéro.
       if (phraseToutePrete === undefined) changeText("");
       // V3.2-273 (ADR 0146) : le tour arrive d'abord, le récit ensuite, dans la même réponse.
-      const { tour: body, recit } = await enDeuxPromesses<TurnOutcome | PendingTurnResponse>(res);
+      const { tour: body, recit } = await lireTourSolo<TurnOutcome | PendingTurnResponse>(res);
       // V3-B5 — un choix mecanique en campagne ne rend plus un tour joue :
       // il rend la demande posee, en attente du de annonce (`encash`).
       // L'action libre, elle, garde son aller simple d'avant ce ticket.
@@ -525,7 +524,7 @@ export default function IntentBar({
       // V3.2-4 : le dé annoncé est encaissé, le champ se libère pour la suite.
       changeText("");
       // V3.2-273 (ADR 0146) : le jet joué d'abord, son récit ensuite.
-      const { tour: outcome, recit } = await enDeuxPromesses<EncashedTurnResponse>(res);
+      const { tour: outcome, recit } = await lireTourSolo<EncashedTurnResponse>(res);
       // V3.1-216 : même attente que ci-dessus, pour le dé annoncé à la main.
       if ("fenetre" in outcome) return;
       if (outcome.time) definirHeure(outcome.time);

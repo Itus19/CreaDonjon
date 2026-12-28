@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useMemo, useState } from "react";
+import { Fragment, createContext, useContext, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import EmptyState from "@/components/shell/EmptyState";
@@ -126,14 +126,41 @@ function RepliquePnj({ reaction }: { reaction: Replique }) {
   );
 }
 
-function NarrationRow({ item }: { item: Extract<FilItem, { kind: "narration" }> }) {
+/** V4-18 — « Raconter ce tour » : redemande le récit d'un tour que l'IA n'a pas raconté, ou pas jusqu'au bout. */
+function BoutonRaconter({ eventId, raconter }: { eventId: string; raconter: (eventId: string) => Promise<void> }) {
+  const t = useTranslations("solo.recitCoupe");
+  const [enCours, setEnCours] = useState(false);
+  return (
+    <button
+      type="button"
+      className="self-start rounded-full border border-edge px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised disabled:opacity-50"
+      disabled={enCours}
+      onClick={async () => {
+        setEnCours(true);
+        await raconter(eventId);
+        setEnCours(false);
+      }}
+    >
+      {enCours ? t("enCours") : t("raconter")}
+    </button>
+  );
+}
+
+function NarrationRow({ item, raconter }: { item: Extract<FilItem, { kind: "narration" }>; raconter: ((eventId: string) => Promise<void>) | null }) {
+  const t = useTranslations("solo.recitCoupe");
   return (
     <div className="flex flex-col gap-2">
       {/* `text-base` : la narration est ce qui se lit vraiment (docs/CHARTE-UI.md §4).
           V3.2-12 : le fil s'étale quand les volets se replient, mais le paragraphe garde un plafond de 110 caractères : au-delà, l'œil perd le début de la ligne suivante. Le plafond est sur le paragraphe, pas sur la colonne, pour que bulles et défilement prennent toute la largeur. */}
-      <p className="max-w-[110ch] border-l-2 border-gm pl-3 text-base leading-relaxed text-ink">
+      <p className="max-w-[110ch] whitespace-pre-line border-l-2 border-gm pl-3 text-base leading-relaxed text-ink">
         <TexteLie texte={item.text} />
       </p>
+      {item.coupe && (
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="text-xs text-ink-muted">{t(item.coupe.raison)}</p>
+          {raconter && item.coupe.tourId && <BoutonRaconter eventId={item.coupe.tourId} raconter={raconter} />}
+        </div>
+      )}
       {item.npcReaction && <RepliquePnj reaction={item.npcReaction} />}
     </div>
   );
@@ -397,7 +424,8 @@ export default function Fil({
   onVoirChangements = () => {},
   reponseQuete = null,
   onQueteRepondue = () => {},
-  raconterOuverture = null,
+  redemanderRecit = null,
+  tourMuet = false,
   sansRecit = false,
 }: {
   items: FilItem[] | null;
@@ -414,8 +442,10 @@ export default function Fil({
   reponseQuete?: ContexteReponseQuete | null;
   /** V3.2-94 : après une réponse à l'offre, l'écran relit le fil ; la scène rendue (quête acceptée) fait relire la colonne Quêtes. */
   onQueteRepondue?: (scene: SceneView | null) => void;
-  /** V3.2-213 : redemande la narration de l'ouverture quand l'IA ne l'a pas racontée ; `null` : pas de bouton. */
-  raconterOuverture?: ((eventId: string) => Promise<void>) | null;
+  /** V3.2-213, V4-18 : redemande le récit de l'ouverture ou d'un tour, manqué ou coupé ; `null` : pas de bouton. */
+  redemanderRecit?: ((eventId: string) => Promise<void>) | null;
+  /** V4-18 : l'appel du dernier tour a échoué : « Raconter ce tour » s'offre sous lui. */
+  tourMuet?: boolean;
   /** V4-225 : le cran « sans récit » — les faits du moteur remplacent le récit, et l'ouverture ne se redemande pas. */
   sansRecit?: boolean;
 }) {
@@ -431,6 +461,9 @@ export default function Fil({
       />
     );
   }
+  const raconter = sansRecit ? null : redemanderRecit;
+  // V4-18 : un récit coupé ne se redemande que pour le dernier tour ; plus haut, il viendrait après la suite de l'histoire.
+  const dernierGeste = items.findLastIndex((i) => i.kind === "player_action" || i.kind === "roll");
   return (
     // V3.2-1 : `wrap-anywhere` (hérité par tout le fil) coupe un mot sans espace, une adresse
     // collée par exemple, au lieu de pousser l'écran de côté à 390 px. `break-words` ne suffit
@@ -438,10 +471,10 @@ export default function Fil({
     <LiensContexte.Provider value={liens}>
       <div className="flex flex-col items-stretch gap-2 wrap-anywhere">
         {sansRecit && <p className="self-start rounded-md border border-accent/40 bg-accent/10 px-2 py-1 text-xs text-accent">{t("sansRecit.bandeau")}</p>}
-        {items.map((item) => {
+        {items.map((item, rang) => {
           switch (item.kind) {
             case "narration":
-              return <NarrationRow key={filRowKey(item)} item={item} />;
+              return <NarrationRow key={filRowKey(item)} item={item} raconter={rang > dernierGeste ? raconter : null} />;
             case "player_action":
               return <PlayerActionRow key={filRowKey(item)} item={item} sansRecit={sansRecit} />;
             case "roll":
@@ -449,13 +482,18 @@ export default function Fil({
             case "rule_application":
               return <RuleApplicationRow key={filRowKey(item)} item={item} />;
             case "opening":
-              return <OuvertureRow key={filRowKey(item)} item={item} raconter={sansRecit ? null : raconterOuverture} />;
+              return <OuvertureRow key={filRowKey(item)} item={item} raconter={raconter} />;
             case "world_update":
               return <WorldUpdateRow key={filRowKey(item)} item={item} />;
             case "note":
               return <NoteRow key={filRowKey(item)} item={item} />;
             case "turn_summary":
-              return <TurnSummaryRow key={filRowKey(item)} item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />;
+              return (
+                <Fragment key={filRowKey(item)}>
+                  {tourMuet && raconter && item.aRaconter && <BoutonRaconter eventId={item.aRaconter} raconter={raconter} />}
+                  <TurnSummaryRow item={item} annulation={annulation} onAnnule={onAnnule} onVoirChangements={onVoirChangements} />
+                </Fragment>
+              );
             case "quest_offer":
               return <CarteQuete key={filRowKey(item)} item={item} reponse={reponseQuete} onRepondu={onQueteRepondue} />;
             case "initiative_order":

@@ -1,4 +1,4 @@
-# ☐ V4-18 — Le récit en texte simple s'écrit sous les yeux · `M` · **avec modèle IA** · Modèle conseillé : Opus
+# ☑ V4-18 — Le récit en texte simple s'écrit sous les yeux · `M` · **avec modèle IA** · Modèle conseillé : Opus
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,19 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Avec un faux fournisseur lent, le premier morceau s'affiche avant la fin de l'appel (test).
-- [ ] Un flux qui se tait 30 s s'arrête avec la raison à l'écran ; un flux lent mais continu va au bout (tests).
-- [ ] `ai_usage_log` reçoit une ligne par appel, y compris coupé (test).
-- [ ] « Réduire les animations » affiche le texte par paragraphes entiers.
+- [x] Avec un faux fournisseur lent, le premier morceau s'affiche avant la fin de l'appel (test).
+- [x] Un flux qui se tait 30 s s'arrête avec la raison à l'écran ; un flux lent mais continu va au bout (tests).
+- [x] `ai_usage_log` reçoit une ligne par appel, y compris coupé (test).
+- [x] « Réduire les animations » affiche le texte par paragraphes entiers.
 
 **Dépend de.** V4-17.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **L'affichage** : présentation retenue par Claude, l'auteur ayant demandé que les tickets s'enchaînent sans l'attendre. Le texte s'écrit sous le liseré de la narration, à la place qu'il aura dans le fil, et les trois points restent dessous tant qu'il n'est pas fini (`components/solo/RecitEnCours.tsx`). « Réduire les animations » : par paragraphes finis.
+- **Le flux** : `AiProvider.completeEnFlux`, porté par l'adaptateur (`stream: true`). `runAiCompletion` le prend quand on lui donne de quoi recevoir les morceaux, et journalise une ligne par appel, coupé ou non.
+- **Les délais** : en local, 30 s de silence une fois l'écriture commencée, et 180 s pour le premier mot. Le ticket ne disait que 30 s ; or un petit modèle lit d'abord le contexte sans rien rendre (1 500 jetons à 20 par seconde font 75 s). Les deux valeurs sont à caler avec V4-16. À distance, le délai total de 45 s reste.
+- **La réponse** : des lignes « morceau » entre celle du tour et celle du récit (`lib/solo/tourEnDeuxTemps.ts`), aussi pour `.../raconter`, donc pour un jet lancé depuis la pastille. Au plus dix envois par seconde. Une réflexion ou un titre n'est jamais envoyé. Un onglet fermé n'arrête pas le récit : il s'enregistre.
+- **La coupure** : ce qui est arrivé est gardé (`payload.coupe`), le fil le dit, et « Raconter ce tour » le redemande ; le nouveau récit prend sa place. Le même bouton paraît sous un dernier tour resté muet après un échec.
+- **Un seul essai en local** pour l'ancien récit aussi (cran grand). Un figurant que ce récit demande n'est alors pas tiré.
+- **Ne change pas** : l'ancien récit structuré arrive d'un bloc, sous 45 s, jusqu'à sa disparition (V4-24) ; la reprise après une fenêtre de réaction raconte encore en un temps, sans délai total.
+- **Vérifié** : tests, et un navigateur devant un faux modèle lent, à travers le serveur de l'app (28 étapes d'affichage en mouvement normal, une seule en mouvement réduit). Pas encore avec un vrai modèle : la vérification sur la Surface est à la fin du backlog V4.
