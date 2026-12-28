@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { parseFormula } from "@/src/core/formula";
 import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
-import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, varianteDeLEtiquette } from "./convocation";
+import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, varianteDeLEtiquette, volSansOpportunite } from "./convocation";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
 import { actionsBonusDeMonture, genreDeMonture, niveauDuConvoque, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
@@ -493,5 +493,21 @@ describe("V4-197 (Convocation d'aberration) : l'aura de début de tour d'une for
     const aura = { name: "Aura des échos", text: "Au début de son tour, s'il n'est pas Neutralisé, chaque créature autre que le lanceur à 3 m de lui fait un JS de Constitution contre le DD des sorts du lanceur ou subit 1d8 dégâts de tonnerre." };
     expect(auraDeDebutDeTour([{ name: "Autre", text: "Rien." }, aura])).toEqual({ nom: "Aura des échos", metres: 3, ability: "con", count: 1, faces: 8, type: "thunder" });
     expect(auraDeDebutDeTour([{ name: "Autre", text: "Rien." }])).toBeNull();
+  });
+});
+
+describe("V4-197 — Repli aérien : une créature qui vole ne provoque pas d'attaque d'opportunité", () => {
+  const stat = {
+    size: "P", creature_type: "Bête", armor_class: 13, hit_points: 30, hit_dice: "", speed: { walk: { value: 9, unit: "m" } },
+    abilities: { str: 18, dex: 11, con: 16, int: 4, wis: 14, cha: 5 }, challenge_rating: 0, proficiency_bonus: 2,
+    profile_formulas: { base_level: 2, variants: [{ id: "air", label: "Air", speed: { fly: { value: 18, unit: "m" } }, traits: ["Repli aérien"] }, { id: "terre", label: "Terre", traits: ["Tactique de meute"] }] },
+  } as unknown as StatBlockBlockData;
+  const traits = [{ name: "Repli aérien" }, { name: "Tactique de meute" }];
+  it("la forme air vole et porte le trait", () => {
+    expect(varianteDeLEtiquette(stat, "Esprit bestial (air)")).toBe("air");
+    expect(volSansOpportunite(stat, traits, "Esprit bestial (air)")).toBe(true);
+  });
+  it("la forme terre, non", () => {
+    expect(volSansOpportunite(stat, traits, "Esprit bestial (terre)")).toBe(false);
   });
 });

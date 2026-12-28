@@ -131,6 +131,8 @@ export const zCastOption = z.object({
   replaces_slot: z.literal(true).optional(),
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (la matérielle reste si elle a un coût ou est détruite). */
   no_components: z.literal(true).optional(),
+  /** V4-197 (Créatures fantasmagoriques) : la créature que le sort convoque n'a que la moitié de ses points de vie. */
+  summon_hp: z.literal("half").optional(),
 });
 export type CastOption = z.infer<typeof zCastOption>;
 
@@ -448,6 +450,8 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
   /** V4-133 (Faveur de prouesse martiale, Visée infaillible) : l'attaque ratée touche, sans devenir un critique. */
   z.object({ op: z.literal("force_hit") }),
+  /** V4-197 (Calque illusoire) : l'attaque qui touche rate (un critique aussi). */
+  z.object({ op: z.literal("force_miss") }),
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
   /**
@@ -488,6 +492,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   reroll_weapon_dice: ["damage"],
   replace_mastery: ["attack"],
   force_hit: ["attack"],
+  force_miss: ["attack"],
   reduce_damage: ["damage"],
   reservoir_takes: ["damage"],
   weapon_attack: ["attack"],

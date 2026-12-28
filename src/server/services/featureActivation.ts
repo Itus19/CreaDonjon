@@ -1,3 +1,4 @@
+import { bonusDePorteeDeLEcole, ecolesDuSort, porteeAllongee } from "@/src/core/rules/porteeDeLEcole";
 import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
 import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
@@ -434,6 +435,8 @@ async function jouerLActivation(
   let activation = found;
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (pas d'échec gestuel). */
   let sansComposantes = false;
+  /** V4-197 (Créatures fantasmagoriques) : la version Illusion convoque une créature à la moitié de ses points de vie. */
+  let moitieDesPvConvoques = false;
   if (params.spell?.castOption) {
     const ref = params.spell.castOption;
     const option = ctx.sheet.features
@@ -449,6 +452,7 @@ async function jouerLActivation(
     if (option.only_spells && !option.only_spells.includes(params.ruleKey)) return { ok: false, reason: "unknown_cast_option" };
     if (option.replaces_slot && params.spell.slotLevel !== (found.cost.slot?.level ?? 0)) return { ok: false, reason: "unknown_cast_option" };
     sansComposantes = option.no_components === true;
+    moitieDesPvConvoques = option.summon_hp === "half";
     const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
@@ -606,7 +610,10 @@ async function jouerLActivation(
   }
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur (sans emplacement) d'au moins 3 m porte plus loin.
   const porteeDeBase = activation.targets.range?.value;
-  const portee = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  const porteeDuMineur = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  // V4-197 (Illusions améliorées) : un sort de l'école que la fiche allonge porte plus loin (3 m ou plus).
+  const ecoleDuSort = params.spell ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.school ?? null) : null;
+  const portee = porteeDuMineur !== undefined ? porteeAllongee(porteeDuMineur, bonusDePorteeDeLEcole(ctx.sheet.features, ecoleDuSort, params.ruleKey)) : porteeDuMineur;
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
@@ -794,6 +801,14 @@ async function jouerLActivation(
         : lightingOf(combat)
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
+  }
+  // V4-197 (Réalité chimérique) : « pendant que le sort est en cours » — le sort à concentration en cours, d'un niveau 1 ou
+  // plus, et ses écoles (`concentration.school.<école>`, 1 ou 0) ; lu seulement quand la condition le demande (une lecture).
+  if (JSON.stringify(activation.requires ?? null).includes('"concentration.school.')) {
+    const tenu = state.concentration?.spell_key ? await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, state.concentration.spell_key) : null;
+    const lance = zSpellCastingBlockData.safeParse(tenu?.blocksByType.get("spell_casting")).data;
+    const ecoles = lance && lance.level > 0 ? ecolesDuSort(sheet.features, state.concentration?.spell_key, lance.school) : [];
+    for (const m of JSON.stringify(activation.requires).matchAll(/"concentration\.school\.([a-z]+)"/g)) actorNumbers[`concentration.school.${m[1]}`] = ecoles.includes(m[1]!) ? 1 : 0;
   }
   // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
   for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.(left|max)"/g)) {
@@ -1645,6 +1660,7 @@ async function jouerLActivation(
     phrasesFormes = await playFormsAndSummons(supabase, {
       campaignId: params.campaignId, combat: combatRow, participants, effects: plan.plan.effects, casterEntityId: params.entityId,
       ruleKey: params.ruleKey, callerIsGm: params.callerIsGm, worldId: campaign.worldId, locale: params.locale,
+      ...(moitieDesPvConvoques ? { moitieDesPv: true } : {}),
       ...(sheet.compagnon ? { compagnon: { creatures: sheet.compagnon.creatures, pvGardes: state.companion_hp ?? null } } : {}),
     });
   }

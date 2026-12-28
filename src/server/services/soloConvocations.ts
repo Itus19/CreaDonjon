@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { auraDeDebutDeTour, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
+import { auraDeDebutDeTour, moitieDesPv, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
 import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
 import { regenerationDesTraits } from "@/src/core/rules/legendaires";
@@ -43,7 +43,7 @@ const GENRE_FR = { celestial: "céleste", fey: "fée", fiend: "fiélon" } as con
 
 export async function convoquerEnSolo(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string },
+  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string; /** V4-197 (Créatures fantasmagoriques) */ moitieDesPv?: boolean },
 ): Promise<{ facts: string[]; poses: boolean } | null> {
   const { ctx } = params;
   const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
@@ -74,7 +74,9 @@ export async function convoquerEnSolo(
     }
     // V4-121 : la variante choisie (nommée dans la phrase, sinon la première) change le profil, les actions et le nom.
     const variante = varianteDuProfil(stat.data, c.variant);
-    const profil = creatureProfile(stat.data, refs, c.variant);
+    const profilLu = creatureProfile(stat.data, refs, c.variant);
+    // V4-197 (Créatures fantasmagoriques) : lancée sans emplacement, la créature n'a que la moitié de ses points de vie.
+    const profil = params.moitieDesPv ? { ...profilLu, hit_points: moitieDesPv(profilLu.hit_points) } : profilLu;
     const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
     // V4-197 (Convocation d'aberration) : les traits de sa forme qui jouent au début de son tour (Régénération, aura).
     const traitsLus = zTraitsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "traits")?.data);
