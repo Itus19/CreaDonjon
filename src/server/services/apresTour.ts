@@ -12,13 +12,16 @@ import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { raconterUneHistoire } from "@/src/server/services/conteurs";
 import { prendreCeQuOnATrouve, repondreSurLesLieux } from "@/src/server/services/lieuxAventure";
 import { repondreSurLeVice } from "@/src/server/services/lieuxDuVice";
 import { connaisseursApresTour, type EstimationSansDe } from "@/src/server/services/connaisseurs";
+import { marcheNoirApresTour, type IssueDeLaRecherche } from "@/src/server/services/marcheNoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
+import { suiteDeLaConversation } from "@/src/server/services/conversation";
 import { quetesDuTour } from "@/src/server/services/quetesDuTour";
 import { presentsDuTour } from "@/src/server/services/presentsDuTour";
 import { noterLesSuites } from "@/src/server/services/suitesAuJournal";
@@ -83,6 +86,8 @@ export interface ParamsApresTour {
   marchandage: "automatique" | "deja" | null;
   /** V4-102 : une estimation sans dé (réussite automatique, déjà tentée, ou dite par quelqu'un d'ici). */
   estimation?: EstimationSansDe | null;
+  /** V4-88 : une recherche du marché noir sans dé (réussite automatique, déjà tentée aujourd'hui, ou contact déjà connu). */
+  marcheNoir?: IssueDeLaRecherche;
   /** V3.2-126 : indices d'intrigue remarqués sans chercher. */
   indicesRemarques: { seed: number; text: string }[];
   /** V4-20 — la scène a bougé ce tour (lieu, pièce, rue) : l'écran la relit. */
@@ -251,9 +256,18 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     if (p.aTerre) return sortie;
     try {
       const rares = await connaisseursApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, estimation: p.estimation ?? null });
-      return { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
+      sortie = { facts: [...sortie.facts, ...rares.facts], sceneARelire: sortie.sceneARelire || rares.sceneARelire };
     } catch (erreur) {
       console.error("Marché des connaisseurs impossible à suivre", erreur);
+    }
+    // V4-88 — le marché noir : trouvé sans dé, ou le personnage retourne voir quelqu'un.
+    // Cherché au dé, tout s'est joué en résolvant le jet (`turnIntent.ts`) : il ne reste qu'à relire la scène.
+    if (result.record.detail.marche_noir === true) return { ...sortie, sceneARelire: true };
+    try {
+      const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? null });
+      return { facts: [...sortie.facts, ...noir.facts], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
+    } catch (erreur) {
+      console.error("Marché noir impossible à suivre", erreur);
       return sortie;
     }
   };
@@ -334,11 +348,18 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // ── Phase 3 ─────────────────────────────────────────────────────────────────
   // V4-21 — en dernier dans les faits : ce que font les gens autour vient après ce que l'action produit.
   let gensARelire = false;
+  // V4-228 : le tour était un échange avec un présent, choisi dans la liste ou tapé.
+  const echange = echangeDuDetail(result.record.detail);
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, seTaisent: quetesFaites.offre });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, seTaisent: quetesFaites.offre, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
+      // V4-230 : la liste des sujets repart avec la réponse du tour, sans seconde requête de l'écran (docs/QUOTAS.md).
+      if (gens.conversation) {
+        const suite = await suiteDeLaConversation(supabase, { worldId: world.id, campaignId, callerId, playerEntityId: entityId }, gens.conversation);
+        if (suite) result.conversation = suite;
+      }
     } catch (erreur) {
       console.error("Gestes des présents impossibles à tirer", erreur);
     }

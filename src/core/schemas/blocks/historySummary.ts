@@ -1,3 +1,5 @@
+import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
+import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
 import { FAMILLES_DE_DENREES } from "../../economie/familles";
 import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
@@ -199,6 +201,30 @@ export const zHistoryPresent = z.object({
    * faite, peuple visé]`. Une ville sans marque n'y est pas.
    */
   scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
+  /**
+   * V4-219 (spec §13.6) — la servitude : la loi de chaque État vivant (ses huit formes, 0 interdite, 1 tolérée, 2 admise), et les villes où des gens
+   * sont tenus ou vendus : `[ville, centièmes de la ville, État d'où vient le plus grand nombre, rang du marché]`. Absent d'un résumé plus ancien.
+   */
+  bondage: z
+    .object({
+      laws: z.array(z.tuple([zId, zLoiDeServitude])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(100 * PART_ASSERVIE_MAX), zId.nullable(), z.number().int().min(0).max(MARCHES_AUX_CAPTIFS.length - 1)])).max(5_000),
+    })
+    .optional(),
+  /**
+   * V4-39 (spec §27) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
+   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
+   */
+  societies: z
+    .array(
+      z.tuple([
+        zId,
+        z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
+        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1)])).max(INSTITUTIONS_MAX),
+      ])
+    )
+    .max(5_000)
+    .optional(),
   /**
    * V4-52 (spec §25) — les courants encore suivis : `[identifiant, nom, sa famille (`null` : une religion mère), rangs de ses écarts]` ; et ce que
    * pratique chaque ville, le premier d'abord : `[rang dans creeds, part en dixièmes, rang du statut]`. Absents d'un résumé écrit avant ce ticket.

@@ -135,7 +135,7 @@ describe("le calendrier des passages", () => {
     const foire = passagesDe(world, monde, avecFoire).find((p) => p.genre === "foire" && world.sites.some((x) => x.id === p.ville));
     if (foire) {
       const site = world.sites.find((x) => x.id === foire.ville)!;
-      const ici = presentDe(site.id, { towns: [], climate: { globalAnomalyC: 0 }, present } as never, site.regionId);
+      const ici = presentDe(site.id, { towns: [], states: [], climate: { globalAnomalyC: 0 }, present } as never, site.regionId);
       expect(ici?.passages).toContainEqual({ genre: "foire", weeks: foire.semaines, from: null });
     }
   });

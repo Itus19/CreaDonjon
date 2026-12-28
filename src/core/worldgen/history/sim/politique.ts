@@ -226,7 +226,8 @@ export function travailPolitique(state: WorldSimState, monde: MondeSim): Travail
   }
   const indice = new Map(monde.siteIds.map((id, i) => [id, i]));
   return {
-    capitale: Int32Array.from(state.states, (s) => indice.get(s.capitalSiteId) ?? -1),
+    // La capitale du jour, pas celle de la carte : un prêteur ou une défaite a pu la déplacer depuis (sinon, le jeu année par année la ramenait chaque année).
+    capitale: Int32Array.from(state.states, (s) => indice.get(s.capitales[s.capitales.length - 1]?.[1] ?? s.capitalSiteId) ?? -1),
     etatDeLaCarte: Int32Array.from(state.sites, (s) => (s.stateId === null ? -1 : (indiceEtat.get(s.stateId) ?? -1))),
     liens: state.states.map(() => new Int32Array(0)),
     liensDeLaCapitale: new Int32Array(S).fill(-2),

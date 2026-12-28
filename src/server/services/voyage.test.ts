@@ -26,6 +26,9 @@ const base = {
   mer: false,
   bourse: 0,
   paye: [] as number[],
+  /** V4-88 — le sac du personnage, et le dé de la fouille (sur mille ; 0 : on fouille). */
+  sac: [] as object[],
+  tirage: 0,
   /** V4-87 — le bloc « Ville » de la ville d'arrivée. */
   ville: null as object | null,
   imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
@@ -59,12 +62,13 @@ vi.mock("@/src/server/services/blocks", () => ({
   },
 }));
 vi.mock("@/src/server/services/inventoryActions", () => ({
-  readInventorySnapshot: async () => ({ currency: { pp: 0, gp: base.bourse, ep: 0, sp: 0, cp: 0 } }),
+  readInventorySnapshot: async () => ({ currency: { pp: 0, gp: base.bourse, ep: 0, sp: 0, cp: 0 }, items: base.sac }),
   changeCurrency: async (_s: unknown, q: { delta: { sp?: number } }) => {
     base.paye.push(-(q.delta.sp ?? 0));
     return { ok: true };
   },
 }));
+vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => base.tirage } }));
 vi.mock("@/src/server/services/currencySystem", () => ({ readCurrencySystemForEntity: async () => undefined }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ putSceneState: async () => undefined }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readTableSettings: async () => ({ solo_road_danger: "normal", world_seed: 7 }) }));
@@ -101,6 +105,8 @@ beforeEach(() => {
   base.bourse = 0;
   base.paye = [];
   base.ville = null;
+  base.sac = [];
+  base.tirage = 0;
 });
 
 describe("V4-43 — aller à un lieu d'aventure et en revenir", () => {
@@ -260,6 +266,55 @@ describe("V4-87 — le péage à la porte", () => {
     base.ville = taxee("tax");
     expect((await arriver()).join(" ")).toContain("la garde laisse entrer le personnage pour cette fois");
     expect(base.paye).toEqual([]);
+  });
+});
+
+describe("V4-88 — la porte d'une ville et la contrebande", () => {
+  const SEL = { id: "sel", label: "Sac de sel", qty: 3, trade_good: "sel" };
+  const reglee = (policy: string) => ({ ...MONDE_ESSAI.sites.find((s) => s.id === "v-berton")!.settlement, policies: [{ policy, family: "salt" }] });
+  const arriver = async (depart: string, de: number) => {
+    let scene = aHornver();
+    let tour = await preparerLaRoute(supabase, p(scene, depart, de));
+    for (let jour = 3; jour < 8 && tour?.voyage; jour++) {
+      scene = { ...scene, time: { day: jour, hour: 7, minute: 0 }, voyage: tour.voyage, locationId: tour.lieu ?? scene.locationId };
+      tour = await preparerLaRoute(supabase, p(scene, "Je reprends la route.", de));
+    }
+    expect(tour?.lieu).toBe("page-Berton");
+    return tour!;
+  };
+
+  it("une denrée interdite se fouille : trouvée, cachée, ou passée sans fouille", async () => {
+    base.ville = reglee("ban");
+    base.sac = [SEL];
+    const pris = await arriver("Je pars pour Berton.", 1);
+    expect(pris.faits.join(" ")).toContain("la garde trouve sur le personnage ce que la loi d'ici interdit : ");
+    expect(pris.contrebande).toMatchObject({ lots: 3, loi: { peines: { smuggling: expect.any(String) } } });
+    const cachee = await arriver("Je pars pour Berton en cachant le sel.", 40);
+    expect(cachee.faits.join(" ")).toContain("ne trouve rien");
+    expect(cachee.contrebande).toBeUndefined();
+    base.tirage = 999;
+    expect((await arriver("Je pars pour Berton.", 1)).faits.join(" ")).toContain("sans fouiller");
+    base.sac = [];
+    base.tirage = 0;
+    expect((await arriver("Je pars pour Berton.", 1)).faits.join(" ")).not.toContain("porte de la ville");
+  });
+
+  it("passer en douce évite le péage, ou le fait payer et poursuivre", async () => {
+    base.ville = reglee("tax");
+    base.bourse = 10;
+    expect((await arriver("Je pars pour Berton, en douce.", 40)).faits.join(" ")).toContain("personne ne lui réclame le péage");
+    expect(base.paye).toEqual([]);
+    const pris = await arriver("Je pars pour Berton, en douce.", 1);
+    expect(pris.contrebande).toMatchObject({ lots: 0 });
+    expect(base.paye).toEqual([2]);
+  });
+
+  it("cacher sa marchandise à la halte se retient, sans avancer la route", async () => {
+    const tour = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral."));
+    const halte = { ...aHornver(), time: { day: 2, hour: 16, minute: 0 }, voyage: tour!.voyage } as SceneState;
+    const cache = await preparerLaRoute(supabase, p(halte, "Je cache le sel sous la paille."));
+    expect(cache).toMatchObject({ minutes: null, voyage: { enDouce: true } });
+    expect(await preparerLaRoute(supabase, p({ ...halte, voyage: cache!.voyage }, "Je cache le sel sous la paille."))).toBeNull();
   });
 });
 

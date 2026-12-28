@@ -18,19 +18,27 @@ export function humeursDesConsommateurs(scene: SceneState, monde: SubstancesDuMo
   });
 }
 
+type HumeurIci = ReturnType<typeof humeursDesConsommateurs>[number];
+
+/** Les mêmes, avec les règles du monde, en mémoire. Aucune lecture si personne ici ne consomme, ni pendant un combat. */
+export async function humeursIci(supabase: SupabaseClient<Database>, p: { worldId: string; scene: SceneState }): Promise<HumeurIci[]> {
+  if (p.scene.activeCombatId || !gensDevantLui(p.scene).some((o) => o.consomme)) return [];
+  return humeursDesConsommateurs(p.scene, await substancesDuMonde(supabase, p.worldId));
+}
+
 /**
  * V4-218 — ce que le personnage voit des personnes qui consomment (V4-217) :
  * les signes, jamais la substance ni la dépendance (règle 5). Leur état se
- * rejoue de leur graine, il n'est gardé nulle part. Aucune lecture si personne
- * ici ne consomme ; sinon, les règles du monde, en mémoire.
+ * rejoue de leur graine, il n'est gardé nulle part.
  */
-export async function signesDesConsommateurs(supabase: SupabaseClient<Database>, p: { worldId: string; scene: SceneState }): Promise<Map<string, string>> {
-  if (p.scene.activeCombatId || !gensDevantLui(p.scene).some((o) => o.consomme)) return new Map();
-  return new Map(
-    humeursDesConsommateurs(p.scene, await substancesDuMonde(supabase, p.worldId)).flatMap(({ id, graine, humeur }) => {
+export const signesDe = (humeurs: readonly HumeurIci[]): Map<string, string> =>
+  new Map(
+    humeurs.flatMap(({ id, graine, humeur }) => {
       if (humeur === "ordinaire") return [];
       const signes = SIGNES_DE_L_HUMEUR[humeur];
       return [[id, signes[graine % signes.length]!] as const];
     })
   );
-}
+
+/** V4-221 — les personnes à qui leur dose manque : ce manque pèse sur leur condition. */
+export const idsEnManque = (humeurs: readonly HumeurIci[]): ReadonlySet<string> => new Set(humeurs.filter((h) => h.humeur === "en_manque").map((h) => h.id));

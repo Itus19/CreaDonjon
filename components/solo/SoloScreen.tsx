@@ -7,7 +7,8 @@ import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import BandeFiche from "@/components/solo/BandeFiche";
 import { useSoloContexte } from "@/components/solo/SoloContexte";
 import ScenePanel from "@/components/solo/ScenePanel";
-import IntentBar from "@/components/solo/IntentBar";
+import IntentBar, { type PhraseAJouer, type SujetChoisi } from "@/components/solo/IntentBar";
+import SujetsDeConversation from "@/components/solo/SujetsDeConversation";
 import BandeauDeConduite, { type ConduiteDuPjVue } from "@/components/solo/BandeauDeConduite";
 import BandeauDuTour from "@/components/solo/BandeauDuTour";
 import Comptoir from "@/components/solo/Comptoir";
@@ -126,6 +127,9 @@ function summarizeForAnnounce(item: FilItem): string {
   }
 }
 
+/** V4-230 : cette personne est-elle encore de la scène, avec ou sans page ? */
+const estIci = (scene: SceneView, id: string) => scene.present.some((p) => p.entityId === id) || scene.sketches.some((s) => s.id === id);
+
 export default function SoloScreen({
   worldSlug,
   campaignId,
@@ -159,7 +163,7 @@ export default function SoloScreen({
   const t = useTranslations("solo");
   // V3.2-120 : un objet stable entre deux lectures du fil, pour que les liens ne se recalculent qu'à un nouvel index.
   const liensDuRecit = useMemo(() => (fichesConnues ? { worldSlug, fiches: fichesConnues } : null), [worldSlug, fichesConnues]);
-  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, definirEnvoiAuJeu, sceneOuverte, basculerScene, iaClasse: iaClasseEnJeu } = useSoloContexte();
+  const { jauges, demande: pending, definirDemande: setPending, rechargerFiche, inscrireRelectureFil, definirRepereFil, definirInterlocuteur, definirHeure, deplierMonde, definirCombat, combatActif, definirEnvoiAuJeu, conversation, definirConversation, definirParlerA, sceneOuverte, basculerScene, iaClasse: iaClasseEnJeu } = useSoloContexte();
   // V3.2-20 : DD et issue des jets, visibles ou non. Changé ici, écrit dans les réglages de la partie.
   const [montrerIssue, setMontrerIssue] = useState(montrerIssueInitial);
   const [reglageErreur, setReglageErreur] = useState<string | null>(null);
@@ -169,7 +173,10 @@ export default function SoloScreen({
   const [vigilant, setVigilant] = useState<QuestionVigilantSolo | null>(null);
   const [faitsVigilant, setFaitsVigilant] = useState<string[]>([]);
   // V3.2-230 : la phrase d'une réponse rapide de la ligne de voyage, jouée par la barre comme une action libre.
-  const [texteAEnvoyer, setTexteAEnvoyer] = useState<{ id: number; texte: string } | null>(null);
+  const [texteAEnvoyer, setTexteAEnvoyer] = useState<PhraseAJouer | null>(null);
+  /** V4-230 : la personne abordée par son visage : le clavier va à sa liste. */
+  const [abordee, setAbordee] = useState<string | null>(null);
+  const zoneDeSaisie = useRef<HTMLDivElement>(null);
   const [filItems, setFilItems] = useState<FilItem[] | null>(null);
   /** V4-64 (ADR 0151) : en combat, le compte du tour du personnage, relu avec le fil ; `null` hors combat. */
   const [tourDuPj, setTourDuPj] = useState<TurnBudget | null>(null);
@@ -286,6 +293,8 @@ export default function SoloScreen({
    */
   function apresChangementDeScene(next: SceneView) {
     setSceneView(next);
+    // V4-230 : la personne n'est plus là, la conversation est finie.
+    if (conversation && !estIci(next, conversation.npc.id)) definirConversation(null);
     router.refresh();
   }
 
@@ -296,6 +305,7 @@ export default function SoloScreen({
     setPending(tour.chained);
     setFaitsVigilant([]);
     if (tour.vigilant) setVigilant(tour.vigilant);
+    if (tour.conversation) definirConversation(tour.conversation);
     void apresGeste();
     // V3.2-20 : le dé est déjà à l'écran ; le récit arrive ensuite, avec l'attente visible du fil.
     if (!tour.record.eventId) return;
@@ -347,6 +357,7 @@ export default function SoloScreen({
     }
     setPending(null);
     if (reponse.vigilant) setVigilant(reponse.vigilant);
+    if (reponse.conversation) definirConversation(reponse.conversation);
     if (reponse.narration !== null || reponse.sansNarration) {
       setNarrationEtat(reponse.narration !== null ? "repond" : (reponse.sansNarration ?? "echec"));
       setNarrationDetail(reponse.narration !== null ? undefined : reponse.sansNarrationDetail);
@@ -430,6 +441,24 @@ export default function SoloScreen({
     definirEnvoiAuJeu((phrase) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte: phrase })));
     return () => definirEnvoiAuJeu(null);
   }, [definirEnvoiAuJeu]);
+
+  /** V4-230 : un sujet choisi, ou une personne abordée, part par la barre : même envoi, même récit, mêmes refus qu'une phrase tapée. */
+  const parler = useCallback((texte: string, sujet: SujetChoisi) => setTexteAEnvoyer((avant) => ({ id: (avant?.id ?? 0) + 1, texte, sujet })), []);
+  useEffect(() => {
+    // Un tour en route ou un jet attendu : personne à aborder pour l'instant, le bouton se retire.
+    if (tourEnCours || pending !== null || mort) return;
+    definirParlerA(({ id, nom }) => {
+      setAbordee(id);
+      parler(t("conversation.phrases.aborder", { nom }), { npcId: id, cle: null });
+    });
+    return () => definirParlerA(null);
+  }, [definirParlerA, parler, t, tourEnCours, pending, mort]);
+
+  function fermerLaConversation() {
+    definirConversation(null);
+    setAbordee(null);
+    zoneDeSaisie.current?.querySelector("textarea")?.focus();
+  }
 
   /**
    * ADR 0108 — les fournisseurs du compte, lus UNE fois à l'ouverture de
@@ -530,6 +559,7 @@ export default function SoloScreen({
             redemanderRecit={redemanderRecit}
             tourMuet={!tourEnCours && narrationEtat !== "inconnu" && narrationEtat !== "repond" && narrationEtat !== "sans_recit" && narrationEtat !== "aucun_fournisseur"}
             sansRecit={sansRecit}
+            recitAttendu={tourEnCours && !sansRecit}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),
@@ -593,7 +623,7 @@ export default function SoloScreen({
       {/* Le fil défile dans son propre conteneur au-dessus : la barre ne le
           recouvre jamais, elle n'a donc pas besoin d'un fond (il dessinait une
           bande sombre au-dessus du cadre de saisie). */}
-      <div className="sticky bottom-0 shrink-0 pb-1 pt-1">
+      <div ref={zoneDeSaisie} className="sticky bottom-0 shrink-0 pb-1 pt-1">
         {/* V4-114 (esquisse A) : l'ordre que suit le personnage ce tour, et « Obéir ». */}
         <BandeauDeConduite
           conduite={pending !== null || mort ? null : conduiteDuPj}
@@ -627,6 +657,17 @@ export default function SoloScreen({
           occupe={tourEnCours}
           onProposer={(texte) => setTexteAProposer((avant) => ({ id: (avant?.id ?? 0) + 1, texte }))}
         />
+        {/* V4-230 (esquisse A) : parler à un présent. Un jet demandé ou un combat prend la place ; la liste revient ensuite. */}
+        {conversation && pending === null && !mort && combatActif === null && (
+          <SujetsDeConversation
+            conversation={conversation}
+            worldSlug={worldSlug}
+            occupe={tourEnCours}
+            prendreLeFocus={abordee === conversation.npc.id}
+            onChoisir={({ cle, libelle, etat }) => parler(t(`conversation.phrases.${etat}`, { nom: conversation.npc.nom, sujet: libelle }), { npcId: conversation.npc.id, cle })}
+            onFermer={fermerLaConversation}
+          />
+        )}
         <IntentBar
           texteAEnvoyer={texteAEnvoyer}
           texteAProposer={texteAProposer}
@@ -639,6 +680,7 @@ export default function SoloScreen({
           onActed={apresGeste}
           onSceneMoved={apresChangementDeScene}
           onVigilant={setVigilant}
+          onConversation={definirConversation}
           onEnCours={setTourEnCours}
           onNarration={(raison, detail) => {
             setNarrationEtat(raison ?? "repond");

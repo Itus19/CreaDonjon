@@ -33,8 +33,11 @@ import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
 import { ensureNpcAppearance, preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
+import { CLE_DE_SUJET, POUR_FAIRE_PARLER, type CleDeSujet, type ResultatInfluence } from "@/src/core/rules/conversation";
+import { preparerLaConversation } from "@/src/server/services/conversation";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
+import { ddPourLeMarcheNoir } from "@/src/server/services/marcheNoir";
 import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
@@ -124,6 +127,8 @@ const bodySchema = z.object({
     // V3.2-24 : « Sans jet » sur la pastille — la demande posée est abandonnée, la phrase se joue sans dé.
     z.object({ kind: z.literal("free"), sansJet: z.literal(true).optional() }),
   ]),
+  // V4-228 : un sujet choisi dans la liste d'un présent ; sans clé, la liste elle-même. La phrase suit, pour le journal.
+  sujet: z.object({ npcId: z.string().min(1).max(80), cle: z.string().regex(CLE_DE_SUJET).nullable() }).optional(),
   // V3.2-94 : le bouton de la carte d'une offre de quête — la phrase suit pour le journal et la narration.
   questAnswer: z.object({ blockId: z.string().uuid(), decision: z.enum(["accept", "refuse"]) }).optional(),
 });
@@ -329,8 +334,57 @@ export async function POST(request: NextRequest) {
     !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
       ? await ddPourEstimer(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text, locale })
       : null;
+  // V4-88 : « je cherche le marché noir » — Investigation ou Persuasion, un essai par jour et par ville.
+  const marcheNoir =
+    !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && estimation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
+      ? await ddPourLeMarcheNoir(supabase, { worldId: world.id, campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text })
+      : null;
   marque("avant le tour (à terre, quête, négociation)");
-  if (aTerre) {
+
+  // V4-228 (ADR 0183) : parler à un présent d'un sujet, choisi dans la liste ou tapé ; le moteur a décidé de la réponse avant tout récit.
+  // Aucune lecture pour une phrase qui ne parle à personne. Un sujet non reconnu ne coûte pas de tour : la phrase reste au champ.
+  let sujet: CleDeSujet | undefined;
+  let hesitation: string | undefined;
+  if (campaignId && !aTerre && received.kind === "skill_check" && parsed.data.corrected && POUR_FAIRE_PARLER.has(received.actionId)) {
+    // La personne change de compétence sur la pastille (Intimidation plutôt que Persuasion) : le sujet reste le même.
+    const attente = (await getEntityRuntimeState(supabase, parsed.data.entityId, campaignId)).pending_request;
+    if (attente?.influence?.sujet && attente.player_action_text === parsed.data.text) {
+      sujet = attente.influence.sujet as CleDeSujet;
+      hesitation = attente.influence.replique;
+    }
+  }
+  if (campaignId && !aTerre && received.kind === "free" && received.sansJet) {
+    // Renoncer à insister : la demande tombe, et aucun tour n'est joué (§B4.4).
+    const attente = (await getEntityRuntimeState(supabase, parsed.data.entityId, campaignId)).pending_request;
+    if (attente?.influence?.sujet) {
+      const sessionId = await getOrOpenSessionForCampaign(supabase, campaignId);
+      await applyRuntimeStateChange(supabase, { entityId: parsed.data.entityId, campaignId, patch: { pending_request: null }, note: "Demande abandonnée : le personnage n'insiste pas", sessionId, actor: "player", actorUserId: user.id });
+      return NextResponse.json({ pending: null } satisfies PendingTurnResponse, { status: 200 });
+    }
+  }
+  const conversation =
+    campaignId && !aTerre && received.kind === "free" && !received.sansJet && !parsed.data.corrected && (parsed.data.sujet || (!reponseQuete && ddNegociation === null && marchandage === null))
+      ? await preparerLaConversation(supabase, {
+          worldId: world.id,
+          campaignId,
+          callerId: user.id,
+          playerEntityId: parsed.data.entityId,
+          text: parsed.data.text,
+          sujet: parsed.data.sujet ? { npcId: parsed.data.sujet.npcId, cle: parsed.data.sujet.cle as CleDeSujet | null } : null,
+          avecModele: async () => (await fournisseur()) !== null,
+        })
+      : null;
+  if (parsed.data.sujet && !conversation) return NextResponse.json({ error: "Cette personne n'est plus là pour en parler." }, { status: 409 });
+  if (conversation?.kind === "sujets") return NextResponse.json({ error: conversation.message, conversation: conversation.conversation }, { status: 409 });
+  marque("conversation");
+
+  if (conversation) {
+    if (conversation.hesite) {
+      sujet = conversation.echange.cle;
+      hesitation = conversation.hesite;
+      choice = { kind: "skill_check", actionId: "persuasion", targetId: `entity:${conversation.echange.npcId}`, advantage: "normal", dc: null };
+    } else choice = { kind: "free", echange: conversation.echange };
+  } else if (aTerre) {
     choice = { kind: "free" };
   } else if (reponseQuete && campaignId) {
     choice = { kind: "free" };
@@ -344,6 +398,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (estimation !== null) {
     choice = { kind: "skill_check", actionId: estimation.competence, targetId: null, advantage: "normal", dc: estimation.dc, estimation: { objet: estimation.objet } };
+  } else if (marcheNoir === "deja" || marcheNoir === "connu") {
+    choice = { kind: "free" };
+  } else if (marcheNoir !== null) {
+    choice = { kind: "skill_check", actionId: marcheNoir.competence, targetId: null, advantage: "normal", dc: marcheNoir.dc, marcheNoir: true };
   } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
     // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
     choice = { kind: "free" };
@@ -439,7 +497,8 @@ export async function POST(request: NextRequest) {
   // V3.2-10 : un échange non plus — il se règle tout de suite, sans dé.
   // V3.2-96 : un sort non plus — le serveur lance tout, comme les boutons de la fiche.
   if (common.choice.kind !== "free" && common.choice.kind !== "trade" && common.choice.kind !== "cast_spell" && campaignId) {
-    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice: common.choice });
+    const demande = common.choice;
+    const outcome = await proposeIntentRequest(supabase, { ...common, campaignId, choice: demande, ...(sujet ? { sujet, ...(hesitation ? { hesitation } : {}) } : {}) });
     marque("pose de la demande");
     if ("error" in outcome) {
       return NextResponse.json({ error: REASON_MESSAGE[outcome.error] }, { status: REASON_STATUS[outcome.error] });
@@ -448,9 +507,13 @@ export async function POST(request: NextRequest) {
       const response: PendingTurnResponse = { pending: outcome.request };
       return NextResponse.json(response, { status: 200 });
     }
+    // V4-228 : elle a déjà repoussé cette demande, ou ne la comprend pas : rien n'est joué, la phrase reste au champ.
+    if (sujet && outcome.kind === "refus") return NextResponse.json({ error: outcome.fait }, { status: 409 });
     // V3.2-24 : le pire jet atteint le DD — aucun dé, le tour se joue comme une action réussie.
     // V4-110 : ou le test rate d'office (Assourdi qui écoute) — aucun dé, le tour se joue comme un échec.
+    const acquis: ResultatInfluence = outcome.kind === "auto" ? "reussie" : "ratee";
     common.choice =
+      sujet && demande.targetId ? { kind: "free", echange: { npcId: demande.targetId.slice("entity:".length), cle: sujet, minutes: 1, influence: acquis } } :
       outcome.kind === "auto_fail"
         ? { kind: "free", sansJet: { raison: "echec_automatique", what: outcome.what, pourquoi: outcome.pourquoi } }
         : // V4-90 : aucun test n'est dû (Influence accordée ou refusée, se cacher à découvert) ; le fait du moteur le dit.
@@ -513,6 +576,7 @@ export async function POST(request: NextRequest) {
       negociation: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { marge: 0 } : null,
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
       estimation: estimationSansDe,
+      marcheNoir: typeof marcheNoir === "string" ? marcheNoir : marcheNoir !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "reussie" : null,
       indicesRemarques,
       sceneARelire,
       sansRecit,

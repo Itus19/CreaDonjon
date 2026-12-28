@@ -249,6 +249,8 @@ describe("les demandes du solo dans le type commun", () => {
     expect(demandeDeJet(jet, false, t).jet).toBeNull();
     expect(demandeDeJet(jet, true, t).jet).toBe("DD 15");
     expect(demandeDeJet(jet, true, t).renoncer!.cle).toBe(REPONSE.sansJet);
+    const hesite = demandeDeJet({ ...jet, influence: { sujet: { cle: "travail", couche: "reservee" }, replique: "« Ça ne te regarde pas. »" } as unknown as PendingRequest["influence"] }, false, t);
+    expect(hesite).toMatchObject({ detail: "« Ça ne te regarde pas. »", renoncer: { cle: REPONSE.sansJet, libelle: "Ne pas insister" } });
     const attaque = demandeDeJet({ ...jet, kind: "weapon_attack" }, true, t);
     expect(attaque).toMatchObject({ jet: "CA 15", renoncer: null });
     expect(demandeDeJet({ ...jet, inspiration_offer: { natural: 4, total: 7 } }, false, t)).toMatchObject({ jet: "Total 7", reponses: [{ libelle: "Relancer" }], renoncer: { cle: REPONSE.passer } });

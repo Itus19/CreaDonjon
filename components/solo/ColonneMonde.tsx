@@ -196,7 +196,15 @@ function OngletPresents({
   const router = useRouter();
   const [ancrageEnCours, setAncrageEnCours] = useState<string | null>(null);
   // V3.2-60 : dans le volet de jeu, une carte ouvre le volet de cette personne.
-  const { voletDeJeu, ouvrirPersonne, relireFil } = useSoloContexte();
+  const { voletDeJeu, ouvrirPersonne, relireFil, parlerA } = useSoloContexte();
+  const tConversation = useTranslations("solo.conversation");
+  /** V4-230 : sur téléphone et sans volet, on aborde quelqu'un d'ici ; avec le volet, sa carte ouvre la personne, qui porte le bouton. */
+  const boutonParler = (id: string, nom: string) =>
+    parlerA && (
+      <button type="button" onClick={() => parlerA({ id, nom })} aria-label={tConversation("parlerA", { nom })} className="min-h-11 shrink-0 rounded-full border border-edge-strong px-3 py-1 text-xs text-ink transition-colors hover:bg-panel-raised md:min-h-8">
+        {tConversation("parler")}
+      </button>
+    );
   const Carte = voletDeJeu ? "button" : "div";
 
   // `ColonneMonde` reçoit sa scène du composant serveur (`page.tsx`), pas
@@ -248,6 +256,7 @@ function OngletPresents({
               {ZONE_LABELS[p.zone]}
             </span>
           </div>
+          {!voletDeJeu && <span className="ml-auto">{boutonParler(p.entityId, p.name)}</span>}
         </Carte>
       ))}
       {sketches.map((s) => (
@@ -255,6 +264,7 @@ function OngletPresents({
           <span className="flex items-center gap-2 text-sm text-ink">
             <AvatarPresent nom={s.name} perception={null} esquisse inconnu={s.inconnu} />
             <NomVu nom={s.name} inconnu={s.inconnu} />
+            <span className="ml-auto">{boutonParler(s.id, s.name)}</span>
           </span>
           <span className="text-xs text-ink-muted">
             {s.trait} · {ZONE_LABELS[s.zone]}

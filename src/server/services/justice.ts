@@ -2,13 +2,17 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { DeedGravity, DeedKind } from "@/src/core/reputation/natures";
-import { avancerLAffaire, demandeLaLoi, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
+import { affaireDeContrebande, avancerLAffaire, demandeLaLoi, phraseDeLExigence, quitterLaVille, reponseALaGarde, repondreALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, type Affaire } from "@/src/core/reputation/justice";
 import { totalValueCp } from "@/src/core/rules/currency";
 import type { SceneState } from "@/src/core/rules/scene";
 import { regimeDeLaVie } from "@/src/core/rules/sceneLife";
 import { phraseDeLEdit, type PolitiqueDuLieu } from "@/src/core/economie/politiques";
 import { politiquesDeLaVille } from "@/src/core/schemas/blocks/settlement";
 import { DELITS, facetteDeLoi, loiDeLaVille, phraseDesPeines, type Delit, type LoiDeLaVille } from "@/src/core/worldgen/loi";
+import { chanceDEtrePris } from "@/src/core/economie/marcheNoir";
+import { NOIR_FR, TRACE_FR } from "@/src/i18n/marcheNoirFr";
+import { lotsInterdits, saisirDesLots } from "@/src/server/services/contrebande";
+import { ecrireHautsFaits, type ScenaDuHautFait } from "@/src/server/services/hautsFaits";
 import { apprendreLesEdits } from "@/src/server/services/comptoir";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { revealFacets } from "@/src/server/services/facetDiscoveries";
@@ -80,6 +84,55 @@ export async function jugerLesActes(supabase: TypedClient, p: QuiEtOu & { scene:
   return scene;
 }
 
+/** Le palier de vie qu'on voit au personnage : certaines villes n'en jugent pas les riches. */
+const palierVu = (scene: SceneState, pcEntityId: string) => {
+  const vie = scene.trainDeVie?.[pcEntityId];
+  return vie?.vecu ?? vie?.palier;
+};
+/** Au-delà, ce n'est plus un petit arrangement. */
+const LOTS_D_UN_TRAFIC = 5;
+
+/** Ce qu'on retient d'un trafic découvert : le haut fait, et la loi de la ville apprise à ses dépens. */
+async function laisserUneTrace(supabase: TypedClient, p: { ou: ScenaDuHautFait; cityId: string; lots: number; phrase: string; poursuivi: boolean }): Promise<void> {
+  const gravity: DeedGravity = p.lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur";
+  // Une seule nature en base pour la fraude et la contrebande : la phrase dit laquelle.
+  await ecrireHautsFaits(supabase, { ...p.ou, anonymousWitnesses: p.ou.anonymousWitnesses + 1 }, [{ kind: "escroquerie", gravity, victimId: null, victimeTemoin: false, phrase: p.phrase }]);
+  if (p.poursuivi) await apprendre(supabase, { campaignId: p.ou.campaignId, pcEntityId: p.ou.pcEntityId, sessionEventId: p.ou.sessionEventId }, p.cityId, ["smuggling"]);
+}
+
+/**
+ * V4-88 (specs/economie-des-denrees.md §6.3) — Le personnage vient d'acheter
+ * ou de vendre au marché noir : le serveur lance le risque d'être vu. Pris, il
+ * laisse une trace dans la réputation, et la garde vient selon la loi du lieu.
+ *
+ * Coût (docs/QUOTAS.md) : rien si personne n'a vu ; sinon une écriture de haut
+ * fait et une de facette. L'appelant écrit la scène.
+ */
+export async function risqueDuTrafic(supabase: TypedClient, p: { ou: ScenaDuHautFait; scene: SceneState; lots: number }): Promise<{ scene: SceneState; faits: string[] }> {
+  const { scene, lots } = p;
+  const ici = villeDeLaLoi(scene);
+  if (!ici || serverRng.nextInt(1_000) / 1_000 >= chanceDEtrePris({ repression: ici.loi.zele, lots })) return { scene, faits: [] };
+  const palier = palierVu(scene, p.ou.pcEntityId);
+  const affaire = affaireDeContrebande(ici.loi, { gravite: lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur", heure: p.ou.hour, lieuId: scene.locationId, surPlace: false, ...(palier ? { palier } : {}) });
+  await laisserUneTrace(supabase, { ou: p.ou, cityId: ici.cityId, lots, phrase: TRACE_FR.trafic, poursuivi: affaire !== null });
+  if (!affaire) return { scene, faits: [NOIR_FR.vuSansSuite] };
+  return { scene: avecJustice(scene, retenirLAffaire(scene.justice, ici.cityId, affaire)), faits: [NOIR_FR.vuEnAffaires] };
+}
+
+/**
+ * V4-88 — La garde a trouvé de la contrebande à la porte de cette ville, où la
+ * scène va se poser : elle attend la réponse du personnage sur place.
+ */
+export async function prisALaPorte(supabase: TypedClient, p: { ou: ScenaDuHautFait; scene: SceneState; cityId: string; loi: LoiDeLaVille; lots: number }): Promise<{ scene: SceneState; faits: string[] }> {
+  const palier = palierVu(p.scene, p.ou.pcEntityId);
+  const affaire = affaireDeContrebande(p.loi, { gravite: p.lots >= LOTS_D_UN_TRAFIC ? "notable" : "mineur", heure: p.ou.hour, lieuId: p.cityId, surPlace: true, ...(palier ? { palier } : {}) });
+  await laisserUneTrace(supabase, { ou: { ...p.ou, placeId: p.cityId }, cityId: p.cityId, lots: p.lots, phrase: TRACE_FR.porte, poursuivi: affaire !== null });
+  if (!affaire) return { scene: p.scene, faits: [] };
+  const justice = retenirLAffaire(p.scene.justice, p.cityId, affaire);
+  const retenue = justice[p.cityId];
+  return { scene: avecJustice(p.scene, justice), faits: retenue?.statut === "posee" ? [phraseDeLExigence(retenue)] : [] };
+}
+
 /**
  * V4-47 — Ce que la justice fait de ce tour : le personnage répond à la garde
  * (payer, la soudoyer, se rendre, partir, se dérober), ou son affaire suit
@@ -102,7 +155,7 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
 
   const affaire = scene.justice?.[ici.cityId];
   if (affaire) {
-    const suite = (await repondre(supabase, p, ici.loi, affaire, scene.locationId, heure)) ?? avancerLAffaire(affaire, { loi: ici.loi, heure, lieuId: scene.locationId, seed: ici.seed });
+    const suite = (await repondre(supabase, p, ici, affaire, scene.locationId, heure)) ?? avancerLAffaire(affaire, { loi: ici.loi, heure, lieuId: scene.locationId, seed: ici.seed });
     if (suite) {
       scene = avecJustice(scene, suite.affaire ? { ...scene.justice, [ici.cityId]: suite.affaire } : sansLAffaire(scene.justice, ici.cityId));
       faits.push(suite.fait);
@@ -120,18 +173,23 @@ export async function suivreLaJustice(supabase: TypedClient, p: QuiEtOu & { scen
 }
 
 /** La réponse du personnage à une garde qui l'attend, dans le lieu où elle l'attend ; `null` : il parlemente. */
-async function repondre(supabase: TypedClient, p: QuiEtOu & { texte: string; callerId: string }, loi: LoiDeLaVille, affaire: Affaire, lieuId: string, heure: number): Promise<{ affaire: Affaire | null; fait: string } | null> {
+async function repondre(supabase: TypedClient, p: QuiEtOu & { texte: string; callerId: string }, ici: { loi: LoiDeLaVille; politiques: readonly PolitiqueDuLieu[] }, affaire: Affaire, lieuId: string, heure: number): Promise<{ affaire: Affaire | null; fait: string } | null> {
   if (affaire.statut !== "posee" || affaire.lieuId !== lieuId) return null;
   const reponse = reponseALaGarde(p.texte);
   if (!reponse) return null;
   const [inventaire, system] = await Promise.all([readInventorySnapshot(supabase, p.pcEntityId), readCurrencySystemForEntity(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId })]);
-  const suite = repondreALaGarde(loi, affaire, reponse, { bourseCp: inventaire ? totalValueCp(inventaire.currency, system) : 0, heure });
+  const suite = repondreALaGarde(ici.loi, affaire, reponse, { bourseCp: inventaire ? totalValueCp(inventaire.currency, system) : 0, heure });
   if (suite.debitCp > 0) {
     const ecrit = await changeCurrency(supabase, { entityId: p.pcEntityId, delta: { cp: -suite.debitCp }, actorUserId: p.callerId, system });
     if ("error" in ecrit) {
       console.error("Justice : la bourse n'a pas pu être débitée", p.pcEntityId, ecrit.error);
       return null;
     }
+  }
+  // V4-88 : la contrebande change de mains quand la garde en a fini avec lui, jamais s'il l'a achetée ou s'est enfui.
+  if (inventaire && saisitLaContrebande(affaire, reponse, suite.affaire)) {
+    const saisis = await saisirDesLots(supabase, { entityId: p.pcEntityId, campaignId: p.campaignId, callerId: p.callerId, lots: lotsInterdits(inventaire.items, ici.politiques) });
+    if (saisis.length > 0) return { ...suite, fait: `${suite.fait} ${NOIR_FR.saisie(saisis.map((l) => l.label))}` };
   }
   return suite;
 }

@@ -114,6 +114,8 @@ export const zVoyage = z.object({
     .optional(),
   /** V4-240 — les menaces qui rôdent sur ce trajet, relues à chaque tour de route ; la nuit au campement les relit d'ici. */
   menaces: z.array(zMenaceSurLeTrajet).max(20).optional(),
+  /** V4-88 — le personnage a dit cacher ce qu'il porte : à la porte de la ville, il passe en douce. */
+  enDouce: z.literal(true).optional(),
   /** V4-214 — le relais où l'on s'est arrêté, jusqu'à ce qu'on reprenne la route. */
   relais: z.object({ entityId: z.string().min(1), nom: z.string().min(1).max(120), km: z.number().nonnegative() }).optional(),
   /** V4-215 — où tombe l'année (`RepereDeLAnnee`), lu du calendrier au départ quand un passage a ses semaines. */

@@ -2450,6 +2450,17 @@
       "acheter": "Écrire l'achat : {lot}",
       "vendre": "Écrire la vente : {lot}",
       "poids": "{kg} kg",
+      "noir": {
+        "titre": "Sous le manteau, chez {nom}",
+        "rien": "Rien à vendre en ce moment : le commerce est libre ici.",
+        "reprise": "sous le manteau",
+        "ecrire": "Écrire cette phrase",
+        "risque": {
+          "faible": "La garde regarde peu : le risque d'être vu est faible.",
+          "reel": "Chaque échange risque d'être vu ; plus il y a de lots, plus le risque monte.",
+          "eleve": "La garde veille : chaque échange risque fort d'être vu."
+        }
+      },
       "manque": "Introuvable ici : {denrees}.",
       "regles": "Ce que l'État règle ici",
       "sac": "Dans ton sac",
@@ -2474,6 +2485,25 @@
     "bandeauTour": {
       "finir": "Finir le tour",
       "phraseFin": "je finis mon tour"
+    },
+    "conversation": {
+      "parler": "Parler",
+      "parlerA": "Parler à {nom}",
+      "avec": "Parler avec {nom}",
+      "prendreConge": "Prendre congé",
+      "fermer": "Fermer",
+      "conge": "{nom} a pris congé",
+      "congeSuite": "Il faudra laisser passer un moment avant de reprendre.",
+      "sansTour": "De quoi veux-tu parler ? Aucun tour n'est passé.",
+      "appris": "Noté au wiki :",
+      "neuf": "sujet neuf",
+      "aborde": "déjà abordé",
+      "insister": "Déjà abordé : choisir ce sujet encore, c'est insister.",
+      "phrases": {
+        "aborder": "Je parle à {nom}.",
+        "neuf": "Je parle à {nom} : {sujet}.",
+        "aborde": "J'insiste auprès de {nom} : {sujet}."
+      }
     },
     "voyage": {
       "aria": "Voyage en cours",
@@ -3497,6 +3527,7 @@
       "plusTard": "Plus tard",
       "garderPrete": "Garder prête",
       "annuler": "Annuler",
+      "nePasInsister": "Ne pas insister",
       "sansJet": "Sans jet",
       "vraiDe": "Vrai dé",
       "valider": "Valider"
@@ -4235,6 +4266,9 @@
       "marqueDeLaTerre": "Terre marquée",
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
+      "servitude": "Servitude",
+      "classes": "Classes",
+      "institutions": "Institutions",
       "commerce": "Commerce",
       "commerceLibre": "L'État laisse le commerce libre.",
       "commerceLibreMj": "Rien n'est réglé ici, quoi que décide l'État.",

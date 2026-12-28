@@ -6,6 +6,8 @@ import type { MondeSim } from "./monde";
 import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { facteurDeServitude } from "./servitude";
+import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
 import { commerceTenu } from "./puissances";
 
@@ -284,7 +286,7 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i) * facteurDeServitude(state, i) * effetDesInstitutions(state, i, "richesse");
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {
