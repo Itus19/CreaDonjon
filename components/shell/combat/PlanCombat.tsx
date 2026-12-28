@@ -4,7 +4,6 @@ import { useState, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import {
   CASE_M,
-  apercuZone,
   arrondiPose,
   caseLibre,
   casesEntre,
@@ -13,9 +12,12 @@ import {
   metresVersEcran,
   panDeMurSous,
   pixelsParMetre,
+  jetonSeGlisse,
   positionAffichee,
+  prisParLaPose,
   repartir,
   zonesPeintes,
+  type DemandeDePose,
   type JetonPlan,
   type Lumiere,
   type MouvementRecu,
@@ -26,6 +28,7 @@ import {
 import type { CorpsDeMur } from "@/lib/ui/planCombatApi";
 import { CHOIX_PAR_DEFAUT, ELAN_MIN_METRES, abonnerAllure, allureDe } from "@/lib/ui/allureDuTour";
 import { traceDElan, type Obstacle } from "@/src/core/rules/obstaclesDuCombat";
+import BandeauDePose from "./plan/BandeauDePose";
 import BarreDuPlan from "./plan/BarreDuPlan";
 import { BarreDesObstacles, BarreDuPiege } from "./plan/BarresDePeinture";
 import CalqueJetons from "./plan/CalqueJetons";
@@ -37,13 +40,12 @@ import CalquePose from "./plan/CalquePose";
 import { CalqueTerrain, GrilleDuPlan, LegendeDuTerrain, MotifsDeTerrain } from "./plan/CalqueTerrain";
 import { CalqueAuras, CalqueToiles, CalqueZones, LegendeDesAuras } from "./plan/CalqueZones";
 import CartesDePan from "./plan/CartesDePan";
-import ConsigneDePose from "./plan/ConsigneDePose";
 import type { Dessin } from "./plan/dessin";
-import { peintureEnCours, poseEnCours, type AuraDuPlan, type OutilDeLEcran, type PiegeSurLePlan } from "./plan/outilDuPlan";
+import type { AuraDuPlan, OutilDeLEcran, PiegeSurLePlan } from "./plan/outilDuPlan";
 import ReserveDuPlan from "./plan/ReserveDuPlan";
 import { useEnvoisDuPlan } from "./plan/useEnvoisDuPlan";
 import { useGestesDuPlan } from "./plan/useGestesDuPlan";
-import { usePosesDuPlan } from "./plan/usePosesDuPlan";
+import { usePoseDuPlan } from "./plan/usePoseDuPlan";
 import { useVueDuPlan } from "./plan/useVueDuPlan";
 
 /**
@@ -57,8 +59,9 @@ import { useVueDuPlan } from "./plan/useVueDuPlan";
  * erreur au refus ; le jeton revient alors où il était, avec le message de la route.
  *
  * V4-208 : ce fichier assemble. Un calque par fichier dans `plan/` (terrain,
- * pièges, zones, murs, pose, jetons, lumière, mesures), un seul outil en cours
- * (`plan/outilDuPlan.ts`), les gestes dans `plan/useGestesDuPlan.ts`.
+ * pièges, zones, murs, pose, jetons, lumière, mesures), les gestes dans
+ * `plan/useGestesDuPlan.ts`. V4-209 : la barre d'outils (`BarreDuPlan`) et un
+ * seul mode de pose (`BandeauDePose`, `lib/ui/plan/poses.ts`).
  */
 
 export interface PlanCombatProps {
@@ -71,8 +74,10 @@ export interface PlanCombatProps {
   retirable?: boolean;
   /** Le jeton de la personne qui regarde. */
   moiId?: string | null;
-  /** V4-208 : l'outil que l'écran tient ouvert (une zone à poser, la peinture du terrain ou d'un piège) ; un seul à la fois. */
+  /** V4-208 : la peinture que l'écran tient ouverte (le terrain, un piège) ; une seule à la fois. */
   outil?: OutilDeLEcran | null;
+  /** V4-209 : la pose qu'une rangée d'action demande à ce plan-ci. Un plan de combat (`combatId`) en prend aussi par `hotesDuPlan`. */
+  demande?: DemandeDePose | null;
   /** V3.1-184 : la lumière du combat ; le plan s'assombrit en lumière faible et dans les ténèbres. */
   lumiere?: Lumiere | string | null;
   /** V4-108 (esquisse A) : les zones qui durent, peintes et nommées ; chacune suit son jeton central. */
@@ -111,7 +116,7 @@ export interface PlanCombatProps {
   auras?: readonly AuraDuPlan[];
 }
 
-export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, outil: outilDeLEcran = null, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, pieges = [], onPieges, onMur, combatId, mj = false, cleDuTour, auras = [] }: PlanCombatProps) {
+export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable = false, moiId = null, outil = null, demande = null, lumiere = null, zonesDurables = [], opaquesParDessus = false, selectionId = null, onSelection, remplir = false, obstacles = [], onObstacles, pieges = [], onPieges, onMur, combatId, mj = false, cleDuTour, auras = [] }: PlanCombatProps) {
   const t = useTranslations("planCombat");
   const { conteneur, cadre, vue, pointEcran, enMetres, glisserVue, pincer, zoomer, cadrerSur } = useVueDuPlan(jetons);
   const { surcharges, erreur, mouvement, poser, envoyerMur } = useEnvoisDuPlan({ jetons, onDeplacer, onMur, actifId: jetons.find((j) => j.actif)?.id ?? null });
@@ -146,11 +151,17 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   // Les cases prises par les autres jetons : un jeton glissé ou posé ne se superpose à aucun.
   const casesPrises = (sauf: string): Point[] => poses.flatMap((j) => (j.id !== sauf ? [j.pos] : []));
 
-  const pose = usePosesDuPlan({ impose: outilDeLEcran, jetons: affiches, zones: zonesDurables, onEnvoyer: (corps) => void envoyerMur(corps) });
-  const { outil } = pose;
-  const peinture = peintureEnCours(outil);
-  /** Un outil de pose occupe le plan : les jetons ne se glissent pas. */
-  const deplacable = (id: string) => onDeplacer !== undefined && !poseEnCours(outil) && deplacables(id);
+  const { pose, ouvrir, toucher, toucherJeton: poserSurUnJeton, viser, annuler, valider } = usePoseDuPlan({
+    demande,
+    combatId: combatId ?? null,
+    enPeinture: outil !== null,
+    conteneur,
+    jetons: affiches,
+    zones: zonesDurables,
+    onMur: (corps) => void envoyerMur(corps),
+    onSauter: (id, vers) => void poser(id, vers),
+  });
+  const deplacable = (id: string) => jetonSeGlisse({ envoyable: onDeplacer !== undefined, pose, sien: deplacables(id) });
 
   // « Tout ranger » : chaque jeton retourne à « À poser », l'un après l'autre (une requête par jeton, comme un retrait à la main).
   async function toutRanger() {
@@ -158,8 +169,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     setChoisi(null);
   }
 
-  function toucherJeton(id: string) {
-    if (pose.toucherJeton(id)) return;
+  function toucherJeton(id: string, p: Point) {
+    if (pose) return poserSurUnJeton(id, p);
     annoncer(id);
     if (choisi !== null && choisi !== id) {
       setCibleToucher(id);
@@ -170,7 +181,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
   }
 
   function toucherFond(p: Point) {
-    if (pose.toucher(p)) return;
+    if (pose) return toucher(p);
     // V4-179 (esquisse A) : un pan de mur sous le doigt ouvre sa carte.
     const sous = combatId ? panDeMurSous(zonesDurables, affiches, p) : null;
     setPanTouche(sous);
@@ -183,7 +194,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     vue: { pointEcran, enMetres, glisserVue, pincer },
     jetons: affiches,
     deplacable,
-    peindre: peinture?.onPeindre ?? null,
+    peindre: outil?.onPeindre ?? null,
     onGlisser: (id, cible) => {
       const pos = caseLibre(cible, casesPrises(id));
       setGlisse({ id, pos });
@@ -199,7 +210,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     },
     onToucherJeton: toucherJeton,
     onToucherFond: toucherFond,
-    onSurvoler: pose.viser,
+    onSurvoler: viser,
   });
 
   // ---- ce qu'on dessine ----
@@ -226,31 +237,40 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
     () => CHOIX_PAR_DEFAUT,
   );
   const elanPaye = choixDuGlisse.saut?.elan === true && (mouvementGlisse?.deplace ?? 0) < ELAN_MIN_METRES - 1e-9;
+  // V4-209 : le même élan pour un saut posé d'une touche (l'outil « Déplacer »).
+  const sauteurIds = useSyncExternalStore(
+    abonnerAllure,
+    () => (cleDuTour && onDeplacer ? poses.filter((j) => deplacables(j.id) && allureDe(j.id, cleDuTour).saut !== null).map((j) => j.id).join(" ") : ""),
+    () => "",
+  );
+  const saut = pose?.genre === "saut" && pose.vers ? { id: pose.jetonId, vers: pose.vers } : null;
+  const elanDuSaut = saut !== null && cleDuTour !== undefined && allureDe(saut.id, cleDuTour).saut?.elan === true && (mouvement?.id === saut.id ? mouvement.deplace : 0) < ELAN_MIN_METRES - 1e-9;
+  const course = glisse && elanPaye ? { id: glisse.id, depart, vers: glisse.pos } : saut && elanDuSaut ? { ...saut, depart: poses.find((j) => j.id === saut.id)?.pos ?? null } : null;
   const elan =
-    glisse && depart && elanPaye && (glisse.pos.x !== depart.x || glisse.pos.y !== depart.y)
-      ? traceDElan({ obstacles, autres: casesPrises(glisse.id), depart, vers: glisse.pos })
+    course?.depart && (course.vers.x !== course.depart.x || course.vers.y !== course.depart.y)
+      ? traceDElan({ obstacles, autres: casesPrises(course.id), depart: course.depart, vers: course.vers })
       : null;
 
-  const apercu = outil?.genre === "zone" ? apercuZone({ zone: outil.zone, jetons: affiches, point: outil.point, aim: outil.aim }) : null;
   const peintes = zonesPeintes(zonesDurables, affiches, lumiere);
   const aurasPosees = auras.flatMap((a) => {
     const pos = affiches.find((j) => j.id === a.porteurId)?.pos;
     return pos ? [{ ...a, pos }] : [];
   });
-  const aide = t(peinture ? "obstacles.aide" : "aide");
+  const aide = t(outil ? "obstacles.aide" : "aide");
 
   return (
     <div className={`flex flex-col gap-2 ${remplir ? "h-full min-h-0" : ""}`} data-testid="plan-combat">
-      {!peinture && (
+      {!outil && (
         <BarreDuPlan
-          outil={outil}
-          onPose={pose.poser}
+          pose={pose}
+          onOuvrir={ouvrir}
           onZoom={zoomer}
           onRecentrer={() => cadrerSur(poses.map((j) => j.pos))}
           onToutRanger={retirable && poses.some((j) => deplacable(j.id)) ? () => void toutRanger() : undefined}
           onObstacles={onObstacles}
           onPieges={onPieges}
           onRetourner={onMur && ((zoneId) => void envoyerMur({ zoneId, retourner: true }))}
+          sauteurs={poses.filter((j) => sauteurIds.split(" ").includes(j.id))}
           aRetirer={retirable && jetonChoisi?.pos && deplacable(jetonChoisi.id) ? jetonChoisi : null}
           onRetirer={(id) => void poser(id, null)}
           zones={zonesDurables}
@@ -259,9 +279,9 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
       )}
       {outil?.genre === "obstacles" && <BarreDesObstacles peinture={outil} />}
       {outil?.genre === "piege" && <BarreDuPiege peinture={outil} />}
-      {peinture?.erreur && (
+      {outil?.erreur && (
         <p role="alert" className="text-xs text-danger">
-          {peinture.erreur}
+          {outil.erreur}
         </p>
       )}
 
@@ -277,7 +297,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
           <CalqueZones peintes={opaquesParDessus ? peintes.filter((z) => !z.opaque) : peintes} zones={zonesDurables} {...dessin} />
           <CalqueMurs zones={zonesDurables} jetons={affiches} {...dessin} />
           <CalqueToiles zones={zonesDurables} jetons={affiches} {...dessin} />
-          <CalquePose outil={outil} apercu={apercu} pris={pose.pris} jetons={affiches} zones={zonesDurables} {...dessin} />
+          <CalquePose pose={pose} jetons={affiches} zones={zonesDurables} {...dessin} />
           <TraitDeMesure mesure={mesure} {...dessin} />
           <CalqueJetons
             poses={poses}
@@ -288,7 +308,7 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             restant={restant}
             moiId={moiId}
             deplacable={deplacable}
-            dedans={new Set(apercu?.etat === "ok" ? apercu.ids : [])}
+            dedans={new Set(pose ? prisParLaPose(pose, { jetons: affiches, zones: zonesDurables }) : [])}
             epargnes={new Set(zonesDurables.flatMap((z) => z.epargnes ?? []))}
             {...dessin}
           />
@@ -308,6 +328,8 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
         )}
       </div>
 
+      {pose && <BandeauDePose pose={pose} jetons={affiches} zones={zonesDurables} sansElan={elan !== null && !elan.libre} onChanger={ouvrir} onAnnuler={annuler} onValider={valider} />}
+
       <LegendeDesAuras auras={aurasPosees} />
       <LegendeDuTerrain obstacles={obstacles} />
 
@@ -318,9 +340,12 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             {t("distanceEntre", { de: mesure.de.label, vers: mesure.vers.label, cases: mesure.cases, n: mesure.metres })}
           </p>
         ) : (
-          <p className="text-ink-muted" title={aide}>
-            {aide}
-          </p>
+          // Pendant une pose, seule sa consigne parle (le bandeau).
+          !pose && (
+            <p className="text-ink-muted" title={aide}>
+              {aide}
+            </p>
+          )
         )}
         {mouvement && (
           <p className={mouvement.depasse ? "text-accent" : "text-ink-soft"} data-testid="plan-mouvement">
@@ -342,7 +367,6 @@ export default function PlanCombat({ jetons, deplacables, onDeplacer, retirable 
             }
           />
         )}
-        <ConsigneDePose outil={outil} nbPris={pose.pris.length} onPose={pose.poser} onEnvoyer={(corps) => void envoyerMur(corps)} />
       </div>
       {erreur && (
         <p role="alert" className="text-xs text-danger">
