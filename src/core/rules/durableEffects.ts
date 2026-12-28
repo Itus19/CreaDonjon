@@ -120,6 +120,8 @@ export interface ActiveDurableEffect {
   finAuDelaDe?: number;
   /** V4-197 (Rage du prédateur) : il tombe quand l'effet de cet id que porte le même porteur prend fin (`ends_with`). */
   finitAvec?: string;
+  /** V4-247 (Couronne du dément) : il tombe quand sa source ne porte plus aucun effet de cet id (`ends_with_source`). */
+  finitAvecLaSource?: string;
   /** V4-195 (Crosse des druides) : les armes auxquelles l'effet se lie à la pose (`held_weapon`) ; lu à la pose seulement, jamais stocké. */
   armesTenues?: string[];
   /** V4-195 (Clignotement) : le d6 de fin de tour du porteur (`clignotement.ts`). */
@@ -295,6 +297,8 @@ export function instantiateDurableEffect(
     wardDc?: number;
     /** V3.1-163 : les valeurs du jeton, déjà calculées avec les nombres de la source (`token.values`). */
     tokenValues?: Record<string, number>;
+    /** V4-197 (Bastion de loi) : les usages du jeton, figés à la pose (`token.uses_formula`). */
+    tokenUses?: number;
     /** V4-107 : le niveau de l'emplacement du lancer, pour `amount_by_slot`. */
     slotLevel?: number;
     /** V4-108 : la zone et l'effet de chaque tour, déjà figés avec les nombres de la source (`figerZone`, `figerPeriodiques`). */
@@ -343,7 +347,7 @@ export function instantiateDurableEffect(
     untilTurnEnd,
     untilRest: d.unit === "until_rest" ? (d.rest === "long" ? "long" : true) : false,
     tokenGrants: def.token?.grants ?? null,
-    tokenUsesLeft: def.token?.uses ?? 0,
+    tokenUsesLeft: at.tokenUses ?? def.token?.uses ?? 0,
     ...(def.token?.unlimited ? { tokenUnlimited: true } : {}),
     ...(def.token?.grants_also?.length ? { tokenGrantsAlso: def.token.grants_also.map((g) => ({ ruleKey: g.rule, activationId: g.activation })) } : {}),
     startedRound: at.round,
@@ -360,6 +364,7 @@ export function instantiateDurableEffect(
     ...(def.duplicates ? { doubles: def.duplicates } : {}),
     ...(def.ends_beyond_m ? { finAuDelaDe: def.ends_beyond_m } : {}),
     ...(def.ends_with ? { finitAvec: def.ends_with } : {}),
+    ...(def.ends_with_source ? { finitAvecLaSource: def.ends_with_source } : {}),
     ...(def.held_weapon ? { armesTenues: [...def.held_weapon] } : {}),
     ...(def.blink ? { clignote: true as const } : {}),
     ...(def.ward && at.wardDc !== undefined ? { garde: { ability: def.ward.ability, dc: at.wardDc } } : {}),
@@ -509,16 +514,19 @@ function step(e: ActiveDurableEffect, ev: ExpiryEvent): { next: ActiveDurableEff
  * toujours là. Lu par la fiche, les réactions et le serveur des activations.
  */
 export function activationUnlocked(
-  bloc: { durable_effects: readonly { token: { grants: string } | null }[]; activations?: readonly { id: string; token_only?: true }[] },
+  bloc: { durable_effects: readonly { token: { grants: string } | null }[]; activations?: readonly { id: string; token_only?: true; token_uses?: number }[] },
   activationId: string,
   effects: readonly ActiveDurableEffect[],
   ruleKey: string,
 ): boolean {
+  // V4-197 (Bastion de loi) : une activation qui dépense plusieurs usages n'est offerte que s'il en reste assez.
+  const usages = bloc.activations?.find((a) => a.id === activationId)?.token_uses ?? 1;
+  const assez = (e: ActiveDurableEffect) => e.tokenUsesLeft >= usages || (e.tokenUnlimited === true && e.tokenUsesLeft > 0);
   // V4-197 (Inspiration martiale) : une activation qui ne se joue que par le jeton d'une autre règle (`token_only`).
   if (bloc.activations?.some((a) => a.id === activationId && a.token_only === true))
-    return effects.some((e) => e.tokenUsesLeft > 0 && (e.tokenGrantsAlso ?? []).some((g) => g.ruleKey === ruleKey && g.activationId === activationId));
+    return effects.some((e) => assez(e) && (e.tokenGrantsAlso ?? []).some((g) => g.ruleKey === ruleKey && g.activationId === activationId));
   if (!bloc.durable_effects.some((d) => d.token?.grants === activationId)) return true;
-  return effects.some((e) => e.tokenGrants === activationId && e.tokenUsesLeft > 0 && (e.ruleKey === undefined || e.ruleKey === ruleKey));
+  return effects.some((e) => e.tokenGrants === activationId && assez(e) && (e.ruleKey === undefined || e.ruleKey === ruleKey));
 }
 
 /** V3.1-195 — les effets dont le porteur `actor` finit son tour et qui demandent un JS répété. */
@@ -586,7 +594,13 @@ export function expireEffects(effects: readonly ActiveDurableEffect[], ev: Expir
   }
   // V4-197 (Rage du prédateur) : ce qui tombe avec un effet fini du même porteur (`ends_with`), sans cascade plus loin.
   const finis = new Set(expired.map((x) => `${x.effect.bearer}|${x.effect.effectId}`));
-  const avec = kept.filter((e) => e.finitAvec !== undefined && finis.has(`${e.bearer}|${e.finitAvec}`));
+  // V4-247 (Couronne du dément) : ce qui tombe quand sa source ne porte plus l'effet qui le tient (posé deux fois : le second tient).
+  const encorePorte = (bearer: string, effectId: string) => kept.some((k) => k.bearer === bearer && k.effectId === effectId);
+  const avec = kept.filter(
+    (e) =>
+      (e.finitAvec !== undefined && finis.has(`${e.bearer}|${e.finitAvec}`)) ||
+      (e.finitAvecLaSource !== undefined && finis.has(`${e.source}|${e.finitAvecLaSource}`) && !encorePorte(e.source, e.finitAvecLaSource)),
+  );
   if (avec.length === 0) return { kept, expired };
   return { kept: kept.filter((e) => !avec.includes(e)), expired: [...expired, ...avec.map((effect) => ({ effect, reason: "ended" as const }))] };
 }
@@ -601,6 +615,8 @@ export interface GrantedActivation {
   activationId: string;
   instanceId: string;
   values: Record<string, number>;
+  /** V4-197 (Bastion de loi) : les usages qui restent au jeton (sans limite : le nombre écrit, jamais décompté). */
+  usesLeft: number;
 }
 
 /** Les activations que les jetons encore utilisables accordent à `bearer` (règle connue par `source_key`). */
@@ -608,9 +624,9 @@ export function grantedActivations(effects: readonly ActiveDurableEffect[], bear
   return effects.flatMap((e) =>
     e.bearer === bearer && e.tokenGrants !== null && e.tokenUsesLeft > 0 && e.ruleKey !== undefined
       ? [
-          { ruleKey: e.ruleKey, activationId: e.tokenGrants, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) } },
+          { ruleKey: e.ruleKey, activationId: e.tokenGrants, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) }, usesLeft: e.tokenUnlimited ? Number.MAX_SAFE_INTEGER : e.tokenUsesLeft },
           // V4-197 (Inspiration martiale) : les autres activations du même jeton, d'une autre règle, avec ses valeurs.
-          ...(e.tokenGrantsAlso ?? []).map((g) => ({ ruleKey: g.ruleKey, activationId: g.activationId, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) } })),
+          ...(e.tokenGrantsAlso ?? []).map((g) => ({ ruleKey: g.ruleKey, activationId: g.activationId, instanceId: e.instanceId, values: { ...(e.tokenValues ?? {}) }, usesLeft: e.tokenUnlimited ? Number.MAX_SAFE_INTEGER : e.tokenUsesLeft })),
         ]
       : [],
   );
@@ -621,16 +637,20 @@ export function withTokenValues(numbers: Readonly<Record<string, number>>, value
   return { ...numbers, ...Object.fromEntries(Object.entries(values).map(([k, v]) => [`token.${k}`, v])) };
 }
 
-/** Engage un usage du jeton d'un effet ; le dernier usage retire l'effet. Seul le porteur engage son jeton. */
-export function consumeToken(effects: readonly ActiveDurableEffect[], p: { instanceId: string; by: string }): TokenResult {
+/**
+ * Engage un usage du jeton d'un effet ; le dernier usage retire l'effet. Seul le porteur engage son jeton.
+ * V4-197 (Bastion de loi) : `uses`, plusieurs usages d'un coup (jamais plus qu'il n'en reste).
+ */
+export function consumeToken(effects: readonly ActiveDurableEffect[], p: { instanceId: string; by: string; uses?: number }): TokenResult {
   const cible = effects.find((e) => e.instanceId === p.instanceId && e.tokenGrants !== null && e.tokenUsesLeft > 0);
   if (!cible || cible.tokenGrants === null) return { ok: false, reason: "no_token" };
   if (cible.bearer !== p.by) return { ok: false, reason: "not_bearer" };
   const autres = effects.filter((e) => e !== cible);
   // V4-107 (D7) : un jeton sans limite se rejoue tant que l'effet dure ; rien ne change.
   if (cible.tokenUnlimited) return { ok: true, grants: cible.tokenGrants, kept: [...effects], expired: [] };
-  if (cible.tokenUsesLeft > 1) {
-    return { ok: true, grants: cible.tokenGrants, kept: effects.map((e) => (e === cible ? { ...e, tokenUsesLeft: e.tokenUsesLeft - 1 } : e)), expired: [] };
+  const usages = Math.max(1, p.uses ?? 1);
+  if (cible.tokenUsesLeft > usages) {
+    return { ok: true, grants: cible.tokenGrants, kept: effects.map((e) => (e === cible ? { ...e, tokenUsesLeft: e.tokenUsesLeft - usages } : e)), expired: [] };
   }
   return { ok: true, grants: cible.tokenGrants, kept: autres, expired: [{ effect: cible, reason: "token_used" }] };
 }
@@ -782,6 +802,8 @@ export const zStoredEffectPayload = z.object({
   finAuDelaDe: z.number().positive().max(1000).optional(),
   /** V4-197 : absent des lignes antérieures. */
   finitAvec: z.string().min(1).max(60).optional(),
+  /** V4-247 : absent des lignes antérieures. */
+  finitAvecLaSource: z.string().min(1).max(60).optional(),
   clignote: z.literal(true).optional(),
   garde: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int() }).optional(),
   ensuite: z.object({ label: z.string(), conditions: z.array(z.string().min(1)), restrictions: z.array(z.enum(ACTION_RESTRICTIONS)).optional() }).optional(),
@@ -854,6 +876,7 @@ export function effectToRow(e: ActiveDurableEffect, sourceKey: string) {
       ...(e.doubles !== undefined ? { doubles: e.doubles } : {}),
       ...(e.finAuDelaDe !== undefined ? { finAuDelaDe: e.finAuDelaDe } : {}),
       ...(e.finitAvec ? { finitAvec: e.finitAvec } : {}),
+      ...(e.finitAvecLaSource ? { finitAvecLaSource: e.finitAvecLaSource } : {}),
       ...(e.clignote ? { clignote: true as const } : {}),
       ...(e.garde ? { garde: e.garde } : {}),
       ...(e.ensuite ? { ensuite: e.ensuite } : {}),

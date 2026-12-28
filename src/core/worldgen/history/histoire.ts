@@ -2,6 +2,7 @@ import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary";
 import type { TextBlockData } from "../../schemas/blocks/text";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
+import { phraseDesMoeurs } from "../moeurs";
 import type { AbstractWorld } from "../world";
 
 /**
@@ -52,6 +53,19 @@ export function entreesQuiCitent(frise: readonly TimelineEntry[], id: string): T
   return frise.filter((e) => citeDans(e, id));
 }
 
+/** V4-35 — les mœurs d'une ville au présent, en mots, et celles dont son peuple le plus nombreux est parti quand elles ne se ressemblent plus. */
+function moeursDeLaVille(resume: HistorySummary, siteId: string, peuples: ReadonlyArray<readonly [string, number]>): string | null {
+  const mores = resume.present?.mores;
+  const ici = mores?.towns.find((t) => t[0] === siteId)?.[1];
+  if (!mores || !ici) return null;
+  const phrase = phraseDesMoeurs(ici);
+  const premier = [...peuples].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const origine = mores.peoples.find((p) => p[0] === premier)?.[1];
+  const avant = origine ? phraseDesMoeurs(origine) : null;
+  if (phrase === null) return avant ? `Une ville aux mœurs mesurées, née d'une société ${avant}.` : null;
+  return avant && avant !== phrase ? `Une ville ${phrase}, née d'une société ${avant}.` : `Une ville ${phrase}.`;
+}
+
 export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: readonly TimelineEntry[], world: AbstractWorld): LigneHistoire[] {
   const nomsEtats = new Map(resume.states.map((e) => [e[0], e[1]]));
   for (const s of world.states) if (!nomsEtats.has(s.id)) nomsEtats.set(s.id, s.name);
@@ -88,6 +102,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       }
       if (v.ruinedYear !== null) lignes.push({ year: v.ruinedYear, text: "La ville est désertée." });
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
+      const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
+      if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
     }
   } else {
     const e = resume.states.map(etatDuResume).find((s) => s.stateId === sujet.stateId);
@@ -99,6 +115,11 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       });
       if (e.peakYear !== null && e.peakTowns > 0) lignes.push({ year: e.peakYear, text: `Plus grande étendue : ${e.peakTowns} villes.` });
       if (e.endYear !== null && !annees.has(e.endYear)) lignes.push({ year: e.endYear, text: CHUTES[e.endCause ?? ""] ?? "Chute." });
+      // V4-35 : la capitale donne le ton du royaume, tant qu'il vit.
+      const siege = e.endYear === null ? e.capitals.at(-1)?.[1] : undefined;
+      const mores = resume.present?.mores?.towns.find((t) => t[0] === siege)?.[1];
+      const phrase = mores ? phraseDesMoeurs(mores) : null;
+      if (siege !== undefined && phrase) lignes.push({ year: resume.presentYear, text: `Sa capitale, ${ville(siege)}, est ${phrase}.` });
     }
   }
 

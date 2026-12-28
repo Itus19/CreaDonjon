@@ -18,6 +18,7 @@
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "verifier:secrets": "node --env-file-if-exists=.env.local scripts/verifier-secrets-build.mjs",
+    "verifier:azgaar": "tsx scripts/azgaar/verifier.ts",
     "apercu:azgaar": "tsx scripts/apercu-azgaar.ts",
     "apercu:histoire": "tsx scripts/apercu-histoire.ts",
     "apercu:coherence": "tsx scripts/apercu-coherence.ts",

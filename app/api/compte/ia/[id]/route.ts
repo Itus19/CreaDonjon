@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { deleteAiProvider, updateAiProvider } from "@/src/server/repos/aiProviders";
-import { fournisseurCorpsSchema, preparerSecret, refusAdresse, vueFournisseur } from "@/src/server/services/aiProviders";
+import { fournisseurCorpsSchema, preparerSecret, rangerSurLePoste, refusAdresse, vueDuFournisseur } from "@/src/server/services/aiProviders";
 
 /** ADR 0108 — modifier ou retirer UN fournisseur de l'appelant. La RLS refuse celui d'un autre. */
 
@@ -35,8 +35,9 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     ...(secret.secret === undefined ? {} : { secret: secret.secret }),
   });
   if (!ligne) return NextResponse.json({ error: "Fournisseur introuvable." }, { status: 404 });
+  await rangerSurLePoste(ligne.id, parsed.data.secret);
   // Jamais `ligne.secret` dans la réponse.
-  return NextResponse.json({ fournisseur: vueFournisseur(ligne) });
+  return NextResponse.json({ fournisseur: await vueDuFournisseur(ligne) });
 }
 
 export async function DELETE(_request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -48,5 +49,6 @@ export async function DELETE(_request: NextRequest, { params }: { params: Promis
   } = await supabase.auth.getUser();
   if (!user) return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   await deleteAiProvider(supabase, user.id, p.data.id);
+  await rangerSurLePoste(p.data.id, null);
   return new NextResponse(null, { status: 204 });
 }

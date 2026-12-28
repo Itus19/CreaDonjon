@@ -79,6 +79,13 @@ export function buildActorState(
     numbers[`ability.${ability}`] = sheet.abilities[ability].mod;
     numbers[`save.${ability}`] = sheet.savingThrows[ability].mod;
   }
+  // V4-197 (Résilience céleste) : le niveau de personnage et celui de chaque classe, pour un déclencheur de repos.
+  // Une fiche partielle (un test, une fiche de monstre) peut ne pas les porter : les noms restent alors absents.
+  const faits = sheet.prerequisiteFacts as DerivedSheet["prerequisiteFacts"] | undefined;
+  if (faits) {
+    numbers["level"] = faits.level;
+    for (const [cle, niveau] of Object.entries(faits.classLevels ?? {})) numbers[`class.${cle}.level`] = niveau;
+  }
   if (runtime) {
     numbers["hp.current"] = runtime.hp.current;
     numbers["hp.temp"] = runtime.hp.temp;

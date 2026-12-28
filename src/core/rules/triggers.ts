@@ -214,6 +214,11 @@ export type EffectNode =
       advantage_if_fighting?: true;
       /** V4-195 (Discours captivant) : la cible que le lanceur ou ses compagnons combattent réussit d'office (lu par l'appelant, issue `success`). */
       success_if_fighting?: true;
+      /**
+       * V4-247 (Amis) : la cible qui porte déjà cet effet (son `id`), posé par le même lanceur, réussit d'office
+       * (« si le sort l'a visée dans les dernières 24 heures ») ; lu par l'appelant, qui connaît ses effets.
+       */
+      success_if_bears?: string;
       /** V4-193 (Frappe piégeuse) : la cible de cette taille ou plus a l'Avantage ; lu dans son nombre `size` (rang de `TAILLES`). */
       advantage_if_size_at_least?: Taille;
       /**
@@ -221,6 +226,8 @@ export type EffectNode =
        * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
        */
       splash_m?: number;
+      /** V4-247 (Flèche de foudre) : l'explosion vise les voisines seules ; la cible n'en fait pas la sauvegarde. */
+      splash_skips_target?: true;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -251,6 +258,13 @@ export type EffectNode =
       pool?: true;
       /** V4-118 (H4) : ce qu'une cible prend au plus de la réserve (formule lue avec les nombres du lanceur). */
       max_per_target?: FormulaNode;
+      /** V4-197 : qui agit regagne autant de PV que ces dégâts. */
+      drain?: true;
+      /**
+       * V4-247 (Glas) : le montant sur une cible blessée (PV sous le maximum), à la place de `amount` ; PV inconnus :
+       * `amount`. Lu avec le profil de la cible (`sansDegatsEpargnes`), qui le retire de l'effet.
+       */
+      amount_if_wounded?: FormulaNode;
     }
   /** V4-151 : `full` — tous les points de vie rendus (Mot de pouvoir guérisseur), lus dans les nombres de `who` ; inconnus : `amount`. */
   | {
@@ -260,6 +274,13 @@ export type EffectNode =
       full?: boolean;
       /** V4-171 (Survivance) : jamais au-delà de la moitié du maximum de `who` (ses nombres `hp.*` ; inconnus, sans plafond). */
       up_to_half?: true;
+      /** V4-197 (Chevauchée mécanique) : jamais au-delà de ce qui manque à `who` ; d'une réserve, le reste va aux suivantes. */
+      up_to_missing?: true;
+      /** V4-197 (Vengeance aveuglante) : la moitié du maximum de PV de `who` (ses nombres `hp.max`) ; inconnu : `amount`. */
+      half_of_max?: true;
+      /** V4-197 (Chevauchée mécanique) : comme `temp_hp.split` et `chosen`, un total partagé, réparti après le tirage. */
+      split?: true;
+      chosen?: true;
       /** V4-171 (Survivance) : `amount` est UNE réserve, lancée une fois et répartie entre les cibles dans l'ordre (`runEffectList`). */
       pool?: true;
     }
@@ -313,6 +334,8 @@ export type EffectNode =
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   /**
    * ADR 0060 §3 — pose un effet qui DURE, décrit par son identifiant dans le
    * bloc `activation` de la même fiche (`durable_effects`). L'évaluateur ne
@@ -375,6 +398,11 @@ export type EffectNode =
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
   /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
   | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
+  /**
+   * V4-197 (Égide arcanique) : remplir le réservoir `key` du porteur (`reservoir.ts`) : `set` le pose à `amount`, `add`
+   * l'augmente, jamais au-delà de `max` (formules lues avec les nombres de la source). Le service l'écrit.
+   */
+  | { action: "fill_reservoir"; who: string; key: string; mode: "set" | "add"; amount: FormulaNode; max: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
   /**
    * V4-114 (brique G4) — la table tirée : le serveur lance `die`, et les
@@ -382,7 +410,18 @@ export type EffectNode =
    * la créature qui sort du sac). Remplace « le MJ décide » quand le SRD
    * donne une table (`tableTiree.ts`).
    */
-  | { action: "roll_table"; label: string; die: number; entries: RollTableEntry[]; without_replacement?: true }
+  | {
+      action: "roll_table";
+      label: string;
+      die: number;
+      entries: RollTableEntry[];
+      without_replacement?: true;
+      /**
+       * V4-197 (Chaos maîtrisé) : quand la condition tient (lue sur qui agit), deux dés et l'un au choix ; rien ne
+       * s'applique avant ce choix. Le dé gardé revient par `TriggerContext.tableChoices` (vérifié par le serveur).
+       */
+      choice_if?: ConditionNode;
+    }
   /**
    * V4-55, V4-112 (brique C16) — révéler ce qui est caché autour de `who`, à
    * `range_m` mètres : la magie (Détection de la magie), des créatures par type
@@ -493,6 +532,13 @@ export type ResolvedEffect =
       who: string;
       amount: number;
       damage_type?: string;
+      /**
+       * V4-197 (Égide projetée) : un réservoir d'un autre acteur (`who`, sa clé de ressource `key`) prend ces dégâts à la
+       * place de la cible, après ses défenses à elle ; le reste passe.
+       */
+      absorbed_by?: { who: string; key: string };
+      /** V4-197 (Résistance aux sorts) : des dégâts d'un sort ; une défense `spell` (la Résistance aux dégâts des sorts) les réduit. */
+      from_spell?: true;
       /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
       critical?: boolean;
       /** V4-133 (Défenses surmontées) : les types de dégâts dont la Résistance de la cible ne joue pas. */
@@ -505,6 +551,10 @@ export type ResolvedEffect =
       pool?: true;
       /** V4-93 (Assommer) : le coup de corps à corps qui mettrait à 0 PV laisse la cible à 1 PV, Inconsciente. */
       knock_out?: true;
+      /** V4-197 (Bastion de loi) : le tour des PNJ du solo a déjà dépensé le jeton de réduction de la cible pour ce coup. */
+      token_spent?: true;
+      /** V4-197 (Bouffée : drain nécrotique) : les dégâts d'un drain ; la liste d'effets rend autant de PV à qui agit. */
+      drain?: true;
       /** V4-114 : qui porte le coup (sa clé : `participant:<id>` ou son entité), pour les fins « du camp de la source » (Suggestion) ; absent : l'acteur de l'appel. */
       by?: string;
     }
@@ -519,6 +569,8 @@ export type ResolvedEffect =
   | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number; to_lighting?: ("bright" | "dim" | "dark")[] }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   | { action: "apply_effect"; who: string; effect: string }
   | { action: "cast_spell"; who: string; spell: string; free: boolean; no_concentration?: true; max_rounds?: number }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
@@ -529,6 +581,7 @@ export type ResolvedEffect =
    */
   | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean; /** V4-197 */ object_move?: { placement_m: number; per_turn_m: number } }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
+  | { action: "fill_reservoir"; who: string; key: string; mode: "set" | "add"; amount: number; max: number }
   | { action: "roll"; label: string; value: number }
   /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
   | {
@@ -539,6 +592,8 @@ export type ResolvedEffect =
       entry: string | null;
       /** V4-118 (H13) : sans remise, ce qui est tiré désormais (`key` dans les usages, `mask` : un bit par entrée) ; `empty` : plus rien à tirer. */
       drawn?: { key: string; mask: number; empty?: true };
+      /** V4-197 (Chaos maîtrisé) : les deux dés et leurs entrées, en attente du choix ; aucune entrée n'est jouée. */
+      choice?: { rolls: [number, number]; entries: [string | null, string | null] };
     }
   | { action: "reveal"; who: string; what: RevealEffectKind; range_m: number; creature_types?: string[] }
   /** V4-112 (C17) : les PV rendus résolus (`"max"` : tous) ; le service vérifie la mort et le délai (`verdictDeRelevee`). */
@@ -638,8 +693,10 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       on_pass: z.array(zEffect).max(TRIGGER_LIMITS.maxEffectsPerTrigger).optional(),
       advantage_if_fighting: z.literal(true).optional(),
       success_if_fighting: z.literal(true).optional(),
+      success_if_bears: z.string().min(1).max(60).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
       splash_m: z.number().positive().max(30).optional(),
+      splash_skips_target: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("attack"),
@@ -665,10 +722,13 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
         /** V4-118 (H4) : des dégâts à réserve, répartis entre les cibles. */
         pool: z.literal(true).optional(),
         max_per_target: zFormulaNode.optional(),
+        /** V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que ces dégâts (le jet, avant les défenses de la cible). */
+        drain: z.literal(true).optional(),
+        amount_if_wounded: zFormulaNode.optional(),
       })
       .refine((e) => !e.ignore_resistance || e.damage_type !== undefined, { message: "« ignore la Résistance » demande un type de dégâts." })
       .refine((e) => !e.max_per_target || e.pool, { message: "Un plafond par cible demande des dégâts à réserve." }),
-    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), pool: z.literal(true).optional() }),
+    z.object({ action: z.literal("heal"), who: z.string().min(1), amount: zFormulaNode, full: z.boolean().optional(), up_to_half: z.literal(true).optional(), up_to_missing: z.literal(true).optional(), half_of_max: z.literal(true).optional(), pool: z.literal(true).optional(), split: z.literal(true).optional(), chosen: z.literal(true).optional() }),
     z.object({
       action: z.literal("hp_threshold"),
       who: z.string().min(1),
@@ -716,6 +776,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       not_magic: z.boolean().optional(),
     }),
     z.object({ action: z.literal("grant_inspiration"), who: z.string().min(1) }),
+    z.object({ action: z.literal("give_item"), who: z.string().min(1), item: z.string().min(1).max(80) }),
     z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1), unwilling_save: z.object({ ability: z.string().min(1), dc: zFormulaNode }).optional() }),
     z.object({
       action: z.literal("cast_spell"),
@@ -744,6 +805,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z
       .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
       .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
+    z.object({ action: z.literal("fill_reservoir"), who: z.string().min(1), key: z.string().regex(/^[a-z0-9-]{1,60}$/), mode: z.enum(["set", "add"]), amount: zFormulaNode, max: zFormulaNode }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z
       .object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_EFFECT_KINDS), range_m: z.number().positive().max(1500), creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional() })
@@ -830,6 +892,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
           .min(2)
           .max(40), // V4-196 : le Tarot fantasmagorique a 33 entrées ; sans remise, trente au plus (ci-dessous).
         without_replacement: z.literal(true).optional(),
+        choice_if: zCondition.optional(),
       })
       .superRefine((e, ctx) => {
         const erreur = erreurDePlages(e.die, e.entries);
@@ -892,6 +955,8 @@ export interface TriggerContext {
   actors: Readonly<Record<string, TriggerActorState>>;
   /** V4-118 (H13) : les entrées déjà tirées des tables sans remise, par clé (`tableSansRemiseCle`), un bit par entrée. */
   tablesDrawn?: Readonly<Record<string, number>>;
+  /** V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage, par libellé de table ; le serveur l'a vérifié parmi ceux qu'il a lancés. */
+  tableChoices?: Readonly<Record<string, number>>;
 }
 
 export interface FiredEvent {
@@ -1191,6 +1256,7 @@ function resolveEffect(
           amount: evalNumber(effect.amount, ctx, fired, rng),
           ...(effect.damage_type ? { damage_type: effect.damage_type } : {}),
           ...(effect.ignore_resistance && effect.damage_type ? { ignore_resistance: [effect.damage_type] } : {}),
+          ...(effect.drain ? { drain: true as const } : {}),
           ...(effect.pool ? { pool: true as const } : {}),
         },
         branch: [],
@@ -1198,11 +1264,12 @@ function resolveEffect(
     case "heal": {
       // V4-151 : « tous ses points de vie » — le manque de la cible, lu dans ses nombres ; inconnu, la formule écrite.
       const n = actor(ctx, effect.who).numbers;
-      const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : null;
+      const manque = effect.full && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, n["hp.max"] - n["hp.current"]) : effect.half_of_max && n["hp.max"] !== undefined ? Math.floor(n["hp.max"] / 2) : null;
       // V4-195 (Lueur d'espoir) : la cible qui porte `heal.received_max` (ses nombres) reçoit le maximum des dés.
       const montant = manque ?? ((n["heal.received_max"] ?? 0) > 0 ? evaluate(effect.amount, refContext(ctx, fired), rng, "max").value : evalNumber(effect.amount, ctx, fired, rng));
       // V4-171 (Survivance) : la moitié du maximum, au plus ; PV inconnus, rien n'est plafonné (on ne les invente pas).
-      const plafond = effect.up_to_half && n["hp.max"] !== undefined && n["hp.current"] !== undefined ? Math.max(0, Math.floor(n["hp.max"] / 2) - n["hp.current"]) : null;
+      const pvConnus = n["hp.max"] !== undefined && n["hp.current"] !== undefined;
+      const plafond = !pvConnus ? null : effect.up_to_half ? Math.max(0, Math.floor(n["hp.max"]! / 2) - n["hp.current"]!) : effect.up_to_missing ? Math.max(0, n["hp.max"]! - n["hp.current"]!) : null;
       return { resolved: { action: "heal", who: effect.who, amount: plafond === null ? montant : Math.min(montant, plafond) }, branch: [] };
     }
     case "hp_threshold": {
@@ -1248,6 +1315,8 @@ function resolveEffect(
       };
     case "grant_inspiration":
       return { resolved: { action: "grant_inspiration", who: effect.who }, branch: [] };
+    case "give_item":
+      return { resolved: { action: "give_item", who: effect.who, item: effect.item }, branch: [] };
     case "summon":
       return {
         resolved: {
@@ -1269,6 +1338,11 @@ function resolveEffect(
           : effect.up_to
             ? { action: "restore_resource", who: effect.who, key: effect.key, up_to: Math.max(0, Math.trunc(evalNumber(effect.up_to, ctx, fired, rng))) }
             : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
+        branch: [],
+      };
+    case "fill_reservoir":
+      return {
+        resolved: { action: "fill_reservoir", who: effect.who, key: effect.key, mode: effect.mode, amount: Math.max(0, Math.trunc(evalNumber(effect.amount, ctx, fired, rng))), max: Math.max(0, Math.trunc(evalNumber(effect.max, ctx, fired, rng))) },
         branch: [],
       };
     case "roll":
@@ -1293,6 +1367,20 @@ function resolveEffect(
     case "roll_table": {
       // V4-114 (G4) : le dé est lancé ICI, par le moteur (règle 8) ; l'entrée désignée se joue dans la foulée.
       if (!effect.without_replacement) {
+        // V4-197 (Chaos maîtrisé) : le dé gardé joue son entrée ; sinon, deux dés et rien avant le choix.
+        const garde = ctx.tableChoices?.[effect.label];
+        if (garde !== undefined) {
+          const entree = effect.entries.find((e) => e.from <= garde && garde <= e.to) ?? null;
+          return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: garde, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
+        }
+        if (effect.choice_if && evalCondition(effect.choice_if, ctx, fired, rng)) {
+          const a = tirerSurTable(effect.die, effect.entries, rng);
+          const b = tirerSurTable(effect.die, effect.entries, rng);
+          return {
+            resolved: { action: "roll_table", label: effect.label, die: effect.die, roll: a.roll, entry: null, choice: { rolls: [a.roll, b.roll], entries: [a.entree?.label ?? null, b.entree?.label ?? null] } },
+            branch: [],
+          };
+        }
         const { roll, entree } = tirerSurTable(effect.die, effect.entries, rng);
         return { resolved: { action: "roll_table", label: effect.label, die: effect.die, roll, entry: entree?.label ?? null }, branch: entree ? [...entree.effects] : [] };
       }

@@ -3,7 +3,7 @@ import type { Point } from "@/src/core/rules/geometry";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
 import { pousserSansMurs, sensDe } from "@/src/core/rules/deplacementForce";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-import { engineSigningKeyFromEnv } from "@/src/server/services/engineSigning";
+import { cleDesJetons } from "@/src/server/services/engineSigning";
 import { signerPlacement } from "@/src/server/services/jetonsDeDeplacement";
 
 const pos = (l: CombatParticipantRow): Point | null => (l.pos_x != null && l.pos_y != null ? { x: Number(l.pos_x), y: Number(l.pos_y) } : null);
@@ -42,6 +42,6 @@ export function annonceDePoussee(p: {
     sens,
     ...(nomSource ? { source: nomSource } : {}),
     ...(r?.arrete ? { note: "un obstacle l'arrête" } : {}),
-    ...(r && r.metres > 0 ? { placement: signerPlacement({ combatId: p.combatId, participantId: cible.id, point: r.point }, engineSigningKeyFromEnv()) } : {}),
+    ...(r && r.metres > 0 ? { placement: signerPlacement({ combatId: p.combatId, participantId: cible.id, point: r.point }, cleDesJetons()) } : {}),
   };
 }

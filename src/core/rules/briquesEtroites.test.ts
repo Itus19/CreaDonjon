@@ -164,6 +164,99 @@ describe("Une fiche maison reprend H4 et H9 avec d'autres valeurs", () => {
     expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 4], ["b", 6]]);
   });
 
+  it("V4-197 : une réserve de 100 PV, jamais plus que ce qui manque à chacune ; le reste va aux suivantes", () => {
+    const r = runEffectList({
+      effects: [{ action: "heal", who: "target", amount: { op: "num", value: 100 }, up_to_missing: true, pool: true }],
+      durableEffects: [],
+      actorId: "soigneur",
+      targetIds: ["a", "b", "c"],
+      ctx: {
+        actors: {
+          soigneur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 2, "hp.max": 30 } },
+          b: { conditions: [], features: [], numbers: { "hp.current": 10, "hp.max": 90 } },
+          c: { conditions: [], features: [], numbers: { "hp.current": 1, "hp.max": 20 } },
+        },
+      },
+      originId: "cavalcade",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    // « a » : 28 ; « b » : 72 sur les 80 qui manquent (la réserve est vide) ; « c » : rien.
+    expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 28], ["b", 72], ["c", 0]]);
+  });
+
+  it("V4-197 : le même soin, partagé selon les parts choisies, chacune plafonnée au manque ; sans parts, dans l'ordre", () => {
+    const base = {
+      effects: [{ action: "heal" as const, who: "target", amount: { op: "num" as const, value: 100 }, up_to_missing: true as const, pool: true as const, split: true as const, chosen: true as const }],
+      durableEffects: [],
+      actorId: "soigneur",
+      targetIds: ["a", "b"],
+      ctx: {
+        actors: {
+          soigneur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 2, "hp.max": 30 } },
+          b: { conditions: [], features: [], numbers: { "hp.current": 10, "hp.max": 90 } },
+        },
+      },
+      originId: "cavalcade",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    };
+    const soins = (r: ReturnType<typeof runEffectList>) => (r.ok ? r.effects.map((e) => (e.action === "heal" ? [e.who, e.amount] : null)) : null);
+    const choisi = runEffectList({ ...base, partage: { total: 100, parts: { a: 50, b: 50 } } });
+    expect(soins(choisi)).toEqual([["a", 28], ["b", 50]]);
+    const dOffice = runEffectList(base);
+    expect(soins(dOffice)).toEqual([["a", 28], ["b", 72]]);
+    expect(dOffice.ok && dOffice.totalPartage).toBe(100);
+  });
+
+  it("V4-197 : un drain rend à qui agit la somme des dégâts infligés à chaque cible", () => {
+    const r = runEffectList({
+      effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 4 }, damage_type: "necrotic", drain: true }],
+      durableEffects: [],
+      actorId: "lanceur",
+      targetIds: ["a", "b"],
+      ctx: { actors: { lanceur: { conditions: [], features: [], numbers: {} }, a: { conditions: [], features: [], numbers: {} }, b: { conditions: [], features: [], numbers: {} } } },
+      originId: "drain",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok && r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["lanceur", 4], ["lanceur", 4]]);
+  });
+
+  it("V4-197 : un jeton dont les usages se figent à la pose (autant de dés que de points dépensés)", () => {
+    const def = zDurableEffect.parse({
+      id: "rempart",
+      label: { fr: "Rempart" },
+      conditions: [],
+      modifiers: [],
+      duration: { unit: "until_rest", rest: "long" },
+      concentration: false,
+      ends_on: [],
+      token: { uses: 1, uses_formula: { op: "ref", name: "amount" }, grants: "rempart-de" },
+    });
+    const r = runEffectList({
+      effects: [{ action: "apply_effect", who: "target", effect: "rempart" }],
+      durableEffects: [def],
+      actorId: "lanceur",
+      targetIds: ["a"],
+      ctx: { actors: { lanceur: { conditions: [], features: [], numbers: { amount: 3 } }, a: { conditions: [], features: [], numbers: {} } } },
+      originId: "rempart",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.applied.map((e) => e.tokenUsesLeft)).toEqual([3]);
+  });
+
   const ctxDegats = {
     actors: {
       lanceur: { conditions: [], features: [], numbers: { "spell.mod": 3 } },
@@ -476,5 +569,30 @@ describe("H9 — l'Épuisement qui tue (`mortParEpuisement`)", () => {
     expect(mortParEpuisement(etat(3), { max: 4, d20_penalty: 1, speed_ft: 5, fatal: 3, long_rest_loss: 1 }).mort).toBe(true);
     expect(mortParEpuisement(etat(6), { max: 6, d20_penalty: 1, speed_ft: 5, long_rest_loss: 1 }).mort).toBe(false);
     expect(mortParEpuisement(etat(6, 3)).mort).toBe(false);
+  });
+});
+
+describe("V4-197 (Vengeance aveuglante) — un soin de la moitié du maximum de la cible", () => {
+  it("`half_of_max` : la moitié du maximum, arrondie à l'inférieur ; maximum inconnu : la formule écrite", () => {
+    const r = runEffectList({
+      effects: [{ action: "heal", who: "target", amount: { op: "num", value: 1 }, half_of_max: true }],
+      durableEffects: [],
+      actorId: "lanceur",
+      targetIds: ["a", "b"],
+      ctx: {
+        actors: {
+          lanceur: { conditions: [], features: [], numbers: {} },
+          a: { conditions: [], features: [], numbers: { "hp.current": 0, "hp.max": 31 } },
+          b: { conditions: [], features: [], numbers: {} },
+        },
+      },
+      originId: "vengeance",
+      currentTurn: null,
+      round: null,
+      rng: { nextInt: () => 0 },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.effects.filter((e) => e.action === "heal").map((e) => (e.action === "heal" ? [e.who, e.amount] : null))).toEqual([["a", 15], ["b", 1]]);
   });
 });

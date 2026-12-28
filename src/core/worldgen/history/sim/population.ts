@@ -5,6 +5,7 @@ import { CAPACITE_PAR_HABITANT, type MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { migrer, type TravailMigrations } from "./migrations";
+import { melangerMoeurs } from "./moeurs";
 import { coloniserReligion, melangerReligions } from "./religions";
 
 /**
@@ -80,8 +81,10 @@ const LISSAGE = 0.2;
  * La part des gens du pays dans une colonie. Écart aux lignes directrices
  * (la colonie prenait les seules parts de sa mère) : une ville de la carte
  * fondée par une mère d'un autre peuple n'aurait plus trace du sien.
+ * V4-232 : un cinquième (un dixième laissait trois villes sur quatre à
+ * plusieurs peuples).
  */
-const PART_DU_PAYS = 0.1;
+const PART_DU_PAYS = 0.2;
 /**
  * V3.2-190 — le poids de l'ouverture au commerce dans le plafond : une ville
  * coupée de tous ses liens perd un quart de son plafond. Écart aux lignes
@@ -325,6 +328,7 @@ export function planPopulation(
     nbParts,
     parts,
     fondeeEn,
+    refondee: new Array<boolean>(n).fill(false),
     ruinee: new Array<number | null>(n).fill(null),
     causeDeRuine: new Array<string | null>(n).fill(null),
     dernierFleau: new Array<string | null>(n).fill(null),
@@ -426,6 +430,7 @@ function fonder(
         (1 - PART_DU_PAYS) * p.parts[mere * K + k] +
         (k === monde.peuple[i] ? PART_DU_PAYS : 0);
     coloniserReligion(state, i, mere, PART_DU_PAYS);
+    melangerMoeurs(state, i, mere, PART_DU_PAYS, 1 - PART_DU_PAYS);
   } else {
     for (let k = 0; k < K; k++)
       p.parts[i * K + k] = k === monde.peuple[i] ? 1 : 0;
@@ -433,6 +438,7 @@ function fonder(
   const refondation = p.ruinee[i] !== null;
   p.pop[i] = colons;
   p.fondeeEn[i] = year;
+  if (p.refondee) p.refondee[i] = refondation;
   p.ruinee[i] = null;
   p.causeDeRuine[i] = null;
   p.recolteLissee[i] = 1;
@@ -445,7 +451,7 @@ function fonder(
     mere >= 0 && state.population.fondeeEn[mere] !== null
       ? [
           eventId(
-            "founding",
+            state.population.refondee?.[mere] ? "refounding" : "founding",
             state.population.fondeeEn[mere] ?? year,
             monde.siteIds[mere],
           ),
@@ -639,6 +645,7 @@ export function stepPopulation(
       const K = p.nbParts;
       const total = p.pop[vers] + partis;
       melangerReligions(state, vers, i, p.pop[vers], partis);
+      melangerMoeurs(state, vers, i, p.pop[vers], partis);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] + p.parts[i * K + k] * partis) /
@@ -695,6 +702,7 @@ export function stepPopulation(
       const K = p.nbParts;
       const total = p.pop[vers] + p.pop[i];
       melangerReligions(state, vers, i, p.pop[vers], p.pop[i]);
+      melangerMoeurs(state, vers, i, p.pop[vers], p.pop[i]);
       for (let k = 0; k < K; k++)
         p.parts[vers * K + k] =
           (p.parts[vers * K + k] * p.pop[vers] +

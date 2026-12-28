@@ -13,16 +13,15 @@ import flora from "@/data/nature/flore.json";
 import fauna from "@/data/nature/faune.json";
 import abundance from "@/data/nature/abondance.json";
 import { BIOMES } from "../worldgen/biomes";
+import { RESERVE_FAMILIES } from "./familles";
 
-/** Les familles de réserve d'une contrée (spec §4.1). */
-export const RESERVE_FAMILIES = ["small_game", "big_game", "predators", "fish", "fruits", "roots", "mushrooms", "herbs", "wood"] as const;
-export type ReserveFamily = (typeof RESERVE_FAMILIES)[number];
+export { RESERVE_FAMILIES, type ReserveFamily } from "./familles";
 
 /** `wet` et `dry` sont les saisons des climats tropicaux. */
 export const PERIODS = ["spring", "summer", "autumn", "winter", "wet", "dry", "all_year"] as const;
 export type Period = (typeof PERIODS)[number];
 
-export const PLANT_USES = ["edible", "medicinal", "toxic", "timber", "fiber", "dye", "aromatic", "fodder", "magic"] as const;
+export const PLANT_USES = ["edible", "medicinal", "toxic", "timber", "fiber", "dye", "aromatic", "fodder", "magic", "drug"] as const;
 export type PlantUse = (typeof PLANT_USES)[number];
 
 export const RARITIES = ["common", "uncommon", "rare"] as const;
@@ -37,10 +36,10 @@ export type AnimalRole = (typeof ANIMAL_ROLES)[number];
 /** Les lieux qui ne sont pas des biomes. Une bête des `lost_lands` ne vit que là (spec §3.9). */
 export const HABITATS = ["cave", "town", "farm", "ruins", "lost_lands"] as const;
 
-/** Les seize familles de denrées (`docs/economie/denrees.md` §1). */
+/** Les dix-sept familles de denrées (`docs/economie/denrees.md` §1, `drugs` de V4-217). */
 export const GOODS_FAMILIES = [
   "grain", "meat", "fish", "produce", "salt", "spices", "drink", "timber",
-  "stone", "iron", "precious", "cloth", "craft", "luxury", "livestock", "remedies",
+  "stone", "iron", "precious", "cloth", "craft", "luxury", "livestock", "remedies", "drugs",
 ] as const;
 export type GoodsFamily = (typeof GOODS_FAMILIES)[number];
 
@@ -109,13 +108,18 @@ export const animalSchema = z
     srd: z.string().optional(),
     /** Gros gibier sans fiche : celle qui sert pour une traque (V4-78). */
     modelSrd: z.string().optional(),
+    /** V4-78 : les PX de sa fiche (ou de sa fiche modèle), recopiés du SRD et vérifiés par un test ; la route y lit ce que le groupe peut affronter. */
+    xp: z.int().min(0).optional(),
     /** Ce qu'une personne en tire ; 0 : ne se chasse pas pour sa viande. */
     meatKg: z.number().min(0).optional(),
     hide: z.strictObject({ sells: z.boolean(), note: labelSchema.optional() }).optional(),
     /** Poisson : où on le pêche, en clair. */
     where: labelSchema.optional(),
     source: z.enum(SOURCES),
+    /** V4-217 : l'espèce réelle, quand la bête n'est ni du SRD ni maison. */
+    wikidata: z.string().regex(/^Q\d+$/).optional(),
   })
+  .refine((a) => a.source !== "wikidata" || a.wikidata, { message: "identifiant Wikidata manquant" })
   .refine((a) => a.role === "domestic" || a.biomes.length > 0 || a.habitats, { message: "ni biome ni habitat" });
 export type Animal = z.infer<typeof animalSchema>;
 

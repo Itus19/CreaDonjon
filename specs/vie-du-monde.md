@@ -117,7 +117,7 @@ Un archétype est une donnée, pas du code. Il porte une routine en créneaux :
 
 ### 4.2 Une liste de départ
 
-Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
+Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), revendeur (de drogues, V4-217), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
 
 ### 4.3 La psyché teinte la routine
 
@@ -414,6 +414,22 @@ Son aisance se lit de sa bourse et de son train de vie (V4-97). Les PNJ la jugen
 ### 16.5 Visibilité
 
 La condition d'une personne suit les découvertes (règles 5 et 6) : l'aisance se voit, la dette et la dépendance sont des secrets qu'on découvre (indices, V3.2-81, rumeurs, aveux). L'IA ne reçoit que ce que le personnage sait, plus la part réservée au MJ dans le cadre de l'ADR 0117.
+
+### 16.6 La dépendance, telle que codée (V4-218, 28 décembre 2026)
+
+Une seule règle pour le personnage et pour les PNJ : `src/core/rules/dependance.ts`, une famille de plus des afflictions (`dependance`), dans un effet qui dure. Aucune migration.
+
+**Les chiffres sont des données.** Le ruleset en porte deux sortes de fiches : `dependence` (une règle, bloc `dependence` : la table des degrés) et `substance-<clé>` (un objet, bloc `substance` : degré, DD propre, caractéristique du manque, effet dans le vocabulaire commun, poison du SRD, lot d'où tirer des doses ; son prix est dans `item_properties.cost`). Sans fiche, une substance ne se prend pas ; sans table, elle n'installe rien. La règle est **recopiée dans l'état** à chaque prise : le temps qui passe ne relit jamais le ruleset. Une fiche corrigée joue à la prise suivante.
+
+**La prise** (solo) : « je fume de l'opium », « je mâche la feuille de coca ». La dose sort du sac : une dose achetée, sinon une plante cueillie et reconnue qui se prend telle quelle, sinon un lot en gros qu'on entame (les autres doses restent). En combat, elle prend l'action. Une dose reprise renouvelle l'effet, elle ne s'y ajoute pas. À la table, le MJ fait prendre une dose depuis « Exposer à… », onglet « Substance ».
+
+**Tant que rien n'est installé**, les prises récentes dorment dans l'effet : la fiche de la personne qui joue ne les montre pas, elles s'oublient après la fenêtre. Ensuite la fiche dit « Dépendance : … » ou « En manque : … ».
+
+**Le manque** se joue à l'aube, dans le même passage que les poisons : un voyage ou une longue attente rejoue chaque aube. Son Épuisement **ne s'empile pas** d'une aube à l'autre et part avec la réussite, la prise, le soin ou la guérison. Un Repos long retire un niveau d'un manque moyen, aucun d'un manque sévère. Un jour de repos écrit par la personne (« je me soigne ») donne un test de Médecine : réussi, l'Avantage au prochain jet. Restauration partielle lancée en solo compte pour une réussite, Restauration suprême et Guérison guérissent (`remedesDesSorts.ts`, qui soigne aussi poisons et peur).
+
+**Un PNJ qui consomme** (V4-217) ne garde rien : `dependancePnj.ts` rejoue ses 120 derniers jours au moins avec ces mêmes fonctions et des dés tirés de sa graine et du jour. Le personnage voit des signes (sueur, tremblements, air absent), jamais la substance ni le mot (règle 5). Ce qu'il en tire (pression +25, vendre un secret pour une dose, garder une dose donnée) est à V4-221, avec les exceptions datées du §16.2.
+
+**Acheter une dose** : une fumerie, ou quelqu'un qui revend, propose l'opium et quatre autres drogues qui changent chaque semaine, au prix de leur fiche et au cours local des drogues (loi, taxe, marché noir). Les substances magiques ne s'y vendent pas.
 
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 

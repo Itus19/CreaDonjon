@@ -49,9 +49,13 @@ export function capsuleDuTour(p: {
   rang: number;
   vitesseMetres: number;
 }): CapsuleTour {
-  const budget = budgetForTurn(p.budget ?? undefined, ownTurnStamp(p.combat, p.rang - 1));
-  const reste = resteDuTour(budget, p.vitesseMetres);
-  const total = Math.round((p.vitesseMetres + (budget.extraMovement ?? 0)) * 100) / 100;
+  return capsuleDuBudget(budgetForTurn(p.budget ?? undefined, ownTurnStamp(p.combat, p.rang - 1)), p.vitesseMetres);
+}
+
+/** V4-207 — la capsule d'un budget déjà daté du bon tour (le solo, que le serveur relit ainsi). */
+export function capsuleDuBudget(budget: TurnBudget, vitesseMetres: number): CapsuleTour {
+  const reste = resteDuTour(budget, vitesseMetres);
+  const total = Math.round((vitesseMetres + (budget.extraMovement ?? 0)) * 100) / 100;
   return {
     action: reste.action,
     bonus: reste.bonus,
@@ -161,4 +165,9 @@ export function correctionDepuisSaisie(champ: ChampCorrection, texte: string): E
   if (!/^-?\d+$/.test(net)) return null;
   const parse = zCorrection.safeParse({ kind: champ, value: Number(net) });
   return parse.success ? (parse.data as Extract<Correction, { kind: ChampCorrection }>) : null;
+}
+
+/** V4-166 — ce que la ligne de combat d'un personnage dit de lui, en une clé : elle change quand ses PV ou ses états changent. */
+export function cleDeLaLigne(l: { pv: number | null; pvTemporaires: number; etats: readonly string[] }): string {
+  return `${l.pv ?? ""}:${l.pvTemporaires}:${[...l.etats].sort().join(",")}`;
 }

@@ -189,12 +189,18 @@ export interface SuiteDeJet {
    * V4-159 : `des` = les dés saisis à la table (dégâts), ou rien. `pastilles` : celles cochées dans l'outil des dégâts
    * quand `preReglage` en propose (V4-173, Proie supérieure) ; sinon rien.
    */
-  lancer: (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[]; cible?: string }) => Promise<SortieJet | null>;
+  lancer: (choix?: { des?: readonly DeSaisiUi[]; pastilles?: readonly string[]; cible?: string; option?: string }) => Promise<SortieJet | null>;
   /**
    * V4-197 (Coupe de vie, esquisse A) : la créature que vise la suite, choisie en pastilles sous la bande (grammaire §2.2),
    * `parDefaut` cochée d'avance ; `lancer` la reçoit dans `cible`.
    */
   cibles?: { choix: readonly { id: string; libelle: string }[]; parDefaut: string | null };
+  /**
+   * V4-197 (Foulée des fées : « l'un des effets suivants ») : plusieurs suites possibles, choisies en pastilles sous la
+   * bande (grammaire §2.2), la première cochée d'avance ; `bouton` est le libellé du geste, `vise` montre les cibles.
+   * `lancer` la reçoit dans `option`.
+   */
+  options?: { choix: readonly { id: string; libelle: string; bouton: string; vise: boolean }[]; parDefaut: string };
   /** V3.1-106 : quand la suite est lancée, ce réglage remplace celui de l'outil (la grille montre les dés des dégâts, pas le d20 de l'attaque). */
   preReglage?: PreReglage;
   /** V3.1-106 : le second bouton de la bande (« Faire échouer ») ; sa sortie s'affiche telle quelle, sans rien lancer ni écrire. */

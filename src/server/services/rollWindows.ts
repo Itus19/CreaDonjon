@@ -1,7 +1,9 @@
 import "server-only";
+import { nombresDesValeurs } from "@/src/core/rules/valeursAuRepos";
 import { jouerUneSuiteAutomatique } from "@/src/server/services/suitesAutomatiques";
 import { clesDesAptitudes } from "@/src/core/rules/sheet";
 import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { FREE_CAST_PREFIX, ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { lancableParEmplacement } from "@/src/core/rules/castableSpells";
 import { z } from "zod";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -141,6 +143,10 @@ const zWindowChoice = z.object({
   cunning: zVueDeFrappe.optional(),
   /** V4-137 : l'activation enchaînée sur la cible du jet (`follow_up`, Frappe occulte : À terre). */
   suite: z.string().min(1).max(100).optional(),
+  /** V4-197 (Charmantes défenses, `follow_up_roller`) : la suite vise l'auteur du jet, après le jet modifié. */
+  surLAuteur: z.literal(true).optional(),
+  /** V4-197 (Échappatoire brumeuse) : les options qui peuvent suivre la téléportation de la suite (`<règle>#<activation>`), une au choix. */
+  apres: z.array(z.object({ id: z.string().min(1).max(200), nom: z.string() })).min(1).max(8).optional(),
   /**
    * V4-197 (Balayage, esquisse A) : la suite vise une autre créature (`follow_up_other`), l'une de ces lignes du
    * combat, les plus blessées d'abord ; la réponse en choisit une (revérifiée contre cette liste), sinon la première.
@@ -187,6 +193,11 @@ export interface ReactorPool {
   teams: Record<string, string>;
   /** V3.1-169 (ADR 0077) : la position sur le plan de chaque acteur posé, pour la portée des réactions. */
   positions: Record<string, { x: number; y: number }>;
+  /**
+   * V4-197 (Échappatoire brumeuse) : par acteur, les options qui suivent une téléportation (`after_teleport`), leurs
+   * règles de téléportation, pour les offrir dans la fenêtre d'une réaction qui téléporte ensuite.
+   */
+  apresTeleport?: Record<string, { id: string; nom: string; regles: readonly string[] }[]>;
 }
 
 /**
@@ -243,6 +254,8 @@ export async function gatherReactors(
     const ctx = params.loaded?.find((c) => c.entityId === pc.entity_id) ?? (await resolveCharacterActionContext(supabase, pc.entity_id, params.campaignId, params.locale));
     if (!ctx) continue;
     const features = ctx.sheet.features.filter((f) => f.activation?.activations.some((a) => a.trigger?.on === "roll"));
+    const apres = ctx.sheet.features.flatMap((f) => (f.activation?.activations ?? []).flatMap((a) => (a.after_teleport ? [{ id: `${f.key}#${a.id}`, nom: a.label.fr ?? a.label.en ?? a.id, regles: a.after_teleport.rules }] : [])));
+    if (apres.length > 0) pool.apresTeleport = { ...pool.apresTeleport, [pc.entity_id]: apres };
     const sorts = await reactionSpells(supabase, ctx);
     const effetsActifs = effetsDe(pc.entity_id);
     const etrangeres = await foreignGrantedReactions(supabase, ctx, effetsActifs);
@@ -306,6 +319,9 @@ export async function gatherReactors(
         });
       }
     }
+    // V4-197 (Présage) : les dés notés au Repos long, lus par toutes ses réactions (et leurs conditions).
+    const notes = nombresDesValeurs(ctx.sheet.resources, state.resources);
+    if (Object.keys(notes).length > 0) for (const k of Object.keys(numbersByRule)) numbersByRule[k] = { ...numbersByRule[k], ...notes };
     pool.meta[pc.entity_id] = { userId: pc.user_id, participantId: p?.id ?? null, name: ctx.entityName, numbers: numbersByRule };
     const premiere = features[0]?.key ?? sorts[0]?.key ?? "";
     // V4-197 : ses effets qui durent, avec leur source (Légende vivante : `requires bears_effect`), déjà lus ci-dessus.
@@ -356,7 +372,8 @@ async function foreignGrantedReactions(
     const lu = zActivationBlockData.safeParse(blocs.get(g.ruleKey)?.blocksByType.get("activation"));
     const activation = lu.success ? lu.data.activations.find((a) => a.id === g.activationId) : undefined;
     // Un jeton par activation suffit : deux dés reçus du même barde ne proposent pas deux fois la même réaction.
-    if (activation?.trigger?.on === "roll" && !out.some((o) => o.ruleKey === g.ruleKey && o.activation.id === activation.id)) out.push({ ruleKey: g.ruleKey, activation, values: g.values });
+    // V4-197 (Bastion de loi) : une réponse qui dépense plusieurs usages n'est offerte que s'il en reste assez.
+    if (activation?.trigger?.on === "roll" && g.usesLeft >= (activation.token_uses ?? 1) && !out.some((o) => o.ruleKey === g.ruleKey && o.activation.id === activation.id)) out.push({ ruleKey: g.ruleKey, activation, values: g.values });
   }
   return out;
 }
@@ -391,6 +408,8 @@ export const zChoixPublic = z.object({
   autres_cibles: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
   /** V4-197 (Manœuvre tactique) : ces autres cibles sont des alliés qui reçoivent un ordre. */
   autres_allies: z.literal(true).optional(),
+  /** V4-197 (Échappatoire brumeuse) : les options qui peuvent suivre la téléportation de la suite ; la réponse en choisit une, ou aucune. */
+  options_apres: z.array(z.object({ id: z.string(), nom: z.string() })).optional(),
   participant_id: z.string().nullable().optional(),
 });
 
@@ -541,6 +560,9 @@ export async function interveneOnRoll(
       autres.set(e, liste);
     }
   }
+  // V4-197 (Échappatoire brumeuse) : une réaction dont la suite téléporte, et les options qui suivent cette règle.
+  const apresDe = (e: EligibleReaction): { id: string; nom: string }[] =>
+    activationOf(e)?.follow_up ? (params.pool.apresTeleport?.[e.actorId] ?? []).filter((o) => o.regles.includes(e.ruleKey)).map((o) => ({ id: o.id, nom: o.nom })).slice(0, 8) : [];
   const autourDeLaCibleSeul = (e: EligibleReaction) => { const f = activationOf(e)?.follow_up_other; return f !== undefined && "around_m" in f; };
   const offertes = ordered.filter((e) => !activationOf(e)?.follow_up_other || autourDeLaCibleSeul(e) || (autres.get(e) ?? []).length > 0);
   if (offertes.length === 0 && allies.length === 0) return { kind: "continue", roll, automatic };
@@ -560,6 +582,8 @@ export async function interveneOnRoll(
     ...(activationOf(e)?.refund_if_failed ? { refundIfFailed: true } : {}),
     ...(frappesDe(e) ? { cunning: frappesDe(e)! } : {}),
     ...(activationOf(e)?.follow_up ? { suite: activationOf(e)!.follow_up! } : {}),
+    ...(activationOf(e)?.follow_up_roller ? { surLAuteur: true as const } : {}),
+    ...(apresDe(e).length > 0 ? { apres: apresDe(e) } : {}),
     ...((autres.get(e) ?? []).length > 0 ? { autresCibles: autres.get(e)! } : {}),
     ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { avecLaCible: true as const } : {}),
     ...((autour.get(e) ?? []).length > 0 ? { autour: autour.get(e)! } : {}),
@@ -603,6 +627,7 @@ export async function interveneOnRoll(
         ...(frappesDe(e) ? { cunning: frappesDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
         ...((autres.get(e) ?? []).length > 0 ? { autres_cibles: autres.get(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
         ...(activationOf(e)?.follow_up_other && "allies" in activationOf(e)!.follow_up_other! ? { autres_allies: true } : {}),
+        ...(apresDe(e).length > 0 ? { options_apres: apresDe(e), participant_id: params.pool.meta[e.actorId]?.participantId ?? null } : {}),
       })).concat(allies.map((a) => a.view)),
       state: zRollWindowState.parse(state) as unknown as Record<string, unknown>,
     },
@@ -735,9 +760,11 @@ function freeSlotLevels(ctx: CharacterActionContext, state: { spell_slots_used: 
 /** Le plus petit emplacement libre d'au moins `base` (ordinaire, puis la réserve de pacte) ; `null` s'il n'y en a plus. */
 /** V4-137 (Buveuse de vie) : un coût en dé de vie se paie tant qu'il en reste un (clé réservée, hors des ressources de la fiche). */
 function ressourcesDe(ctx: CharacterActionContext, state: { hit_dice: Record<string, number> }, a: Activation): { key: string; max: number }[] {
-  if (!a.cost.resources.some((r) => r.key === CLE_DE_DE_VIE)) return ctx.sheet.resources;
+  // V4-197 (Échappatoire brumeuse) : un usage gratuit d'un sort accordé se dépense comme une ressource.
+  const fiche = a.cost.resources.some((r) => r.key.startsWith(FREE_CAST_PREFIX)) ? [...ctx.sheet.resources, ...ressourcesDesLancersGratuits(ctx.sheet.grantedSpells)] : ctx.sheet.resources;
+  if (!a.cost.resources.some((r) => r.key === CLE_DE_DE_VIE)) return fiche;
   const de = deDeVieADepenser({ ...ctx.hitDiceTotals, ...state.hit_dice });
-  return [...ctx.sheet.resources, { key: CLE_DE_DE_VIE, max: de?.restants ?? 0 }];
+  return [...fiche, { key: CLE_DE_DE_VIE, max: de?.restants ?? 0 }];
 }
 
 /** V4-137 : le niveau des emplacements de pacte s'il en reste un (et qu'il atteint `base`), sinon rien. */
@@ -797,14 +824,28 @@ export async function automaticSelfReactions(
  */
 async function jouerLesSuitesAutomatiques(
   supabase: TypedClient,
-  p: { campaignId: string; roll: PendingRoll; automatic: readonly EligibleReaction[]; activationOf: (e: EligibleReaction) => { follow_up?: string } | undefined; callerId: string; callerIsGm: boolean; locale: Locale },
+  p: { campaignId: string; roll: PendingRoll; automatic: readonly EligibleReaction[]; activationOf: (e: EligibleReaction) => { follow_up?: string; follow_up_roller?: boolean } | undefined; callerId: string; callerIsGm: boolean; locale: Locale },
 ): Promise<void> {
   const cible = p.roll.target?.startsWith("participant:") ? p.roll.target.slice("participant:".length) : null;
-  if (!cible) return;
+  // V4-197 (Bouclier mental) : une suite sur l'auteur du jet (`follow_up_roller`), qui lit le total du jet (`roll.total`).
+  const auteur = p.roll.roller.startsWith("participant:") ? p.roll.roller.slice("participant:".length) : null;
   for (const e of p.automatic) {
-    const suite = p.activationOf(e)?.follow_up;
+    const a = p.activationOf(e);
+    const suite = a?.follow_up;
     if (!suite) continue;
-    await jouerUneSuiteAutomatique(supabase, { entityId: e.actorId, campaignId: p.campaignId, ruleKey: e.ruleKey, activationId: suite, cibleParticipantId: cible, callerId: p.callerId, callerIsGm: p.callerIsGm, locale: p.locale });
+    const vise = a.follow_up_roller ? auteur : cible;
+    if (!vise) continue;
+    await jouerUneSuiteAutomatique(supabase, {
+      entityId: e.actorId,
+      campaignId: p.campaignId,
+      ruleKey: e.ruleKey,
+      activationId: suite,
+      cibleParticipantId: vise,
+      callerId: p.callerId,
+      callerIsGm: p.callerIsGm,
+      locale: p.locale,
+      ...(a.follow_up_roller ? { nombresDuJet: { "roll.total": Math.max(0, p.roll.total) } } : {}),
+    });
   }
 }
 

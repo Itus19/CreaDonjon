@@ -1,13 +1,13 @@
 import { z } from "zod";
 import type { SceneState } from "./scene";
 import { zSettlementBlockData, type SettlementBlockData } from "../schemas/blocks/settlement";
-import { archetypeParCle } from "../worldgen/archetypes";
-import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type WikiWorker } from "../worldgen/occupants";
-import { occupantId, occupantLabel, occupantRoom, presenceDiff } from "../worldgen/placePresence";
+import { attachedPeople, materializeOccupants, OCCUPANT_PLACE_TYPES, type Occupant, type OccupantPlaceType, type PresentOccupant, type WikiWorker } from "../worldgen/occupants";
+import { occupantId, occupantLabel, occupantRoom, occupantTrait, presenceDiff } from "../worldgen/placePresence";
 import { enHeures, enInstant, estPassee, zLigneAgenda, type LigneAgenda } from "../worldgen/agenda";
 import { eventPhrase, eventsAt, perceivedBy, sentenceEnds, type CityEvent, type EventCity } from "../worldgen/events";
 import { decouvertesDues, phraseDeDecouverte, resoudreVol, tentativesDeVol, DECOUVERTES_MAX, type TentativeDeVol } from "../worldgen/pickpocket";
 import type { Currency, CurrencyDelta } from "./currency";
+import { amitieDansLaVille, phraseDesMoeurs, type Mores } from "../worldgen/moeurs";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
 
 /**
@@ -119,7 +119,7 @@ function calculer(scene: SceneState, life: SceneLife): Calcule[] {
     room: occupantRoom(o, o.at),
     ...(o.entityId ? { entityId: o.entityId } : {}),
     name: occupantLabel(o),
-    trait: archetypeParCle(o.archetype)?.label ?? o.archetype,
+    trait: occupantTrait(o),
   }));
   // V3.2-32 : un PNJ du wiki qui a rendez-vous ici, sans y être attaché, vient pour la durée du rendez-vous.
   const maintenant = enHeures(moment);
@@ -196,6 +196,31 @@ export function villeDe(life: SceneLife): EventCity {
 
 export function regimeDeLaVie(life: SceneLife): RegimeValues {
   return life.regime ?? effectiveEquilibrium(initialRegime(life.settlement));
+}
+
+/** V4-35 — les mœurs de la ville où la scène se tient ; rien en route, ou dans un monde sans mœurs. */
+function moeursDuLieu(scene: SceneState): Mores | undefined {
+  return scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present?.mores : undefined;
+}
+
+/**
+ * V4-35 — l'axe amitié d'un présent envers le personnage : ce qu'il en pense
+ * (`connue`), plus l'accueil que sa ville fait aux étrangers, tant qu'aucun
+ * vrai lien n'est fait. Une personne à gages ou un compagnon n'est pas un
+ * habitant qui reçoit : son attitude reste la sienne.
+ */
+export function amitieDansLaScene(scene: SceneState | null, personne: string, connue: number | null): number | null {
+  if (scene === null) return connue;
+  const aGages = Object.values(scene.gages ?? {}).some((gens) => gens.some((g) => g.entityId === personne));
+  const suit = [...Object.values(scene.compagnons ?? {}), ...Object.values(scene.familiers ?? {})].some((c) => c.entityId === personne);
+  return aGages || suit ? connue : amitieDansLaVille(connue, moeursDuLieu(scene), personne);
+}
+
+/** V4-35 — les mœurs de la ville pour la narration, à part, réservées au MJ : le récit les montre par les gens. */
+export function secretDesMoeurs(scene: SceneState | null): { name: string; text: string }[] {
+  const mores = scene === null ? undefined : moeursDuLieu(scene);
+  const phrase = mores === undefined ? null : phraseDesMoeurs(mores);
+  return phrase === null ? [] : [{ name: "Mœurs de la ville", text: `La ville est ${phrase}. Cela se voit à la conduite des gens d'ici ; montre-le par leurs gestes, sans l'expliquer.` }];
 }
 
 /**
@@ -371,9 +396,23 @@ export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] |
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
+  return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
+}
+
+/** Les gens attachés au lieu de la scène aujourd'hui, avec leur peuple et leur archétype (V4-45) ; vide sans vie du lieu. */
+export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.archetype ?? null;
+  if (!life || life.locationId !== scene.locationId) return [];
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
+}
+
+/** Les personnes calculées que le personnage a devant lui, clients d'un soir compris, avec leur identifiant dans la scène (V4-217). */
+export function gensDevantLui(scene: SceneState): PresentOccupant[] {
+  const life = scene.life;
+  if (!life || life.locationId !== scene.locationId) return [];
+  const vus = visibles(scene);
+  const moment = { day: scene.time.day, hour: scene.time.hour };
+  return materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []).filter((o) => vus.has(occupantId(o)));
 }
 
 /**
