@@ -3,6 +3,7 @@ import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
+import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
@@ -40,6 +41,8 @@ export interface PresentDeVille {
   langue: Langue | null;
   /** V4-40 — sa terre a cédé et ne s'est pas remise ; `null` sinon. */
   terre: { nature: NatureDeRuine; depuis: number } | null;
+  /** V4-50 — ce que la violence y a marqué, la marque la plus vive d'abord ; vide sans marque ou pour une histoire plus ancienne. */
+  marques: MarqueDeViolence[];
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -49,6 +52,12 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
   const toutes = resume?.present?.traces;
   if (!toutes) return null;
   return (toutes.find((t) => t[0] === siteId)?.[1] ?? []).map(([trace, since, crise, ailleurs]) => ({ key: CLES_DE_TRACES[trace], since, crisis: CRISES[crise], borrowed: ailleurs === 1 }));
+}
+
+/** V4-50 — les marques d'une ville relues du résumé, l'État nommé. */
+export function marquesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): MarqueDeViolence[] {
+  const siennes = resume?.present?.scars?.find((s) => s[0] === siteId)?.[1] ?? [];
+  return siennes.map(([year, forme, force, etat, people]) => ({ form: FORMES_DE_MARQUE[forme]!, year, force, by: resume!.states.find((s) => s[0] === etat)?.[1] ?? null, people }));
 }
 
 /** V4-37 — la langue du peuple le plus nombreux de cette liste. */
@@ -97,6 +106,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
     trone: troneDuResume(resume, maitre),
+    marques: marquesDuResume(resume, siteId),
   };
 }
 
@@ -147,5 +157,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.marques.length > 0 ? { scars: present.marques } : {}),
   };
 }

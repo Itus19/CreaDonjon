@@ -49,6 +49,9 @@ function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
 
+/** « 1 240 » : un nombre de gens, avec l'espace des milliers. */
+const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+
 function yearDate(year: number, endYear: number | null = null): GameDate {
   return {
     year,
@@ -438,6 +441,24 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: texte,
         visibility,
         scope: event.outcome === "partition" || event.outcome === "union" ? "major" : event.outcome === "crisis" ? "notable" : "detail",
+      };
+    }
+    // V4-50 — une violence se dit ici sobrement, quels que soient les réglages du récit : la frise est une page, pas une scène.
+    if (event.kind === "violence") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const morts = event.deaths >= 10 ? `${milliers(event.deaths)} morts` : "";
+      const partis = event.fled >= 10 ? `${milliers(event.fled)} personnes en fuite` : "";
+      const bilan = [morts, partis].filter((t) => t !== "").join(", ");
+      const qui = event.stateId === null ? "" : nameOf(event.stateId);
+      const texte = { sack: `La ville est livrée au pillage par ${qui}.`, massacre: "La foule s'en prend à une minorité.", purge: "Le pouvoir fait arrêter et exécuter ceux qu'il soupçonne." }[event.form];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "trauma",
+        title: { sack: `Sac de ${ville}`, massacre: `Massacre à ${ville}`, purge: `Purge à ${ville}` }[event.form],
+        summary: `${texte}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
+        visibility,
+        scope: event.deaths >= 1_000 ? "major" : "notable",
       };
     }
     if (event.kind === "town_renamed") {

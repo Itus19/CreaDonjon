@@ -235,6 +235,8 @@ function resumeDeCause(cause: SimEvent, presentYear: number): string {
       return { regency: "sous une régence", crisis: "pendant une crise de succession", partition: `après le partage du royaume en ${cause.year}`, union: `après l'union des couronnes en ${cause.year}`, marriage: `par un mariage de ${cause.year}` }[cause.outcome];
     case "ruler_death":
       return "à la fin d'un règne";
+    case "violence":
+      return { sack: `après le sac d'une ville en ${cause.year}`, massacre: `après le massacre de ${cause.year}`, purge: `après la purge de ${cause.year}` }[cause.form];
     case "state_birth":
       return `après la sécession de ${cause.year}`;
     case "uprising":

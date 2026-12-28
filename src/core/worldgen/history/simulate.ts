@@ -17,6 +17,7 @@ import { resumeDeLHistoire } from "./sim/resume";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
+import type { FormeDeMarque } from "../violence";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
 
@@ -138,6 +139,11 @@ export type HistoryEvent =
    * d'abord), l'État qui en fait sa loi (`null` : chaque ville pour soi), et si c'est la première fois au monde.
    */
   | { kind: "response"; year: number; crisis: Crise; trace: CleDeTrace; stateId: string | null; siteIds: string[]; siteCount: number; first: boolean }
+  /**
+   * V4-50 — une ville prise mise à sac, le massacre d'une minorité, la purge d'une capitale : l'État qui l'a fait (`null` : la foule), le peuple visé,
+   * les morts, les gens partis (personnes) et la ville où ils vont.
+   */
+  | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -253,6 +259,7 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   town_renamed: 31,
   land_ruined: 32,
   succession: 33,
+  violence: 34,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

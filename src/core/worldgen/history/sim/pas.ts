@@ -19,6 +19,7 @@ import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
+import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
 import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
 import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
 import { finishCatastrophes, stepCatastrophes, travailCatastrophes, type TravailCatastrophes } from "./catastrophes";
@@ -83,6 +84,7 @@ interface Context {
   travailMoeurs: TravailMoeurs;
   travailReponses: TravailReponses;
   travailTerres: TravailTerres;
+  travailViolences: TravailViolences;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -166,7 +168,11 @@ const moeurs: Step = (state, year, { world, monde, travailMoeurs: t }) => stepMo
 // V4-36 : les réponses aux crises, en dernier : elles lisent ce que toute l'année a écrit. Les faits du règlement (convergence) n'en sont pas.
 const reponses: Step = (state, year, { world, monde, travailReponses: t, journal, emit }) => stepReponses(state, year, graineDeLAnnee(world.seed, "reponses", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, politique, regnes, guerres, religions, moeurs, reponses, convergence };
+// V4-50 : les violences, après les réponses : elles lisent les guerres et les malheurs de l'année, et les traces qui désignent des coupables.
+const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
+  stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
+
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -223,6 +229,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("moeurs")) state.moeurs = moeursInitiales(world, monde, state);
   if (actives.has("reponses")) state.reponses = reponsesInitiales(monde);
   if (actives.has("terres")) state.terres = terresInitiales(monde);
+  if (actives.has("violences")) state.violences = violencesInitiales(monde);
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -300,6 +307,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailMoeurs: tMoeurs,
     travailReponses: travailReponses(monde),
     travailTerres: { plan: null },
+    travailViolences: travailViolences(monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -344,6 +352,7 @@ function sansConvergence(ctx: Context): void {
 /** Une année : les guerres de la carte à leur date, puis chaque couche active dans l'ordre. */
 function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
   ctx.travailReponses.debutDuJournal = ctx.journal.length;
+  ctx.travailViolences.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
@@ -390,6 +399,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.reponses ??= reponsesInitiales(monde);
   // V4-40 : et ses terres sont intactes.
   state.terres ??= terresInitiales(monde);
+  // V4-50 : et aucune violence n'a encore marqué ses villes.
+  state.violences ??= violencesInitiales(monde);
   // V4-44 : et chaque trône tire sa loi à la première année.
   state.successions ??= successionsInitiales();
   poserLesTerres(state, monde);

@@ -6,7 +6,8 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { phraseDesMoeurs } from "../moeurs";
 import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
-import { tracesDuResume, troneDuResume } from "./present";
+import { marqueEnMots } from "../violenceEnVille";
+import { marquesDuResume, tracesDuResume, troneDuResume } from "./present";
 
 /**
  * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
@@ -109,6 +110,8 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
       // V4-37 : ses noms d'avant, dans la langue de qui la tenait.
       for (const [site, annee, nom] of resume.oldNames ?? []) if (site === v.siteId && !annees.has(annee)) lignes.push({ year: annee, text: `Jusque-là, la ville s'appelait ${nom}.` });
+      // V4-50 : les violences qui l'ont marquée, sobrement, si la frise ne les dit pas déjà.
+      for (const m of marquesDuResume(resume, v.siteId)) if (!annees.has(m.year)) lignes.push({ year: m.year, text: `${marqueEnMots(m)}.` });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
       if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
       // V4-36 : ce qu'elle garde de ses crises.

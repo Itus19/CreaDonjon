@@ -645,6 +645,8 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
+      // V4-50 : même la rancune d'un sac ne rouvre pas la guerre l'année où l'on signe.
+      if (paix === year) continue;
       if (paix !== null && year - paix < treveEntre(state, monde, tp.capitale[a], tp.capitale[b]) && Math.max(ra.poids, rb.poids) < RANCUNE_TENACE) continue;
       // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
       // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.

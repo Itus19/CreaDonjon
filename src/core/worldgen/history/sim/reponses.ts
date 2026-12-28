@@ -286,8 +286,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
   }
 }
 
-/** `part` des gens de `i` (tous, ou les seules minorités) partent chez la voisine la plus accueillante. */
-function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean): void {
+/** `part` des gens de `i` (tous, ou les seules minorités) partent chez la voisine la plus accueillante, qui est rendue (−1 : personne ne part). */
+export function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, minoritesSeules: boolean): number {
   let vers = -1;
   let mieux = 0;
   const voisins = monde.voisins[i];
@@ -297,7 +297,7 @@ function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, 
     const attrait = (effetDe(state, j, "accueil") * (1 + 0.5 * (state.moeurs?.villes[j * NB_AXES + 2] ?? 0))) / (1 + monde.voisinsKm[i][v] / 50);
     if (attrait > mieux) [vers, mieux] = [j, attrait];
   }
-  if (vers < 0) return;
+  if (vers < 0) return -1;
   const p = state.population;
   const K = p.nbParts;
   let premier = 0;
@@ -306,7 +306,7 @@ function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, 
   let total = 0;
   for (let k = 0; k < K; k++) total += partDe(k);
   const partis = total * p.pop[i];
-  if (partis <= 0) return;
+  if (partis <= 0) return -1;
   const avant = p.pop[vers];
   melangerReligions(state, vers, i, avant, partis);
   melangerMoeurs(state, vers, i, avant, partis);
@@ -314,6 +314,7 @@ function partir(state: WorldSimState, monde: MondeSim, i: number, part: number, 
   if (minoritesSeules) for (let k = 0; k < K; k++) p.parts[i * K + k] = (p.parts[i * K + k] - partDe(k)) / (1 - total);
   p.pop[i] -= partis;
   p.pop[vers] = avant + partis;
+  return vers;
 }
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;

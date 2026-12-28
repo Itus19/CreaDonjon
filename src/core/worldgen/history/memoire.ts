@@ -3,6 +3,7 @@ import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import { deriveSeed } from "../seed";
 import { ageAdulte, aPuVoir, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
 import type { Occupant } from "../occupants";
+import { marquesDuResume } from "./present";
 
 /**
  * V4-41 (spec §18.4) — ce que l'on peut avoir vu de ses yeux. La page d'une
@@ -49,6 +50,8 @@ export function memoireDeLaVille(resume: HistorySummary, siteId: string, especes
     else if (nom) faits.push([annee, `la ville passée à ${nom}`]);
   });
   for (const f of v.scourges) if (FLEAUX[f.kind]) faits.push([f.year, FLEAUX[f.kind]]);
+  // V4-50 : ce que la violence a marqué, en un mot ; le détail se dit à part, selon les réglages de la partie.
+  for (const m of marquesDuResume(resume, siteId)) faits.push([m.year, { sack: "la ville mise à sac", massacre: "le massacre d'une minorité", purge: "une purge" }[m.form]]);
   if (v.refoundedYear !== null) faits.push([v.refoundedYear, "la ville refondée"]);
   for (const [site, annee, nom] of resume.oldNames ?? []) if (site === siteId) faits.push([annee, `la ville perdre son ancien nom, ${nom}`]);
   return faits

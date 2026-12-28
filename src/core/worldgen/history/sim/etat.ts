@@ -9,6 +9,7 @@ import type { ReligionsSim } from "./religions";
 import type { ReponsesSim } from "./reponses";
 import type { SuccessionsSim } from "./trones";
 import type { TerresSim } from "./terres";
+import type { ViolencesSim } from "./violences";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -334,6 +335,8 @@ export interface WorldSimState {
   terres?: TerresSim;
   /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
   successions?: SuccessionsSim;
+  /** V4-50 — ce que la violence a marqué, ville par ville (absent sans la couche, et d'un instantané écrit avant). */
+  violences?: ViolencesSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
 }

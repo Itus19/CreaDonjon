@@ -5,6 +5,7 @@ import { idOf } from "./journal";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
+import { marquesDeLaVille } from "./violences";
 import { natureAuRang } from "./nature";
 
 /**
@@ -158,6 +159,10 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
         const i = indice.get(id);
         if (i !== undefined) refugies[i] += part;
       }
+    } else if (e.kind === "violence" && e.toSiteId !== null && e.year >= present - REFUGIES_ANS) {
+      // V4-50 : qui fuit un sac ou un massacre arrive aussi quelque part.
+      const i = indice.get(e.toSiteId);
+      if (i !== undefined) refugies[i] += e.fled;
     } else if (e.kind === "war" && (e.endYear === null || e.endYear >= present - 1)) {
       for (const id of [...e.attackers, ...e.defenders]) guerreDe.set(id, idOf(e));
     }
@@ -225,6 +230,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[s.id, trone.loi, trone.eligibles, x ? [x.genre, x.depuis, x.raison] : null] as NonNullable<NonNullable<HistorySummary["present"]>["thrones"]>[number]];
   });
 
+  // V4-50 : les marques de la violence, sur les villes qui vivent.
+  const scars: NonNullable<HistorySummary["present"]>["scars"] = state.violences && monde.siteIds.flatMap((siteId, i) => {
+    const ici = state.sites[i].founded ? marquesDeLaVille(state, i) : [];
+    if (ici.length === 0) return [];
+    const marques = ici.map(([annee, forme, force, etat, peuple]) => [annee, forme, Math.max(1, Math.round(force * 10)), state.states[etat]?.id ?? null, monde.peupleIds[peuple] ?? null] as [number, number, number, string | null, string | null]);
+    return [[siteId, marques] as [string, typeof marques]];
+  });
+
   // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
   const nat = state.nature;
   const nature: NonNullable<HistorySummary["present"]>["nature"] =
@@ -234,5 +247,5 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}) };
 }

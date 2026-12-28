@@ -83,7 +83,7 @@ export function legendesOf(journal: readonly SimEvent[], monde: MondeDesLegendes
     const oubli = villes.map((v) => monde.oubliDeVille?.get(v)).find((o) => o !== undefined) ?? 1;
     const gonfle = Math.min(6, 1.5 + (age / 500) * (0.5 + rng.nextInt(100) / 100));
     const grossi = Math.round((1 + (gonfle - 1) * Math.min(1, oubli)) * 10) / 10;
-    const guerre = e.kind === "war_end" || e.kind === "town_taken";
+    const guerre = e.kind === "war_end" || e.kind === "town_taken" || (e.kind === "violence" && e.form === "sack");
     const tirageVainqueur = rng.nextInt(10);
     const vainqueur: Legende["vainqueur"] = !guerre ? "intact" : tirageVainqueur < 6 ? "magnifie" : tirageVainqueur < 8 ? "inverse" : "intact";
     // Une fois sur deux, un dieu en est la cause : celui de la ville, sinon de l'État, du fait.

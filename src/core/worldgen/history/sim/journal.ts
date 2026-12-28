@@ -32,6 +32,8 @@ export type Cause =
   | { kind: "crise"; because: string[] }
   /** V4-40 — une terre trop exploitée cède ; `because` : la sécheresse en cours. */
   | { kind: "usure"; because: string[] }
+  /** V4-50 — un massacre (le malheur dont on cherche les coupables), une purge (ce qui a fait trembler le pouvoir) ; un sac a pour cause sa guerre. */
+  | { kind: "peur" | "pouvoir"; because: string[] }
   /** V4-44 — ce qui a mis un trône en jeu ; `because` : la fin du règne, le mariage ou le partage d'où cela vient. */
   | { kind: "sans_heritier" | "heritier_enfant" | "heritiers_rivaux" | "vote_conteste" | "choix_conteste" | "partage" | "mariage" | "avenement"; because: string[] }
   /**
@@ -104,6 +106,8 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.religionId);
     case "response":
       return eventId(event.kind, event.year, `${event.siteIds[0] ?? ""}:${event.trace}`);
+    case "violence":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.form}`);
   }
 }
 
@@ -159,6 +163,9 @@ export function familleOf(event: HistoryEvent): Famille {
     case "state_religion":
     case "schism":
       return "politique";
+    // V4-50 : un sac compte avec sa guerre, une purge avec le pouvoir ; un massacre est affaire de société.
+    case "violence":
+      return event.form === "massacre" ? "societe" : "politique";
     case "response":
     case "town_renamed":
       return "societe";
@@ -189,6 +196,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
   switch (event.kind) {
     case "town_renamed":
       return { etats: [event.stateId], villes: [event.siteId] };
+    case "violence":
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "founding":
     case "refounding":
     case "ruin":
@@ -246,7 +255,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
 
 /** Les morts qu'un événement compte, quand il les connaît : l'épidémie les écrit, une catastrophe donne sa part de morts. */
 function mortsDe(event: HistoryEvent, ctx: ContexteImportance | undefined): number {
-  if (event.kind === "epidemic") return event.deaths;
+  if (event.kind === "epidemic" || event.kind === "violence") return event.deaths;
   if (ctx === undefined) return 0;
   if (event.kind === "fire") return event.deathShare * ctx.population(event.siteId);
   if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
@@ -499,8 +508,22 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
         return { kind: "declin", because: [] };
     }
   };
+  // V4-50 : un sac s'écrit pendant sa guerre, dont l'identifiant se fixe à la paix, quand un allié a pu tomber entre-temps.
+  const guerres = journal.filter((e) => e.kind === "war");
+  const connues = new Set(guerres.map(idOf));
+  const laVraie = (id: string): string => {
+    if (!id.startsWith("war:") || connues.has(id)) return id;
+    const [, annee, camps] = /^war:(-?\d+):(.+)$/.exec(id) ?? [];
+    const etats = (camps ?? "").split("+");
+    const vraie = guerres.find((g) => g.year === Number(annee) && g.attackers[0] === etats[0] && [...g.attackers, ...g.defenders].every((s) => etats.includes(s)));
+    return vraie === undefined ? id : idOf(vraie);
+  };
   for (let k = 0; k < journal.length; k++) {
     const e = journal[k];
+    if (e.kind === "violence" && e.cause !== undefined && "because" in e.cause && e.cause.because.some((id) => laVraie(id) !== id)) {
+      journal[k] = { ...e, cause: { ...e.cause, because: e.cause.because.map(laVraie) } };
+      continue;
+    }
     if (e.cause !== undefined) continue;
     if (e.kind === "ruin") journal[k] = { ...e, cause: causeDe(e.reason, e.year, e.siteId, carte.regionDe(e.siteId) ?? "") };
     else if (e.kind === "exodus") journal[k] = { ...e, cause: causeDe(e.reason, e.year, null, e.regionId) };
