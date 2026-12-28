@@ -31,7 +31,7 @@ import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvid
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
-import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
+import { ensureNpcAppearance, preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
@@ -529,20 +529,26 @@ export async function POST(request: NextRequest) {
       result.sansNarrationDetail = detailSansNarration(erreur);
       return NextResponse.json(result, { status: 200 });
     }
-    // V4-26 (ADR 0148) : sans fournisseur, ou quand l'IA ne fait que conter, le moteur écrit lui-même l'apparence d'un
-    // présent qui n'en a pas. Après la réponse : la personne ne l'attend pas.
     const campagne = parsed.data.campaignId;
     const eventId = result.record.eventId;
-    if (!provider || roleIa !== "complet") {
-      after(async () => {
-        try {
-          await ensureNpcAppearancesForPresents(supabase, null, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, actorEntityId: parsed.data.entityId, callerId: user.id, locale });
-        } catch (erreur) {
-          // Ignoré volontairement : le tour est joué ; retenté au suivant.
-          console.error("Portrait de secours d'un PNJ impossible", erreur);
-        }
-      });
-    }
+    // V4-31 (ADR 0148) : les présents sans traits physiques les reçoivent du moteur, avant le récit qui les montrera.
+    // Leur paragraphe « Apparence » s'écrit une fois, APRÈS la réponse : la personne ne l'attend pas.
+    let presents: Promise<{ portraitAFaire: string | null }> | null = null;
+    const presentsPrets = () =>
+      (presents ??= preparerLesPresents(supabase, { worldId: world.id, campaignId: campagne, actorEntityId: parsed.data.entityId, callerId: user.id }).catch((erreur: unknown) => {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Traits des présents impossibles", erreur);
+        return { portraitAFaire: null };
+      }));
+    after(async () => {
+      try {
+        const { portraitAFaire } = await presentsPrets();
+        if (portraitAFaire) await ensureNpcAppearance(supabase, provider, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, entityId: portraitAFaire, callerId: user.id, locale });
+      } catch (erreur) {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Portrait d'un PNJ impossible", erreur);
+      }
+    });
     if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const fournisseurDuTour = provider;
 
@@ -554,8 +560,8 @@ export async function POST(request: NextRequest) {
     marque("première ligne (le tour)");
     return reponseEnDeuxTemps(result, async (emettre): Promise<NarrationTourResponse> => {
       try {
-        const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-        marque("lecteur");
+        const [viewer] = await Promise.all([buildViewerForWorld(supabase, world.id, user.id), presentsPrets()]);
+        marque("lecteur, traits des présents");
         const outcome = await narrateSoloTurn(supabase, fournisseurDuTour, {
           worldId: world.id,
           campaignId: campagne,
@@ -573,26 +579,6 @@ export async function POST(request: NextRequest) {
         });
         marque("narration (contexte et IA)");
         if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");
-        // V3.2-54 — un PNJ de la pièce sans portrait reçoit son bloc « Apparence »,
-        // nourri de ce que la narration vient de montrer. Best-effort, un par tour.
-        // V4-17 (ADR 0148) : un récit en texte simple ne nourrit aucune page, et un tour ne fait qu'un appel ; le portrait vient alors du moteur (V4-26, plus haut).
-        if (!outcome.texteSimple) {
-          try {
-            await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
-              world: { id: world.id, slug: world.slug },
-              campaignId: campagne,
-              sessionEventId: eventId,
-              actorEntityId: parsed.data.entityId,
-              callerId: user.id,
-              locale,
-              narration: outcome.narration,
-            });
-          } catch (erreur) {
-            // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
-            console.error("Portrait d'un PNJ impossible", erreur);
-          }
-        }
-        marque("portraits des présents");
         // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête ; V3.2-19 : la scène si elle a bougé.
         return {
           narration: { text: outcome.narration, npcReaction: outcome.npcReaction ?? null },
