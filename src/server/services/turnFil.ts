@@ -46,7 +46,28 @@ function mapNarration(base: { id: string; seq: number; createdAt: string }, payl
           attitude: typeof npc.npc_attitude === "string" && npc.npc_attitude !== "" ? npc.npc_attitude : null,
         }
       : null,
+    ...(payload.coupe === "delai" || payload.coupe === "echec"
+      ? { coupe: { raison: payload.coupe, tourId: typeof payload.from_event === "string" ? payload.from_event : null } }
+      : {}),
   };
+}
+
+/** V4-18 — les récits coupés que « Raconter ce tour » a remplacés : seul le dernier d'un même tour se montre. */
+function recitsRemplaces(events: readonly SessionEventRow[]): Set<string> {
+  const lus = events.filter((e) => e.kind === "narration").map((e) => ({ id: e.id, seq: e.seq, payload: (e.payload as { from_event?: unknown; coupe?: unknown } | null) ?? {} }));
+  return new Set(lus.filter((a) => a.payload.coupe && lus.some((b) => b.seq > a.seq && b.payload.from_event === a.payload.from_event)).map((a) => a.id));
+}
+
+/**
+ * V4-18 — l'événement que « Raconter ce tour » redemande : le dernier geste
+ * (action libre ou jet) du dernier tour, si aucun récit n'y a encore été écrit.
+ */
+function tourMuet(events: readonly SessionEventRow[], debut: string | undefined): string | null {
+  const premier = events.find((e) => e.id === debut);
+  if (!premier) return null;
+  const tour = events.filter((e) => e.seq >= premier.seq);
+  if (tour.some((e) => e.kind === "narration")) return null;
+  return tour.filter((e) => (e.kind === "player_action" || e.kind === "roll") && e.actor === premier.actor).sort((a, b) => b.seq - a.seq)[0]?.id ?? null;
 }
 
 function mapPlayerAction(base: { id: string; seq: number; createdAt: string }, payload: Record<string, unknown>): FilItem {
@@ -336,8 +357,10 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
     const payload = (e.payload as Record<string, unknown> | null) ?? {};
     return e.kind === "rule_application" && (payload.reprise_opportunite || payload.reprise_pret || payload.reprise_reaction) ? [{ seq: e.seq, payload }] : [];
   });
+  const remplaces = recitsRemplaces(events);
   const items: FilItem[] = [];
   for (const e of [...events].sort((a, b) => a.seq - b.seq)) {
+    if (remplaces.has(e.id)) continue;
     const base = { id: e.id, seq: e.seq, createdAt: e.created_at };
     const offre = e.kind === "world_update" ? mapQuestOffer(base, (e.payload as Record<string, unknown> | null) ?? {}, offres.get(e.id), negociees) : null;
     const replie = e.seq >= premierTour && (e.kind === "rule_application" || e.kind === "world_update");
@@ -375,6 +398,7 @@ export function withTurnSummaries(events: readonly SessionEventRow[], maintenant
         ignored: r.ignored,
         worldNotes: r.worldNotes,
         last: r.last,
+        aRaconter: r.last ? tourMuet(events, r.startEventId) : null,
       });
     }
   }
