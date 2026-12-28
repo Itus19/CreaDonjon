@@ -4,6 +4,7 @@ import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { activationNommee, partsDansLaPhrase, quantiteDansLaPhrase } from "@/src/core/rules/aptitudeParLaPhrase";
 import { nommeDansLaPhrase } from "@/src/core/rules/clerc";
+import { varianteDansLaPhrase } from "@/src/core/rules/varianteDansLaPhrase";
 import { suiteDuTour } from "@/src/core/rules/tourSolo";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import type { PaladinJoue } from "@/src/server/services/paladinSolo";
@@ -39,7 +40,7 @@ export async function aptitudeParLaPhraseSolo(
 ): Promise<PaladinJoue | null> {
   const activations = p.ctx.sheet.features
     .filter((f) => f.source.startsWith("subclass:") && f.activation)
-    .flatMap((f) => (f.activation?.activations ?? []).map((a) => ({ cle: f.key, id: a.id, label: a.label.fr ?? f.label, cible: a.targets?.kind ?? "self", activation: a })));
+    .flatMap((f) => (f.activation?.activations ?? []).map((a) => ({ cle: f.key, id: a.id, label: a.label.fr ?? f.label, cible: a.targets?.kind ?? "self", activation: a, effetsDurables: f.activation?.durable_effects ?? [] })));
   const dite = activationNommee(p.text, activations);
   if (!dite) return null;
   // V4-197 (Foulée d'ombre améliorée) : refusée faute de lumière, la version qui paie pour s'en passer — celle dont le nom
@@ -84,7 +85,8 @@ export async function aptitudeParLaPhraseSolo(
       campaignId: p.campaignId,
       ruleKey: choisie.cle,
       activationId: choisie.id,
-      variantId: null,
+      // V4-197 (Bouffée domptée) : une activation à variantes joue celle que la phrase nomme (« … : Résistance à tous les dégâts »).
+      variantId: choisie.activation.variants?.length ? varianteDansLaPhrase({ variants: choisie.activation.variants, durable_effects: choisie.effetsDurables }, p.text) : null,
       targetParticipantIds: cibles,
       callerId: p.callerId,
       callerIsGm,

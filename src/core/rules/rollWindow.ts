@@ -272,6 +272,8 @@ function subjectMatches(trigger: RollTrigger, roll: PendingRoll, actorId: string
       return mine !== undefined && theirs !== undefined && mine !== theirs;
     case "any":
       return true;
+    case "other":
+      return roll.roller !== actorId;
   }
 }
 
@@ -545,6 +547,22 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
           break;
         }
+        case "grant_advantage": {
+          // V4-197 (Marée du chaos) : un second d20, le plus haut gardé. Au Désavantage, un d20 neuf compte seul.
+          if (roll.natural === null || roll.advantage === "advantage") break;
+          if (roll.advantage === "disadvantage") {
+            const seul = rollDie(20, rng);
+            const simple: PendingRoll = { ...roll, total: roll.total - roll.natural + seul, natural: seul };
+            delete simple.advantage;
+            roll = simple;
+            steps.push({ actorId: a.actorId, op: op.op, value: seul, dice: [seul] });
+            break;
+          }
+          const d = rollDie(20, rng);
+          roll = d > roll.natural ? { ...roll, total: roll.total - roll.natural + d, natural: d, advantage: "advantage" } : { ...roll, advantage: "advantage" };
+          steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
+          break;
+        }
         case "straight": {
           // V4-197 (Équilibre restauré) : l'Avantage ou le Désavantage tombe ; un d20 neuf vaut exactement un jet simple.
           if (roll.natural === null || (roll.advantage !== "advantage" && roll.advantage !== "disadvantage")) break;
@@ -705,7 +723,7 @@ function attempt<T>(f: () => T): T | Error {
   }
 }
 
-const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "straight", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
+const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "straight", "grant_advantage", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
 
 /**
  * La réaction changerait-elle l'issue ? Seulement quand rien n'est laissé au

@@ -51,7 +51,7 @@ describe("les données de la fabrication", () => {
   it("se lisent et se valident au chargement", () => {
     expect(FABRICATION_SRD.minutesParJour).toBe(480);
     expect(FABRICATION_SRD.parchemin.parNiveau[3]).toEqual({ jours: 5, cp: 150 * PO });
-    expect(FABRICATION_SRD.magique.parRarete.rare).toEqual({ jours: 50, cp: 2000 * PO });
+    expect(FABRICATION_SRD.magique.parRarete.rare).toEqual({ jours: 50, cp: 2_000 * PO, valeurCp: 4_000 * PO });
   });
   it("refusent une table incomplète", () => {
     const casse = { ...donnees, parchemin: { ...donnees.parchemin, table: donnees.parchemin.table.slice(1) } };

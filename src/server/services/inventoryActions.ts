@@ -10,6 +10,7 @@ import { createBlock } from "@/src/server/services/blocks";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { declencherApresLeGeste, faitDeLaRevelation, naturesDuSac, refusSurObjetMaudit, revelerLaLigne } from "@/src/server/services/maledictionsEtIdentification";
 import { cleMagique, estNonIdentifie } from "@/src/core/rules/identification";
+import { apprendreLaNature } from "@/src/server/services/artefactsJouables";
 import { getEntityById } from "@/src/server/repos/entities";
 import { EMPTY_INVENTORY, loadInventory, writeInventory, type InventoryActionError, type InventoryActionOutcome, type LoadedInventory } from "@/src/server/services/sacEcriture";
 
@@ -112,6 +113,20 @@ export async function applyTrade(
 }
 
 /**
+ * V4-51 — range dans le sac une ligne déjà faite (un artefact, avec son nom et sa page), sans l'empiler. L'appelant a
+ * rangé son secret à part. Une fiche sans sac en reçoit un.
+ */
+export async function rangerUneLigne(
+  supabase: TypedClient,
+  params: { entityId: string; ligne: InventoryItem; actorUserId: string; provenance: { locationId: string; jour: number } },
+): Promise<InventoryActionOutcome | { error: InventoryActionError }> {
+  const current = (await loadInventory(supabase, params.entityId)) ?? (await createInventory(supabase, params.entityId, params.actorUserId));
+  if ("error" in current) return current;
+  const items = [...current.data.items, ...marquerLaProvenance([], [params.ligne], params.provenance)];
+  return writeInventory(supabase, current, { ...current.data, items }, params.actorUserId);
+}
+
+/**
  * V3.2-8 — l'inventaire d'une fiche tel qu'il est en base, pour l'annulation
  * d'un tour (`undo_before`). Une seule lecture ciblée (bloc `inventory`) ;
  * `null` si la fiche n'en a pas encore.
@@ -162,7 +177,7 @@ export async function setItemEquipped(
   // donne des indices) ; sa malédiction, elle, se déclenche plus bas.
   let revelation: string | null = null;
   if (estNonIdentifie(ligne) && (params.equipped === true || params.attuned === true)) {
-    const r = await revelerPourSEnServir(supabase, { entityId: params.entityId, sac: current, itemId: params.itemId, geste: params.attuned === true ? "attune" : "don" });
+    const r = await revelerPourSEnServir(supabase, { entityId: params.entityId, sac: current, itemId: params.itemId, geste: params.attuned === true ? "attune" : "don", userId: params.actorUserId });
     if (r) {
       current = r.sac;
       ligne = r.ligne;
@@ -199,7 +214,7 @@ export async function setItemEquipped(
  */
 async function revelerPourSEnServir(
   supabase: TypedClient,
-  p: { entityId: string; sac: LoadedInventory; itemId: string; geste: "attune" | "don" },
+  p: { entityId: string; sac: LoadedInventory; itemId: string; geste: "attune" | "don"; userId: string },
 ): Promise<{ sac: LoadedInventory; ligne: InventoryItem; fait: string } | null> {
   const ligne = p.sac.data.items.find((i) => i.id === p.itemId);
   if (!ligne) return null;
@@ -218,6 +233,7 @@ async function revelerPourSEnServir(
   const relu = await loadInventory(supabase, p.entityId);
   if (!relu) return null;
   const { fait } = await faitDeLaRevelation(supabase, { worldId, item: revelee, moyen: p.geste });
+  await apprendreLaNature(supabase, { worldId, userId: p.userId, item: revelee });
   return { sac: relu, ligne: relu.data.items.find((i) => i.id === p.itemId) ?? revelee, fait };
 }
 

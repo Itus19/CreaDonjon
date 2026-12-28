@@ -18,7 +18,7 @@ import { composeFragmentName } from "../../generators/nameFragments";
  * dont le monde abstrait a besoin sont validés, le reste du fichier (7 Mo pour
  * une carte moyenne) est ignoré.
  *
- * Lu et testé sur Azgaar 1.159.0. Une version plus ancienne que 1.100 n'a pas
+ * Lu et testé sur Azgaar 1.159.0 et 1.164.0 (V4-243 : noms de lieux, biens et unités y ont changé de forme). Une version plus ancienne que 1.100 n'a pas
  * le même format de routes : elle est refusée avec un message clair.
  */
 
@@ -39,6 +39,8 @@ const zAzgaarCell = z.object({
   culture: z.number().int().min(0).optional(),
   /** V3.2-199 — la religion de la cellule. */
   religion: z.number().int().min(0).optional(),
+  /** V4-243 — son climat de Köppen (« Cfb »), depuis Azgaar 1.164 : les biens s'y produisent par climat. */
+  koppen: z.string().nullish(),
 });
 
 /** V3.2-199 — une religion d'Azgaar ; la 0 (« sans religion ») est écartée. */
@@ -86,12 +88,17 @@ const zAzgaarState = z.object({
   removed: z.boolean().optional(),
 });
 
-const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.number().int().min(0).optional() });
+const zAzgaarCulture = z.object({ i: z.number().int(), name: z.string(), removed: z.boolean().optional(), base: z.union([z.number().int().min(0), z.string()]).nullish() });
 
 /** V3.2-189 — une base de noms d'Azgaar : des noms de lieux réels, séparés par des virgules. */
-const zAzgaarGood = z.object({ name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional() });
+const zAzgaarGood = z.object({ name: z.string().optional(), value: z.number().min(0).default(1), biomeOutput: z.record(z.string(), z.number().min(0)).optional(), koppenOutput: z.record(z.string(), z.number().min(0)).optional() });
 
-const zAzgaarNameBase = z.object({ name: z.string(), b: z.string() });
+const zAzgaarNameBase = z.object({
+  /** Jusqu'à 1.163, un peuple nomme sa base par son rang ; depuis, par cet identifiant. */
+  id: z.string().optional(),
+  b: z.string().optional(),
+  places: z.object({ names: z.array(z.string()).optional() }).optional(),
+});
 
 const zAzgaarRoute = z.object({
   group: z.string(),
@@ -123,6 +130,8 @@ export const zAzgaarExport = z.object({
   settings: z.object({
     populationRate: z.number().positive(),
     distanceScale: z.number().positive(),
+    /** L'unité de la carte : « km », ou « mi » pour un navigateur en anglais. */
+    distanceUnit: z.string().optional(),
     heightExponent: z.union([z.number(), z.string()]).optional(),
     options: z
       .object({ map: z.object({ lore: z.object({ calendar: z.object({ year: z.number().int() }).optional() }).nullish() }).optional() })
@@ -144,6 +153,37 @@ export const zAzgaarExport = z.object({
   }),
 });
 export type AzgaarExport = z.infer<typeof zAzgaarExport>;
+
+/** Les unités de distance d'Azgaar, en kilomètres. Une unité inventée à la main compte comme un kilomètre. */
+const KM_PAR_UNITE: Record<string, number> = { km: 1, mi: 1.609344, lg: 4.828032, vr: 1.0668, nmi: 1.852, nlg: 5.556 };
+
+/** V4-243 — combien de kilomètres fait une unité de dessin de la carte. */
+export const kmParUniteDeCarte = (settings: { distanceScale: number; distanceUnit?: string | undefined }): number => settings.distanceScale * (KM_PAR_UNITE[settings.distanceUnit ?? "km"] ?? 1);
+
+/**
+ * V4-243 — ce que chaque bien rend dans chaque biome (indice d'Azgaar). Depuis
+ * 1.164, un bien se produit par climat de Köppen : le rendement d'un biome est
+ * alors la moyenne de ses cellules.
+ */
+function rendementsParBiome(map: AzgaarExport): { name?: string | undefined; value: number; output: Record<string, number> }[] {
+  const climats = new Map<number, Map<string, number>>();
+  for (const c of map.pack.cells) {
+    if (!c.koppen) continue;
+    const duBiome = climats.get(c.biome) ?? new Map<string, number>();
+    climats.set(c.biome, duBiome.set(c.koppen, (duBiome.get(c.koppen) ?? 0) + 1));
+  }
+  const parClimat = (koppen: Record<string, number>) =>
+    Object.fromEntries(
+      [...climats].map(([biome, cellules]) => {
+        const total = [...cellules.values()].reduce((a, b) => a + b, 0);
+        return [String(biome), [...cellules].reduce((s, [k, n]) => s + n * (koppen[k] ?? 0), 0) / total];
+      })
+    );
+  return (map.pack.goods ?? []).flatMap((g) => {
+    const output = g.biomeOutput ?? (g.koppenOutput && climats.size > 0 ? parClimat(g.koppenOutput) : undefined);
+    return output ? [{ name: g.name, value: g.value, output }] : [];
+  });
+}
 
 const RELIGION_KIND: Record<string, WorldReligion["kind"]> = { Folk: "folk", Organized: "organized", Cult: "cult", Heresy: "heresy" };
 
@@ -186,9 +226,9 @@ function wealthOf(population: number): SettlementWealth {
  * médiane des villes, bornée à [0,3 ; 2]. `undefined` sans biens.
  */
 function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((biome: number) => number) | undefined {
-  const goods = map.pack.goods?.filter((g) => g.biomeOutput !== undefined) ?? [];
+  const goods = rendementsParBiome(map);
   if (goods.length === 0 || burgBiomes.length === 0) return undefined;
-  const brut = (biome: number) => goods.reduce((sum, g) => sum + g.value * (g.biomeOutput?.[String(biome)] ?? 0), 0);
+  const brut = (biome: number) => goods.reduce((sum, g) => sum + g.value * (g.output[String(biome)] ?? 0), 0);
   const tries = burgBiomes.map(brut).sort((a, b) => a - b);
   const mediane = tries[Math.floor(tries.length / 2)];
   if (!(mediane > 0)) return undefined;
@@ -205,11 +245,11 @@ function productivitesOf(map: AzgaarExport, burgBiomes: readonly number[]): ((bi
  */
 export function biensParBiomeOf(map: AzgaarExport): AbstractWorld["goodsByBiome"] {
   const brut = new Map<FamilleDeDenree, Map<number, number>>();
-  for (const g of map.pack.goods ?? []) {
+  for (const g of rendementsParBiome(map)) {
     const famille = g.name === undefined ? undefined : FAMILLE_DES_BIENS_D_AZGAAR[g.name];
-    if (famille === undefined || g.biomeOutput === undefined) continue;
+    if (famille === undefined) continue;
     const parBiome = brut.get(famille) ?? new Map<number, number>();
-    for (const [cle, rendement] of Object.entries(g.biomeOutput)) {
+    for (const [cle, rendement] of Object.entries(g.output)) {
       const b = Number(cle);
       if (!Number.isInteger(b) || BIOMES[b] === undefined) continue;
       parBiome.set(b, (parBiome.get(b) ?? 0) + g.value * rendement);
@@ -294,7 +334,7 @@ function freeSitesOf(
     .map((cell, index) => ({ cell, index }))
     .filter(({ cell }) => cell.p !== undefined && (cell.h ?? 0) >= 20 && cell.burg === 0 && (cell.pop ?? 0) > 0 && BIOMES[cell.biome] !== "marine" && BIOMES[cell.biome] !== "glacier")
     .sort((a, b) => (b.cell.pop ?? 0) - (a.cell.pop ?? 0) || a.index - b.index);
-  const spacing = FREE_SITE_SPACING_KM / settings.distanceScale;
+  const spacing = FREE_SITE_SPACING_KM / kmParUniteDeCarte(settings);
   const taken: Array<[number, number]> = burgs.map((b) => [b.x, b.y]);
   const used = new Set(burgs.map((b) => b.name));
   const out: WorldFreeSite[] = [];
@@ -321,7 +361,7 @@ function freeSitesOf(
       ...(regionId ? { regionId } : {}),
       ...(cell.r !== undefined ? { river: cell.r > 0 } : {}),
       ...(climate ? { climate } : {}),
-      link: { siteId: `b-${nearest.i}`, distanceKm: Math.max(1, Math.round(best * settings.distanceScale)) },
+      link: { siteId: `b-${nearest.i}`, distanceKm: Math.max(1, Math.round(best * kmParUniteDeCarte(settings))) },
     });
   }
   return out;
@@ -329,7 +369,8 @@ function freeSitesOf(
 
 function freeSiteName(map: AzgaarExport, culture: number | undefined, cellIndex: number, seed: number, used: ReadonlySet<string>, burgs: readonly z.infer<typeof zAzgaarBurg>[]): string {
   const base = map.pack.cultures.find((c) => c.i === culture)?.base;
-  const names = base === undefined ? [] : (map.nameBases?.[base]?.b ?? "").split(",").map((n) => n.trim()).filter((n) => n.length > 1 && n.length <= 120);
+  const noms = typeof base === "number" ? map.nameBases?.[base] : map.nameBases?.find((n) => n.id !== undefined && n.id === base);
+  const names = (noms?.places?.names ?? (noms?.b ?? "").split(",")).map((n) => n.trim()).filter((n) => n.length > 1 && n.length <= 120);
   const pick = deriveSeed(seed, "free-site-name", cellIndex);
   for (let k = 0; k < names.length; k++) {
     const name = names[(pick + k) % names.length];
@@ -440,7 +481,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
       if (here === null) return;
       if (previous !== null && previous !== here) {
         const [a, b] = previous < here ? [previous, here] : [here, previous];
-        const distanceKm = Math.round(travelled * settings.distanceScale * 10) / 10;
+        const distanceKm = Math.round(travelled * kmParUniteDeCarte(settings) * 10) / 10;
         const key = `${a}|${b}`;
         const known = links.get(key);
         if (distanceKm > 0 && (!known || distanceKm < known.distanceKm)) links.set(key, { a, b, distanceKm, kind });
@@ -480,7 +521,7 @@ export function azgaarToAbstractWorld(map: AzgaarExport): AbstractWorld {
       name: m.name?.trim() || "Volcan",
       // La plus proche d'abord : V3.2-188 ruine les premières, et la limite de 200 garde les plus menacées.
       siteIds: burgs
-        .map((b) => ({ id: `b-${b.i}`, km: Math.hypot(b.x - m.x, b.y - m.y) * settings.distanceScale }))
+        .map((b) => ({ id: `b-${b.i}`, km: Math.hypot(b.x - m.x, b.y - m.y) * kmParUniteDeCarte(settings) }))
         .filter((b) => b.km <= VOLCANO_REACH_KM)
         .sort((a, b) => a.km - b.km || a.id.localeCompare(b.id))
         .slice(0, 200)

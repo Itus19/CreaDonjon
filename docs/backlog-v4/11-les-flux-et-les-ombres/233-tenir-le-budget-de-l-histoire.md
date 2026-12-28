@@ -10,8 +10,19 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Critères d'acceptation**
 - [ ] Sur un portable ordinaire, les lignes `temps_*` du banc sont toutes dans leur budget.
-- [ ] Même monde, même graine : même journal qu'avant (test).
+- [x] Même monde, même graine : même journal qu'avant (test).
 
 **Dépend de.** V4-223.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre). Le code est allégé ; **le ticket reste ouvert jusqu'à la mesure sur le portable de l'auteur** (fin de backlog), seule à pouvoir dire si le budget tient.
+
+*Ce qui coûtait sans servir :*
+- La table des guerres garde toutes celles de l'histoire (3 363 périodes sur Anteau), et cinq couches la lisaient en entier chaque année. Elle se lit une fois par an (`guerresDUneAnnee`, `etat.ts`), et de nouveau seulement si une guerre s'ouvre, dure ou finit.
+- Les relations se recalculaient pour chaque paire d'États, morts compris : neuf États vivants pour quatre-vingts disparus au présent. Seuls les vivants comptent.
+- La stabilité et la chance de guerre créaient un tableau par État ou par paire, chaque année ; la mémoire des fléaux se triait à chaque fléau ; les sources des rancunes se relevaient pour des guerres qui n'éclataient pas.
+
+*Mesures* (conteneur de Claude, meilleur de six passages, Anteau, 2 000 ans, avant puis après, en ms) : catastrophes 248 → 225, récoltes 347 → 346, population 690 → 673, politique, guerres et convergence 653 → 467, tout 2 381 → 2 157.
+
+*Même histoire :* le journal entier, causes comprises, et l'état final sont identiques à l'octet près sur Anteau, vingt graines du monde d'essai et `grandMonde()`. `etat.test.ts` compare chaque raccourci à la lecture entière qu'il remplace.
+
+*Ce qui reste, si le portable dépasse :* la population. Son temps est celui de l'addition des parts de peuples, de religions et de mœurs de chaque migrant (1,3 million de départs, 45 millions d'additions). Sauter les cases vides a été essayé et ne gagne rien. Descendre demanderait de mêler les parts moins souvent, donc de changer l'histoire : c'est un choix de réglage, pas une optimisation.

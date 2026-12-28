@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Rng } from "../dice/rng";
 import { zActivationBlockData, type ActivationBlockData } from "../schemas/rule-blocks/playable";
 import { budgetForTurn } from "./actionBudget";
-import { coverageState, planActivation } from "./activation";
+import { cibleAuHasard, coverageState, planActivation } from "./activation";
 import type { TriggerContext } from "./triggers";
 
 /**
@@ -220,3 +220,12 @@ describe("V3.1-163 (ADR 0101) — les valeurs d'un jeton se figent à la pose, a
   });
 });
 
+
+describe("V4-197 (Bouffée de Sorcellerie sauvage) — la cible tirée au hasard", () => {
+  it("le tirage du serveur désigne une des candidates, et personne quand il n'y en a pas", () => {
+    const rng = (n: number): Rng => ({ nextInt: (max: number) => n % max });
+    expect(cibleAuHasard(["a", "b", "c"], rng(1))).toBe("b");
+    expect(cibleAuHasard(["a", "b", "c"], rng(5))).toBe("c");
+    expect(cibleAuHasard([], rng(0))).toBeNull();
+  });
+});
