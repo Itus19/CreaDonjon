@@ -29,6 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     spellKey: body.spellKey,
     slotLevel: body.slotLevel,
     critical: body.critical,
+    ...(body.convertTo ? { convertirEn: body.convertTo } : {}),
     actorUserId: userId,
     locale,
     // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.
@@ -43,7 +44,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const campaign = await getCampaign(supabase, body.campaignId);
     const callerIsGm = campaign ? await isWorldAdmin(supabase, { worldId: campaign.worldId, userId }) : false;
     const tp = result.teleport;
-    const annonce = await annonceDeTeleportation(supabase, { campaignId: body.campaignId, entityId, entityName: tp.lanceur, cause: tp.nom, porteeM: tp.range_m, decrit: tp.to === "described", compagnons: tp.companions, callerIsGm });
+    const annonce = await annonceDeTeleportation(supabase, { campaignId: body.campaignId, entityId, entityName: tp.lanceur, cause: tp.nom, porteeM: tp.range_m, decrit: tp.to === "described", compagnons: tp.companions, callerIsGm, regle: body.spellKey, userId });
     return NextResponse.json({ ...result, ...(annonce ? { annonces: [annonce] } : {}) }, { status: 200 });
   }
   return NextResponse.json(result, { status: 200 });

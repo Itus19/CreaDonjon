@@ -1,3 +1,4 @@
+import { estDeCesArchetypes } from "../worldgen/archetypes";
 import { SeededRng } from "../dice/rng";
 import type { PersonalityPoleKey } from "../psyche/keys";
 import type { Motive } from "../psyche/motives";
@@ -180,9 +181,9 @@ function tient(c: Critere, porteur: PorteurQuiRepond, tort: Wrong, ville: VilleD
     case "author_notable":
       return tort.authorId !== null && estNotable(ville.gens.get(tort.authorId));
     case "author_archetype":
-      return tort.authorId !== null && c.in.includes(ville.gens.get(tort.authorId)?.archetype ?? "");
+      return tort.authorId !== null && estDeCesArchetypes(ville.gens.get(tort.authorId)?.archetype ?? null, c.in);
     case "carrier_archetype":
-      return c.in.includes(porteur.archetype ?? "");
+      return estDeCesArchetypes(porteur.archetype, c.in);
     case "all":
       return c.of.every((x) => tient(x, porteur, tort, ville));
   }

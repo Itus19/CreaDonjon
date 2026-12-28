@@ -250,6 +250,49 @@ export const SPACE_TEMPLATES: readonly SpaceTemplate[] = [
       meuble("un tas de filets", 1.5, 1, "≈", PAILLE, { cover: "half", count: [0, 2], against: "wall", difficult: true }),
     ],
   },
+  // V4-43 — les lieux d'aventure : rien n'y brûle, personne n'y entretient plus rien.
+  {
+    key: "crypte",
+    width: [5, 12],
+    depth: [5, 14],
+    furniture: [
+      meuble("un gisant", 2, 1, "▬", PIERRE, { cover: "half", count: [2, 6] }),
+      meuble("une colonne", 1, 1, "O", PIERRE, { blocksSight: true, cover: "three_quarters", count: [0, 4] }),
+      meuble("une niche", 1, 0.5, "∩", PIERRE, { cover: "half", count: [1, 4], against: "wall" }),
+      meuble("un tas de gravats", 1.5, 1, "%", PIERRE, { cover: "half", count: [0, 2], difficult: true }),
+    ],
+  },
+  {
+    key: "galerie",
+    width: [12, 30],
+    depth: [2, 4],
+    furniture: [
+      meuble("un étai", 0.5, 0.5, "I", BOIS, { cover: "half", count: [2, 6], against: "wall" }),
+      meuble("un tas de déblais", 1.5, 1, "%", PIERRE, { cover: "half", count: [1, 3], against: "wall", difficult: true }),
+      meuble("un wagonnet renversé", 1.5, 1, "□", METAL, { cover: "three_quarters", count: [0, 1] }),
+    ],
+  },
+  {
+    key: "salle-ruinee",
+    width: [5, 14],
+    depth: [5, 10],
+    furniture: [
+      meuble("une poutre tombée", 3, 0.5, "/", BOIS, { cover: "half", count: [0, 2] }),
+      meuble("un tas de gravats", 1.5, 1.5, "%", PIERRE, { cover: "half", count: [1, 4], difficult: true }),
+      meuble("un pan de mur", 2, 0.5, "#", PIERRE, { blocksSight: true, cover: "total", count: [0, 2] }),
+      meuble("un meuble brisé", 1.5, 1, "π", BOIS, { cover: "half", count: [1, 3] }),
+    ],
+  },
+  {
+    key: "cour-ruinee",
+    width: [10, 24],
+    depth: [8, 20],
+    furniture: [
+      meuble("un pan de mur", 3, 0.5, "#", PIERRE, { blocksSight: true, cover: "total", count: [1, 3] }),
+      meuble("un tas de gravats", 2, 1.5, "%", PIERRE, { cover: "half", count: [1, 4], difficult: true }),
+      meuble("des ronces", 2, 1.5, "♣", VERT, { cover: "half", count: [1, 4], difficult: true }),
+    ],
+  },
   {
     key: "piece",
     width: [3, 7],

@@ -9,7 +9,7 @@ import type { ResolvedEffect } from "./triggers";
  * (ADR 0036 §7) et appliquent ICI les effets rendus, sur l'etat d'apres
  * repos, pour une seule ecriture. Un repos n'a qu'un acteur, `self`.
  *
- * Quatre effets s'appliquent ; tout autre est rendu « ignore » avec sa
+ * Cinq effets s'appliquent (V4-197 : les PV temporaires) ; tout autre est rendu « ignore » avec sa
  * raison, pour que l'appelant le consigne — jamais perdu en silence.
  */
 export interface RestEffectsOptions {
@@ -51,6 +51,16 @@ export function applyRestEffects(rested: RuntimeState, effects: readonly Resolve
         const to = Math.min(opts.hpMax, state.hp.current + Math.max(0, effect.amount));
         applied.push(`Soins : ${state.hp.current} → ${to} PV`);
         state = { ...state, hp: { ...state.hp, current: to } };
+        break;
+      }
+      // V4-197 (Résilience céleste) : des PV temporaires au repos ; ils ne se cumulent pas, le plus grand reste.
+      case "temp_hp": {
+        if (effect.amount <= state.hp.temp) {
+          ignored.push({ action: effect.action, reason: `PV temporaires déjà à ${state.hp.temp}, pas moins que ${effect.amount}.` });
+          break;
+        }
+        applied.push(`PV temporaires : ${state.hp.temp} → ${effect.amount}`);
+        state = { ...state, hp: { ...state.hp, temp: effect.amount } };
         break;
       }
       case "apply_condition":
