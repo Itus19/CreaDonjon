@@ -1,6 +1,6 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs, type SceneNews } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -412,17 +412,26 @@ async function resolveLifeNews(
   supabase: TypedClient,
   params: { scene: SceneState; playerEntityId: string; npcs: TurnContextNpc[] }
 ): Promise<string[]> {
-  const news = nouvellesNonDites(params.scene);
+  const nommees = await nommerLesNouvelles(supabase, { news: nouvellesNonDites(params.scene), playerEntityId: params.playerEntityId, connus: params.npcs });
+  return nommees.map((n) => phraseDeNouvelle(n.nom, n.change));
+}
+
+/** Des allées et venues, sous le nom que le personnage connaît ; une entité que la RLS cache est tue. */
+export async function nommerLesNouvelles(
+  supabase: TypedClient,
+  params: { news: readonly SceneNews[]; playerEntityId: string; connus: readonly { id: string; name: string }[] }
+): Promise<{ nom: string; change: SceneNews["change"] }[]> {
+  const { news } = params;
   if (news.length === 0) return [];
-  const known = new Map(params.npcs.map((n) => [n.id, n.name]));
+  const known = new Map(params.connus.map((n) => [n.id, n.name]));
   const missing = news.filter((n) => n.name === null && !known.has(n.id)).map((n) => n.id);
   if (missing.length > 0) {
     const [entities, knownAs] = await Promise.all([listEntitiesByIds(supabase, missing), knownAsByTarget(supabase, params.playerEntityId)]);
     for (const e of entities) known.set(e.id, knownAs.get(e.id) ?? e.name);
   }
   return news.flatMap((n) => {
-    const name = n.name ?? known.get(n.id);
-    return name ? [phraseDeNouvelle(name, n.change)] : [];
+    const nom = n.name ?? known.get(n.id);
+    return nom ? [{ nom, change: n.change }] : [];
   });
 }
 

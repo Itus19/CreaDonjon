@@ -139,7 +139,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (168 Ko, 26 sections)
+## Solo.dc.html (170 Ko, 26 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|

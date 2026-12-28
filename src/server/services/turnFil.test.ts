@@ -366,3 +366,21 @@ describe("V4-18 — un récit coupé, un tour muet", () => {
     expect(aRaconter([geste, row({ id: "b", seq: 4 })])).toEqual([null, "b"]);
   });
 });
+
+describe("V4-226 — la scène dite par le moteur", () => {
+  const geste = row({ id: "a", seq: 1, payload: { intent: { text: "j'entre" }, facts: ["Le personnage entre."] } });
+  const dite = (du_tour: string, seq: number) =>
+    row({ id: `s-${du_tour}`, seq, kind: "rule_application", actor: "system", payload: { source: "presents", du_tour, scene: { texte: "Voici Le Fanal.", tournures: ["arrivee:0"], moment: { day: 1, hour: 9, minute: 0 }, meteo: null, nouvelles: [] }, changes_text: [] } });
+  const scenes = (evts: SessionEventRow[]) => withTurnSummaries(evts, null).flatMap((i) => (i.kind === "player_action" || i.kind === "roll" ? [i.scene ?? null] : []));
+
+  it("se lit sous le geste ou le jet de son tour, et cède la place à un récit, même coupé", () => {
+    expect(scenes([geste, dite("a", 2)])).toEqual(["Voici Le Fanal."]);
+    expect(scenes([row({ id: "d", seq: 1, kind: "roll" }), dite("d", 2)])).toEqual(["Voici Le Fanal."]);
+    expect(scenes([geste, dite("a", 2), row({ id: "n", seq: 3, kind: "narration", actor: "ai", payload: { from_event: "a", text: "La salle est pleine.", coupe: "delai" } })])).toEqual([null]);
+  });
+
+  it("n'envoie que le texte : ni tournures, ni clé de météo ; un payload abîmé ne casse rien", () => {
+    expect(JSON.stringify(withTurnSummaries([geste, dite("a", 2)], null))).not.toMatch(/tournures|arrivee:0/);
+    expect(scenes([geste, row({ id: "s", seq: 2, kind: "rule_application", actor: "system", payload: { du_tour: "a", scene: { texte: 3 } } })])).toEqual([null]);
+  });
+});

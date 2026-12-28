@@ -514,6 +514,7 @@ export default function SoloScreen({
             redemanderRecit={redemanderRecit}
             tourMuet={!tourEnCours && narrationEtat !== "inconnu" && narrationEtat !== "repond" && narrationEtat !== "sans_recit" && narrationEtat !== "aucun_fournisseur"}
             sansRecit={sansRecit}
+            recitAttendu={tourEnCours && !sansRecit}
           />
           {/* V3.2-20 (option C) : le jet demandé se lance d'ici, sous la phrase du joueur.
               La clé remet la pastille à zéro quand une demande en remplace une autre (dégâts après une attaque),

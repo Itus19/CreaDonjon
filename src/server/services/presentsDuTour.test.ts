@@ -3,6 +3,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+import { lireLaSceneDite } from "@/src/core/rules/texteDeScene";
+import { DEFAULT_CALENDAR } from "@/src/core/calendar/defaultCalendar";
+import { DEFAULT_WORLD_CLIMATE } from "@/src/core/weather/climate";
 
 /** V4-21 — Câblage : quelle scène s'écrit, quelle fiche, quel fait part au journal. Les tirages sont testés dans `src/core/rules/presentsDuTour.test.ts`. */
 
@@ -17,18 +20,22 @@ let blocs: { id: string; entity_id: string; block_type: string; data: unknown; v
 let attitudes: { source_entity_id: string; axes: unknown; shown_axes: unknown }[];
 let etats: { entity_id: string; state: unknown }[];
 let evenements: { payload: Record<string, unknown> }[];
-const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
 let parole: { texte: string; annonce?: string } | null;
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void ecritures.scenes.push(p.state) }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
-vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }].filter((e) => ids.includes(e.id)) }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: "taverne", name: "Le Fanal" }, { id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }].filter((e) => ids.includes(e.id)) }));
 vi.mock("@/src/server/repos/npcKnowledge", () => ({ listNpcKnowledge: async () => [] }));
 vi.mock("@/src/server/services/parolesDuTour", () => ({
   direLaParole: async (_s: unknown, _p: unknown, t: { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }) => (ecritures.tablees.push(t), parole),
 }));
-vi.mock("@/src/server/services/turnContext", () => ({ knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]) }));
+vi.mock("@/src/server/services/turnContext", () => ({
+  knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]),
+  nommerLesNouvelles: async (_s: unknown, p: { news: { id: string; name: string | null; change: string }[] }) => p.news.map((n) => ({ nom: n.name ?? n.id, change: n.change })),
+}));
+vi.mock("@/src/server/services/sceneWeather", () => ({ loadWeatherContext: async () => (ecritures.meteos.push(1), { climate: DEFAULT_WORLD_CLIMATE, seed: 7, calendar: DEFAULT_CALENDAR, roomBlocks: [], buildingHint: true, elevationM: null, biome: null }) }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)) }));
 vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
 vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => etats }));
@@ -85,9 +92,41 @@ describe("presentsDuTour", () => {
     expect(evenements[0]!.payload).not.toHaveProperty("from_event");
   });
 
-  it("sans récit, les faits se lisent dans la ligne du tour", async () => {
-    const r = await presentsDuTour(supabase, { ...base, sansRecit: true });
-    expect(evenements[0]!.payload.changes_text).toEqual(r.faits);
+  it("dit la scène de ce qu'il a décidé (V4-226), sous le nom que le personnage connaît, à tous les crans", async () => {
+    for (const sansRecit of [false, true]) {
+      evenements = [];
+      scene.present[1] = { entityId: ODON, zone: "near" };
+      parole = { texte: "Le vieux buveur refuse le rendez-vous." };
+      await presentsDuTour(supabase, { ...base, sansRecit });
+      const dite = lireLaSceneDite(evenements[0]!.payload.scene)!;
+      expect(dite.texte).toContain("Le vieux buveur");
+      expect(dite.texte).toContain("refuse le rendez-vous.");
+      expect(dite.texte).not.toContain("Odon");
+      // La scène porte les faits : la ligne du tour ne les redit pas.
+      expect(evenements[0]!.payload.changes_text).toEqual([]);
+    }
+  });
+
+  it("nomme le lieu en entrant, et ne relit la météo qu'en entrant ou quand l'heure change", async () => {
+    await presentsDuTour(supabase, { ...base, entre: true });
+    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toContain("Le Fanal");
+    expect(ecritures.meteos).toHaveLength(1);
+    await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
+    expect(ecritures.meteos).toHaveLength(1);
+    scene.time = { day: 1, hour: 20, minute: 0 };
+    evenements.reverse(); // le journal se relit du plus récent au plus ancien
+    await presentsDuTour(supabase, { ...base, eventId: "tour-3" });
+    expect(ecritures.meteos).toHaveLength(2);
+  });
+
+  it("dit un départ une seule fois ; sans récit, la scène le marque dit", async () => {
+    scene.life = { news: [{ id: "x", name: "La mendiante", change: "leave", told: false }] } as unknown as SceneState["life"];
+    await presentsDuTour(supabase, base);
+    expect(lireLaSceneDite(evenements[0]!.payload.scene)!.texte).toContain("La mendiante");
+    expect(ecritures.scenes.at(-1)!.life!.news[0]!.told).toBe(false);
+    await presentsDuTour(supabase, { ...base, eventId: "tour-2", sansRecit: true });
+    expect(lireLaSceneDite(evenements[1]!.payload.scene)!.texte).not.toContain("La mendiante");
+    expect(ecritures.scenes.at(-1)!.life!.news[0]!.told).toBe(true);
   });
 
   it("garde la façon de parler tirée sur la fiche, et la révèle ; celle du wiki l'emporte", async () => {
@@ -118,7 +157,11 @@ describe("presentsDuTour", () => {
     scene.present[1] = { entityId: ODON, zone: "near" };
     scene.assommes = [{ entityId: ODON, locationId: "taverne", reveil: { day: 1, hour: 20, minute: 0 }, zone: "near" }];
     expect(await muet()).toEqual([]);
-    expect(evenements).toEqual([]);
+    // La scène dit le temps qu'il fait, jamais ces gens-là.
+    for (const e of evenements) {
+      expect(e.payload.gestes).toEqual({});
+      expect(lireLaSceneDite(e.payload.scene)?.texte ?? "").not.toMatch(/Loup|buveur|Odon/);
+    }
   });
 
   it("rien en combat, rien pour qui n'est pas MJ de son monde", async () => {

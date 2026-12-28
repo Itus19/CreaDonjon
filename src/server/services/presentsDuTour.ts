@@ -4,9 +4,9 @@ import type { Database, Json } from "@/src/types/database";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { avecHumeurs, parlerConnu } from "@/src/core/rules/observations";
-import { decorEnEntrant, humeurDuMoteur, quiEstAppele, tirerLesPresents, type PresentATirer, type PresentsTires } from "@/src/core/rules/presentsDuTour";
+import { decorEnEntrant, humeurDuMoteur, quiEstAppele, reperesEnEntrant, tirerLesPresents, type PresentATirer, type PresentsTires } from "@/src/core/rules/presentsDuTour";
 import type { SceneState } from "@/src/core/rules/scene";
-import { amitieDansLaScene, archetypeCalcule, graineCalculee } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, archetypeCalcule, graineCalculee, marquerDites } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
 import { zInventoryBlockData } from "@/src/core/schemas/blocks/inventory";
@@ -32,6 +32,8 @@ import { isWorldAdmin } from "@/src/server/services/permissions";
 import { planDeLaPiece } from "@/src/server/services/scenePlan";
 import { drawSketchForScene } from "@/src/server/services/sceneSketches";
 import { readGameSeed } from "@/src/server/services/tableSettings";
+import { lireLaSceneDite, type SceneAuJournal } from "@/src/core/rules/texteDeScene";
+import { direLaSceneDuTour } from "@/src/server/services/sceneDite";
 import { direLaParole } from "@/src/server/services/parolesDuTour";
 import { listNpcKnowledge } from "@/src/server/repos/npcKnowledge";
 import { confidencesPossibles } from "@/src/core/psyche/aveux";
@@ -73,7 +75,7 @@ export interface ParamsPresentsDuTour {
   text: string;
   /** Le personnage vient d'entrer dans cette pièce ou ce lieu. */
   entre: boolean;
-  /** Au cran « sans récit », ces faits se lisent dans la ligne du tour : aucun récit ne les dira. */
+  /** Au cran « sans récit », aucun récit ne dira les allées et venues : la scène dite par le moteur (V4-226) les marque dites. */
   sansRecit: boolean;
 }
 
@@ -94,7 +96,11 @@ export interface ParamsPresentsDuTour {
  *
  * V4-22 : et ce que l'un d'eux dit (`parolesDuTour.ts`).
  *
- * Coût (docs/QUOTAS.md) : la scène, puis huit lectures groupées, un événement ;
+ * V4-226 : et la scène que le moteur dit lui-même de tout cela (`sceneDite.ts`), à
+ * tous les crans. Le fil la montre tant qu'aucun récit n'a raconté le tour.
+ *
+ * Coût (docs/QUOTAS.md) : la scène, puis huit lectures groupées, un événement
+ * (et la météo quand l'heure a changé, `sceneDite.ts`) ;
  * la scène réécrite seulement si un air change (toutes les trois heures de jeu),
  * et rarement une fiche ou un inventaire. Remplace les écritures que le récit
  * structuré provoquait après coup.
@@ -105,8 +111,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
   const scene = await getSceneState(supabase, p.campaignId);
   if (!scene || scene.activeCombatId) return rien;
 
-  const ids = presentsIci(scene)
-    .filter((x) => x.entityId !== p.playerEntityId && !SUIVENT.has(x.disposition ?? "") && !(scene.assommes ?? []).some((a) => a.entityId === x.entityId))
+  const autres = presentsIci(scene).filter((x) => x.entityId !== p.playerEntityId);
+  const ids = autres
+    .filter((x) => !SUIVENT.has(x.disposition ?? "") && !(scene.assommes ?? []).some((a) => a.entityId === x.entityId))
     .map((x) => x.entityId);
   const [graine, presents, derniers] = await Promise.all([readGameSeed(supabase, p.campaignId), lireLesPresents(supabase, p, scene, ids), derniersGestes(supabase, p.sessionId)]);
 
@@ -125,30 +132,34 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   const humeurs = tires.humeurs.filter((h) => humeurDuMoteur((scene.present.find((x) => x.entityId === h.id) ?? scene.sketches.find((s) => s.id === h.id))?.disposition));
   const apres = avecHumeurs(scene, humeurs);
-  if (apres !== scene) {
-    await putSceneState(supabase, { campaignId: p.campaignId, state: apres, updatedBy: p.callerId });
-    sceneARelire = true;
+  const aGarder = p.sansRecit ? marquerDites(apres) : apres;
+  if (aGarder !== scene) {
+    await putSceneState(supabase, { campaignId: p.campaignId, state: aGarder, updatedBy: p.callerId });
+    if (apres !== scene) sceneARelire = true;
   }
 
   await garderCeQuiSeVoit(supabase, p, tires);
 
+  let reperes: string[] = [];
   if (p.entre) {
     const lu = await planDeLaPiece(supabase, scene);
     // Une sortie vers une pièce du wiki garde sa destination pour elle : son nom vient de ce que le personnage connaît (`turnContext`).
-    const decor = lu ? decorEnEntrant(planDuRecitPour(lu, scene, { pcId: p.playerEntityId, roomsVues: [], people: [] }), deriveSeed(graine, "decor", scene.locationId, lu.spaceKey)) : null;
+    if (lu) reperes = reperesEnEntrant(planDuRecitPour(lu, scene, { pcId: p.playerEntityId, roomsVues: [], people: [] }), deriveSeed(graine, "decor", scene.locationId, lu.spaceKey));
+    const decor = decorEnEntrant(reperes);
     if (decor) faits.unshift(decor);
   }
 
   // Après l'écriture de la scène : le tirage d'une esquisse la relit.
+  const phrases: string[] = [];
   const appele = scene.voyage ? null : quiEstAppele(p.text, presents);
   if (appele) {
     const venu = await drawSketchForScene(supabase, { campaignId: p.campaignId, worldId: p.worldId, sessionId: p.sessionId, callerId: p.callerId, ...(appele === "quelqu'un" ? {} : { role: appele }) });
     if (venu.ok) {
-      faits.push(venu.anchored ? `À l'appel du personnage, ${venu.entity.name} entre dans la scène.` : `À l'appel du personnage, une personne entre dans la scène : ${venu.sketch.name} (${venu.sketch.trait}).`);
+      phrases.push(venu.anchored ? `À l'appel du personnage, ${venu.entity.name} entre dans la scène.` : `À l'appel du personnage, une personne entre dans la scène : ${venu.sketch.name} (${venu.sketch.trait}).`);
       sceneARelire = true;
     } else {
       console.warn(`Personne n'a pu répondre à l'appel (${venu.reason})`);
-      faits.push(PERSONNE_NE_VIENT);
+      phrases.push(PERSONNE_NE_VIENT);
     }
   }
 
@@ -157,9 +168,28 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
 
   // V4-22 : une parole au plus, choisie par le moteur ; ce qu'elle change est déjà écrit quand le récit la dit.
   const parole = await direLaParole(supabase, p, { scene: apres, graine, presents, dejaAnnonces: derniers.annonces });
-  if (parole) faits.push(parole.texte);
+  if (parole) phrases.push(parole.texte);
+  faits.push(...phrases);
 
-  if (faits.length > 0 || issue) {
+  let dite: SceneAuJournal | null = null;
+  try {
+    dite = await direLaSceneDuTour(supabase, p, {
+      graine,
+      scene: apres,
+      gestes: tires.faits,
+      presents,
+      // Une bête, un compagnon ou quelqu'un d'inconscient est là aussi : leur compte serait faux, il ne se dit pas.
+      presences: appele || ids.length !== autres.length || presents.length !== ids.length + esquissesIci(scene).length ? null : presents.length,
+      reperes,
+      phrases,
+      avant: derniers.scene,
+    });
+  } catch (erreur) {
+    // Le tour et ses faits sont acquis : il manque seulement ce texte.
+    console.error("Scène impossible à dire", erreur);
+  }
+
+  if (faits.length > 0 || issue || (dite && (dite.texte !== null || dite.meteo !== derniers.scene?.meteo))) {
     await insertSessionEvent(supabase, {
       sessionId: p.sessionId,
       seq: await nextEventSeq(supabase, p.sessionId),
@@ -174,8 +204,9 @@ export async function presentsDuTour(supabase: TypedClient, p: ParamsPresentsDuT
         faits: issue ? [...faits, issue] : faits,
         gestes: Object.fromEntries(tires.faits.map((f) => [f.id, f.geste])),
         ...(parole?.annonce ? { annonce: parole.annonce } : {}),
-        // L'issue du jet a déjà son propre événement, avec son texte.
-        changes_text: p.sansRecit ? faits : [],
+        ...(dite ? { scene: dite } : {}),
+        // La scène dite les porte, et l'issue du jet a son propre événement, avec son texte. Sans elle, les faits se lisent quand même.
+        changes_text: p.sansRecit && !dite ? faits : [],
         hints_text: [],
         ignored_text: [],
       } as unknown as Json,
@@ -192,18 +223,21 @@ export async function faitsDesPresents(supabase: TypedClient, sessionId: string,
 
 const phrases = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x !== "") : []);
 
-/** Ce que les derniers tours ont montré : les gestes de chacun, et les rendez-vous annoncés. */
-async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string> }> {
+/** Ce que les derniers tours ont montré : les gestes de chacun, les rendez-vous annoncés, et la dernière scène dite. */
+async function derniersGestes(supabase: TypedClient, sessionId: string): Promise<{ gestes: Record<string, string[]>; annonces: Set<string>; scene: SceneAuJournal | null }> {
   const vus: Record<string, string[]> = {};
   const annonces = new Set<string>();
+  let scene: SceneAuJournal | null = null;
   for (const e of await listRecentEventsByKind(supabase, sessionId, "rule_application", EVENEMENTS_RELUS)) {
-    const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown } | null;
+    const payload = e.payload as { source?: unknown; gestes?: unknown; annonce?: unknown; scene?: unknown } | null;
     if (payload?.source !== PRESENTS_SOURCE) continue;
+    // Du plus récent au plus ancien : la première lue est la dernière dite.
+    scene ??= lireLaSceneDite(payload.scene);
     if (typeof payload.annonce === "string") annonces.add(payload.annonce);
     if (typeof payload.gestes !== "object" || payload.gestes === null) continue;
     for (const [id, geste] of Object.entries(payload.gestes)) if (typeof geste === "string") (vus[id] ??= []).push(geste);
   }
-  return { gestes: vus, annonces };
+  return { gestes: vus, annonces, scene };
 }
 
 /** Les présents de la pièce qui peuvent agir, avec leur fiche ; puis les esquisses, sans fiche. */

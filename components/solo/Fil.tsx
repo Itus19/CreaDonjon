@@ -227,10 +227,20 @@ function FaitDuMoteur({ fait }: { fait: string }) {
   );
 }
 
-function PlayerActionRow({ item, sansRecit }: { item: Extract<FilItem, { kind: "player_action" }>; sansRecit: boolean }) {
+/** V4-226 — la scène dite par le moteur : le liseré de la narration, dont elle tient la place, au corps des faits. */
+function SceneDite({ texte }: { texte: string }) {
+  return (
+    <p className="max-w-[110ch] border-l-2 border-accent pl-3 text-sm leading-relaxed text-ink">
+      <TexteLie texte={texte} />
+    </p>
+  );
+}
+
+function PlayerActionRow({ item, sansRecit, montrerScene }: { item: Extract<FilItem, { kind: "player_action" }>; sansRecit: boolean; montrerScene: boolean }) {
   return (
     <>
       <p className={`${BULLE_JOUEUR} text-sm text-ink`}>{item.text}</p>
+      {montrerScene && item.scene && <SceneDite texte={item.scene} />}
       {/* V4-225 : sans récit, ce sont les faits du moteur, dans l'ordre où il les a écrits, qui disent le tour. */}
       {sansRecit && item.facts.map((fait, i) => <FaitDuMoteur key={i} fait={fait} />)}
     </>
@@ -242,7 +252,7 @@ function PlayerActionRow({ item, sansRecit }: { item: Extract<FilItem, { kind: "
  * ailleurs pour un tour à jet), puis la carte du jet. Réglage coupé
  * (`montrerIssue`), la carte tait le DD et l'issue : c'est le récit qui les dit.
  */
-function RollRow({ item, montrerIssue }: { item: Extract<FilItem, { kind: "roll" }>; montrerIssue: boolean }) {
+function RollRow({ item, montrerIssue, montrerScene }: { item: Extract<FilItem, { kind: "roll" }>; montrerIssue: boolean; montrerScene: boolean }) {
   const [open, setOpen] = useState(false);
   const label = originLabel(item.origin);
   const faits = montrerIssue ? item.facts : item.facts.map(factSansIssue);
@@ -265,6 +275,7 @@ function RollRow({ item, montrerIssue }: { item: Extract<FilItem, { kind: "roll"
           </ul>
         )}
       </div>
+      {montrerScene && item.scene && <SceneDite texte={item.scene} />}
     </>
   );
 }
@@ -428,6 +439,7 @@ export default function Fil({
   onQueteRepondue = () => {},
   redemanderRecit = null,
   tourMuet = false,
+  recitAttendu = false,
   sansRecit = false,
 }: {
   items: FilItem[] | null;
@@ -448,6 +460,8 @@ export default function Fil({
   redemanderRecit?: ((eventId: string) => Promise<void>) | null;
   /** V4-18 : l'appel du dernier tour a échoué : « Raconter ce tour » s'offre sous lui. */
   tourMuet?: boolean;
+  /** V4-226 : un récit du dernier tour s'écrit ; la scène du moteur attend de savoir s'il aboutit. */
+  recitAttendu?: boolean;
   /** V4-225 : le cran « sans récit » — les faits du moteur remplacent le récit, et l'ouverture ne se redemande pas. */
   sansRecit?: boolean;
 }) {
@@ -478,9 +492,9 @@ export default function Fil({
             case "narration":
               return <NarrationRow key={filRowKey(item)} item={item} raconter={rang > dernierGeste ? raconter : null} />;
             case "player_action":
-              return <PlayerActionRow key={filRowKey(item)} item={item} sansRecit={sansRecit} />;
+              return <PlayerActionRow key={filRowKey(item)} item={item} sansRecit={sansRecit} montrerScene={!recitAttendu || rang < dernierGeste} />;
             case "roll":
-              return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} />;
+              return <RollRow key={filRowKey(item)} item={item} montrerIssue={montrerIssue} montrerScene={!recitAttendu || rang < dernierGeste} />;
             case "rule_application":
               return <RuleApplicationRow key={filRowKey(item)} item={item} />;
             case "opening":
