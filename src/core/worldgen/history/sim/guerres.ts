@@ -3,9 +3,11 @@ import * as Co from "./couches";
 import { oublierLesGuerresLues, pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { facteurDeGuerre } from "./moeurs";
+import { rapportDesFois } from "./religions";
 import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
+import { interditQuiPrive } from "./vice";
 import type { HistoryEvent } from "../simulate";
 import { changementPermis, changerDeMaitre, type TravailPolitique } from "./politique";
 import { effetDe } from "./reponses";
@@ -46,7 +48,14 @@ const RAPPORT_MAX = 2;
 /** Une famine dans plus d'une ville sur quatre de l'attaquant, aucune chez l'autre : la disette pousse à la guerre. */
 const DISETTE_PART = 0.25;
 /** V4-40 — le voisin a du métal, du sel ou des gemmes que l'on n'a pas chez soi. */
-const CONVOITISE = 1.2;
+const RESSOURCE = 1.2;
+/** V4-52 — l'un des deux persécute la foi de l'autre : la guerre n'en vient qu'un peu plus souvent, mais c'est au nom de la foi qu'on la déclare. */
+const GUERRE_DE_FOI = 1.1;
+const FOI_INVOQUEE = 1.5;
+/** V4-103 — la denrée altérée du voisin, quand on n'en a pas, pousse à la guerre. */
+const CONVOITISE = 1.8;
+/** V4-217 — le voisin interdit la drogue que l'État vend lui-même. */
+const COMMERCE_PERDU = 1.6;
 /** Au-dessus de 0,6, deux États sont alliés ; l'allié entre en guerre avec la chance `relation`. */
 const ALLIANCE = 0.6;
 /** Au plus deux guerres à la fois par État. */
@@ -54,6 +63,8 @@ const GUERRES_MAX = 2;
 /** Dix ans sans guerre après une paix entre les deux mêmes États, sauf rancune de poids 3. */
 const TREVE = 10;
 const RANCUNE_TENACE = 3;
+/** V4-52 — même une rancune tenace laisse passer ces années : on ne lève pas une armée au lendemain d'une paix. */
+const TREVE_MINIMALE = 5;
 /** Un vassal ne se lève pas contre son suzerain tant que la stabilité du suzerain dépasse 0,4. */
 const SUZERAIN_FORT = 0.4;
 /** L'aléa d'une année de guerre. */
@@ -104,6 +115,8 @@ export interface TravailGuerres {
   recette: Float64Array;
   /** Par paire d'États (`a × S + b`) : en guerre l'un contre l'autre. */
   contre: Uint8Array;
+  /** V4-103 — par État : la plus petite ville qu'il tient où l'on produit une denrée altérée, −1 : aucune. */
+  convoitee: Int32Array;
   /** Les villes candidates d'un siège (réutilisé). */
   candidates: number[];
   /** Le nom de chaque ville (villes de la carte et emplacements libres), pour nommer un État né d'une sécession. */
@@ -123,6 +136,7 @@ export function travailGuerres(world: AbstractWorld, state: WorldSimState, monde
     nbGuerres: new Int32Array(S),
     recette: new Float64Array(S),
     contre: new Uint8Array(S * S),
+    convoitee: new Int32Array(S),
     candidates: [],
     noms: (() => {
       const nom = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
@@ -146,7 +160,7 @@ export function forceDe(pop: number, tresor: number, stabilite: number): number 
  * La chance par an qu'un État `a` déclare la guerre à son voisin `b` (pur),
  * et le facteur le plus lourd, qui en est la cause.
  */
-export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; convoitise?: boolean }): {
+export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; /** V4-103 : l'autre tient une denrée altérée, l'attaquant aucune. */ convoitise?: boolean; ressource?: boolean; foi?: boolean; /** V4-217 : son interdit prive l'attaquant d'un commerce. */ commerce?: boolean }): {
   chance: number;
   cause: NonNullable<GuerreSim["cause"]>;
 } {
@@ -166,7 +180,13 @@ export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune
   peser("disette", termes.disette ? 2 : 1);
   peser("hostilite", 1 - termes.relation);
   peser("expansion", termes.expansionnisme);
-  if (termes.convoitise) peser("convoitise", CONVOITISE);
+  peser("convoitise", termes.convoitise ? CONVOITISE : 1);
+  peser("commerce", termes.commerce ? COMMERCE_PERDU : 1);
+  if (termes.ressource) peser("ressource", RESSOURCE);
+  if (termes.foi) {
+    chance *= GUERRE_DE_FOI;
+    if (FOI_INVOQUEE > pire) cause = "foi";
+  }
   return { chance, cause };
 }
 
@@ -199,6 +219,12 @@ function prolonger(state: WorldSimState, cle: string, debut: number, year: numbe
   else if (periodes !== undefined) periodes.push([debut, year]);
   else state.busy.set(cle, [[debut, year]]);
   oublierLesGuerresLues(state);
+}
+
+/** La cause d'une guerre, telle que le journal la garde. */
+function causeDeLaGuerre(w: GuerreSim): Cause | undefined {
+  if (w.cause === null) return undefined;
+  return w.cause === "convoitise" ? { kind: "convoitise", siteId: w.convoitee ?? "", because: w.because } : { kind: w.cause, because: w.because };
 }
 
 /** Les membres d'un camp (le chef d'abord). */
@@ -532,7 +558,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
   if (!w.imposee) {
     emit(
       { kind: "war", year: w.debut, endYear: year, attackers, defenders, name: null, imposed: false },
-      w.cause === null ? undefined : { kind: w.cause, because: w.because },
+      causeDeLaGuerre(w),
     );
   }
   // V4-223 : la paix a pour cause la guerre qu'elle clôt (même identifiant que l'événement de guerre, imposée ou non).
@@ -543,7 +569,7 @@ function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: Mo
 }
 
 /** Ouvre une guerre entre les chefs `a` (l'attaquant) et `b`, avec leurs alliés. */
-function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[] }): void {
+function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies: [number[], number[]], t: TravailGuerres, options: { imposee: boolean; fin: number | null; cause: GuerreSim["cause"]; because: string[]; convoitee?: string }): void {
   const S = state.states.length;
   const w: GuerreSim = {
     chefs: [a, b],
@@ -559,6 +585,7 @@ function ouvrir(state: WorldSimState, year: number, a: number, b: number, allies
     prisesEn: [],
     cause: options.cause,
     because: options.because,
+    ...(options.convoitee ? { convoitee: options.convoitee } : {}),
     cles: [],
   };
   for (const x of camp(w, 0)) {
@@ -600,6 +627,7 @@ export function assurerTailleGuerres(state: WorldSimState, t: TravailGuerres): v
   t.nbGuerres = new Int32Array(S);
   t.recette = new Float64Array(S);
   t.contre = new Uint8Array(S * S);
+  t.convoitee = new Int32Array(S);
 }
 
 export function stepGuerres(state: WorldSimState, year: number, graine: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
@@ -672,6 +700,11 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
   // V4-40 : ce que chaque État tire de ses villes, un bit par ressource convoitée.
   const tresors = new Uint8Array(S);
   for (let i = 0; i < pol.maitre.length; i++) if (pol.maitre[i] >= 0 && state.sites[i].founded) tresors[pol.maitre[i]] |= monde.ressources[i] & CONVOITEES;
+  t.convoitee.fill(-1);
+  for (let i = 0; i < monde.alteree.length; i++) {
+    const e = pol.maitre[i];
+    if (monde.alteree[i] === 1 && state.sites[i].founded && e >= 0 && t.convoitee[e] < 0) t.convoitee[e] = i;
+  }
   for (let a = 0; a < S; a++) {
     if (!vivant(state, a) || t.nbGuerres[a] >= GUERRES_MAX) continue;
     for (let b = a + 1; b < S; b++) {
@@ -682,8 +715,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const ra = rancuneContre(state, a, b);
       const rb = rancuneContre(state, b, a);
       const paix = g.dernierePaix[a][b];
-      // V4-50 : même la rancune d'un sac ne rouvre pas la guerre l'année où l'on signe.
-      if (paix === year) continue;
+      if (paix !== null && year - paix < TREVE_MINIMALE) continue;
       if (paix !== null && year - paix < treveEntre(state, monde, tp.capitale[a], tp.capitale[b]) && Math.max(ra, rb) < RANCUNE_TENACE) continue;
       // Un vassal ne se lève contre son suzerain que si celui-ci vacille, ou s'il est devenu plus stable que lui
       // (troisième partie : la révolte d'un vassal est une guerre) ; le suzerain n'attaque pas son vassal.
@@ -693,8 +725,11 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         if (state.states[s].stabilite > SUZERAIN_FORT && state.states[v].stabilite <= state.states[s].stabilite) continue;
       }
       const disette = (x: number, y: number) => tp.villes[x] > 0 && tp.affamees[x] / tp.villes[x] > DISETTE_PART && tp.affamees[y] === 0;
-      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: (tresors[b] & ~tresors[a]) !== 0 });
-      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: (tresors[a] & ~tresors[b]) !== 0 });
+      // V4-52 : deux trônes de foi différente, dont l'un au moins persécute celle de l'autre.
+      const [fa, fb] = [state.religions?.religionDEtat[a] ?? -1, state.religions?.religionDEtat[b] ?? -1];
+      const foi = fa >= 0 && fb >= 0 && fa !== fb && (rapportDesFois(state, tp.capitale[a], a, fb) === "persecution" || rapportDesFois(state, tp.capitale[b], b, fa) === "persecution");
+      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: t.convoitee[b] >= 0 && t.convoitee[a] < 0, ressource: (tresors[b] & ~tresors[a]) !== 0, foi, commerce: interditQuiPrive(state, b, a, year) !== null });
+      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: t.convoitee[a] >= 0 && t.convoitee[b] < 0, ressource: (tresors[a] & ~tresors[b]) !== 0, foi, commerce: interditQuiPrive(state, a, b, year) !== null });
       const k = a * S + b;
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre
@@ -702,6 +737,9 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       // V4-35 : une capitale qui aime la force déclare plus souvent, une capitale paisible moins.
       let cab = ab.chance * facteurDeGuerre(state, tp.capitale[a]) * effetDe(state, tp.capitale[a], "guerre");
       let cba = ba.chance * facteurDeGuerre(state, tp.capitale[b]) * effetDe(state, tp.capitale[b], "guerre");
+      // V4-52 : un trésor si creux qu'il ferait demander la paix aussitôt ne paie pas une armée ; depuis la dette (V4-48), ces guerres d'un an se rouvraient sans fin.
+      if (state.economie.tresor[a] < PAIX_TRESOR) cab = 0;
+      if (state.economie.tresor[b] < PAIX_TRESOR) cba = 0;
       if (year >= tp.convergence) {
         if (u >= (1 + GAIN_GUERRE) * Math.max(cab, cba)) continue;
         cab *= 1 + GAIN_GUERRE * gainDeLaCarte(state, monde, tp, t, a, b);
@@ -720,7 +758,7 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
       const pris = new Set([a, b]);
       const alliesAtt = suivre(state, att, def, graine, k, pris, t);
       const alliesDef = suivre(state, def, att, graine, k + S * S, pris, t);
-      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : [] });
+      ouvrir(state, year, att, def, [alliesAtt, alliesDef], t, { imposee: false, fin: null, cause: choix.cause, because: choix.cause === "rancune" ? sourcesDeRancune(state, att, def) : choix.cause === "commerce" ? [interditQuiPrive(state, def, att, year) ?? ""].filter((id) => id !== "") : [], ...(choix.cause === "convoitise" ? { convoitee: monde.siteIds[t.convoitee[def]] } : {}) });
     }
   }
 }
@@ -739,7 +777,7 @@ export function finishGuerres(state: WorldSimState, emit: Emit): void {
         name: null,
         imposed: false,
       },
-      w.cause === null ? undefined : { kind: w.cause, because: w.because },
+      causeDeLaGuerre(w),
     );
   }
 }

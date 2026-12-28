@@ -97,13 +97,13 @@ export function betesDuPays(c: Contree, date: DateDeNature, prelevements: readon
 // ——— Les signes ———
 
 const SANS_EMPREINTES = /snake|swarm|hawk|eagle|wasp|spider|bat$|scorpion|vulture/;
+export const laisseDesTraces = (a: Pick<Animal, "key">): boolean => !SANS_EMPREINTES.test(a.key);
 
 /** Des traces sur le chemin : la bête d'ici qui les a laissées. `null` : aucune qui en laisse. */
 export function phraseDesTraces(c: PaysDesBetes, seed: number, terre: TerreDesBetes = TERRE_ORDINAIRE): string | null {
-  const laisse = (a: Animal) => !SANS_EMPREINTES.test(a.key);
   const rng = new SeededRng(deriveSeed(seed, "traces"));
-  const ordinaires = ANIMALS.filter((a) => (a.role === "predator" || a.role === "big_game") && !estAlteree(a.key) && laisse(a) && vitIci(a, c));
-  const betes = choisirLeGroupe(ordinaires, formesDIci(terre, (a) => vitIci(a, c)).filter(laisse), terre.niveau, rng);
+  const ordinaires = ANIMALS.filter((a) => (a.role === "predator" || a.role === "big_game") && !estAlteree(a.key) && laisseDesTraces(a) && vitIci(a, c));
+  const betes = choisirLeGroupe(ordinaires, formesDIci(terre, (a) => vitIci(a, c)).filter(laisseDesTraces), terre.niveau, rng);
   if (betes.length === 0) return null;
   const a = betes[rng.nextInt(betes.length)]!;
   const nom = deNom(a.name.toLowerCase());

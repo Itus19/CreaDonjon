@@ -55,6 +55,11 @@ export function partenairesVigilant(lignes: readonly LigneVigilant[], vigilantId
     .map((l) => ({ id: l.id, label: l.label, initiative: l.initiative!, neutralise: neutralise(l) }));
 }
 
+/** « Aussitôt après avoir joué l'Initiative » : l'offre ne se montre qu'une fois son jet fait, et s'il y a avec qui échanger. */
+export function offreAMontrer(lignes: readonly LigneVigilant[], vigilantId: string): boolean {
+  return lignes.some((l) => l.id === vigilantId && l.initiative !== null) && partenairesVigilant(lignes, vigilantId).length > 0;
+}
+
 export type RefusVigilant = "introuvable" | "pas_un_allie" | "neutralise" | "sans_initiative";
 
 /** Les deux rangs échangés, ou la raison du refus. */

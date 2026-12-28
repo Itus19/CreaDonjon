@@ -9,7 +9,10 @@ import type { AbstractWorld, WorldLink, WorldSite } from "../worldgen/world";
 import { FAMILLES_DE_DENREES } from "./familles";
 import { OBJETS_SANS_FAMILLE, familleDeLObjet } from "./objets";
 import { familleDuPlat } from "./plats";
-import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, facteurEnBonneMonnaie, marchesDuMonde } from "./prix";
+import { FACTEUR_MAX, FACTEUR_MIN, appliquerLeMarche, commerceDuMonde, facteurEnBonneMonnaie, facteurPourQuiVend, marchesDuMonde } from "./prix";
+import { coursDe, coursDeLaVille, denreeEnGros } from "./negoce";
+import { reventeIci } from "./comptoir";
+import { ENCADRE, INTERDIT, LIBRE, TAXE, TENU } from "../worldgen/vice";
 
 function ville(id: string, biome: Biome, extra: { alt?: number; cote?: boolean; etat?: string; pop?: number } = {}): WorldSite {
   return {
@@ -202,5 +205,51 @@ describe("V4-48 — une monnaie affaiblie", () => {
     const calme = marchesDuMonde(MONDE, histoire({}))("plaine")!;
     const trouble = marchesDuMonde(MONDE, crise)("plaine")!;
     for (const f of FAMILLES_DE_DENREES) expect(facteurEnBonneMonnaie(trouble[f])).toBeCloseTo(calme[f].facteur);
+  });
+});
+
+describe("V4-217 — les drogues et la loi", () => {
+  /** Le pavot pousse dans la plaine ; la mine, à 600 km, n'en a pas. */
+  const loin: AbstractWorld = { ...MONDE, links: [route("mine", "plaine", 600)] };
+  const lois = (a: number, b: number) => histoire({ states: [["s-a", 0.8, null], ["s-b", 0.8, null]], vice: { states: [["s-a", [a, 0, 0, 0]], ["s-b", [b, 0, 0, 0]]], towns: [] } });
+  const opium = denreeEnGros("opium")!;
+
+  it("l'opium pousse là où pousse le pavot, et se vend loin de là, plus cher", () => {
+    const commerce = commerceDuMonde(loin, undefined);
+    const ici = coursDe(commerce, "plaine", opium)!;
+    const la = coursDe(commerce, "mine", opium)!;
+    expect(ici.niveau).toBe("abondant");
+    expect(la.niveau).not.toBe("penurie");
+    expect(priceCp(la.prix)).toBeGreaterThan(priceCp(ici.prix) * 1.5);
+    expect(coursDeLaVille(commerce, "mine").map((c) => c.denree.cle)).toContain("opium");
+  });
+
+  it("une taxe, un permis ou une régie montent le prix, sans que l'on vende plus cher soi-même", () => {
+    const dixJours: AbstractWorld = { ...MONDE, links: [route("mine", "plaine", 400)] };
+    const [libre, taxe, encadre, tenu] = [LIBRE, TAXE, ENCADRE, TENU].map((s) => commerceDuMonde(dixJours, lois(s, 0)).nommee("mine", "opium")!);
+    expect(taxe.facteur).toBeCloseTo(libre.facteur * 1.3);
+    expect(encadre.facteur).toBeCloseTo(libre.facteur * 1.2);
+    expect(tenu.facteur).toBeCloseTo(libre.facteur * 1.5);
+    expect(tenu.raison).toBe("regie");
+    expect(taxe.raison).toBe("taxe");
+    expect(facteurPourQuiVend(tenu)).toBeCloseTo(facteurPourQuiVend(libre));
+    // La loi d'un pays ne passe pas la frontière, et ne touche que les drogues.
+    expect(commerceDuMonde(MONDE, lois(TENU, 0)).nommee("plaine", "opium")!.raison).toBeNull();
+    expect(commerceDuMonde(MONDE, lois(TENU, 0)).marche("mine")!.iron.facteur).toBe(commerceDuMonde(MONDE, lois(0, 0)).marche("mine")!.iron.facteur);
+  });
+
+  it("sous un interdit, rien ne s'achète ni ne se vend au grand jour ; le marché noir en veut bien plus", () => {
+    const commerce = commerceDuMonde(MONDE, lois(INTERDIT, 0));
+    const cote = commerce.nommee("mine", "opium")!;
+    expect(cote).toMatchObject({ politique: "ban", raison: "interdit" });
+    expect(cote.facteur).toBeGreaterThanOrEqual(commerceDuMonde(MONDE, lois(0, 0)).nommee("mine", "opium")!.facteur * 1.5);
+    expect(coursDeLaVille(commerce, "mine").filter((c) => c.denree.famille === "drugs")).toEqual([]);
+    const chique: PriceListOffer = { id: "other-9", label: "Chique de khat", group: "other", price: { amount: 2, coin: "sp" }, family: "drugs" };
+    const { offers, ecarts } = appliquerLeMarche([chique], commerce.marche("mine"));
+    expect(offers).toEqual([]);
+    expect(ligneDuMarcheFr(ecarts[0])).toBe("Il n'y a plus rien à vendre ici du côté des drogues : la loi du pays interdit la vente des drogues.");
+    const vente = { scene: null, commerce, siteId: "mine", ouvert: true };
+    expect(reventeIci({ ...vente, objet: { ruleKey: null, prixCp: 100, lot: null, famille: "drugs" } }).resaleCp).toBeNull();
+    expect(reventeIci({ ...vente, siteId: "plaine", objet: { ruleKey: null, prixCp: 100, lot: null, famille: "drugs" } }).resaleCp).toBeGreaterThan(0);
   });
 });

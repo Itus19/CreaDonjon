@@ -153,6 +153,8 @@ const TEINTES: Record<TimelineEntryKind, TeinteGenre> = {
   climate: "neutre",
   // V4-36 — une société change : ce n'est ni un malheur ni un bonheur.
   society: "neutre",
+  // V4-52 — la foi, du côté de ce qui se joue à voix basse.
+  faith: "gm",
 };
 
 export function teinteGenre(kind: TimelineEntryKind): TeinteGenre {
@@ -190,6 +192,7 @@ const SIGNES: Record<TimelineEntryKind, string> = {
   treaty: "=",
   climate: "~",
   society: "¶",
+  faith: "∴",
 };
 
 export function signeGenre(kind: TimelineEntryKind): string {
@@ -202,7 +205,7 @@ export function signeGenre(kind: TimelineEntryKind): string {
  * signe et la teinte d'une famille sont ceux de son genre représentant.
  * Filtrer n'est jamais cacher (règle 6) : les entrées sont déjà autorisées.
  */
-export const FAMILLES_DE_FRISE = ["guerres", "catastrophes", "migrations", "economie", "politique", "climat", "fondations", "personnes"] as const;
+export const FAMILLES_DE_FRISE = ["guerres", "catastrophes", "migrations", "economie", "politique", "climat", "fondations", "croyances", "personnes"] as const;
 export type FamilleDeFrise = (typeof FAMILLES_DE_FRISE)[number];
 
 const FAMILLE: Record<TimelineEntryKind, FamilleDeFrise> = {
@@ -219,6 +222,7 @@ const FAMILLE: Record<TimelineEntryKind, FamilleDeFrise> = {
   treaty: "politique",
   climate: "climat",
   society: "politique",
+  faith: "croyances",
   famine: "climat",
   founding: "fondations",
   ruin: "fondations",
@@ -240,6 +244,7 @@ const REPRESENTANT: Record<FamilleDeFrise, TimelineEntryKind> = {
   politique: "revolt",
   climat: "climate",
   fondations: "founding",
+  croyances: "faith",
   personnes: "death",
 };
 

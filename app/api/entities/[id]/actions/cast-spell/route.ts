@@ -29,6 +29,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     spellKey: body.spellKey,
     slotLevel: body.slotLevel,
     critical: body.critical,
+    ...(body.convertTo ? { convertirEn: body.convertTo } : {}),
     actorUserId: userId,
     locale,
     // V4-110 (Maître des ombres) : la lumière à sa place, toutes les sources lues.

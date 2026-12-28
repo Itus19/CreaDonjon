@@ -1,9 +1,13 @@
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
+import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
+import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
 import { eventId, idOf } from "./journal";
+import type { MondeSim } from "./monde";
+import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
@@ -37,6 +41,9 @@ function fleauxAPlat(fleaux: readonly (readonly [number, string, number])[]): nu
   }
   return out;
 }
+
+/** Un courant suivi par moins d'une personne sur vingt ne se voit pas. */
+const FOI_VISIBLE = 0.05;
 
 export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate: HistorySummary["climate"]): HistorySummary {
   const { state, monde, journal } = sim;
@@ -130,6 +137,9 @@ export const FAMINE_RECENTE_ANS = 2;
 export const EPIDEMIE_RECENTE_ANS = 5;
 /** V4-48 — une monnaie se remarque dès que les prix ont monté d'un vingtième. */
 export const PRIX_NOTABLE = 1.05;
+/** V4-217 — en dessous, une ville est ordinaire et le résumé ne la nomme pas (en centièmes). */
+export const PART_NOTABLE = 5;
+export const VICE_NOTABLE = 8;
 /** Les réfugiés comptent s'ils sont arrivés depuis moins de tant d'années. */
 export const REFUGIES_ANS = 10;
 
@@ -242,6 +252,8 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[siteId, marques] as [string, typeof marques]];
   });
 
+  const foi = state.religions && croyancesAuPresent(state, monde);
+
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
   const money = mon
@@ -258,6 +270,19 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     if (!s?.founded || s.mort !== null) return [];
     return siens.map((x) => [s.id, POLITIQUES.indexOf(x.politique), FAMILLES_DE_DENREES.indexOf(x.famille), x.depuis]);
   });
+  // V4-217 : le statut des commerces de l'ombre, et les villes où la drogue ou le vice pèsent plus que d'ordinaire.
+  const vic = state.vice;
+  const vice: NonNullable<HistorySummary["present"]>["vice"] = vic && {
+    states: state.states.flatMap((s, e): Array<[string, [number, number, number, number]]> => {
+      const st = vic.statut[e];
+      return s.founded && s.mort === null && st?.length === 4 ? [[s.id, [st[0], st[1], st[2], st[3]]]] : [];
+    }),
+    towns: monde.siteIds.flatMap((id, i): Array<[string, number, number]> => {
+      const part = Math.round(vic.consommateurs[i] * 100);
+      const poids = Math.round(vic.vice[i] * 100);
+      return state.sites[i].founded && (part >= PART_NOTABLE || poids >= VICE_NOTABLE) ? [[id, part, poids]] : [];
+    }),
+  };
 
   // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
   const nat = state.nature;
@@ -268,5 +293,30 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}) };
+}
+
+/** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
+function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNullable<HistorySummary["present"]>, "creeds" | "faiths"> {
+  const r = state.religions!;
+  const t = { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])) };
+  const rangs = new Map<number, number>();
+  const rang = (k: number) => {
+    if (!rangs.has(k)) rangs.set(k, rangs.size);
+    return rangs.get(k)!;
+  };
+  const faiths = monde.siteIds.flatMap((siteId, i) => {
+    const premier = state.sites[i].founded ? religionPremiere(r, i) : -1;
+    if (premier < 0) return [];
+    const part = (k: number) => r.parts[i * r.capacite + k];
+    const maitre = state.politique.maitre[i] ?? -1;
+    const autres = r.ids.map((_, k) => k).filter((k) => k !== premier && part(k) >= FOI_VISIBLE).sort((a, b) => part(b) - part(a) || a - b);
+    const ici = [premier, ...autres.slice(0, FOIS_MAX - 1)].map((k): [number, number, number] => {
+      const statut = k === premier ? "first" : maitre >= 0 && rapportDesFois(state, capitaleDe(state, t, maitre), maitre, k) === "persecution" ? "hidden" : "tolerated";
+      return [rang(k), Math.max(1, Math.round(part(k) * 10)), STATUTS_DE_FOI.indexOf(statut)];
+    });
+    return [[siteId, ici] as [string, typeof ici]];
+  });
+  const creeds = [...rangs.keys()].map((k): [string, string, string | null, number[]] => [r.ids[k], r.noms[k], r.racine[k] === k ? null : r.noms[r.racine[k]], r.ecarts[k]]);
+  return { creeds, faiths };
 }

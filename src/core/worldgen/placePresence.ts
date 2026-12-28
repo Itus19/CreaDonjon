@@ -27,6 +27,10 @@ function normalize(text: string): string {
 
 /** Mots qui désignent un type de lieu, du plus précis au plus vague (une « taverne-auberge » est une auberge). */
 const PLACE_WORDS: readonly (readonly [OccupantPlaceType, readonly string[]])[] = [
+  ["smoking_den", ["fumerie", "fumerie d opium"]],
+  ["gambling_house", ["tripot", "maison de jeu", "maison de jeux", "salle de jeu", "salle de jeux"]],
+  ["brothel", ["maison close", "maison de passe", "bordel", "lupanar"]],
+  ["fighting_pit", ["fosse de combat", "fosse de combats", "fosse aux combats", "combats clandestins"]],
   ["inn", ["auberge", "hostellerie", "hotellerie", "relais"]],
   ["tavern", ["taverne", "estaminet", "cabaret", "gargote", "bar"]],
   ["temple", ["temple", "chapelle", "sanctuaire", "eglise", "abbaye", "monastere"]],
@@ -144,6 +148,12 @@ const TRADE_LABELS: Record<string, string> = {
   artisan: "artisan·e",
   apprentice: "apprenti·e",
   hermit: "ermite",
+  den_keeper: "tenancier·ère",
+  den_staff: "serveur·euse",
+  croupier: "croupier·ère",
+  courtesan: "courtisan·e",
+  pit_master: "maître·sse des combats",
+  pit_fighter: "lutteur·euse",
 };
 
 /** V4-40 — qui travaille de ses mains fait un métier du lieu : on dit « mineur·euse » plutôt que « journalier·ère » dans une ville de mines. */
@@ -170,6 +180,14 @@ export function occupantLabel(o: Pick<Occupant, "role" | "trade" | "archetype" |
             ? `de passage, ${archetype}`
             : "client·e de passage";
   return `${who}, ${AGE_LABELS[o.ageBand]}${espece ? ` (${espece.toLowerCase()})` : ""}`;
+}
+
+const SIGNES_DE_CONSOMMATION = ["le regard vitreux", "les mains qui tremblent", "une odeur douceâtre dans les vêtements", "les pupilles trop larges"] as const;
+
+/** V4-217 — ce qu'on voit d'une personne calculée : son mode de vie, et le signe qu'elle porte si elle consomme une drogue. */
+export function occupantTrait(o: Pick<Occupant, "archetype" | "seed" | "consomme">): string {
+  const archetype = archetypeParCle(o.archetype)?.label ?? o.archetype;
+  return o.consomme ? `${archetype}, ${SIGNES_DE_CONSOMMATION[o.seed % SIGNES_DE_CONSOMMATION.length]}` : archetype;
 }
 
 /** Qui est arrivé, qui est parti, entre deux listes d'identifiants (dans l'ordre de la liste d'après, puis d'avant). */

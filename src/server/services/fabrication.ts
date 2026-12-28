@@ -376,7 +376,7 @@ export async function tourDeFabrication(
     // V4-100 : le reste d'une bête altérée que la phrase nomme, même pour un objet magique dont les matières restent à trouver.
     const reliquat = pied ? null : resteDeBetePourLOuvrage(supabase, { ...agit, texte: params.texte, inventaire, outils: plan.outils, magique: plan.matieresATrouver, coutCp: cout });
     const apport = reliquat ?? plantes;
-    const deQuoi = reliquat ? "restes de bête" : "plantes du sac";
+    const deQuoi = reliquat ? "restes de bête" : pied ? "matières altérées" : "plantes du sac";
     const reste = cout - (apport?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
       const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
@@ -397,7 +397,7 @@ export async function tourDeFabrication(
       const tri = await apport.payer();
       if (!tri) return { minutes: null, jours: 0, faits: [`Impossible de prendre les ${deQuoi} pour ${plan.nom} : le sac a changé, recommence.`] };
       inventaire = (await loadInventory(supabase, ctx.entityId))?.data ?? inventaire;
-      faits.push(...tri, `${reliquat ? "Restes de bête employés" : "Plantes du sac prises"} pour ${plan.nom} : ${reliquat ? "ils" : "elles"} valent ${formatCpFr(apport.valeurCp)}.`);
+      faits.push(...tri, `${reliquat ? "Restes de bête employés" : pied ? "Matières altérées prises" : "Plantes du sac prises"} pour ${plan.nom} : ${reliquat ? "ils" : "elles"} valent ${formatCpFr(apport.valeurCp)}.`);
     }
     if (reste > 0) {
       const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(reste).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });

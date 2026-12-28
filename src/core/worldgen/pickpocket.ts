@@ -29,7 +29,7 @@ import { enInstant } from "./agenda";
  */
 
 /** Les lieux où la foule permet de frôler quelqu'un sans qu'il s'en étonne. */
-const LIEUX_DE_FOULE: readonly OccupantPlaceType[] = ["market", "tavern", "inn"];
+const LIEUX_DE_FOULE: readonly OccupantPlaceType[] = ["market", "tavern", "inn", "gambling_house", "fighting_pit"];
 /** La chance par heure passée dans la foule, avant le régime (le facteur du vol à la tire du catalogue). */
 const CHANCE_PAR_HEURE = 0.012;
 const CHANCE_MAX = 0.2;
@@ -139,6 +139,10 @@ const LIEU_DIT: Record<OccupantPlaceType, string> = {
   barracks: "à la caserne",
   workshop: "à l'atelier",
   hermitage: "à l'ermitage",
+  smoking_den: "à la fumerie",
+  gambling_house: "autour des tables de jeu",
+  brothel: "à la maison close",
+  fighting_pit: "dans la presse, au bord de la fosse",
 };
 
 /**

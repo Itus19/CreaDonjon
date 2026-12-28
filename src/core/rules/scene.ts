@@ -149,6 +149,14 @@ export const zConvoqueEnScene = z.object({
   compagnon: z.literal(true).optional(),
   /** V4-197 (Fureur bestiale) : le dé que la Marque du chasseur de son maître ajoute à sa première touche du tour. */
   marqueDuMaitre: z.object({ count: z.number().int().min(1).max(4), faces: z.number().int().min(1).max(20) }).optional(),
+  /** V4-197 (Asservissement) : les dés de plus de sa première touche du tour sur une créature sous un effet de son maître (préfixe de l'id). */
+  /** V4-197 (Convocation d'aberration) : la Régénération de sa forme, au début de son tour s'il a au moins 1 PV. */
+  regeneration: z.object({ nom: z.string().min(1).max(80), pv: z.number().int().min(1).max(100) }).optional(),
+  /** V4-197 (Convocation d'aberration) : l'aura de sa forme, au début de son tour s'il peut agir (sauvegarde ou dégâts). */
+  aura: z
+    .object({ nom: z.string().min(1).max(80), metres: z.number().min(0).max(30), ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), type: z.string().min(1).max(40) })
+    .optional(),
+  contreMarque: z.object({ effectPrefix: z.string().min(1).max(40), count: z.number().int().min(1).max(10), faces: z.number().int().min(2).max(12), damageType: z.string().min(1).max(40) }).optional(),
   /** V4-197 (Charge de la bête des terres) : le coup à élan de sa frappe, lu dans son texte (`chargeDuTexte`). */
   charge: z.object({ minM: z.number().min(0).max(60), des: z.object({ count: z.number().int().min(1).max(10), faces: z.number().int().min(1).max(20) }), renverseJusqua: z.enum(TAILLES).nullable() }).optional(),
   /** V4-184 : ses actions bonus chiffrées au lancer (Regard fiélon, Contact guérisseur de la monture d'outre-monde). */
