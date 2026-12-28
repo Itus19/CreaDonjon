@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 let facettes = new Set<string>();
-const lireLeBloc = vi.fn(async () => [{ data: VILLE }]);
+const lireLeBloc = vi.fn(async (): Promise<{ data: object }[]> => [{ data: VILLE }]);
 vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map([["ville", facettes]]) }));
 vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypeForEntities: lireLeBloc }));
 
@@ -24,6 +24,15 @@ describe("lireLesLoisConnues — V4-47", () => {
     facettes = new Set(["ac"]);
     expect(await lire()).toBeNull();
     expect(lireLeBloc).not.toHaveBeenCalled();
+  });
+
+  it("V4-87 : dit ce qu'il sait du commerce réglé, et rien des denrées qu'il ignore", async () => {
+    lireLeBloc.mockResolvedValue([{ data: { ...VILLE, history_present: { ...VILLE.history_present, edicts: [{ policy: "monopoly", family: "salt", since: 290 }, { policy: "tax", family: "drink", since: 300 }] } } }]);
+    facettes = new Set(["edict:salt"]);
+    expect(await lire()).toMatchObject({ lois: [], commerce: ["Monopole du sel, depuis l'an 290 : une seule maison a le droit de vendre, et elle vend cher."] });
+    // L'édit appris a été levé : la page n'en dit plus rien.
+    lireLeBloc.mockResolvedValue([{ data: VILLE }]);
+    expect(await lire()).toBeNull();
   });
 
   it("n'envoie que les délits appris, en mots, et dit qu'il en reste (règle 5)", async () => {

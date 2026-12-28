@@ -58,7 +58,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
 | [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☑ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
-| [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
+| [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☑ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
 | [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
@@ -249,7 +249,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-84](backlog-v4/09-l-economie-des-denrees/84-l-abondance-d-une-denree-dans-une-ville.md) | ☑ | Opus | sans | L'abondance d'une denrée dans une ville : produire, consommer, recevoir par les routes | — |
 | [V4-85](backlog-v4/09-l-economie-des-denrees/85-les-prix-suivent-la-rarete.md) | ☑ | Opus | sans | Les prix suivent la rareté : le même objet ne coûte pas pareil partout | — |
 | [V4-86](backlog-v4/09-l-economie-des-denrees/86-acheter-ici-vendre-la-bas.md) | ☑ | Opus | sans | Acheter ici, vendre là-bas : vivre du commerce | — |
-| [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☐ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
+| [V4-87](backlog-v4/09-l-economie-des-denrees/87-les-etats-reglent-les-prix.md) | ☑ | Opus | sans | Les États règlent les prix : prix fixés, monopoles, taxes, interdits (lignes directrices : Fable) | — |
 | [V4-88](backlog-v4/09-l-economie-des-denrees/88-le-marche-noir.md) | ☐ | Opus | sans | Le marché noir et la contrebande | — |
 | [V4-98](backlog-v4/08-la-faune-et-la-flore/98-l-empreinte-magique-d-une-contree.md) | ☑ | Opus | sans | L'empreinte magique d'une contrée (lignes directrices : Fable) | — |
 | [V4-99](backlog-v4/08-la-faune-et-la-flore/99-les-plantes-alterees.md) | ☑ | Opus | sans | Les plantes altérées par la magie | — |

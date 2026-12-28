@@ -21,4 +21,4 @@ Un exécutable installe l'app sur l'ordinateur du MJ, ouvre le jeu dans sa fenê
 | [V4-4](04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur |
 | [V4-5](05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre |
 | [V4-6](06-le-lanceur-se-met-a-jour.md) | ☑ | Opus | sans | L'app installée vérifie les mises à jour et les installe |
-| [V4-7](07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail |
+| [V4-7](07-telecharger-l-app-depuis-le-portail.md) | ☑ | Sonnet | sans | Télécharger l'app depuis le portail |

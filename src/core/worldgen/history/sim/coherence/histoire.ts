@@ -372,6 +372,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["population"], 150, "temps_population", "Temps de la couche population (ms)"),
   budget(["economie"], 150, "temps_economie", "Temps de la couche économie (ms)"),
   budget(["monnaie"], 150, "temps_monnaie", "Temps de la monnaie et de la dette (ms)"),
+  budget(["edits"], 150, "temps_edits", "Temps des édits sur le commerce (ms)"),
   budget(["vice"], 30, "temps_vice", "Temps des drogues et du vice (ms)"),
   budget(["politique", "guerres", "convergence"], 400, "temps_politique", "Temps de la politique, des guerres et de la convergence (ms)"),
   budget(["religions"], null, "temps_religions", "Temps des religions (ms, lecture, hors budget du §12.9)"),
@@ -381,6 +382,6 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["puissances"], 150, "temps_puissances", "Temps de la couche des puissances et de la magie (ms)"),
   budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "edits", "vice", "politique", "regnes", "guerres", "religions", "moeurs", "puissances", "reponses", "violences", "courants", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];
