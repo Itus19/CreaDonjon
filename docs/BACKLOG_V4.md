@@ -212,7 +212,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-35](backlog-v4/07-un-monde-neuf-a-chaque-partie/35-les-moeurs-des-peuples.md) | ☑ | Opus | sans | Les mœurs des peuples : tirées au hasard, elles dérivent et s'influencent | — |
 | [V4-36](backlog-v4/07-un-monde-neuf-a-chaque-partie/36-plusieurs-reponses-a-une-crise.md) | ☐ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse | — |
 | [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☐ | Opus | sans | Une langue de nommage par peuple | — |
-| [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☐ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
+| [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☑ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
 | [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☐ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☐ | Opus | sans | Les espèces ne vivent pas le même temps | — |
@@ -228,6 +228,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 | [V4-243](backlog-v4/07-un-monde-neuf-a-chaque-partie/243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 | — |
+| [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☐ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |
+| [V4-245](backlog-v4/07-un-monde-neuf-a-chaque-partie/245-generer-une-carte-depuis-la-nouvelle-partie.md) | ☐ | Sonnet | sans | « Générer une carte » dans l'écran de nouvelle partie | — |
+| [V4-246](backlog-v4/07-un-monde-neuf-a-chaque-partie/246-regler-la-carte-a-generer.md) | ☐ | Sonnet | sans | Régler la carte à générer : taille, terres, nombre d'États | — |
 | [V4-71](backlog-v4/08-la-faune-et-la-flore/71-concevoir-la-faune-et-la-flore.md) | ☑ | Fable | sans | Concevoir la simulation de la faune et de la flore : note, ADR et tickets | — |
 | [V4-72](backlog-v4/08-la-faune-et-la-flore/72-la-liste-des-plantes-par-biome.md) | ☑ | Fable | sans | La liste des plantes, biome par biome, sauvages et cultivées, et les plantes magiques à choisir | — |
 | [V4-73](backlog-v4/08-la-faune-et-la-flore/73-la-liste-des-animaux-par-biome.md) | ☑ | Fable | sans | La liste des animaux par biome : l'habitat des bêtes du SRD et le petit gibier | — |
