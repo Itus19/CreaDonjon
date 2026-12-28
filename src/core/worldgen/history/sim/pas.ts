@@ -21,6 +21,7 @@ import { religionsInitiales, stepReligions, travailReligions, type TravailReligi
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
+import { societeInitiale, stepSociete, travailSociete, type TravailSociete } from "./societe";
 import { servitudeInitiale, stepServitude, travailServitude, type TravailServitude } from "./servitude";
 import { planDesTerres, poserLesTerres, stepTerres, terresInitiales, type TravailTerres } from "./terres";
 import { finishNature, natureInitiale, stepNature, travailNature, type TravailNature } from "./nature";
@@ -88,6 +89,7 @@ interface Context {
   travailTerres: TravailTerres;
   travailViolences: TravailViolences;
   travailServitude: TravailServitude;
+  travailSociete: TravailSociete;
   /** V4-36 — le journal en cours : la couche des réponses y lit les crises de l'année. */
   journal: readonly SimEvent[];
   /** V4-44 (tests) — la même loi de succession pour tous. */
@@ -184,7 +186,10 @@ const violences: Step = (state, year, { world, monde, travailViolences: t, trava
 const servitude: Step = (state, year, { world, monde, travailServitude: t, journal, emit }) =>
   stepServitude(state, year, graineDeLAnnee(world.seed, "servitude", year), world.seed, monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, servitude, convergence };
+// V4-39 : la société, après la servitude : elle lit les réponses et les villes prises de l'année.
+const societe: Step = (state, year, { world, monde, travailSociete: t, journal, emit }) => stepSociete(state, year, graineDeLAnnee(world.seed, "societe", year), monde, t, journal, emit);
+
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, servitude, societe, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -243,6 +248,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("terres")) state.terres = terresInitiales(monde);
   if (actives.has("violences")) state.violences = violencesInitiales(monde);
   if (actives.has("servitude")) state.servitude = servitudeInitiale(world, monde, state);
+  if (actives.has("societe")) state.societe = societeInitiale(monde);
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
@@ -324,6 +330,7 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailTerres: { plan: null },
     travailViolences: travailViolences(monde),
     travailServitude: travailServitude(monde),
+    travailSociete: travailSociete(monde),
     journal,
     travailNature: travailNature(state),
     travailEconomie: travailEconomie(state, monde),
@@ -376,6 +383,7 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   ctx.travailReponses.debutDuJournal = ctx.journal.length;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
   ctx.travailServitude.debutDuJournal = ctx.journal.length;
+  ctx.travailSociete.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
@@ -426,6 +434,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.violences ??= violencesInitiales(monde);
   // V4-219 : et chaque État dit ce qu'il admet, d'après ses mœurs.
   state.servitude ??= servitudeInitiale(world, monde, state);
+  // V4-39 : et ses villes n'ont encore fondé aucune institution.
+  state.societe ??= societeInitiale(monde);
   // V4-44 : et chaque trône tire sa loi à la première année.
   state.successions ??= successionsInitiales();
   poserLesTerres(state, monde);

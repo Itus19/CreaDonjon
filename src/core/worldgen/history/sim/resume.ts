@@ -1,5 +1,7 @@
 import { MARCHES_AUX_CAPTIFS } from "../../servitude";
 import { marcheDe } from "./servitude";
+import { societeDeLaVille } from "./societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
@@ -253,6 +255,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     }),
   };
 
+  // V4-39 : les classes et les institutions de chaque ville qui vit.
+  const societies: NonNullable<HistorySummary["present"]>["societies"] =
+    state.societe &&
+    monde.siteIds.flatMap((siteId, i) => {
+      if (!state.sites[i].founded) return [];
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""));
+      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin)] as [number, number, number, number]);
+      return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
+    });
+
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
   const money = mon
@@ -272,5 +284,5 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(societies ? { societies } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}) };
 }

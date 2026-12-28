@@ -7,6 +7,7 @@ import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from 
 import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
 import { effetDe } from "./reponses";
+import { facteurDeSociete } from "./societe";
 import { causeDeServitude, chanceDeRevolteServile } from "./servitude";
 
 /**
@@ -353,6 +354,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
     const nb = groupes(state, e, monde, tp, tr, false);
     const kc = peuplePremier(state, c);
     const liens = tp.liens[e];
+    const guerre = enGuerre(e);
     for (let g = 0; g < nb; g++) {
       const d = tr.debut[g];
       const f = tr.debut[g + 1];
@@ -365,7 +367,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
-        coutumes += pop[i] * effetDe(state, i, "revolte");
+        coutumes += pop[i] * effetDe(state, i, "revolte") * facteurDeSociete(state, monde, i, guerre);
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
         if (state.moeurs) {
           liberte += pop[i] * liberteDe(state, i);

@@ -7,6 +7,7 @@ import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
 import type { RoleDeFigure } from "./figures";
 import { APRES_LA_CRISE, TRACES } from "../reponses";
+import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -535,6 +536,32 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "La guerre est gagnée, le trésor est vide : les captifs paieront.",
         visibility,
         scope: "major",
+      };
+    }
+    // V4-39 — les institutions d'une ville : ce qui les fonde, ce qui les finit.
+    if (event.kind === "institution_founded") {
+      const def = INSTITUTIONS[event.institution];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${def.nom} : ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : "Les gens de la ville la voulaient.",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "institution_ended") {
+      const def = INSTITUTIONS[event.institution];
+      const age = event.year - event.since;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Disparition : ${def.nom}, ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${PHRASE_DE_FIN[event.reason]}${age >= 50 ? ` C'était là depuis ${age} ans.` : ""}`,
+        visibility,
+        scope: age >= 200 ? "notable" : "detail",
       };
     }
     if (event.kind === "town_renamed") {

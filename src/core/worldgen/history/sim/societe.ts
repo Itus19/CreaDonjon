@@ -1,0 +1,247 @@
+import { MORES_AXES, NB_AXES as NOMBRE_D_AXES } from "../../moeurs";
+import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
+import { classesDe, CLES_D_INSTITUTIONS, enCentiemes, INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION, tensionDesClasses, type CleDInstitution, type FinDInstitution, type SocietePresente } from "../../societe";
+import type { HistoryEvent } from "../simulate";
+import { tirage } from "./couches";
+import type { WorldSimState } from "./etat";
+import { eventId, idOf, type Cause, type SimEvent } from "./journal";
+import { misere } from "./mesures";
+import type { MondeSim } from "./monde";
+
+/** Copié ici, comme dans `servitude.ts` : lu des centaines de milliers de fois par histoire. */
+const NB_AXES = NOMBRE_D_AXES;
+
+/**
+ * V4-39 (spec §26) — la couche de la société. Les classes d'une ville ne se
+ * gardent pas : elles se recalculent de ce qui les fait (`classesDeLaVille`).
+ * Les institutions, elles, ont une vie : elles naissent d'une réponse à une
+ * crise, ou d'un terreau (la richesse, la foi, le commerce), prennent du poids
+ * tant que quelque chose les porte, et finissent pour une cause écrite au journal.
+ *
+ * La couche passe après la servitude : elle lit dans le journal de l'année les
+ * réponses et les villes prises. Tirages : la graine de la couche.
+ */
+
+/** `[rang au catalogue, force (0 à 1), année, rang de l'origine]`. */
+export type InstitutionSim = [number, number, number, number];
+export interface SocieteSim {
+  villes: InstitutionSim[][];
+}
+
+/** Tout ce qui est lent passe tous les cinq ans, d'un coup. */
+const PAS_LENT = 5;
+/** Une crise fonde l'institution qu'elle appelle, deux fois sur trois. */
+const PAR_LA_CRISE = 0.65;
+/** La chance par an de naître d'un terreau réuni. */
+const PAR_LE_TERREAU = 0.004;
+/** Née, elle pèse un peu ; portée, elle grandit d'un centième par an ; sans rien qui la porte, elle s'use ; la misère va trois fois plus vite. */
+const FORCE_NEE = 0.4;
+const CROIT = 0.01;
+const S_USE = 0.005;
+const MISERE_QUI_RUINE = 0.6;
+const OUBLI = 0.1;
+/** Une loi contraire de l'État : la chance par an que le prince la dissolve. */
+const DISSOLUTION = 0.02;
+/** Une ville prise : ses institutions perdent tant ; une faible n'y survit pas. */
+const PRISE = 0.35;
+
+const RANG = Object.fromEntries(CLES_D_INSTITUTIONS.map((k, r) => [k, r])) as Record<CleDInstitution, number>;
+const DEFS = CLES_D_INSTITUTIONS.map((k) => INSTITUTIONS[k]);
+const rangsDeTraces = (cles: readonly string[]) => cles.map((k) => (CLES_DE_TRACES as readonly string[]).indexOf(k));
+const PORTEUSES = DEFS.map((d) => rangsDeTraces(d.traces));
+const CONTRAIRES = DEFS.map((d) => rangsDeTraces(d.contraires));
+const EFFET = {
+  richesse: DEFS.map((d) => (d.effets.richesse ?? 1) - 1),
+  savoirs: DEFS.map((d) => (d.effets.savoirs ?? 1) - 1),
+  credit: DEFS.map((d) => (d.effets.credit ?? 1) - 1),
+  revolte: DEFS.map((d) => (d.effets.revolte ?? 1) - 1),
+} as const;
+const PIETE = MORES_AXES.indexOf("piety");
+const GUERRE = MORES_AXES.indexOf("warlike");
+const ARMEE = CLES_DE_TRACES.indexOf("standing_army");
+/** Ce qu'une guerre en cours met de soldats dans une ville, une armée de métier, un ordre militaire. */
+const GARNISON_DE_GUERRE = 0.35;
+const GARNISON_DE_METIER = 0.45;
+const GARNISON_D_ORDRE = 0.4;
+/** Un port vaut un carrefour ; à tant de liens ouverts, on est au plein. */
+const LIENS_PLEINS = 5;
+const PORT = 0.4;
+/** Ce que la tension des classes ajoute, au plus, à la chance d'une révolte. */
+const TENSION = 0.8;
+/** Le rang d'une origine. */
+const DE_CRISE = ORIGINES_D_INSTITUTION.indexOf("crisis");
+const DE_RICHESSE = ORIGINES_D_INSTITUTION.indexOf("wealth");
+const DE_COUTUME = ORIGINES_D_INSTITUTION.indexOf("custom");
+
+type Emit = (event: HistoryEvent, cause?: Cause) => void;
+
+export interface TravailSociete {
+  indiceDe: Map<string, number>;
+  debutDuJournal: number;
+}
+export const travailSociete = (monde: MondeSim): TravailSociete => ({ indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])), debutDuJournal: 0 });
+export const societeInitiale = (monde: MondeSim): SocieteSim => ({ villes: monde.siteIds.map(() => []) });
+
+/** Ce que les institutions de la ville `i` font à un effet : 1 sans personne (ou sans la couche). */
+export function effetDesInstitutions(state: WorldSimState, i: number, effet: keyof typeof EFFET): number {
+  const liste = state.societe?.villes[i];
+  let f = 1;
+  if (liste !== undefined) for (let q = 0; q < liste.length; q++) f *= 1 + EFFET[effet][liste[q][0]] * liste[q][1];
+  return f;
+}
+
+export function forceDe(state: WorldSimState, i: number, cle: CleDInstitution): number {
+  const liste = state.societe?.villes[i];
+  if (liste !== undefined) for (let q = 0; q < liste.length; q++) if (liste[q][0] === RANG[cle]) return liste[q][1];
+  return 0;
+}
+
+/** Le commerce qui passe par la ville `i`, de 0 à 1 : ses liens ouverts, et la mer. */
+export function commerceDe(state: WorldSimState, monde: MondeSim, i: number): number {
+  const voisins = monde.voisins[i];
+  let liens = 0;
+  let mer = false;
+  for (let v = 0; v < voisins.length; v++) {
+    if (!state.sites[voisins[v]].founded) continue;
+    if (monde.voisinsMer[i][v] === 1) mer = true;
+    liens += 1;
+  }
+  return Math.min(1, liens / LIENS_PLEINS + (mer ? PORT : 0));
+}
+
+/** Les classes de la ville `i`, recalculées de son état (somme 1). */
+export function classesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): number[] {
+  const axe = (a: number) => state.moeurs?.villes[i * NB_AXES + a] ?? 0;
+  let armee = 0;
+  for (const x of state.reponses?.traces[i] ?? []) if (x[0] === ARMEE) armee = x[1];
+  return classesDe({
+    richesse: state.economie.richesse[i],
+    misere: misere(state, i),
+    piete: axe(PIETE),
+    guerriere: axe(GUERRE),
+    commerce: commerceDe(state, monde, i),
+    garnison: (enGuerre ? GARNISON_DE_GUERRE : 0) + GARNISON_DE_METIER * armee + GARNISON_D_ORDRE * forceDe(state, i, "military_order"),
+    guildes: forceDe(state, i, "merchant_guild"),
+    clerge: forceDe(state, i, "temple_order"),
+    asservis: state.servitude?.asservis[i] ?? 0,
+  });
+}
+
+/** Ce que la société de la ville `i` fait à la chance d'une révolte : la tension de ses classes, et ses institutions. */
+export function facteurDeSociete(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): number {
+  if (state.societe === undefined) return 1;
+  return (1 + TENSION * tensionDesClasses(classesDeLaVille(state, monde, i, enGuerre))) * effetDesInstitutions(state, i, "revolte");
+}
+
+/** Fonde une institution, si la ville ne l'a pas : au-delà du plafond, il n'y a pas la place. */
+function fonder(state: WorldSimState, s: SocieteSim, i: number, rang: number, year: number, origine: number, siteId: string, cause: Cause, emit: Emit): void {
+  const liste = s.villes[i];
+  const deja = liste.find((x) => x[0] === rang);
+  if (deja) {
+    // Une nouvelle crise du même genre la remet au centre de la ville.
+    deja[1] = Math.min(1, deja[1] + FORCE_NEE / 2);
+    return;
+  }
+  if (liste.length >= INSTITUTIONS_MAX) return;
+  liste.push([rang, FORCE_NEE, year, origine]);
+  emit({ kind: "institution_founded", year, siteId, institution: CLES_D_INSTITUTIONS[rang], origin: ORIGINES_D_INSTITUTION[origine] }, cause);
+}
+
+export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
+  const s = state.societe;
+  if (s === undefined) return;
+  const n = monde.siteIds.length;
+  const finir = (i: number, x: InstitutionSim, reason: FinDInstitution, because: string[], law: CleDeTrace | null = null) => {
+    s.villes[i].splice(s.villes[i].indexOf(x), 1);
+    emit({ kind: "institution_ended", year, siteId: monde.siteIds[i], institution: CLES_D_INSTITUTIONS[x[0]], since: x[2], reason, law }, { kind: "institution", facteur: reason, because });
+  };
+
+  // 1. Une ville morte emporte les siennes.
+  for (let i = 0; i < n; i++) {
+    if (s.villes[i].length === 0 || state.sites[i].founded) continue;
+    const ruine = state.population.ruinee[i];
+    for (const x of [...s.villes[i]]) finir(i, x, "ruin", ruine === null ? [] : [eventId("ruin", ruine, monde.siteIds[i])]);
+  }
+
+  // 2. Ce que l'année a écrit : les réponses aux crises fondent, les conquêtes ébranlent.
+  const fin = journal.length;
+  for (let q = t.debutDuJournal; q < fin; q++) {
+    const e = journal[q];
+    if (e.kind === "response") {
+      const trace = (CLES_DE_TRACES as readonly string[]).indexOf(e.trace);
+      // Une loi du royaume s'installe dans sa capitale, nommée la première ; ailleurs, chaque ville fonde la sienne.
+      for (const id of e.stateId === null ? e.siteIds : e.siteIds.slice(0, 1)) {
+        const i = t.indiceDe.get(id) ?? -1;
+        if (i < 0 || !state.sites[i].founded) continue;
+        for (let r = 0; r < DEFS.length; r++) {
+          if (PORTEUSES[r].includes(trace) && tirage(graine, i, r) < PAR_LA_CRISE) fonder(state, s, i, r, year, DE_CRISE, id, { kind: "crise", because: [idOf(e)] }, emit);
+        }
+      }
+    } else if (e.kind === "town_taken") {
+      const i = t.indiceDe.get(e.siteId) ?? -1;
+      if (i < 0) continue;
+      for (const x of [...s.villes[i]]) {
+        x[1] -= PRISE;
+        if (x[1] < OUBLI) finir(i, x, "conquest", [idOf(e)]);
+      }
+    }
+  }
+
+  // 3. Tous les cinq ans : elles grandissent, s'usent, finissent, et d'autres naissent d'un terreau.
+  if ((year - state.startYear) % PAS_LENT !== 0) return;
+  const m = state.moeurs?.villes;
+  for (let i = 0; i < n; i++) {
+    if (!state.sites[i].founded) continue;
+    const pop = state.population.pop[i];
+    const riche = state.economie.richesse[i];
+    const manque = misere(state, i);
+    const traces = state.reponses?.traces[i];
+    let commerce = -1;
+    const porte = (r: number, marge: number): boolean => {
+      const d = DEFS[r].terreau;
+      if (d === undefined || pop < d.population * marge || riche < d.richesse * marge) return false;
+      if (d.moeurs !== undefined && (m?.[i * NB_AXES + MORES_AXES.indexOf(d.moeurs[0])] ?? 0) < d.moeurs[1] * marge) return false;
+      if (d.commerce === undefined) return true;
+      if (commerce < 0) commerce = commerceDe(state, monde, i);
+      return commerce >= d.commerce * marge;
+    };
+    const liste = s.villes[i];
+    for (let q = liste.length - 1; q >= 0; q--) {
+      const x = liste[q];
+      const r = x[0];
+      let vive = porte(r, 0.75);
+      /** La loi du royaume qui s'y oppose, s'il y en a une. */
+      let contre = -1;
+      if (traces !== undefined) {
+        for (let y = 0; y < traces.length; y++) {
+          if (PORTEUSES[r].includes(traces[y][0])) vive = true;
+          if (CONTRAIRES[r].includes(traces[y][0])) contre = traces[y][0];
+        }
+      }
+      if (contre >= 0 && tirage(graine, i, 20 + r) < PAS_LENT * DISSOLUTION) {
+        finir(i, x, "power", [], CLES_DE_TRACES[contre]);
+        continue;
+      }
+      const miserable = manque > MISERE_QUI_RUINE;
+      x[1] = Math.min(1, x[1] + PAS_LENT * (miserable ? -3 * S_USE : vive ? CROIT : -S_USE));
+      if (x[1] < OUBLI) finir(i, x, miserable ? "misery" : "neglect", []);
+    }
+    if (liste.length >= INSTITUTIONS_MAX) continue;
+    for (let r = 0; r < DEFS.length; r++) {
+      if (DEFS[r].terreau === undefined || tirage(graine, i, 40 + r) >= PAS_LENT * PAR_LE_TERREAU || !porte(r, 1) || liste.some((x) => x[0] === r)) continue;
+      const coutume = DEFS[r].terreau!.moeurs !== undefined;
+      fonder(state, s, i, r, year, coutume ? DE_COUTUME : DE_RICHESSE, monde.siteIds[i], { kind: "institution", facteur: coutume ? "custom" : "wealth", because: [] }, emit);
+    }
+  }
+}
+
+/** La société de la ville `i` au présent ; la plus forte institution d'abord. */
+export function societeDeLaVille(state: WorldSimState, monde: MondeSim, i: number, enGuerre: boolean): SocietePresente {
+  return {
+    classes: enCentiemes(classesDeLaVille(state, monde, i, enGuerre)),
+    institutions: [...(state.societe?.villes[i] ?? [])]
+      .sort((a, b) => b[1] - a[1] || a[0] - b[0])
+      .map(([r, force, since, origine]) => ({ key: CLES_D_INSTITUTIONS[r], since, force: Math.max(1, Math.round(10 * force)), origin: ORIGINES_D_INSTITUTION[origine] })),
+  };
+}
+

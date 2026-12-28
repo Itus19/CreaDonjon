@@ -313,6 +313,8 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "tax_revolt": return `l'impôt a soulevé le peuple ${deLEtat}`;
     case "servile_revolt": return `les esclaves de ${noms.ville(un ?? "")} se sont soulevés`;
     case "abolition": return `${etat} a aboli l'esclavage`;
+    case "institution_founded": return `${noms.ville(un ?? "")} s'est donné une institution nouvelle`;
+    case "institution_ended": return `une vieille institution de ${noms.ville(un ?? "")} a disparu`;
     case "servitude_restored": return `${etat} a ramené l'esclavage`;
     case "treaty": return `${etat} et ${leNom(noms.etat(deux ?? ""))} ont signé la paix${trois ? ` pour ${noms.ville(trois)}` : ""}`;
     case "uprising": return `${trois ? noms.ville(trois) : "une ville"} s'est soulevée contre ${etat}`;

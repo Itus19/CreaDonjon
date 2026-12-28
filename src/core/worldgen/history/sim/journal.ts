@@ -1,5 +1,6 @@
 import type { HistoryEvent } from "../simulate";
 import type { Entree } from "./servitude";
+import type { FinDInstitution, OrigineDInstitution } from "../../societe";
 
 /**
  * V3.2-186 — Le journal de la simulation : chaque événement daté, avec son
@@ -39,6 +40,8 @@ export type Cause =
    * V4-219 — une révolte servile : d'où viennent les gens que la ville tient (la dernière entrée et son année) ; `because` : la prise qui les a emmenés.
    */
   | { kind: "servitude"; entree: Entree; depuis: number | null; because: string[] }
+  /** V4-39 — une institution née sans crise (la richesse, les mœurs), ou la raison de sa fin ; `because` : la prise ou la ruine de sa ville. */
+  | { kind: "institution"; facteur: FinDInstitution | Exclude<OrigineDInstitution, "crisis">; because: string[] }
   /** V4-219 — une abolition que la cour a voulue : ses mœurs, et l'idée venue d'une autre ville quand elle y a pris. */
   | { kind: "moeurs"; idee: boolean; because: string[] }
   /** V4-44 — ce qui a mis un trône en jeu ; `because` : la fin du règne, le mariage ou le partage d'où cela vient. */
@@ -155,6 +158,9 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, event.stateId);
     case "servile_revolt":
       return eventId(event.kind, event.year, event.siteId);
+    case "institution_founded":
+    case "institution_ended":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
   }
 }
 
@@ -223,6 +229,8 @@ export function familleOf(event: HistoryEvent): Famille {
       return event.form === "massacre" ? "societe" : "politique";
     case "response":
     case "town_renamed":
+    case "institution_founded":
+    case "institution_ended":
       return "societe";
   }
 }
@@ -254,6 +262,9 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "servile_revolt":
     case "violence":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
+    case "institution_founded":
+    case "institution_ended":
+      return { etats: [], villes: [event.siteId] };
     case "founding":
     case "refounding":
     case "ruin":

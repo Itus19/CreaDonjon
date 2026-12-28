@@ -5,6 +5,7 @@ import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
 import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
@@ -48,6 +49,8 @@ export interface PresentDeVille {
   monnaie: { prix: number; source: string } | null;
   /** V4-219 — la servitude : la loi de son État, les gens tenus, le marché ; `null` pour une histoire plus ancienne. */
   servitude: ServitudePresente | null;
+  /** V4-39 — ses classes et ses institutions ; `null` pour une histoire plus ancienne. */
+  societe: SocietePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -76,6 +79,12 @@ export function servitudeDuResume(resume: HistorySummary | undefined, siteId: st
     origin: resume.states.find((s) => s[0] === ici?.[2])?.[1] ?? null,
     market: MARCHES_AUX_CAPTIFS[ici?.[3] ?? 0]!,
   };
+}
+
+/** V4-39 — la société d'une ville relue du résumé. */
+export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
+  const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
 }
 
 /** V4-37 — la langue du peuple le plus nombreux de cette liste. */
@@ -126,6 +135,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
     trone: troneDuResume(resume, maitre),
     servitude: servitudeDuResume(resume, siteId, maitre),
+    societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
   };
@@ -179,6 +189,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
     ...(present.servitude ? { bondage: present.servitude } : {}),
+    ...(present.societe ? { society: present.societe } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
   };
 }

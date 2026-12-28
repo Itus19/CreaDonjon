@@ -394,6 +394,30 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     mesure: (p) => par(de(p.sim.journal, "abolition").length > 0 ? 1 : 0, 1),
   },
 
+  // — La société (V4-39, §26) —
+  {
+    cle: "institutions_par_ville",
+    libelle: "Institutions d'une ville de 3 000 âmes ou plus, au présent",
+    min: 1,
+    max: 3,
+    mesure: (p) => {
+      const { sites, population, societe } = p.sim.state;
+      const villes = sites.flatMap((x, i) => (x.founded && population.pop[i] >= 3_000 ? [i] : []));
+      return par(villes.reduce((a, i) => a + (societe?.villes[i].length ?? 0), 0), societe === undefined ? 0 : villes.length);
+    },
+  },
+  {
+    cle: "institutions_seculaires",
+    libelle: "Institutions du présent qui ont plus de deux siècles",
+    long: { min: 0.1, max: 0.6 },
+    court: {},
+    pourcent: true,
+    mesure: (p) => {
+      const toutes = p.sim.state.societe?.villes.flat() ?? [];
+      return par(toutes.filter((x) => p.sim.state.presentYear - x[2] > 200).length, toutes.length);
+    },
+  },
+
   // — Le budget du §12.9 (Anteau, 2 000 ans, moteur chaud) —
   budget(["climat"], 150, "temps_climat", "Temps de la couche climat (ms)"),
   budget(["catastrophes"], 150, "temps_catastrophes", "Temps de la couche catastrophes (ms)"),
@@ -407,7 +431,8 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
   budget(["reponses"], 150, "temps_reponses", "Temps de la couche des réponses aux crises (ms)"),
   budget(["terres"], 150, "temps_terres", "Temps de la couche des terres (ms)"),
   budget(["violences"], 150, "temps_violences", "Temps de la couche des violences (ms)"),
+  budget(["societe"], 150, "temps_societe", "Temps de la couche de la société (ms)"),
   budget(["servitude"], 150, "temps_servitude", "Temps de la couche de la servitude (ms)"),
-  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "politique", "regnes", "guerres", "religions", "moeurs", "reponses", "violences", "servitude", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
+  budget(["climat", "terres", "catastrophes", "recoltes", "population", "nature", "economie", "monnaie", "politique", "regnes", "guerres", "religions", "moeurs", "reponses", "violences", "servitude", "societe", "convergence"], 1_500, "temps_total", "Temps de toute l'histoire (ms)"),
   budget(["nature"], 150, "temps_nature", "Temps de la couche nature (ms)"),
 ];

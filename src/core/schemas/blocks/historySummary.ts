@@ -1,4 +1,5 @@
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
+import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
@@ -153,6 +154,20 @@ export const zHistoryPresent = z.object({
       laws: z.array(z.tuple([zId, zLoiDeServitude])).max(2_000),
       towns: z.array(z.tuple([zId, z.number().int().min(0).max(100 * PART_ASSERVIE_MAX), zId.nullable(), z.number().int().min(0).max(MARCHES_AUX_CAPTIFS.length - 1)])).max(5_000),
     })
+    .optional(),
+  /**
+   * V4-39 (spec §26) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
+   * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
+   */
+  societies: z
+    .array(
+      z.tuple([
+        zId,
+        z.array(z.number().int().min(0).max(100)).length(CLASSES.length),
+        z.array(z.tuple([z.number().int().min(0).max(CLES_D_INSTITUTIONS.length - 1), zAnnee, z.number().int().min(1).max(10), z.number().int().min(0).max(ORIGINES_D_INSTITUTION.length - 1)])).max(INSTITUTIONS_MAX),
+      ])
+    )
+    .max(5_000)
     .optional(),
   /**
    * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le

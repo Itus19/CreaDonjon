@@ -11,6 +11,7 @@ import type { ReponsesSim } from "./reponses";
 import type { SuccessionsSim } from "./trones";
 import type { TerresSim } from "./terres";
 import type { ServitudeSim } from "./servitude";
+import type { SocieteSim } from "./societe";
 import type { ViolencesSim } from "./violences";
 
 /**
@@ -370,6 +371,8 @@ export interface WorldSimState {
   violences?: ViolencesSim;
   /** V4-219 — ce que chaque État admet de la servitude, et la part de gens tenus dans chaque ville (absent sans la couche, et d'un instantané écrit avant). */
   servitude?: ServitudeSim;
+  /** V4-39 — les institutions de chaque ville ; ses classes se recalculent (absent sans la couche, et d'un instantané écrit avant). */
+  societe?: SocieteSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */

@@ -58,6 +58,8 @@ export const zSimSnapshot = z.object({
       violences: z.record(z.string(), z.unknown()).optional(),
       /** V4-219 — absente d'un instantané écrit avant : chaque État tire alors sa loi. */
       servitude: z.record(z.string(), z.unknown()).optional(),
+      /** V4-39 — absente d'un instantané écrit avant : aucune ville n'a encore d'institution. */
+      societe: z.record(z.string(), z.unknown()).optional(),
       /** V4-48 — absente d'un instantané écrit avant : chaque État repart d'une bonne monnaie. */
       monnaie: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */

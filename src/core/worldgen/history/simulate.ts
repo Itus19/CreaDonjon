@@ -19,6 +19,7 @@ import { resumeDeLHistoire } from "./sim/resume";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
+import type { CleDInstitution, FinDInstitution, OrigineDInstitution } from "../societe";
 import type { FormeDeMarque } from "../violence";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import type { SettlementWealth } from "../../schemas/blocks/settlement";
@@ -154,6 +155,10 @@ export type HistoryEvent =
   | { kind: "abolition"; year: number; stateId: string }
   /** V4-219 — un État qui l'avait interdite ramène la servitude, après une guerre gagnée à crédit. */
   | { kind: "servitude_restored"; year: number; stateId: string }
+  /** V4-39 — une institution naît dans une ville : d'une réponse à une crise, de la richesse ou des mœurs. */
+  | { kind: "institution_founded"; year: number; siteId: string; institution: CleDInstitution; origin: OrigineDInstitution }
+  /** V4-39 — elle finit : `since`, l'année de sa naissance ; `law`, la loi du royaume qui l'a fait dissoudre. */
+  | { kind: "institution_ended"; year: number; siteId: string; institution: CleDInstitution; since: number; reason: FinDInstitution; law: CleDeTrace | null }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -285,6 +290,8 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   servile_revolt: 39,
   abolition: 40,
   servitude_restored: 41,
+  institution_founded: 42,
+  institution_ended: 43,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {
