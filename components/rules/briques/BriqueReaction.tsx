@@ -221,6 +221,8 @@ function ChampsOperation({ operation: o, onChange }: { operation: BrouillonOpera
       return <p className="text-xs text-ink-muted">{t("relancerDesArmeAide")}</p>;
     case "force_hit":
       return <p className="text-xs text-ink-muted">{t("toucheForceeAide")}</p>;
+    case "force_miss":
+      return <p className="text-xs text-ink-muted">{t("rateForceAide")}</p>;
     case "impose_disadvantage":
       return <p className="text-xs text-ink-muted">{t("desavantageImposeAide")}</p>;
     case "replace_mastery":

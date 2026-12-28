@@ -29,6 +29,8 @@ import { jouerLaConsequence, porteursDeLaCampagne } from "@/src/server/services/
 import { MOTEUR_DES_AFFLICTIONS } from "@/src/server/services/afflictions";
 import { resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { serverRng } from "@/src/server/services/rng";
+import { facetteDuPiege } from "@/src/core/rules/pieges";
+import { piegeSrd } from "@/src/core/rules/piegesSrd";
 import { ABILITIES, SKILLS } from "@/src/core/rules/abilities";
 
 const supabase = {} as never;
@@ -49,6 +51,8 @@ const ctx = {
     skills: Object.fromEntries(SKILLS.map((s) => [s, { mod: 0 }])),
   },
 };
+
+const facettesDeLAiguille = piegeSrd("poisoned-needle")!.detection.map((d) => facetteDuPiege("aiguille", d.id));
 
 const ecrit = () => vi.mocked(updateBlockContent).mock.calls.map((c) => (c[1] as { data: { traps: { id: string; etat: string }[] } }).data.traps);
 
@@ -151,5 +155,18 @@ describe("V4-96 — les pièges au tour solo", () => {
     expect(frappes).toEqual(["pj", "participant:l-gob"]);
     expect(faits.at(-1)).toBe("Pierre qui roule finit sa course contre un mur.");
     expect(ecrit().at(-1)!.find((t) => t.id === "pierre")).toMatchObject({ etat: "inerte", arrete: true });
+  });
+
+  it("V4-242 : le jet déjà lancé pour ce geste sert de test, sans second dé ; un crochetage raté laisse l'objet fermé", async () => {
+    vi.mocked(listFacetDiscoveries).mockResolvedValue(new Map([["lieu", new Set(facettesDeLAiguille)]]) as never);
+    const detail = { intent: { kind: "skill_check", action_id: "sleight_of_hand" }, check: { total: 25, verdict: "success" } };
+    const faits = await piegesApresTour(supabase, { ...base, text: "je désarme l'aiguille", aBouge: false, detail });
+    expect(faits[0]).toMatch(/réussit à désarmer/);
+    expect(serverRng.nextInt).not.toHaveBeenCalled();
+
+    vi.mocked(jouerLaConsequence).mockClear();
+    const rate = { ...detail, check: { total: 4, verdict: "fail" } };
+    expect(await piegesApresTour(supabase, { ...base, text: "je crochète le coffre", aBouge: false, detail: rate })).toEqual([]);
+    expect(jouerLaConsequence).not.toHaveBeenCalled();
   });
 });

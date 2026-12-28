@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { alignerLesReponses } from "./reponses";
 import type { WorldSimState } from "./etat";
 
 /**
@@ -47,6 +48,22 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
+      /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
+      reponses: z.record(z.string(), z.unknown()).optional(),
+      /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
+      terres: z.record(z.string(), z.unknown()).optional(),
+      /** V4-44 — absentes d'un instantané écrit avant : chaque trône tire alors sa loi. */
+      successions: z.record(z.string(), z.unknown()).optional(),
+      /** V4-42 — absentes d'un instantané écrit avant : aucune puissance n'y est encore venue. */
+      puissances: z.record(z.string(), z.unknown()).optional(),
+      /** V4-50 — absentes d'un instantané écrit avant : aucune ville n'est alors marquée. */
+      violences: z.record(z.string(), z.unknown()).optional(),
+      /** V4-48 — absente d'un instantané écrit avant : chaque État repart d'une bonne monnaie. */
+      monnaie: z.record(z.string(), z.unknown()).optional(),
+      /** V4-87 — absents d'un instantané écrit avant : aucun État n'a alors rien édicté. */
+      edits: z.record(z.string(), z.unknown()).optional(),
+      /** V4-217 — absent d'un instantané écrit avant : chaque ville repart de la part ordinaire, chaque État tire ses statuts. */
+      vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
       nature: z.record(z.string(), z.unknown()).optional(),
       rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
@@ -87,6 +104,8 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
     politique: { ...state.politique, maitres: state.politique.maitres.map((m) => m.slice(-1)) },
     states: state.states.map((s) => ({ ...s, capitales: s.capitales.slice(-1), etendueMaxVilles: s.mort !== null ? [] : s.etendueMaxVilles })),
     // V3.2-201 : seuls les fléaux des dernières années, que la visite suivante d'une ville compare ; les autres sont dans la frise.
+    // V4-36 : les facteurs se relisent des traces.
+    ...(state.reponses ? { reponses: { ...state.reponses, facteurs: [] } } : {}),
     fleaux: state.fleaux.map((m) => m.filter(([annee]) => annee >= state.year - FLEAUX_RECENTS_ANS)),
   };
   return zSimSnapshot.parse({ __v: 1, derniereAnnee: state.year - 1, etat: arrondirTout(allege) });
@@ -99,7 +118,9 @@ export function versInstantane(state: WorldSimState): SimSnapshot {
  */
 export function depuisInstantane(snapshot: SimSnapshot): WorldSimState {
   const copie = structuredClone(zSimSnapshot.parse(snapshot).etat);
-  return { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
+  const state = { ...copie, busy: new Map(copie.busy) } as unknown as WorldSimState;
+  if (state.reponses) state.reponses = alignerLesReponses(state.reponses);
+  return state;
 }
 
 /**

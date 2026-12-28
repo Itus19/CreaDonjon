@@ -14,11 +14,15 @@ const base = {
   roads: [] as NonNullable<GeneratedWorldBlockData["roads"]>,
   creees: [] as string[],
   carte: true,
+  /** V4-43 — les lieux d'aventure de l'histoire, et ceux dont le personnage a entendu parler. */
+  lieux: {} as Partial<Pick<GeneratedWorldBlockData, "history" | "placePages">>,
   /** L'imprévu imposé à une heure donnée (le vrai tirage est testé dans le noyau). */
   /** V3.2-232 — une traversée Hornver–Ostral (120 km) ajoutée à la carte, et la bourse du personnage en po. */
   mer: false,
   bourse: 0,
   paye: [] as number[],
+  /** V4-87 — le bloc « Ville » de la ville d'arrivée. */
+  ville: null as object | null,
   imprevuA: null as null | { hour: number; key: string; genre: string; jet?: { competence: string; dd: number }; retardHeures?: number },
 };
 
@@ -30,8 +34,8 @@ vi.mock("@/src/server/repos/entities", () => ({
 vi.mock("@/src/server/repos/blocks", () => ({
   // V4-240 : aucune menace dans ce monde.
   listBlocksOfTypeForWorld: async () => [],
-  listBlocksByTypeForEntities: async () => [
-    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads } },
+  listBlocksByTypeForEntities: async (_s: unknown, _ids: string[], type: string) => type === "settlement" ? (base.ville ? [{ id: "ville", data: base.ville }] : []) : [
+    { id: "carte", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: base.mer ? { ...MONDE_ESSAI, links: [...MONDE_ESSAI.links, { a: "v-hornver", b: "v-ostral", distanceKm: 120, kind: "sea" }] } : MONDE_ESSAI, places: base.places, factions: [], roads: base.roads, ...base.lieux } },
   ],
 }));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => true }));
@@ -84,10 +88,35 @@ beforeEach(() => {
   base.roads = [];
   base.creees = [];
   base.carte = true;
+  base.lieux = {};
   base.imprevuA = null;
   base.mer = false;
   base.bourse = 0;
   base.paye = [];
+  base.ville = null;
+});
+
+describe("V4-43 — aller à un lieu d'aventure et en revenir", () => {
+  const history = { __v: 1, startYear: 0, presentYear: 300, climate: { globalAnomalyC: 0, centuryTrendC: 0 }, towns: [], states: [], ruins: [], grudges: [], places: [[4, "Mine perdue de Hornver", "v-hornver", 9, "economic_era:120:s-1", null, "s-1"]] } as unknown as GeneratedWorldBlockData["history"];
+  const placePages = [{ placeId: "lieu:4:v-hornver", entity: { kind: "entity" as const, id: "page-mine" } }];
+
+  it("un lieu dont on n'a pas entendu parler n'est pas une destination", async () => {
+    base.lieux = { history };
+    // Le nom de la ville, seul reconnu, est celui d'où l'on part : aucun voyage.
+    expect(await preparerLaRoute(supabase, p(aHornver(), "Je pars pour la Mine perdue de Hornver."))).toBeNull();
+  });
+
+  it("connu, on y va par son sentier, on arrive sur sa page, et l'on en repart pour la ville", async () => {
+    base.lieux = { history, placePages };
+    const aller = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour la Mine perdue de Hornver."));
+    expect(aller?.voyage).toBeUndefined();
+    expect(aller?.lieu).toBe("page-mine");
+    expect(aller?.minutes).toBeGreaterThan(60);
+    expect(aller?.faits).toContain("Arrivée à Mine perdue de Hornver.");
+    const retour = await preparerLaRoute(supabase, p(emptyScene("page-mine", { day: 3, hour: 8, minute: 0 }), "Je repars pour Hornver."));
+    expect(retour?.lieu).toBe("page-hornver");
+    expect(base.creees).toEqual([]);
+  });
 });
 
 describe("V3.2-232 — traverser par la mer", () => {
@@ -194,6 +223,36 @@ describe("preparerLaRoute (V3.2-225)", () => {
     base.imprevuA = { hour: 10, key: "egarement", genre: "egarement", jet: { competence: "survival", dd: 15 } };
     const perdu = await preparerLaRoute(supabase, p(aHornver(), "Je pars pour Ostral.", 3));
     expect(perdu?.faits.some((f) => /Survie 3 contre DD 15, raté/.test(f))).toBe(true);
+  });
+});
+
+describe("V4-87 — le péage à la porte", () => {
+  const taxee = (policy: string) => ({ ...MONDE_ESSAI.sites.find((s) => s.id === "v-berton")!.settlement, policies: [{ policy, family: "salt" }] });
+  const arriver = async () => {
+    let scene = aHornver();
+    let tour = await preparerLaRoute(supabase, p(scene, "Je pars pour Berton."));
+    for (let jour = 3; jour < 8 && tour?.voyage; jour++) {
+      scene = { ...scene, time: { day: jour, hour: 7, minute: 0 }, voyage: tour.voyage, locationId: tour.lieu ?? scene.locationId };
+      tour = await preparerLaRoute(supabase, p(scene, "Je reprends la route."));
+    }
+    expect(tour?.lieu).toBe("page-Berton");
+    return tour!.faits;
+  };
+
+  it("se paie en entrant dans une ville où l'on taxe, et nulle part ailleurs", async () => {
+    base.bourse = 10;
+    base.ville = taxee("tax");
+    expect(await arriver()).toContain("À la porte de la ville, le personnage paie 2 pa de péage.");
+    expect(base.paye).toEqual([2]);
+    base.ville = taxee("monopoly");
+    expect((await arriver()).join(" ")).not.toContain("péage");
+    expect(base.paye).toEqual([2]);
+  });
+
+  it("sans argent, on entre quand même", async () => {
+    base.ville = taxee("tax");
+    expect((await arriver()).join(" ")).toContain("la garde laisse entrer le personnage pour cette fois");
+    expect(base.paye).toEqual([]);
   });
 });
 

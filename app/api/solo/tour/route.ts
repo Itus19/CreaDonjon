@@ -20,6 +20,7 @@ import { selleEnCombat } from "@/src/server/services/selleSolo";
 import { ordreAuxConvoquesEnCombat } from "@/src/server/services/soloConvocations";
 import { attaqueDuFamilierEnCombat } from "@/src/server/services/familierDuPacte";
 import { jetContreLaMortDuTour } from "@/src/server/services/soloDowned";
+import { vengeanceAvantLeJetSolo } from "@/src/server/services/vengeanceAveuglante";
 import { buildViewerForWorld } from "@/src/server/services/visibility";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import type { Locale } from "@/src/i18n/request";
@@ -29,14 +30,17 @@ import type { Locale } from "@/src/i18n/request";
 import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
+import { gesteDePiege } from "@/src/core/rules/pieges";
 import { ensureNpcAppearance, preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
+import { ddPourEstimer, type EstimationSansDe } from "@/src/server/services/connaisseurs";
 import { QUANTITE_MAX } from "@/src/core/rules/quantite";
 import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
-import { decideClassement } from "@/src/core/rules/classementDuTour";
+import { decideClassement, decideSansModele } from "@/src/core/rules/classementDuTour";
 import { CATALOGUE_DES_TESTS_FR } from "@/src/i18n/testsDeLaFiche";
+import { TESTS_PROBABLES_FR } from "@/src/i18n/testsProbablesFr";
 import type { NarrationTourResponse, PendingTurnResponse, TurnOutcome } from "@/lib/solo/types";
 import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
 import { chronometre } from "@/lib/mesure/chrono";
@@ -287,6 +291,8 @@ export async function POST(request: NextRequest) {
   const campaignId = parsed.data.campaignId;
   const roleIa = campaignId ? await roleDeLIa(supabase, campaignId) : "complet";
   const sansRecit = roleIa === "aucun";
+  // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
+  const propose = campaignId !== undefined && roleIa === "complet";
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
     if (sansRecit) return null;
@@ -294,8 +300,11 @@ export async function POST(request: NextRequest) {
     return provider;
   };
 
+  // V4-197 (Vengeance aveuglante) : sur le point de faire son jet contre la mort, une aptitude qui y répond se joue
+  // d'office ; relevé, le personnage joue son tour comme d'habitude, ces phrases en tête.
+  const releve = campaignId ? await vengeanceAvantLeJetSolo(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
   // À 0 PV, ni stabilisé ni mort : le tour est un jet contre la mort, quoi que dise la phrase (règles 2024).
-  const tourATerre = campaignId ? await jetContreLaMortDuTour(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
+  const tourATerre = campaignId && !releve ? await jetContreLaMortDuTour(supabase, { campaignId, entityId: parsed.data.entityId, callerId: user.id, locale }) : null;
   // Mort, en solo : la partie est terminée (choix de l'auteur). Plus aucun tour ne se joue.
   if (tourATerre?.kind === "mort") return NextResponse.json({ error: "Ton personnage est mort : la partie est terminée." }, { status: 409 });
   const aTerre = tourATerre?.phrase ?? null;
@@ -315,6 +324,11 @@ export async function POST(request: NextRequest) {
     !reponseQuete && !aTerre && ddNegociation === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
       ? await ddPourMarchander(supabase, { campaignId, phrase: parsed.data.text })
       : null;
+  // V4-102 : « j'estime la valeur de la cape » — Arcanes ou Histoire, un seul essai par objet.
+  const estimation =
+    !reponseQuete && !aTerre && ddNegociation === null && marchandage === null && campaignId && !parsed.data.corrected && (received.kind === "free" || (received.kind === "skill_check" && received.dc === null))
+      ? await ddPourEstimer(supabase, { campaignId, entityId: parsed.data.entityId, phrase: parsed.data.text, locale })
+      : null;
   marque("avant le tour (à terre, quête, négociation)");
   if (aTerre) {
     choice = { kind: "free" };
@@ -326,6 +340,10 @@ export async function POST(request: NextRequest) {
     choice = { kind: "free" };
   } else if (marchandage !== null) {
     choice = { kind: "skill_check", actionId: marchandage.competence, targetId: null, advantage: "normal", dc: marchandage.dc, marchandage: true };
+  } else if (estimation !== null && "etat" in estimation) {
+    choice = { kind: "free" };
+  } else if (estimation !== null) {
+    choice = { kind: "skill_check", actionId: estimation.competence, targetId: null, advantage: "normal", dc: estimation.dc, estimation: { objet: estimation.objet } };
   } else if (received.kind === "free" && estFinDeTour(parsed.data.text)) {
     // V4-64 (ADR 0151) : « je finis mon tour » n'a rien à classer ; la boucle du tour fait jouer les autres.
     choice = { kind: "free" };
@@ -338,13 +356,15 @@ export async function POST(request: NextRequest) {
       (await lutteEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await selleEnCombat(supabase, { campaignId, entityId: parsed.data.entityId, text: parsed.data.text })) ||
       (await actionCommuneEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
-      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })))
+      (await seTenirPretEnCombat(supabase, { campaignId, text: parsed.data.text })) ||
+      gesteDePiege(parsed.data.text))
   ) {
     // V4-123 : un ordre à une créature convoquée (« le dragon attaque le garde ») — aucune action, rien à classer.
     // V4-138 : l'attaque du familier (Pacte de la chaîne) — la boucle du tour la paie et la joue.
     // V4-68 : empoigner, pousser, se dégager, se relever, lâcher prise — le moteur joue la lutte, les dés au serveur.
     // V4-188 : monter en selle, mettre pied à terre, l'ordre à une monture contrôlée.
     // V4-66 : Esquiver, Se désengager, Foncer, Aider en combat — rien à classer, aucun jet ; la boucle du tour les joue.
+    // V4-242 : désarmer un piège, se dégager d'un filet — le moteur lance lui-même le test au DD du piège (`piegesSolo.ts`).
     // V4-67 : Se tenir prêt aussi (son déclencheur est lu par le lexique, jamais par un modèle).
     choice = { kind: "free" };
   } else if (campaignId && choice.kind === "free" && choice.sansJet?.raison === "joueur") {
@@ -367,9 +387,13 @@ export async function POST(request: NextRequest) {
     // seule une phrase ambiguë part au modèle. Un sommeil n'a pas de jet (le
     // moteur applique le repos long) ; un test que la phrase désigne sans
     // doute prend le palier moyen, et la réussite automatique reste.
-    const decision = decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR });
+    const decision = propose
+      ? decideClassement({ text: parsed.data.text, choice, catalog: CATALOGUE_DES_TESTS_FR })
+      : decideSansModele({ text: parsed.data.text, choice, lexique: TESTS_PROBABLES_FR });
     if (decision.kind === "test" && choice.kind !== "free") {
       choice = { ...choice, tier: decision.tier };
+    } else if (decision.kind === "oracle") {
+      choice = { kind: "free", oracle: decision.likelihood };
     } else if (decision.kind === "modele") {
       const p = await fournisseur();
       if (p) {
@@ -442,7 +466,7 @@ export async function POST(request: NextRequest) {
   // boucle complete (V3-B2) demande une campagne, et le dit en ne
   // s'executant que la.
   const result = parsed.data.campaignId
-    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId, ...(sousConduite ? { sousConduite } : {}) })
+    ? await playTurn(supabase, { ...common, campaignId: parsed.data.campaignId, ...(sousConduite ? { sousConduite } : {}), ...(releve ? { faitsAvant: releve } : {}) })
     : await (async () => {
         const record = await executeIntent(supabase, { ...common, campaignId: null });
         if ("error" in record) return record;
@@ -472,6 +496,8 @@ export async function POST(request: NextRequest) {
 
     // V3.2-276 : les suites du tour (esquisses, fiches, quêtes, indices, CA, dissimulation, rumeurs, découverte)
     // partent ensemble là où elles ne dépendent pas l'une de l'autre ; l'ordre réel est écrit dans `apresTour.ts`.
+    const estimationSansDe: EstimationSansDe | null =
+      estimation === null ? null : "etat" in estimation ? estimation : common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { objet: estimation.objet, etat: "automatique" } : null;
     await jouerApresTour(supabase, {
       campaignId: parsed.data.campaignId,
       world: { id: world.id, slug: world.slug },
@@ -484,10 +510,12 @@ export async function POST(request: NextRequest) {
       eventId: result.record.eventId,
       reponseQuete,
       aTerre: Boolean(aTerre),
-      negociationAutomatique: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique",
+      negociation: ddNegociation !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? { marge: 0 } : null,
       marchandage: marchandage === "deja" ? "deja" : marchandage !== null && common.choice.kind === "free" && common.choice.sansJet?.raison === "automatique" ? "automatique" : null,
+      estimation: estimationSansDe,
       indicesRemarques,
       sceneARelire,
+      sansRecit,
       marque,
     });
 

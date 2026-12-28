@@ -1,3 +1,4 @@
+import { etapesDesHeures } from "../worldgen/nouvelles";
 import { deriveSeed } from "../worldgen/seed";
 import { DEED_GRAVITIES, rangDeGravite, type DeedGravity, type DeedKind } from "./natures";
 
@@ -25,7 +26,7 @@ export interface HautFaitConnu {
   /** La phrase du moteur (« Ash a tué Bram. »). */
   summary: string;
   pcName: string;
-  /** Faux pour une rumeur inventée (`npc_rumour`, ADR 0122). */
+  /** Faux pour une rumeur inventée (ADR 0122). */
   isTrue: boolean;
 }
 
@@ -35,7 +36,7 @@ const PLAFOND: Record<DeedGravity, number> = { mineur: 0.15, notable: 0.4, marqu
 const DEMI_VIE: Record<DeedGravity, number | null> = { mineur: 24 * 7, notable: 24 * 30, marquant: 24 * 182, legendaire: null };
 /** Jusqu'où elle voyage, en sauts de l'arbre des lieux. */
 const SAUTS_MAX: Record<DeedGravity, number> = { mineur: 0, notable: 1, marquant: 3, legendaire: Number.POSITIVE_INFINITY };
-/** Un jour et demi par saut. */
+/** Un jour et demi par saut ; V4-46 : le délai de la route le remplace quand la carte le donne. */
 const HEURES_PAR_SAUT = 36;
 /** Une faction l'apprend de ses membres après un jour. */
 const DELAI_FACTION = 24;
@@ -65,9 +66,9 @@ function extinction(gravity: DeedGravity, heures: number): number {
  * c'est elle ; `null` : aucun chemin connu, rien n'arrive). Elle arrive plus
  * tard et divisée par deux à chaque saut, jusqu'à la portée de sa gravité.
  */
-export function porteeDansLaVille(fait: HautFaitConnu, ville: { population: number; sauts: number | null; hour: number }): number {
+export function porteeDansLaVille(fait: HautFaitConnu, ville: { population: number; sauts: number | null; /** V4-46 : le délai par les routes, quand la carte le donne. */ heures?: number; hour: number }): number {
   if (ville.sauts === null || ville.sauts > SAUTS_MAX[fait.gravity]) return 0;
-  const t = ville.hour - fait.occurredHour - ville.sauts * HEURES_PAR_SAUT;
+  const t = ville.hour - fait.occurredHour - (ville.heures ?? ville.sauts * HEURES_PAR_SAUT);
   if (t <= 0) return 0;
   const monte = PLAFOND[fait.gravity] * facteurTemoins(fait.witnesses) * (1 - Math.exp(-t / tau(ville.population)));
   return monte * Math.pow(0.5, ville.sauts) * extinction(fait.gravity, ville.hour - fait.occurredHour);
@@ -137,12 +138,13 @@ export interface RumeurDuPorteur extends VersionRacontee {
  */
 export function rumeursDuPorteur(
   faits: readonly HautFaitConnu[],
-  porteur: { holderId: string; population: number; sautsDepuis: (cityId: string) => number | null; factionId: string | null; hour: number; seed: number }
+  porteur: { holderId: string; population: number; sautsDepuis: (cityId: string) => number | null; /** V4-46 : le délai par les routes depuis cette ville ; `null` : rien n'en vient ; `undefined` : la carte ne le dit pas. */ heuresDepuis?: (cityId: string) => number | null | undefined; factionId: string | null; hour: number; seed: number }
 ): RumeurDuPorteur[] {
   const out: RumeurDuPorteur[] = [];
   for (const f of faits) {
-    const sauts = f.cityId === null ? null : f.cityId === porteur.holderId ? 0 : porteur.sautsDepuis(f.cityId);
-    const parVille = porteeDansLaVille(f, { population: porteur.population, sauts, hour: porteur.hour });
+    const heures = f.cityId === null || f.cityId === porteur.holderId ? undefined : porteur.heuresDepuis?.(f.cityId);
+    const sauts = f.cityId === null || heures === null ? null : f.cityId === porteur.holderId ? 0 : heures !== undefined ? etapesDesHeures(heures) : porteur.sautsDepuis(f.cityId);
+    const parVille = porteeDansLaVille(f, { population: porteur.population, sauts, ...(typeof heures === "number" ? { heures } : {}), hour: porteur.hour });
     const parFaction = porteur.factionId ? porteeDansLaFaction(f, { factionId: porteur.factionId, hour: porteur.hour }) : 0;
     const portee = Math.max(parVille, parFaction);
     if (portee < PORTEE_MINIMALE) continue;

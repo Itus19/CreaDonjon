@@ -6,10 +6,12 @@ import { isSuperadmin } from "@/src/server/services/account";
 import { getOwnHandle, getOwnProfile } from "@/src/server/repos/account";
 import { getMyInvite } from "@/src/server/services/campaignInvites";
 import { isSyntheticAccountEmail } from "@/src/core/accounts/memberAccountActions";
-import { compteDuContexte, type DonneesCompte } from "@/lib/ui/compte";
+import { compteDuContexte, proposerLApp, type DonneesCompte } from "@/lib/ui/compte";
 import { getAppIdentity } from "@/src/server/services/appIdentity";
 import { lirePersonnalisation } from "@/src/server/services/personnalisation";
 import PersonnalisationPanel from "@/components/shell/PersonnalisationPanel";
+import { modePoste } from "@/lib/poste/mode";
+import { derniereVersionPubliee } from "@/src/server/services/versionPubliee";
 import type { Locale } from "@/src/i18n/request";
 import { logout } from "./login/actions";
 import CreateWorldForm from "./CreateWorldForm";
@@ -24,7 +26,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
   const supabase = await createClient();
   const user = await getAuthUser(supabase);
   const locale = (await getLocale()) as Locale;
-  const [worlds, selectableRulesets, canUseSoloMode, profile, identite, handle, invite, reglages] = await Promise.all([
+  const [worlds, selectableRulesets, canUseSoloMode, profile, identite, handle, invite, reglages, version] = await Promise.all([
     user ? listWorldCards(supabase, locale, user.id) : Promise.resolve([]),
     listSelectableRulesetsForCurrentUser(supabase),
     user ? isSuperadmin(supabase, user.id) : Promise.resolve(false),
@@ -34,9 +36,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
     user ? getMyInvite(supabase, user.id) : Promise.resolve(null),
     // V3.1-81 : la section Apparence du Compte monte le panneau Personnalisation, réglages lus avec la page.
     lirePersonnalisation(supabase),
+    // V4-7 : en cache une heure pour tout le portail ; un poste se met à jour seul et ne demande rien.
+    user && !modePoste() ? derniereVersionPubliee() : Promise.resolve(null),
   ]);
   // V3.1-80 : la page Compte reçoit tout avec la page (C1). De l'invitation, seuls
   // l'id et la présence d'un mot de passe partent au client (règle 5).
+  const contexte = compteDuContexte(worlds);
   const compte: DonneesCompte = {
     displayName: profile?.display_name ?? "",
     handle,
@@ -44,7 +49,8 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ v
     invite: invite ? { id: invite.id, hasPassword: invite.hasPassword } : null,
     locale: locale === "en" ? "en" : "fr",
     mondesPossedes: worlds.filter((w) => w.ownerId === user?.id).map((w) => w.name),
-    contexte: compteDuContexte(worlds),
+    contexte,
+    appAInstaller: proposerLApp(contexte, modePoste()) ? version : null,
   };
   // AG-18 : bases officielles puis rulesets de la personne (la requête les trie déjà ainsi) ; jamais les copies propres à un autre monde.
   const rulesetsCreation = (selectableRulesets ?? []).filter((r) => r.is_official_base || r.copied_from_ruleset_id === null);

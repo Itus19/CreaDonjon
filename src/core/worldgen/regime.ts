@@ -1,9 +1,11 @@
+import { PART_ORDINAIRE, PART_QUI_PESE } from "./vice";
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { applyDelta, clamp } from "../psyche/apply";
 import { INTEREST_KEYS, type InterestKey } from "../psyche/interests";
 import type { SettlementBlockData, SettlementHistoryPresent, SettlementShare } from "../schemas/blocks/settlement";
 import { MORES_AXES, type MoresAxis } from "./moeurs";
+import { hostile } from "./puissances";
 import { deriveSeed } from "./seed";
 
 /**
@@ -199,6 +201,9 @@ const MOEURS_DU_REGIME: ReadonlyArray<readonly [RegimeAggregate, MoresAxis, numb
   ["crime", "mutual_aid", -8],
 ];
 
+/** V4-217 — l'écart au poids ordinaire du vice où il corrompt au plus. */
+const VICE_AU_PLUS = 0.08;
+
 /**
  * V3.2-195 (spec §7.5) — l'équilibre d'une ville tirée d'une carte hérite du
  * présent de l'histoire : la stabilité de son État, une famine (la
@@ -227,6 +232,23 @@ function heritageDeLHistoire(eq: RegimeValues, h: SettlementHistoryPresent, popu
     add("stability", -5);
     add("grip", 5);
   }
+  // V4-42 : la peur vide les marchés ; qui règne ou veille tient les gens.
+  if (h.power) {
+    const poids = h.power.seat ? 1 : 0.7;
+    if (hostile(h.power.conduct)) {
+      add("prosperity", -12 * poids);
+      add("stability", -8 * poids);
+    } else if (h.power.conduct === "rules") add("grip", 15 * poids);
+    else add("stability", 5 * poids);
+  }
   if (h.mores) for (const [agregat, axe, poids] of MOEURS_DU_REGIME) add(agregat, (poids * h.mores[MORES_AXES.indexOf(axe)]) / 10);
+  // V4-217 (spec §13.8) : une ville où la drogue pèse a plus de crime et travaille moins ; le vice corrompt, au plus de 10.
+  if (h.vice) {
+    if (h.vice.users > PART_QUI_PESE) {
+      add("crime", 10);
+      add("prosperity", -5);
+    }
+    add("corruption", 10 * Math.min(1, Math.max(0, h.vice.weight - PART_ORDINAIRE.vice) / VICE_AU_PLUS));
+  }
   if (h.refugees > 0) add("cohesion", -Math.min(20, (200 * h.refugees) / Math.max(1, population)));
 }

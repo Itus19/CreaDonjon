@@ -149,7 +149,7 @@ vi.mock("@/src/server/services/soloQuests", async (orig) => ({
 
 const { faireVivreLesIntrigues, defaireEffetsDIntrigue } = await import("./intrigues");
 const { defendreLaSource } = await import("./rencontresDeMenace");
-const { apresLeCombatDeLaMenace, demanderDeLAideContreUneMenace, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
+const { apresLeCombatDeLaMenace, demanderDeLAideContreUneMenace, lireLaPrime, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
 const supabase = {} as SupabaseClient<Database>;
 const OSTRAL = "ville-ostral";
 const ruine = ["vieille-tour", "Vieille-Tour", ["v-ostral", 12], 40, 200, null, null];
@@ -270,9 +270,11 @@ describe("les menaces au serveur — V4-240", () => {
 
   it("la prime de la ville ouvre une seule quête, et la quête réussie détruit la source", async () => {
     poser({ responses: [{ week: 3, stage: 1, response: "bounty", helped: false }] });
-    const demande = () => demanderDeLAideContreUneMenace(supabase, { ...offre, menaces: [etat()], presents: [], cityId: OSTRAL });
-    expect(await demande()).toBe(true);
-    expect(await demande()).toBe(false);
+    const demande = () => lireLaPrime(supabase, { ...offre, menaces: [etat()], cityId: OSTRAL });
+    expect(await demande()).toMatchObject({ donneur: null });
+    expect(await demande()).toBeNull();
+    // Le proche d'une victime n'a plus de quête à confier non plus : une menace n'en porte qu'une.
+    expect(await demanderDeLAideContreUneMenace(supabase, { ...offre, menaces: [{ ...etat(), petitionerId: "proche" }], presents: [{ id: "proche", name: "Odile" }] })).toBeNull();
     expect(jeu.offres).toHaveLength(1);
     expect(jeu.offres[0]!.offre.kind).toBe("annonce");
     monde.scene = alaSemaine(10, {});

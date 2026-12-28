@@ -5,9 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorldBySlug } from "@/src/server/services/worlds";
 import { playEncashedTurn } from "@/src/server/services/turnLoop";
 import { narrerTourSoloSansFaillir } from "@/src/server/ai/soloNarration";
-import { negociationDansLaPhrase } from "@/src/core/rules/questReward";
-import { negocierRecompense } from "@/src/server/services/soloQuests";
-import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
+import { partieSansRecit } from "@/src/server/ai/resolveProvider";
+import { jouerLesSuitesDuJet } from "@/src/server/services/suitesDuJet";
 import type { Locale } from "@/src/i18n/request";
 import type { EncashedTurnOutcome, FenetreReactionResponse, NarrationTourResponse } from "@/lib/solo/types";
 import { recitManque, reponseEnDeuxTemps } from "@/lib/solo/tourEnDeuxTemps";
@@ -133,7 +132,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(attente, { status: 200 });
   }
 
-  const result: EncashedTurnOutcome = outcome;
+  // V4-242 : les suites du tour (indices, quêtes, CA, présents…), avant le récit qui les raconte.
+  const result: EncashedTurnOutcome = await jouerLesSuitesDuJet(supabase, outcome, {
+    campaignId: parsed.data.campaignId,
+    world: { id: world.id, slug: world.slug },
+    locale,
+    callerId: user.id,
+    entityId: parsed.data.entityId,
+    sansRecit: await partieSansRecit(supabase, parsed.data.campaignId),
+    marque,
+  });
 
   // La phrase d'origine du joueur (« j'attaque le gobelin ») n'a pas
   // retraverse cette requete : `resolveIntentRequest` la reprend de la
@@ -142,27 +150,6 @@ export async function POST(request: NextRequest) {
   // immediat — c'est ce que la narration attend en `playerAction`.
   const intentText = (result.record.detail.intent as { text?: string } | undefined)?.text ?? "";
 
-  // V3.2-116 — le jet d'une négociation de quête (posé par `POST /api/solo/tour`) : sa marge fixe la somme, avant la narration qui la raconte.
-  const jet = result.record.detail as { intent?: { kind?: unknown; action_id?: unknown }; check?: { total?: unknown; dc?: unknown } };
-  if (
-    result.record.eventId &&
-    negociationDansLaPhrase(intentText) &&
-    jet.intent?.kind === "skill_check" &&
-    (jet.intent.action_id === "persuasion" || jet.intent.action_id === "intimidation") &&
-    typeof jet.check?.total === "number" &&
-    typeof jet.check.dc === "number"
-  ) {
-    try {
-      const sessionId = await getOrOpenSessionForCampaign(supabase, parsed.data.campaignId);
-      const negociee = await negocierRecompense(supabase, { worldId: world.id, campaignId: parsed.data.campaignId, sessionId, callerId: user.id, playerEntityId: parsed.data.entityId, marge: jet.check.total - jet.check.dc });
-      if (negociee.ok) result.record.facts.push(negociee.fait);
-      else if (negociee.raison !== "rien_a_negocier") console.warn(`Négociation de quête non appliquée (${negociee.raison})`);
-    } catch (erreur) {
-      console.error("Négociation de quête impossible", erreur);
-    }
-  }
-
-  marque("négociation");
   if (!result.record.eventId) return NextResponse.json(result, { status: 200 });
   const eventId = result.record.eventId;
 

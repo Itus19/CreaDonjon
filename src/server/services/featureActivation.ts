@@ -1,17 +1,25 @@
+import { bonusDePorteeDeLEcole, ecolesDuSort, porteeAllongee } from "@/src/core/rules/porteeDeLEcole";
+import { sansComposantesVS } from "@/src/core/rules/sortsPsychiques";
+import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
+import { PREFIXE_RESERVOIR, remplirLeReservoir } from "@/src/core/rules/reservoir";
 import "server-only";
-import { listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { listBlocksByTypeForEntities, listEntitiesHoldingItem } from "@/src/server/repos/blocks";
+import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
+import { tropGrandPourEtreDeplace } from "@/src/core/rules/deplacementForce";
 import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
+import { passageDuPortail } from "@/src/core/rules/portail";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
+import { consommerDepart, departDisponible, teleportHorsCombatRecent } from "@/src/core/rules/departDeTeleportation";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
 import type { BonusDie } from "@/src/core/rules/sheet";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CREDO, frappesDuDeluge, frappesRestantes, frapperDuDeluge, ouvrirLeDeluge, ONCE_DELUGE } from "@/src/core/rules/moine";
-import { activationSansRessource, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { activationSansRessource, cibleAuHasard, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
@@ -34,7 +42,7 @@ import { avecLaCreatureChoisie, choixDesEffets, creatureAdmise, type NatureDeCre
 import { orderParticipants } from "@/src/server/services/combats";
 import { getActiveCombatForCampaign, listCombatParticipants, updateCombatParticipant, type CombatParticipantRow, type CombatRow } from "@/src/server/repos/combats";
 import { attackSightFor, lecteurDeLumiere, lightingOf, lumiereEnPlace, voitLePoint } from "@/src/server/services/combatPerception";
-import { teleporterSurLePlan } from "@/src/server/services/combatPositions";
+import { noterLaTeleportSansPlan, noterLeDepart, teleporterSurLePlan } from "@/src/server/services/combatPositions";
 import { arriveeDansLaPiece, issueDArriveeOccupee, verifierEchange, verifierTeleportation, vuDansLaPiece } from "@/src/core/rules/teleportation";
 import { planDeLaPiece, positionsDuCombat } from "@/src/server/services/scenePlan";
 import { jouerDeplacementsForces } from "@/src/server/services/deplacementForceTable";
@@ -49,12 +57,15 @@ import { DAMAGE_TYPE_LABELS_FR } from "@/src/i18n/fr";
 import { playFormsAndSummons } from "@/src/server/services/combatForms";
 import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
+import { jouerOuRendre, valeursDAvant, type Paiement } from "@/src/server/services/paiementDActivation";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { CLE_DE_DE_VIE, deDeVieADepenser, desDeVieApresDepense } from "@/src/core/rules/pacteDeLaLame";
+import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { choixEnAttente, tableNommee, type ChoixDeTable } from "@/src/core/rules/tirageAuChoix";
 import { beteDuPartage } from "@/src/core/rules/compagnonPrimitif";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
@@ -68,10 +79,10 @@ import { zonesDissipeesDansLeRayon } from "@/src/core/rules/zones";
 import { lireLesZones } from "@/src/server/services/zonesLecture";
 import { lierLesPvTemporaires } from "@/src/server/services/pvTemporairesLies";
 import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSaveBonus } from "@/src/server/services/targetedRoll";
-import { TAILLES } from "@/src/core/rules/tailles";
+import { TAILLES, tailleDe } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
-import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
+import { choixParRegle, clesDesAptitudes, desSurLaCibleDuSort, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
@@ -84,11 +95,14 @@ import { donnerLOrdre } from "@/src/server/services/ordreALAllieTable";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { coutDuSortDansLAttaque, ONCE_FRAPPE_AGILE, ouvreUneFrappeAgile } from "@/src/core/rules/collegesDuBarde";
 import { actionAttaqueCeTour, actionBonusPriseCeTour, activationLimitAllows, depenserReactionPour, poserRepli, garderUnTotalCeTour, totalGardeCeTour, faitCeTour, metresParcourusCeTour, reecrireLesUsagesDuTour, spendTurnBudgetFor, usagesDuTour } from "@/src/server/services/turnBudgetWrite";
-import { EMPTY_TURN_USAGE, limitKey, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
+import { EMPTY_TURN_USAGE, limitKey, turnUsageOf, varianteSelonLesDegats, zTurnUsage } from "@/src/core/rules/rollWindow";
 import { ONCE_PREMIERE_ATTAQUE, ONCE_RAGE_ENTREE, ONCE_RAGE_PROLONGEE, RAGE, RAGE_EFFECT } from "@/src/core/rules/barbare";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { ONCE_SORT_MINEUR_BLESSANT } from "@/src/core/rules/clerc";
 import { applyCastOption } from "@/src/core/rules/turnBudget";
+import { emplacementRenduSous, emplacementsOfferts } from "@/src/core/rules/emplacementsOfferts";
+import { emplacementGardePour, maitriseAuTestDuSort } from "@/src/core/rules/briseurDeSorts";
+import { SPELL_MOD_REF } from "@/src/core/rules/srdMapping";
 
 /** V4-195 : Murmures dissonants, dont la cible qui rate fuit aussitôt par sa Réaction. */
 const MURMURES_DISSONANTS = "dissonant-whispers";
@@ -155,6 +169,8 @@ export type ActivateFeatureFailure =
   | "teleport_unseen"
   /** V4-197 (Foulée d'ombre) : le point d'arrivée n'est pas dans la lumière que la règle demande. */
   | "teleport_unlit"
+  /** V4-197 (Foulée des fées) : l'option d'après une téléportation, sans téléportation récente par la règle (ou déjà suivie d'une option). */
+  | "no_teleport"
   /** V4-134 : la Sorcellerie innée pour 2 points (Sorcellerie incarnée) tant qu'il lui reste un usage. */
   | "innate_uses_left"
   /** V4-107 (D7) : déplacer un effet qui n'est pas posé par ce personnage, ou dont le porteur n'est pas tombé. */
@@ -185,6 +201,8 @@ export interface ActivateFeatureSuccess {
   overBudget: boolean;
   /** V4-195 (Lenteur) : le sort a échoué sur le d100 ; une réaction jouée par sa fenêtre est perdue, ses opérations ne jouent pas. */
   sortEchoue?: true;
+  /** V4-197 (Chaos maîtrisé) : deux dés tirés, l'un à garder (`tirageGarde`) ; rien de la table ne s'est appliqué. */
+  tirageAuChoix?: ChoixDeTable;
   /**
    * V3.1-131 : le résultat par cible, pour la carte de l'onglet Actions. Une
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
@@ -224,7 +242,14 @@ function savedAbilities(effects: readonly EffectNode[]): string[] {
   ];
 }
 
-export async function activateFeature(
+type ParamsDActivation = Parameters<typeof jouerLActivation>[1];
+
+/** V4-166 : l'activation, et ce qu'elle a coûté rendu si une écriture échoue avant tout effet (`jouerOuRendre`). */
+export async function activateFeature(supabase: TypedClient, params: ParamsDActivation): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
+  return jouerOuRendre((paiement) => jouerLActivation(supabase, params, paiement));
+}
+
+async function jouerLActivation(
   supabase: TypedClient,
   params: {
     entityId: string;
@@ -262,6 +287,8 @@ export async function activateFeature(
     retraits?: readonly string[];
     /** V4-146 : l'arme de corps à corps tenue à laquelle l'effet posé sur soi est lié (Arme sacrée) ; il tombe quand elle quitte la main. */
     armeLiee?: string;
+    /** V4-197 (Charmantes défenses) : des nombres du jet que la suite lit (`roll.total` : les dégâts subis, après la réaction). */
+    nombresDuJet?: Readonly<Record<string, number>>;
     /** V4-137 : jouée comme suite d'une réaction (`follow_up`), par la fenêtre du jet seulement. */
     enchainee?: true;
     /**
@@ -298,6 +325,13 @@ export async function activateFeature(
     phrase?: string;
     /** V4-197 (Arme occulte) : la ligne du sac à lier (`bond_weapon`) ou à convoquer (`summon_bonded`). */
     objetDuSac?: string;
+    /** V4-197 (Égide arcanique) : le niveau de l'emplacement que l'aptitude dépense (`cost.any_slot`) ; sans lui, le plus bas qui reste. */
+    emplacement?: number;
+    /**
+     * V4-197 (Égide arcanique) : la suite d'un sort (`trigger.on: spell_cast`), le niveau de l'emplacement que ce sort a
+     * dépensé ; les formules le lisent (`slot.level`). Borné au plus haut niveau d'emplacement de la fiche.
+     */
+    apresUnSort?: { niveau: number };
     /** V4-197 : au-delà du nombre de liens permis, l'arme liée à laquelle on renonce. */
     renonce?: string;
     /**
@@ -310,7 +344,13 @@ export async function activateFeature(
      * pas un personnage joueur porte ses effets sur sa ligne) ; ses effets se lisent avec ceux de l'entité.
      */
     ligneDuPorteur?: string;
-  }
+    /**
+     * V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage en attente (`table_choice`). Seule la table se rejoue,
+     * avec ce dé, sans coût ni limite ; une face que le serveur n'a pas tirée est refusée. L'appelant passe `skipBudget`.
+     */
+    tirageGarde?: number;
+  },
+  paiement: Paiement,
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
   if (!ctx) return { ok: false, reason: "not_found" };
@@ -349,6 +389,8 @@ export async function activateFeature(
   const lu = zActivationBlockData.safeParse(resolved?.blocksByType.get("activation"));
   if (!lu.success) return { ok: false, reason: "no_activation_block" };
   let block: ActivationBlockData = lu.data;
+  // V4-197 (Maléfice occulte) : un sort (ou une règle hors de la fiche) se joue avec les retouches que les aptitudes déclarent vers lui.
+  if (!possede) block = retoucherHorsDeLaFiche(ctx.sheet.features, params.ruleKey, block);
   // V4-132 : tenir l'objet ne suffit que pour une activation qui le consomme (pas un sort lancé par l'objet : `objetsQuiLancent`).
   if (objetTenu && !estObjetJete(block, params.ruleKey)) return { ok: false, reason: "feature_not_owned" };
   // V4-70 : une aptitude que le personnage possède se joue telle que sa fiche la lit, retouches comprises
@@ -396,6 +438,8 @@ export async function activateFeature(
   let activation = found;
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (pas d'échec gestuel). */
   let sansComposantes = false;
+  /** V4-197 (Créatures fantasmagoriques) : la version Illusion convoque une créature à la moitié de ses points de vie. */
+  let moitieDesPvConvoques = false;
   if (params.spell?.castOption) {
     const ref = params.spell.castOption;
     const option = ctx.sheet.features
@@ -411,10 +455,28 @@ export async function activateFeature(
     if (option.only_spells && !option.only_spells.includes(params.ruleKey)) return { ok: false, reason: "unknown_cast_option" };
     if (option.replaces_slot && params.spell.slotLevel !== (found.cost.slot?.level ?? 0)) return { ok: false, reason: "unknown_cast_option" };
     sansComposantes = option.no_components === true;
+    moitieDesPvConvoques = option.summon_hp === "half";
     const soi = { conditions: [] as string[], features: clesDesAptitudes(ctx.sheet.features), numbers: {}, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) };
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
+  }
+  // V4-197 (Chaos maîtrisé) : le dé gardé rejoue la seule table en attente, sans rien payer une seconde fois.
+  let tablesGardees: Record<string, number> | undefined;
+  if (params.tirageGarde !== undefined) {
+    const enAttente = (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).table_choice;
+    if (!enAttente || enAttente.rule_key !== params.ruleKey || enAttente.activation_id !== found.id || !enAttente.tirages.some((t) => t.valeur === params.tirageGarde)) {
+      return { ok: false, reason: "requires_not_met", detail: "tirage_inconnu" };
+    }
+    const table = tableNommee(found.effects, enAttente.label);
+    if (!table) return { ok: false, reason: "unknown_activation" };
+    const rejouee = { ...activation, effects: [table], variants: null, cost: { action: "none" as const, resources: [] } };
+    delete rejouee.limit;
+    delete rejouee.requires;
+    delete rejouee.trigger;
+    activation = rejouee;
+    block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
+    tablesGardees = { [enAttente.label]: params.tirageGarde };
   }
   // V4-197 (Linceul d'ombre : Déluge ombreux) : un effet qui dure sur le personnage rend cette activation sans ressource.
   if (activation.cost.resources.length > 0 && activationSansRessource(ctx.activeEffects, params.ruleKey, activation.id)) {
@@ -441,8 +503,11 @@ export async function activateFeature(
   // le sort ce tour-ci est signalé hors budget (ADR 0029). Aucune lecture de plus (le bloc du sort est déjà lu).
   // Un sort de réaction joué par sa fenêtre (`skipBudget`) le lance aussi : la réaction, déjà comptée par la fenêtre, est perdue.
   const echecGestuel = params.spell && !params.enchainee && !sansComposantes ? (ctx.sheet.spellFailureSomatic ?? 0) : 0;
-  const composantesDuSort = echecGestuel > 0 ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.components ?? []) : [];
-  if (echecGestuel > 0 && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
+  const lanceDuSort = echecGestuel > 0 ? zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data : undefined;
+  const composantesDuSort = lanceDuSort?.components ?? [];
+  // V4-197 (Sorts psychiques) : un Enchantement ou une Illusion de la liste se lance sans composante somatique.
+  const sansGeste = lanceDuSort !== undefined && sansComposantesVS(ctx.sheet.features, { classLists: lanceDuSort.classes ?? [], school: lanceDuSort.school ?? null });
+  if (echecGestuel > 0 && !sansGeste && composantesDuSort.includes("S") && serverRng.nextInt(100) < echecGestuel) {
     const perdu = params.skipBudget ? null : await spendTurnBudgetFor(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, kind: activation.cost.action, attacksPerAction: ctx.sheet.attacksPerAction, callerIsGm: params.callerIsGm, callerId: params.callerId });
     return {
       ok: true,
@@ -525,9 +590,33 @@ export async function activateFeature(
   // V3.1-169 (ADR 0077) : le plan. Une zone calcule ses cibles ; une portée se vérifie quand les deux sont posés.
   const posDe = (p: CombatParticipantRow | undefined) => (p && p.pos_x !== null && p.pos_y !== null ? { x: Number(p.pos_x), y: Number(p.pos_y) } : null);
   const lanceur = participants.find((p) => p.entity_id === params.entityId);
+  // V4-197 (Foulée des fées) : l'option qui suit une téléportation (`after_teleport`). Sur un plan, la place de départ
+  // notée à la téléportation est exigée (elle sera consommée) ; sans plan, rien ne se mesure : le MJ tranche.
+  let departLu: { ligneId: string; combat: CombatRow } | null = null;
+  let depart: { x: number; y: number } | null = null;
+  /** V4-197 : sans plan, la téléportation notée dans l'état de jeu (`teleport:<règle>`), à remettre à zéro. */
+  let teleportSansPlan: string | null = null;
+  if (activation.after_teleport) {
+    const combatTp = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
+    const enCombat = combatTp && combatTp.status === "running" ? combatTp : null;
+    const lignesTp = !enCombat ? [] : combatRow ? participants : params.callerIsGm ? await listCombatParticipants(supabase, enCombat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: enCombat.id });
+    const moiTp = lignesTp.find((p) => p.entity_id === params.entityId);
+    if (enCombat && moiTp && posDe(moiTp)) {
+      depart = departDisponible(turnUsageOf(moiTp.turn_usage).once, { round: enCombat.round, regles: activation.after_teleport.rules });
+      if (!depart) return { ok: false, reason: "no_teleport" };
+      departLu = { ligneId: moiTp.id, combat: enCombat };
+    } else {
+      const etatTp = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+      teleportSansPlan = teleportHorsCombatRecent(etatTp.resources, { regles: activation.after_teleport.rules, minute: Math.floor(Date.now() / 60000) });
+      if (!teleportSansPlan) return { ok: false, reason: "no_teleport" };
+    }
+  }
   // V4-167 (Fureur élémentaire améliorée) : un sort mineur (sans emplacement) d'au moins 3 m porte plus loin.
   const porteeDeBase = activation.targets.range?.value;
-  const portee = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  const porteeDuMineur = porteeDeBase !== undefined && params.spell && !activation.cost.slot ? porteeDuSortMineur(porteeDeBase, ctx.sheet.cantripRangeBonusM) : porteeDeBase;
+  // V4-197 (Illusions améliorées) : un sort de l'école que la fiche allonge porte plus loin (3 m ou plus).
+  const ecoleDuSort = params.spell ? (zSpellCastingBlockData.safeParse(resolved?.blocksByType.get("spell_casting")).data?.school ?? null) : null;
+  const portee = porteeDuMineur !== undefined ? porteeAllongee(porteeDuMineur, bonusDePorteeDeLEcole(ctx.sheet.features, ecoleDuSort, params.ruleKey)) : porteeDuMineur;
   // V4-107 : « une créature à 1,50 m de l'arme » — la portée se mesure depuis l'objet que le sort a posé.
   const objetDuSort = activation.targets.range?.from === "spell_object" && lanceur ? objetDeSortDe(participants, lanceur.id, params.ruleKey) : null;
   const origine = objetDuSort ?? lanceur;
@@ -537,11 +626,20 @@ export async function activateFeature(
   const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
+  // V4-197 (Bouffée de Sorcellerie sauvage) : « une créature au hasard » — en combat, le serveur la tire parmi les
+  // créatures debout à portée, le lanceur compris ; hors combat, personne d'autre n'est là : la règle vise le lanceur.
+  if (activation.targets.random && combatId !== null) {
+    const candidates = participants.filter((p) => !estObjetDeSort(p) && (p.hp_current ?? 1) > 0 && (portee === undefined || rangeCheck(posDe(origine), posDe(p), portee) !== "out_of_range"));
+    const tiree = cibleAuHasard(candidates, serverRng);
+    cibles = tiree ? [tiree.id] : [];
+    if (tiree) avertissements.push(`Le hasard désigne ${tiree.label}.`);
+  }
   if (deZone && activation.targets.area) {
     const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
       areaTargets({
         area: activation.targets.area!,
-        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: posDe(depuis) },
+        // V4-197 (Foulée provocatrice) : « l'espace que vous venez de quitter » : la zone part de la place de départ.
+        caster: { id: depuis?.id ?? lanceur?.id ?? "", pos: activation.targets.area!.from_departure && depart && depuis === lanceur ? depart : posDe(depuis) },
         ...(params.area?.point ? { point: params.area.point } : {}),
         ...(params.area?.aim ? { aim: params.area.aim } : {}),
         ...(portee !== undefined ? { range: portee } : {}),
@@ -623,7 +721,21 @@ export async function activateFeature(
 
   // Les nombres de celui qui active : ce que ses formules lisent.
   const sheet = ctx.sheet;
+  // V4-197 (Égide arcanique) : l'emplacement au choix qu'une aptitude dépense (`any_slot`), le plus bas qui reste sans choix.
+  const auChoix = activation.cost.any_slot && !params.spell
+    ? emplacementsOfferts({ base: activation.cost.any_slot.min_level, totaux: sheet.spellcasting?.slots ?? {}, depenses: state.spell_slots_used, pacte: sheet.spellcasting?.pactSlots ?? null, pacteDepense: state.pact_slots_used })
+    : null;
+  const emplacementAuChoix = auChoix ? (params.emplacement !== undefined ? auChoix.find((o) => o.niveau === params.emplacement) : auChoix[0]) : undefined;
+  if (auChoix && !emplacementAuChoix) return { ok: false, reason: "no_slot_available" };
+  // V4-197 : la suite d'un sort lit le niveau de son emplacement, borné au plus haut que la fiche connaisse.
+  const plusHautNiveau = Math.max(0, ...Object.keys(sheet.spellcasting?.slots ?? {}).map(Number), sheet.spellcasting?.pactSlots?.slotLevel ?? 0);
+  const niveauDeLaSuite = params.apresUnSort && activation.trigger?.on === "spell_cast" ? Math.min(params.apresUnSort.niveau, plusHautNiveau) : undefined;
   const actorNumbers = jeton ? withTokenValues(actorNumbersFor(ctx, params.ruleKey), jeton.values) : actorNumbersFor(ctx, params.ruleKey);
+  // V4-197 (Briseur de sorts) : un sort lancé ici lit `spell_mod` comme au lancer de l'outil de dés (le test de
+  // Dissipation de la magie), la maîtrise en plus pour le sort marqué.
+  if (params.spell && sheet.spellcasting) {
+    actorNumbers[SPELL_MOD_REF] = sheet.abilities[sheet.spellcasting.ability].mod + maitriseAuTestDuSort(sheet.features.flatMap((f) => f.modifiers), params.ruleKey, sheet.proficiencyBonus);
+  }
   // V4-125 (Visée appliquée) : « seulement si vous ne vous êtes pas déplacé ce tour » — lu seulement quand la condition le demande.
   if (JSON.stringify(activation.requires ?? null).includes('"turn.moved"')) {
     actorNumbers["turn.moved"] = await metresParcourusCeTour(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
@@ -693,6 +805,14 @@ export async function activateFeature(
       : ((await getSceneState(supabase, params.campaignId))?.lighting ?? "bright");
     actorNumbers["scene.shadow"] = lumiere === "bright" ? 0 : 1;
   }
+  // V4-197 (Réalité chimérique) : « pendant que le sort est en cours » — le sort à concentration en cours, d'un niveau 1 ou
+  // plus, et ses écoles (`concentration.school.<école>`, 1 ou 0) ; lu seulement quand la condition le demande (une lecture).
+  if (JSON.stringify(activation.requires ?? null).includes('"concentration.school.')) {
+    const tenu = state.concentration?.spell_key ? await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, state.concentration.spell_key) : null;
+    const lance = zSpellCastingBlockData.safeParse(tenu?.blocksByType.get("spell_casting")).data;
+    const ecoles = lance && lance.level > 0 ? ecolesDuSort(sheet.features, state.concentration?.spell_key, lance.school) : [];
+    for (const m of JSON.stringify(activation.requires).matchAll(/"concentration\.school\.([a-z]+)"/g)) actorNumbers[`concentration.school.${m[1]}`] = ecoles.includes(m[1]!) ? 1 : 0;
+  }
   // V4-167 (Regain sauvage) : « si vous n'avez plus d'utilisations de Forme sauvage » — ce qui reste d'une ressource, lu seulement quand la condition le demande.
   for (const m of JSON.stringify(activation.requires ?? null).matchAll(/"resource\.([a-z0-9_-]+)\.(left|max)"/g)) {
     const r = sheet.resources.find((x) => x.key === m[1]);
@@ -704,7 +824,7 @@ export async function activateFeature(
   if (deDeVie) actorNumbers["hit_die.faces"] = deDeVie.faces;
   const actors: Record<string, TriggerActorState> = {
     // V4-197 : ses effets qui durent, déjà lus (`requires bears_effect` : une activation offerte tant qu'un effet dure).
-    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
+    [params.entityId]: { conditions: [...state.conditions], features: clesDesAptitudes(sheet.features), numbers: params.nombresDuJet ? { ...actorNumbers, ...params.nombresDuJet } : actorNumbers, marks: ctx.activeEffects.map((e) => ({ effect: e.effectId, source: e.source })) },
   };
   const abilities = savedAbilities(effectNodes);
   // V4-193 (Frappe piégeuse) : une sauvegarde dont l'Avantage dépend de la taille ; la taille de la cible n'est lue qu'alors.
@@ -728,6 +848,12 @@ export async function activateFeature(
           .map((e) => e.bearer),
       )
     : new Set<string>();
+  // V4-247 (Trait ensorcelé) : une activation réservée à la cible qui porte une marque (`requires` sur `target`) lit les
+  // marques des cibles. Coût (QUOTAS) : une lecture des effets du combat, seulement pour une telle activation.
+  const marquesDesCibles =
+    combatId !== null && cibles.length > 0 && JSON.stringify(activation.requires ?? null).includes('"who":"target"')
+      ? await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId, participants, pcEntityIds, callerIsGm: params.callerIsGm })
+      : null;
   for (const id of cibles) {
     const p = participants.find((x) => x.id === id)!;
     const isPc = p.entity_id !== null && pcEntityIds.has(p.entity_id);
@@ -766,9 +892,12 @@ export async function activateFeature(
       saveDice,
       ...(issueDuConduit ? { saveOutcomes: Object.fromEntries(abilities.flatMap((a) => [[a, issueDuConduit], [a.toUpperCase(), issueDuConduit]])) } : {}),
       ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
+      ...(marquesDesCibles
+        ? { marks: marquesDesCibles.filter((e) => e.bearer === porteurDeLaLigne(p, pcEntityIds)).map((e) => ({ effect: e.effectId, source: e.source })) }
+        : {}),
     };
   }
-  const sceneCtx: TriggerContext = { actors };
+  const sceneCtx: TriggerContext = { actors, ...(tablesGardees ? { tableChoices: tablesGardees } : {}) };
   let epargnees: string[] | undefined;
   if (params.sparedParticipantIds) {
     const inconnue = params.sparedParticipantIds.find((id) => !participants.some((x) => x.id === id));
@@ -816,7 +945,8 @@ export async function activateFeature(
         ? [params.entityId]
         : cibles.map((id) => `participant:${id}`),
     ctx: sceneCtx,
-    resources: deDeVie ? [...sheet.resources, { key: CLE_DE_DE_VIE, max: deDeVie.restants }] : sheet.resources,
+    // V4-197 (Échappatoire brumeuse) : les usages gratuits des sorts accordés se dépensent comme des ressources.
+    resources: [...sheet.resources, ...ressourcesDesLancersGratuits(sheet.grantedSpells), ...(deDeVie ? [{ key: CLE_DE_DE_VIE, max: deDeVie.restants }] : [])],
     used: state.resources,
     // Le budget d'action de la table n'est pas tenu en base : le moteur ne le paie pas ici (la boucle du solo le tient).
     budget: null,
@@ -826,20 +956,37 @@ export async function activateFeature(
     locale: params.locale,
     // V4-171 (Soins suprêmes) : les dés de soins au maximum.
     ...(sheet.healing.maxDice ? { maxHealDice: true } : {}),
-    ...(params.spell ? { slotLevel: params.spell.slotLevel } : {}),
+    ...(params.spell ? { slotLevel: params.spell.slotLevel } : emplacementAuChoix ? { slotLevel: emplacementAuChoix.niveau } : niveauDeLaSuite !== undefined ? { slotLevel: niveauDeLaSuite } : {}),
     ...(params.amount !== undefined ? { amount: params.amount } : {}),
     ...(params.retraits && params.retraits.length > 0 ? { retraits: params.retraits } : {}),
     profiles,
     // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
-    resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    resoudreCible: (target: string) => resolveChoiceTarget(target, choixParRegle(ctx.characterData.choices, sheet.features)),
     ...((r) => (r ? { repartition: r } : {}))(
       params.repartition ??
         (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
     ),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+  // V4-197 (Chaos maîtrisé) : deux dés tirés, l'un à garder : l'attente s'écrit sur le personnage ; le dé gardé l'efface.
+  const choixDeTable = choixEnAttente(plan.plan.effects);
+  const phrasesDuChoix: string[] = [];
+  if (choixDeTable || tablesGardees) {
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { table_choice: choixDeTable ? { rule_key: params.ruleKey, activation_id: found.id, label: choixDeTable.label, tirages: choixDeTable.tirages } : null },
+      note: choixDeTable ? `${choixDeTable.label} : deux tirages, l'un à garder` : `${Object.keys(tablesGardees ?? {})[0] ?? params.ruleKey} : tirage gardé`,
+      actor: params.callerIsGm ? "gm" : "player",
+      actorUserId: params.callerId,
+    });
+    if (choixDeTable) {
+      const [a, b] = choixDeTable.tirages;
+      phrasesDuChoix.push(`${choixDeTable.label} : deux tirages, ${a.valeur} (${a.entree ?? "rien"}) ou ${b.valeur} (${b.entree ?? "rien"}) ; un seul est gardé.`);
+    }
+  }
   // V4-197 (esquisse A) : le jet seul — le total (gardé pour ce tour : le relire ne relance pas), rien de dépensé.
   if (tirageSeul) {
     const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + ((e.action === "temp_hp" || e.action === "heal") && e.who === `participant:${id}` ? e.amount : 0), 0);
@@ -883,6 +1030,28 @@ export async function activateFeature(
       if (arme !== undefined) effet.item = `item:${arme}`;
     }
   }
+  // V4-247 (Liane avide : « Agrippée si elle est de taille G ou moins ») : un effet borné en taille (`bearer_max_size`) ne
+  // prend pas sur une créature plus grande, lue sur sa fiche (inconnue, il prend). Coût : une lecture des fiches, seulement pour lui.
+  const tropGrands: string[] = [];
+  const bornes = new Map(block.durable_effects.flatMap((d) => (d.bearer_max_size ? [[d.id, d.bearer_max_size] as const] : [])));
+  if (bornes.size > 0 && plan.plan.applied.some((a) => bornes.has(a.effectId))) {
+    const entiteDe = (bearer: string) => (bearer.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === bearer)?.entity_id ?? null) : bearer);
+    const visees = [...new Set(plan.plan.applied.filter((a) => bornes.has(a.effectId)).flatMap((a) => entiteDe(a.bearer) ?? []))];
+    const tailles = new Map(
+      (await listBlocksByTypeForEntities(supabase, visees, "statblock")).map((b) => {
+        const fiche = zStatblockBlockData.safeParse(b.data);
+        return [b.entity_id, tailleDe(fiche.success ? fiche.data.size : null)] as const;
+      }),
+    );
+    const gardes = plan.plan.applied.filter((a) => {
+      const max = bornes.get(a.effectId);
+      const entite = entiteDe(a.bearer);
+      if (!max || !entite || !tropGrandPourEtreDeplace(tailles.get(entite) ?? null, max)) return true;
+      tropGrands.push(`${participants.find((l) => `participant:${l.id}` === a.bearer || l.entity_id === a.bearer)?.label ?? "La cible"} : trop grande taille, ${a.label} ne prend pas.`);
+      return false;
+    });
+    plan.plan.applied.splice(0, plan.plan.applied.length, ...gardes);
+  }
 
   // V4-113 (brique C12) : se téléporter vers le point choisi, vérifié AVANT toute dépense (un refus ne coûte rien).
   const teleport = plan.plan.effects.find((e): e is Extract<ResolvedEffect, { action: "teleport" }> => e.action === "teleport" && e.who === params.entityId);
@@ -894,7 +1063,7 @@ export async function activateFeature(
   /** V4-147 : la portée signée d'une téléportation sans point choisi, pour « Choisir sur le plan » (jeton sur le plan seulement). */
   const poseSignee = (combat: CombatRow | null, ligne: CombatParticipantRow | undefined, porteeM: number, decrit: boolean) =>
     combat && combat.status === "running" && ligne && posDe(ligne)
-      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit }, cleDesJetons()), participantId: ligne.id, porteeM } }
+      ? { pose: { jeton: signerTeleport({ combatId: combat.id, participantId: ligne.id, entityId: params.entityId, porteeM, decrit, ...(ligne.entity_id === params.entityId ? { regle: params.ruleKey } : {}) }, cleDesJetons()), participantId: ligne.id, porteeM } }
       : {};
   /** V4-113 : un lieu décrit occupé (Porte dimensionnelle) — l'échec et ses dégâts de force, ajoutés aux effets immédiats. */
   const effetsDeTeleport: ResolvedEffect[] = [];
@@ -917,8 +1086,23 @@ export async function activateFeature(
     }
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
-    const decrit = teleport.to === "described";
+    // V4-247 (Portail arcanique) : on ne voit pas l'arrivée, on la traverse ; elle se tranche comme un lieu décrit.
+    const parLePortail = teleport.to === "linked_object";
+    const decrit = teleport.to === "described" || parLePortail;
     let destinationTp: { x: number; y: number } | undefined = params.destination;
+    if (parLePortail && combatTp && moi && depuis) {
+      const portails = lignesTp.flatMap((l) => {
+        const q = estObjetDeSort(l) && l.summoned_by === moi.id && l.rule_key === params.ruleKey ? posDe(l) : null;
+        return q ? [{ id: l.id, pos: q }] : [];
+      });
+      const autres = lignesTp.flatMap((l) => {
+        const q = l.id === moi.id || estObjetDeSort(l) ? null : posDe(l);
+        return q ? [q] : [];
+      });
+      const passage = passageDuPortail({ ici: depuis, portails, autres });
+      if (!passage.ok) return { ok: false, reason: passage.raison === "pas_de_place" ? "teleport_occupied" : "teleport_too_far", detail: passage.raison };
+      destinationTp = passage.vers;
+    }
     // V4-197 (Esquive des ombres) : en solo, une téléportation enchaînée sur un jet (une réaction, sans phrase qui la
     // place) va loin des adversaires, sur une place libre vue du plan de la pièce ; sans plan, la place se dit au récit.
     const arriveeEnchaineeSolo = async (): Promise<{ x: number; y: number } | undefined> => {
@@ -954,9 +1138,13 @@ export async function activateFeature(
       if (refus) return { ok: false, reason: refus === "too_far" ? "teleport_too_far" : "teleport_unseen" };
       arrivees.push({ combat: combatTp, ligne: moi, vers: la }, { combat: combatTp, ligne: autreLigne, vers: depuis });
     } else if (!combatTp || !moi || !depuis) {
+      // V4-197 (Foulée des fées) : sans place sur un plan, la téléportation se note dans l'état de jeu.
+      await noterLaTeleportSansPlan(supabase, { entityId: params.entityId, campaignId: params.campaignId, regle: params.ruleKey, callerId: params.callerId, callerIsGm: params.callerIsGm });
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : hors du plan, la place se dit au récit.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter" });
     } else if (!(destinationTp ??= await arriveeEnchaineeSolo())) {
+      // V4-197 (Foulée des fées) : le jeton se posera à la main ; le départ se note dès maintenant.
+      await noterLeDepart(supabase, { campaignId: params.campaignId, combat: combatTp, ligneId: moi.id, depuis, regle: params.ruleKey, callerIsGm: params.callerIsGm });
       phrasesTeleport.push(`${ctx.entityName} se téléporte (${teleport.range_m} m au plus) : point non choisi, le jeton se pose à la main, sans mouvement ni attaque d'opportunité.`);
       if (campaign.mode !== "solo") annonces.push({ cause, cible: ctx.entityName, metres: teleport.range_m, sens: "teleporter", ...poseSignee(combatTp, moi, teleport.range_m, decrit) });
     } else {
@@ -1025,6 +1213,26 @@ export async function activateFeature(
     }
   }
 
+  // V4-195 (Malédiction, à la table) : un sort sans jet d'attaque (à sauvegarde, ou qui blesse d'office) ajoute les dés de
+  // `damage.spell_target` à chaque cible qu'il blesse et que ce personnage a maudite, lancés à part, cible par cible.
+  if (params.spell && combatRow && (sheet.situationalModifiers ?? []).some((m) => m.target === "damage.spell_target")) {
+    const touchees = new Set(touches.map((t) => t.who));
+    const blessees = [...new Set(plan.plan.effects.flatMap((e) => (e.action === "deal_damage" && e.who.startsWith("participant:") && !touchees.has(e.who) && e.amount > 0 ? [e.who] : [])))];
+    if (blessees.length > 0) {
+      const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+      for (const who of blessees) {
+        const ligne = participants.find((x) => `participant:${x.id}` === who);
+        if (!ligne) continue;
+        const faits = marquesSurLaCible(effetsLus, ligne, params.entityId, pcEntityIds);
+        const des = desSurLaCibleDuSort(sheet, { situations: faits.situations, marques: faits.marques });
+        for (const part of resolveTypedBonusDice(des.map((d) => (d.damageType ? d : { ...d, damageType: "untyped" })), false, serverRng)) {
+          if (part.roll.total <= 0) continue;
+          plan.plan.effects.push({ action: "deal_damage", who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}) });
+        }
+      }
+    }
+  }
+
   // V3.1-165 : l'emplacement du sort (un sort mineur n'en dépense pas) — ordinaire d'abord, puis la réserve de pacte de ce niveau (ADR 0045).
   let slotPatch: { spell_slots_used?: Record<string, number>; pact_slots_used?: number } = {};
   const niveau = params.spell?.slotLevel ?? 0;
@@ -1035,6 +1243,14 @@ export async function activateFeature(
     const pact = sheet.spellcasting?.pactSlots;
     if (!activation.cost.slot.pact && used < (sheet.spellcasting?.slots[niveau] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(niveau)]: used + 1 } };
     else if (pact && pact.slotLevel === niveau && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
+    else return { ok: false, reason: "no_slot_available" };
+  }
+  if (emplacementAuChoix) {
+    const n = emplacementAuChoix.niveau;
+    const used = state.spell_slots_used[String(n)] ?? 0;
+    const pact = sheet.spellcasting?.pactSlots;
+    if (used < (sheet.spellcasting?.slots[n] ?? 0)) slotPatch = { spell_slots_used: { ...state.spell_slots_used, [String(n)]: used + 1 } };
+    else if (pact && pact.slotLevel === n && state.pact_slots_used < pact.count) slotPatch = { pact_slots_used: state.pact_slots_used + 1 };
     else return { ok: false, reason: "no_slot_available" };
   }
 
@@ -1056,7 +1272,9 @@ export async function activateFeature(
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
-  const desDeVieApres = deDeVieDepense ? { hit_dice: { ...ctx.hitDiceTotals, ...state.hit_dice, [deDeVieDepense.cle]: ({ ...ctx.hitDiceTotals, ...state.hit_dice }[deDeVieDepense.cle] ?? 1) - 1 } } : {};
+  // V4-247 (Vigueur arcanique) : autant de dés que le montant du coût, les plus gros d'abord.
+  const nombreDeDesDeVie = plan.plan.spend.filter((x) => x.key === CLE_DE_DE_VIE).reduce((t, x) => t + x.amount, 0);
+  const desDeVieApres = deDeVieDepense ? { hit_dice: desDeVieApresDepense({ ...ctx.hitDiceTotals, ...state.hit_dice }, nombreDeDesDeVie) } : {};
   let regain = false;
   // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
   let pactePatch: { pact_slots_used?: number } = {};
@@ -1070,7 +1288,7 @@ export async function activateFeature(
   // V4-167 : la clé réservée `spell_slot.<niveau>` rend un emplacement dépensé de ce niveau (Regain sauvage, Magicien de la nature).
   let emplacementsRendus: { niveau: number; rendus: number }[] = [];
   for (const e of plan.plan.effects) {
-    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? niveauDEmplacementRendu(e.key) : null;
+    const niveauRendu = e.action === "restore_resource" && e.who === params.entityId ? (niveauDEmplacementRendu(e.key) ?? emplacementRenduSous(e.key, niveauDeLaSuite, slotPatch.spell_slots_used ?? state.spell_slots_used)) : null;
     if (niveauRendu === null || e.action !== "restore_resource") continue;
     const base = slotPatch.spell_slots_used ?? state.spell_slots_used;
     const deja = base[String(niveauRendu)] ?? 0;
@@ -1079,11 +1297,19 @@ export async function activateFeature(
     emplacementsRendus = [...emplacementsRendus, { niveau: niveauRendu, rendus }];
   }
   for (const e of plan.plan.effects) {
-    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null) continue;
+    if (e.action !== "restore_resource" || e.who !== params.entityId || e.key === PACT_SLOTS_KEY || niveauDEmplacementRendu(e.key) !== null || e.key.startsWith("spell_slot.below:")) continue;
     const deja = usesApres[e.key] ?? 0;
     // V4-109 : « jusqu'à en avoir N » — au plus `max - N` consommées, jamais plus qu'avant.
     const max = sheet.resources.find((r) => r.key === e.key)?.max ?? 0;
     usesApres[e.key] = e.all ? 0 : e.up_to !== undefined ? Math.min(deja, Math.max(0, max - e.up_to)) : Math.max(0, deja - (e.amount ?? 0));
+    regain = true;
+  }
+
+  // V4-197 (Égide arcanique) : le réservoir du porteur, dans ses usages (`reservoir:<clé>`), rempli sans passer son maximum.
+  for (const e of plan.plan.effects) {
+    if (e.action !== "fill_reservoir" || e.who !== params.entityId) continue;
+    const cle = `${PREFIXE_RESERVOIR}${e.key}`;
+    usesApres[cle] = remplirLeReservoir(usesApres[cle] ?? 0, { mode: e.mode, montant: e.amount, max: e.max });
     regain = true;
   }
 
@@ -1094,15 +1320,20 @@ export async function activateFeature(
   // 1. Les usages (et l'emplacement d'un sort) : l'état de jeu du personnage, le sien (droit vérifié par la route), en une écriture.
   const tableTiree = plan.plan.effects.some((e) => e.action === "roll_table" && e.drawn);
   if (plan.plan.spend.length > 0 || regain || tableTiree || Object.keys(slotPatch).length > 0 || pactePatch.pact_slots_used !== undefined) {
+    const paye = { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres };
     await applyRuntimeStateChange(supabase, {
       entityId: params.entityId,
       campaignId: params.campaignId,
       // V4-118 (H13) : une table sans remise a tiré une entrée ; ce qui est tiré s'écrit dans les usages, avec eux.
-      patch: { ...(plan.plan.spend.length > 0 || regain || tableTiree ? { resources: usesApres } : {}), ...slotPatch, ...pactePatch, ...desDeVieApres },
-      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
+      patch: paye,
+      note: `${note} : ${[...plan.plan.spend.map((s) => `${s.key} −${s.amount}`), ...(Object.keys(slotPatch).length > 0 ? [`emplacement niveau ${emplacementAuChoix?.niveau ?? niveau}`] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s)`] : [])].join(", ")}`,
       sessionId,
       actor: "player",
       actorUserId: params.callerId,
+    });
+    const avant = valeursDAvant(state, paye);
+    paiement.paye(async () => {
+      await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: avant, note: `${note} : échec, ce qui a été dépensé est rendu`, sessionId, actor: "player", actorUserId: params.callerId });
     });
   }
 
@@ -1137,6 +1368,8 @@ export async function activateFeature(
           e.action !== "teleport" &&
           // V4-193 : la fin d'un effet se joue plus bas (`finDEffetsSolo`).
           e.action !== "end_effect" &&
+          // V4-247 : les objets donnés s'écrivent dans le sac, plus bas.
+          e.action !== "give_item" &&
           // V4-113 (C11) : le déplacement forcé se pose sur le plan, plus bas.
           !(e.action === "move" && "forced" in e)
       ),
@@ -1150,6 +1383,7 @@ export async function activateFeature(
     ...(params.callerIsGm ? { gmJournal: true } : { signedWrites: { ownEntityIds: new Set([params.entityId]) } }),
   });
 
+  if (outcome.changes.length > 0) paiement.joue();
   // V4-193 (Protection contre le poison) : l'état que la carte fait cesser (« la cible n'est plus Empoisonnée »), par le
   // même chemin que les Restaurations à la table (V4-175) : l'effet qui le porte tombe avec lui, sinon l'état seul.
   const finsDEffets = plan.plan.effects.filter((e): e is Extract<ResolvedEffect, { action: "end_effect" }> => e.action === "end_effect");
@@ -1167,6 +1401,7 @@ export async function activateFeature(
           targetId: e.who,
           targetLabel: visee?.label ?? ctx.entityName,
           text: "",
+          ...(params.spell && !params.spell.free && !souvenir?.gratuit ? emplacementGardePour(ctx, params.ruleKey, params.spell.slotLevel) : {}),
           resolu: e,
           rng: serverRng,
           joueuse: !params.callerIsGm,
@@ -1194,12 +1429,17 @@ export async function activateFeature(
   // V4-113 (brique C12) : la nouvelle place, écrite sans passer par le pas (ni mouvement, ni attaque d'opportunité).
   for (const arrivee of arrivees) {
     // Une joueuse n'écrit que son propre jeton (RLS) : l'autre place d'un échange revient au MJ.
-    const ecrit = (params.callerIsGm || arrivee.ligne.entity_id === params.entityId) && (await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale }));
+    const ecrit = (params.callerIsGm || arrivee.ligne.entity_id === params.entityId) && (await teleporterSurLePlan(supabase, { campaignId: params.campaignId, ...arrivee, callerIsGm: params.callerIsGm, userId: params.callerId, locale: params.locale, ...(arrivee.ligne.entity_id === params.entityId ? { regle: params.ruleKey } : {}) }));
     phrasesTeleport.push(ecrit ? `${arrivee.ligne.label} se téléporte.` : `La place de ${arrivee.ligne.label} n'a pas pu être écrite : le MJ pose le jeton.`);
   }
 
   // V4-113 (brique C11) : pousser ou attirer (Technique de la Paume), sur le plan du combat, sans attaque d'opportunité.
-  const forces = plan.plan.effects.flatMap((e) => (e.action === "move" && "forced" in e ? [{ who: e.who, forced: e.forced }] : []));
+  // V4-247 (Liane avide : « tirée vers la liane ») : `from: "spell_object"`, l'objet que le sort a posé sur le plan.
+  const forces = plan.plan.effects.flatMap((e) =>
+    e.action === "move" && "forced" in e
+      ? [{ who: e.who, forced: e.forced.from === "spell_object" && objetDuSort ? { ...e.forced, from: `participant:${objetDuSort.id}` } : e.forced }]
+      : [],
+  );
   if (forces.length > 0) {
     const combatF = combatRow ?? (await getActiveCombatForCampaign(supabase, params.campaignId));
     const enCours = combatF && combatF.status === "running" ? combatF : null;
@@ -1358,6 +1598,37 @@ export async function activateFeature(
   // V4-197 (Bénédiction du dieu de la guerre : « prend fin si vous le relancez ») : le sort lancé sans concentration aussi.
   const uniques = new Set([...block.durable_effects.filter((d) => d.unique_per_source).map((d) => d.id), ...(params.spell?.sansConcentration ? plan.plan.applied.map((e) => e.effectId) : [])]);
   const aRetirer = plan.plan.applied.filter((e) => uniques.has(e.effectId));
+  // V4-247 (Liane avide) : au plus `per_source_max` porteurs de l'effet pour cette source ; les plus anciens tombent.
+  const plafondsParSource = new Map(
+    block.durable_effects.flatMap((d) => {
+      if (!d.per_source_max) return [];
+      try {
+        return [[d.id, Math.max(1, evaluate(d.per_source_max, actorNumbers, serverRng, "roll").value)] as const];
+      } catch (err) {
+        console.error("V4-247 : plafond par source illisible", params.ruleKey, d.id, err);
+        return [];
+      }
+    }),
+  );
+  const plafonnes = plan.plan.applied.filter((e) => plafondsParSource.has(e.effectId));
+  if (plafonnes.length > 0 && combatRow) {
+    const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
+    for (const [effectId, plafond] of plafondsParSource) {
+      const nouveaux = plafonnes.filter((e) => e.effectId === effectId);
+      if (nouveaux.length === 0) continue;
+      const porteursNouveaux = new Set(nouveaux.map((e) => e.bearer));
+      const existants = duCombat.filter((row) => {
+        const payload = row.payload as { effectId?: unknown; source?: unknown } | null;
+        const porteur = row.entity_id ?? (row.combat_participant_id ? `participant:${row.combat_participant_id}` : "");
+        return row.source_key === params.ruleKey && payload?.effectId === effectId && payload.source === params.entityId && !porteursNouveaux.has(porteur);
+      });
+      // Par le chemin des fins d'effet : les états qu'il tenait (Agrippé) tombent avec lui.
+      const finis = aRetirerSousLePlafond(existants.map((r) => ({ id: r.id, createdAt: r.created_at })), nouveaux.length, plafond);
+      if (finis.length > 0) {
+        await expireFeatureEffects(supabase, { campaignId: params.campaignId, events: [{ kind: "ended", effectInstanceIds: finis }], callerId: params.callerId, callerIsGm: params.callerIsGm, combatId: combatRow.id, participants, ownEntityId: params.entityId });
+      }
+    }
+  }
   if (aRetirer.length > 0 && combatRow) {
     const duCombat = await readCombatEffectsForEngine(supabase, { campaignId: params.campaignId, combatId: combatRow.id });
     const nouveaux = new Set(aRetirer.map((e) => `${e.effectId}|${e.bearer}`));
@@ -1410,6 +1681,8 @@ export async function activateFeature(
     }
   }
   if (signes.length > 0) await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: signes });
+  // V4-166 : l'effet qui dure est posé, le paiement est acquis.
+  if (plan.plan.applied.length > 0) paiement.joue();
   // V4-197 (Rage du prédateur : Aigle) : un effet étiqueté `disengaged` posé sur soi vaut Se désengager ce tour-ci.
   if (plan.plan.applied.some((a) => a.bearer === params.entityId && a.tags?.includes("disengaged"))) {
     await poserRepli(supabase, { campaignId: params.campaignId, actor: { entityId: params.entityId }, callerIsGm: params.callerIsGm });
@@ -1420,6 +1693,27 @@ export async function activateFeature(
   if (finAvec) {
     const dons = plan.plan.effects.flatMap((e) => (e.action === "temp_hp" ? [{ who: e.who, amount: e.amount }] : []));
     await lierLesPvTemporaires(supabase, { campaignId: params.campaignId, entityId: params.entityId, effetId: finAvec, dons, participants, pcIds: pcEntityIds });
+  }
+  // V4-247 (Chaudron bouillonnant de Tasha) : relancée, la règle reprend ce qu'elle avait fait apparaître dans les sacs
+  // des personnages ; puis les objets qu'elle donne (`give_item`) entrent dans le sac de leur porteur, marqués d'elle.
+  // Coût : une lecture et une écriture du sac par personnage, seulement pour une activation qui le demande.
+  const phrasesObjets: string[] = [];
+  if (activation.clears_conjured) {
+    for (const entityId of pcEntityIds) {
+      const repris = await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: sac.items.filter((i) => i.conjured_by !== params.ruleKey) }) });
+      if (repris && "error" in repris) console.error("V4-247 : objets de la règle non repris", { entityId, raison: repris.error });
+    }
+  }
+  for (const e of plan.plan.effects) {
+    if (e.action !== "give_item") continue;
+    const entityId = e.who.startsWith("participant:") ? (participants.find((l) => `participant:${l.id}` === e.who)?.entity_id ?? null) : e.who;
+    const ecrit = entityId
+      ? await modifierLeSac(supabase, { entityId, actorUserId: params.callerId, changer: (sac) => ({ ...sac, items: [...sac.items, { id: `objet-${crypto.randomUUID()}`, ref: { kind: "rule" as const, key: e.item }, qty: 1, conjured_by: params.ruleKey }] }) })
+      : null;
+    if (!ecrit || "error" in ecrit) {
+      console.error("V4-247 : objet donné non écrit", { who: e.who, item: e.item, raison: ecrit && "error" in ecrit ? ecrit.error : "sans_sac" });
+      phrasesObjets.push("L'objet n'a pas pu entrer dans le sac : le MJ l'ajoute.");
+    } else phrasesObjets.push(`${entityId === params.entityId ? ctx.entityName : (participants.find((l) => l.entity_id === entityId)?.label ?? "La cible")} reçoit l'objet.`);
   }
   // V4-118 (H6) : une écriture du sac par porteur, les lignes fabriquées posées et celles qui tombent retirées.
   for (const entityId of new Set([...lignesFabriquees, ...lignesFabriqueesFinies].map((x) => x.entityId))) {
@@ -1496,6 +1790,7 @@ export async function activateFeature(
     phrasesFormes = await playFormsAndSummons(supabase, {
       campaignId: params.campaignId, combat: combatRow, participants, effects: plan.plan.effects, casterEntityId: params.entityId,
       ruleKey: params.ruleKey, callerIsGm: params.callerIsGm, worldId: campaign.worldId, locale: params.locale,
+      ...(moitieDesPvConvoques ? { moitieDesPv: true } : {}),
       ...(sheet.compagnon ? { compagnon: { creatures: sheet.compagnon.creatures, pvGardes: state.companion_hp ?? null } } : {}),
     });
   }
@@ -1519,7 +1814,10 @@ export async function activateFeature(
   const lances: string[] = [];
   if (!params.spell?.free) {
     for (const e of plan.plan.effects) {
-      if (e.action !== "cast_spell" || e.who !== params.entityId) continue;
+      // V4-197 (Bouffée : Vol sur une créature au hasard) : un sort lancé sur une cible de la liste la vise.
+      if (e.action !== "cast_spell") continue;
+      const surLaLigne = e.who.startsWith("participant:") ? e.who.slice("participant:".length) : null;
+      if (e.who !== params.entityId && surLaLigne === null) continue;
       const blocs = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, e.spell);
       const sort = zActivationBlockData.safeParse(blocs?.blocksByType.get("activation"));
       const premiere = sort.success ? sort.data.activations[0] : undefined;
@@ -1532,7 +1830,7 @@ export async function activateFeature(
         ruleKey: e.spell,
         activationId: premiere.id,
         variantId: null,
-        targetParticipantIds: [],
+        targetParticipantIds: surLaLigne !== null ? [surLaLigne] : [],
         skipBudget: true,
         spell: { slotLevel: premiere.cost.slot?.level ?? 0, free: e.free, ...(e.no_concentration ? { sansConcentration: true as const } : {}), ...(e.max_rounds !== undefined ? { maxRounds: e.max_rounds } : {}) },
       });
@@ -1643,13 +1941,32 @@ export async function activateFeature(
     glyphes.push(pose ? `${ctx.entityName} trace un glyphe (${chiffres}) : posé dans les pièges du lieu de la scène.` : `${ctx.entityName} trace un glyphe (${chiffres}) : le lieu a changé entre-temps, le MJ le pose à la main.`);
   }
 
+  // V4-197 (Foulée des fées) : une seule option par téléportation : la place de départ est consommée (ligne relue,
+  // le compte du tour a pu changer pendant l'activation).
+  if (departLu) {
+    const lignes = params.callerIsGm ? await listCombatParticipants(supabase, departLu.combat.id) : await readCombatParticipantsSigned(supabase, { campaignId: params.campaignId, combatId: departLu.combat.id });
+    const ligne = lignes.find((l) => l.id === departLu!.ligneId);
+    if (ligne) {
+      const usage = turnUsageOf(ligne.turn_usage);
+      const apres = { ...usage, once: consommerDepart(usage.once) };
+      if (params.callerIsGm) await updateCombatParticipant(supabase, ligne.id, { turnUsage: apres as unknown as Json });
+      else await applySignedEngineChange(supabase, { campaignId: params.campaignId, changes: [{ kind: "turn_usage", id: ligne.id, turn_usage: apres }] });
+    }
+  }
+
+  if (teleportSansPlan) {
+    const etat = await getEntityRuntimeState(supabase, params.entityId, params.campaignId);
+    await applyRuntimeStateChange(supabase, { entityId: params.entityId, campaignId: params.campaignId, patch: { resources: { ...etat.resources, [teleportSansPlan]: 0 } }, note: `${activation.label.fr ?? activation.id} : la téléportation a son option`, actor: params.callerIsGm ? "gm" : "player", actorUserId: params.callerId });
+  }
+
   // V4-197 (Arme occulte) : le lien posé sur la ligne du sac, ou l'arme liée remise en main (reprise ailleurs s'il le faut).
   const phrasesDuLien = lienDArme?.ok ? await ecrireLeLienDArme(supabase, lienDArme, { entityId: params.entityId, entityName: ctx.entityName, callerId: params.callerId }) : [];
 
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...tropGrands, ...phrasesObjets, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,

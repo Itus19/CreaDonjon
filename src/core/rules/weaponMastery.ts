@@ -13,6 +13,7 @@ import { MARQUE_IMMOBILISE, MARQUE_PIEDS_BLESSES, MARQUE_PRIS_AU_PIEGE, PIEDS_BL
 import { MARQUE_CHATIMENT_DE_PROTECTION } from "./abri";
 import { marquesDeCoupBrutalEteintes, nomDeMarqueDeCoupBrutal, vitesseAuJarret } from "./barbare";
 import { defensesMultiattaqueEteintes, desavantageDeDefenseMultiattaque, lireDefenseMultiattaque } from "./rodeur";
+import { lireMarqueDeLumiere, MARQUE_SOUFFLEE } from "./lumieres";
 import { libelleEnVol } from "./enVol";
 import { MARQUE_HESITATION, MARQUE_OUVERTURE, marquesDuMoineEteintes } from "./moine";
 
@@ -220,6 +221,25 @@ export function expiredMasteryMarkers(conditions: readonly string[], p: { starti
   });
 }
 
+/**
+ * V4-166 : les marques des aptitudes de monstre et des murs (`declencheursDeMonstre.ts`, `creationDeSpectre.ts`,
+ * `zones.ts`), clés écrites ici sans importer ces fichiers (cycle). Sans elles, l'écran affichait la clé.
+ */
+const MARQUES_DE_MONSTRE: Readonly<Record<string, string>> = {
+  disparu: "Disparu",
+  ralenti_par_souffle: "Ralenti par un souffle",
+  affaibli_par_souffle: "Affaibli par un souffle",
+  entrave_par_prise: "Entravé par la prise",
+  sur_le_plan_ethere: "Sur le Plan Éthéré",
+  dans_un_demi_plan: "Bannie dans un demi-plan",
+  forme_gazeuse: "Forme gazeuse",
+  arbre_anime: "Arbre animé",
+  spectre_leve: "Esprit levé en spectre",
+  pan: "Pan de mur abîmé",
+  couche: "Couche de mur entamée",
+  brule: "Case brûlée",
+};
+
 /** Le nom d'un état à l'écran : une marque de botte se lit « Sapé », « Vexé » ou « Étudié », un autre état reste tel quel. */
 export function conditionLabel(condition: string): string {
   if (condition === DODGE_MARKER) return "Esquive";
@@ -262,6 +282,12 @@ export function conditionLabel(condition: string): string {
   if (subi) return subi;
   const brutale = nomDeMarqueDeCoupBrutal(condition);
   if (brutale) return brutale;
+  // V4-166 : la lumière que tient une créature sans fiche (« Torche allumée »), ou sa flamme soufflée.
+  const lumiere = lireMarqueDeLumiere(condition);
+  if (lumiere) return lumiere.lumiere.allumee;
+  if (condition.startsWith(MARQUE_SOUFFLEE)) return "Flamme soufflée";
+  const deMonstre = MARQUES_DE_MONSTRE[condition.split(":")[0]!];
+  if (deMonstre) return deMonstre;
   const m = parseMasteryMarker(condition);
   // V4-166 : un état de la SRD se lit en français (« Entravé »), jamais par sa clé (« restrained ») ; un état maison reste tel quel.
   if (!m) return CONDITION_LABELS_FR[condition.charAt(0).toUpperCase() + condition.slice(1)] ?? condition;

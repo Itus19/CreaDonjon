@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compteDuContexte, sectionsCompte } from "./compte";
+import { compteDuContexte, proposerLApp, sectionsCompte } from "./compte";
 
 const monde = (mode: "campaign" | "solo" | null, myRole: "gm" | "player" | null) => ({
   id: Math.random().toString(),
@@ -24,11 +24,22 @@ describe("ligne de contexte du Compte (V3.1-80)", () => {
 });
 
 describe("sections du Compte (V3.1-80)", () => {
-  it("sept sections dans l'ordre décidé quand on a rejoint par un lien", () => {
+  it("huit sections dans l'ordre décidé quand on a rejoint par un lien", () => {
     // V3.1-224 : « Mon fournisseur d'IA » juste après la connexion — un réglage du compte, pas un goût d'affichage.
-    expect(sectionsCompte({ aRejointParUnLien: true })).toEqual(["identite", "connexion", "ia", "invitation", "apparence", "langue", "suppression"]);
+    expect(sectionsCompte({ aRejointParUnLien: true, avecApp: true })).toEqual(["identite", "connexion", "ia", "app", "invitation", "apparence", "langue", "suppression"]);
   });
   it("sans lien d'invitation, la section et son entrée de sommaire disparaissent", () => {
-    expect(sectionsCompte({ aRejointParUnLien: false })).toEqual(["identite", "connexion", "ia", "apparence", "langue", "suppression"]);
+    expect(sectionsCompte({ aRejointParUnLien: false, avecApp: false })).toEqual(["identite", "connexion", "ia", "apparence", "langue", "suppression"]);
+  });
+});
+
+describe("proposer l'app à installer (V4-7)", () => {
+  it("à qui mène une table ou joue en solo, jamais à qui joue seulement", () => {
+    expect(proposerLApp({ mene: 1, joue: 0, solo: 0 }, false)).toBe(true);
+    expect(proposerLApp({ mene: 0, joue: 2, solo: 1 }, false)).toBe(true);
+    expect(proposerLApp({ mene: 0, joue: 3, solo: 0 }, false)).toBe(false);
+  });
+  it("pas sur l'app déjà installée", () => {
+    expect(proposerLApp({ mene: 1, joue: 0, solo: 0 }, true)).toBe(false);
   });
 });

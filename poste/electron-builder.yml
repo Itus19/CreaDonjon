@@ -1,0 +1,58 @@
+# V4-5 — la recette de l'installateur (electron-builder, MIT).
+appId: fr.creadonjon.poste
+productName: CreaDonjon
+directories:
+  output: sortie
+  buildResources: build
+# Le code de la fenêtre et sa seule dépendance (electron-updater, ajoutée d'office) ; ni source, ni test.
+files:
+  - dist/**/*.js
+  - pages/**/*
+  - package.json
+asar: true
+# L'app construite reste hors de l'archive : son serveur lit ses fichiers un à un.
+extraResources:
+  - from: app-construite
+    to: app
+    filter: ["**/*"]
+  # electron-builder écarte de lui-même un dossier `node_modules` placé à la racine.
+  - from: app-construite/node_modules
+    to: app/node_modules
+    filter: ["**/*"]
+  - from: reglages-du-paquet.json
+    to: reglages-du-paquet.json
+electronLanguages: [fr, en-US]
+# Les interrupteurs d'Electron, posés dans l'exécutable : on ne peut pas s'en
+# servir comme d'un Node ordinaire, ni lui faire lancer un autre code.
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+  icon: build/icon.png
+nsis:
+  oneClick: true
+  # Pour la personne seule : aucun droit d'administration demandé.
+  perMachine: false
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: CreaDonjon
+  runAfterFinish: true
+  # Désinstaller ne détruit pas les clés d'IA ni les réglages.
+  deleteAppDataOnUninstall: false
+  installerLanguages: [fr_FR]
+  language: "1036"
+  artifactName: CreaDonjon-Installation-${version}.${ext}
+  differentialPackage: true
+# D'où l'app installée tire ses mises à jour : les versions publiées sur GitHub (V4-6).
+publish:
+  provider: github
+  owner: Itus19
+  repo: CreaDonjon

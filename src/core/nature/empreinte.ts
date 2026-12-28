@@ -1,11 +1,12 @@
+import { yearLength } from "../calendar/sortKey";
+import type { CalendarConfig } from "../calendar/types";
 import { SeededRng } from "../dice/rng";
-import { reliefDe } from "../economie/familles";
-import type { HistorySummary } from "../schemas/blocks/historySummary";
-import type { Biome } from "../worldgen/biomes";
-import { artefactDuResume, type GenreDArtefact } from "../worldgen/history/artefacts";
+import type { GenreDArtefact } from "../worldgen/history/artefacts";
+import { artefactsMagiques, type HistoireDesArtefacts } from "../worldgen/history/natureDesArtefacts";
 import { deriveSeed } from "../worldgen/seed";
-import type { AbstractWorld, WorldSite } from "../worldgen/world";
-import type { NiveauDEmpreinte, OrigineDEmpreinte, Teinte } from "./teintes";
+import type { AbstractWorld } from "../worldgen/world";
+import { sourcesNaturelles, voisinesDe, type MondeMarque } from "./sourcesMagiques";
+import { TEINTES, type NiveauDEmpreinte, type OrigineDEmpreinte, type Teinte } from "./teintes";
 
 /**
  * V4-98 (specs/faune-et-flore.md §3.8) — l'empreinte magique d'une contrée :
@@ -13,8 +14,9 @@ import type { NiveauDEmpreinte, OrigineDEmpreinte, Teinte } from "./teintes";
  * d'une ville de la carte, comme pour la réserve (`reserve.ts`).
  *
  * Pur, à graine fixe, et recalculé à chaque lecture (règle 16) : des sources
- * naturelles tirées d'après le relief, et les faits de l'histoire. Rien
- * n'entre dans la simulation annuelle, donc rien ne pèse sur son budget.
+ * naturelles (`sourcesMagiques.ts`), et les faits de l'histoire. Rien n'entre
+ * dans la simulation annuelle, sauf les denrées altérées des sources fortes
+ * (V4-103), lues une fois.
  *
  * Une force va de 0 à 3. La marque la plus forte donne le niveau et la
  * teinte : deux marques faibles ne font pas une terre forte.
@@ -29,15 +31,7 @@ export interface FaitMagique {
   fin: number | null;
 }
 
-export interface SourceNaturelle {
-  siteId: string;
-  teinte: Teinte;
-  force: number;
-}
-
 export type Empreinte = { niveau: "none"; teinte: null; origine: null } | { niveau: Exclude<NiveauDEmpreinte, "none">; teinte: Teinte; origine: OrigineDEmpreinte; /** La marque vient d'une contrée voisine. */ voisine: boolean };
-
-export type MondeMarque = Pick<AbstractWorld, "seed" | "sites" | "links" | "volcanoes">;
 
 // ——— Les réglages ———
 
@@ -53,89 +47,27 @@ const MARQUES: Record<FaitMagique["genre"], { sommet: number; montee: number | n
 };
 /** Une marque perd un degré de force par siècle. */
 const EFFACEMENT_PAR_AN = 1 / 100;
-/** Ce qu'une voisine en reçoit, par la terre et à cette distance au plus. */
+/** Ce qu'une voisine en reçoit, par la terre et à courte distance (`voisinesDe`). */
 const DEBORDEMENT = 0.4;
-const VOISINE_KM_MAX = 100;
-
-/** Une source pour tant de contrées, entre une et huit par monde. */
-const CONTREES_PAR_SOURCE = 60;
-const SOURCES_MAX = 8;
-const SOURCE_NETTE = 2;
-const SOURCE_FORTE = 3;
-/** Une source sur trois est forte, et jamais plus d'une contrée sur vingt. */
-const CONTREES_PAR_SOURCE_FORTE = 20;
-
-// ——— Les sources naturelles ———
-
-const TEINTES_DU_BIOME: Record<Biome, readonly Teinte[]> = {
-  marine: ["storm"],
-  hot_desert: ["fire", "light"],
-  cold_desert: ["cold", "light"],
-  savanna: ["fire", "light"],
-  grassland: ["storm", "light"],
-  tropical_seasonal_forest: ["life", "storm"],
-  temperate_deciduous_forest: ["life", "mind"],
-  tropical_rainforest: ["life", "shadow"],
-  temperate_rainforest: ["life", "shadow"],
-  taiga: ["cold", "shadow"],
-  tundra: ["cold", "mind"],
-  glacier: ["cold", "light"],
-  wetland: ["death", "shadow"],
-};
-/** La magie sourd plus volontiers là où peu de gens vivent et où la terre est rude. */
-const ATTRAIT_DU_BIOME: Partial<Record<Biome, number>> = { glacier: 3, wetland: 3, tropical_rainforest: 3, temperate_rainforest: 3, taiga: 2, tundra: 2, hot_desert: 2, cold_desert: 2, temperate_deciduous_forest: 2, tropical_seasonal_forest: 2 };
-const VILLE_PEUPLEE = 10_000;
-
-interface Candidate {
-  id: string;
-  poids: number;
-  teintes: readonly Teinte[];
-}
-
-function candidate(site: WorldSite, volcanique: boolean): Candidate {
-  const { biome, climate, population } = site.settlement;
-  const altitude = reliefDe(climate?.elevation_m);
-  const attrait = (ATTRAIT_DU_BIOME[biome] ?? 1) + (altitude === "montagne" ? 3 : altitude === "collines" ? 1 : 0) + (volcanique ? 8 : 0);
-  const teintes: Teinte[] = volcanique ? ["fire", "fire", "fire"] : [...TEINTES_DU_BIOME[biome]];
-  if (altitude === "montagne") teintes.push("storm");
-  if (climate?.coastal) teintes.push("storm");
-  return { id: site.id, poids: population > VILLE_PEUPLEE ? 1 : 2 * attrait, teintes };
-}
-
-/** Les contrées à portée par la terre, avec ce qu'elles partagent de leurs marques. */
-function voisinesDe(links: MondeMarque["links"], siteId: string): string[] {
-  return [...new Set(links.flatMap((l) => (l.kind === "sea" || l.distanceKm > VOISINE_KM_MAX ? [] : l.a === siteId ? [l.b] : l.b === siteId ? [l.a] : [])))];
-}
-
-/** Les sources naturelles de magie d'un monde : au moins une, jamais deux contrées voisines. */
-export function sourcesNaturelles(monde: MondeMarque): SourceNaturelle[] {
-  const volcaniques = new Set((monde.volcanoes ?? []).flatMap((v) => v.siteIds.slice(0, 1)));
-  let restantes = [...monde.sites].sort((a, b) => a.id.localeCompare(b.id)).map((s) => candidate(s, volcaniques.has(s.id)));
-  const rng = new SeededRng(deriveSeed(monde.seed, "nature:sources-magiques"));
-  const voulues = Math.min(SOURCES_MAX, Math.max(1, Math.round(monde.sites.length / CONTREES_PAR_SOURCE)));
-  const fortesMax = Math.floor(monde.sites.length / CONTREES_PAR_SOURCE_FORTE);
-  const sources: SourceNaturelle[] = [];
-  while (sources.length < voulues && restantes.length > 0) {
-    let reste = rng.nextInt(restantes.reduce((s, c) => s + c.poids, 0));
-    const choisie = restantes.find((c) => (reste -= c.poids) < 0)!;
-    const forte = rng.nextInt(3) === 0 && sources.filter((s) => s.force === SOURCE_FORTE).length < fortesMax;
-    sources.push({ siteId: choisie.id, teinte: choisie.teintes[rng.nextInt(choisie.teintes.length)]!, force: forte ? SOURCE_FORTE : SOURCE_NETTE });
-    const exclues = new Set([choisie.id, ...voisinesDe(monde.links, choisie.id)]);
-    restantes = restantes.filter((c) => !exclues.has(c.id));
-  }
-  return sources;
-}
 
 // ——— Les faits de l'histoire ———
 
-const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"] };
+const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"], baton: ["life", "storm"], armure: ["cold", "shadow"], livre: ["mind", "light"], instrument: ["storm", "mind"], sceau: ["mind", "shadow"] };
 
-/** Ce que l'histoire du monde a laissé de magie. V4-42 y ajoutera ses guerres de mages, ses puissances et ses lieux maudits. */
-export function faitsMagiques(graine: number, histoire: Pick<HistorySummary, "artefacts"> | undefined): FaitMagique[] {
-  return (histoire?.artefacts ?? []).map(artefactDuResume).map((a) => {
+/** Les genres de prodige du résumé, dans l'ordre de `GENRES_DE_PRODIGE` (`history/sim/puissances.ts`). */
+const GENRES_DU_RESUME = ["mage_war", "magic_disaster", "power", "marked_place"] as const satisfies readonly FaitMagique["genre"][];
+
+/**
+ * Ce que l'histoire du monde a laissé de magie : ses artefacts qui en portent
+ * vraiment (V4-51), et (V4-42) ses guerres de mages, ses sortilèges qui ont
+ * mal tourné, ses puissances et ses terres marquées.
+ */
+export function faitsMagiques(graine: number, histoire: HistoireDesArtefacts | undefined): FaitMagique[] {
+  const prodiges = (histoire?.present?.prodigies ?? []).map(([siteId, genre, debut, fin, teinte]): FaitMagique => ({ siteId, teinte: TEINTES[teinte]!, genre: GENRES_DU_RESUME[genre]!, debut, fin }));
+  return [...prodiges, ...artefactsMagiques(graine, histoire ?? {}).map((a): FaitMagique => {
     const teintes = TEINTES_D_ARTEFACT[a.genre];
     return { siteId: a.siteId, teinte: teintes[new SeededRng(deriveSeed(graine, "nature:teinte", a.id)).nextInt(teintes.length)]!, genre: "artefact", debut: a.year, fin: null };
-  });
+  })];
 }
 
 function forceDuFait(f: FaitMagique, annee: number): number {
@@ -161,4 +93,11 @@ export function empreinteMagique(monde: MondeMarque, faits: readonly FaitMagique
   const forte = marques.reduce<(typeof marques)[number] | null>((m, x) => (m === null || x.force > m.force ? x : m), null);
   const niveau = forte && SEUILS.find(([, seuil]) => forte.force >= seuil)?.[0];
   return forte && niveau ? { niveau, teinte: forte.teinte, origine: forte.origine, voisine: forte.voisine } : AUCUNE;
+}
+
+/** Ce que la magie a laissé dans cette contrée, ce jour de la partie : les années jouées s'ajoutent au présent de la carte. */
+export function empreinteDuJour(monde: { world: MondeMarque & Pick<AbstractWorld, "presentYear">; history?: HistoireDesArtefacts }, contree: string, jour: number, calendrier: CalendarConfig): Empreinte {
+  const longueur = yearLength(calendrier);
+  const annee = monde.world.presentYear + (longueur > 0 ? Math.floor((jour - 1) / longueur) : 0);
+  return empreinteMagique(monde.world, faitsMagiques(monde.world.seed, monde.history), contree, annee);
 }

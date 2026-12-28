@@ -1,0 +1,170 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { app, BrowserWindow, net, shell } from "electron";
+import { MESSAGES, verifierLaBase, type Panne } from "../noyau/diagnostic";
+import { environnementDuServeur } from "../noyau/environnement";
+import type { Temoin } from "../noyau/temoins";
+import { ouvrirCleMachine } from "./cleMachine";
+import { brancher, creerFenetre, montrerDemarrage, montrerLApp, preparerSession, type Geste } from "./fenetre";
+import { noter, noterErreur, ouvrirJournal } from "./journal";
+import { chercherUneMiseAJour } from "./miseAJour";
+import { choisirPort, demarrerServeur, type Serveur } from "./serveur";
+
+/**
+ * V4-5 (ADR 0142, ADR 0188) — l'app installée : une fenêtre, et le serveur de
+ * l'app derrière elle. Rien du jeu ne vit ici : ce fichier démarre, montre et
+ * arrête.
+ */
+type ReglagesDuPaquet = { readonly base: { readonly url: string; readonly clePublique: string }; readonly portail: string; readonly temoins: readonly Temoin[] };
+
+const RESSOURCES = app.isPackaged ? process.resourcesPath : join(__dirname, "..", "..");
+const DOSSIER_DE_LAPP = join(RESSOURCES, app.isPackaged ? "app" : "app-construite");
+
+// Le même dossier que `src/server/ai/clesDuPoste.ts` : %APPDATA%\CreaDonjon.
+// Un essai peut en prendre un autre, pour ne pas toucher aux réglages de la personne.
+const dossier = process.env.POSTE_DOSSIER ?? join(app.getPath("appData"), "CreaDonjon");
+app.setPath("userData", dossier);
+
+let serveur: Serveur | null = null;
+let fenetre: BrowserWindow | null = null;
+let enDemarrage = false;
+let onFerme = false;
+let miseAJourCherchee = false;
+
+const fichierPort = () => join(dossier, "port");
+
+function portPrecedent(): number | null {
+  if (!existsSync(fichierPort())) return null;
+  const port = Number(readFileSync(fichierPort(), "utf8"));
+  return Number.isInteger(port) && port > 1023 && port < 65536 ? port : null;
+}
+
+/** Ce qu'occupent la fenêtre et le serveur, pour la mesurer sur la machine de la personne (spec §6). */
+function noterMemoire(quand: string): void {
+  const parSorte = new Map<string, number>();
+  for (const p of app.getAppMetrics()) {
+    const sorte = p.type === "Utility" ? (p.name ?? p.serviceName ?? "Utility") : p.type;
+    parSorte.set(sorte, (parSorte.get(sorte) ?? 0) + p.memory.workingSetSize / 1024);
+  }
+  const total = [...parSorte.values()].reduce((a, b) => a + b, 0);
+  noter(`mémoire ${quand} : ${Math.round(total)} Mo (${[...parSorte].map(([s, mo]) => `${s} ${Math.round(mo)}`).join(", ")})`);
+}
+
+async function panne(quoi: Panne): Promise<void> {
+  noter(`écran : ${quoi}`);
+  if (fenetre) await montrerDemarrage(fenetre, { panne: MESSAGES[quoi] });
+}
+
+async function arreterServeur(): Promise<void> {
+  const ancien = serveur;
+  serveur = null;
+  await ancien?.arreter();
+}
+
+async function demarrer(malgreLaBase = false): Promise<void> {
+  if (enDemarrage || !fenetre) return;
+  enDemarrage = true;
+  const debut = Date.now();
+  try {
+    await montrerDemarrage(fenetre, { etape: 0 });
+    const reglages = JSON.parse(readFileSync(join(RESSOURCES, "reglages-du-paquet.json"), "utf8")) as ReglagesDuPaquet;
+    // Les deux ensemble : la base répond pendant que le serveur démarre.
+    // `net.fetch` suit les réglages de proxy de Windows, que Node ignore.
+    const base = malgreLaBase
+      ? Promise.resolve({ etat: "prete" as const, manquants: [] })
+      : verifierLaBase((adresse, options) => net.fetch(adresse, options), reglages.base, reglages.portail, reglages.temoins);
+    if (!serveur) {
+      const port = await choisirPort(portPrecedent());
+      writeFileSync(fichierPort(), String(port));
+      const env = environnementDuServeur(process.env, { port, base: reglages.base, portail: reglages.portail, dossier, cleMachine: ouvrirCleMachine(dossier) });
+      const neuf = await demarrerServeur(DOSSIER_DE_LAPP, port, env);
+      serveur = neuf;
+      void neuf.arrete.then((code) => {
+        if (onFerme || serveur !== neuf) return;
+        serveur = null;
+        noter(`le serveur s'est arrêté seul (code ${code})`);
+        return panne("serveur");
+      });
+      noter(`serveur prêt en ${Date.now() - debut} ms, port ${port}`);
+    }
+    if (onFerme) return await arreterServeur();
+    await montrerDemarrage(fenetre, { etape: 1 });
+    const { etat, manquants } = await base;
+    if (etat !== "prete") {
+      if (manquants.length > 0) noter(`la base n'a pas : ${manquants.map((t) => `${t.table}${t.colonne ? `.${t.colonne}` : ""} (${t.migration})`).join(", ")}`);
+      return await panne(etat);
+    }
+    await montrerDemarrage(fenetre, { etape: 2 });
+    await montrerLApp(fenetre, serveur!.origine);
+    noter(`fenêtre ouverte en ${Date.now() - debut} ms`);
+    setTimeout(() => noterMemoire("après une minute"), 60_000).unref();
+    if (!miseAJourCherchee) {
+      miseAJourCherchee = true;
+      void chercherUneMiseAJour(fenetre, () => {
+        onFerme = true;
+        return arreterServeur();
+      }).catch((erreur: unknown) => noterErreur("mise à jour", erreur));
+    }
+  } catch (erreur) {
+    if (onFerme) return;
+    noterErreur("démarrage", erreur);
+    await arreterServeur();
+    await panne("serveur");
+  } finally {
+    enDemarrage = false;
+  }
+}
+
+function geste(quoi: Geste): void {
+  if (quoi === "quitter") app.quit();
+  else if (quoi === "journal") void shell.openPath(join(dossier, "journal.log"));
+  else void demarrer(quoi === "continuer");
+}
+
+function ouvrir(): void {
+  fenetre = creerFenetre();
+  fenetre.on("closed", () => {
+    fenetre = null;
+    // Une fenêtre d'appoint ne garde pas l'app en vie.
+    app.quit();
+  });
+  fenetre.webContents.on("render-process-gone", (_e, details) => {
+    noter(`la fenêtre s'est arrêtée (${details.reason})`);
+    if (!onFerme) void panne("fenetre");
+  });
+  void demarrer();
+}
+
+if (!app.requestSingleInstanceLock()) {
+  app.quit();
+} else {
+  process.on("uncaughtException", (erreur) => {
+    noterErreur("panne", erreur);
+    // Quitter ferme aussi le serveur, qui est notre fils.
+    app.exit(1);
+  });
+  app.on("second-instance", () => {
+    if (fenetre?.isMinimized()) fenetre.restore();
+    fenetre?.focus();
+  });
+  app.on("window-all-closed", () => app.quit());
+  app.on("before-quit", (evenement) => {
+    if (onFerme) return;
+    onFerme = true;
+    if (!serveur) return;
+    evenement.preventDefault();
+    noterMemoire("à la fermeture");
+    void arreterServeur().finally(() => {
+      noter("fermée");
+      app.quit();
+    });
+  });
+  void app.whenReady().then(() => {
+    mkdirSync(dossier, { recursive: true });
+    ouvrirJournal(join(dossier, "journal.log"));
+    noter(`CreaDonjon ${app.getVersion()} démarre`);
+    preparerSession();
+    brancher(geste);
+    ouvrir();
+  });
+}

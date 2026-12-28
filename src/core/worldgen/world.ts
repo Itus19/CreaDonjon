@@ -3,6 +3,8 @@ import { zSettlementBlockData } from "../schemas/blocks/settlement";
 import { TRAVEL_TERRAINS } from "../voyage/terrain";
 import { FAMILLES_DE_DENREES } from "../economie/familles";
 import { BIOMES } from "./biomes";
+import { zEspeceDePeuple } from "./longevite";
+import { zRessources } from "./milieu";
 
 /**
  * Le monde abstrait (specs/generation-du-monde.md §9.1) : ce que le
@@ -61,7 +63,14 @@ export const zWorldLink = z.object({
 });
 export type WorldLink = z.infer<typeof zWorldLink>;
 
-export const zWorldCulture = z.object({ id: zId, name: z.string().trim().min(1).max(120) });
+export const zWorldCulture = z.object({
+  id: zId,
+  name: z.string().trim().min(1).max(120),
+  /** V4-37 — le peuple dont il est issu, quand la carte le dit : leurs langues se ressemblent. */
+  parentId: zId.optional(),
+  /** V4-41 — son espèce et ce qu'elle vit, recopiés du ruleset à la création du monde ; sans elle, une vie de référence. */
+  species: zEspeceDePeuple.optional(),
+});
 
 export const zWorldState = z.object({
   id: zId,
@@ -98,6 +107,8 @@ export const zWorldFreeSite = z.object({
   climate: zSettlementBlockData.shape.climate,
   productivity: z.number().min(0).max(5).optional(),
   link: z.object({ siteId: zId, distanceKm: z.number().positive().max(100_000) }),
+  /** V4-40 — ce que donnent le sol et les bois, quand la carte le dit. */
+  resources: zRessources.optional(),
   /** V3.2-199 — la religion de la cellule, que ses colons trouvent sur place. */
   religionId: zId.optional(),
 });

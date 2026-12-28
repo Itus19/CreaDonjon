@@ -2,7 +2,8 @@ import type { ResolvedClue } from "../intrigues/progress";
 import { clueFitsArrival, type ClueWorld, type PlaceKind } from "../intrigues/clues";
 import type { Destiny } from "../intrigues/settings";
 import { porteursDuTort, type LiensDuTort, type Wrong } from "../intrigues/wrongs";
-import type { AnnonceProposee, NouvelleQueteProposee } from "../rules/soloQuests";
+import type { FaitProche } from "../rules/tamisDuPresent";
+import type { AnnonceProposee, EtapeProposee, NouvelleQueteProposee } from "../rules/soloQuests";
 import { THREAT_STAGES, type ThreatEvent, type ThreatKind, type ThreatState, type TownResponse } from "./threats";
 
 /**
@@ -91,6 +92,24 @@ export function rumeurDeLaMenace(state: Pick<ThreatState, "kind" | "seed">, ev: 
   return null;
 }
 
+/** Ce que pèse chaque étape d'une menace, des signes au lieu perdu. */
+const GRAVITE_DE_L_ETAPE = [0.5, 0.7, 0.85, 1] as const;
+
+const sujetDe = (state: Pick<ThreatState, "seed">) => `menace:${state.seed}`;
+
+/** V4-222 — Une nouvelle de la menace, vue du tamis du présent : on la répète, on ne l'a pas sous les yeux. */
+export function faitDeLaMenace(state: ThreatState, ev: ThreatEvent, p: { villeId: string; jour: number }): FaitProche | null {
+  const nouvelle = rumeurDeLaMenace(state, ev);
+  if (!nouvelle) return null;
+  return { id: nouvelle.id, villeId: p.villeId, jour: p.jour, genre: "menace", gravite: GRAVITE_DE_L_ETAPE[ev.stage ?? state.stage] ?? 1, sauts: 0, cache: true, sujets: [sujetDe(state)], phrase: nouvelle.phrase };
+}
+
+/** V4-222 — Le proche d'une victime qui cherche de l'aide : un secret, sans phrase, que lui seul peut amener au personnage. */
+export function demandeDeLaMenace(state: ThreatState, p: { villeId: string; jour: number; destiny: Destiny }): FaitProche | null {
+  if (p.destiny === "anonymous" || state.status !== "active" || state.questBlockId || !state.petitionerId) return null;
+  return { id: `${sujetDe(state)}:demande`, villeId: p.villeId, jour: p.jour, genre: "menace", gravite: GRAVITE_DE_L_ETAPE[state.stage] ?? 1, sauts: 0, cache: true, sujets: [sujetDe(state)], personnes: [state.petitionerId], aide: [state.petitionerId], affaire: state.seed };
+}
+
 // ——— Les indices ———
 
 type Modele = (source: string) => Pick<ResolvedClue, "label" | "place" | "difficulty">;
@@ -143,21 +162,22 @@ export function indicesALArrivee(menaces: readonly ThreatState[], arrival: { id:
 
 const MAX_TITLE = 80;
 const court = (t: string) => (t.length > MAX_TITLE ? `${t.slice(0, MAX_TITLE - 1).trimEnd()}…` : t);
-const ETAPES = [{ text: "Trouver d'où vient le mal" }, { text: "Se rendre à sa source" }, { text: "Détruire la source" }];
+/** V4-24 — la source détruite emporte les étapes d'avant (`etapesConstatees`) : le moteur le sait, il l'a détruite. */
+const etapes = (seed: number): EtapeProposee[] => [{ text: "Trouver d'où vient le mal" }, { text: "Se rendre à sa source" }, { text: "Détruire la source", check: { kind: "threat_destroyed", seed } }];
 
 /** L'offre née d'un indice découvert : elle ne dit que l'indice. */
-export function queteDUnIndice(clueLabel: string, cityName: string): AnnonceProposee {
-  return { title: court(`Une menace sur ${cityName} : ${clueLabel.trim().replace(/[.!]+$/, "")}`), stakes: "serieux", objectives: ETAPES };
+export function queteDUnIndice(clueLabel: string, cityName: string, seed: number): AnnonceProposee {
+  return { title: court(`Une menace sur ${cityName} : ${clueLabel.trim().replace(/[.!]+$/, "")}`), stakes: "serieux", objectives: etapes(seed) };
 }
 
 /** L'offre d'un proche de victime. */
-export function queteDUnProche(npcId: string, npcName: string): NouvelleQueteProposee {
-  return { giverId: npcId, title: court(`${npcName} cherche de l'aide pour les siens`), stakes: "serieux", objectives: [{ text: `Écouter ce que ${npcName} a à dire` }, ...ETAPES] };
+export function queteDUnProche(npcId: string, npcName: string, seed: number): NouvelleQueteProposee {
+  return { giverId: npcId, title: court(`${npcName} cherche de l'aide pour les siens`), stakes: "serieux", objectives: [{ text: `Écouter ce que ${npcName} a à dire`, check: { kind: "talked_to", entity_id: npcId } }, ...etapes(seed)] };
 }
 
 /** La prime de la ville, affichée à la vue de tous. */
-export function queteDeLaPrime(cityName: string): AnnonceProposee {
-  return { title: court(`La prime de ${cityName}`), stakes: "serieux", objectives: ETAPES };
+export function queteDeLaPrime(cityName: string, seed: number): AnnonceProposee {
+  return { title: court(`La prime de ${cityName}`), stakes: "serieux", objectives: etapes(seed) };
 }
 
 /**

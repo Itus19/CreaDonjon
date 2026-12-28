@@ -17,6 +17,12 @@ export const createCombatSchema = z.object({
   ),
 });
 
+/**
+ * V4-211 (brique A14) : les options au jet cochées qui jouent une activation de leur fiche (« Options au jet »).
+ * `options` part avec le jet ; `damageOptions` se choisit aux dégâts qui suivent la touche. Le service relit la fiche.
+ */
+const OPTION_COCHEE = z.object({ rule: z.string().min(1).max(200), option: z.string().min(1).max(80) }).strict();
+
 /** Renommage et/ou changement de statut manuel (V1-E4) — au moins un des deux, jamais un corps vide. */
 export const patchCombatSchema = z
   .object({
@@ -177,6 +183,15 @@ export const placesDeDanseSchema = z.object({ reactorId: z.string().uuid(), sour
 export const hideParticipantSchema = z.object({ participantId: z.string().uuid() }).strict();
 
 /** V4-66 — Esquiver, Se désengager, Foncer, Aider à la table ; Aider nomme l'allié aidé. */
+/** V4-197 (Convocation de fée) : la Foulée féerique de l'esprit à la table, puis son humeur (rieuse : sur qui). */
+export const feyStepSchema = z
+  .object({
+    participantId: z.string().uuid(),
+    etape: z.enum(["foulee", "humeur"]),
+    cibleId: z.string().uuid().optional(),
+  })
+  .strict();
+
 export const commonActionSchema = z
   .object({
     participantId: z.string().uuid(),
@@ -246,8 +261,11 @@ const MAGICIEN_AU_LANCER = {
   // V4-134 : les options de Métamagie de l'ensorceleur (deux au plus, Sorcellerie incarnée), et le type de Sort transmuté.
   metamagic: z.array(z.enum(METAMAGIES.map((m) => m.id) as [MetamagieId, ...MetamagieId[]])).max(2).optional(),
   transmuteTo: z.enum(TYPES_TRANSMUTABLES).optional(),
+  // V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type ; le service vérifie qu'une aptitude le permet.
+  convertTo: z.string().regex(/^[a-z]{1,20}$/).optional(),
   // V4-134 (esquisse 2A) : la relance de Sort ciblé après un raté de CE sort ce tour-ci ; sans nouvel emplacement, 1 point.
   seekingReroll: z.literal(true).optional(),
+  options: z.array(OPTION_COCHEE).max(3).optional(),
 } as const;
 
 /**
@@ -285,8 +303,12 @@ const BARBARE_AU_JET = {
    */
   trueStrike: z.boolean().optional(),
   trueStrikeRadiant: z.boolean().optional(),
+  /** V4-195 (Crosse des druides) : ce coup du gourdin ou du bâton sous le sort fait des dégâts de force (choisi à chaque coup). */
+  shillelaghForce: z.boolean().optional(),
   /** V4-197 (Rossée de racines) : la botte jouée en plus de celle de l'arme, à son tour (arme lourde ou polyvalente). */
   extraMastery: z.enum(["push", "topple"]).optional(),
+  options: z.array(OPTION_COCHEE).max(3).optional(),
+  damageOptions: z.array(OPTION_COCHEE).max(3).optional(),
 } as const;
 
 /**

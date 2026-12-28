@@ -58,6 +58,7 @@ export function siftGrudges(entries: readonly Entry[], history?: HistorySummary 
   const names = new Map<string, string>();
   const founders = new Map<string, { houseId: string; year: number }>();
   const usurpations: { id: string; year: number; stateId: string; usurper: string; deposed: string }[] = [];
+  const avenements: typeof usurpations = [];
   const exiles: { year: number; houseId: string; siteId: string }[] = [];
 
   for (const e of entries) {
@@ -74,6 +75,12 @@ export function siftGrudges(entries: readonly Entry[], history?: HistorySummary 
       usurpations.push({ id: e.id, year: Number(u[1]), stateId: u[2]!, usurper: u[3]!, deposed: u[4]! });
       continue;
     }
+    // V4-44 : une maison élue ou désignée règne sans avoir rien pris ; nul n'en garde rancune.
+    const a = /^history:accession:(-?\d+):([^:]+):([^:]+):([^:]+)$/.exec(e.id);
+    if (a) {
+      avenements.push({ id: e.id, year: Number(a[1]), stateId: a[2]!, usurper: a[3]!, deposed: a[4]! });
+      continue;
+    }
     const x = /^history:exile:(-?\d+):([^:]+):([^:]+)$/.exec(e.id);
     if (x) exiles.push({ year: Number(x[1]), houseId: x[2]!, siteId: x[3]! });
   }
@@ -81,7 +88,8 @@ export function siftGrudges(entries: readonly Entry[], history?: HistorySummary 
   // La maison qui règne au présent : celle de la dernière usurpation de l'État, sinon sa maison fondatrice.
   const ordered = [...usurpations].sort((a, b) => a.year - b.year || a.id.localeCompare(b.id));
   const ruling = new Map<string, string>([...founders].map(([stateId, f]) => [stateId, f.houseId]));
-  for (const u of ordered) ruling.set(u.stateId, u.usurper);
+  const montees = [...ordered, ...avenements].sort((a, b) => a.year - b.year || a.id.localeCompare(b.id));
+  for (const u of montees) ruling.set(u.stateId, u.usurper);
   const reigning = new Set(ruling.values());
 
   const out: Grudge[] = [];
@@ -99,7 +107,7 @@ export function siftGrudges(entries: readonly Entry[], history?: HistorySummary 
       sourceId: u.id,
     });
   }
-  if (history) out.push(...rancunesDuResume(history, founders, ordered, names));
+  if (history) out.push(...rancunesDuResume(history, founders, montees, names));
   return out;
 }
 

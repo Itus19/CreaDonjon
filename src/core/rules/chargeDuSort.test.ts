@@ -53,6 +53,13 @@ describe("chargeDuSort", () => {
     expect([save.on_fail?.[0], save.on_pass?.[0]].map((e) => (e?.action === "deal_damage" ? e.damage_type : null))).toEqual(["cold", "cold"]);
   });
 
+  it("V4-197 (Sorts psychiques) : tous les dégâts passent dans le type, après la transmutation", () => {
+    const c = chargeDuSort({ effects: BOULE_DE_FEU, scaling: undefined, level: 3, damageType: "cold", convertirEn: "psychic" });
+    const save = c.effects[0]!;
+    if (save.action !== "saving_throw") throw new Error("sauvegarde attendue");
+    expect([save.on_fail?.[0], save.on_pass?.[0]].map((e) => (e?.action === "deal_damage" ? e.damage_type : null))).toEqual(["psychic", "psychic"]);
+  });
+
   it("Orbe chromatique : l'énergie choisie prend sa variante", () => {
     const touche = (type: string) => [{ action: "attack", who: "target", reach: "ranged", source: "spell", bonus: { op: "ref", name: "spell_attack_bonus" }, on_hit: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 3, faces: 8 }, damage_type: type }] }];
     const orbe = zEffectsBlockData.parse({

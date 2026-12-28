@@ -1,5 +1,12 @@
+import { denreesAlterees } from "../../../economie/alterees";
+import { DROGUES_DU_BIOME } from "../../../economie/familles";
+import { BESOIN, CRAN_KM, FACTEUR_MER, PORTEE_DES_DROGUES } from "../../../economie/production";
 import type { Biome } from "../../biomes";
+import { CLIMAT_DU_BIOME, RESSOURCES, VALEUR_DE_RESSOURCE, fertiliteDe, fragiliteDe, lieuDe, natureDeRuine, NATURES_DE_RUINE, reposDe, ressourcesDe } from "../../milieu";
+import { facteurDeVie, regneMaximal, rythmeDeLaMemoire, rythmeDesNaissances } from "../../longevite";
 import type { AbstractWorld } from "../../world";
+
+export { CLIMAT_DU_BIOME };
 
 /**
  * V3.2-187 (spec §12.2) — Le monde indexé : ce que la simulation lit sans le
@@ -7,31 +14,11 @@ import type { AbstractWorld } from "../../world";
  * indice ; les voisinages sont des tableaux d'indices. Le pas annuel ne fait
  * ni recherche, ni tri, ni allocation : il parcourt ces tableaux.
  *
- * Ce n'est pas l'état (`etat.ts`) : rien ici ne bouge d'une année à l'autre,
- * et rien n'a besoin d'être sauvegardé, puisque tout se recalcule du monde.
+ * Ce n'est pas l'état (`etat.ts`) : rien ici n'a besoin d'être sauvegardé,
+ * puisque tout se recalcule du monde. Seuls la capacité et ce que l'usure
+ * laisse aux terres changent d'une année à l'autre (V4-40) : la couche des
+ * terres les relit de l'état avant que les autres ne s'en servent.
  */
-
-/**
- * Le climat moyen d'un biome, quand la carte ne donne pas celui de la ville :
- * température moyenne (°C) et précipitations (0 à 100, l'échelle de
- * `SettlementClimate`). Valeurs du ticket V3.2-187 ; celles qu'il ne donne
- * pas (marin, glacier, forêts humides) sont prises du biome le plus proche.
- */
-export const CLIMAT_DU_BIOME: Readonly<Record<Biome, { T: number; P: number }>> = {
-  marine: { T: 10, P: 60 },
-  hot_desert: { T: 25, P: 8 },
-  cold_desert: { T: 5, P: 15 },
-  savanna: { T: 22, P: 35 },
-  grassland: { T: 12, P: 40 },
-  tropical_seasonal_forest: { T: 25, P: 65 },
-  temperate_deciduous_forest: { T: 9, P: 60 },
-  tropical_rainforest: { T: 25, P: 85 },
-  temperate_rainforest: { T: 9, P: 80 },
-  taiga: { T: 1, P: 45 },
-  tundra: { T: -5, P: 25 },
-  glacier: { T: -10, P: 20 },
-  wetland: { T: 10, P: 80 },
-};
 
 /** La capacité d'une ville de la carte : ce que sa terre et ses routes nourrissent (spec §12.3). */
 export const CAPACITE_PAR_HABITANT = 1.15;
@@ -61,6 +48,13 @@ export interface MondeSim {
   /** V3.2-189 — le peuple de chaque ville (indice dans `peupleIds`), `peupleIds.length` pour aucun. */
   peuple: Int32Array;
   peupleIds: readonly string[];
+  /** V4-41 — par peuple (le dernier rang : aucun), le rythme de ses naissances et celui de son oubli ; 1 pour une vie de référence. */
+  naissances: Float64Array;
+  memoire: Float64Array;
+  /** V4-41 — au moins un peuple ne vit pas une vie de référence. */
+  longevif: boolean;
+  /** V4-41 — par peuple qui a une espèce : combien de fois plus longtemps on y règne, et la durée qu'un règne ne dépasse pas. */
+  regnes: ReadonlyMap<string, { facteur: number; max: number }>;
   /** Température moyenne (°C) et précipitations (0 à 100) de chaque ville. */
   T: Float64Array;
   P: Float64Array;
@@ -89,8 +83,32 @@ export interface MondeSim {
   popCarte: Float64Array;
   /** Ce que la ville récolte une année ordinaire (bouches-années), et la population qu'elle peut nourrir. */
   capacite: Float64Array;
-  /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte et le fleuve. */
+  /** V4-103 — 1 : la ville produit une denrée altérée par la magie. */
+  alteree: Uint8Array;
+  /** V4-217 — l'abondance des drogues, de 0 à 1 : celles de sa terre, et celles que les routes ouvertes lui apportent. */
+  drogueLocale: Float64Array;
+  drogueVenue: Float64Array;
+  /** V3.2-190 — ce que sa terre produit (1 = ordinaire) : les biens de la carte ou la table par biome, plus la côte, le fleuve, et (V4-40) la croisée des routes et les ressources. */
   productivite: Float64Array;
+  /** V4-40 (spec §17) — ce que la terre de chaque ville nourrit (1 : une bonne terre à blé), ce que son site ouvre et son isolement (0 à 1). */
+  fertilite: Float64Array;
+  acces: Float64Array;
+  isolement: Float64Array;
+  /** V4-40 — les ressources de chaque ville, un bit par rang de `RESSOURCES`. */
+  ressources: Uint8Array;
+  /** V4-40 — à quelle vitesse sa terre s'use et se repose, et comment elle cède (rang dans `NATURES_DE_RUINE`). */
+  fragilite: Float64Array;
+  repos: Float64Array;
+  nature: Uint8Array;
+  /**
+   * V4-40 — écrits chaque année par la couche des terres (`terres.ts`), avec
+   * `capacite` : ce que l'usure laisse à la terre (1 : rien de perdu) et les
+   * bois perdus autour de la ville (0 à 1). Ils se relisent de l'état.
+   */
+  facteurTerre: Float64Array;
+  boisPerdus: Float64Array;
+  /** V4-40 — ce que la ville nourrit au présent de la carte ; `capacite` sans la couche des terres. */
+  capaciteCarte: Float64Array;
 }
 
 /**
@@ -114,13 +132,42 @@ export const PRODUCTIVITE_DU_BIOME: Readonly<Record<Biome, number>> = {
   glacier: 0.3,
   wetland: 0.8,
 };
+/** V4-40 — la part du climat de la ville dans ce que produit sa terre, à côté de son biome. */
+const PART_DE_LA_FERTILITE = 0.3;
+/** V4-40 — ce qu'ajoute une ville au cœur des routes. */
+const BONUS_ACCES = 0.2;
 /** La côte et le fleuve ajoutent chacun 0,1. */
 const BONUS_COTE = 0.1;
 const BONUS_FLEUVE = 0.1;
+/** V4-103 — une denrée que personne d'autre n'a : la ville en vit moitié mieux. */
+const BONUS_ALTEREE = 0.5;
 
 /** Les identifiants des villes et des emplacements libres, triés : l'indice d'une ville est son rang (spec §12.2). */
 export function siteIdsOf(world: AbstractWorld): string[] {
   return [...world.sites.map((s) => s.id), ...(world.freeSites ?? []).map((f) => f.id)].sort();
+}
+
+/**
+ * V4-217 — ce que les routes apportent de drogues à chaque ville, le même
+ * calcul que l'abondance du présent (`calculerAbondance`) sans les guerres : le
+ * meilleur de ses voisines, moins ce que la route en laisse. Sans cesse
+ * repris jusqu'à ce que rien ne bouge : une file, donc sans ordre à fixer.
+ */
+function repandreLaDrogue(locale: Float64Array, voisins: readonly (readonly number[])[], km: readonly (readonly number[])[], mer: readonly (readonly number[])[]): Float64Array {
+  const venue = Float64Array.from(locale);
+  const file = [...locale.keys()].filter((i) => locale[i] > 0);
+  for (let q = 0; q < file.length; q++) {
+    const i = file[q];
+    for (let k = 0; k < voisins[i].length; k++) {
+      const j = voisins[i][k];
+      const arrive = venue[i] - (km[i][k] * (mer[i][k] === 1 ? FACTEUR_MER : 1)) / (CRAN_KM * PORTEE_DES_DROGUES * BESOIN);
+      if (arrive > venue[j] + 1e-9) {
+        venue[j] = arrive;
+        file.push(j);
+      }
+    }
+  }
+  return venue;
 }
 
 export function indexerMonde(world: AbstractWorld): MondeSim {
@@ -133,6 +180,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const free = new Map((world.freeSites ?? []).map((f) => [f.id, f]));
   const peupleIds = world.cultures.map((c) => c.id).sort();
   const peupleIndice = new Map(peupleIds.map((id, k) => [id, k]));
+  const vies = new Map(world.cultures.map((c) => [c.id, facteurDeVie(c.species)]));
+  const vieDe = (k: number) => (k < peupleIds.length ? (vies.get(peupleIds[k]) ?? 1) : 1);
+  const naissances = Float64Array.from({ length: peupleIds.length + 1 }, (_, k) => rythmeDesNaissances(vieDe(k)));
+  const memoire = Float64Array.from({ length: peupleIds.length + 1 }, (_, k) => rythmeDeLaMemoire(vieDe(k)));
 
   const T = new Float64Array(n);
   const P = new Float64Array(n);
@@ -145,6 +196,14 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const horsCarte = new Uint8Array(n);
   const peuple = new Int32Array(n);
   const productivite = new Float64Array(n);
+  const fertilite = new Float64Array(n);
+  const fragilite = new Float64Array(n);
+  const repos = new Float64Array(n);
+  const nature = new Uint8Array(n);
+  const ressources = new Uint8Array(n);
+  const alteree = new Uint8Array(n);
+  const drogueLocale = new Float64Array(n);
+  for (const a of denreesAlterees(world)) alteree[indice.get(a.siteId)!] = 1;
   const regionOfSite: string[] = [];
   siteIds.forEach((id, i) => {
     const site = byId.get(id);
@@ -154,6 +213,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     const repli = CLIMAT_DU_BIOME[biome];
     T[i] = climate?.mean_temp_c ?? repli.T;
     P[i] = climate?.precipitation ?? repli.P;
+    drogueLocale[i] = Math.max(0, DROGUES_DU_BIOME[biome] - BESOIN) / BESOIN;
     riviere[i] = (site?.river ?? libre?.river) ? 1 : 0;
     altitude[i] = climate?.elevation_m ?? 0;
     port[i] = site?.settlement.townFeatures?.port ? 1 : 0;
@@ -166,7 +226,20 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     const cultureId = site?.cultureId ?? libre?.cultureId ?? null;
     peuple[i] = cultureId === null ? peupleIds.length : (peupleIndice.get(cultureId) ?? peupleIds.length);
     regionOfSite.push(site?.regionId ?? libre?.regionId ?? id);
-    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i];
+    // V4-40 : la terre, le relief et le climat du lieu, et ce que son sol cache (dit par la carte, sinon tiré à graine fixe).
+    const lieu = lieuDe({ biome, climate, river: riviere[i] === 1, port: cotiere[i] === 1 });
+    fertilite[i] = fertiliteDe(lieu);
+    fragilite[i] = fragiliteDe(lieu);
+    repos[i] = reposDe(lieu);
+    nature[i] = NATURES_DE_RUINE.indexOf(natureDeRuine(lieu));
+    const siennes = (site ? site.settlement.resources : libre?.resources) ?? ressourcesDe(world.seed, id, lieu);
+    let tire = 0;
+    for (const r of siennes) {
+      ressources[i] |= 1 << RESSOURCES.indexOf(r);
+      tire += VALEUR_DE_RESSOURCE[r];
+    }
+    const terre = 1 - PART_DE_LA_FERTILITE + PART_DE_LA_FERTILITE * fertilite[i];
+    productivite[i] = (site?.productivity ?? libre?.productivity ?? PRODUCTIVITE_DU_BIOME[biome]) * terre + BONUS_COTE * cotiere[i] + BONUS_FLEUVE * riviere[i] + tire + BONUS_ALTEREE * alteree[i];
   });
 
   const regionIds = [...new Set(regionOfSite)].sort();
@@ -195,6 +268,18 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
   const voisinsKm = liens.map((l) => l.map((x) => x[1]));
   const voisinsMer = liens.map((l) => l.map((x) => x[2]));
 
+  // V4-40 : ce que les routes ouvrent (des voisines proches et nombreuses, un port, un col), et l'isolement.
+  const acces = new Float64Array(n);
+  const isolement = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let contact = 0;
+    for (const km of voisinsKm[i]) contact += 1 / (1 + km / 50);
+    const col = altitude[i] >= 1_000 && voisins[i].length >= 2 ? 0.15 : 0;
+    acces[i] = Math.min(1, contact / 3 + 0.15 * port[i] + 0.05 * cotiere[i] + 0.1 * riviere[i] + col);
+    isolement[i] = Math.max(0, 1 - contact / 1.2);
+    productivite[i] += BONUS_ACCES * acces[i];
+  }
+
   const volcans = [...(world.volcanoes ?? [])]
     .sort((a, b) => a.id.localeCompare(b.id))
     .map((v) => ({ id: v.id, name: v.name, villes: v.siteIds.flatMap((id) => (indice.has(id) ? [indice.get(id) ?? 0] : [])) }));
@@ -207,6 +292,10 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     horsCarte,
     peuple,
     peupleIds,
+    naissances,
+    memoire,
+    longevif: naissances.some((v) => v !== 1),
+    regnes: new Map(world.cultures.flatMap((c) => (c.species ? [[c.id, { facteur: facteurDeVie(c.species), max: regneMaximal(c.species) }] as const] : []))),
     T,
     P,
     riviere,
@@ -224,6 +313,19 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     menaceVolcan,
     popCarte,
     capacite,
+    alteree,
+    drogueLocale,
+    drogueVenue: repandreLaDrogue(drogueLocale, voisins, voisinsKm, voisinsMer),
     productivite,
+    fertilite,
+    acces,
+    isolement,
+    ressources,
+    fragilite,
+    repos,
+    nature,
+    facteurTerre: new Float64Array(n).fill(1),
+    boisPerdus: new Float64Array(n),
+    capaciteCarte: Float64Array.from(capacite),
   };
 }
