@@ -105,3 +105,7 @@ Thé, café, kola, tabac, bière et vin sont des denrées ordinaires (`drink`, `
 ## 8. Ce que V4-217 a fait (28 décembre 2026)
 
 La liste est en données dans `data/nature/substances.json`, sans les effets ni le degré de dépendance, qui attendent V4-218. L'aréquier et le kolatier étaient déjà dans la flore sauvage : ils gagnent leur culture. Le miel fou vient d'une abeille maison (pas d'espèce propre à Wikidata) et le rhododendron entre dans la flore.
+
+## 9. Ce que V4-218 a fait (28 décembre 2026)
+
+Chaque substance peut avoir sa fiche dans un ruleset personnel (`substance-opium`), avec son degré, son effet et le prix d'une dose ; les degrés ont leur table (`dependence`). La forme et la règle : `specs/vie-du-monde.md` §16.6. Une proposition complète (36 substances et la table) attend la validation de l'auteur hors du dépôt, avec les règles personnelles. Les deux filtres du §4.1 n'y sont pas : le filtre d'amour est un objet magique du SRD, et le philtre de désir attend les réglages de contenu (V4-49).
