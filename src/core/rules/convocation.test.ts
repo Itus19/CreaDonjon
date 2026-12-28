@@ -6,7 +6,7 @@ import { zStatBlockBlockData, type StatBlockBlockData } from "@/src/core/schemas
 import { actionsChiffrees, auraDeDebutDeTour, contreMarqueDeLEtiquette, varianteDeLEtiquette } from "./convocation";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
 import { planActivation } from "./activation";
-import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
+import { actionsBonusDeMonture, genreDeMonture, niveauDuConvoque, typeDeDegatsDuGenre, attaquesDuConvoque, avecLaCreatureChoisie, choixDesEffets, convocationsDeLActivation, creatureAdmise, formesAuChoix, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, profileFormulaRefs, slotLevelsOfProfile, summonedCreatureKeys, varianteDuProfil } from "./convocation";
 
 /**
  * V4-117 (brique C15) — le profil d'une créature convoquée en formules.
@@ -471,6 +471,20 @@ describe("V4-197 — les actions d'une convocation chiffrées pour la table", ()
     expect(actionsChiffrees(actions, { ...stat, profile_formulas: undefined }, { spell_attack_bonus: 6 }, null)).toEqual(actions);
     expect(varianteDeLEtiquette(stat, "Bête des roches (tranchante)")).toBe("tranchante");
     expect(varianteDeLEtiquette(stat, "Bête des roches")).toBeNull();
+  });
+});
+
+describe("niveauDuConvoque (V4-166)", () => {
+  it("retrouve le niveau du sort dans les PV maximum de la monture", () => {
+    expect(niveauDuConvoque(montureDOutreMonde, lanceur, null, 25)).toBe(2);
+    expect(niveauDuConvoque(montureDOutreMonde, lanceur, null, 45)).toBe(4);
+  });
+
+  it("se tait quand les PV ne disent rien : corrigés à la main, inconnus, ou plusieurs niveaux possibles", () => {
+    expect(niveauDuConvoque(montureDOutreMonde, lanceur, null, 27)).toBeNull();
+    expect(niveauDuConvoque(montureDOutreMonde, lanceur, null, null)).toBeNull();
+    const fixe = { ...montureDOutreMonde, profile_formulas: { ...montureDOutreMonde.profile_formulas!, hit_points: undefined } };
+    expect(niveauDuConvoque(fixe, lanceur, null, fixe.hit_points)).toBeNull();
   });
 });
 

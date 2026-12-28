@@ -100,6 +100,17 @@ export function slotLevelsOfProfile(stat: StatBlockBlockData): number[] {
   return Array.from({ length: 10 - Math.max(1, base) }, (_, i) => Math.max(1, base) + i);
 }
 
+/**
+ * V4-166 — le niveau d'emplacement d'une créature convoquée, relu dans ses PV maximum : la ligne de combat ne garde
+ * pas le niveau du sort, mais le profil (« 5 + 10 × niveau ») n'en donne qu'un pour ces PV-là. `null` quand aucun
+ * niveau, ou plusieurs, tombent juste : la formule reste alors à lire à la main plutôt que chiffrée au hasard.
+ */
+export function niveauDuConvoque(stat: StatBlockBlockData, refs: Readonly<Record<string, number>>, varianteId: string | null, pvMax: number | null): number | null {
+  if (pvMax === null) return null;
+  const justes = slotLevelsOfProfile(stat).filter((n) => creatureProfile(stat, { ...refs, "slot.level": n }, varianteId).hit_points === pvMax);
+  return justes.length === 1 ? justes[0]! : null;
+}
+
 function refsDe(node: FormulaNode, out: Set<string>): void {
   if (node.op === "ref") {
     out.add(node.name);
