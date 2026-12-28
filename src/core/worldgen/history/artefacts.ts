@@ -59,21 +59,37 @@ export function nombreDArtefacts(annees: number, villes: number): number {
   return Math.min(ARTEFACTS_MAX, 6 + Math.round((annees / 25) * taille));
 }
 
-/** Sur cent figures de ce rôle (ou cent royaumes), combien pratiquaient la magie. Provisoire : V4-42 le lira dans l'histoire. */
+/** La magie d'une ville ordinaire. */
+const MAGIE_ORDINAIRE = 0.25;
+/** Sur cent figures de ce rôle (ou cent royaumes), combien pratiquaient la magie. C'est le compte d'une ville où la magie est rare (`MAGIE_ORDINAIRE`). */
 const MAGIE_POUR_CENT: Readonly<Record<Figure["role"] | "royaume", number>> = { general: 4, chef: 8, fondateur: 12, heros: 25, guide: 12, prophete: 20, royaume: 12 };
 
 /**
  * V4-51 — cette figure (ou la lignée de ce royaume) pratiquait-elle la magie ?
- * Tiré après coup, à graine fixe. C'est le seul endroit à changer quand
- * l'histoire simulera la magie (V4-42).
+ * Tiré après coup, à graine fixe. V4-42 : `magie` est la place que la magie
+ * tient là où cette vie s'est jouée (0 à 1) ; personne n'y est mage là où elle
+ * est absente. `undefined` : une histoire d'avant la magie, à la chance ordinaire.
  */
-export function pratiquaitLaMagie(seed: number, id: string, role: Figure["role"] | "royaume"): boolean {
-  return new SeededRng(deriveSeed(seed, "history:magie", id)).nextInt(100) < MAGIE_POUR_CENT[role];
+export function pratiquaitLaMagie(seed: number, id: string, role: Figure["role"] | "royaume", magie?: number): boolean {
+  const lieu = magie === undefined ? 1 : Math.min(3, magie / MAGIE_ORDINAIRE);
+  return new SeededRng(deriveSeed(seed, "history:magie", id)).nextInt(100) < MAGIE_POUR_CENT[role] * lieu;
+}
+
+/**
+ * V4-42 — les figures et les royaumes disparus qui pratiquaient la magie. Gardé
+ * dans le résumé (`mages`) : la magie d'une ville change avec les années jouées,
+ * ce qu'un artefact vaut ne change pas.
+ */
+export function magesDeLHistoire(seed: number, figures: readonly Figure[], royaumes: readonly RoyaumeDisparu[], magieDe: (siteId: string) => number | undefined): string[] {
+  return [
+    ...figures.filter((f) => pratiquaitLaMagie(seed, f.id, f.role, f.siteId === null ? undefined : magieDe(f.siteId))).map((f) => f.id),
+    ...royaumes.filter((s) => pratiquaitLaMagie(seed, s.id, "royaume", magieDe(s.capitals[s.capitals.length - 1]?.siteId ?? ""))).map((s) => s.id),
+  ];
 }
 
 /** Ce qu'une figure laisse : son rôle le dit, et la magie quand elle la pratiquait. */
-function genreDeLaFigure(f: Figure, seed: number | null): GenreDArtefact {
-  const mage = seed !== null && pratiquaitLaMagie(seed, f.id, f.role);
+function genreDeLaFigure(f: Figure, mages: ReadonlySet<string>): GenreDArtefact {
+  const mage = mages.has(f.id);
   switch (f.role) {
     case "general":
       // Le général qui a perdu sa capitale (`war_end:…:vaincu`) y laisse son armure ; les autres, leur épée.
@@ -106,12 +122,12 @@ interface RoyaumeDisparu {
  * disparus, les plus marquants d'abord, chaque genre à son tour (un genre
  * abondant ne chasse pas les autres). `taille` absente : tous.
  */
-export function artefactsOf(figures: readonly Figure[], royaumesDisparus: readonly RoyaumeDisparu[], taille?: { seed: number; annees: number; villes: number }): Artefact[] {
+export function artefactsOf(figures: readonly Figure[], royaumesDisparus: readonly RoyaumeDisparu[], taille?: { annees: number; villes: number }, mages: ReadonlySet<string> = new Set()): Artefact[] {
   const premiereAnnee = (f: Figure) => Number(f.events[0]?.split(":")[1] ?? f.birthYear);
   const parGenre = new Map<GenreDArtefact, Artefact[]>(GENRES_D_ARTEFACT.map((g) => [g, []]));
   for (const f of [...figures].sort((a, b) => b.importance - a.importance || a.id.localeCompare(b.id))) {
     if (f.siteId === null || f.events.length === 0) continue;
-    const genre = genreDeLaFigure(f, taille?.seed ?? null) as Exclude<GenreDArtefact, "couronne">;
+    const genre = genreDeLaFigure(f, mages) as Exclude<GenreDArtefact, "couronne">;
     parGenre.get(genre)!.push({ id: `artefact:${genre}:${f.id}`, genre, name: `${NOM_DU_GENRE[genre]} ${de(f.name)}`, siteId: f.siteId, year: premiereAnnee(f), figureId: f.id, stateId: f.stateId });
   }
   for (const s of [...royaumesDisparus].sort((a, b) => b.peakSiteIds.length - a.peakSiteIds.length || a.id.localeCompare(b.id))) {

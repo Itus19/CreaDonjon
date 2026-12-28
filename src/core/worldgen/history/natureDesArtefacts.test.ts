@@ -3,7 +3,7 @@ import srd from "../../../../data/srd/srd-2024.json";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { zInventoryItem } from "../../schemas/blocks/inventory";
 import { zTextBlockData } from "../../schemas/blocks/text";
-import { artefactDuResume, artefactsOf, nombreDArtefacts, POIDS_DES_ARTEFACTS, pratiquaitLaMagie, type Artefact } from "./artefacts";
+import { artefactDuResume, artefactsOf, nombreDArtefacts, POIDS_DES_ARTEFACTS, magesDeLHistoire, pratiquaitLaMagie, type Artefact } from "./artefacts";
 import type { Figure } from "./figures";
 import { MONDE_ESSAI } from "./mondeEssai";
 import {
@@ -110,11 +110,19 @@ describe("combien, et pour quel poids", () => {
     ];
     const genres = (l: Artefact[]) => new Set(l.map((a) => a.genre));
     expect(genres(artefactsOf(figures, []))).toEqual(new Set(["epee", "armure", "instrument", "sceau", "baton", "relique"]));
-    const peu = artefactsOf(figures, [], { seed: 1, annees: 100, villes: 5 });
+    const peu = artefactsOf(figures, [], { annees: 100, villes: 5 });
     expect(peu).toHaveLength(nombreDArtefacts(100, 5));
     expect(genres(peu).size).toBeGreaterThanOrEqual(5);
-    const mage = Array.from({ length: 400 }, (_, s) => s).find((s) => pratiquaitLaMagie(s, "figure:epidemic:340:b-1", "heros"))!;
-    expect(genres(artefactsOf(figures, [], { seed: mage, annees: 5_000, villes: 700 })).has("livre")).toBe(true);
+    expect(genres(artefactsOf(figures, [], { annees: 5_000, villes: 700 }, new Set(["figure:epidemic:340:b-1"]))).has("livre")).toBe(true);
+  });
+
+  it("qui était mage se lit dans l'histoire : personne là où la magie est absente, davantage là où elle est partout (V4-42)", () => {
+    const heros = Array.from({ length: 400 }, (_, k) => figure(k, "heros", [`epidemic:${k}:b-1`]));
+    const combien = (magie: number | undefined) => magesDeLHistoire(7, heros, [], () => magie).length;
+    expect(combien(0)).toBe(0);
+    expect(combien(0.7)).toBeGreaterThan(2 * combien(0.2));
+    // Un résumé d'avant la magie garde son tirage ; un résumé qui nomme ses mages ne tire plus.
+    expect(combien(undefined)).toBe(heros.filter((f) => pratiquaitLaMagie(7, f.id, "heros")).length);
   });
 });
 
