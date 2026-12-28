@@ -221,3 +221,47 @@ describe("V4-195 — Lien de protection : les dégâts de la cible, reportés su
     expect(r.changes.filter((c) => c.kind === "hp")).toHaveLength(1);
   });
 });
+
+describe("V4-197 (Égide arcanique) : un réservoir prend les dégâts à la place, après les défenses", () => {
+  const garde = (restant: number): TurnActor => ({ ...actor(20, 20), reservoir: { key: "egide", restant, label: "Égide" }, defenses: { resist: ["fire"], vulnerable: [], immune: [] } });
+
+  it("la cible : sa Résistance d'abord, puis le réservoir, puis ses PV", () => {
+    const out = applyEffects(stateWith({ mage: garde(6) }), [{ action: "deal_damage", who: "mage", amount: 20, damage_type: "fire" }]);
+    expect(out.state.actors.mage!.hp.current).toBe(16);
+    expect(out.state.actors.mage!.reservoir?.restant).toBe(0);
+    expect(out.changes).toContainEqual({ kind: "absorbed", who: "mage", key: "egide", amount: 6, label: "Égide", pour: "mage" });
+  });
+
+  it("deux coups du même lot entament le même réservoir", () => {
+    const out = applyEffects(stateWith({ mage: garde(8) }), [
+      { action: "deal_damage", who: "mage", amount: 5 },
+      { action: "deal_damage", who: "mage", amount: 5 },
+    ]);
+    expect(out.state.actors.mage!.hp.current).toBe(18);
+    expect(out.state.actors.mage!.reservoir?.restant).toBe(0);
+  });
+
+  it("projetée : le réservoir d'un autre prend les dégâts d'un allié", () => {
+    const out = applyEffects(stateWith({ mage: garde(10), allie: actor(12, 12) }), [{ action: "deal_damage", who: "allie", amount: 7, absorbed_by: { who: "mage", key: "egide" } }]);
+    expect(out.state.actors.allie!.hp.current).toBe(12);
+    expect(out.state.actors.mage!.reservoir?.restant).toBe(3);
+    expect(out.state.actors.mage!.hp.current).toBe(20);
+  });
+});
+
+describe("V4-197 — Résistance aux dégâts des sorts (`from_spell`, défense `spell`)", () => {
+  const acteur = (resist: string[]): TurnActor => ({ hp: { current: 30, max: 30, temp: 0 }, conditions: [], resources: {}, budget: budgetForTurn(9), defenses: { resist, vulnerable: [], immune: [] } });
+  const etat = (a: TurnActor): TurnState => ({ scene: emptyScene("tour-d-ivoire"), actors: { mage: a } });
+
+  it("les dégâts d'un sort sont réduits de moitié, une seule fois même avec la Résistance au type", () => {
+    const r = applyEffects(etat(acteur(["spell"])), [{ action: "deal_damage", who: "mage", amount: 11, damage_type: "fire", from_spell: true }]);
+    expect(r.state.actors.mage!.hp.current).toBe(30 - 5);
+    const deux = applyEffects(etat(acteur(["spell", "fire"])), [{ action: "deal_damage", who: "mage", amount: 11, damage_type: "fire", from_spell: true }]);
+    expect(deux.state.actors.mage!.hp.current).toBe(30 - 5);
+  });
+
+  it("les dégâts d'une arme ne sont pas touchés", () => {
+    const r = applyEffects(etat(acteur(["spell"])), [{ action: "deal_damage", who: "mage", amount: 11, damage_type: "slashing" }]);
+    expect(r.state.actors.mage!.hp.current).toBe(30 - 11);
+  });
+});
