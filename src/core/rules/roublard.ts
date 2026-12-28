@@ -1,4 +1,5 @@
 import type { FormulaNode } from "../formula/ast";
+import { CONTACT_METRES, distance } from "./geometry";
 import type { EffectNode } from "./triggers";
 import { CUNNING_STRIKES } from "../schemas/cunningStrikes";
 
@@ -491,4 +492,22 @@ export function secondTourLu(usage: CompteDuTour, round: number, initiative: num
   if (note === undefined) return "a_lire";
   const rang = rangDuSecondTour(initiative, Number(note) || 0);
   return rang === null ? null : { rang, ouvert: false };
+}
+
+/** V4-197 (Omniprésence) : la règle de la main du mage, l'objet de sort d'où se mesure la seconde cible. */
+export const MAIN_DU_MAGE = "mage-hand";
+
+/**
+ * V4-197 (Omniprésence) — « une autre créature située à 1,50 m ou moins de votre main du mage » : les lignes candidates
+ * (déjà filtrées : debout, ni la cible ni le lanceur) que la main du mage du lanceur touche presque. Sans main du mage
+ * posée, aucune ; une main ou une ligne sans place sur le plan laisse la ligne (le MJ tranche). Pur.
+ */
+export function prochesDeLaMainDuMage<T extends { id: string; pos_x: number | string | null; pos_y: number | string | null }>(
+  candidates: readonly T[],
+  main: { pos_x: number | string | null; pos_y: number | string | null } | null,
+): T[] {
+  if (!main) return [];
+  if (main.pos_x === null || main.pos_y === null) return [...candidates];
+  const m = { x: Number(main.pos_x), y: Number(main.pos_y) };
+  return candidates.filter((c) => c.pos_x === null || c.pos_y === null || distance({ x: Number(c.pos_x), y: Number(c.pos_y) }, m) <= CONTACT_METRES + 0.01);
 }
