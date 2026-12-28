@@ -107,25 +107,9 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
 }
 
 /**
- * V4-26 (ADR 0148) — À quoi l'IA sert dans une partie : à rien (cran `aucun`),
- * à conter seulement (`conteuse`), ou aussi à proposer (`complet`, l'ancien
- * récit). Une lecture de `campaigns.table_settings` (docs/QUOTAS.md : une
- * ligne, par tour, seulement en solo). Une partie introuvable est `complet`.
+ * V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? Une lecture de
+ * `campaigns.table_settings` (docs/QUOTAS.md : une ligne, par tour, seulement en solo).
  */
-<<<<<<< HEAD
-export type RoleDeLIa = "aucun" | "conteuse" | "complet";
-export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<RoleDeLIa> {
-  const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
-  if (raw === undefined) return "complet";
-  const { recit } = parseTableSettings(raw);
-  if (sansRecit(recit)) return "aucun";
-  return iaPropose(recit) ? "complet" : "conteuse";
-}
-
-/** V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? */
-export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
-  return (await roleDeLIa(supabase, campaignId)) === "aucun";
-=======
 export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
   return (await roleDeLIa(supabase, campaignId)).sansRecit;
 }
@@ -136,7 +120,6 @@ export async function roleDeLIa(supabase: TypedClient, campaignId: string): Prom
   if (raw === undefined) return { sansRecit: false, propose: false };
   const { recit } = parseTableSettings(raw);
   return { sansRecit: sansRecit(recit), propose: iaPropose(recit) };
->>>>>>> origin/master
 }
 
 /**
@@ -156,7 +139,7 @@ export async function resolveProviderForCampaign(supabase: TypedClient, params: 
  * modèle ne sert alors qu'au récit, et l'appelant prend son repli sans modèle.
  */
 export async function resolveProviderAnnexe(supabase: TypedClient, params: { userId: string | null; campaignId: string }): Promise<AiProvider | null> {
-  if ((await roleDeLIa(supabase, params.campaignId)) !== "complet") return null;
+  if (!(await roleDeLIa(supabase, params.campaignId)).propose) return null;
   return resolveProviderForUser(supabase, params.userId);
 }
 
