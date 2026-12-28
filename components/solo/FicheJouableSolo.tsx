@@ -152,7 +152,6 @@ export interface ContexteEnTete {
   ordreDesEffets: PreferenceDOrdre | undefined;
 }
 
-const SANS_CLASSES: CharacterBlockData["classes"] = [];
 
 export default function FicheJouableSolo({
   worldSlug,
@@ -398,7 +397,6 @@ export default function FicheJouableSolo({
   } = useCharacterSheetContext(worldSlug, character, inventory, spellcasting);
 
   // V4-166 : les jets ciblés de la table (appelés toujours, règle des hooks ; utilisés seulement avec `jetsALaTable`).
-  const classesDeLaFiche = character?.classes ?? SANS_CLASSES;
   // V4-211 : ce que ses règles proposent de cocher à ses jets.
   const optionsAuJet = useOptionsAuJet(fichesAuJet, choixDesFiches, sheet.bottesEnPlus);
   const jetsDeTable = useJetsDeLaFiche({

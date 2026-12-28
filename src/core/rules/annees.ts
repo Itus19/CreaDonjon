@@ -39,34 +39,6 @@ export function libelleDeDuree(mois: number): string {
 }
 
 /**
- * Combien de fois plus longtemps qu'une personne humaine vit une espèce :
- * l'âge se ramène à un âge humain avant de lire le risque. Une clé inconnue
- * vaut 1. Repère de jeu, pas de règle officielle : l'elfe vit sept cents ans
- * ou plus, le nain quatre cents, le gnome cinq cents.
- */
-const LONGEVITES: readonly (readonly [string, number])[] = [
-  ["elf", 8],
-  ["elfe", 8],
-  ["drow", 8],
-  ["gnome", 5],
-  ["dwarf", 4],
-  ["nain", 4],
-  ["naine", 4],
-  ["aasimar", 1.6],
-  ["halfling", 1.6],
-  ["halfelin", 1.6],
-  ["tiefling", 1.2],
-  ["goliath", 1.2],
-];
-
-export function facteurDEspece(cle: string | null): number {
-  if (!cle) return 1;
-  const mots = cle.toLowerCase().split(/[^a-zà-ÿ]+/);
-  for (const [motif, facteur] of LONGEVITES) if (mots.includes(motif)) return facteur;
-  return 1;
-}
-
-/**
  * La chance de mourir dans l'année (vieillesse, maladie, accident), d'après
  * un âge humain. Sans âge connu : le risque d'une personne adulte de 45 ans,
  * pour que les PNJ sans date de naissance ne soient pas immortels.
@@ -86,8 +58,8 @@ export interface PersonneDuMonde {
   id: string;
   /** L'âge au début de l'absence, `null` si la fiche n'a pas de naissance. */
   age: number | null;
-  /** La clé ou le nom de l'espèce, `null` si inconnue. */
-  espece: string | null;
+  /** V4-41 : combien de fois plus longtemps qu'une vie de référence vit son espèce (`facteurDeVie`, d'après sa fiche de règle) ; 1 si on ne sait pas. */
+  vie: number;
   /** V4-110 : pétrifiée (état Pétrifié) : elle ne vieillit pas, ne meurt pas de l'âge et n'a pas d'enfant. */
   petrifie?: boolean;
   /** V4-167 (Archidruide) : le corps ne vieillit que d'un an par décennie. */
@@ -115,7 +87,7 @@ export function tirerLesMorts(p: { personnes: readonly PersonneDuMonde[]; mois: 
   for (const personne of [...p.personnes].sort((a, b) => a.id.localeCompare(b.id))) {
     if (personne.petrifie) continue;
     const rng = new SeededRng(deriveSeed(p.graine >>> 0, "absence", p.depuisJour, personne.id));
-    const facteur = facteurDEspece(personne.espece);
+    const facteur = personne.vie;
     for (let debut = 0; debut < p.mois; debut += 12) {
       const duree = Math.min(12, p.mois - debut);
       const age = personne.age === null ? null : ageDuCorps(personne.age, debut, personne.vieillitLentement) / facteur;
@@ -264,7 +236,7 @@ export function tirerLesNaissances(p: {
     let libreDes = 0;
     for (let debut = 0; debut < fin && enfants < 2; debut += 12) {
       const duree = Math.min(12, fin - debut);
-      const plusJeune = Math.min(ageDuCorps(a.age, debut, a.vieillitLentement) / facteurDEspece(a.espece), ageDuCorps(b.age, debut, b.vieillitLentement) / facteurDEspece(b.espece));
+      const plusJeune = Math.min(ageDuCorps(a.age, debut, a.vieillitLentement) / a.vie, ageDuCorps(b.age, debut, b.vieillitLentement) / b.vie);
       if (plusJeune < 18 || plusJeune > 42 || debut < libreDes) continue;
       if (rng.nextInt(1_000_000) >= (duree / 12 / 5) * 1_000_000) continue;
       const mois = debut + 1 + rng.nextInt(duree);

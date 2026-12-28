@@ -21,6 +21,8 @@ export const PREFIXE_EFFET_BRUTAL = "brutal:";
 export const PASTILLE_ARME_SACREE = "sacred";
 export const PASTILLE_COUP_AU_BUT = "true-strike";
 export const PASTILLE_COUP_AU_BUT_RADIANT = "true-strike:radiant";
+/** V4-195 (Crosse des druides) : les dégâts de force, au choix à chaque coup. */
+export const PASTILLE_CROSSE_FORCE = "shillelagh:force";
 /** V4-197 (Rossée de racines) — la botte jouée en plus de celle de l'arme (`extra-mastery:push`, `extra-mastery:topple`). */
 export const PREFIXE_BOTTE_EN_PLUS = "extra-mastery:";
 /** V4-173 — la créature qui subit aussi la Marque, aux dégâts : `proie:<ligne>`. */
@@ -42,6 +44,7 @@ const PASTILLE_DU_GESTE: Record<Exclude<RollGesture, "horde_breaker">, string> =
   sacred_weapon: PASTILLE_ARME_SACREE,
   true_strike: PASTILLE_COUP_AU_BUT,
   true_strike_radiant: PASTILLE_COUP_AU_BUT_RADIANT,
+  shillelagh_force: PASTILLE_CROSSE_FORCE,
   martial_arts_bonus: PASTILLE_FRAPPE_BONUS,
   flurry_of_blows: PASTILLE_DELUGE,
   stunning_strike: `${PREFIXE_TECHNIQUE}stunning`,
@@ -65,7 +68,7 @@ const PASTILLE_DU_GESTE: Record<Exclude<RollGesture, "horde_breaker">, string> =
 };
 
 /** Ces gestes demandent une arme en main : jamais à mains nues. */
-const AVEC_UNE_ARME: readonly RollGesture[] = ["sacred_weapon", "true_strike", "true_strike_radiant"];
+const AVEC_UNE_ARME: readonly RollGesture[] = ["sacred_weapon", "true_strike", "true_strike_radiant", "shillelagh_force"];
 /** Les frappes à mains nues en action Bonus : une fois le Déluge ouvert, la frappe suivante est déjà prise. */
 const FRAPPE_EN_ACTION_BONUS: readonly RollGesture[] = ["martial_arts_bonus", "flurry_of_blows"];
 

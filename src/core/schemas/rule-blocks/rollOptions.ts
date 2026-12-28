@@ -42,6 +42,7 @@ export const ROLL_GESTURES = {
   sacred_weapon: ["weapon_attack"],
   true_strike: ["weapon_attack"],
   true_strike_radiant: ["weapon_attack"],
+  shillelagh_force: ["weapon_attack"],
   martial_arts_bonus: ["unarmed_attack"],
   flurry_of_blows: ["unarmed_attack"],
   stunning_strike: ["weapon_damage"],

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { basculerCase } from "@/src/core/rules/piegesDuPlan";
 import type { CaseDePiege } from "@/src/core/schemas/blocks/traps";
 import { jouerUnGesteDePiege, lireLesPiegesDuPlan, type PiegeDuPlan } from "@/lib/ui/piegesApi";
-import type { PeintureDePiege } from "./PlanCombat";
+import type { OutilDeLEcran } from "./plan/outilDuPlan";
 
 /**
  * V4-96 (esquisse C) — les pièges du plan, sur l'écran de bataille du MJ seul :
@@ -55,8 +55,9 @@ export function usePiegesDuPlan(campaignId: string, combatId: string, cle: strin
   }
 
   const choisir = (trapId: string) => setBrouillon({ trapId, cases: [...(pieges.find((p) => p.id === trapId)?.cases ?? [])] });
-  const peinture: PeintureDePiege | undefined = brouillon
+  const outil: OutilDeLEcran | undefined = brouillon
     ? {
+        genre: "piege",
         choix: pieges.map((p) => ({ id: p.id, nom: `${p.nom} · ${p.lieu}` })),
         piegeId: brouillon.trapId,
         onChoisir: choisir,
@@ -74,7 +75,8 @@ export function usePiegesDuPlan(campaignId: string, combatId: string, cle: strin
   return {
     /** Pour le dessin : le brouillon remplace les cases du piège qu'on peint. */
     pieges: brouillon ? pieges.map((p) => (p.id === brouillon.trapId ? { ...p, cases: brouillon.cases } : p)) : pieges,
-    peinture,
+    /** L'outil « Pièges » du plan, pendant la peinture. */
+    outil,
     onPieges: pieges.length > 0 && !brouillon ? () => choisir(pieges[0]!.id) : undefined,
     faits,
     effacerFaits: () => setFaits([]),

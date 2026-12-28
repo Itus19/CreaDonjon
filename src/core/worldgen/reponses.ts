@@ -1,0 +1,273 @@
+import { z } from "zod";
+import type { MoresAxis } from "./moeurs";
+
+/**
+ * V4-36 (specs/histoire-du-monde.md §15) — le catalogue des réponses à une
+ * crise : ce qu'une société peut faire d'une épidémie, d'une famine ou d'une
+ * défaite, ce qui rend chaque réponse probable, et ce qu'elle laisse derrière
+ * elle. Que des données : le tirage et les effets vivent dans
+ * `history/sim/reponses.ts`.
+ *
+ * Module PUR.
+ */
+
+/** Les genres de crise que la simulation produit. L'ordre est celui des données gardées : on ajoute à la fin. */
+export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin"] as const;
+export type Crise = (typeof CRISES)[number];
+
+/** Les familles de réponses ; « subir » ne laisse aucune trace, c'est ne pas répondre. */
+export type FamilleDeReponse = "croire" | "s_organiser" | "inventer" | "partir" | "se_durcir";
+
+/** Ce qu'une trace change à la suite. Un facteur vaut 1 quand il ne change rien ; `stabilite` s'ajoute (0). */
+export interface EffetsDeTrace {
+  /** La chance d'attraper une épidémie d'une voisine. */
+  contagion?: number;
+  /** La part des malades qui meurent. */
+  virulence?: number;
+  /** Les morts d'une famine. */
+  faim?: number;
+  /** Ce qu'une année sèche coûte à la récolte. */
+  secheresse?: number;
+  /** La vitesse à laquelle la terre s'use. */
+  terre?: number;
+  /** La récolte de tous les ans. */
+  recolte?: number;
+  /** Les naissances. */
+  croissance?: number;
+  /** Ce que la ville gagne. */
+  richesse?: number;
+  /** L'attrait de la ville pour les gens qui partent d'ailleurs. */
+  accueil?: number;
+  /** Les morts d'une crue, d'un séisme ou d'une tempête. */
+  catastrophe?: number;
+  /** La chance que son État déclare une guerre (capitale). */
+  guerre?: number;
+  /** La chance qu'un siège l'emporte. */
+  siege?: number;
+  /** La chance d'une révolte. */
+  revolte?: number;
+  /** Ajouté à la stabilité vers laquelle tend son État. */
+  stabilite?: number;
+}
+
+export interface TraceDef {
+  famille: FamilleDeReponse;
+  /** Le nom de la trace, au présent (« Quarantaine »). */
+  nom: string;
+  /** Une phrase pour le récit : ce que cela change à la vie des gens. */
+  usage: string;
+  effets: EffetsDeTrace;
+  /** Où elle pousse les mœurs, en ±1 par axe. */
+  moeurs?: Partial<Record<MoresAxis, number>>;
+  /** Une loi du royaume : la capitale l'impose à ses villes, et un conquérant l'apporte. */
+  loi?: true;
+  /** Une chose qu'on garde pour soi : elle ne passe pas aux voisines. */
+  intime?: true;
+  /** Un contenu dur : le récit ne le reçoit que si la partie l'a permis (thèmes durs). */
+  dur?: true;
+  /** Les traces qu'elle chasse en arrivant : on ne tient pas les deux. */
+  chasse?: readonly string[];
+}
+
+const T = <K extends string>(t: Record<K, TraceDef>) => t;
+
+/** L'ordre des clés est celui des données gardées (rang) : on ajoute à la fin, on ne retire jamais. */
+export const TRACES = T({
+  // — Croire —
+  penance_cult: { famille: "croire", nom: "Culte de pénitence", usage: "on y fait pénitence en public pour écarter le malheur", effets: { stabilite: 0.02 }, moeurs: { piety: 1, freedom: -0.5 }, chasse: ["lost_faith"] },
+  new_cult: { famille: "croire", nom: "Culte nouveau", usage: "un culte né du malheur y a ses fidèles", effets: { stabilite: -0.01 }, moeurs: { novelty: 0.7, piety: 0.7 }, chasse: ["lost_faith"] },
+  scapegoats: { famille: "croire", nom: "Chasse aux coupables", usage: "au premier malheur, on y cherche quelqu'un à accuser", effets: { accueil: 0.75 }, moeurs: { openness: -1, mutual_aid: -0.5 } },
+  lost_faith: { famille: "croire", nom: "Foi perdue", usage: "on n'y attend plus rien des dieux", effets: {}, moeurs: { piety: -1, novelty: 0.4 }, chasse: ["penance_cult", "new_cult", "inquisition", "rain_sacrifice"] },
+  remembrance: { famille: "croire", nom: "Jour du souvenir", usage: "un jour de l'année y est voué aux morts d'autrefois", effets: { stabilite: 0.02 }, moeurs: { mutual_aid: 0.7, novelty: -0.4 } },
+  // — S'organiser —
+  quarantine: { famille: "s_organiser", nom: "Quarantaine", usage: "à la première fièvre, on y ferme les portes et on isole les malades", effets: { contagion: 0.4 }, moeurs: { freedom: -0.3 } },
+  public_granaries: { famille: "s_organiser", nom: "Greniers publics", usage: "la ville garde du grain pour les mauvaises années", effets: { faim: 0.5 }, moeurs: { mutual_aid: 0.6 }, loi: true },
+  relief_fund: { famille: "s_organiser", nom: "Caisse de secours", usage: "chacun y verse un peu pour les gens que le malheur frappe", effets: { faim: 0.8, virulence: 0.9, catastrophe: 0.9 }, moeurs: { mutual_aid: 1 }, chasse: ["abandonment"] },
+  birth_law: { famille: "s_organiser", nom: "Loi sur les naissances", usage: "la loi y limite le nombre d'enfants par foyer", effets: { croissance: 0.75, faim: 0.75 }, moeurs: { freedom: -0.8 }, loi: true, chasse: ["birth_reward"] },
+  birth_reward: { famille: "s_organiser", nom: "Prime aux naissances", usage: "les familles nombreuses y sont récompensées", effets: { croissance: 1.25 }, moeurs: { novelty: -0.4 }, loi: true, chasse: ["birth_law"] },
+  water_law: { famille: "s_organiser", nom: "Partage des eaux", usage: "l'eau y est comptée et partagée par une assemblée", effets: { secheresse: 0.75, stabilite: 0.01 }, moeurs: { mutual_aid: 0.6 } },
+  council: { famille: "s_organiser", nom: "Conseil de la ville", usage: "un conseil y décide, et l'on y discute les ordres", effets: { stabilite: 0.03 }, moeurs: { freedom: 0.8 }, chasse: ["strong_rule"] },
+  charter: { famille: "s_organiser", nom: "Charte de franchises", usage: "des droits écrits y protègent les habitants du pouvoir", effets: { revolte: 0.6, stabilite: 0.02, accueil: 1.15 }, moeurs: { freedom: 1 }, loi: true, chasse: ["strong_rule", "persecution"] },
+  strong_rule: { famille: "s_organiser", nom: "Pouvoir sans partage", usage: "une seule autorité y commande, et sa garde est partout", effets: { stabilite: 0.05, revolte: 1.2 }, moeurs: { freedom: -1 }, loi: true, chasse: ["council", "charter"] },
+  standing_army: { famille: "s_organiser", nom: "Armée de métier", usage: "des soldats y vivent de leur solde, même en temps de paix", effets: { siege: 0.75, guerre: 1.15, richesse: 0.97 }, moeurs: { warlike: 0.7 }, loi: true },
+  debt_relief: { famille: "s_organiser", nom: "Remise des dettes", usage: "les dettes y sont effacées à dates fixes", effets: { stabilite: 0.02, richesse: 0.98 }, moeurs: { mutual_aid: 0.8 }, loi: true, chasse: ["debt_bondage"] },
+  religious_peace: { famille: "s_organiser", nom: "Paix des cultes", usage: "chaque culte y a sa place, et la loi punit qui s'en prend à une foi", effets: { stabilite: 0.03, accueil: 1.2 }, moeurs: { openness: 1 }, loi: true, chasse: ["inquisition", "persecution"] },
+  // — Inventer —
+  medicine: { famille: "inventer", nom: "École de médecine", usage: "on y apprend à soigner, et les soins y sont meilleurs qu'ailleurs", effets: { virulence: 0.6, contagion: 0.85, croissance: 1.05 }, moeurs: { novelty: 0.5 } },
+  crop_rotation: { famille: "inventer", nom: "Rotation des cultures", usage: "les champs y changent de culture chaque année et donnent mieux", effets: { recolte: 1.05, faim: 0.9, terre: 0.75 }, moeurs: { novelty: 0.3 } },
+  irrigation: { famille: "inventer", nom: "Canaux et citernes", usage: "des canaux et des citernes y gardent l'eau des bonnes années", effets: { secheresse: 0.5, recolte: 1.02, terre: 1.15 }, moeurs: { novelty: 0.3, mutual_aid: 0.3 } },
+  sturdy_building: { famille: "inventer", nom: "Art de bâtir solide", usage: "les maisons et les digues y sont faites pour tenir", effets: { catastrophe: 0.45 }, moeurs: { novelty: 0.3 } },
+  fortification: { famille: "inventer", nom: "Art des remparts", usage: "ses remparts sont savants, et chacun sait quoi faire en cas de siège", effets: { siege: 0.55 }, moeurs: { warlike: 0.3 } },
+  new_trades: { famille: "inventer", nom: "Métiers nouveaux", usage: "des métiers qu'on ne voit pas ailleurs y font vivre des rues entières", effets: { richesse: 1.08 }, moeurs: { novelty: 0.8 } },
+  // — Partir —
+  diaspora: { famille: "partir", nom: "Parents au loin", usage: "chaque famille y a des parents partis au loin, qui écrivent et envoient de l'argent", effets: { richesse: 1.03, accueil: 1.1 }, moeurs: { openness: 0.7 }, intime: true },
+  // — Se durcir —
+  closed_gates: { famille: "se_durcir", nom: "Portes closes aux étrangers", usage: "les étrangers y sont fouillés, taxés et renvoyés avant la nuit", effets: { contagion: 0.7, accueil: 0.5, richesse: 0.95 }, moeurs: { openness: -1 } },
+  persecution: { famille: "se_durcir", nom: "Lois contre une minorité", usage: "une partie des habitants y vit sous des lois d'exception", effets: { accueil: 0.7, revolte: 1.3 }, moeurs: { openness: -1, mutual_aid: -0.5 }, loi: true, dur: true, chasse: ["charter", "religious_peace"] },
+  inquisition: { famille: "se_durcir", nom: "Tribunal de la foi", usage: "un tribunal y juge ce que chacun croit", effets: { stabilite: 0.01, accueil: 0.8 }, moeurs: { piety: 0.8, freedom: -0.8 }, loi: true, chasse: ["religious_peace", "lost_faith"] },
+  abandonment: { famille: "se_durcir", nom: "Abandon des plus faibles", usage: "dans les mauvaises années, on cesse d'y nourrir les personnes âgées et malades", effets: { faim: 0.8 }, moeurs: { mutual_aid: -1 }, intime: true, dur: true, chasse: ["relief_fund"] },
+  cannibalism: { famille: "se_durcir", nom: "Chair des morts", usage: "on y a mangé ses morts pendant une famine, et on recommencerait", effets: { faim: 0.7, accueil: 0.7 }, moeurs: { piety: -0.4, openness: -0.6 }, intime: true, dur: true },
+  rain_sacrifice: { famille: "croire", nom: "Sacrifices pour la pluie", usage: "les années sèches, on y offre une vie contre la pluie", effets: { stabilite: 0.01, accueil: 0.8 }, moeurs: { piety: 1, novelty: -0.5 }, dur: true, chasse: ["lost_faith"] },
+  revenge_oath: { famille: "se_durcir", nom: "Serment de revanche", usage: "les enfants y apprennent le nom de l'ennemi et le jour de la revanche", effets: { guerre: 1.35 }, moeurs: { warlike: 1 }, loi: true },
+  hidden_resistance: { famille: "se_durcir", nom: "Résistance cachée", usage: "un réseau y garde en secret la fidélité à l'ancien maître", effets: { revolte: 1.6, stabilite: -0.03 }, moeurs: { freedom: 0.6, openness: -0.4 }, intime: true, chasse: ["conqueror_ways"] },
+  conqueror_ways: { famille: "s_organiser", nom: "Usages du vainqueur", usage: "on y a pris la langue, les modes et les lois des maîtres venus par les armes", effets: { stabilite: 0.03, revolte: 0.7 }, moeurs: { novelty: 0.3 }, intime: true, chasse: ["hidden_resistance", "revenge_oath"] },
+  raiding: { famille: "se_durcir", nom: "Vie de pillage", usage: "on y vit pour une part de ce qu'on prend sur les routes et chez les autres", effets: { richesse: 1.04, guerre: 1.2, accueil: 0.8 }, moeurs: { warlike: 0.8, mutual_aid: -0.3 } },
+  debt_bondage: { famille: "se_durcir", nom: "Servitude pour dettes", usage: "qui ne peut payer y travaille sans salaire pour son créancier, parfois à vie", effets: { richesse: 1.04, revolte: 1.25, accueil: 0.9 }, moeurs: { mutual_aid: -0.8, freedom: -0.5 }, loi: true, dur: true, chasse: ["debt_relief"] },
+  // — V4-40 : ce qu'on apprend d'une terre qui cède —
+  fallow_law: { famille: "s_organiser", nom: "Terres au repos", usage: "un champ sur trois y reste en friche chaque année, et l'on punit qui le laboure", effets: { terre: 0.5, recolte: 0.98 }, moeurs: { mutual_aid: 0.4, freedom: -0.3 } },
+  terraces: { famille: "inventer", nom: "Terrasses et haies", usage: "des murets et des haies y retiennent la terre, et chacun entretient les siens", effets: { terre: 0.6 }, moeurs: { novelty: 0.4, mutual_aid: 0.4 } },
+  forest_law: { famille: "s_organiser", nom: "Forêts gardées", usage: "on n'y coupe pas un arbre sans permission, et des gardes veillent sur les bois", effets: { terre: 0.65, stabilite: 0.01 }, moeurs: { freedom: -0.4 }, loi: true },
+});
+export type CleDeTrace = keyof typeof TRACES;
+export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
+export const traceDe = (cle: CleDeTrace): TraceDef => TRACES[cle];
+
+/**
+ * Une réponse possible à une crise. Son poids est `base`, multiplié par
+ * `1 + k × valeur` pour chaque condition (jamais sous 0,1, jamais au-dessus de
+ * 3) : la valeur d'un axe des mœurs, la richesse (−1 pauvre, 1 riche), la
+ * stabilité de l'État (−1, 1).
+ */
+export interface ReponsePossible {
+  trace: CleDeTrace;
+  base: number;
+  moeurs?: Partial<Record<MoresAxis, number>>;
+  richesse?: number;
+  stabilite?: number;
+  /** V4-40 — la terre de la ville (−1 ingrate, 1 grasse) : une terre pauvre pousse à partir, à commercer ou à prendre. */
+  terre?: number;
+  /** Les traces qui la rendent deux fois plus probable (un savoir en amène un autre). */
+  apres?: readonly CleDeTrace[];
+}
+
+/** Subir : ne rien changer. C'est le plus fréquent d'une crise ordinaire. */
+export const POIDS_DE_SUBIR = 6;
+
+export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
+  epidemic: [
+    { trace: "penance_cult", base: 1.2, moeurs: { piety: 1.4, freedom: -0.4 } },
+    { trace: "scapegoats", base: 0.8, moeurs: { openness: -1.4, mutual_aid: -0.4 } },
+    { trace: "lost_faith", base: 0.5, moeurs: { piety: -1.5, novelty: 0.5 } },
+    { trace: "quarantine", base: 1.1, moeurs: { freedom: -0.7 }, stabilite: 0.6, apres: ["medicine"] },
+    { trace: "relief_fund", base: 0.8, moeurs: { mutual_aid: 1.5 } },
+    { trace: "medicine", base: 0.5, moeurs: { novelty: 1.5, piety: -0.4 }, richesse: 0.8, apres: ["quarantine"] },
+    { trace: "diaspora", base: 0.5, terre: -0.7, moeurs: { openness: 0.7, freedom: 0.6 }, stabilite: -0.6 },
+    { trace: "closed_gates", base: 0.7, moeurs: { openness: -1.5 } },
+    { trace: "birth_reward", base: 0.4, moeurs: { novelty: -0.7, freedom: -0.4 }, stabilite: 0.4 },
+  ],
+  famine: [
+    { trace: "birth_law", base: 0.6, moeurs: { freedom: -1.4 }, stabilite: 0.6 },
+    { trace: "public_granaries", base: 1.1, moeurs: { mutual_aid: 1 }, stabilite: 0.7, richesse: 0.4 },
+    { trace: "crop_rotation", base: 0.7, moeurs: { novelty: 1.5 }, apres: ["irrigation"] },
+    { trace: "abandonment", base: 0.6, moeurs: { mutual_aid: -1.5 }, richesse: -0.5 },
+    { trace: "cannibalism", base: 0.25, moeurs: { piety: -0.7, mutual_aid: -0.7 }, richesse: -0.8, stabilite: -0.8 },
+    { trace: "penance_cult", base: 0.7, moeurs: { piety: 1.4 } },
+    { trace: "diaspora", base: 0.7, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.5 },
+    { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.5 }, stabilite: -0.6, richesse: -0.4 },
+  ],
+  drought: [
+    { trace: "irrigation", base: 0.8, moeurs: { novelty: 1.2, mutual_aid: 0.4 }, richesse: 0.6, apres: ["crop_rotation", "water_law"] },
+    { trace: "water_law", base: 0.9, moeurs: { mutual_aid: 1.2 }, stabilite: 0.5 },
+    { trace: "rain_sacrifice", base: 0.35, moeurs: { piety: 1.5, novelty: -0.8 } },
+    { trace: "penance_cult", base: 0.6, moeurs: { piety: 1.3 } },
+    { trace: "diaspora", base: 0.6, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.5 },
+    { trace: "raiding", base: 0.4, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.5 },
+  ],
+  defeat: [
+    { trace: "revenge_oath", base: 1.1, moeurs: { warlike: 1.4, novelty: -0.3 } },
+    { trace: "standing_army", base: 0.7, moeurs: { warlike: 0.7, novelty: 0.5 }, richesse: 0.8, stabilite: 0.4 },
+    { trace: "fortification", base: 0.8, moeurs: { warlike: -0.4, novelty: 0.5 }, richesse: 0.6, apres: ["sturdy_building"] },
+    { trace: "strong_rule", base: 0.8, moeurs: { freedom: -1.4 }, stabilite: -0.5 },
+    { trace: "council", base: 0.6, moeurs: { freedom: 1.5 } },
+    { trace: "remembrance", base: 0.6, moeurs: { warlike: -1, mutual_aid: 0.6 } },
+    { trace: "birth_reward", base: 0.4, moeurs: { warlike: 0.6, freedom: -0.5 } },
+  ],
+  conquest: [
+    { trace: "conqueror_ways", base: 1.4, moeurs: { openness: 1.1, novelty: 0.8 } },
+    { trace: "hidden_resistance", base: 1.1, moeurs: { freedom: 1.2, openness: -0.7 } },
+    { trace: "diaspora", base: 0.7, terre: -0.7, moeurs: { freedom: 0.7, openness: 0.4 } },
+    { trace: "new_cult", base: 0.6, moeurs: { piety: 1.2 } },
+    { trace: "remembrance", base: 0.6, moeurs: { novelty: -1 } },
+  ],
+  trade_ruin: [
+    { trace: "new_trades", base: 0.9, terre: -0.7, moeurs: { novelty: 1.5 } },
+    { trace: "debt_relief", base: 0.7, moeurs: { mutual_aid: 1.4 }, stabilite: 0.4 },
+    { trace: "debt_bondage", base: 0.6, moeurs: { mutual_aid: -1.3, freedom: -0.7 } },
+    { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.6 },
+    { trace: "closed_gates", base: 0.6, moeurs: { openness: -1.4 } },
+    { trace: "diaspora", base: 0.5, terre: -0.7, moeurs: { openness: 0.8 } },
+  ],
+  schism: [
+    { trace: "religious_peace", base: 0.9, moeurs: { openness: 1.3, piety: -0.4 } },
+    { trace: "inquisition", base: 0.8, moeurs: { piety: 1, freedom: -1.2 } },
+    { trace: "lost_faith", base: 0.4, moeurs: { piety: -1.5 } },
+    { trace: "persecution", base: 0.5, moeurs: { openness: -1.4 }, stabilite: -0.4 },
+    { trace: "new_cult", base: 0.6, moeurs: { novelty: 1.2 } },
+  ],
+  revolt: [
+    { trace: "charter", base: 0.9, moeurs: { freedom: 1.4 }, stabilite: 0.3 },
+    { trace: "strong_rule", base: 1, moeurs: { freedom: -1.4 } },
+    { trace: "persecution", base: 0.5, moeurs: { openness: -1.2, warlike: 0.5 } },
+    { trace: "council", base: 0.7, moeurs: { freedom: 1, mutual_aid: 0.5 } },
+    { trace: "standing_army", base: 0.5, moeurs: { warlike: 1 }, richesse: 0.6 },
+    { trace: "scapegoats", base: 0.5, moeurs: { openness: -1.2, piety: 0.4 } },
+    { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.8 }, stabilite: -0.5 },
+  ],
+  disaster: [
+    { trace: "sturdy_building", base: 0.8, moeurs: { novelty: 1.1 }, richesse: 0.7 },
+    { trace: "relief_fund", base: 0.8, moeurs: { mutual_aid: 1.4 } },
+    { trace: "penance_cult", base: 0.7, moeurs: { piety: 1.4 } },
+    { trace: "remembrance", base: 0.6, moeurs: { novelty: -0.8, mutual_aid: 0.4 } },
+    { trace: "scapegoats", base: 0.4, moeurs: { openness: -1.3 } },
+    { trace: "diaspora", base: 0.4, terre: -0.7, moeurs: { openness: 0.7 }, richesse: -0.4 },
+  ],
+  land_ruin: [
+    { trace: "fallow_law", base: 1, moeurs: { mutual_aid: 1 }, stabilite: 0.6 },
+    { trace: "terraces", base: 0.8, moeurs: { novelty: 1.2, mutual_aid: 0.5 }, richesse: 0.4, apres: ["water_law", "irrigation"] },
+    { trace: "forest_law", base: 0.7, moeurs: { freedom: -1 }, stabilite: 0.7 },
+    { trace: "crop_rotation", base: 0.7, moeurs: { novelty: 1.5 }, apres: ["irrigation"] },
+    { trace: "penance_cult", base: 0.5, moeurs: { piety: 1.4 } },
+    { trace: "new_trades", base: 0.6, terre: -0.7, moeurs: { novelty: 1.2 }, richesse: 0.4 },
+    { trace: "diaspora", base: 0.8, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.4 },
+    { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.5 },
+  ],
+};
+
+/** « après une épidémie », pour la page d'une ville et la frise. */
+export const APRES_LA_CRISE: Record<Crise, string> = {
+  epidemic: "après une épidémie",
+  famine: "après une famine",
+  drought: "après une sécheresse",
+  defeat: "après une défaite",
+  conquest: "après une conquête",
+  trade_ruin: "après la ruine du commerce",
+  schism: "après un schisme",
+  revolt: "après une révolte",
+  disaster: "après une catastrophe",
+  land_ruin: "quand la terre a cédé",
+};
+
+/** Une trace au présent, telle que la page d'une ville la garde : ce que c'est, depuis quand, la crise d'origine, et si elle vient d'ailleurs. */
+export const zTracePresente = z.object({
+  key: z.enum(CLES_DE_TRACES as [CleDeTrace, ...CleDeTrace[]]),
+  since: z.number().int(),
+  crisis: z.enum(CRISES),
+  /** Apprise ou reçue d'une autre ville, au lieu d'être née ici. */
+  borrowed: z.boolean(),
+});
+export type TracePresente = z.infer<typeof zTracePresente>;
+/** Une ville garde au plus tant de traces : les plus vives. */
+export const TRACES_MAX = 8;
+
+/** « née ici en 812, après une épidémie », « venue d'ailleurs en 840 ». */
+export function origineDeLaTrace(t: TracePresente): string {
+  return t.borrowed ? `venue d'ailleurs, an ${t.since}` : `an ${t.since}, ${APRES_LA_CRISE[t.crisis]}`;
+}
+
+/** Ce que ces traces font à la vie des gens, pour la narration, les plus vives d'abord ; les contenus durs seulement si la partie les permet. */
+export function usagesDesTraces(traces: readonly TracePresente[], themesDurs: boolean, max = 4): string[] {
+  return traces
+    .filter((t) => themesDurs || TRACES[t.key].dur !== true)
+    .slice(0, max)
+    .map((t) => `${TRACES[t.key].usage[0].toUpperCase()}${TRACES[t.key].usage.slice(1)}.`);
+}

@@ -698,6 +698,7 @@
           "sacred_weapon": "Arme sacrée",
           "true_strike": "Coup au but",
           "true_strike_radiant": "Coup au but : dégâts radiants",
+          "shillelagh_force": "Crosse des druides : dégâts de force",
           "martial_arts_bonus": "Arts martiaux : frappe en action Bonus",
           "flurry_of_blows": "Déluge de coups",
           "stunning_strike": "Frappe étourdissante",
@@ -747,6 +748,7 @@
         "tailles": "Tailles au choix",
         "fourchetteAide": "Fourchette (« entre 1,20 et 2,10 m »)",
         "longevite": "Longévité",
+        "ageAdulte": "Âge adulte, en années",
         "traits": "Traits",
         "nomTrait": "Nom du trait",
         "texteTrait": "Texte du trait",
@@ -4394,6 +4396,14 @@
       "peuples": "Peuples",
       "metiers": "Métiers",
       "moeurs": "Mœurs",
+      "traces": "Lois et coutumes",
+      "ressources": "Ressources",
+      "terre": "Terre",
+      "trone": "Trône",
+      "foi": "Foi",
+      "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
+      "peines": "Peines",
+      "violence": "Violence",
       "cle": "Nom",
       "poids": "Poids",
       "ajouterPeuple": "Ajouter un peuple",
@@ -5040,7 +5050,9 @@
         "town_taken": "Ville prise",
         "ruin": "Ville ruinée",
         "treaty": "Traité",
-        "climate": "Climat"
+        "climate": "Climat",
+        "society": "Loi, coutume, savoir",
+        "faith": "Religion"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -5430,6 +5442,7 @@
       "politique": "politique",
       "climat": "climat et récoltes",
       "fondations": "fondations et ruines",
+      "croyances": "croyances",
       "personnes": "personnes"
     },
     "titre": "Chronologie",
@@ -6151,7 +6164,16 @@
       "sourceVierge": "Un monde vierge",
       "sourceCopie": "Copie d'un de tes mondes",
       "copier": "Copier",
-      "copie": "Copiée"
+      "copie": "Copiée",
+      "peuples": {
+        "titre": "Les peuples de la carte",
+        "aide": "L'espèce de chaque peuple dit combien de temps on y vit : ses naissances, ses règnes, ses rancunes et ses souvenirs en dépendent.",
+        "tirer": "Tirer au sort",
+        "tousHumains": "Tous humains",
+        "option": "{espece}, {ans} ans",
+        "choisir": "Espèce du peuple {peuple}",
+        "villes": "{n, plural, =0 {aucune ville} one {# ville} other {# villes}}"
+      }
     },
     "temps": {
       "titre": "Le temps",

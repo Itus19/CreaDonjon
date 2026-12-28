@@ -697,6 +697,7 @@
           "sacred_weapon": "Sacred Weapon",
           "true_strike": "True Strike",
           "true_strike_radiant": "True Strike: radiant damage",
+          "shillelagh_force": "Shillelagh: force damage",
           "martial_arts_bonus": "Martial Arts: Bonus Action strike",
           "flurry_of_blows": "Flurry of Blows",
           "stunning_strike": "Stunning Strike",
@@ -746,6 +747,7 @@
         "tailles": "Sizes to choose from",
         "fourchetteAide": "Range (\"about 4–7 feet tall\")",
         "longevite": "Lifespan",
+        "ageAdulte": "Adult age, in years",
         "traits": "Traits",
         "nomTrait": "Trait name",
         "texteTrait": "Trait text",
@@ -4389,6 +4391,14 @@
       "peuples": "Peoples",
       "metiers": "Trades",
       "moeurs": "Customs",
+      "traces": "Laws and customs",
+      "ressources": "Resources",
+      "terre": "Land",
+      "trone": "Throne",
+      "foi": "Faith",
+      "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
+      "peines": "Penalties",
+      "violence": "Violence",
       "cle": "Name",
       "poids": "Weight",
       "ajouterPeuple": "Add a people",
@@ -5036,7 +5046,9 @@
         "town_taken": "Town taken",
         "ruin": "Ruined town",
         "treaty": "Treaty",
-        "climate": "Climate"
+        "climate": "Climate",
+        "society": "Law, custom, knowledge",
+        "faith": "Religion"
       },
       "axe": "Timeline axis",
       "axeAide": "Tap the axis to add an event at that date; drag for a period. The golden line: today in the game.",
@@ -5426,6 +5438,7 @@
       "politique": "politics",
       "climat": "climate and harvests",
       "fondations": "foundings and ruins",
+      "croyances": "beliefs",
       "personnes": "people"
     },
     "titre": "Timeline",
@@ -6147,7 +6160,16 @@
       "sourceVierge": "A blank world",
       "sourceCopie": "Copy of one of your worlds",
       "copier": "Copy",
-      "copie": "Copied"
+      "copie": "Copied",
+      "peuples": {
+        "titre": "The peoples of the map",
+        "aide": "Each people's species sets how long they live: births, reigns, grudges and memories all depend on it.",
+        "tirer": "Draw at random",
+        "tousHumains": "All human",
+        "option": "{espece}, {ans} years",
+        "choisir": "Species of the {peuple} people",
+        "villes": "{n, plural, =0 {no town} one {# town} other {# towns}}"
+      }
     },
     "temps": {
       "titre": "Time",
