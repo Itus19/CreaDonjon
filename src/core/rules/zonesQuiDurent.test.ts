@@ -14,6 +14,7 @@ import {
   coupsDeLaZoneQuiArrive,
   coupsDuMoment,
   coutDuPas,
+  facteurDesZonesEn,
   etatsQuiTombentALaFin,
   etatsQuiTombentEnSortant,
   lancerPeriodique,
@@ -137,6 +138,13 @@ describe("V4-108 — Esprits gardiens : la zone suit le lanceur et frappe", () =
     expect(coutDuPas(zones, { x: 3, y: 0 }, { x: 0, y: 3 })).toBeCloseTo(2 * Math.hypot(3, 3), 1);
     // 3 m dehors (7,5 → 4,5), puis 1,5 m dedans compté double.
     expect(coutDuPas(zones, { x: 7.5, y: 0 }, { x: 3, y: 0 })).toBeCloseTo(3 + 3, 1);
+  });
+
+  it("V4-195 : la Vitesse réduite de moitié s'ajoute au terrain difficile (un pas dedans y coûte quatre)", () => {
+    const zones = posees(effets, { clerc: { x: 0, y: 0 } });
+    expect(zones[0]!.zone.scene?.half_speed).toBe(true);
+    expect(coutDuPas(zones, { x: 3, y: 0 }, { x: 0, y: 0 }, () => true)).toBeCloseTo(12, 1);
+    expect(facteurDesZonesEn(zones, { x: 1, y: 0 })).toBe(2);
   });
 
   it("sans jeton posé, la zone n'est nulle part", () => {

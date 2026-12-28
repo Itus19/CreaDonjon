@@ -10,14 +10,16 @@ import { chiffrerSecret, CLE_VALIDE, dechiffrerSecret } from "./secrets";
  * V4-4 (ADR 0187, choix de l'auteur du 27 décembre 2026) — sur un poste, les
  * clés d'API des fournisseurs d'IA vivent sur la machine, jamais dans la base :
  *
- * - `cle-machine` : 32 octets tirés au premier besoin, propres à cet ordinateur ;
+ * - `cle-machine` : 32 octets tirés au premier besoin, propres à cet ordinateur.
+ *   L'app installée la confie à Windows et la passe par `POSTE_CLE_MACHINE`
+ *   (V4-5, ADR 0188) : le fichier en clair n'existe alors plus ;
  * - `cles-ia.json` : par identifiant de fournisseur, sa clé chiffrée
  *   (AES-256-GCM, `secrets.ts`).
  *
  * Les deux sont lisibles du seul compte qui lance l'app (droits 600 ; sous
  * Windows, ceux du dossier de la personne). Ce que ça protège : une copie de
  * `cles-ia.json` seule, une sauvegarde de la base. Pas une personne qui ouvre
- * cette session de l'ordinateur ; V4-5 pourra confier `cle-machine` à Windows.
+ * cette session de l'ordinateur.
  *
  * Coût : une lecture de fichier par appel d'IA, aucune requête.
  */
@@ -42,9 +44,9 @@ async function lireFichier(nom: string): Promise<string | null> {
 }
 
 async function cleMachine(): Promise<Buffer | null> {
-  const hex = (await lireFichier("cle-machine"))?.trim();
+  const hex = process.env.POSTE_CLE_MACHINE || (await lireFichier("cle-machine"))?.trim();
   if (hex === undefined) return null;
-  if (!CLE_VALIDE.test(hex)) throw new Error("Le fichier « cle-machine » du poste est abîmé.");
+  if (!CLE_VALIDE.test(hex)) throw new Error("La clé « cle-machine » du poste est abîmée.");
   return Buffer.from(hex, "hex");
 }
 

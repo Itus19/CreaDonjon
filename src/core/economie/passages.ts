@@ -1,7 +1,7 @@
 import type { SceneState } from "../rules/scene";
 import { passagesDuJour, type GenreDePassage } from "../worldgen/passages";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, NIVEAUX_D_ABONDANCE, type FamilleDeDenree } from "./familles";
-import { FACTEUR_DU_NIVEAU, FACTEUR_MAX, type CommerceDuMonde, type DenreeAuMarche, type Marche } from "./prix";
+import { FACTEUR_DU_NIVEAU, FACTEUR_MAX, type CommerceDuMonde, type DenreeAuMarche, type Marche, type RaisonDePrix } from "./prix";
 
 /**
  * V4-215 (specs/histoire-du-monde.md §13.3) — Ce que les gens qui passent font
@@ -18,14 +18,22 @@ export function passagesDeLaScene(scene: SceneState): ReadonlySet<GenreDePassage
   return new Set(passagesDuJour(life?.settlement.history_present?.passages, scene.time.day, life?.annee).map((p) => p.genre));
 }
 
+/** Les raisons qui tombent quand la foire comble le manque ; la monnaie et la politique de l'État, elles, restent vraies. */
+const RAISONS_DU_MANQUE: ReadonlySet<RaisonDePrix> = new Set(["guerre", "loin", "manque"]);
+
 function coteDuPassage(d: DenreeAuMarche, famille: FamilleDeDenree, genres: ReadonlySet<GenreDePassage>): DenreeAuMarche {
+  // V4-87 : ni la foire ni la foule ne touchent un prix officiel ou une denrée interdite.
+  const prixLibre = d.politique !== "price_cap" && d.politique !== "ban";
   let out = d;
   // Une famine ne se comble pas en une semaine de foire : la nourriture garde son prix.
-  if (genres.has("foire") && (d.niveau === "penurie" || d.niveau === "rare") && d.raison !== "famine") {
+  if (d.politique !== "ban" && genres.has("foire") && (d.niveau === "penurie" || d.niveau === "rare") && d.raison !== "famine") {
     const niveau = NIVEAUX_D_ABONDANCE[NIVEAUX_D_ABONDANCE.indexOf(d.niveau) + 1];
-    out = { niveau, facteur: FACTEUR_DU_NIVEAU[niveau], raison: niveau === "rare" ? d.raison : null };
+    // La monnaie affaiblie et la surcote de l'État pèsent encore sur le prix de foire.
+    const facteur = prixLibre ? FACTEUR_DU_NIVEAU[niveau] * (d.monnaie ?? 1) * (d.surcote ?? 1) : d.facteur;
+    const raison = niveau !== "rare" && d.raison !== null && RAISONS_DU_MANQUE.has(d.raison) ? null : d.raison;
+    out = { ...d, niveau, facteur, raison };
   }
-  if (genres.has("refugies") && FAMILLES_NOURRICIERES.has(famille)) out = { ...out, facteur: Math.min(FACTEUR_MAX, out.facteur * NOURRITURE_AVEC_LES_REFUGIES) };
+  if (prixLibre && genres.has("refugies") && FAMILLES_NOURRICIERES.has(famille)) out = { ...out, facteur: Math.min(FACTEUR_MAX, out.facteur * NOURRITURE_AVEC_LES_REFUGIES) };
   return out;
 }
 
@@ -43,12 +51,12 @@ export function commerceDeLaScene(commerce: CommerceDuMonde, scene: SceneState, 
   const familleDe = (cle: string) => DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
   return {
     ...commerce,
-    marche: (id) => {
-      const marche = commerce.marche(id);
+    marche: (id, politiques) => {
+      const marche = commerce.marche(id, politiques);
       return marche && id === siteId ? marcheAvecPassages(marche, genres) : marche;
     },
-    nommee: (id, cle) => {
-      const denree = commerce.nommee(id, cle);
+    nommee: (id, cle, politiques) => {
+      const denree = commerce.nommee(id, cle, politiques);
       const famille = familleDe(cle);
       return denree && famille && id === siteId ? coteDuPassage(denree, famille, genres) : denree;
     },

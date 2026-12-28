@@ -356,6 +356,7 @@ async function jouerLaTentative(supabase: TypedClient, p: ParamsPresentsDuTour, 
       ...(tentative.tente ? { tente: tentative.tente } : {}),
       callerId: p.callerId,
       campaignId: p.campaignId,
+      pcEntityId: p.playerEntityId,
       ...(tentative.surLePersonnage ? { onPc: { campaignId: p.campaignId, pcEntityId: p.playerEntityId, pcName: "le personnage" } } : {}),
     });
   } catch (erreur) {

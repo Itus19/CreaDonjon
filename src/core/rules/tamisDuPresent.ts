@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { SeededRng } from "../dice/rng";
 import { eventPhrase, type CityEvent } from "../worldgen/events";
+import { zNouvelleQuIlPorterait } from "../worldgen/nouvelles";
 import { deriveSeed } from "../worldgen/seed";
 
 /**
@@ -48,6 +49,8 @@ export const zFaitProche = z.object({
   affaire: z.number().int().optional(),
   /** Ce qui s'en dit ; absente : le fait est un secret, rien ne s'en dit tout haut. */
   phrase: z.string().min(1).max(300).optional(),
+  /** V4-46 : ce qu'il pourra annoncer ailleurs avant la route, dès que ce fait lui a été dit. */
+  nouvelle: zNouvelleQuIlPorterait.optional(),
 });
 export type FaitProche = z.infer<typeof zFaitProche>;
 

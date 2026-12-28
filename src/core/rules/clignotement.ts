@@ -19,7 +19,8 @@ export const MARQUE_ETHERE = "ethere";
 
 /** Hors d'atteinte pour `qui` : la cible porte la marque, et ce n'est pas elle qui agit. */
 export function horsDAtteinteEthere(cible: { id: string; conditions: readonly string[] }, qui: string | null): boolean {
-  return cible.id !== qui && cible.conditions.includes(MARQUE_ETHERE);
+  // V4-247 (Châtiment du ban) : la bannie dans son demi-plan (`MARQUE_DEMI_PLAN` de `declencheursDeMonstre.ts`) non plus.
+  return cible.id !== qui && (cible.conditions.includes(MARQUE_ETHERE) || cible.conditions.includes("dans_un_demi_plan"));
 }
 
 export interface FinDeTourQuiClignote {

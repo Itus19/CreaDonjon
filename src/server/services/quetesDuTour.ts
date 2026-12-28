@@ -19,6 +19,7 @@ import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import type { ThreatState } from "@/src/core/threats/threats";
+import { apprendreLesNouvelles, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
 import { FIL_MONTRE_FR } from "@/src/i18n/filsFr";
 import { FAITS_DE_QUETE_FR } from "@/src/i18n/quetesFr";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
@@ -352,14 +353,16 @@ async function laisserVenirUnFil(supabase: TypedClient, p: ParamsQuetesDuTour, t
     }
   }
   if (!fil || fil.forme === "demande" || fil.fait.phrase === undefined) return null;
-  await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) });
+  await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) }, fil.fait.nouvelle);
   return { fait: FIL_MONTRE_FR[fil.forme](fil.fait.phrase, fil.fait.ailleurs === true), posee: false };
 }
 
-/** La scène se relit avant de s'écrire : une offre a pu y ancrer une esquisse. */
-async function garderLesFils(supabase: TypedClient, p: ParamsQuetesDuTour, fils: FilsDeLaScene): Promise<void> {
+/** La scène se relit avant de s'écrire : une offre a pu y ancrer une esquisse. `dite` : la nouvelle que le personnage vient d'apprendre (V4-46). */
+async function garderLesFils(supabase: TypedClient, p: ParamsQuetesDuTour, fils: FilsDeLaScene, dite?: NouvelleQuIlPorterait): Promise<void> {
   const scene = await getSceneState(supabase, p.campaignId);
-  if (scene) await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, fils }, updatedBy: p.callerId });
+  if (!scene) return;
+  const sues = dite ? { nouvellesSues: apprendreLesNouvelles(scene.nouvellesSues, [{ ...dite, dites: [] }], scene.time.day * 24 + scene.time.hour) } : {};
+  await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, fils, ...sues }, updatedBy: p.callerId });
 }
 
 /** Ce que cette personne offre d'elle-même. Le journal ne se lit que si une carte a pu la concerner. */

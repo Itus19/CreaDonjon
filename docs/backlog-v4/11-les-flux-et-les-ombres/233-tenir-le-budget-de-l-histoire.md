@@ -26,3 +26,19 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 *Même histoire :* le journal entier, causes comprises, et l'état final sont identiques à l'octet près sur Anteau, vingt graines du monde d'essai et `grandMonde()`. `etat.test.ts` compare chaque raccourci à la lecture entière qu'il remplace.
 
 *Ce qui reste, si le portable dépasse :* la population. Son temps est celui de l'addition des parts de peuples, de religions et de mœurs de chaque migrant (1,3 million de départs, 45 millions d'additions). Sauter les cases vides a été essayé et ne gagne rien. Descendre demanderait de mêler les parts moins souvent, donc de changer l'histoire : c'est un choix de réglage, pas une optimisation.
+
+**Reprise du 28 décembre** (après V4-36 à V4-52 et V4-217, qui ajoutent sept couches). Le ticket reste ouvert jusqu'à la mesure sur le portable.
+
+*Le banc se ralentissait lui-même.* `tsx` ajoute un appel à chaque constante importée et un autre à chaque fonction créée ; l'app, compilée, ne les paie pas. Anteau, 2 000 ans : 5,7 s au banc, 3,4 s compilé, dans le même conteneur. `npm run apercu:budget -- anteau.json 1 2000 1` joue le même banc une fois compilé (`esbuild`, déjà apporté par `tsx`) : **c'est lui qui mesure le budget** ; `apercu:coherence` reste le banc des fourchettes.
+
+*Ce qui a été allégé :*
+- Ce que les traces d'une crise ajoutent à la stabilité est gardé avec leurs facteurs, au lieu d'être additionné chaque année pour chaque ville ; chaque trace ne relit que les facteurs qu'elle change (`reponses.ts`).
+- Une ville ne suit que quelques courants sur soixante-dix : la recherche de sa famille première et ses départs de migrants ne lisent plus les cases vides (`religions.ts`).
+
+*Mesures* (code compilé, conteneur de Claude, meilleur de cinq passages, Anteau, avant puis après, en ms) : politique 271 → 179, religions 315 → 301, courants 210 → 192, réponses 335 → 320, population 750 → 740, tout 3 390 → 3 220 environ.
+
+*Même histoire :* journal et état final identiques sur trois graines d'Anteau.
+
+*Essayé et retiré, sans gain :* les peuples sans leurs cases vides dans les migrations, les tableaux relevés en début de passe, la récolte sans puissance. Il n'y a plus de point chaud : 1,4 million d'années de ville à dix-huit couches font environ 0,13 millionième de seconde chacune.
+
+*Ce qui reste, si le portable dépasse les 3 s de la §9 :* faire passer les couches lentes (récoltes, catastrophes) moins souvent, ce qui change l'histoire et demande un nouveau réglage. Les 1,5 s de la §12.9 datent de huit couches : à relever d'après la mesure du portable.

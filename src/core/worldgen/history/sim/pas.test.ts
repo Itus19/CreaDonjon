@@ -26,16 +26,19 @@ describe("runSimulation — le pas annuel (V3.2-186)", () => {
     // V3.2-191 : les guerres ont des effets (morts, villes prises, États tombés) ; le climat, lui, n'en dépend pas.
     expect(ofKind(sansGuerres, "climate_era")).toEqual(ofKind(tout, "climate_era"));
     expect(ofKind(sansGuerres, "eruption")).toEqual(ofKind(tout, "eruption"));
-    expect(ofKind(sansRegnes, "war")).toEqual(ofKind(tout, "war"));
+    // V4-44 : les successions font des alliances et des crises, donc des guerres ; le climat, lui, n'en dépend pas.
+    expect(ofKind(sansRegnes, "climate_era")).toEqual(ofKind(tout, "climate_era"));
+    expect(ofKind(sansRegnes, "eruption")).toEqual(ofKind(tout, "eruption"));
     expect(ofKind(sansRegnes, "ruler_death")).toEqual([]);
   });
 
   it("donne à chaque événement une importance et, pour une guerre inventée, sa cause", () => {
     const { journal } = runSimulation(MONDE_ESSAI, { years: 600 });
     for (const e of journal) expect(e.importance).toBeGreaterThan(0);
-    const inventees = journal.filter((e) => e.kind === "war" && !e.imposed);
+    // V4-44 : sur six siècles, ces deux royaumes ne se déclarent plus de guerre ; sur vingt, si.
+    const inventees = runSimulation(MONDE_ESSAI, { years: 2_000 }).journal.filter((e) => e.kind === "war" && !e.imposed);
     expect(inventees.length).toBeGreaterThan(0);
-    for (const w of inventees) expect(["rapport_de_force", "rancune", "disette", "hostilite", "expansion"]).toContain(w.cause?.kind);
+    for (const w of inventees) expect(["rapport_de_force", "rancune", "disette", "hostilite", "expansion", "convoitise", "ressource", "foi", "commerce"]).toContain(w.cause?.kind);
   });
 
   it("la durée compte : 2 000 ans donnent plus de guerres que 300, à graine égale", () => {

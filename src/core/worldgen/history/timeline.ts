@@ -1,9 +1,15 @@
+import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
+import { RUINES_DE_TERRE } from "../milieu";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
 import type { Chronicle, HistoryEvent } from "./simulate";
+import { NOM_DE_LA_LOI, PHRASE_DE_LA_RAISON } from "../succession";
 import { idOf } from "./sim/journal";
+import { direLesEcarts, type MotifDeCourant } from "../courants";
 import type { RoleDeFigure } from "./figures";
+import { hostile, NOM_DE_LA_FIN, PHRASE_DE_LA_CONDUITE, PUISSANCES } from "../puissances";
+import { APRES_LA_CRISE, TRACES } from "../reponses";
 
 /**
  * La chronique en entrées de frise (ADR 0048) : ce qui sera écrit sur la
@@ -49,6 +55,14 @@ const COMMERCE_FR = ["les drogues", "les jeux d'argent", "les maisons closes", "
 function listNames(names: readonly string[]): string {
   return names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} et ${names[names.length - 1]}`;
 }
+
+/** V4-87 — chaque politique répond à une sorte de crise (`choisirLaPolitique`). */
+const POURQUOI_CET_EDIT: Readonly<Record<Politique, string>> = {
+  price_cap: "Le pain manque", ban: "Le grain va au pain d'abord", requisition: "La guerre vide les caisses", tax: "Le trésor doit de l'argent", licensed: "Le trésor doit de l'argent", monopoly: "Le trésor doit de l'argent", state_run: "Le trésor doit de l'argent",
+};
+
+/** « 1 240 » : un nombre de gens, avec l'espace des milliers. */
+const milliers = (n: number): string => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
 
 function yearDate(year: number, endYear: number | null = null): GameDate {
   return {
@@ -177,6 +191,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: "",
         visibility,
         scope: event.wealthLoss >= 0.3 ? "notable" : "detail",
+      };
+    }
+    // V4-40 — une terre trop exploitée qui cède.
+    if (event.kind === "land_ruined") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "disaster",
+        title: `${RUINES_DE_TERRE[event.nature].titre} à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: "",
+        visibility,
+        scope: event.severity >= 0.4 ? "notable" : "detail",
       };
     }
     if (event.kind === "epidemic") {
@@ -414,6 +440,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "notable",
       };
     }
+    // V4-87 — un édit sur le commerce d'une famille de denrées.
+    if (event.kind === "edict") {
+      const nom = nomDeLEdit(event);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.outcome === "issued" ? `${nom} : édit ${de(nameOf(event.stateId))}` : `${nom} : fin de l'édit ${de(nameOf(event.stateId))}`,
+        summary: event.outcome === "issued" ? `${POURQUOI_CET_EDIT[event.policy]} : ${effetDeLaPolitique(event.policy)}.` : "Le commerce redevient libre.",
+        visibility,
+        scope: event.outcome === "issued" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "tax_revolt") {
       return {
         id: `history:${idOf(event)}`,
@@ -425,12 +464,12 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "notable",
       };
     }
-    // V3.2-199 — les religions : un genre de frise propre demandera une esquisse ; en attendant, « Autre ».
+    // V3.2-199, V4-52 — les religions, dans leur genre.
     if (event.kind === "state_religion") {
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
+        kind: "faith",
         title: `${capitalize(nameOf(event.stateId))} passe ${a(event.religionName)}`,
         summary: `Sa capitale quitte ${event.fromReligionName}.`,
         visibility,
@@ -442,9 +481,13 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
       return {
         id: `history:${idOf(event)}`,
         date: yearDate(event.year),
-        kind: "custom",
-        title: `Schisme : le ${event.name} se sépare ${de(event.parentName)}`,
-        summary: villes.length > 0 ? `Les villes ${de(nameOf(event.stateId))} le suivent : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
+        kind: "faith",
+        title: `Le ${event.name} se sépare ${de(event.parentName)}`,
+        summary: [
+          `${NAISSANCE_DU_COURANT[event.motive]}${event.stateId === null ? "" : `, chez ${nameOf(event.stateId)}`}.`,
+          villes.length > 0 ? `${villes.length === 1 ? "Une ville le suit" : "Des villes le suivent"} : ${listNames(villes.slice(0, 5))}${villes.length > 5 ? " et d'autres" : ""}.` : "",
+          event.ways.length > 0 ? `${capitalize(direLesEcarts(event.ways))}.` : "",
+        ].filter((x) => x !== "").join(" "),
         visibility,
         scope: "major",
       };
@@ -486,6 +529,122 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         kind: "economy",
         title: nait ? `La première foire ${de(ville)}` : `La foire ${de(ville)} ne se tient plus`,
         summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "faith") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "faith",
+        title: { extinct: `Fin du ${event.name}`, reunion: `Le ${event.name} rentre dans sa religion mère`, own_faith: `Le ${event.name} devient une religion à part` }[event.form],
+        summary: {
+          extinct: `Plus personne ne suit ce courant né ${de(event.parentName)}.`,
+          reunion: `Ses fidèles reviennent ${a(event.parentName)}.`,
+          own_faith: `Ses fidèles ne se réclament plus ${de(event.parentName)}.`,
+        }[event.form],
+        visibility,
+        scope: event.form === "own_faith" ? "major" : "detail",
+      };
+    }
+    // V4-36 — ce qu'une société a fait d'une crise : la loi, la coutume ou le savoir qu'elle en garde.
+    if (event.kind === "response") {
+      const villes = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const autres = event.siteCount - Math.min(3, villes.length);
+      const trace = TRACES[event.trace];
+      const ou = event.stateId !== null && trace.loi ? nameOf(event.stateId) : `${listNames(villes.slice(0, 3))}${autres > 0 ? ` et ${autres === 1 ? "une autre ville" : `${autres} autres villes`}` : ""}`;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${trace.nom} ${APRES_LA_CRISE[event.crisis]} : ${ou}`,
+        summary: event.first ? "C'est la première fois au monde." : "",
+        visibility,
+        scope: event.first ? "major" : event.siteCount >= 5 ? "notable" : "detail",
+      };
+    }
+    // V4-44 — ce qu'une fin de règne a fait du trône.
+    if (event.kind === "succession") {
+      const ici = nameOf(event.stateId);
+      const autre = event.otherStateId === null ? "" : nameOf(event.otherStateId);
+      const TITRES: Record<typeof event.outcome, string> = {
+        regency: `Régence ${de(ici)}`,
+        crisis: `Crise de succession ${de(ici)}`,
+        partition: `Partage ${de(ici)} : ${autre} a sa propre couronne`,
+        union: `${capitalize(ici)} et ${autre} sous une même maison`,
+        marriage: `Mariage entre les maisons ${de(ici)} et ${de(autre)}`,
+      };
+      const texte = {
+        regency: "Qui hérite est encore enfant ; d'autres gouvernent en son nom.",
+        crisis: `${event.reason === null ? "" : `${capitalize(PHRASE_DE_LA_RAISON[event.reason])}.`}${event.newLaw === null ? "" : ` La loi change : ${NOM_DE_LA_LOI[event.newLaw]} remplace ${NOM_DE_LA_LOI[event.law]}.`}`.trim(),
+        partition: "Les enfants du trône se divisent les villes.",
+        union: "Personne n'héritait ; un mariage ancien donnait un droit à l'autre maison.",
+        marriage: "",
+      }[event.outcome];
+      const duree = event.outcome === "regency" || event.outcome === "crisis";
+      return {
+        id: `history:${idOf(event)}`,
+        date: duree ? yearDate(event.year, event.endYear) : yearDate(event.year),
+        kind: event.outcome === "partition" ? "secession" : event.outcome === "crisis" ? "betrayal" : "custom",
+        title: TITRES[event.outcome],
+        summary: texte,
+        visibility,
+        scope: event.outcome === "partition" || event.outcome === "union" ? "major" : event.outcome === "crisis" ? "notable" : "detail",
+      };
+    }
+    // V4-50 — une violence se dit ici sobrement, quels que soient les réglages du récit : la frise est une page, pas une scène.
+    if (event.kind === "violence") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const morts = event.deaths >= 10 ? `${milliers(event.deaths)} morts` : "";
+      const partis = event.fled >= 10 ? `${milliers(event.fled)} personnes en fuite` : "";
+      const bilan = [morts, partis].filter((t) => t !== "").join(", ");
+      const qui = event.stateId === null ? "" : nameOf(event.stateId);
+      const texte = { sack: `La ville est livrée au pillage par ${qui}.`, massacre: "La foule s'en prend à une minorité.", purge: "Le pouvoir fait arrêter et exécuter ceux qu'il soupçonne." }[event.form];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "trauma",
+        title: { sack: `Sac de ${ville}`, massacre: `Massacre à ${ville}`, purge: `Purge à ${ville}` }[event.form],
+        summary: `${texte}${bilan === "" ? "" : ` ${capitalize(bilan)}.`}`,
+        visibility,
+        scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    // V4-42 — une puissance vient, ou finit ; un sortilège tourne mal.
+    if (event.kind === "power_rise" || event.kind === "power_end") {
+      const pres = siteName.get(event.siteId) ?? event.siteId;
+      const { nom } = PUISSANCES[event.power];
+      const fin = event.kind === "power_end" ? { slain: event.stateId === null ? "On en vient à bout." : `${capitalize(nameOf(event.stateId))} en vient à bout.`, asleep: "Nul ne sait pour combien de temps.", gone: "Personne ne sait pour où." }[event.how] : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: hostile(event.conduct) ? "trauma" : "society",
+        title: event.kind === "power_rise" ? `${event.name}, ${nom}, s'installe près ${de(pres)}` : `${NOM_DE_LA_FIN[event.how]} ${de(event.name)}, ${nom}, près ${de(pres)}`,
+        summary: event.kind === "power_rise" ? `Cette puissance ${PHRASE_DE_LA_CONDUITE[event.conduct]}.` : `${fin} Sa présence aura duré ${event.year - event.sinceYear} ans.`,
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "magic_disaster") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "trauma",
+        title: `Un sortilège tourne mal à ${ville}`,
+        summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
+        visibility,
+        scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    if (event.kind === "town_renamed") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${event.from} devient ${event.to}, sous ${nameOf(event.stateId)}`,
+        summary: "",
         visibility,
         scope: "detail",
       };
@@ -535,8 +694,18 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
     visibility,
     scope: "detail",
   }));
-  const lineageEntries: TimelineEntry[] = lineages.events.map((e) =>
-    e.kind === "usurpation"
+  const lineageEntries: TimelineEntry[] = lineages.events.map((e): TimelineEntry =>
+    e.kind === "accession"
+      ? {
+          id: `history:accession:${e.year}:${e.stateId}:${e.houseId}:${e.fromHouseId}`,
+          date: yearDate(e.year),
+          kind: "custom",
+          title: `${capitalize(houseOf(e.houseId))} succède à ${houseOf(e.fromHouseId)} sur le trône ${de(nameOf(e.stateId))}`,
+          summary: e.law === "election" ? "Le trône s'y gagne par élection." : "Qui régnait a choisi hors de sa maison.",
+          visibility,
+          scope: "detail",
+        }
+      : e.kind === "usurpation"
       ? {
           id: `history:usurpation:${e.year}:${e.stateId}:${e.usurperHouseId}:${e.deposedHouseId}`,
           date: yearDate(e.year),
@@ -560,6 +729,17 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
   return [...chronicle.events.map(toEntryAvecNote), ...houseEntries, ...lineageEntries].sort((a, b) => a.date.year - b.date.year);
 }
 
+/** V4-52 — d'où vient un courant, en une phrase. */
+const NAISSANCE_DU_COURANT: Readonly<Record<MotifDeCourant, string>> = {
+  guerre: "Une longue guerre entre fidèles",
+  chute: "La chute d'un royaume",
+  pouvoir: "Un pouvoir qui veut son propre clergé",
+  peuple: "Un peuple conquis qui garde ses prières",
+  crise: "Un malheur dont on cherche le sens",
+  exode: "Des gens partis avec leurs dieux",
+  moeurs: "Une cour qui ne vit plus comme les autres",
+};
+
 /** V3.2-200 — la phrase qui nomme une figure dans l'entrée de son événement, en tournure épicène. */
 export function phraseDeFigure(role: RoleDeFigure, name: string, vaincu = false): string {
   switch (role) {
@@ -573,6 +753,8 @@ export function phraseDeFigure(role: RoleDeFigure, name: string, vaincu = false)
       return `${name} s'y illustre.`;
     case "guide":
       return `Les gens partis suivaient ${name}.`;
+    case "prophete":
+      return `On y écoutait prêcher ${name}.`;
   }
 }
 

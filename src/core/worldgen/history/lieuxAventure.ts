@@ -10,7 +10,7 @@ import type { HistoryEvent } from "./simulate";
  * `histoire-du-monde.md` §19) : une ville morte, le tombeau d'un royaume
  * disparu, une forteresse tombée, le lazaret d'une épidémie, une mine que la
  * crise a fermée, le temple d'une religion quittée, un village vidé par un
- * fléau, le camp d'une révolte. Un ou deux par région, chacun né d'un fait
+ * fléau, le camp d'une révolte, l'antre d'une puissance (V4-42). Un ou deux par région, chacun né d'un fait
  * GARDÉ dans la frise : sa cause s'y lit toujours.
  *
  * Fonction pure, après la simulation (pas une couche du pas) : elle ne coûte
@@ -18,7 +18,7 @@ import type { HistoryEvent } from "./simulate";
  * une région ne change pas les lieux des autres. Le résumé ne garde que le
  * lieu et son fait ; son contenu se redéduit (`contenuDuLieu`).
  */
-export const GENRES_DE_LIEU = ["ville_morte", "tombeau", "forteresse", "lazaret", "mine", "temple", "village", "camp"] as const;
+export const GENRES_DE_LIEU = ["ville_morte", "tombeau", "forteresse", "lazaret", "mine", "temple", "village", "camp", "antre"] as const;
 export type GenreDeLieu = (typeof GENRES_DE_LIEU)[number];
 
 /** Au plus tant de lieux par région. */
@@ -88,6 +88,7 @@ const NOMS: Readonly<Record<GenreDeLieu, readonly string[]>> = {
   temple: ["Temple oublié", "Sanctuaire désert", "Vieux temple"],
   village: ["Village mort", "Hameau désert", "Vieux bourg"],
   camp: ["Camp des révoltes", "Vieux camp", "Retranchement"],
+  antre: ["Antre", "Repaire", "Demeure"],
 };
 
 const FLEAUX: ReadonlySet<HistoryEvent["kind"]> = new Set(["famine", "drought", "flood", "earthquake", "storm", "locusts", "eruption", "fire", "exodus", "game_collapse", "wolf_winter"]);
@@ -171,6 +172,13 @@ export function lieuxDAventureOf(world: AbstractWorld, sources: SourcesDesLieux)
         break;
       case "tax_revolt":
         ajouter("camp", e.siteId, e, { stateId: e.stateId });
+        break;
+      case "power_end":
+        // V4-42 : le nom de la puissance reste à l'endroit où elle a vécu.
+        ajouter("antre", e.siteId, e, { cite: e.name });
+        break;
+      case "magic_disaster":
+        ajouter("village", e.siteId, e);
         break;
       case "war":
       case "climate_era":
