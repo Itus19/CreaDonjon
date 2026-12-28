@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { LoiDeLaVille } from "../worldgen/loi";
-import { avancerLAffaire, chanceDeLaGarde, demandeLaLoi, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
+import { affaireDeContrebande, avancerLAffaire, chanceDeLaGarde, demandeLaLoi, joursDeCachot, phraseDeLAffaire, phraseDeLExigence, quitterLaVille, repondreALaGarde, reponseALaGarde, retenirLAffaire, saisitLaContrebande, sansLAffaire, suiteDeLaLoi, zAffaire, type Affaire } from "./justice";
 
 const LOI: LoiDeLaVille = {
-  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail" },
-  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500 },
+  peines: { murder: "death", assault: "fine", theft: "jail", fraud: "fine", smuggling: "fine", sacrilege: "banishment", public_magic: "tolerated", jailbreak: "jail" },
+  amendesCp: { murder: 20_000, assault: 500, theft: 1_000, fraud: 1_000, smuggling: 1_500, sacrilege: 1_500, public_magic: 500, jailbreak: 2_500 },
   zele: 0.6,
   corruption: 0.3,
   privilege: "none",
@@ -157,6 +157,23 @@ describe("l'affaire avec le temps", () => {
       expect(phraseDeLAffaire(affaire({ statut }))).toBeTruthy();
     }
     expect(phraseDeLAffaire(affaire({ statut: "attendue" }))).toBeNull();
+  });
+});
+
+describe("la contrebande — V4-88", () => {
+  const pris = { gravite: "notable", heure: 100, lieuId: "porte" } as const;
+
+  it("la peine est celle de la loi du lieu ; à la porte, la garde attend tout de suite", () => {
+    expect(affaireDeContrebande(LOI, { ...pris, surPlace: false })).toMatchObject({ delit: "smuggling", peine: "fine", statut: "attendue" });
+    expect(affaireDeContrebande({ ...LOI, peines: { ...LOI.peines, smuggling: "jail" } }, { ...pris, surPlace: true })).toMatchObject({ peine: "jail", statut: "posee", lieuId: "porte" });
+    expect(affaireDeContrebande({ ...LOI, peines: { ...LOI.peines, smuggling: "tolerated" } }, { ...pris, surPlace: true })).toBeNull();
+  });
+
+  it("la garde saisit la marchandise de qui paie ou se rend, pas de qui l'achète ou s'enfuit", () => {
+    const a = affaire({ delit: "smuggling", peine: "fine" });
+    const suite = (r: "payer" | "se_rendre" | "soudoyer" | "refuser") => saisitLaContrebande(a, r, repondreALaGarde({ ...LOI, corruption: 0.9 }, a, r, { bourseCp: 10_000, heure: 101 }).affaire);
+    expect([suite("payer"), suite("se_rendre"), suite("soudoyer"), suite("refuser")]).toEqual([true, true, false, false]);
+    expect(saisitLaContrebande(affaire({ peine: "fine" }), "payer", null)).toBe(false);
   });
 });
 

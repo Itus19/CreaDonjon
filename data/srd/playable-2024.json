@@ -18436,7 +18436,8 @@
             "self": true,
             "scene": {
               "obscured": "heavy",
-              "difficult_terrain": true
+              "difficult_terrain": true,
+              "douses_flames": true
             },
             "hits": [
               {
@@ -18458,15 +18459,6 @@
               }
             ]
           }
-        }
-      ]
-    },
-    "coverage": {
-      "gaps": [
-        {
-          "text": "sous peine de subir l’état À terre et de perdre sa Concentration",
-          "missing": "La Concentration se perd sur un échec (solo et table) ; les flammes nues éteintes se jouent à la main (V4-195).",
-          "brick": "other"
         }
       ]
     }

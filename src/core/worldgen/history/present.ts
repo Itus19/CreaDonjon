@@ -8,6 +8,10 @@ import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
+import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE, type BandeDeVille } from "../bandes";
+import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 import { LIBRE, PART_ORDINAIRE } from "../vice";
@@ -40,6 +44,12 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-215 — ceux qui y viennent à date fixe, ou tant qu'un fléau dure ; `null` pour une histoire plus ancienne. */
+  passages: PassageDeVille[] | null;
+  /** V4-216 — les bandes qui tiennent une de ses routes ; `null` pour une histoire plus ancienne. */
+  bandes: BandeDeVille[] | null;
+  /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
+  lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
   /** V4-36 — ses traces des crises passées ; `null` pour une histoire plus ancienne. */
   traces: TracePresente[] | null;
   /** V4-37 — la langue de son peuple le plus nombreux ; `null` pour une histoire plus ancienne. */
@@ -52,6 +62,10 @@ export interface PresentDeVille {
   fois: FoiDeVille[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
+  /** V4-219 — la servitude : la loi de son État, les gens tenus, le marché ; `null` pour une histoire plus ancienne. */
+  servitude: ServitudePresente | null;
+  /** V4-39 — ses classes et ses institutions ; `null` pour une histoire plus ancienne. */
+  societe: SocietePresente | null;
   /** V4-87 — ce que son État règle du commerce ; vide quand il est libre. */
   politiques: PolitiqueDuLieu[];
   /** V4-42 — la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée ; `null` sans rien de tel, ou pour une histoire plus ancienne. */
@@ -75,6 +89,25 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
 export function marquesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): MarqueDeViolence[] {
   const siennes = resume?.present?.scars?.find((s) => s[0] === siteId)?.[1] ?? [];
   return siennes.map(([year, forme, force, etat, people]) => ({ form: FORMES_DE_MARQUE[forme]!, year, force, by: resume!.states.find((s) => s[0] === etat)?.[1] ?? null, people }));
+}
+
+/** V4-219 — la servitude d'une ville relue du résumé ; une ville libre n'a pas de prince pour en décider : on y ferme les yeux. */
+export function servitudeDuResume(resume: HistorySummary | undefined, siteId: string, stateId: string | null): ServitudePresente | null {
+  const b = resume?.present?.bondage;
+  if (!b) return null;
+  const ici = b.towns.find((t) => t[0] === siteId);
+  return {
+    law: b.laws.find((l) => l[0] === stateId)?.[1] ?? FORMES_DE_SERVITUDE.map(() => TOLEREE),
+    share: ici?.[1] ?? 0,
+    origin: resume.states.find((s) => s[0] === ici?.[2])?.[1] ?? null,
+    market: MARCHES_AUX_CAPTIFS[ici?.[3] ?? 0]!,
+  };
+}
+
+/** V4-39 — la société d'une ville relue du résumé. */
+export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
+  const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
 }
 
 /** V4-52 — ce que pratique une ville, relu du résumé. */
@@ -156,6 +189,9 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    passages: present.passages?.filter((p) => p[1] === siteId).map(([genre, , weeks, from]) => ({ genre: GENRES_DE_PASSAGE[genre], weeks, from })) ?? null,
+    bandes: present.bands ? bandesDeLaVille(siteId, present.bands) : null,
+    lignees: ligneesDe(siteId, present.ancestry),
     traces: tracesDuResume(resume, siteId),
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
@@ -163,6 +199,8 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     magie: magie === undefined ? null : placeDeLaMagie(magie),
     marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
     trone: troneDuResume(resume, maitre),
+    servitude: servitudeDuResume(resume, siteId, maitre),
+    societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
     politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
@@ -180,6 +218,16 @@ function viceDe(v: NonNullable<NonNullable<HistorySummary["present"]>["vice"]>, 
     poids: ville ? ville[2] / 100 : PART_ORDINAIRE.vice,
     statuts: etat?.[1] ?? [LIBRE, LIBRE, LIBRE, LIBRE],
   };
+}
+
+function ligneesDe(siteId: string, a: NonNullable<HistorySummary["present"]>["ancestry"]): PresentDeVille["lignees"] {
+  const plat = a?.towns.find((t) => t[0] === siteId)?.[1] ?? [];
+  const peoples: NonNullable<PresentDeVille["lignees"]>["peoples"] = [];
+  for (let q = 0; q + 1 < plat.length; q += 2) {
+    const peuple = a?.peoples[plat[q]];
+    if (peuple && plat[q + 1] > 0) peoples.push({ key: peuple[0], share: plat[q + 1], climate: peuple[1] });
+  }
+  return a && peoples.length > 0 ? { seed: a.seed, peoples } : null;
 }
 
 /** V4-79 — ce que l'histoire a laissé de bêtes autour d'une ville : 1, l'ordinaire du pays. */
@@ -225,10 +273,15 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.passages ? { passages: present.passages } : {}),
+    ...(present.bandes ? { bands: present.bandes } : {}),
+    ...(present.lignees ? { ancestry: present.lignees } : {}),
     ...(present.traces && present.traces.length > 0 ? { traces: present.traces } : {}),
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.servitude ? { bondage: present.servitude } : {}),
+    ...(present.societe ? { society: present.societe } : {}),
     ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
     ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
@@ -237,4 +290,35 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.marqueDeLaTerre ? { hallow: present.marqueDeLaTerre } : {}),
     ...(present.vice ? { vice: { users: present.vice.consommateurs, weight: present.vice.poids, laws: [...present.vice.statuts] } } : {}),
   };
+}
+
+/** V4-216 — les bandes dont cette ville entend parler : la sienne, et celles qui tiennent une route jusqu'à elle. */
+function bandesDeLaVille(siteId: string, bandes: NonNullable<PresentDuResume["bands"]>): BandeDeVille[] {
+  return bandes
+    .filter(([, , , origine, , , vers]) => origine === siteId || vers.some(([id]) => id === siteId))
+    .slice(0, BANDES_PAR_VILLE)
+    .map(([id, genre, cause, , effectif, chefs, vers, ville]) => ({ id, genre: GENRES_DE_BANDE[genre], cause: CAUSES_DE_BANDE[cause], effectif, chefs, ville, vers: vers.map(([, nom]) => nom) }));
+}
+const BANDES_PAR_VILLE = 16;
+
+type PresentDuResume = NonNullable<HistorySummary["present"]>;
+type VilleAuPresent = PresentDuResume["towns"][number];
+
+/**
+ * V4-220 (§13.8) — le résumé après le rattrapage d'UNE ville : sa famine, son
+ * épidémie et ceux qui y viennent (`frais`, le présent recalculé sur son état), rien d'autre.
+ * Un malheur en cours qui n'y est plus vient de finir. `null` : rien n'a changé.
+ */
+export function resumeApresLeRattrapage(resume: HistorySummary, siteId: string, frais: PresentDuResume, annee: number): HistorySummary | null {
+  const present = resume.present;
+  if (!present) return null;
+  const avant = present.towns.find((t) => t[0] === siteId) ?? ([siteId, null, null, 0] as VilleAuPresent);
+  const neuf = frais.towns.find((t) => t[0] === siteId);
+  const famine: VilleAuPresent[1] = neuf?.[1] ?? (avant[1] && avant[1][1] === null ? [avant[1][0], annee, avant[1][2], avant[1][3]] : avant[1]);
+  const epidemie: VilleAuPresent[2] = neuf?.[2] ?? (avant[2] && avant[2][1] === null ? [avant[2][0], annee, avant[2][2]] : avant[2]);
+  const apres: VilleAuPresent = [siteId, famine, epidemie, avant[3]];
+  const ici = (p: PresentDuResume["passages"]) => (p ?? []).filter((x) => x[1] === siteId);
+  const passages = frais.passages && present.passages ? [...present.passages.filter((x) => x[1] !== siteId), ...ici(frais.passages)] : present.passages;
+  if (JSON.stringify(apres) === JSON.stringify(avant) && JSON.stringify(ici(passages)) === JSON.stringify(ici(present.passages))) return null;
+  return { ...resume, present: { ...present, ...(passages ? { passages } : {}), towns: [...present.towns.filter((t) => t[0] !== siteId), apres] } };
 }

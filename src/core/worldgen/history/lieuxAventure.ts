@@ -171,6 +171,7 @@ export function lieuxDAventureOf(world: AbstractWorld, sources: SourcesDesLieux)
         for (const id of uneParRegion(e.siteIds)) ajouter("camp", id, e, { stateId: e.fromStateId });
         break;
       case "tax_revolt":
+      case "servile_revolt":
         ajouter("camp", e.siteId, e, { stateId: e.stateId });
         break;
       case "power_end":
@@ -186,7 +187,7 @@ export function lieuxDAventureOf(world: AbstractWorld, sources: SourcesDesLieux)
         break;
       default:
         if (FLEAUX.has(e.kind)) {
-          const sites = "siteIds" in e ? e.siteIds : "siteId" in e ? [e.siteId] : [];
+          const sites = "siteIds" in e ? e.siteIds : "siteId" in e && e.siteId !== null ? [e.siteId] : [];
           const locaux = uneParRegion(sites);
           for (const id of locaux) ajouter("village", id, e);
           // Un exode dit sa région, et les villes où l'on est allé.

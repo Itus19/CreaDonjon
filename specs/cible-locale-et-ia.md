@@ -103,7 +103,7 @@ Un serveur local (LM Studio, Ollama) ne sert bien qu'une demande : deux appels l
 
 Un abandon laisse sa ligne dans `ai_usage_log`, à zéro jeton (règle 13). Un lot d'indexation déjà parti va au bout (il est court), et un lot abandonné ne compte pas comme un essai manqué.
 
-**Dès que l'IA ne fait que conter** (ADR 0148), à tous les crans, elle ne sert qu'au récit : le nom d'une intrigue vient d'une table (`habillageDeSecours`) et l'apparence d'un PNJ d'un gabarit (`portraitDeSecours`), comme sans fournisseur.
+**Dès que l'IA ne fait que conter** (ADR 0148), à tous les crans, le nom d'une intrigue vient d'une table (`habillageDeSecours`), comme sans fournisseur. Le portrait d'un PNJ reste au modèle (V4-31) : un paragraphe, une fois par page, après la réponse, au dernier rang. Il part des traits que le moteur a tirés et rangés, et il est refusé s'il les contredit ; sans modèle, un gabarit l'assemble (`portraitDeSecours`).
 
 ---
 

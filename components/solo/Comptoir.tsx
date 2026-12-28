@@ -52,20 +52,48 @@ export default function Comptoir({ comptoir, occupe, onProposer }: { comptoir: C
             <h3 className="font-semibold text-ink">{t("titre")}</h3>
             <span className="text-xs text-ink-muted">{comptoir.ville}</span>
           </div>
-          <ul className="flex flex-col">
-            {comptoir.lots.map((l) => (
-              <li key={l.id} className="odd:bg-panel-sunken/60">
-                <button type="button" disabled={occupe} onClick={() => proposer(l.phrase)} title={t("acheter", { lot: l.label })} className={ligne}>
-                  <span className="min-w-0 flex-1 text-ink">
-                    {l.label}
-                    {l.raison && <span className="ml-1.5 text-xs text-ink-muted">{l.raison}</span>}
-                  </span>
-                  {l.poidsLb !== null && <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{t("poids", { kg: kg(l.poidsLb) })}</span>}
-                  <span className={`min-w-24 shrink-0 whitespace-nowrap text-right font-mech ${couleurDuPrix(l.niveau)}`}>{formatCpFr(l.priceCp)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {comptoir.lots.length > 0 && (
+            <ul className="flex flex-col">
+              {comptoir.lots.map((l) => (
+                <li key={l.id} className="odd:bg-panel-sunken/60">
+                  <button type="button" disabled={occupe} onClick={() => proposer(l.phrase)} title={t("acheter", { lot: l.label })} className={ligne}>
+                    <span className="min-w-0 flex-1 text-ink">
+                      {l.label}
+                      {l.raison && <span className="ml-1.5 text-xs text-ink-muted">{l.raison}</span>}
+                    </span>
+                    {l.poidsLb !== null && <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{t("poids", { kg: kg(l.poidsLb) })}</span>}
+                    <span className={`min-w-24 shrink-0 whitespace-nowrap text-right font-mech ${couleurDuPrix(l.niveau)}`}>{formatCpFr(l.priceCp)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {comptoir.noir && (
+            <div className="flex flex-col gap-1 rounded-md border border-edge border-l-2 border-l-danger bg-panel-sunken/60 p-2">
+              <h4 className={titre}>{t("noir.titre", { nom: comptoir.noir.chez })}</h4>
+              {comptoir.noir.offres.length === 0 ? (
+                <p className="px-2 text-ink-soft">{t("noir.rien")}</p>
+              ) : (
+                <ul className="flex flex-col">
+                  {comptoir.noir.offres.map((o) => (
+                    <li key={o.id}>
+                      <button type="button" disabled={occupe} onClick={() => proposer(o.phrase)} title={t("acheter", { lot: o.label })} className={ligne}>
+                        <span className="min-w-0 flex-1 text-ink">{o.label}</span>
+                        {o.poidsLb !== null && <span className="shrink-0 whitespace-nowrap text-xs text-ink-muted">{t("poids", { kg: kg(o.poidsLb) })}</span>}
+                        <span className="min-w-24 shrink-0 whitespace-nowrap text-right font-mech text-ink">{formatCpFr(o.priceCp)}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="px-2 text-xs text-ink-muted">{t(`noir.risque.${comptoir.noir.risque}`)}</p>
+            </div>
+          )}
+          {comptoir.phraseNoir && (
+            <button type="button" disabled={occupe} onClick={() => proposer(comptoir.phraseNoir!)} title={t("noir.ecrire")} className={`${ligne} text-ink-soft`}>
+              {comptoir.phraseNoir}
+            </button>
+          )}
           {comptoir.manque.length > 0 && <p className="text-xs text-ink-muted">{t("manque", { denrees: comptoir.manque.join(", ") })}</p>}
           {comptoir.regles.length > 0 && (
             <div className="flex flex-col gap-1">
@@ -86,7 +114,10 @@ export default function Comptoir({ comptoir, occupe, onProposer }: { comptoir: C
                 {comptoir.ventes.map((v) => (
                   <li key={v.id}>
                     <button type="button" disabled={occupe} onClick={() => proposer(v.phrase)} title={t("vendre", { lot: v.label })} className={ligne}>
-                      <span className="min-w-0 flex-1 text-ink">{v.qty > 1 ? `${v.label} × ${v.qty}` : v.label}</span>
+                      <span className="min-w-0 flex-1 text-ink">
+                        {v.qty > 1 ? `${v.label} × ${v.qty}` : v.label}
+                        {v.noir && <span className="ml-1.5 text-xs text-ink-muted">{t("noir.reprise")}</span>}
+                      </span>
                       <span className="shrink-0 whitespace-nowrap text-right font-mech text-ink">
                         {v.qty > 1 && v.suivantCp !== v.premierCp ? t("puis", { premier: formatCpFr(v.premierCp), suivant: formatCpFr(v.suivantCp) }) : formatCpFr(v.premierCp)}
                       </span>

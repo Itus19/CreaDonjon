@@ -1,9 +1,13 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
 import { guerresDUneAnnee, type WorldSimState } from "./etat";
+import { REVENU_DE_FOIRE } from "./foires";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
+import { presserLesLiens } from "./territoires";
 import { facteurDuVice } from "./vice";
 import type { HistoryEvent } from "../simulate";
+import { facteurDeServitude } from "./servitude";
+import { effetDesInstitutions } from "./societe";
 import { effetDe } from "./reponses";
 import { commerceTenu } from "./puissances";
 
@@ -17,6 +21,8 @@ import { commerceTenu } from "./puissances";
 
 /** Le volume d'un lien baisse de moitié à 80 km. */
 const DISTANCE_COMMERCE = 80;
+/** V4-214 (spec §13.2) — une route porte mieux qu'un sentier : le volume du lien, multiplié d'autant. */
+export const BONUS_D_UNE_ROUTE = 1.15;
 /** La part du commerce dans le revenu par tête. */
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
@@ -100,14 +106,15 @@ export interface TravailEconomie {
   affamees: Int32Array;
   malades: Int32Array;
   revenus: Float64Array;
+  /** V4-215 — la richesse moyenne des villes vivantes, cette année : une ville de foire se compare à elle. */
+  richesseMoyenne: number;
 }
 
 export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailEconomie {
   const n = monde.siteIds.length;
   const S = state.states.length;
   const indiceEtat = new Map(state.states.map((s, e) => [s.id, e]));
-  const debut = new Int32Array(n + 1);
-  for (let i = 0; i < n; i++) debut[i + 1] = debut[i] + monde.voisins[i].length;
+  const debut = monde.debutLiens;
   const paires = new Map<string, [number, number]>();
   for (const key of state.busy.keys()) {
     const [a, b] = key.split("|");
@@ -134,6 +141,7 @@ export function travailEconomie(state: WorldSimState, monde: MondeSim): TravailE
     affamees: new Int32Array(S),
     malades: new Int32Array(S),
     revenus: new Float64Array(n),
+    richesseMoyenne: 1,
   };
 }
 
@@ -188,6 +196,7 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
   const sites = state.sites;
   // V3.2-191 : l'État d'une ville est son maître du moment.
   const maitre = state.politique.maitre;
+  const genre = state.routes?.genre;
   for (let i = 0; i < n; i++) t.etat[i] = maitre[i];
   for (let i = 0; i < n; i++) {
     const voisins = monde.voisins[i];
@@ -211,9 +220,12 @@ export function calculerCommerce(state: WorldSimState, year: number, monde: Mond
       // V4-42 : une puissance sur l'un des deux bouts prélève sa part, ou fait peur aux marchands.
       const o = ouvertureDuLien(entre, ailleurs, abime, false) * Math.min(commerceTenu(state, i), commerceTenu(state, j));
       t.ouvertureLien[d + v] = o;
-      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o);
+      const l = monde.duDemi[d + v];
+      t.volume[d + v] = volumeDuLien(pop[i], pop[j], monde.voisinsKm[i][v], o) * (genre !== undefined && l >= 0 && genre[l] === 2 ? BONUS_D_UNE_ROUTE : 1);
     }
   }
+  // V4-216 : ce que les bandes détournent, d'après leur effectif de l'année d'avant.
+  presserLesLiens(state, monde, t.volume, t.ouvertureLien);
 }
 
 /**
@@ -231,6 +243,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   const indice = state.recoltes.indice;
   const perte = state.catastrophes.perteRichesse;
 
+  const foires = state.routes?.foireDepuis;
+
   // 1. Le revenu par tête de chaque ville, et son ouverture au commerce.
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
@@ -247,6 +261,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     }
     // V4-40 : une terre usée rapporte moins.
     t.revenus[i] = monde.productivite[i] * monde.facteurTerre[i] * indice[i] + (PART_DU_COMMERCE * somme) / Math.max(1, p.pop[i]);
+    // V4-215 : la foire rapporte.
+    if (foires !== undefined && foires[i] !== null) t.revenus[i] *= REVENU_DE_FOIRE;
     // L'ouverture d'une ville : la part de ses liens vivants encore ouverts (1 sans lien : rien à couper).
     eco.ouverture[i] = possible > 0 ? ouvert / possible : 1;
   }
@@ -265,10 +281,12 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
   t.villes.fill(0);
   t.affamees.fill(0);
   t.malades.fill(0);
+  let somme = 0;
+  let vivantes = 0;
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
     // V4-217 : une ville qui consomme trop travaille moins.
-    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i);
+    const revenu = (t.revenus[i] / eco.reference) * effetDe(state, i, "richesse") * facteurDuVice(state, i) * facteurDeServitude(state, i) * effetDesInstitutions(state, i, "richesse");
     // Une ville (re)fondée part de son revenu (et non de 1, comme le disaient les lignes directrices) : sinon la
     // richesse de chaque État monte d'elle-même ses premières décennies, et tous connaissent un âge d'or au départ.
     if (eco.fondeeVue[i] !== p.fondeeEn[i]) {
@@ -279,6 +297,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     // V4-232 : un État en guerre dépense ses surplus à son armée ; ses villes ne s'enrichissent pas tant qu'elle dure.
     const vise = e >= 0 && t.enGuerre[e] === 1 ? Math.min(revenu, eco.richesse[i]) : revenu;
     eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * vise) * (1 - perte[i]);
+    somme += eco.richesse[i];
+    vivantes += 1;
     if (e < 0) continue;
     t.pop[e] += p.pop[i];
     t.riche[e] += eco.richesse[i] * p.pop[i];
@@ -286,6 +306,8 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
     if (state.recoltes.famineDebut[i] !== null) t.affamees[e] += 1;
     if (state.catastrophes.maladeJusqua[i] !== null) t.malades[e] += 1;
   }
+
+  t.richesseMoyenne = vivantes > 0 ? somme / vivantes : 1;
 
   // 4. Le trésor, la stabilité, et les âges d'or et les crises de chaque État.
   for (let e = 0; e < S; e++) {

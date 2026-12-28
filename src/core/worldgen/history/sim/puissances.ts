@@ -17,6 +17,7 @@ import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import type { MondeSim } from "./monde";
 import { capitaleDe, religionPremiere, schismesDeLAnDernier } from "./religions";
 import { partir } from "./reponses";
+import { forceDe } from "./societe";
 
 const NB_AXES = NOMBRE_D_AXES;
 
@@ -213,6 +214,9 @@ function magieVisee(state: WorldSimState, t: TravailPuissances, i: number, mages
       else if (x[0] === RANG.magic_ban) interdit = x[1];
     }
   }
+  // V4-39 : une école enseigne aussi la magie, un tribunal de la foi la poursuit ; moitié moins qu'une école de magie ou qu'un interdit.
+  ecole = Math.max(ecole, 0.5 * forceDe(state, i, "school"));
+  interdit = Math.max(interdit, 0.5 * forceDe(state, i, "faith_tribunal"));
   return cibleDeMagie({ nouveaute: m?.[i * NB_AXES] ?? 0, ouverture: m?.[i * NB_AXES + 2] ?? 0, piete: m?.[i * NB_AXES + 3] ?? 0, source: t.source[i], ecole, interdit, foi: foiEtMagie(state, i, fois), mage: mages.has(i) });
 }
 

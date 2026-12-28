@@ -8,19 +8,24 @@ vi.mock("server-only", () => ({}));
 let de = 0;
 let bourse = 5_000;
 const debits: number[] = [];
+let sac: object[] = [];
+const saisies: string[] = [];
+const hautsFaits = vi.fn(async () => 1);
+vi.mock("@/src/server/services/hautsFaits", () => ({ ecrireHautsFaits: hautsFaits }));
 const revele = vi.fn(async (_s: unknown, p: { facets: string[] }) => ({ revealed: p.facets }));
 vi.mock("@/src/server/services/rng", () => ({ serverRng: { nextInt: () => de } }));
 vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: revele }));
 vi.mock("@/src/server/services/currencySystem", async () => ({ readCurrencySystemForEntity: async () => (await import("@/src/core/rules/currency")).DEFAULT_CURRENCY_SYSTEM }));
 vi.mock("@/src/server/services/inventoryActions", () => ({
-  readInventorySnapshot: async () => ({ currency: { cp: bourse } }),
+  readInventorySnapshot: async () => ({ currency: { cp: bourse }, items: sac }),
+  applyTrade: async (_s: unknown, p: { trade: { give: { itemId: string; qty: number }[] } }) => (saisies.push(...p.trade.give.map((g) => `${g.itemId} ${g.qty}`)), { item: null }),
   changeCurrency: async (_s: unknown, p: { delta: { cp: number } }) => {
     debits.push(p.delta.cp);
     return {};
   },
 }));
 
-const { jugerLesActes, suivreLaJustice } = await import("./justice");
+const { jugerLesActes, prisALaPorte, risqueDuTrafic, suivreLaJustice } = await import("./justice");
 
 const DURES: Mores = [-8, -9, 0, 8, 2, 3];
 const LIBRES: Mores = [8, 9, 6, -8, 0, 0];
@@ -55,6 +60,9 @@ beforeEach(() => {
   bourse = 5_000;
   debits.length = 0;
   revele.mockClear();
+  hautsFaits.mockClear();
+  sac = [];
+  saisies.length = 0;
 });
 
 describe("jugerLesActes — V4-47", () => {
@@ -103,12 +111,45 @@ describe("suivreLaJustice — V4-47", () => {
   it("demander la loi l'apprend, une seule fois", async () => {
     const { faits } = await suivre(scene(DURES), "Je demande à l'aubergiste quelles sont les lois ici.");
     expect(faits[0]).toContain("On y met au cachot pour");
-    expect(revele.mock.calls[0]![1].facets).toHaveLength(7);
+    expect(revele.mock.calls[0]![1].facets).toHaveLength(8);
     // V4-87 : et ce que l'État règle du commerce, quand il règle quelque chose.
     const reglee = scene(DURES);
     reglee.life!.settlement = { ...reglee.life!.settlement, policies: [{ policy: "monopoly", family: "salt" }] };
     expect((await suivre(reglee, "Quelles sont les lois ici ?")).faits[1]).toContain("Monopole du sel : une seule maison");
     revele.mockResolvedValueOnce({ revealed: [] });
     expect((await suivre(scene(DURES), "Quelles sont les lois ici ?")).faits).toEqual([]);
+  });
+});
+
+describe("la contrebande — V4-88", () => {
+  const ou = { worldId: "w", campaignId: "c", sessionEventId: "tour", callerId: "u", pcEntityId: "pj", pcName: "Edran", placeId: "taverne", hour: 252, presentIds: [], anonymousWitnesses: 0 };
+
+  it("un échange vu : une peine de la loi du lieu, et une trace dans la réputation", async () => {
+    const r = await risqueDuTrafic({} as never, { ou, scene: scene(DURES), lots: 6 });
+    expect(r.scene.justice?.ville).toMatchObject({ delit: "smuggling", statut: "attendue" });
+    expect(hautsFaits).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ anonymousWitnesses: 1 }), [expect.objectContaining({ kind: "escroquerie", gravity: "notable", phrase: expect.stringContaining("marché noir") })]);
+    expect(revele).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ facets: ["law:smuggling"] }));
+  });
+
+  it("personne n'a vu : rien ne change et rien ne s'écrit", async () => {
+    de = 999;
+    const s = scene(DURES);
+    expect(await risqueDuTrafic({} as never, { ou, scene: s, lots: 1 })).toEqual({ scene: s, faits: [] });
+    expect(hautsFaits).not.toHaveBeenCalled();
+  });
+
+  it("à la porte, la garde exige tout de suite ; payer fait perdre la marchandise interdite, pas le reste", async () => {
+    const { loiDeLaVille } = await import("@/src/core/worldgen/loi");
+    const s = scene(LIBRES, { lieu: "ville" });
+    s.life!.settlement = { ...s.life!.settlement, policies: [{ policy: "ban", family: "salt" }] };
+    const pris = await prisALaPorte({} as never, { ou, scene: s, cityId: "ville", loi: loiDeLaVille(s.life!.settlement), lots: 2 });
+    expect(pris.scene.justice?.ville).toMatchObject({ delit: "smuggling", peine: "fine", statut: "posee", lieuId: "ville" });
+    expect(pris.faits[0]).toContain("amende");
+    sac = [{ id: "sel", label: "Sac de sel", qty: 2, trade_good: "sel" }, { id: "laine", label: "Laine", qty: 1, trade_good: "laine" }];
+    bourse = 100_000;
+    const suite = await suivre(pris.scene, "Je paie l'amende");
+    expect(saisies).toEqual(["sel 2"]);
+    expect(suite.faits.join(" ")).toContain("La garde saisit la marchandise interdite");
+    expect(suite.scene.justice).toBeUndefined();
   });
 });

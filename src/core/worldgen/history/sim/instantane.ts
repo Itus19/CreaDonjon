@@ -1,6 +1,7 @@
 import { z } from "zod";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
 import { alignerLesReponses } from "./reponses";
-import type { WorldSimState } from "./etat";
+import type { BandeSim, WorldSimState } from "./etat";
 
 /**
  * V3.2-196 (spec §8, §12.2, lignes directrices) — l'instantané de l'état de
@@ -22,6 +23,26 @@ import type { WorldSimState } from "./etat";
 
 /** Le siècle du climat que l'instantané garde : l'évolution d'un siècle (`presentClimate`) le lit. */
 const SERIE_GARDEE = 101;
+
+/** V4-216 — une bande vivante, telle que l'instantané la garde. */
+const zBande = z
+  .object({
+    id: z.string(),
+    genre: z.enum(GENRES_DE_BANDE),
+    naissance: z.number().int(),
+    cause: z.enum(CAUSES_DE_BANDE),
+    because: z.array(z.string()),
+    origine: z.number().int(),
+    etat: z.string().nullable(),
+    liens: z.array(z.number().int()).max(4),
+    effectif: z.number().int(),
+    effectifMax: z.number().int(),
+    butin: z.number(),
+    graine: z.number().int(),
+    sansContrat: z.number().int(),
+    chefs: z.number().int(),
+  })
+  .strict() satisfies z.ZodType<BandeSim>;
 
 export const zSimSnapshot = z.object({
   __v: z.literal(1),
@@ -48,6 +69,10 @@ export const zSimSnapshot = z.object({
       religions: z.record(z.string(), z.unknown()).optional(),
       /** V4-35 — absentes d'un instantané écrit avant : elles se tirent alors à l'année suivante. */
       moeurs: z.record(z.string(), z.unknown()).optional(),
+      /** V4-214 — absentes d'un instantané écrit avant : les chemins repartent de la carte. */
+      routes: z.object({ usage: z.array(z.number()), genre: z.array(z.number().int()), depuis: z.array(z.number().int()), foireDepuis: z.array(z.number().int().nullable()).optional(), foireSerie: z.array(z.number().int()).optional() }).optional(),
+      /** V4-216 — absentes d'un instantané écrit avant : aucune bande, elles naissent ensuite. */
+      bandes: z.array(zBande).max(64).optional(),
       /** V4-36 — absentes d'un instantané écrit avant : le monde part alors sans traces. */
       reponses: z.record(z.string(), z.unknown()).optional(),
       /** V4-40 — absentes d'un instantané écrit avant : les terres repartent alors intactes. */
@@ -58,6 +83,10 @@ export const zSimSnapshot = z.object({
       puissances: z.record(z.string(), z.unknown()).optional(),
       /** V4-50 — absentes d'un instantané écrit avant : aucune ville n'est alors marquée. */
       violences: z.record(z.string(), z.unknown()).optional(),
+      /** V4-219 — absente d'un instantané écrit avant : chaque État tire alors sa loi. */
+      servitude: z.record(z.string(), z.unknown()).optional(),
+      /** V4-39 — absente d'un instantané écrit avant : aucune ville n'a encore d'institution. */
+      societe: z.record(z.string(), z.unknown()).optional(),
       /** V4-48 — absente d'un instantané écrit avant : chaque État repart d'une bonne monnaie. */
       monnaie: z.record(z.string(), z.unknown()).optional(),
       /** V4-87 — absents d'un instantané écrit avant : aucun État n'a alors rien édicté. */
@@ -66,7 +95,7 @@ export const zSimSnapshot = z.object({
       vice: z.record(z.string(), z.unknown()).optional(),
       /** V4-79 — absente d'un instantané écrit avant : elle repart à l'équilibre à l'année suivante. */
       nature: z.record(z.string(), z.unknown()).optional(),
-      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])) }).optional(),
+      rattrapage: z.object({ faitJusqua: z.array(z.number().int()), frappes: z.array(z.tuple([z.string(), z.number().int(), z.number()])), faits: z.array(z.tuple([z.string(), z.number()])).optional() }).optional(),
     })
     .strict(),
 });

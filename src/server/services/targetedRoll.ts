@@ -1,4 +1,5 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
@@ -20,7 +21,7 @@ import { bonusDechirant } from "@/src/core/rules/barbare";
 import { attaqueIrresistible, donPris, FAVEUR_IRRESISTIBLE, surmonterLesResistances } from "@/src/core/rules/faveursEpiques";
 import { DECHARGE_REPULSIVE, repousseParDecharge, sortsDesignes } from "@/src/core/rules/occultiste";
 import { barbareAuxDegatsDeLaTable, barbareAvantLeJet, type ActiverTemerite } from "@/src/server/services/barbareAuJet";
-import { allieAuContact, defensesEnSituation, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
+import { allieAuContact, defensesEnSituation, faitsDeSauvegarde, jetEnSituation, lisLeTypeDeLaCible, lisLesMarques, litLaSituation, litLeSoleil, modificateursDesTraits, type FaitsDuJet } from "@/src/core/rules/situation";
 import { effetsDuCombat, marquesSurLaCible, porteurDeLaLigne } from "@/src/server/services/marquesEtTransferts";
 import { coupSurLesDoublesALaTable } from "@/src/server/services/doublesALaTable";
 import { horsDAtteinteEthere, MARQUE_ETHERE } from "@/src/core/rules/clignotement";
@@ -70,7 +71,7 @@ import { ABRI_IMPORTANT, ABRI_PARTIEL, abriApresLesRegles, abriLePlusFort, nomDe
 import { abriDuPlan, lireObstacles } from "@/src/server/services/obstaclesDuCombat";
 import { murEntreLesLignes, murQuiDevieEntreLesLignes } from "@/src/server/services/zonesLecture";
 import { abriTotalDEngloutissement } from "@/src/core/rules/declencheursDeMonstre";
-import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone } from "@/src/server/services/zonesLecture";
+import { briquesDesZonesPour, effetsDesZonesPour, enPleinSoleilParUneZone, reussiteSansDegatsParLesZones } from "@/src/server/services/zonesLecture";
 import { tirDuPjALaTable, tirerUneMunition } from "@/src/server/services/tirDuPj";
 import { lancerALaTable } from "@/src/server/services/armesEnJeuSolo";
 import { avecUneMunitionTiree } from "@/src/core/rules/armesEtArmures";
@@ -2518,6 +2519,11 @@ export async function resolveTargetedRoll(
           fait(`${target.label} : sauvegarde de ${ABILITY_LABELS[demande.ability]} DD ${demande.dc} demandée contre la malédiction (${monsterAction.name}).`);
         }
       }
+      // V4-247 (Griffes du slaad) : la touche empêche la cible de regagner des PV jusqu'au début du prochain tour du monstre.
+      if (actorParticipant && bloqueLesSoinsALaTouche(actionDeFiche(monsterAction).text)) {
+        effects.push({ action: "apply_condition", who: `participant:${target.id}`, key: marqueDeSoinsBloques(actorParticipant.id) });
+        fait(`${target.label} ne peut plus regagner de points de vie avant le début du prochain tour de ${actorParticipant.label}.`);
+      }
       for (const part of monsterAction.damage) {
         const avant = rngDegats.servis().length;
         const roll = resolveDamageRoll({ formula: formatFormulaNode(part.dice), critical: critique }, rngDegats);
@@ -3088,7 +3094,11 @@ export async function resolveTargetedRoll(
         ...(mechanics.save.effectOnSuccess ? { effectOnSuccess: mechanics.save.effectOnSuccess } : {}),
         // V4-197 (Esquive cavalière) : l'Esquive totale que les auras des PJ donnent aux créatures prises dans la zone.
         ...(/half|moiti/i.test(mechanics.save.effectOnSuccess ?? "")
-          ? { esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }) }
+          ? {
+              esquives: await esquivesDesAurasPour(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), locale: params.locale, memeEffet: new Set(ciblesDeZone.map((c) => c.id)) }),
+              // V4-247 (Cercle de pouvoir) : les créatures prises dans une émanation qui annule les dégâts d'une réussite.
+              sansDegats: await reussiteSansDegatsParLesZones(supabase, { campaignId: params.campaignId, lignes, pcEntityIds, cibles: ciblesDeZone.filter((c) => c.entity_id === null || !pcEntityIds.has(c.entity_id)), callerIsGm: true, faits: faitsDeSauvegarde({ sort: true }) }),
+            }
           : {}),
         spellName,
         ...(action.protectedIds && action.protectedIds.length > 0

@@ -1,4 +1,4 @@
-# ☐ V4-88 — Le marché noir et la contrebande · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-88 — Le marché noir et la contrebande · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,10 +14,20 @@ Thème : [09-l-economie-des-denrees](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : libellés.
 
 **Critères d'acceptation**
-- [ ] Sous un interdit, la denrée ne s'achète qu'au marché noir, à un prix plus haut (test).
-- [ ] Plus la répression est forte, plus le marché noir est difficile à trouver et le risque élevé (test).
-- [ ] Être pris applique une peine de la loi du lieu et une trace dans la réputation (test).
+- [x] Sous un interdit, la denrée ne s'achète qu'au marché noir, à un prix plus haut (test).
+- [x] Plus la répression est forte, plus le marché noir est difficile à trouver et le risque élevé (test).
+- [x] Être pris applique une peine de la loi du lieu et une trace dans la réputation (test).
 
 **Dépend de.** V4-87, V4-47.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026)
+- **Le moteur** (`src/core/economie/marcheNoir.ts`) : ce qui s'y vend, à quel prix, le DD pour le trouver, le risque, la porte d'une ville ([spec, §6.3](../../../specs/economie-des-denrees.md)).
+- **Trouver quelqu'un** : un jet par jour et par ville ; la personne naît au wiki à la rencontre, et se revoit sans jet.
+- **Acheter et vendre** chez elle : les lots, et quelques objets introuvables sur les étals ; l'encadré « Sous le manteau » du comptoir.
+- **Être pris** : un délit de contrebande dans la loi du lieu, une trace dans la réputation, la marchandise saisie.
+- **Passer une porte en douce** : la fouille et le péage, au même jet.
+
+**À savoir**
+- Le prix « plus haut que l'officiel » vaut pour ce qui est interdit, rationné ou réquisitionné. Sous une taxe, un monopole, un permis ou une régie, la fraude vend au contraire un peu moins cher : sinon personne n'irait.
+- En base, la trace est de nature « escroquerie », et sa phrase dit la contrebande : une nature à part demanderait une migration.
+- Le marché noir n'existe que dans une ville de la carte, comme le comptoir.

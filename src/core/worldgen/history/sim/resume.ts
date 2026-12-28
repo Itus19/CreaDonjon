@@ -1,3 +1,8 @@
+import { MARCHES_AUX_CAPTIFS } from "../../servitude";
+import { marcheDe } from "./servitude";
+import { societeDeLaVille } from "./societe";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION } from "../../societe";
+import { languesDuMonde } from "../../langue";
 import { FAMILLES_DE_DENREES } from "../../../economie/familles";
 import { POLITIQUES } from "../../../economie/politiques";
 import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
@@ -5,11 +10,16 @@ import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
+import { climatsDesPeuples, ligneesDeLaVille } from "./lignees";
 import { eventId, idOf } from "./journal";
 import type { MondeSim } from "./monde";
 import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
+import { passagesDe } from "./passages";
+import { CAUSES_DE_BANDE, GENRES_DE_BANDE } from "../../bandes";
+import { bandeAuPresent } from "./bandeAuPresent";
+import { GENRES_DE_PASSAGE } from "../../passages";
 import { tracesDeLaVille } from "./reponses";
 import { puissancesAuPresent } from "./puissances";
 import { marquesDeLaVille } from "./violences";
@@ -129,7 +139,7 @@ export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate
   });
   const grudges: HistorySummary["grudges"] = [...parCle.values()].map(([a, b, v, poids, source]) => [a, b, v, arrondi2(poids), source]);
 
-  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim) };
+  return { __v: 1, startYear: sim.startYear, presentYear: state.presentYear, climate, towns, states, ruins, grudges, present: presentDeLaSimulation(sim, world) };
 }
 
 /** Une famine finie depuis moins de tant d'années pèse encore sur les prix (V3.2-195). */
@@ -153,7 +163,7 @@ export const REFUGIES_ANS = 10;
  * température et la sécheresse en cours ; V4-35 : les mœurs de chaque ville. Lu dans l'état final et le journal,
  * sans dé. Seules les villes touchées entrent dans `towns`, pour peser peu.
  */
-export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, presentYear?: number): NonNullable<HistorySummary["present"]> {
+export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | "journal">, world: AbstractWorld, presentYear?: number): NonNullable<HistorySummary["present"]> {
   const { state, monde, journal } = sim;
   // V3.2-196 : après le présent, le « présent » est l'année où en est le monde.
   const present = presentYear ?? state.presentYear;
@@ -227,6 +237,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     peoples: monde.peupleIds.map((peuple, k) => [peuple, moresAuRang(m.peuples, k)]),
   };
 
+  // V4-32 : de quels peuples descendent les gens de chaque ville qui vit.
+  const climats = climatsDesPeuples(monde);
+  const ancestry: NonNullable<HistorySummary["present"]>["ancestry"] = state.population.lignees && monde.peupleIds.length > 0 ? {
+    seed: monde.graine,
+    peoples: monde.peupleIds.map((id, k) => [id, climats[k]]),
+    towns: monde.siteIds.flatMap((siteId, i) => {
+      const lignees = state.sites[i].founded ? ligneesDeLaVille(state.population, i) : [];
+      return lignees.length > 0 ? [[siteId, lignees.flat()] as [string, number[]]] : [];
+    }),
+  } : undefined;
   // V4-36 : ce que les crises ont laissé à chaque ville qui vit.
   const traces: NonNullable<HistorySummary["present"]>["traces"] = state.reponses && monde.siteIds.flatMap((siteId, i) => {
     const ici = state.sites[i].founded ? tracesDeLaVille(state, i) : [];
@@ -255,6 +275,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[siteId, marques] as [string, typeof marques]];
   });
 
+  // V4-219 : ce que la loi fait de la servitude, et les villes où des gens sont tenus ou vendus.
+  const sv = state.servitude;
+  const bondage: NonNullable<HistorySummary["present"]>["bondage"] = sv && {
+    laws: state.states.flatMap((s, e) => (s.founded && s.mort === null ? [[s.id, [...sv.formes[e]]] as [string, number[]]] : [])),
+    towns: monde.siteIds.flatMap((siteId, i) => {
+      const part = state.sites[i].founded ? Math.round(100 * sv.asservis[i]) : 0;
+      const marche = MARCHES_AUX_CAPTIFS.indexOf(marcheDe(state, monde, i));
+      return part === 0 && marche === 0 ? [] : [[siteId, part, state.states[sv.origine[i]]?.id ?? null, marche] as [string, number, string | null, number]];
+    }),
+  };
   // V4-42 : les puissances en place, la magie des villes, les terres marquées, et ce qui a marqué la magie du monde.
   const pui = state.puissances;
   const surnaturel: Partial<Pick<NonNullable<HistorySummary["present"]>, "powers" | "magic" | "hallows" | "prodigies">> = pui
@@ -267,6 +297,16 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     : {};
 
   const foi = state.religions && croyancesAuPresent(state, monde);
+
+  // V4-39 : les classes et les institutions de chaque ville qui vit.
+  const societies: NonNullable<HistorySummary["present"]>["societies"] =
+    state.societe &&
+    monde.siteIds.flatMap((siteId, i) => {
+      if (!state.sites[i].founded) return [];
+      const s = societeDeLaVille(state, monde, i, guerreDe.has(state.states[state.politique.maitre[i]]?.id ?? ""));
+      const institutions = s.institutions.map((x) => [CLES_D_INSTITUTIONS.indexOf(x.key), x.since, x.force, ORIGINES_D_INSTITUTION.indexOf(x.origin)] as [number, number, number, number]);
+      return [[siteId, s.classes, institutions] as [string, number[], typeof institutions]];
+    });
 
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
@@ -307,7 +347,7 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(ancestry ? { ancestry } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...surnaturel, ...(societies ? { societies } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}), ...(edicts.length > 0 ? { edicts } : {}), ...(vice ? { vice } : {}), ...(state.routes?.foireDepuis ? { passages: ceuxQuiViennent(world, monde, state) } : {}), ...(state.bandes ? { bands: bandesDuPresent(world, monde, state) } : {}) };
 }
 
 /** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
@@ -333,4 +373,26 @@ function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNull
   });
   const creeds = [...rangs.keys()].map((k): [string, string, string | null, number[]] => [r.ids[k], r.noms[k], r.racine[k] === k ? null : r.noms[r.racine[k]], r.ecarts[k]]);
   return { creeds, faiths };
+}
+
+/** V4-215 — ce que les villes de la carte voient du calendrier des passages : leur foire, leurs pèlerins, les réfugiés qui y arrivent. */
+function ceuxQuiViennent(world: AbstractWorld, monde: Simulation["monde"], state: Simulation["state"]): NonNullable<NonNullable<HistorySummary["present"]>["passages"]> {
+  const noms = new Map([...world.sites, ...(world.freeSites ?? [])].map((s) => [s.id, s.name]));
+  const surLaCarte = new Set(world.sites.map((s) => s.id));
+  return passagesDe(world, monde, state).flatMap((p) => {
+    const genre = GENRES_DE_PASSAGE.indexOf(p.genre);
+    if (p.genre === "foire") return [[genre, p.ville, p.semaines, null] as [number, string, number[] | null, string | null]];
+    if (p.genre === "pelerinage") return [[genre, p.ville, p.semaines, state.religions?.noms[state.religions.ids.indexOf(p.religionId ?? "")] ?? null] as [number, string, number[] | null, string | null]];
+    if (p.genre === "refugies") return p.liens.map((l) => [genre, l.vers, p.semaines, noms.get(p.ville) ?? null] as [number, string, number[] | null, string | null]);
+    return [];
+  }).filter(([, ville]) => surLaCarte.has(ville));
+}
+
+/** V4-216 — les bandes vivantes, pour les villes qui en parlent. */
+function bandesDuPresent(world: AbstractWorld, monde: Simulation["monde"], state: Simulation["state"]): NonNullable<NonNullable<HistorySummary["present"]>["bands"]> {
+  const langues = languesDuMonde(world);
+  return (state.bandes ?? []).map((b) => {
+    const vue = bandeAuPresent(world, monde, state, b, langues);
+    return [b.id, GENRES_DE_BANDE.indexOf(b.genre), CAUSES_DE_BANDE.indexOf(b.cause), vue.villeId, b.effectif, vue.chefs, b.liens.map((j, k) => [monde.siteIds[j], vue.vers[k]] as [string, string]), vue.ville];
+  });
 }

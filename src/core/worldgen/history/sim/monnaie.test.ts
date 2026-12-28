@@ -71,11 +71,11 @@ describe("la monnaie au présent", () => {
   const etat = sim.state.states.findIndex((s) => s.founded);
 
   it("le résumé garde les seules monnaies affaiblies, et une ville de l'État les lit", () => {
-    expect(presentDeLaSimulation(sim).money).toBeUndefined();
+    expect(presentDeLaSimulation(sim, MONDE_ESSAI).money).toBeUndefined();
     const state = structuredClone(sim.state);
     state.monnaie!.prix[etat] = 1.623;
     state.monnaie!.altereeEn[etat] = 290;
-    const present = presentDeLaSimulation({ ...sim, state });
+    const present = presentDeLaSimulation({ ...sim, state }, MONDE_ESSAI);
     const id = state.states[etat].id;
     expect(present.money).toEqual([[id, 1.62, `debasement:290:${id}`]]);
     const resume = simulateHistory(MONDE_ESSAI, { years: 100 }).summary!;

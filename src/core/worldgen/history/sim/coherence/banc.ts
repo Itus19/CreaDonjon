@@ -41,6 +41,9 @@ export interface Releve {
   /** Les migrations rejouées sur une copie de l'état, tous les cent ans : population avant, et écart absolu après. */
   migrationsAvant: number;
   migrationsEcart: number;
+  /** V4-219 — les hausses de la part asservie d'une ville, et celles qu'aucune entrée de l'année n'explique. */
+  haussesDeServitude: number;
+  haussesSansEntree: number;
 }
 
 /** Une simulation passée au banc : le monde, la durée, le résultat et le relevé. */
@@ -96,9 +99,12 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
     guerresVues: new Map(),
     migrationsAvant: 0,
     migrationsEcart: 0,
+    haussesDeServitude: 0,
+    haussesSansEntree: 0,
   };
   let debut: number | null = null;
   const enGuerre = new Set<number>();
+  const asservis = new Float64Array(n);
   const sim = runSimulation(world, {
     years: annees,
     onYear: (state, year) => {
@@ -108,6 +114,14 @@ export function passer(world: AbstractWorld, annees: number, options: { chrono?:
       const pop = state.population.pop;
       const rec = state.recoltes;
       let total = 0;
+      const s = state.servitude;
+      for (let i = 0; s !== undefined && i < n; i++) {
+        if (k > 0 && s.asservis[i] > asservis[i] + 1e-9) {
+          releve.haussesDeServitude += 1;
+          if (s.entreeEn[i] !== year) releve.haussesSansEntree += 1;
+        }
+        asservis[i] = s.asservis[i];
+      }
       for (let i = 0; i < n; i++) {
         if (!state.sites[i].founded) continue;
         total += pop[i];

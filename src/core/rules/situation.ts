@@ -272,6 +272,16 @@ export function allieAuContact(cible: Point | null, allies: readonly { pos: Poin
  * à une de ses sauvegardes (`save`, `save.<car>`) : l'avantage ou le
  * désavantage, le bonus chiffré, les règles qui ont joué.
  */
+/**
+ * V4-247 (Cercle de pouvoir) — la cible `save.success_no_damage` : dans sa situation (contre un sort, un effet magique),
+ * une sauvegarde réussie qui ne réduirait les dégâts que de moitié n'en inflige aucun. L'échec, lui, ne change pas.
+ */
+export const CIBLE_REUSSITE_SANS_DEGATS = "save.success_no_damage";
+
+export function reussiteSansDegatsEnSituation(mods: readonly ModificateurEnSituation[], faits: FaitsDuJet): boolean {
+  return mods.some((m) => m.target === CIBLE_REUSSITE_SANS_DEGATS && m.op === "set" && m.value !== 0 && m.if !== undefined && conditionVaut(m.if, faits));
+}
+
 export function sauvegardeEnSituation(sheet: Pick<DerivedSheet, "situationalModifiers">, ability: Ability, faits: FaitsDuJet): { avantage: Avantage; bonus: number; raisons: string[] } {
   return jetEnSituation(sheet.situationalModifiers, ["save", `save.${ability}`], faits);
 }

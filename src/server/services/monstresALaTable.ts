@@ -2,7 +2,7 @@ import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import "server-only";
 import { auFeuDesCiblesCochees } from "@/src/core/rules/toileQuiBrule";
 import { exposerLesToilesAuFeu } from "@/src/server/services/toileEnFeu";
-import { posOf } from "@/src/server/services/zonesLecture";
+import { posOf, reussiteSansDegatsParLesZones } from "@/src/server/services/zonesLecture";
 import { etatsDeLaSceneDeLaLigne } from "@/src/server/services/zonesLecture";
 import { ETAT_SOUS_SILENCE } from "@/src/core/rules/zones";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
@@ -688,6 +688,14 @@ async function jouer(
   const ciblesDuSort: CibleDeSort[] = [];
   const caracDeLEsquive = mecanique.sauvegarde?.surReussite === "half" ? mecanique.sauvegarde.caracteristique : undefined;
   const esquivesDuSort = caracDeLEsquive ? await esquivesDesCibles(cibles.filter((c) => !aDemander(c, caracDeLEsquive as Ability))) : new Map<string, string[]>();
+  // V4-247 (Cercle de pouvoir) : les cibles qu'un sort pour moitié réussi n'atteint pas (une émanation alliée). Coût : une
+  // lecture des effets du combat, seulement pour un sort pour moitié dont le serveur joue des sauvegardes.
+  const sansDegatsDuSort = caracDeLEsquive
+    ? await (async () => {
+        const jouees = cibles.filter((c) => !aDemander(c, caracDeLEsquive as Ability));
+        return jouees.length > 0 ? reussiteSansDegatsParLesZones(supabase, { campaignId: p.campaignId, lignes: p.lignes, pcEntityIds: pcs, cibles: jouees, callerIsGm: true, faits: faitsDeSauvegarde({ sort: true }) }) : new Set<string>();
+      })()
+    : new Set<string>();
   for (const c of cibles) {
     const caracteristique = mecanique.sauvegarde?.caracteristique ?? caracDesEclats ?? undefined;
     // V4-106 (E6) : un sort, et les états qu'il impose.
@@ -709,7 +717,7 @@ async function jouer(
       // V4-154 : un PJ joué par une personne fait sa sauvegarde lui-même (sa réaction, le Contre-charme d'un allié).
       ...((mecanique.genre === "save" || caracDesEclats !== null) && caracteristique && aDemander(c, caracteristique) ? { demandee: true as const } : {}),
       // V4-197 (Esquive cavalière) : l'Esquive totale reçue d'une aura de PJ.
-      ...(esquivesDuSort.has(c.id) ? { derobade: { conditions: etatsDe(c), evasion: esquivesDuSort.get(c.id)! } } : {}),
+      ...(esquivesDuSort.has(c.id) || sansDegatsDuSort.has(c.id) ? { derobade: { conditions: etatsDe(c), evasion: esquivesDuSort.get(c.id) ?? [], ...(sansDegatsDuSort.has(c.id) ? { reussiteSansDegats: true } : {}) } } : {}),
       // V4-151 : ses PV, que lit un mot de pouvoir.
       ...(c.hp_current !== null && c.hp_max !== null ? { pv: { current: c.hp_current, max: c.hp_max, temp: c.temp_hp ?? 0 } } : {}),
     });

@@ -7,6 +7,7 @@ import { tirage } from "./couches";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import type { MondeSim } from "./monde";
 import { guerresDUneAnnee, type StateSim, type WorldSimState } from "./etat";
+import { centresDesReligions, cheminsVers } from "./pelerinages";
 
 /**
  * V3.2-199 (spec §5.8), V4-52 (spec §25) — la couche des religions : par
@@ -39,6 +40,12 @@ export const GLISSEMENT_INSTABLE = 0.03;
 export const STABILITE_REPRESSIVE = 0.3;
 /** Une religion organisée gagne tant par an dans les villes reliées où elle est minoritaire. */
 export const PROSELYTISME = 0.005;
+/** V4-215 — un pèlerinage fait gagner tant par an à sa religion, dans les villes de son chemin. */
+export const PELERINAGE = 0.001;
+/** Compté tous les tant d'ans, d'autant d'années d'un coup : suivre chaque chemin coûte, et rien ne presse. */
+const PAS_DES_PELERINS = 25;
+/** Une ville presque toute acquise ne gagne plus rien des pèlerins. */
+const PRESQUE_TOUTE = 0.999;
 /** La guerre qui peut diviser une religion dure depuis au moins tant d'années. */
 export const GUERRE_DU_SCHISME = 5;
 /** Le glissement et le prosélytisme se font tous les tant d'ans, d'autant d'années d'un coup. */
@@ -122,6 +129,8 @@ export interface TravailReligions {
   indiceDe: Map<string, number>;
   /** La religion de la carte de chaque ville (indice), −1 : aucune ou hors carte. */
   carte: Int32Array;
+  /** V4-215 — le centre de chaque religion d'après la carte (indice de ville), −1 : inconnu. */
+  centres: Int32Array;
   /** Le début de la fenêtre de convergence (`Infinity` après le présent). */
   convergence: number;
   /** Le nom de chaque ville, pour nommer un courant (« Rite de … »). */
@@ -193,6 +202,7 @@ export function travailReligions(world: AbstractWorld, monde: MondeSim, state: W
       const rid = religionDe.get(id);
       return rid === undefined ? -1 : (indice.get(rid) ?? -1);
     }),
+    centres: Int32Array.from(world.religions ?? [], (rel) => (rel.centerSiteId === null ? -1 : monde.siteIds.indexOf(rel.centerSiteId))),
     convergence: Infinity,
     debutDuJournal: 0,
     chances: { ...CHANCES },
@@ -424,15 +434,21 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     }
   }
 
+  if ((year - state.startYear) % PAS_DES_PELERINS === 0) repandreParLesPelerins(state, r, monde, t);
+
   // 3. Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions.
-  if (year < t.convergence) return;
-  const derniere = state.presentYear - year <= 1;
-  for (let i = 0; i < n; i++) {
+  if (year >= t.convergence) reprendreLaCarte(state, r, t, state.presentYear - year <= 1);
+}
+
+/** La famille de la carte reprend `RELIGION_PAS` de son retard sur `PART_DE_LA_CARTE` dans chaque ville ; `entier`, tout son retard. */
+function reprendreLaCarte(state: WorldSimState, r: ReligionsSim, t: TravailReligions, entier: boolean): void {
+  const C = r.capacite;
+  for (let i = 0; i < t.carte.length; i++) {
     const kc = t.carte[i];
     if (kc < 0 || !state.sites[i].founded) continue;
     let avant = 0;
     for (let k = 0; k < r.ids.length; k++) if (r.racine[k] === kc) avant += r.parts[i * C + k];
-    if (avant < PART_DE_LA_CARTE) glisserLaFamille(r, i, kc, avant, (derniere ? 1 : RELIGION_PAS) * (PART_DE_LA_CARTE - avant));
+    if (avant < PART_DE_LA_CARTE) glisserLaFamille(r, i, kc, avant, (entier ? 1 : RELIGION_PAS) * (PART_DE_LA_CARTE - avant));
   }
 }
 
@@ -480,6 +496,18 @@ function glisserLaFamille(r: ReligionsSim, i: number, famille: number, avant: nu
   for (let k = 0; k < r.ids.length; k++) r.parts[base + k] *= r.racine[k] === famille ? (avant > 0 ? apres / avant : 0) : autres;
   if (avant <= 0) r.parts[base + famille] = apres;
   r.parts[base + r.capacite - 1] *= autres;
+}
+
+/** V4-215 — les pèlerins parlent en chemin : leur religion gagne un peu dans les villes qu'ils traversent. */
+function repandreParLesPelerins(state: WorldSimState, r: ReligionsSim, monde: MondeSim, t: TravailReligions): void {
+  const premieres = Int32Array.from(monde.siteIds, (_, i) => (state.sites[i].founded ? religionPremiere(r, i) : -1));
+  const vivantes = (i: number, j: number) => state.sites[i].founded && state.sites[j].founded;
+  centresDesReligions(state, premieres, t.centres).forEach((centre, k) => {
+    if (centre < 0) return;
+    for (const { de } of cheminsVers(monde, centre, (i) => premieres[i] === k, vivantes)) {
+      if (r.parts[de * r.capacite + k] < PRESQUE_TOUTE) glisser(r, de, k, PAS_DES_PELERINS * PELERINAGE);
+    }
+  });
 }
 
 /** V4-231 — pourquoi la religion d'un État change : sa cour a changé de ville, le présent de la carte revient, ou une foi venue d'ailleurs. */
@@ -551,6 +579,8 @@ export function stepCourants(state: WorldSimState, year: number, graine: number,
   if (r === undefined) return;
   if ((year - state.startYear) % PAS_DU_BILAN === 0 && year > state.startYear) bilan(state, year, graine, t, emit);
   naissances(state, year, graine, monde, t, journal, emit);
+  // Des gens ont pu changer de ville après la couche des religions (exil, captifs) : la dernière année, la carte a le dernier mot.
+  if (year >= t.convergence && state.presentYear - year <= 1) reprendreLaCarte(state, r, t, true);
 }
 
 /** Les courants nés l'an dernier, relus de l'état (une histoire reprise au présent n'a plus le journal d'avant), là où ils sont les premiers. */

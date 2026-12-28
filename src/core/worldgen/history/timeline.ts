@@ -1,5 +1,7 @@
+import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
+import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -492,6 +494,60 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    // V4-220 — un fait de la partie que l'histoire a retenu.
+    if (event.kind === "played_fact") {
+      const ville = event.siteId === null ? null : (siteName.get(event.siteId) ?? event.siteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
+        summary: event.title !== null && ville ? `À ${ville}.` : "",
+        visibility,
+        scope: event.fact === "haut_fait" ? "notable" : "detail",
+      };
+    }
+    // V4-214 — un chemin se fait ou se perd.
+    if (event.kind === "road_built" || event.kind === "road_lost") {
+      const [a, b] = event.siteIds.map((id) => siteName.get(id) ?? id);
+      const route = event.kind === "road_built" ? event.to === "road" : event.to === "trail";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: event.kind === "road_built" ? `${route ? "Une route" : "Un sentier"} entre ${a} et ${b}` : route ? `La route entre ${a} et ${b} se perd` : `Le chemin entre ${a} et ${b} s'efface`,
+        summary: event.kind === "road_built" ? (route ? "Le sentier d'autrefois, foulé par des générations, porte maintenant les chariots." : "On repasse là où le chemin s'était effacé.") : route ? "Trop peu de monde y passe encore : il n'en reste qu'un sentier." : "",
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-215 — une foire naît ou se tait.
+    if (event.kind === "fair_founded" || event.kind === "fair_lost") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      const nait = event.kind === "fair_founded";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "economy",
+        title: nait ? `La première foire ${de(ville)}` : `La foire ${de(ville)} ne se tient plus`,
+        summary: nait ? "Une semaine par an, toujours la même, les marchands y viennent de loin." : `Elle se tenait depuis l'an ${event.since}.`,
+        visibility,
+        scope: "detail",
+      };
+    }
+    // V4-216 — une bande, de sa naissance à sa fin.
+    if (event.kind === "band") {
+      const ville = siteName.get(event.siteId) ?? event.siteId;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year, event.endYear),
+        kind: "war",
+        title: `${capitalize(BANDE_FR[event.band].une)} autour ${de(ville)}`,
+        summary: `Jusqu'à ${event.size} personnes.${event.end === null ? "" : ` ${FIN_DE_BANDE_FR[event.end]}`}`,
+        visibility,
+        scope: event.end === "seigneur" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "faith") {
       return {
         id: `history:${idOf(event)}`,
@@ -570,6 +626,41 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };
     }
+    // V4-219 — la servitude : une révolte, un édit, un retour ; toujours sobrement.
+    if (event.kind === "servile_revolt") {
+      const morts = event.deaths >= 10 ? ` ${milliers(event.deaths)} morts.` : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Révolte d'esclaves à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${event.freed ? "Les gens que la ville tenait brisent leurs fers et partent libres." : "Les gens que la ville tenait se soulèvent ; leurs maîtres l'emportent."}${morts}`,
+        visibility,
+        scope: event.deaths >= 1_000 || event.freed ? "major" : "notable",
+      };
+    }
+    if (event.kind === "abolition") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Abolition de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "Plus personne n'y appartient à personne ; des maîtres ruinés ne le pardonnent pas.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "servitude_restored") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Retour de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "La guerre est gagnée, le trésor est vide : les captifs paieront.",
+        visibility,
+        scope: "major",
+      };
+    }
     // V4-42 — une puissance vient, ou finit ; un sortilège tourne mal.
     if (event.kind === "power_rise" || event.kind === "power_end") {
       const pres = siteName.get(event.siteId) ?? event.siteId;
@@ -595,6 +686,32 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    // V4-39 — les institutions d'une ville : ce qui les fonde, ce qui les finit.
+    if (event.kind === "institution_founded") {
+      const def = INSTITUTIONS[event.institution];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${def.nom} : ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : "Les gens de la ville la voulaient.",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "institution_ended") {
+      const def = INSTITUTIONS[event.institution];
+      const age = event.year - event.since;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Disparition : ${def.nom}, ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${PHRASE_DE_FIN[event.reason]}${age >= 50 ? ` C'était là depuis ${age} ans.` : ""}`,
+        visibility,
+        scope: age >= 200 ? "notable" : "detail",
       };
     }
     if (event.kind === "town_renamed") {

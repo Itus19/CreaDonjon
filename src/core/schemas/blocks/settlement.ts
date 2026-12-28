@@ -1,10 +1,14 @@
+import { zSocietePresente } from "../../worldgen/societe";
+import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
+import { zBandeDeVille } from "../../worldgen/bandes";
 import { FOIS_MAX, zFoiDeVille } from "../../worldgen/courants";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
 import { PLACES_DE_LA_MAGIE, zPuissancePresente, zTerreMarquee } from "../../worldgen/puissances";
 import { zMores } from "../../worldgen/moeurs";
+import { GENRES_DE_PASSAGE, SEMAINES_PAR_AN } from "../../worldgen/passages";
 import { zLangue } from "../../worldgen/langue";
 import { NATURES_DE_RUINE, zRessources } from "../../worldgen/milieu";
 import { TRACES_MAX, zTracePresente } from "../../worldgen/reponses";
@@ -75,6 +79,17 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /**
+   * V4-32 : de quels peuples descendent ses gens, et la graine qui donne à
+   * chacun son visage (`repartitionsDeLaVille`). `climate` : celui de leur
+   * pays, en °C. Facultatif : absent d'une histoire plus ancienne.
+   */
+  ancestry: z
+    .object({
+      seed: z.number().int().min(0).max(0xffffffff),
+      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable() })).min(1).max(40),
+    })
+    .optional(),
   /** V4-37 : la langue du peuple le plus nombreux, pour nommer qui l'on y croise. */
   tongue: zLangue.optional(),
   /** V4-36 : ses lois, ses coutumes et ses savoirs nés des crises, le plus vif d'abord. Facultatif, comme les mœurs. */
@@ -87,6 +102,10 @@ export const zSettlementHistoryPresent = z.object({
   edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
   scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
+  /** V4-219 : ce que la loi de son État fait de la servitude, les gens qui y sont tenus, d'où ils viennent, et si l'on en vend. */
+  bondage: zServitudePresente.optional(),
+  /** V4-39 : les parts de ses classes, et ses institutions, la plus forte d'abord. */
+  society: zSocietePresente.optional(),
   /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
   faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
   /** V4-42 : la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée. */
@@ -97,6 +116,17 @@ export const zSettlementHistoryPresent = z.object({
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */
   memory: z.array(z.tuple([z.number().int(), z.string().min(1).max(200)])).max(12).optional(),
+  /**
+   * V4-215 : ceux qui viennent ici à date fixe (la foire, le pèlerinage) ou
+   * tant qu'un fléau dure (les réfugiés). Facultatif : absents d'une histoire
+   * plus ancienne, où la foire reste un tirage de la semaine.
+   */
+  passages: z
+    .array(z.object({ genre: z.enum(GENRES_DE_PASSAGE), weeks: z.array(z.number().int().min(0).max(SEMAINES_PAR_AN - 1)).max(4).nullable(), from: z.string().min(1).max(200).nullable() }))
+    .max(40)
+    .optional(),
+  /** V4-216 : les bandes qui tiennent une de ses routes. Facultatif : absentes d'une histoire plus ancienne. */
+  bands: z.array(zBandeDeVille).max(16).optional(),
   /**
    * V4-217 : la part de ceux qui consomment une drogue, le poids des tripots,
    * maisons closes et combats, et la loi de l'État sur chacun des quatre

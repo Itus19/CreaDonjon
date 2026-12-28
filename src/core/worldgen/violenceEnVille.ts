@@ -7,6 +7,7 @@ import { MORES_AXES, type MoresAxis } from "./moeurs";
 import { effectiveEquilibrium, initialRegime, type RegimeValues } from "./regime";
 import type { CleDeTrace } from "./reponses";
 import { deriveSeed } from "./seed";
+import { admetUneFormeDure, INTERDITE, interditTout, statutDeForme, type ServitudePresente } from "./servitude";
 import type { FormeDeMarque, MarqueDeViolence } from "./violence";
 
 /**
@@ -56,6 +57,7 @@ export function violenceDeLaVille(ville: SettlementBlockData, regime?: RegimeVal
   const faim = h?.famine && h.famine.end === null ? h.famine.force : 0;
   const foule = ville.population >= FOULE ? 1 : 0;
   const guerre = h?.war ? 1 : 0;
+  const tenus = h?.bondage;
   const recent = annee == null ? 0 : Math.max(0, ...(h?.scars ?? []).filter((m) => m.form === "sack" && annee - m.year < SAC_RECENT).map((m) => m.force / 10));
 
   const termes: Record<FormeDeViolence, Array<[string, number]>> = {
@@ -93,6 +95,8 @@ export function violenceDeLaVille(ville: SettlementBlockData, regime?: RegimeVal
     ],
     servitude: [
       ["la servitude pour dettes", trace("debt_bondage", 0.55)],
+      ["des gens tenus par d'autres", tenus ? Math.min(0.7, 0.2 * Math.sign(tenus.share) + (2.5 * tenus.share) / 100) : 0],
+      ["un marché où l'on vend des gens", tenus?.market === "open" ? 0.15 : tenus?.market === "hidden" ? 0.05 : 0],
       ["des lois contre une minorité", trace("persecution", 0.12)],
       ["la guerre et ses captifs", 0.12 * guerre],
       ["la misère", 0.08 * misere],
@@ -115,13 +119,13 @@ export function violenceDeLaVille(ville: SettlementBlockData, regime?: RegimeVal
       .sort((x, y) => y[1] - x[1])
       .slice(0, 2)
       .map(([mot]) => mot);
-    formes[f] = { niveau: Math.round(niveau * 100) / 100, causes, statut: statutDe(f, r, axe, traces, loi ?? null) };
+    formes[f] = { niveau: Math.round(niveau * 100) / 100, causes, statut: statutDe(f, r, axe, traces, loi ?? null, tenus) };
   }
   const niveaux = FORMES_DE_VIOLENCE.map((f) => formes[f].niveau);
   return { formes, total: Math.round((0.5 * Math.max(...niveaux) + (0.5 * niveaux.reduce((a, b) => a + b, 0)) / niveaux.length) * 100) / 100 };
 }
 
-function statutDe(f: FormeDeViolence, r: RegimeValues, axe: (a: MoresAxis) => number, traces: ReadonlySet<CleDeTrace>, loi: LoiDeLaVille | null): StatutDeViolence {
+function statutDe(f: FormeDeViolence, r: RegimeValues, axe: (a: MoresAxis) => number, traces: ReadonlySet<CleDeTrace>, loi: LoiDeLaVille | null, tenus: ServitudePresente | undefined): StatutDeViolence {
   switch (f) {
     case "private":
       return loi?.peines.assault === "tolerated" || axe("warlike") >= 0.4 ? "admitted" : axe("freedom") <= -0.3 ? "hushed" : "punished";
@@ -131,7 +135,9 @@ function statutDe(f: FormeDeViolence, r: RegimeValues, axe: (a: MoresAxis) => nu
     case "power":
       return traces.has("charter") || axe("freedom") >= 0.3 ? "hushed" : "admitted";
     case "servitude":
-      return traces.has("debt_bondage") ? "admitted" : "hushed";
+      // V4-219 : la loi de l'État le dit ; une histoire plus ancienne n'a que la trace des dettes.
+      if (traces.has("debt_bondage") || (tenus && admetUneFormeDure(tenus.law))) return "admitted";
+      return tenus && interditTout(tenus.law) ? "punished" : "hushed";
     case "war":
       return "admitted";
   }
@@ -361,7 +367,7 @@ export function facteurDeViolence(key: string, present: SettlementHistoryPresent
   const forme = FORME_DE_L_EVENEMENT[key];
   if (forme === undefined) return 1;
   const a = (k: CleDeTrace) => present?.traces?.some((t) => t.key === k) === true;
-  if (forme === "servitude") return a("debt_bondage") ? 1 : 0;
+  if (forme === "servitude") return a("debt_bondage") || (present?.bondage && present.bondage.share >= 1 && statutDeForme(present.bondage.law, "penal_labour") !== INTERDITE) ? 1 : 0;
   if (!present) return 1;
   const axe = (x: MoresAxis) => (present.mores ? present.mores[MORES_AXES.indexOf(x)] / 10 : 0);
   const faim = present.famine && present.famine.end === null ? present.famine.force : 0;
