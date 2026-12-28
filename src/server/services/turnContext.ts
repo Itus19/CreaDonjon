@@ -1,6 +1,6 @@
 import "server-only";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDesMoeurs } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDesFois, secretDeLaTerre, secretDesPuissances, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listPartOfRelationsForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -262,9 +262,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[] }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null> }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [] };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map() };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -367,7 +367,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames };
+  return { npcs, secrets, trueNames, ages: ageById };
 }
 
 /**
@@ -412,7 +412,7 @@ async function resolveElsewhere(
  */
 async function resolveLifeNews(
   supabase: TypedClient,
-  params: { scene: SceneState; playerEntityId: string; npcs: TurnContextNpc[] }
+  params: { scene: SceneState; playerEntityId: string; npcs: TurnContextNpc[]; violenceCrue: () => Promise<boolean> }
 ): Promise<string[]> {
   const news = nouvellesNonDites(params.scene);
   if (news.length === 0) return [];
@@ -422,9 +422,10 @@ async function resolveLifeNews(
     const [entities, knownAs] = await Promise.all([listEntitiesByIds(supabase, missing), knownAsByTarget(supabase, params.playerEntityId)]);
     for (const e of entities) known.set(e.id, knownAs.get(e.id) ?? e.name);
   }
+  const crue = news.some((n) => n.change === "event") && (await params.violenceCrue());
   return news.flatMap((n) => {
     const name = n.name ?? known.get(n.id);
-    return name ? [phraseDeNouvelle(name, n.change)] : [];
+    return name ? [phraseDeNouvelle(name, n.change, crue)] : [];
   });
 }
 
@@ -916,14 +917,15 @@ export async function buildSoloTurnContext(
       return null;
     }
   );
-  const scenesIntimes = memoOnce(async () => parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit.scenes_intimes);
+  const recit = memoOnce(async () => parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId)).recit);
+  const scenesIntimes = async () => (await recit()).scenes_intimes;
 
   // V3.2-28 : l'IA ne voit avec le personnage que ceux de sa pièce ; les autres, à part.
   const [locationEntity, presents, allQuests, history, player, money, locationPage, moveTargets, elsewhere, weatherCtx] = await Promise.all([
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
     listQuestsForWorld(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -966,7 +968,15 @@ export async function buildSoloTurnContext(
   const secretsDesEsquisses = (scene ? esquissesIci(scene) : []).flatMap((s) => (s.trueName ? [{ name: s.name, text: vraiNomSecret(s.trueName) }] : []));
   // V3.2-201 : ce qui a changé dans la ville depuis la dernière visite, chiffres et causes lointaines, que seul le MJ sait.
   const retour = scene?.retourEnVille && scene.life?.cityId === scene.retourEnVille.cityId && scene.life.locationId === scene.locationId ? [{ name: scene.retourEnVille.nom, text: scene.retourEnVille.secret }] : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene)];
+  // V4-36 : ce que la ville garde de ses crises ; le réglage de la partie n'est lu que si elle en garde quelque chose.
+  const coutumes = secretDesTraces(scene, true).length > 0 ? secretDesTraces(scene, (await recit()).themes_durs) : [];
+  // V4-41 : qui, parmi les présents, a vu de ses yeux l'histoire de la ville.
+  const pnjDIci = realNpcs.map((n) => ({ entityId: n.id, name: n.name, age: presents.ages.get(n.id) ?? null }));
+  const annee = (await today)?.year ?? null;
+  const temoins = secretDesTemoins(scene, annee, pnjDIci);
+  // V4-50 : le moteur a les mêmes faits quels que soient les réglages ; ils disent seulement jusqu'où on les montre.
+  const violence = scene?.life ? secretDeLaViolence(scene, annee, await recit(), pnjDIci) : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...secretDesPuissances(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
   // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose.
   const signes = scene ? await signesDesConsommateurs(supabase, { worldId: params.worldId, scene }) : new Map<string, string>();
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
@@ -974,7 +984,7 @@ export async function buildSoloTurnContext(
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const quests: TurnContextQuest[] = allQuests.filter((q) => q.data.state === "in_progress").map((q) => ({ title: q.label, openObjectives: q.data.objectives.filter((o) => !o.done).map((o) => o.text) }));
-  const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs }) : [];
+  const lifeFacts = scene ? await resolveLifeNews(supabase, { scene, playerEntityId: params.playerEntityId, npcs: realNpcs, violenceCrue: async () => (await recit()).violence_crue }) : [];
 
   // V3.2-106 : la faim et la soif, seulement quand la survie est allumée (la scène ne les garde qu'alors).
   const survie = scene?.survival?.[params.playerEntityId];
@@ -1071,7 +1081,7 @@ export async function buildSoloGmQuestionContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [] }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
     veut("quetes") ? resolveQuests(supabase, params.worldId, lecteurs.joueur) : Promise.resolve([]),
     resolveRecentHistory(supabase, params.sessionId, null),
     resolvePlayer(supabase, { playerEntityId: params.playerEntityId, campaignId: params.campaignId, hpMax: null, lecteurs, today, scenesIntimes }),

@@ -127,6 +127,8 @@ async function* lignesDeDonnees(corps: ReadableStream<Uint8Array>): AsyncGenerat
  */
 export class OpenAiCompatibleProvider implements AiProvider {
   readonly model: string;
+  /** V4-26 — l'hôte et le port du serveur local : un seul modèle à la fois y répond. */
+  readonly file?: string;
   private readonly baseUrl: string;
   private readonly contextWindow: number;
   private readonly embedDim: number;
@@ -153,6 +155,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
     this.silenceMs = config.silenceMs ?? SILENCE_LOCAL_MS;
     this.premierMotMs = config.premierMotMs ?? PREMIER_MOT_LOCAL_MS;
     this.isLocal = estAdresseLocale(this.baseUrl);
+    if (this.isLocal) this.file = new URL(this.baseUrl).host;
   }
 
   private headers(): Record<string, string> {
@@ -195,8 +198,9 @@ export class OpenAiCompatibleProvider implements AiProvider {
     return res;
   }
 
-  private async post(chemin: string, body: unknown): Promise<unknown> {
-    return this.lireJson(await this.ouvrir(chemin, body, AbortSignal.timeout(this.timeoutMs)));
+  private async post(chemin: string, body: unknown, ceder?: AbortSignal): Promise<unknown> {
+    const delai = AbortSignal.timeout(this.timeoutMs);
+    return this.lireJson(await this.ouvrir(chemin, body, ceder ? AbortSignal.any([delai, ceder]) : delai));
   }
 
   private async lireJson(res: Response): Promise<unknown> {
@@ -253,9 +257,9 @@ export class OpenAiCompatibleProvider implements AiProvider {
    * est rappelé une fois sans eux, et ne les reçoit plus ensuite : le jeu ne
    * perd jamais un tour pour ça.
    */
-  private async chat(body: Record<string, unknown>): Promise<OpenAiChatCompletionResponse> {
+  private async chat(body: Record<string, unknown>, ceder?: AbortSignal): Promise<OpenAiChatCompletionResponse> {
     try {
-      return (await this.post("/chat/completions", body)) as OpenAiChatCompletionResponse;
+      return (await this.post("/chat/completions", body, ceder)) as OpenAiChatCompletionResponse;
     } catch (erreur) {
       const refus = erreur instanceof AiProviderError && (erreur.status === 400 || erreur.status === 422);
       if (!refus || !("chat_template_kwargs" in body)) throw erreur;
@@ -264,7 +268,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       const sansEux = { ...body };
       delete sansEux.chat_template_kwargs;
       delete sansEux.reasoning_effort;
-      return (await this.post("/chat/completions", sansEux)) as OpenAiChatCompletionResponse;
+      return (await this.post("/chat/completions", sansEux, ceder)) as OpenAiChatCompletionResponse;
     }
   }
 
@@ -383,7 +387,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
   private async completeStructured(request: CompletionRequest, outil: AiToolDefinition): Promise<CompletionResult> {
     const body = this.baseBody(request);
     body.response_format = { type: "json_schema", json_schema: { name: outil.name, strict: true, schema: outil.inputSchema } };
-    const data = await this.chat(body);
+    const data = await this.chat(body, request.signal);
     const contenu = data.choices?.[0]?.message?.content ?? "";
     const input = parseStructuredContent(contenu);
     return {
@@ -412,7 +416,7 @@ export class OpenAiCompatibleProvider implements AiProvider {
       body.tool_choice = "auto";
     }
 
-    const data = await this.chat(body);
+    const data = await this.chat(body, request.signal);
     const message = data.choices?.[0]?.message;
     const toolCalls: AiToolCall[] = (message?.tool_calls ?? []).map((tc) => ({
       name: tc.function.name,

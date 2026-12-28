@@ -12,7 +12,7 @@ const resume = simulateHistory(MONDE_ESSAI, { years: 300 }).summary!;
 const lois = (loi: number) => ({ states: resume.present!.states.map(([id]): [string, [number, number, number, number]] => [id, [loi, 0, 0, 0]]), towns: [] });
 const interdit = commerceDuMonde(MONDE_ESSAI, { ...resume, present: { ...resume.present!, vice: lois(INTERDIT) } });
 const libre = commerceDuMonde(MONDE_ESSAI, { ...resume, present: { ...resume.present!, vice: lois(LIBRE) } });
-const site = MONDE_ESSAI.sites.find((s) => interdit.nommee(s.id, "opium")?.interdite)!;
+const site = MONDE_ESSAI.sites.find((s) => interdit.nommee(s.id, "opium")?.politique === "ban")!;
 
 function scene(placeType: string, lieu = "lieu", users = 0.3): SceneState {
   const settlement = { ...site.settlement, siteId: site.id, history_present: { stability: 0.8, famine: null, epidemic: null, refugees: 0, war: null, vice: { users, weight: 0.1, laws: [INTERDIT, 0, 0, 0] } } };

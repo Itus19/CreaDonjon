@@ -3,6 +3,8 @@ import { simulateHistoryParSiecles } from "../history/simulate";
 import { aLaFin, type AvancementDuCalcul } from "../history/sim/pas";
 import { worldToExport } from "../toWorldExport";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
+import { avecLesEspeces } from "./peuples";
+import type { EspeceDePeuple } from "../longevite";
 import { azgaarToMapGeometry } from "./geometry";
 import { WORLD_AGE_MAX, WORLD_AGE_MIN } from "./bornes";
 import { GREGORIAN_CALENDAR } from "../../calendar/defaultCalendar";
@@ -46,17 +48,19 @@ export function historyYears(presentYear: number, anchorStartYears: readonly num
  * La graine vient de la carte, donc la même carte donne le même monde.
  * V3.2-184 : `years`, l'âge du monde choisi sur l'écran « Nouvelle partie ».
  */
+/** V4-41 : `especes`, l'espèce choisie pour chaque peuple (`c-1`…). */
+export type OptionsDeCarte = { years?: number; instantane?: boolean; especes?: Record<string, EspeceDePeuple> };
 export type ExportDeCarte = { data: WorldExport; summary: AzgaarWorldSummary; instantane?: SimSnapshot };
 
-export function azgaarFileToWorldExport(json: unknown, options: { years?: number; instantane?: boolean } = {}): ExportDeCarte {
+export function azgaarFileToWorldExport(json: unknown, options: OptionsDeCarte = {}): ExportDeCarte {
   return aLaFin(azgaarFileToWorldExportParSiecles(json, options));
 }
 
 /** V3.2-197 — le même import, rendu siècle par siècle pendant la simulation de l'histoire (Web Worker, ou fil principal par tranches). */
-export function* azgaarFileToWorldExportParSiecles(json: unknown, options: { years?: number; instantane?: boolean } = {}): Generator<AvancementDuCalcul, ExportDeCarte> {
+export function* azgaarFileToWorldExportParSiecles(json: unknown, options: OptionsDeCarte = {}): Generator<AvancementDuCalcul, ExportDeCarte> {
   const parsed = zAzgaarExport.safeParse(json);
   if (!parsed.success) throw new Error("Ce fichier n'est pas une carte Azgaar lisible : exportez-la au format JSON « Complet ».");
-  const world = azgaarToAbstractWorld(parsed.data);
+  const world = avecLesEspeces(azgaarToAbstractWorld(parsed.data), options.especes);
   const chronicle = yield* simulateHistoryParSiecles(world, { years: historyYears(world.presentYear, world.anchors.map((a) => a.startYear), options.years), instantane: options.instantane === true });
   const name = parsed.data.info.mapName?.trim() || "Monde Azgaar";
   const data = worldToExport(world, { name, chronicle, geometry: azgaarToMapGeometry(json, world) });
@@ -76,7 +80,7 @@ export function* azgaarFileToWorldExportParSiecles(json: unknown, options: { yea
  * continue de là pendant les absences et les années de jeu. Asynchrone pour
  * la seule compression (`CompressionStream`) ; tourne dans le navigateur.
  */
-export async function azgaarFileToWorldExportAvecInstantane(json: unknown, options: { years?: number } = {}): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
+export async function azgaarFileToWorldExportAvecInstantane(json: unknown, options: Omit<OptionsDeCarte, "instantane"> = {}): Promise<{ data: WorldExport; summary: AzgaarWorldSummary }> {
   return avecLInstantaneGarde(azgaarFileToWorldExport(json, { ...options, instantane: true }));
 }
 

@@ -1,4 +1,4 @@
-# ☐ V4-44 — Les règles de succession et de famille · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-44 — Les règles de succession et de famille · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -13,9 +13,13 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un royaume à partage se divise plus souvent qu'un royaume à aînesse (test sur vingt graines).
-- [ ] Une crise de succession a toujours une cause lisible (test).
+- [x] Un royaume à partage se divise plus souvent qu'un royaume à aînesse (test sur vingt graines).
+- [x] Une crise de succession a toujours une cause lisible (test).
 
 **Dépend de.** V4-35.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026, spec `specs/histoire-du-monde.md` §23).
+- Quatre lois de succession et trois façons de dire qui peut régner, tirées d'après les mœurs de la capitale ; régences, crises, partages, unions et mariages, chacun avec sa cause au journal.
+- Les maisons suivent la loi : élues ou désignées sans usurpation, renversées plus souvent après une crise ; les règnes d'après le présent finissent aux dates jouées.
+- Le trône au présent : une ligne du bloc « Ville », la section « Histoire » de l'État, le récit et les rumeurs.
+- Les traits des enfants restent à V4-33, qui n'est pas encore codé : les traits hérités n'existent pas.

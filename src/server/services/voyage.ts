@@ -33,6 +33,9 @@ import { menacesSurLesRoutes } from "@/src/server/services/menaces";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
+import { avecLaLoiDesDrogues, peageDeLaPorte } from "@/src/core/economie/politiques";
+import { presentDe } from "@/src/core/worldgen/history/present";
+import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { totalValueCp } from "@/src/core/rules/currency";
 import { changeCurrency, readInventorySnapshot } from "@/src/server/services/inventoryActions";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
@@ -295,12 +298,37 @@ export async function preparerLaRoute(
 
   if (pas.arret === "arrivee") {
     const lieu = await pageDeLaVille(supabase, { worldId: p.worldId, userId: p.userId, carte, siteId: pas.voyage.destinationSiteId });
+    const dernier = pas.voyage.troncons[pas.voyage.troncons.length - 1];
+    if (lieu && dernier?.kind !== "sea") faits.push(...(await passerLaPorte(supabase, { lieu, siteId: pas.voyage.destinationSiteId, history: carte.map.history, avecDesBetes: p.charge?.aDesBetes === true, entityId: p.pcEntityId, campaignId: p.campaignId, userId: p.userId })));
     return { minutes: pas.minutes, voyage: undefined, faits, lieu, epuisement };
   }
 
   const route = await pageDeLaRoute(supabase, { worldId: p.worldId, userId: p.userId, timelineId: carte.timelineId, block: carte.block, map: carte.map, troncon: pas.voyage.troncons[pas.voyage.index], noms });
   const troncons = pas.voyage.troncons.map((t, k) => (k === pas.voyage.index && route ? { ...t, roadEntityId: route } : t));
   return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte ? { halte: true as const } : {}) };
+}
+
+/**
+ * V4-87 — le péage à la porte d'une ville dont l'État taxe une denrée. Qui ne
+ * peut pas payer entre quand même : la garde le laisse passer pour cette fois.
+ *
+ * Coût (docs/QUOTAS.md) : une lecture à l'arrivée d'un voyage (le bloc
+ * « Ville », où le MJ a pu régler le commerce) ; l'inventaire et la monnaie
+ * seulement quand il y a un péage.
+ */
+async function passerLaPorte(
+  supabase: TypedClient,
+  p: { lieu: string; siteId: string; history: GeneratedWorldBlockData["history"]; avecDesBetes: boolean; entityId: string; campaignId: string; userId: string }
+): Promise<string[]> {
+  const [bloc] = await listBlocksByTypeForEntities(supabase, [p.lieu], "settlement");
+  const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
+  if (ville && !ville.success) console.error("Bloc settlement illisible, le péage suit l'État", p.lieu, ville.error.issues.slice(0, 3));
+  const present = presentDe(p.siteId, p.history);
+  const prix = peageDeLaPorte(avecLaLoiDesDrogues((ville?.success ? ville.data.policies : undefined) ?? present?.politiques ?? [], present?.vice?.statuts), p.avecDesBetes);
+  if (prix === 0) return [];
+  const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
+  if (paye === true) return [`À la porte de la ville, le personnage paie ${sommeEnMots(prix)} de péage.`];
+  return [`À la porte de la ville, le péage est de ${sommeEnMots(prix)}${paye === false ? ", et la bourse n'y suffit pas" : ` ; ${paye}`} : la garde laisse entrer le personnage pour cette fois.`];
 }
 
 /** La page d'une ville de la carte (ou d'un lieu d'aventure connu, V4-43) : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */
@@ -360,7 +388,7 @@ async function pageDeLaRoute(
 }
 
 /**
- * V3.2-232 — Le passage se paie au départ, en pièces d'argent (le système de
+ * V3.2-232 — Le passage en mer se paie au départ, le péage d'une porte à l'arrivée (V4-87), en pièces d'argent (le système de
  * monnaie rend la monnaie). `true` : payé ; `false` : la bourse ne suffit
  * pas ; une phrase : l'écriture a échoué pour une autre raison (journalisée).
  */
@@ -372,7 +400,7 @@ async function payerLePassage(supabase: TypedClient, p: { entityId: string; camp
   const ecrit = await changeCurrency(supabase, { entityId: p.entityId, delta: { sp: -p.prix }, actorUserId: p.userId, system });
   if (!("error" in ecrit)) return true;
   if (ecrit.error === "insufficient_funds") return false;
-  console.error("Voyage : le passage en mer n'a pas pu être payé", p.entityId, ecrit.error);
+  console.error("Voyage : le passage ou le péage n'a pas pu être payé", p.entityId, ecrit.error);
   return "la bourse n'a pas pu être débitée";
 }
 

@@ -53,6 +53,34 @@ export function consentAuSort(attitude: AttitudeDnd): boolean {
   return ATTITUDES_QUI_CONSENTENT.includes(attitude);
 }
 
+/** Les compétences des tests sociaux (Charisme) : celles que l'Avantage d'une source charmeuse touche. */
+export const COMPETENCES_SOCIALES = ["deception", "intimidation", "performance", "persuasion"] as const;
+
+/**
+ * V4-195 (Charme-personne, état Charmé, brique `source_link.source_social_advantage`) — la créature charmée par
+ * `sourceId` : sa source a l'Avantage aux tests sociaux contre elle. Lu sur ses effets posés (l'état et sa source).
+ */
+export function charmeeParLaSource(effets: readonly { conditions: readonly string[]; source: string }[], sourceId: string): boolean {
+  return effets.some((e) => e.source === sourceId && e.conditions.includes("charmed"));
+}
+
+/** V4-195 : Tromperie, Intimidation, Représentation ou Persuasion. */
+export function estUnTestSocial(skill: string): boolean {
+  return (COMPETENCES_SOCIALES as readonly string[]).includes(skill);
+}
+
+/**
+ * V4-195 (Charmé à la table, esquisse A) — les lignes du combat que `sourceId` a charmées, d'après les effets
+ * déjà lus : les pastilles « Charmé par toi » de l'outil de dés. `porteur` : la clé de la ligne dans les effets.
+ */
+export function lignesCharmeesPar(
+  effets: readonly { bearer: string; conditions: readonly string[]; source: string }[],
+  lignes: readonly { id: string; label: string; porteur: string }[],
+  sourceId: string
+): { id: string; label: string }[] {
+  return lignes.filter((l) => charmeeParLaSource(effets.filter((e) => e.bearer === l.porteur), sourceId)).map((l) => ({ id: l.id, label: l.label }));
+}
+
 export interface CreatureInfluencee {
   attitude: AttitudeDnd;
   /** En combat : son esprit (ADR 0122) ; hors combat, `null`. */

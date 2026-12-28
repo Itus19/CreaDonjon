@@ -133,7 +133,7 @@ Une **contrée** est le pays d'une ville de la carte, comme pour la réserve (§
 - **S'effacer** : la cause partie, la marque perd un degré par siècle. Une guerre de mages est nette, faible au bout d'un siècle, nulle avant trois.
 - **Déborder** : une voisine par la terre, à cent kilomètres au plus, en reçoit quatre dixièmes.
 - **Les sources** : une pour soixante contrées, de une à huit par monde, jamais deux voisines, et une forte pour vingt contrées au plus. Le tirage préfère les volcans, les montagnes, les marais, les glaces et les grandes forêts, loin des villes de plus de 10 000 âmes ; la teinte suit le biome et le relief.
-- **Les faits** : les artefacts de l'histoire (V3.2-199) comptent déjà. Les guerres de mages, les catastrophes magiques, les puissances et les lieux marqués attendent V4-42, qui les ajoutera dans `faitsMagiques` ; leurs règles sont écrites et testées.
+- **Les faits** : les artefacts de l'histoire (V3.2-199) comptent déjà. Les guerres de mages, les catastrophes magiques, les puissances et les lieux marqués viennent de la couche des puissances (V4-42, `histoire-du-monde.md` §26.5), lue par `faitsMagiques` ; leurs règles sont écrites et testées.
 - **Mesures** sur Anteau (681 villes, 2 000 ans, cinq graines) : une à trois contrées fortes, cinq à sept nettes, une quarantaine faibles, donc plus de neuf sur dix sans magie. Un calcul prend 0,5 ms ; la simulation annuelle n'en fait aucun.
 
 **L'apprendre en jeu** (`src/core/nature/terreMarquee.ts`). Rien ne dit d'office qu'une terre est marquée :

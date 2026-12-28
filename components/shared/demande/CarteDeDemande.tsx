@@ -27,7 +27,7 @@ const SECONDAIRE = `${FORME} border border-edge text-ink hover:bg-panel-raised`;
 
 const CADRE = {
   fenetre: "flex flex-col gap-3",
-  fil: "flex w-full max-w-md flex-col gap-2 self-start rounded-2xl border border-accent bg-panel p-3",
+  fil: "flex w-full max-w-md flex-col gap-2 self-start rounded-2xl border bg-panel p-3",
 };
 
 /**
@@ -74,7 +74,7 @@ export default function CarteDeDemande({
   );
 
   return (
-    <section aria-labelledby={idTitre} aria-busy={occupe} className={CADRE[forme]} data-testid="carte-demande">
+    <section aria-labelledby={idTitre} aria-busy={occupe} className={forme === "fil" ? `${CADRE.fil} ${demande.repondue === null ? "border-accent" : "border-edge"}` : CADRE.fenetre} data-testid="carte-demande">
       <h3 id={idTitre} className="text-xs font-medium uppercase tracking-wider text-ink-muted">
         {demande.qui ? t("genreEtQui", { genre, qui: demande.qui }) : genre}
       </h3>

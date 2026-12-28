@@ -190,7 +190,7 @@ export function spellSummary(effects: EffectsBlockData | undefined): SpellSummar
       return def ? { ...empty, ...common, genre: "buff", buff: def } : { ...empty, ...common };
     }
     case "teleport":
-      return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to ?? "seen", companions: first.companions ?? 0 } };
+      return { ...empty, ...common, genre: "teleport", teleport: { range_m: first.range_m, to: first.to === "linked_object" ? "described" : (first.to ?? "seen"), companions: first.companions ?? 0 } };
     default:
       return { ...empty, ...common };
   }

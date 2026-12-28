@@ -92,7 +92,7 @@ vi.mock("@/src/server/services/psyche", async (orig) => ({ ...(await orig<object
 vi.mock("@/src/server/repos/psyche", async (orig) => ({ ...(await orig<object>()), getAttitude: async () => null, upsertAttitude: async () => undefined }));
 vi.mock("@/src/server/services/timeline", async (orig) => ({ ...(await orig<object>()), addTimelineEvent: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/permissions", async (orig) => ({ ...(await orig<object>()), isWorldAdmin: async () => true }));
-vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderForCampaign: async () => null }));
+vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderAnnexe: async () => null }));
 vi.mock("@/src/server/services/tableSettings", async (orig) => {
   const { DEFAULT_TABLE_SETTINGS } = await import("@/src/core/campaigns/tableSettings");
   return { ...(await orig<object>()), readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12, solo_intrigue_density: "turbulent" }) };

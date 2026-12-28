@@ -9,6 +9,7 @@ import { natureAuRang, natureDeLaSaison } from "./sim/nature";
 import { vivreUneSaison } from "./sim/population";
 import { appliquerLesFaits, relierLesGreniers, type FaitQuiPese } from "./sim/faits";
 import { indexerMonde } from "./sim/monde";
+import { poserLesTerres } from "./sim/terres";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
 import { importanceOf, type Cause, type SimEvent } from "./sim/journal";
 
@@ -79,6 +80,7 @@ export function rattraper(p: {
 
   const world = mondeDeLaPartieDe(p.world, p.graineDePartie);
   const monde = indexerMonde(world);
+  poserLesTerres(state, monde);
   const events: SimEvent[] = [];
   const emit = (event: HistoryEvent, cause?: Cause) => events.push({ ...event, importance: importanceOf(event), ...(cause?.kind === "personnage" || cause?.kind === "vie_du_monde" ? { cause } : {}) });
 

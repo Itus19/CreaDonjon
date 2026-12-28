@@ -10,6 +10,7 @@ import { marqueApresActivation } from "@/src/core/rules/abri";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import { SORCERY_INCARNATE, incarneePermise } from "@/src/core/rules/ensorceleur";
 import { estObjetDeSort, objetDeSortDe, PREFIXE_PROPRE_OBJET, reglesDOrigine } from "@/src/core/rules/targeting";
+import { passageDuPortail } from "@/src/core/rules/portail";
 import { areaTargets, feetToPlanMetres, rangeCheck } from "@/src/core/rules/geometry";
 import { consommerDepart, departDisponible, teleportHorsCombatRecent } from "@/src/core/rules/departDeTeleportation";
 import { loadMonsterBlocks } from "@/src/server/services/participantSave";
@@ -81,7 +82,7 @@ import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSave
 import { TAILLES, tailleDe } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
-import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
+import { choixParRegle, clesDesAptitudes, desSurLaCibleDuSort, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
@@ -962,7 +963,7 @@ async function jouerLActivation(
     // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
-    resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    resoudreCible: (target: string) => resolveChoiceTarget(target, choixParRegle(ctx.characterData.choices, sheet.features)),
     ...((r) => (r ? { repartition: r } : {}))(
       params.repartition ??
         (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
@@ -1085,8 +1086,23 @@ async function jouerLActivation(
     }
     const moi = lignesTp.find((p) => p.entity_id === params.entityId);
     const depuis = posDe(moi);
-    const decrit = teleport.to === "described";
+    // V4-247 (Portail arcanique) : on ne voit pas l'arrivée, on la traverse ; elle se tranche comme un lieu décrit.
+    const parLePortail = teleport.to === "linked_object";
+    const decrit = teleport.to === "described" || parLePortail;
     let destinationTp: { x: number; y: number } | undefined = params.destination;
+    if (parLePortail && combatTp && moi && depuis) {
+      const portails = lignesTp.flatMap((l) => {
+        const q = estObjetDeSort(l) && l.summoned_by === moi.id && l.rule_key === params.ruleKey ? posDe(l) : null;
+        return q ? [{ id: l.id, pos: q }] : [];
+      });
+      const autres = lignesTp.flatMap((l) => {
+        const q = l.id === moi.id || estObjetDeSort(l) ? null : posDe(l);
+        return q ? [q] : [];
+      });
+      const passage = passageDuPortail({ ici: depuis, portails, autres });
+      if (!passage.ok) return { ok: false, reason: passage.raison === "pas_de_place" ? "teleport_occupied" : "teleport_too_far", detail: passage.raison };
+      destinationTp = passage.vers;
+    }
     // V4-197 (Esquive des ombres) : en solo, une téléportation enchaînée sur un jet (une réaction, sans phrase qui la
     // place) va loin des adversaires, sur une place libre vue du plan de la pièce ; sans plan, la place se dit au récit.
     const arriveeEnchaineeSolo = async (): Promise<{ x: number; y: number } | undefined> => {
@@ -1193,6 +1209,26 @@ async function jouerLActivation(
       const des = enPlus.dice.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup ?? "untyped" }));
       for (const part of resolveTypedBonusDice(des, t.critical, serverRng)) {
         plan.plan.effects.push({ action: "deal_damage", who: t.who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}), critical: t.critical });
+      }
+    }
+  }
+
+  // V4-195 (Malédiction, à la table) : un sort sans jet d'attaque (à sauvegarde, ou qui blesse d'office) ajoute les dés de
+  // `damage.spell_target` à chaque cible qu'il blesse et que ce personnage a maudite, lancés à part, cible par cible.
+  if (params.spell && combatRow && (sheet.situationalModifiers ?? []).some((m) => m.target === "damage.spell_target")) {
+    const touchees = new Set(touches.map((t) => t.who));
+    const blessees = [...new Set(plan.plan.effects.flatMap((e) => (e.action === "deal_damage" && e.who.startsWith("participant:") && !touchees.has(e.who) && e.amount > 0 ? [e.who] : [])))];
+    if (blessees.length > 0) {
+      const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+      for (const who of blessees) {
+        const ligne = participants.find((x) => `participant:${x.id}` === who);
+        if (!ligne) continue;
+        const faits = marquesSurLaCible(effetsLus, ligne, params.entityId, pcEntityIds);
+        const des = desSurLaCibleDuSort(sheet, { situations: faits.situations, marques: faits.marques });
+        for (const part of resolveTypedBonusDice(des.map((d) => (d.damageType ? d : { ...d, damageType: "untyped" })), false, serverRng)) {
+          if (part.roll.total <= 0) continue;
+          plan.plan.effects.push({ action: "deal_damage", who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}) });
+        }
       }
     }
   }
