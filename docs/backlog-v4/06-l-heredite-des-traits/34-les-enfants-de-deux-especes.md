@@ -1,4 +1,4 @@
-# ☐ V4-34 — Les enfants de deux espèces : les règles de l'une, le physique des deux · `S` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-34 — Les enfants de deux espèces : les règles de l'une, le physique des deux · `S` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,10 +14,18 @@ Thème : [06-l-heredite-des-traits](00-contexte.md) · Index : [BACKLOG_V4.md](.
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] L'enfant de deux espèces a une seule espèce pour le moteur, et les deux ascendances sur sa fiche (test).
-- [ ] Son portrait reçoit des traits des deux parents (test).
-- [ ] Aucune entrée de ruleset n'est créée ni modifiée (règle 18).
+- [x] L'enfant de deux espèces a une seule espèce pour le moteur, et les deux ascendances sur sa fiche (test).
+- [x] Son portrait reçoit des traits des deux parents (test).
+- [x] Aucune entrée de ruleset n'est créée ni modifiée (règle 18).
 
 **Dépend de.** V4-33.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+- **Ce que disent les règles 2024** : rien sur les enfants de deux espèces. Le SRD 5.2.1 ne connaît qu'une espèce par personnage : « Lorsque vous choisissez une espèce, votre personnage reçoit tous les traits spéciaux indiqués pour celle-ci. » L'ancien demi-elfe n'y est plus (il reste dans le SRD 5.1). Le document de l'auteur (90 pages, notes sur le Manuel) ne contient que l'aasimar, sans règle générale. Le choix du 8 décembre ne contredit donc rien.
+- **L'espèce de règles** (`src/core/worldgen/especes.ts`) : celle d'un des deux parents, à graine fixe. Une espèce déjà choisie reste. Deux lignages d'une même espèce n'en font qu'une.
+- **L'ascendance** : un champ facultatif de la fiche, `character.ancestries` (deux au plus, sans migration), que le moteur de règles ne lit pas. La fiche publique, l'en-tête de la fiche et la fiche du solo l'affichent.
+- **Le physique** : chaque trait vient d'un parent ou de l'autre (V4-33), et l'autre espèce laisse une marque visible, « Ascendance » dans l'encadré (« deux canines qui dépassent »). Le récit et le portrait la reçoivent.
+- **Où cela joue** : les naissances pendant une absence, l'héritier ou l'héritière, et les PNJ rencontrés dont le wiki connaît les parents.
+- **Corrigé au passage** : l'espèce d'un parent se lit maintenant sur sa fiche, plus seulement dans ses textes.
+- **Les peuples** : rien à changer, les populations se comptent toujours par peuple ; aucune espèce intermédiaire n'existe.
+- Aucune fiche de règles créée ni modifiée (règle 18), aucune migration SQL.

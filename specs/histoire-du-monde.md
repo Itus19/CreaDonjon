@@ -1222,11 +1222,15 @@ Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne
 - **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
 - **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
 
-### 30.6 Hors champ
+### 30.6 De deux espèces (V4-34, 28 décembre)
 
-Ni sélection, ni mutation. Les enfants de deux espèces sont V4-34.
+Pas d'espèce intermédiaire : l'enfant a les règles d'un de ses parents, tiré à graine fixe, et l'espèce de l'autre comme ascendance (`character.ancestries`), sans effet de jeu. Son physique mêle les deux : chaque trait vient de l'un ou de l'autre, et l'autre espèce laisse une marque visible (oreilles, canines, amorces de cornes). Une population mêlée reste comptée par peuple. Code : `especes.ts`.
 
-### 30.7 Mesures et budget
+### 30.7 Hors champ
+
+Ni sélection, ni mutation.
+
+### 30.8 Mesures et budget
 
 Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
 
