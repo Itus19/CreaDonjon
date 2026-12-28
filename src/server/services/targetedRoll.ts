@@ -40,6 +40,7 @@ import { eventsForAttack, eventsForDamage } from "@/src/core/rules/gameEvents";
 import { reglesDeChute } from "@/src/server/services/chuteAZero";
 import { offrirLesRattrapagesALaTable } from "@/src/server/services/rattrapageOffre";
 import { chiffrerLeConvoque } from "@/src/server/services/convoqueALaTable";
+import { contreMarqueDeLEtiquette } from "@/src/core/rules/convocation";
 import { compagnonALaTable, engagementDuFamilier, estUnFamilier, payerAttaqueDuFamilierALaTable, payerOrdreDuCompagnonALaTable, type PaiementALaTable } from "@/src/server/services/familierALaTable";
 import { armeDePacteLiee, attaquesParActionAvec, avecLePacte } from "@/src/core/rules/pacteDeLaLame";
 import { sousLaCrosse } from "@/src/core/rules/crosseDesDruides";
@@ -2474,6 +2475,25 @@ export async function resolveTargetedRoll(
             shown.push(roll);
             extras.push({ damageType: "force", total: roll.total });
             fait(`${actorParticipant.label} frappe la proie marquée par ${c.maitre.label} : ${roll.total} dégâts de force en plus.`);
+          }
+          // V4-197 (Asservissement) : la première touche de chaque tour de l'aberration asservie sur une créature sous le
+          // maléfice de son maître ajoute les dés du sort, psychiques ; daté sur la ligne du maître, une clé par tour joué.
+          const contre = contreMarqueDeLEtiquette(monster?.statBlock ?? null, actorParticipant.label);
+          const ligneDuMaitre = contre ? lignes.find((l) => l.id === actorParticipant.summoned_by) : undefined;
+          if (contre && ligneDuMaitre?.entity_id) {
+            const maitreDuSort = ligneDuMaitre.entity_id;
+            const porteurCible = porteurDeLaLigne(target, pcEntityIds);
+            const sousLeSort = effetsLus.some((e) => e.bearer === porteurCible && e.source === maitreDuSort && e.effectId.startsWith(contre.effectPrefix));
+            const cle = `asservissement:${turnStamp(combat.round, combat.turn_index)}`;
+            const acteur = { entityId: maitreDuSort };
+            if (sousLeSort && (await faitCeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur })) === false) {
+              await daterPourLeTour(supabase, { campaignId: params.campaignId, actor: acteur, cles: [cle], callerIsGm: !joueur });
+              const roll = resolveDamageRoll({ formula: `${contre.count}d${contre.faces}`, critical: critique }, rngDegats);
+              await recordMonsterRoll(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, kind: "damage", secret: input.secret, roll, who: actorName, what: `Dégâts en plus — ${monsterAction.name}` });
+              shown.push(roll);
+              extras.push({ damageType: contre.damageType, total: roll.total });
+              fait(`${actorParticipant.label} frappe ${target.label}, sous le maléfice de ${ligneDuMaitre.label} : ${roll.total} dégâts en plus.`);
+            }
           }
           // V4-197 (Charge de la bête des terres) : son dernier pas, en ligne droite d'au moins 6 m jusqu'à la cible, donne
           // les dés en plus (du même type) et renverse une cible assez petite.

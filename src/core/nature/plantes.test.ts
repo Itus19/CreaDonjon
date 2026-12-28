@@ -98,7 +98,7 @@ describe("dans le sac", () => {
     expect(trie.inv.items.map((i) => [nom(i), i.qty, i.wild?.uses, vraiePlante(i, trie.secrets)])).toEqual([["Carotte sauvage", 6, ["edible"], null], ["Grande ciguë", 2, ["toxic"], null]]);
 
     const inconnue = sacDe(voir([["atropa_bella_donna", 3]], { total: 12 }));
-    expect(seule(revelerDansLeSac(inconnue, seule(inconnue).id, new Map(), id))).toMatchObject({ label: "Belladone", qty: 3, wild: { known: true, species: "atropa_bella_donna", edible: false, uses: ["toxic", "medicinal"] } });
+    expect(seule(revelerDansLeSac(inconnue, seule(inconnue).id, new Map(), id))).toMatchObject({ label: "Belladone", qty: 3, wild: { known: true, species: "atropa_bella_donna", edible: false, uses: ["toxic", "medicinal", "drug"] } });
   });
 
   it("on mange au hasard du tas ; ce qui reste garde le compte juste", () => {

@@ -9,9 +9,9 @@ const animalKeys = new Set(ANIMALS.map((a) => a.key));
 
 describe("le catalogue de la nature (V4-74)", () => {
   it("garde les effectifs des listes relues", () => {
-    // 200 à la relecture, puis trois champignons là où une réserve n'avait aucune espèce (V4-76).
-    expect(PLANTS.filter((p) => p.wild)).toHaveLength(203);
-    expect(PLANTS.filter((p) => p.cultivated)).toHaveLength(37);
+    // 200 à la relecture, puis trois champignons là où une réserve n'avait aucune espèce (V4-76), puis les substances de V4-217.
+    expect(PLANTS.filter((p) => p.wild)).toHaveLength(209);
+    expect(PLANTS.filter((p) => p.cultivated)).toHaveLength(45);
   });
 
   it("n'a aucune clé en double", () => {
