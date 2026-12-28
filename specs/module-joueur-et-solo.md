@@ -352,6 +352,30 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 - **Demander où est un habitant sans nom** (« le garde ») garde le chemin de V4-22.
 - **« Du travail » et « Le commerce » sans rien à offrir** ne sont pas des sujets : la phrase se joue comme un tour ordinaire.
 
+### B4.12 Les répliques (V4-229)
+
+**La forme.** Une réplique tient en une ou deux phrases autour de ce que le moteur a décidé, et s'écrit dans un fait : « Bran refuse de répondre : « Non. » ». Le verbe suit la **sorte** de réplique (§B4.8), jamais l'issue ni la couche : un mensonge prend les tournures d'une vérité, au même tirage.
+
+**La manière.** La façon de parler d'une fiche est un texte libre. Des racines de mots la ramènent à l'une des cinq manières ; sinon elle se tire une fois pour la personne.
+
+| Manière | Se lit dans | Comment elle parle |
+|---|---|---|
+| bref | sec, bourru, las, à voix basse | peu de mots, sans politesse |
+| familier | chaleureux, simple, vif, direct | tutoie, phrases parlées |
+| bavard | volubile, enjôleur, par digressions | s'exclame, se met en avant |
+| posé | poli, précis, solennel, doux | phrases entières, formules |
+| hésitant | cherche ses mots, timide, chevrotant | silences, reprises |
+
+**Un mot de plus, au plus** : le salut au premier échange, sinon l'attitude, sinon un tic de la fiche. L'attitude est celle que la personne **montre** (sa façade si elle en porte une) : froide, neutre ou chaleureuse.
+
+**L'écriture.** Ni la personne qui parle ni celle qui écoute ne s'accordent en genre. Aucune préposition devant un nom inséré. Une tournure n'ajoute aucun fait, et ne laisse pas entendre qu'elle ment.
+
+**La variété.** Trois tournures au moins par sorte et par manière. La graine est (partie, personne, sujet, échange) ; la tournure de la réplique précédente ne revient pas aussitôt.
+
+**Se répéter.** Quand il n'y a rien de plus à savoir, la personne redit ce qu'elle a déjà dit, vrai ou faux. Elle ne le fait ni pour une réponse longue, ni si elle en veut au personnage. Une ignorance feinte se tient jusqu'au bout.
+
+**Ce qui se rapporte.** Un trait ou un secret écrit sur sa propre fiche à la troisième personne ne se met pas dans sa bouche : « Bran se confie : « Que cela reste entre nous. » Ce que le personnage en retient : … ».
+
 ---
 
 ## B5. La consigne de la conteuse

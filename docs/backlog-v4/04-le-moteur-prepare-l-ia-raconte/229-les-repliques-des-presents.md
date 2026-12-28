@@ -1,4 +1,4 @@
-# ☐ V4-229 — Les répliques des présents : des gabarits qui parlent comme la personne · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-229 — Les répliques des présents : des gabarits qui parlent comme la personne · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -17,11 +17,19 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : compter les tournures par sorte de réplique et par façon de parler.
 
 **Critères d'acceptation**
-- [ ] Pour une même décision, deux façons de parler donnent deux répliques différentes (test).
-- [ ] Aucune case d'un gabarit ne reste vide ni ne montre une clé technique (test sur toutes les sortes).
-- [ ] Une réplique fausse et une réplique vraie ne se distinguent pas par leur forme (test).
-- [ ] Les accords tiennent au féminin, au masculin et au neutre (test).
+- [x] Pour une même décision, deux façons de parler donnent deux répliques différentes (test).
+- [x] Aucune case d'un gabarit ne reste vide ni ne montre une clé technique (test sur toutes les sortes).
+- [x] Une réplique fausse et une réplique vraie ne se distinguent pas par leur forme (test).
+- [x] Les accords tiennent au féminin, au masculin et au neutre (test).
 
 **Dépend de.** V4-228 ; V4-21 pour la façon de parler.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, aucune migration).
+- **Lignes directrices** : `specs/module-joueur-et-solo.md` §B4.12, écrites dans le même fil que le code.
+- **La réplique** : `src/core/rules/repliques.ts` (pur) reçoit la sorte, la façon de parler et l'attitude montrée. Les tournures vivent dans `src/i18n/repliquesFr.ts` : seize sortes, cinq manières, trois tournures par case, soit deux cent quarante.
+- **La façon de parler** de la fiche est un texte libre. Elle se ramène à cinq manières par des racines de mots ; illisible ou absente, la manière se tire une fois pour la personne.
+- **L'attitude s'entend, jamais la vraie** : une façade aimable donne un ton chaleureux.
+- **Une personne se répète** (« Je vous l'ai dit : … ») au lieu de n'avoir « rien de plus », un mensonge comme une vérité.
+- **Une fuite fermée** : une ignorance feinte devenait « rien de plus » à la question suivante, ce qui l'avouait. Elle se tient désormais jusqu'au bout.
+- **Aborder quelqu'un** sans rien demander : la personne salue, et la liste des sujets suit. **Hésiter** : ce qu'elle dit se lit avec la demande de jet, dans la dernière rangée de la barre.
+- **Avec un modèle**, la consigne demande de redire une parole citée dans les faits sans y ajouter ni en retirer.
