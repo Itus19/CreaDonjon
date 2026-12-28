@@ -10,6 +10,7 @@ import { zTimelineBlockData } from "@/src/core/schemas/blocks/timeline";
 import { villeAuPresent } from "@/src/core/worldgen/toWorldExport";
 import { artefactsANaitre } from "@/src/core/worldgen/history/artefacts";
 import { ARCHETYPE_DE_FIGURE, figuresANaitre, histoireDeFigure, infoboxDeFigure, traitsDeFigure } from "@/src/core/worldgen/history/pagesDesFigures";
+import { especesDuMonde } from "@/src/core/worldgen/longevite";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { TRAITS_LABEL, repartitionsDeLaVille } from "@/src/core/worldgen/traits";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
@@ -207,12 +208,12 @@ export async function creerLesPagesDesVilles(
     ...(resume
       ? figures.map((f, k) => {
           const site = siteById.get(f.siteId ?? "");
-          const peuples = site ? repartitionsDeLaVille(villeAuPresent(site, resume), { graine: graineDesTraits, cle: site.id }) : [];
+          const peuples = site ? repartitionsDeLaVille(villeAuPresent(site, resume, map.world.cultures), { graine: graineDesTraits, cle: site.id }) : [];
           return {
             entityId: pageDeFigure(k).id,
             blockType: "infobox",
             display: defaultBlockDisplay("infobox", TRAITS_LABEL) as unknown as Json,
-            data: traitsDeFigure(f, resume, { graine: graineDesTraits, peuples }) as unknown as Json,
+            data: traitsDeFigure(f, resume, { graine: graineDesTraits, peuples, especes: especesDuMonde(map.world) }) as unknown as Json,
             displayOrder: 1,
             visibilityLevel: "gm",
             createdBy: params.userId,
