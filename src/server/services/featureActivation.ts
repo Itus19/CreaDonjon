@@ -56,7 +56,7 @@ import { updateBlockWithVersionCheck } from "@/src/server/repos/blocks";
 import { listCampaignCharacters } from "@/src/server/repos/campaigns";
 import { jouerOuRendre, valeursDAvant, type Paiement } from "@/src/server/services/paiementDActivation";
 import { deleteFeatureEffect, insertFeatureEffect, listFeatureEffectsForBearers } from "@/src/server/repos/activeEffects";
-import { CLE_DE_DE_VIE, deDeVieADepenser } from "@/src/core/rules/pacteDeLaLame";
+import { CLE_DE_DE_VIE, deDeVieADepenser, desDeVieApresDepense } from "@/src/core/rules/pacteDeLaLame";
 import { ressourcesDesLancersGratuits } from "@/src/core/rules/magicien";
 import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
@@ -1212,7 +1212,9 @@ async function jouerLActivation(
   // V4-137 : le dé de vie ne se compte pas dans les ressources, mais dans `hit_dice` (le dé choisi, un de moins).
   const deDeVieDepense = deDeVie && plan.plan.spend.some((s) => s.key === CLE_DE_DE_VIE) ? deDeVie : null;
   delete usesApres[CLE_DE_DE_VIE];
-  const desDeVieApres = deDeVieDepense ? { hit_dice: { ...ctx.hitDiceTotals, ...state.hit_dice, [deDeVieDepense.cle]: ({ ...ctx.hitDiceTotals, ...state.hit_dice }[deDeVieDepense.cle] ?? 1) - 1 } } : {};
+  // V4-247 (Vigueur arcanique) : autant de dés que le montant du coût, les plus gros d'abord.
+  const nombreDeDesDeVie = plan.plan.spend.filter((x) => x.key === CLE_DE_DE_VIE).reduce((t, x) => t + x.amount, 0);
+  const desDeVieApres = deDeVieDepense ? { hit_dice: desDeVieApresDepense({ ...ctx.hitDiceTotals, ...state.hit_dice }, nombreDeDesDeVie) } : {};
   let regain = false;
   // V4-136 : la clé réservée `pact_slots` rend des emplacements de pacte (Rouerie magique, Maître de l'occulte).
   let pactePatch: { pact_slots_used?: number } = {};

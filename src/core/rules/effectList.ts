@@ -232,7 +232,8 @@ export function runEffectList(p: {
             });
       // V4-195 (Couteau de glace) : une liste qui explose (`splash_m`) vise d'abord sa cible ; les cibles suivantes sont ses
       // voisines, qui ne font que la sauvegarde de l'explosion (ni l'attaque ni ce qu'elle impose).
-      const pourCible = k > 0 && aDesEclats ? puisee.filter(estUnEclat) : puisee;
+      // V4-247 (Flèche de foudre) : une explosion `splash_skips_target` épargne la cible elle-même.
+      const pourCible = k > 0 && aDesEclats ? puisee.filter(estUnEclat) : puisee.filter((e) => !(estUnEclat(e) && e.action === "saving_throw" && e.splash_skips_target));
       const lies = bindActors(sansDegatsEpargnes(pourCible, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {

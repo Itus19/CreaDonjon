@@ -221,6 +221,8 @@ export type EffectNode =
        * L'exécuteur ne le lit pas (il ne connaît pas le plan) : le lancer solo le joue à part (`eclatsDuSort`).
        */
       splash_m?: number;
+      /** V4-247 (Flèche de foudre) : l'explosion vise les voisines seules ; la cible n'en fait pas la sauvegarde. */
+      splash_skips_target?: true;
     }
   /**
    * V4-104 (brique C2) — un jet d'attaque de celui qui agit contre `who`.
@@ -684,6 +686,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       success_if_fighting: z.literal(true).optional(),
       advantage_if_size_at_least: z.enum(TAILLES).optional(),
       splash_m: z.number().positive().max(30).optional(),
+      splash_skips_target: z.literal(true).optional(),
     }),
     z.object({
       action: z.literal("attack"),
