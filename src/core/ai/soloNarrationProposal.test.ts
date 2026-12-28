@@ -33,16 +33,6 @@ describe("soloNarrationSchema", () => {
     expect(schema.safeParse({ narration: "Le vent souffle.", npc_reaction: { npc_id: "x", text: "y" } }).success).toBe(false);
   });
 
-  it("V3-C2 — accepte une demande de personnage incident, un role seulement", () => {
-    const result = soloNarrationSchema([]).safeParse({ narration: "Quelqu'un approche.", new_character: { role: "le tavernier" } });
-    expect(result.success).toBe(true);
-  });
-
-  it("V3-C2 — rejette un role vide", () => {
-    const result = soloNarrationSchema([]).safeParse({ narration: "Quelqu'un approche.", new_character: { role: "" } });
-    expect(result.success).toBe(false);
-  });
-
   it("V3-C3 — accepte une suggestion redactionnelle sur une entite connue", () => {
     const result = soloNarrationSchema([], ["loc-1"]).safeParse({
       narration: "Le vent tourne.",
@@ -80,11 +70,6 @@ describe("soloNarrationToolSchema", () => {
     expect("npc_reaction" in schema.properties).toBe(false);
   });
 
-  it("V3-C2 — new_character reste offert meme sans aucun PNJ present", () => {
-    const schema = soloNarrationToolSchema([]);
-    expect("new_character" in schema.properties).toBe(true);
-  });
-
   it("V3-C3 — liste les entites connues dans l'enum de world_note", () => {
     const schema = soloNarrationToolSchema([], ["loc-1", "npc-1"]);
     const props = schema.properties as { world_note?: { properties: { entity_id: { enum: readonly string[] } } } };
@@ -108,24 +93,22 @@ describe("V4-20 — le moteur lit le déplacement et la durée : six champs quit
   });
 });
 
-describe("V3.2-52 — tentatives et observations des présents", () => {
-  it("V3.2-52 — une tentative de PNJ : une action de la liste fermée et un palier, jamais un nombre", () => {
-    const schema = soloNarrationSchema(["mabelle"]);
-    expect(schema.safeParse({ narration: "Mabelle s'arc-boute sous le tonneau.", npc_check: { npc_id: "mabelle", action: "soulever", tier: "moyen" } }).success).toBe(true);
-    expect(schema.safeParse({ narration: "x", npc_check: { npc_id: "invente", action: "soulever", tier: "moyen" } }).success).toBe(false);
-    expect(schema.safeParse({ narration: "x", npc_check: { npc_id: "mabelle", action: "voler", tier: "moyen" } }).success).toBe(false);
-    // Un DD chiffré glissé par le modèle est retiré par Zod : il n'atteint jamais le moteur.
-    expect(schema.safeParse({ narration: "x", npc_check: { npc_id: "mabelle", action: "soulever", tier: "moyen", dc: 12 } }).data?.npc_check).toEqual({ npc_id: "mabelle", action: "soulever", tier: "moyen" });
-    expect(soloNarrationToolSchema([]).properties).not.toHaveProperty("npc_check");
-  });
+describe("V4-21 — le moteur décide ce que font les présents : six champs quittent le schéma", () => {
+  const champs = { npc_check: { npc_id: "mabelle", action: "soulever", tier: "moyen" }, npc_item: { npc_id: "mabelle", name: "chope" }, observations: [{ npc_id: "mabelle", kind: "emotion", text: "las" }], npc_facade: { npc_id: "mabelle", axis: "trust_distrust", shows: "neutral" }, room_feature: { kind: "object", name: "une bougie" }, new_character: { role: "un garde" } };
 
+  it.each(Object.entries(champs))("%s : ni offert, ni accepté", (champ, valeur) => {
+    expect(soloNarrationToolSchema(["mabelle"], ["loc-1"]).properties).not.toHaveProperty(champ);
+    expect(soloNarrationSchema(["mabelle"]).safeParse({ narration: "x", [champ]: valeur }).success).toBe(false);
+  });
+});
+
+describe("V3.2-80 — ce que les présents se disent du personnage", () => {
   it("V3.2-80 — partage et rumeur : seulement entre PNJ présents, une rumeur d'une phrase", () => {
     const schema = soloNarrationSchema(["mabelle", "bram"]);
     expect(schema.safeParse({ narration: "x", npc_share: { from_npc: "mabelle", to_npc: "bram" } }).success).toBe(true);
     expect(schema.safeParse({ narration: "x", npc_share: { from_npc: "mabelle", to_npc: "invente" } }).success).toBe(false);
     expect(schema.safeParse({ narration: "x", npc_rumour: { npc_id: "bram", claim: "il est recherché à Port-Brume" } }).success).toBe(true);
     expect(schema.safeParse({ narration: "x", npc_rumour: { npc_id: "bram", claim: "x".repeat(301) } }).success).toBe(false);
-    expect(schema.safeParse({ narration: "x", npc_check: { npc_id: "bram", action: "reperer", tier: "facile", target: "pc" } }).data?.npc_check?.target).toBe("pc");
   });
 });
 
@@ -198,30 +181,6 @@ describe("V3.2-38 — testimony, un présent parle d'un absent", () => {
   it("une forme juste passe : c'est le moteur qui juge l'informateur et l'absent", () => {
     const parsed = soloNarrationSchema(["mabelle"]).safeParse({ narration: "« Le forgeron ? Au Chaudron. »", testimony: { informant_id: "mabelle", about_id: "notable:v:3", claim: "il boit au Chaudron" } });
     expect(parsed.success && parsed.data.testimony?.about_id).toBe("notable:v:3");
-  });
-});
-
-describe("observations — V3.2-64", () => {
-  it("accepte la façon de parler et l'émotion d'un présent", () => {
-    const r = soloNarrationSchema(["npc-1"]).safeParse({
-      narration: "Bram grogne.",
-      observations: [
-        { npc_id: "npc-1", kind: "speech", text: "phrases brèves" },
-        { npc_id: "npc-1", kind: "emotion", text: "méfiant" },
-      ],
-    });
-    expect(r.success && r.data.observations).toHaveLength(2);
-  });
-
-  it("un PNJ inventé est refusé ; une forme fausse est ignorée, la narration reste", () => {
-    expect(soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", observations: [{ npc_id: "autre", kind: "emotion", text: "las" }] }).success).toBe(false);
-    const r = soloNarrationSchema(["npc-1"]).safeParse({ narration: "x", observations: [{ npc_id: "npc-1", kind: "odeur", text: "ail" }] });
-    expect(r.success && r.data.observations).toBeUndefined();
-  });
-
-  it("l'outil propose les observations seulement quand un PNJ est présent", () => {
-    expect(JSON.stringify(soloNarrationToolSchema(["npc-1"]))).toContain('"observations"');
-    expect(JSON.stringify(soloNarrationToolSchema([]))).not.toContain('"observations"');
   });
 });
 

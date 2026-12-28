@@ -504,6 +504,7 @@ export async function POST(request: NextRequest) {
       estimation: estimationSansDe,
       indicesRemarques,
       sceneARelire,
+      sansRecit,
       marque,
     });
 
