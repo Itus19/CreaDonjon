@@ -67,6 +67,17 @@ export const zSettlementHistoryPresent = z.object({
   war: zSource.nullable(),
   /** V4-35 : les mœurs de la ville, en dixièmes, jamais montrées en nombres. Facultatif : absentes d'une histoire plus ancienne. */
   mores: zMores.optional(),
+  /**
+   * V4-32 : de quels peuples descendent ses gens, et la graine qui donne à
+   * chacun son visage (`repartitionsDeLaVille`). `climate` : celui de leur
+   * pays, en °C. Facultatif : absent d'une histoire plus ancienne.
+   */
+  ancestry: z
+    .object({
+      seed: z.number().int().min(0).max(0xffffffff),
+      peoples: z.array(z.object({ key: z.string().min(1).max(120), share: z.number().positive().max(100), climate: z.number().int().min(-100).max(100).nullable() })).min(1).max(40),
+    })
+    .optional(),
 });
 export type SettlementHistoryPresent = z.infer<typeof zSettlementHistoryPresent>;
 

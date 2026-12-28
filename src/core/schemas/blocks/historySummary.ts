@@ -112,6 +112,19 @@ export const zHistoryPresent = z.object({
    */
   mores: z.object({ towns: z.array(z.tuple([zId, zMores])).max(5_000), peoples: z.array(z.tuple([zId, zMores])).max(500) }).optional(),
   /**
+   * V4-32 (specs/histoire-du-monde.md §15) — de quels peuples descendent les
+   * gens : la graine du monde, ses peuples (`[peuple, climat de son pays en °C
+   * ou null]`), et par ville ses lignées à plat (rang du peuple, pour cent,
+   * rang, pour cent…), dès 3 %. Absent d'un résumé écrit avant.
+   */
+  ancestry: z
+    .object({
+      seed: z.number().int().min(0).max(0xffffffff),
+      peoples: z.array(z.tuple([zId, z.number().int().min(-100).max(100).nullable()])).max(500),
+      towns: z.array(z.tuple([zId, z.array(z.number().int().min(0).max(500)).max(80)])).max(5_000),
+    })
+    .optional(),
+  /**
    * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
    * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
    * une ville absente est à l'ordinaire. Absent d'un résumé écrit avant.

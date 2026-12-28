@@ -54,6 +54,8 @@ export const CAPACITE_HORS_CARTE: Readonly<Record<Biome, number>> = {
 };
 
 export interface MondeSim {
+  /** La graine du monde : le résumé la garde pour que ses peuples aient partout le même visage (V4-32). */
+  graine: number;
   /** Identifiant de chaque ville, par indice (trié) : celles de la carte et les emplacements libres (V3.2-189). */
   siteIds: readonly string[];
   /** V3.2-189 — 1 : un emplacement libre, une ville que la carte ne connaît pas. */
@@ -206,6 +208,7 @@ export function indexerMonde(world: AbstractWorld): MondeSim {
     siteIds,
     horsCarte,
     peuple,
+    graine: world.seed,
     peupleIds,
     T,
     P,

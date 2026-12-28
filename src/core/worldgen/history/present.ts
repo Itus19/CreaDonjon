@@ -30,6 +30,8 @@ export interface PresentDeVille {
   secheresse: boolean;
   /** V4-35 — les mœurs de la ville ; `null` pour une histoire plus ancienne. */
   moeurs: Mores | null;
+  /** V4-32 — de quels peuples descendent ses gens ; `null` pour une histoire plus ancienne. */
+  lignees: NonNullable<SettlementHistoryPresent["ancestry"]> | null;
 }
 
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
@@ -54,7 +56,18 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     ecartClimatC: Math.round((resume.climate.globalAnomalyC + (region?.[1] ?? 0)) * 100) / 100,
     secheresse: region?.[2] === 1,
     moeurs: present.mores?.towns.find((t) => t[0] === siteId)?.[1] ?? null,
+    lignees: ligneesDe(siteId, present.ancestry),
   };
+}
+
+function ligneesDe(siteId: string, a: NonNullable<HistorySummary["present"]>["ancestry"]): PresentDeVille["lignees"] {
+  const plat = a?.towns.find((t) => t[0] === siteId)?.[1] ?? [];
+  const peoples: NonNullable<PresentDeVille["lignees"]>["peoples"] = [];
+  for (let q = 0; q + 1 < plat.length; q += 2) {
+    const peuple = a?.peoples[plat[q]];
+    if (peuple && plat[q + 1] > 0) peoples.push({ key: peuple[0], share: plat[q + 1], climate: peuple[1] });
+  }
+  return a && peoples.length > 0 ? { seed: a.seed, peoples } : null;
 }
 
 /** V4-79 — ce que l'histoire a laissé de bêtes autour d'une ville : 1, l'ordinaire du pays. */
@@ -100,5 +113,6 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     refugees: present.refugies,
     war: present.guerre,
     ...(present.moeurs ? { mores: present.moeurs } : {}),
+    ...(present.lignees ? { ancestry: present.lignees } : {}),
   };
 }

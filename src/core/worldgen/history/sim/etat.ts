@@ -31,6 +31,8 @@ export interface PopulationSim {
   pop: number[];
   nbParts: number;
   parts: number[];
+  /** V4-32 (`lignees.ts`) — de quels peuples descendent les gens de la ville : la forme des parts, sans l'assimilation. Absentes d'un instantané écrit avant. */
+  lignees?: number[];
   /** Année de fondation (ou de refondation) ; `null` : jamais fondée. */
   fondeeEn: (number | null)[];
   /** Année où la ville a été désertée, et pourquoi ; `null` : jamais. */

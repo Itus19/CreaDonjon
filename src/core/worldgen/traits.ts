@@ -9,10 +9,9 @@ import { deriveSeed } from "./seed";
  *
  * Cinq traits se transmettent (`TRAITS_TRANSMIS`). Ils se tirent dans une
  * RÉPARTITION, celle du peuple de la personne : tant de cheveux noirs, tant
- * de roux. Une ville tire d'abord le peuple, d'après les siens. V4-32 fera
- * voyager ces répartitions avec l'histoire du monde, V4-33 fera tirer un
- * enfant dans ses parents ; `tirerLesTraits` ne connaît que des répartitions
- * et n'aura pas à changer.
+ * de roux. Une ville tire d'abord le peuple, d'après ceux dont ses gens
+ * descendent (V4-32, `history/sim/lignees.ts`). V4-33 fera tirer un enfant
+ * dans ses parents.
  *
  * Les trois autres (coiffure, signe, allure) sont propres à la personne.
  *
@@ -91,21 +90,74 @@ const especeDe = (texte: string) => ESPECES.find((e) => e.motif.test(sansAccent(
 const ECART = 1.5;
 
 /**
+ * V4-32 — Ce que le climat du pays d'un peuple fait à sa répartition : des
+ * teints, des cheveux et des yeux plus foncés sous un pays chaud, plus clairs
+ * sous un pays froid. Un poids se multiplie par `exp(chaleur × pente)`, la
+ * chaleur allant de −1 (0 °C et moins) à 1 (24 °C et plus). Un penchant, que
+ * le hasard du peuple peut contredire ; aucune portée en jeu.
+ */
+const PENTE_DU_CLIMAT: Partial<Record<TraitTransmis, readonly number[]>> = {
+  skin: [-1.6, -1, 0, 0.6, 1.3, 1.6, 0, 0, 0, 0],
+  hair_color: [0.7, 0.3, 0, -1, -0.8, 0, 0, 0],
+  eyes: [0.6, 0.6, 0, -0.7, -0.5, -1, 0],
+};
+const chaleurDe = (climat: number | null): number => (climat === null ? 0 : Math.max(-1, Math.min(1, (climat - 12) / 12)));
+
+/**
  * La répartition d'un peuple, à la graine de son nom : deux peuples ne se
  * ressemblent pas, et le même peuple se ressemble dans toutes les villes d'un
- * monde. `espece` : un texte où elle se lit (son nom, sa clé).
+ * monde. `espece` : un texte où elle se lit (son nom, sa clé) ; `climat` :
+ * celui de son pays, en °C.
  */
-export function repartitionDuPeuple(graineDuMonde: number, peuple: string, espece = ""): Repartition {
+export function repartitionDuPeuple(graineDuMonde: number, peuple: string, { espece = "", climat = null }: { espece?: string; climat?: number | null } = {}): Repartition {
   const change = especeDe(`${espece} ${peuple}`)?.change;
+  const chaleur = chaleurDe(climat);
   return Object.fromEntries(
     TRAITS_TRANSMIS.map((trait) => {
       const rng = new SeededRng(deriveSeed(graineDuMonde, "traits-du-peuple", peuple, trait));
+      const hasard = () => (rng.nextInt(2001) - 1000) / 1000;
       const poids = change?.[trait] ?? COMMUNE[trait];
       // Le teint suit un penchant d'ensemble (clair ou foncé), pas un tirage par nuance : un peuple n'est pas pâle et noir à la fois.
-      const penchant = trait === "skin" ? (rng.nextInt(2001) - 1000) / 1000 : 0;
-      return [trait, poids.map((p, i) => p * Math.exp(ECART * (trait === "skin" && i < 6 ? penchant * ((i - 2.5) / 2.5) * 1.6 : (rng.nextInt(2001) - 1000) / 1000)))];
+      const penchant = trait === "skin" ? hasard() : 0;
+      const ecart = (i: number) => (trait === "skin" && i < 6 ? (penchant * 1.6 * (i - 2.5)) / 2.5 : hasard());
+      return [trait, poids.map((p, i) => p * Math.exp(ECART * ecart(i) + chaleur * (PENTE_DU_CLIMAT[trait]?.[i] ?? 0)))];
     })
   ) as Repartition;
+}
+
+/** Ce qu'on sait des gens d'une ville : ses peuples déclarés, et leurs lignées quand l'histoire du monde les a suivies. */
+export interface GensDeLaVille {
+  peoples: readonly { key: string; share: number }[];
+  history_present?: { ancestry?: { seed: number; peoples: readonly { key: string; share: number; climate: number | null }[] } };
+}
+
+/**
+ * V4-32 — Les répartitions d'une ville et la part de chacune : celles des
+ * peuples dont ses gens descendent. Sans lignées (un monde écrit à la main, ou
+ * créé avant), celles de ses peuples déclarés ; sans peuple non plus, la ville
+ * est le sien (`cle`) : on s'y ressemble quand même.
+ */
+export function repartitionsDeLaVille(ville: GensDeLaVille, repli: { graine: number; cle: string }): PersonneATirer["peuples"] {
+  const lignees = ville.history_present?.ancestry;
+  if (lignees) return lignees.peoples.map((p) => ({ repartition: repartitionDuPeuple(lignees.seed, p.key, { climat: p.climate }), part: p.share }));
+  const declares = ville.peoples.length > 0 ? ville.peoples : [{ key: repli.cle, share: 1 }];
+  return declares.map((p) => ({ repartition: repartitionDuPeuple(repli.graine, p.key), part: p.share }));
+}
+
+/** La répartition d'ensemble d'une ville, en parts de 1 par trait : pour comparer deux lieux. */
+export function repartitionMelee(peuples: PersonneATirer["peuples"]): Repartition {
+  const total = peuples.reduce((s, p) => s + p.part, 0);
+  return Object.fromEntries(
+    TRAITS_TRANSMIS.map((trait) => [
+      trait,
+      COMMUNE[trait].map((_, i) => peuples.reduce((s, p) => s + ((p.part / total) * (p.repartition[trait][i] ?? 0)) / p.repartition[trait].reduce((a, b) => a + b, 0), 0)),
+    ])
+  ) as Repartition;
+}
+
+/** L'écart entre deux répartitions mêlées, de 0 (les mêmes gens) à 1 (aucun trait commun). */
+export function ecartDesRepartitions(a: Repartition, b: Repartition): number {
+  return TRAITS_TRANSMIS.reduce((s, trait) => s + a[trait].reduce((t, v, i) => t + Math.abs(v - (b[trait][i] ?? 0)), 0) / 2, 0) / TRAITS_TRANSMIS.length;
 }
 
 const GRAND_AGE = /âgé|\bvieux|\bvieil|septuagénaire|octogénaire/i;

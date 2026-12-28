@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsEnMots, type Repartition } from "./traits";
+import { ecartDesRepartitions, repartitionMelee, repartitionsDeLaVille, TRAITS, TRAITS_TRANSMIS, encadreDesTraits, lireLesTraits, repartitionDuPeuple, signeCache, tirerLesTraits, traitsEnMots, type Repartition } from "./traits";
 import { zInfoboxBlockData } from "../schemas/blocks/infobox";
 
 const tirer = (id: string, texte = "", peuples: { repartition: Repartition; part: number }[] = []) => tirerLesTraits({ id, texte, peuples });
@@ -85,5 +85,47 @@ describe("signeCache", () => {
 
   it("rien quand la page parle déjà d'un signe", () => {
     expect(Array.from({ length: 50 }, (_, i) => signeCache(`p${i}`, "Un tatouage au cou.")).every((s) => s === null)).toBe(true);
+  });
+});
+
+describe("repartitionsDeLaVille — V4-32", () => {
+  const repli = { graine: 7, cle: "ville" };
+  const lignees = (seed: number) => ({ seed, peoples: [{ key: "a", share: 70, climate: 5 }, { key: "b", share: 30, climate: null }] });
+
+  it("les lignées de l'histoire l'emportent sur les peuples déclarés, avec la graine de leur monde", () => {
+    const ville = { peoples: [{ key: "c", share: 1 }], history_present: { ancestry: lignees(3) } };
+    expect(repartitionsDeLaVille(ville, repli)).toEqual([
+      { repartition: repartitionDuPeuple(3, "a", { climat: 5 }), part: 70 },
+      { repartition: repartitionDuPeuple(3, "b"), part: 30 },
+    ]);
+    // Une copie du monde (autre identifiant, donc autre repli) garde les mêmes visages.
+    expect(repartitionsDeLaVille(ville, { graine: 8, cle: "autre" })).toEqual(repartitionsDeLaVille(ville, repli));
+  });
+
+  it("un monde sans lignées garde les répartitions de V4-31", () => {
+    expect(repartitionsDeLaVille({ peoples: [{ key: "c", share: 2 }] }, repli)).toEqual([{ repartition: repartitionDuPeuple(7, "c"), part: 2 }]);
+    expect(repartitionsDeLaVille({ peoples: [] }, repli)).toEqual([{ repartition: repartitionDuPeuple(7, "ville"), part: 1 }]);
+  });
+
+  it("un pays froid éclaircit, un pays chaud fonce, en moyenne", () => {
+    const clairs = (climat: number) => {
+      let somme = 0;
+      for (let i = 0; i < 60; i++) {
+        const r = repartitionMelee([{ repartition: repartitionDuPeuple(i, "p", { climat }), part: 1 }]);
+        somme += r.skin[0]! + r.skin[1]! + r.hair_color[3]! + r.eyes[5]!;
+      }
+      return somme / 60;
+    };
+    expect(clairs(0)).toBeGreaterThan(1.5 * clairs(12));
+    expect(clairs(12)).toBeGreaterThan(1.5 * clairs(24));
+  });
+
+  it("l'écart va de 0 (les mêmes gens) à 1", () => {
+    const a = repartitionMelee([{ repartition: repartitionDuPeuple(1, "a"), part: 1 }]);
+    const b = repartitionMelee([{ repartition: repartitionDuPeuple(1, "b"), part: 1 }]);
+    for (const poids of Object.values(a)) expect(poids.reduce((x, y) => x + y, 0)).toBeCloseTo(1);
+    expect(ecartDesRepartitions(a, a)).toBe(0);
+    expect(ecartDesRepartitions(a, b)).toBeGreaterThan(0.1);
+    expect(ecartDesRepartitions(a, b)).toBeLessThanOrEqual(1);
   });
 });
