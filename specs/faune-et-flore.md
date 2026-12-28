@@ -258,7 +258,7 @@ Réglages de V4-75 (`src/core/nature/reserve.ts`), à ajuster au jeu :
 - **Le rendement** : celui d'aujourd'hui, multiplié selon le niveau.
 - **Les rencontres** : des prédateurs nombreux et un gibier rare font des bêtes affamées, plus hardies près des routes et des villages.
 - **Les étals** : ce que vend une ville suit la saison et le pays ; le prix monte quand la réserve baisse.
-- **Le récit** : le moteur donne un ou deux détails de nature vrais (ce qui fleurit, ce qui manque).
+- **Le récit** : le moteur donne un à trois détails de nature vrais selon le cran (V4-81, `src/core/nature/aRaconter.ts`) : une plante commune en vue, les traces du gibier d'après la réserve, un prédateur ou une seconde plante. Une plante que le personnage ne reconnaît pas est décrite, jamais nommée ; le récit ne nomme aucune autre espèce. Rien en ville, dedans, en mer ni en combat.
 
 ## 5. En jeu
 

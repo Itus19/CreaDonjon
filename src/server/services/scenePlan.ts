@@ -94,6 +94,10 @@ const MAIN_KIND_BY_PLACE: Record<OccupantPlaceType, SpaceKind> = {
   barracks: "salle-commune",
   workshop: "atelier",
   hermitage: "piece",
+  smoking_den: "salle-commune",
+  gambling_house: "salle-commune",
+  brothel: "salle-commune",
+  fighting_pit: "salle-commune",
 };
 
 /** Une pièce pas encore entrée dans le wiki (une esquisse) n'a pas d'identifiant : on le dérive de son nom. */

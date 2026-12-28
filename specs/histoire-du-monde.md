@@ -117,7 +117,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 ### 5.6 La politique et la guerre
 
 - **La stabilité** d'un État monte avec la paix, la prospérité, une succession sans heurt, l'unité de peuple ; elle baisse avec la famine, la défaite, l'épidémie, le trésor vide, les villes d'un autre peuple, l'éloignement de la capitale.
-- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte). Une alliance entraîne l'allié.
+- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte), convoitise d'une denrée altérée que le voisin tient et que l'attaquant n'a pas (cause `convoitise`, avec la ville, V4-103). Une alliance entraîne l'allié.
 - **La guerre se joue année par année** : chaque camp lève une armée selon sa population et son trésor ; les pertes, la lassitude et le pillage des villes frontalières s'accumulent ; un siège peut prendre une ville. La paix se signe quand un camp s'épuise.
 - **La paix a des effets** : villes cédées (frontières qui bougent), tribut, vassalité, rancune durable chez le perdant. La défaite rend l'usurpation plus probable (couche 3 existante).
 - **Les révoltes et sécessions** : une région lointaine, d'un autre peuple, dans un État instable, peut se soulever. Une révolte réussie fonde un nouvel État (nom tiré du peuple de la région).
@@ -131,6 +131,8 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 Au-delà des souverains (option c, V3.2-200), le moteur fait naître des **figures** quand un événement en appelle une : le général qui gagne ou perd une bataille décisive, le chef d'une révolte, le fondateur d'une ville ou d'un État, le héros ou le saint d'une catastrophe, le meneur d'une migration. Une figure a un nom (tiré de son peuple), une maison quand elle en a une, ses dates, les événements où elle paraît ; on ne simule jamais sa vie au jour le jour (méthode de Dwarf Fortress : des figures historiques, pas des individus simulés). Le tamis garde les plus marquantes.
 
 ### 5.8 Plus tard : religions, légendes, artefacts (couche 4)
+
+Les schismes de cette première version sont remplacés par la vie des courants (§25, V4-52).
 
 Les religions d'Azgaar se répandent avec les peuples et les conquêtes, se divisent (schismes) ; les faits les plus marquants deviennent des légendes, certains objets des artefacts. Un ticket à part (V3.2-199), après les autres.
 
@@ -233,7 +235,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -386,6 +388,17 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
 
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
+
+**Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
+
+- La cible des consommateurs est `0,01 + 0,04 × misere + 0,02 si guerre depuis moins de dix ans + 2 × abondance × misere²`, multipliée par `1 − 0,5 × garde` sous un interdit, moins 0,03 pendant des soins. Avec la somme d'origine, toutes les villes d'Anteau se ressemblaient (de 5 à 13 %) et aucune ne passait 15 % : la drogue prend désormais là où elle arrive **et** où la vie est dure. La guerre pèse peu, parce qu'un État d'Anteau en a presque toujours une de moins de dix ans. Le réglage d'origine (`0,5 × abondance × misere³`) a été relevé quand les guerres rouvertes sans fin ont disparu (§25) : les villes étaient moins misérables, et la drogue ne prenait plus que dans une ville sur deux cents.
+- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année.
+- La couche passe tous les cinq ans, un cinquième des États chaque année.
+- La crise est celle d'un État : elle commence quand trois de ses villes sur dix sont au-dessus de 0,15 depuis cinq ans, finit quand moins de trois sur dix passent 0,12, et s'écrit à sa fin (`drug_crisis`). L'État répond au début, puis tous les dix ans, jamais deux fois de suite pareil (`vice_policy`). Un État qui s'endette peut aussi taxer ou prendre en régie un commerce, une fois en quarante ans.
+- Le statut de départ se tire d'après les mœurs de la capitale ; une ville libre laisse tout libre. Un interdit coûte au trésor `0,1 × part`.
+- **Mesuré** sur Anteau (six graines, 2 000 ans) : médiane 3,8 %, 2,9 % des villes au-dessus de 15 %, 0,7 crise par siècle pour vingt États. Temps : 2,5 % de l'histoire, 90 ms sur une machine où toute l'histoire en prend 3 400 au lieu des 1 500 prévues, donc une quarantaine à l'échelle du budget, pour 30 prévues.
+- **Au présent, les lieux** (`src/core/worldgen/lieuxDuVice.ts`) : fumerie, tripot, maison close et fosse de combat sont quatre types de lieu. Une ville en a `population × part × poids du commerce / 120`, au plus un dans un bourg, trois dans une ville, cinq dans une capitale, et 30 % de moins sous un interdit ; tout se retire de la graine, rien n'est gardé. La page d'un lieu naît quand le personnage en apprend le chemin (« je cherche un tripot ») : n'importe qui indique un lieu ouvert, et dans la rue on le trouve seul ; un lieu interdit, seulement une personne du milieu (revendeur·euse, malfrat, qui joue, qui consomme), et la marche dans les rues ne le remarque pas. Un lieu écrit au wiki passe d'abord.
+- **Au présent, les gens** (`occupants.ts`, `avecLeVice`) : dans une auberge, une taverne ou un marché, un malfrat habitué revend avec une chance de 8 × la part de consommateurs, un autre habitué avec la moitié de cette part ; chaque adulte consomme avec la part de la ville pour chance, et cela se voit (« le regard vitreux »). À la fumerie, tout le monde consomme, sauf le personnel et qui revend. Ces tirages sont à part : les gens d'une ville sans histoire ne changent pas. Dans les quatre lieux, il n'y a que des adultes. Une intrigue qui cherche un malfrat accepte un·e revendeur·euse.
 
 - **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
 - **Deux parts par ville**, gardées : `consommateurs[i]` (la part de la population qui consomme une drogue à dépendance moyenne ou sévère) et `vice[i]` (le poids des trois autres commerces). Elles suivent une cible, lentement : `part ← part + (cible − part) / 10`.
@@ -630,7 +643,7 @@ Six petites listes : débuts de syllabe, voyelles, fins de syllabe, et des termi
 - Les règnes, les maisons et les figures de l'histoire, avant et après le présent.
 - Le tirage de secours d'une personne croisée ou d'un enfant né en jeu : la langue du peuple le plus nombreux de la ville où l'on est (`history_present.tongue`). Les tables de noms du monde, quand le MJ en a, l'emportent toujours.
 - Un nom déjà donné ne change pas. Un monde plus ancien garde les siens ; ses règnes suivants prennent la langue de leur État.
-- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. V4-52 y puisera pour les siens.
+- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. Un courant né dans l'histoire (§25) prend le nom de sa ville.
 
 ### 16.4 Les villes qui changent de nom
 
@@ -671,7 +684,7 @@ De la moitié de l'histoire au début de la convergence (§6), chaque ville glis
 - **Économie** : la production suit l'accès, le climat et les ressources.
 - **Réponses (§15)** : une terre qui cède est une crise. Trois traces de plus : la jachère obligatoire, les terrasses, les bois gardés ; une terre pauvre pousse aussi à partir, à piller ou à changer de métiers.
 - **Mœurs (§14)** : une ville isolée diverge jusqu'à moitié plus vite.
-- **Guerres** : un État qui manque de métal, de sel ou de métaux précieux s'en prend 20 % plus souvent à un voisin qui en a (cause `convoitise`). Deux États dont un tiers occupe toute la frontière ne se déclarent plus la guerre.
+- **Guerres** : un État qui manque de métal, de sel ou de métaux précieux s'en prend 20 % plus souvent à un voisin qui en a (cause `ressource`). Deux États dont un tiers occupe toute la frontière ne se déclarent plus la guerre.
 
 ### 17.5 De près
 
@@ -980,11 +993,69 @@ Les violences sexuelles n'existent que dans la troisième couche : un fait du pa
 
 968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).
 
-## 25. Les États règlent le commerce (V4-87, 28 décembre)
+## 25. Les courants religieux (V4-52, 28 décembre)
+
+Une religion est une **famille de courants** qui naissent, vivent côte à côte et durent jusqu'au présent. Code : `src/core/worldgen/courants.ts` (les données et les phrases), `history/sim/religions.ts` (la vie des courants).
+
+### 25.1 Un arbre
+
+Chaque courant a une mère ; sa famille est la religion au bout de la chaîne (`racine`). Une ville a des parts de courants. Sa famille première est celle qui réunit le plus de fidèles, son courant premier le plus suivi de cette famille.
+
+**La carte donne la famille d'une ville, jamais ses courants.** Dans la fenêtre de convergence (§12.5), la famille de la carte remonte à 60 % de la ville au moins, et ses courants gardent leurs proportions : aucun ne disparaît pour rejoindre le présent.
+
+### 25.2 Ce qui fait naître un courant
+
+La couche `courants` passe en fin d'année : elle lit ce que toutes les autres ont écrit. On répond à un schisme (§15) l'année suivante.
+
+| Motif | Fait d'une autre couche | Chance | Qui suit |
+|---|---|---|---|
+| guerre | deux États de même courant en guerre depuis cinq ans | 0,06 par an | un des deux royaumes |
+| chute | un État tombe | 0,3 | ses villes |
+| pouvoir | un État naît, une succession se dispute | 0,05 | le royaume : il veut son propre clergé |
+| peuple | une ville passe sous un maître d'un autre peuple | 0,12 | elle, et ses voisines du même peuple |
+| crise | une réponse qui remue la foi (culte de pénitence, culte nouveau, tribunal, foi perdue, sacrifices) | 0,03 | la moitié des fidèles des villes touchées |
+| exode | des gens arrivent en ville | 0,012 | la moitié des fidèles de leurs villes d'accueil |
+| mœurs | deux cours de même courant s'écartent de 15 % ou plus (§14) | 0,004 par an | le royaume qui s'éloigne |
+
+**Plus une foi est grande, plus elle se divise** (`chanceDeDivision`) : la chance monte avec sa part des fidèles, ses États et ses peuples (×4 au plus), et tombe à zéro quand la famille compte déjà trop de courants pour sa taille. Au plus 48 naissances par histoire, réparties sur les siècles.
+
+Un courant né d'une crise, d'un exode ou des mœurs a une figure (« prophète », `figures.ts`) : quelqu'un a prêché.
+
+### 25.3 Ce qui le distingue
+
+Deux ou trois écarts avec sa mère, tirés d'une liste fermée de dix-neuf (`ECARTS`) : le rite, le clergé, le trône, la richesse, les armes, les étrangers, la magie, la langue des prières, le jeûne, le mariage des prêtres. Le motif et les mœurs du lieu pèsent sur le tirage ; deux écarts contraires ne vont jamais ensemble. Chacun pousse lentement les mœurs des villes où son courant est le premier. La liste ne s'allonge que par la fin : les données gardées la citent par rang.
+
+### 25.4 Les rapports entre fois
+
+Ce qu'un trône fait d'une autre foi (`rapportDesFois`) vient des mœurs de sa cour, de la parenté des deux courants, de leurs écarts contraires et de sa loi (paix des cultes, tribunal de la foi, lois d'exception).
+
+| Rapport | Glissement vers la foi du trône | Elle s'arrête à |
+|---|---|---|
+| entente | ×0,3 | 60 % de la ville |
+| mépris | ×1 | 85 % |
+| persécution | ×3 | 97 % |
+
+Un peuple qui n'est pas celui de la cour garde mieux ses prières : ×0,4, et 65 % au plus sans persécution. Une foi persécutée par le voisin est une cause de guerre (`foi`). Un courant jeune gagne pendant deux siècles sur les siens, jamais sur une autre foi. Une religion organisée convertit d'autant moins qu'elle est déjà grande ou divisée : c'est le frein à la boule de neige.
+
+Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fidèles), **rentrer dans sa mère** (vieux, petit, sans trône et sans rien qui les oppose) ou **devenir une religion à part** (trois siècles, un trône, un quart de sa famille).
+
+**Des guerres qui ne se rouvrent plus sans fin.** Depuis la dette (§18), un État au trésor sous −1 déclarait la guerre, puis demandait aussitôt la paix, chaque année. Il n'en déclare plus, et même une rancune tenace laisse passer cinq ans après une paix. Sur Anteau, les guerres reprises dans les trois ans passent de 1 408 à 1.
+
+### 25.5 En jeu
+
+- **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.
+- **Les gens** : une personne calculée a sa foi (`foiDeLaPersonne`), la même à chaque visite. Le récit reçoit, réservé au MJ, les courants de la ville et la foi de trois présents au plus, quand elle n'est pas celle de tout le monde ; une foi persécutée ne se dit jamais d'elle-même. Une fiche écrite à la main n'en reçoit pas.
+- **La frise** : le genre « Religion » (`faith`, signe « ∴ », violet), dans sa propre famille « croyances ».
+
+### 25.6 Bornes et mesures
+
+À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
+
+## 26. Les États règlent le commerce (V4-87, 28 décembre)
 
 La couche `edits` (`sim/edits.ts`) passe après la monnaie, dont elle lit la dette, et avant la politique. **Aucun dé ne décide d'un édit** : une crise l'ouvre, la poigne de l'État choisit la politique, sa terre la denrée. La graine ne départage que des denrées équivalentes.
 
-### 25.1 Quand et quoi
+### 26.1 Quand et quoi
 
 La **poigne** (0 à 1) vient du goût de l'autorité dans les mœurs de la capitale et, pour un quart, de la stabilité : ferme dès 0,58, lâche sous 0,42.
 
@@ -996,7 +1067,7 @@ La **poigne** (0 à 1) vient du goût de l'autorité dans les mœurs de la capit
 
 Un monopole ou une régie porte d'abord sur ce que donne la terre (sel, métal, métaux précieux). Trois édits au plus par État, un par famille de denrées, dix ans entre deux.
 
-### 25.2 Ce que fait un édit, et comment il finit
+### 26.2 Ce que fait un édit, et comment il finit
 
 Chaque année, il rapporte au trésor (de 0,02 à 0,06 année de recette), pèse sur la stabilité et un peu sur la richesse des villes (`EFFETS_DANS_L_HISTOIRE`). Chaque taxe compte pour un dixième de plus dans les prix qui font éclater la révolte de l'impôt (§18.1).
 
@@ -1004,11 +1075,11 @@ Il est levé après quelques années sans sa crise : une pour une réquisition, 
 
 Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guerre ou sa dette ; la levée cite l'édit. L'identifiant de la famine est connu dès l'édit, celui de la guerre se fixe à la paix (`relierLesCauses`).
 
-### 25.3 Au présent
+### 26.3 Au présent
 
 `present.edicts` garde les édits en vigueur (État, politique, famille, année), `presentDe` les rend par ville, la section « Histoire » de l'État les liste. Leurs effets sur les prix sont dans `specs/economie-des-denrees.md` §6. Un monde plus ancien commence sans édit et en prend à ses prochaines années simulées. Aucune migration.
 
-### 25.4 Mesures (Anteau, 2 000 ans)
+### 26.4 Mesures (Anteau, 2 000 ans)
 
 Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
 

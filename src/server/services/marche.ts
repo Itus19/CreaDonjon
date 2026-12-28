@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { appliquerLeMarche, commerceDuMonde, marcheSousPolitiquesSeules, familleDeLOffre, type CarteAuMarche, type CommerceDuMonde, type Marche } from "@/src/core/economie/prix";
+import { altereesALaCarte } from "@/src/core/economie/denreesAlterees";
 import { facteurDeLaScene, marcheOuvertA, politiquesPoseesIci } from "@/src/core/economie/comptoir";
 import { villeDeLaScene, type SceneState } from "@/src/core/rules/scene";
 import { carteDuPays, paysDeLaSemaine, type CarteDuLieu, type PaysDeLaSemaine } from "@/src/core/nature/carteDuPays";
@@ -16,7 +17,7 @@ import { natureDuPresent } from "@/src/core/worldgen/history/present";
 import type { HistorySummary } from "@/src/core/schemas/blocks/historySummary";
 import { COIN_VALUE_CP } from "@/src/core/rules/currency";
 import { tradeOffersFromPriceList, type TradeOfferEntry } from "@/src/core/rules/tradeIntent";
-import { faitDeLaReserveFr, faitDuPrixFr } from "@/src/i18n/denreesFr";
+import { faitDeLaReserveFr, faitDuPrixFr, portionAltereeFr } from "@/src/i18n/denreesFr";
 import { TRADE_LODGING_TERMS_FR } from "@/src/i18n/fr";
 import { LEXIQUE_DU_PAYS_FR } from "@/src/i18n/platsDuPaysFr";
 import { getBlockById, getBlockVersionForWorld, listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
@@ -151,7 +152,9 @@ export async function carteAuMarche(
   if (!pays) return appliquerLeMarcheSeul();
   const { offers, reserves, horsSaison } = carteDuPays({ carte: p.carte, lieu: p.locationId, pays, lexique: LEXIQUE_DU_PAYS_FR });
   const { raretes, ...prix } = appliquerLeMarche(offers, marche, reserves);
-  return { ...prix, nature: { raretes, horsSaison } };
+  // V4-103 : la denrée altérée du pays, servie à la portion.
+  const alterees = !p.carte.shop && siteId && marches ? altereesALaCarte({ offres: offers, lieu: p.locationId, semaine: pays.semaine, cote: (cle) => marches.commerce.nommee(siteId, cle), label: portionAltereeFr }) : [];
+  return { ...prix, offers: [...prix.offers, ...alterees], nature: { raretes, horsSaison } };
 
   function laVilleDesParents() {
     villeLue ??= villeDesParents(supabase, chaine);

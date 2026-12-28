@@ -1,4 +1,5 @@
-import { NB_AXES as NOMBRE_D_AXES, type Mores } from "../../moeurs";
+import { CLES_D_ECARTS, ECARTS } from "../../courants";
+import { MORES_AXES, NB_AXES as NOMBRE_D_AXES, type Mores, type MoresAxis } from "../../moeurs";
 import type { AbstractWorld } from "../../world";
 import { graineDeLAnnee, tirage } from "./couches";
 import type { WorldSimState } from "./etat";
@@ -77,6 +78,9 @@ const CRAINTE = -0.25;
 const FERMETURE = 0.005;
 const ARMEMENT = 0.003;
 const RAIDISSEMENT = 0.002;
+/** V4-52 — ce que les écarts du courant d'une ville poussent par an, à écart plein. */
+const PIETE_DU_COURANT = 0.0015;
+const PRECHE = CLES_D_ECARTS.map((k) => Object.entries(ECARTS[k].moeurs).map(([axe, force]) => [MORES_AXES.indexOf(axe as MoresAxis), force] as const));
 /** Une frontière en paix fait l'inverse, plus lentement : ce que la crainte a fermé et armé se défait. */
 const PAIX_AUX_FRONTIERES = 0.4;
 const [AXE_LIBERTE, AXE_OUVERTURE, AXE_FORCE] = [1, 2, 5];
@@ -259,6 +263,8 @@ export function stepMoeurs(state: WorldSimState, year: number, graine: number, m
     const climat = peur > 0 ? peur : -PAIX_AUX_FRONTIERES * paix;
     d[AXE_OUVERTURE] -= FERMETURE * climat;
     d[AXE_FORCE] += ARMEMENT * climat;
+    // V4-52 : ce que son courant prêche finit par se sentir.
+    if (foi >= 0) for (const x of r!.ecarts[foi]) for (const [a, force] of PRECHE[x]) d[a] += PIETE_DU_COURANT * force;
 
     const inflexion = Math.floor(tirage(graine, i, 0) * A);
     // V4-40 : une vallée isolée s'écarte plus vite, moitié plus au bout du monde.

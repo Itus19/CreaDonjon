@@ -5,11 +5,13 @@ import type { NiveauDeReserve } from "../nature/reserve";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
+import { facteurDuMarcheNoir } from "../worldgen/vice";
 import type { AbstractWorld } from "../worldgen/world";
 import { calculerAbondance, presentDuCommerce } from "./abondance";
+import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
-import { niveauApresRequisition, OCTROI, politiqueDe, PRIX_FIXE, SURCOTE, type Politique, type PolitiqueDuLieu } from "./politiques";
+import { avecLaLoiDesDrogues, niveauApresRequisition, OCTROI, politiqueDe, PRIX_FIXE, SURCOTE, type Politique, type PolitiqueDuLieu } from "./politiques";
 
 /**
  * V4-85 (specs/economie-des-denrees.md §4 et §5) — les prix suivent la rareté.
@@ -63,6 +65,9 @@ export interface DenreeAuMarche {
   surcote?: number;
 }
 
+/** V4-217 — la répression dans une ville dont on ne connaît pas l'État. */
+const REPRESSION_ORDINAIRE = 0.5;
+
 /** V4-87 — une denrée qu'on ne trouve pas sur les étals : elle manque, ou l'État en interdit la vente. */
 export const horsDesEtals = (d: Pick<DenreeAuMarche, "niveau" | "politique">): boolean => d.niveau === "penurie" || d.politique === "ban";
 
@@ -86,9 +91,10 @@ const RAISON_DE_LA_POLITIQUE: Readonly<Record<Politique, RaisonDePrix>> = {
  * dépasse jamais le prix officiel, quoi que fassent la rareté et la monnaie ;
  * une denrée en pénurie reste alors hors des étals. Une surcote passe
  * par-dessus la rareté, comme la monnaie. La rareté garde la parole quand
- * elle suffit à expliquer un prix monté.
+ * elle suffit à expliquer un prix monté. Sous un interdit, rien ne se vend au
+ * grand jour : le facteur est celui du marché noir, selon la répression.
  */
-export function sousLaPolitique(d: DenreeAuMarche, politique: Politique | null): DenreeAuMarche {
+export function sousLaPolitique(d: DenreeAuMarche, politique: Politique | null, repression = REPRESSION_ORDINAIRE): DenreeAuMarche {
   if (politique === null) return d;
   const raison = RAISON_DE_LA_POLITIQUE[politique];
   if (politique === "price_cap") {
@@ -98,7 +104,7 @@ export function sousLaPolitique(d: DenreeAuMarche, politique: Politique | null):
     void _enPieces;
     return { ...reste, facteur: PRIX_FIXE, politique, raison };
   }
-  if (politique === "ban") return { ...d, politique, raison };
+  if (politique === "ban") return { ...d, facteur: d.facteur * facteurDuMarcheNoir(repression), politique, raison };
   if (politique === "requisition") {
     const niveau = niveauApresRequisition(d.niveau);
     const facteur = Math.max(d.facteur, FACTEUR_DU_NIVEAU[niveau] * (d.monnaie ?? 1));
@@ -137,7 +143,7 @@ export function marcheSousPolitiquesSeules(politiques: readonly PolitiqueDuLieu[
 export interface CommerceDuMonde {
   /** Le marché d'une ville, famille par famille ; `null` pour une ville inconnue. `politiques` : à la place de celles de son État (V4-87). */
   marche(siteId: string, politiques?: readonly PolitiqueDuLieu[]): Marche | null;
-  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`) dans une ville ; `null` pour une ville inconnue. */
+  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`, ou altérée, V4-103) dans une ville ; `null` pour une ville inconnue. */
   nommee(siteId: string, cle: string, politiques?: readonly PolitiqueDuLieu[]): DenreeAuMarche | null;
   /** V4-86 : la population d'une ville, qui dit combien son marché absorbe ; 0 pour une ville inconnue. */
   population(siteId: string): number;
@@ -155,7 +161,8 @@ export interface CommerceDuMonde {
  *
  * V4-48 : une monnaie affaiblie multiplie tous les prix de l'État par-dessus
  * la rareté, hors de la fourchette 0,5 à 3 (spec d'histoire §18). V4-87 : la
- * politique de l'État passe en dernier.
+ * politique de l'État passe en dernier ; V4-217 : le statut légal des drogues
+ * est la politique de cette famille (spec §6.2).
  */
 export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | undefined): CommerceDuMonde {
   const present = presentDuCommerce(history);
@@ -180,7 +187,7 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       else if (FACTEUR_DU_NIVEAU[niveauEnPaix] < rarete) raison = "guerre";
       else raison = km !== null && km >= LOIN_KM ? "loin" : "manque";
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-    return sousLaPolitique({ niveau, facteur, raison, ...(monnaie > 1 ? { monnaie } : {}) }, politiqueDe(politiques ?? presentIci?.politiques, famille));
+    return sousLaPolitique({ niveau, facteur, raison, ...(monnaie > 1 ? { monnaie } : {}) }, politiqueDe(avecLaLoiDesDrogues(politiques ?? presentIci?.politiques ?? [], presentIci?.vice?.statuts), famille), presentIci?.stabilite ?? undefined);
   };
 
   return {
@@ -193,7 +200,9 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       return marche;
     },
     nommee: (siteId, cle, politiques) => {
-      const famille = DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
+      // V4-103 : une denrée altérée que ce monde ne produit pas n'y a pas de prix.
+      const alteree = abondance.lieuxTires(cle).length > 0 ? denreeAlteree(cle) : null;
+      const famille = alteree?.famille ?? DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
       if (!sites.has(siteId) || !famille) return null;
       return coter(siteId, famille, abondance.niveauNommee(siteId, cle), enPaix.niveauNommee(siteId, cle), abondance.origineNommee(siteId, cle)?.km ?? null, politiques);
     },

@@ -1,15 +1,15 @@
 import { normalizeForMatching } from "../linker/normalize";
 import { priceCp, prixMultiplie } from "../rules/priceList";
 import { esquissesIci, presentsIci } from "../rules/scenePresence";
-import { archetypeCalcule, graineCalculee } from "../rules/sceneLife";
+import { archetypeCalcule, gensDevantLui, graineCalculee } from "../rules/sceneLife";
 import { villeDeLaScene, type SceneState } from "../rules/scene";
 import type { TradeItemEntry, TradeOfferEntry } from "../rules/tradeIntent";
 import { familleDeLObjet } from "./objets";
 import type { PolitiqueDuLieu } from "./politiques";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import { facteurPourQuiVend, horsDesEtals, type CommerceDuMonde } from "./prix";
+import { facteurEnBonneMonnaie, facteurPourQuiVend, type CommerceDuMonde } from "./prix";
 import {
-  REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
+  DENREES_EN_GROS, REPRISE_D_UN_OBJET, REPRISE_EN_GROS, coursDe, coursDeLaVille, denreeEnGros, facteurDuJour, lassitudeParVente, prixDeVente, ventesEncoreSenties,
   type Cours,
 } from "./negoce";
 import type { SensDuMarchandage } from "./memoire";
@@ -44,6 +44,27 @@ export function comptoirOuvert(scene: SceneState, archetypes: ReadonlyMap<string
   });
 }
 
+/**
+ * V4-217 — quelqu'un ici vend-il des drogues, loi ou pas ? Une fumerie, ou une
+ * personne qui en revend, même là où un interdit les a retirées de tout marché.
+ */
+export function vendSousLeManteau(scene: SceneState, archetypes: ReadonlyMap<string, string | null> = new Map()): boolean {
+  if (scene.activeCombatId) return false;
+  const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
+  if (life?.placeType === "smoking_den") return quelquUnDuLieu(scene);
+  return gensDevantLui(scene).some((o) => o.archetype === "revendeur") || presentsIci(scene).some((p) => archetypes.get(p.entityId) === "revendeur");
+}
+
+const quelquUnDuLieu = (scene: SceneState): boolean => gensDevantLui(scene).length > 0;
+
+/** Les cours d'ici : ceux du marché quand un comptoir est ouvert, et ceux des drogues, interdites ou non, auprès de qui en vend. */
+export function coursDuComptoir(p: { commerce: CommerceDuMonde; siteId: string; ouvert: boolean; manteau: boolean }): Cours[] {
+  const auJour = p.ouvert ? coursDeLaVille(p.commerce, p.siteId) : [];
+  if (!p.manteau) return auJour;
+  const cles = new Set(auJour.map((c) => c.denree.cle));
+  return [...auJour, ...DENREES_EN_GROS.filter((d) => d.famille === "drugs" && !cles.has(d.cle)).flatMap((d) => coursDe(p.commerce, p.siteId, d) ?? [])];
+}
+
 /** Y a-t-il ici quelqu'un à qui parler ? Une rumeur se demande à une personne. */
 export function quelquUnIci(scene: SceneState, pcEntityId: string): boolean {
   return presentsIci(scene).some((p) => p.entityId !== pcEntityId) || esquissesIci(scene).length > 0;
@@ -61,11 +82,11 @@ export function facteurDeLaScene(scene: SceneState, sens: SensDuMarchandage): nu
 /** Le préfixe d'une offre de lot : aucun identifiant de la carte d'un lieu ne contient deux-points. */
 export const PREFIXE_DE_LOT = "gros:";
 
-/** Les lots qu'on achète ici, au prix du jour ; rien de ce qui est en pénurie ou interdit. */
-export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; siteId: string; mots: (cle: string) => { label: string; termes: string[] }; raison: (c: Cours) => string | null }): TradeOfferEntry[] {
+/** Les lots qu'on achète ici, au prix du jour ; rien de ce qui est en pénurie, ni de ce que la loi interdit sauf auprès de qui en revend. */
+export function lotsAVendre(p: { scene: SceneState; commerce: CommerceDuMonde; siteId: string; ouvert: boolean; manteau: boolean; mots: (cle: string) => { label: string; termes: string[] }; raison: (c: Cours) => string | null }): TradeOfferEntry[] {
   const facteur = facteurDeLaScene(p.scene, "achat");
-  return coursDeLaVille(p.commerce, p.siteId)
-    .filter((c) => !horsDesEtals(c))
+  return coursDuComptoir(p)
+    .filter((c) => c.niveau !== "penurie" && (c.politique !== "ban" || (p.manteau && c.denree.famille === "drugs")))
     .map((c) => {
       const { label, termes } = p.mots(c.denree.cle);
       const raison = p.raison(c);
@@ -93,6 +114,8 @@ export function reventeIci(p: {
   commerce: CommerceDuMonde | null;
   siteId: string | null;
   ouvert: boolean;
+  /** V4-217 : quelqu'un ici achète des drogues, même interdites (`vendSousLeManteau`). */
+  manteau?: boolean;
 }): Pick<TradeItemEntry, "resaleCp" | "reprise" | "vente"> {
   const { scene, objet } = p;
   const facteur = scene ? facteurDeLaScene(scene, "vente") : 1;
@@ -102,20 +125,23 @@ export function reventeIci(p: {
 
   if (objet.lot) {
     const denree = denreeEnGros(objet.lot);
-    const cours = denree && p.ouvert && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
+    const sousLeManteau = p.manteau === true && denree?.famille === "drugs";
+    const cours = denree && (p.ouvert || sousLeManteau) && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
     if (!cours || !lieu) return { resaleCp: null };
     const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
-    // V4-87 : personne ne reprend au grand jour ce que l'État interdit.
-    if (cours.politique === "ban") return { resaleCp: null };
+    // V4-87 : personne ne reprend au grand jour ce que l'État interdit. V4-217 : qui revend des drogues en reprend, au prix du marché noir.
+    if (cours.politique === "ban" && !sousLeManteau) return { resaleCp: null };
     // V4-48, V4-87 : une monnaie affaiblie et une taxe gonflent les étiquettes, pas ce qu'on reçoit en bonnes pièces.
-    const reprise = { valeurCp: Math.round((priceCp(cours.prix) * facteurPourQuiVend(cours)) / cours.facteur), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
+    const enMain = cours.politique === "ban" ? facteurEnBonneMonnaie(cours) : facteurPourQuiVend(cours);
+    const reprise = { valeurCp: Math.round((priceCp(cours.prix) * enMain) / cours.facteur), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
     return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
   }
   if (objet.prixCp === null) return { resaleCp: null };
   const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
   const ici = famille && p.commerce && p.siteId ? p.commerce.marche(p.siteId)?.[famille] : undefined;
-  if (ici?.politique === "ban") return { resaleCp: null };
-  const cote = ici ? facteurPourQuiVend(ici) : 1;
+  const interdite = ici?.politique === "ban";
+  if (interdite && !(p.manteau && famille === "drugs")) return { resaleCp: null };
+  const cote = ici ? (interdite ? facteurEnBonneMonnaie(ici) : facteurPourQuiVend(ici)) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {
     valeurCp: Math.round(objet.prixCp * cote),

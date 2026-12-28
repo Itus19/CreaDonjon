@@ -64,6 +64,15 @@ export function politiqueDe(politiques: readonly PolitiqueDuLieu[] | undefined, 
   return politiques?.find((p) => p.family === famille)?.policy ?? null;
 }
 
+/** V4-217 — la politique que vaut chaque statut légal (`STATUTS_LEGAUX`) : une seule règle de prix pour les drogues et les autres denrées. */
+const POLITIQUE_DU_STATUT: readonly (Politique | null)[] = [null, "tax", "licensed", "state_run", "ban"];
+
+/** Les politiques d'une ville, avec la loi de son État sur les drogues (V4-217) ; ce qui est déjà réglé des drogues l'emporte. `statuts` : ceux des commerces de l'ombre, les drogues d'abord. */
+export function avecLaLoiDesDrogues(politiques: readonly PolitiqueDuLieu[], statuts: readonly number[] | undefined): readonly PolitiqueDuLieu[] {
+  const policy = statuts ? POLITIQUE_DU_STATUT[statuts[0]!] : null;
+  return !policy || politiqueDe(politiques, "drugs") !== null ? politiques : [...politiques, { policy, family: "drugs" }];
+}
+
 // ——— Dire une politique, en mots ————————————————————————————————————————
 
 export const NOM_DE_POLITIQUE: Readonly<Record<Politique, string>> = {

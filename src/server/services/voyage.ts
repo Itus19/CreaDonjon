@@ -33,7 +33,7 @@ import { menacesSurLesRoutes } from "@/src/server/services/menaces";
 import { creerLesPagesDesVilles } from "@/src/server/services/worldReveal";
 import { serverRng } from "@/src/server/services/rng";
 import { prixDuPassage, prixEnCuivre, sommeEnMots } from "@/src/core/voyage/mer";
-import { peageDeLaPorte } from "@/src/core/economie/politiques";
+import { avecLaLoiDesDrogues, peageDeLaPorte } from "@/src/core/economie/politiques";
 import { presentDe } from "@/src/core/worldgen/history/present";
 import { zSettlementBlockData } from "@/src/core/schemas/blocks/settlement";
 import { totalValueCp } from "@/src/core/rules/currency";
@@ -323,7 +323,8 @@ async function passerLaPorte(
   const [bloc] = await listBlocksByTypeForEntities(supabase, [p.lieu], "settlement");
   const ville = bloc ? zSettlementBlockData.safeParse(bloc.data) : null;
   if (ville && !ville.success) console.error("Bloc settlement illisible, le péage suit l'État", p.lieu, ville.error.issues.slice(0, 3));
-  const prix = peageDeLaPorte((ville?.success ? ville.data.policies : undefined) ?? presentDe(p.siteId, p.history)?.politiques ?? [], p.avecDesBetes);
+  const present = presentDe(p.siteId, p.history);
+  const prix = peageDeLaPorte(avecLaLoiDesDrogues((ville?.success ? ville.data.policies : undefined) ?? present?.politiques ?? [], present?.vice?.statuts), p.avecDesBetes);
   if (prix === 0) return [];
   const paye = await payerLePassage(supabase, { entityId: p.entityId, campaignId: p.campaignId, userId: p.userId, prix });
   if (paye === true) return [`À la porte de la ville, le personnage paie ${sommeEnMots(prix)} de péage.`];

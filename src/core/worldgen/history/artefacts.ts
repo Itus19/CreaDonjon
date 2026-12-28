@@ -60,7 +60,7 @@ export function nombreDArtefacts(annees: number, villes: number): number {
 }
 
 /** Sur cent figures de ce rôle (ou cent royaumes), combien pratiquaient la magie. Provisoire : V4-42 le lira dans l'histoire. */
-const MAGIE_POUR_CENT: Readonly<Record<Figure["role"] | "royaume", number>> = { general: 4, chef: 8, fondateur: 12, heros: 25, guide: 12, royaume: 12 };
+const MAGIE_POUR_CENT: Readonly<Record<Figure["role"] | "royaume", number>> = { general: 4, chef: 8, fondateur: 12, heros: 25, guide: 12, prophete: 20, royaume: 12 };
 
 /**
  * V4-51 — cette figure (ou la lignée de ce royaume) pratiquait-elle la magie ?
@@ -86,6 +86,8 @@ function genreDeLaFigure(f: Figure, seed: number | null): GenreDArtefact {
       return "sceau";
     case "guide":
       return "baton";
+    case "prophete":
+      return "livre";
   }
 }
 
