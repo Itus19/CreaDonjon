@@ -33,3 +33,20 @@ Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.
   - les châtiments de courroux, de tonnerre et de cécité, proposés dans la fenêtre des dégâts comme Châtiment de fournaise ;
   - Voracité de Hadar et Nuée de dagues, zones posées sur un objet de sort (Nuée : déplacée de 9 m par tour) ;
   - Aura du croisé (zone d'aura qui ajoute 1d4 radiants aux armes des alliés) et Aura de vitalité (un soin de 2d6 une fois par tour, accordé par un jeton).
+
+### Lot 1b — les sorts 0 à 3 qui demandaient une brique (28 décembre)
+
+Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManuel.test.ts`, `sheet.test.ts`) :
+
+- **Des dégâts sur une cible blessée** : `deal_damage.amount_if_wounded` remplace `amount` quand le profil de la cible a ses PV sous le maximum ; PV inconnus, `amount`. Lu par `sansDegatsEpargnes` (`effectList.ts`), qui tient donc compte d'un effet même sans profil ; ces dégâts ne se figent pas d'avance. Le Glas se saisit en activation, la seule voie qui charge le profil des cibles.
+- **Une condition sur la cible visée** : `requires: { op: "bears_effect", who: "target", key, from }` est vrai si chacune des cibles (au moins une) porte la marque posée par `from` (`activation.ts`) ; `featureActivation` charge les marques des cibles seulement quand une condition les lit. Sert le Trait ensorcelé : la décharge d'action Bonus n'est offerte que contre la créature marquée.
+- **Un dé retiré des attaques subies** : `rolls.dice_against` (`effectVocabulary.ts`), lu dans `profilDEtats` (`desContre`) ; en solo, `soloNpcTurns` l'ajoute aux dés de l'attaque d'un PNJ, en négatif ; à la table, l'attaque d'un monstre le lit sur les effets de sa cible (`targetedRoll`). Sert le Voile défensif.
+- **Des représailles au corps à corps** : le modificateur `retaliation.melee.<type>` (montant figé à la pose, l'emplacement) donne `retaliation` sur la fiche (`characterSheet`) ; en solo, un PNJ qui touche le personnage au corps à corps alors qu'il lui reste des PV temporaires subit ces dégâts ; à la table, le coup d'un monstre lancé par le MJ aussi (`represailles.ts` lit les effets du PJ, une lecture par coup). Sert l'Armure d'Agathys. Ses PV temporaires épuisés, l'effet reste affiché jusqu'à sa fin mais ne rend plus rien.
+
+**7 sorts saisis** : Glas, Voile défensif, Armure d'Agathys, Trait ensorcelé (la marque reste même si l'attaque rate, et tombe à plus de 18 m), Grêle d'épines (après un coup d'arme à distance, la cible et ses voisines à 1,50 m sauvegardent, comme la Terreur collective), Amis (Humanoïde seulement, réussite d'office si on le combat, cesse aux dégâts subis ou quand le lanceur attaque, blesse ou impose une sauvegarde) et Duel forcé (Désavantage aux attaques contre d'autres que le lanceur, fin à plus de 9 m).
+
+**Limites inscrites au relevé** : le souvenir de 24 heures d'Amis ; la laisse de Duel forcé et ses deux fins (viser un autre ennemi, un allié qui blesse la cible). Le Trait ensorcelé ne vérifie pas l'Abri total de la cible.
+
+**Note** : `faux-amis` est une fiche maison de l'auteur, en double d'Amis ; elle n'est pas touchée.
+
+**Restent pour le lot 1c** (une brique chacun) : Flèche de foudre (remplacer les effets d'une attaque, touchée ou ratée), Vigueur arcanique (dépenser des Dés de vie), Cordon de flèches (une zone à munitions comptées), Couronne du dément (l'attaque imposée), Perception bestiale (percevoir par les sens d'une Bête).

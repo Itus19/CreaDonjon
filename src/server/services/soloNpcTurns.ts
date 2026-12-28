@@ -2471,7 +2471,11 @@ async function jouerTourDesPnjSansSelles(
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
       const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + malusDuRetourDe(pnj) + (effetsDuPnj?.valeur ?? 0);
-      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
+      const desEnPlus = [
+        ...(effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) })),
+        // V4-247 (Voile défensif) : les dés que la cible retire de chaque attaque contre elle.
+        ...profilCible.desContre.map((d) => ({ count: d.count, faces: d.faces, label: "défense de la cible", soustrait: true as const })),
+      ];
       const attaqueAvecBonus =
         bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
       const attaqueJouee = affaibli ? { ...attaqueAvecBonus, damage: attaqueAvecBonus.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus - affaibli.malusAuxDegats } : d)) } : attaqueAvecBonus;
@@ -2669,8 +2673,16 @@ async function jouerTourDesPnjSansSelles(
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
       const pvAvantLeCoup = pv.get(cible.id) ?? 0;
+      // V4-247 (Armure d'Agathys) : touché au corps à corps tant qu'il lui reste des PV temporaires, le personnage rend des
+      // dégâts à l'assaillant (ses PV temporaires de début de tour, moins ce qu'il a déjà subi ce tour).
+      const pvTemporairesDuPj = Math.max(0, (pj.temp_hp ?? 0) - coupsSurPj.reduce((t, n) => t + n, 0));
+      const represailles = jet.touche && cible.id === pj.id && attaque.melee && !attaque.ranged && pvTemporairesDuPj > 0 ? (ficheDuPj?.sheet.retaliation ?? []) : [];
       coupAuContactEnCours = attaque.melee && !attaque.ranged;
       if (jet.touche) await toucher(cible, degats, defenseMulti ? [...jet.etats, defenseMulti] : jet.etats, jet.typesPortes, jet.parts);
+      for (const r of represailles) {
+        await toucher(pnj, r.amount, [], [r.type]);
+        faits.push(`${r.label} : ${pnj.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
       coupAuContactEnCours = false;
       // V4-176 : des dégâts sur une créature déjà En péril ouvrent son Moulinet (joué après ses attaques).
       if (jet.touche && pnj.entity_id && moulinets.has(pnj.entity_id) && moulinetDeclenche({ pvAvant: pvAvantLeCoup, pvMax: cible.hp_max ?? 0, degats })) moulinetsOuverts.add(pnj.id);

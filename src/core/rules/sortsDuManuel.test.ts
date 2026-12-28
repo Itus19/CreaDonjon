@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import { aDesDegatsEpargnes, sansDegatsEpargnes } from "./effectList";
+import { planActivation } from "./activation";
+import { profilDEtats } from "./etats";
+import { represaillesDesEffets } from "./represailles";
+import type { FormulaNode } from "../formula/ast";
+import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
+import { zActivationBlockData } from "../schemas/rule-blocks/playable";
+import { zEffect, type EffectNode, type TriggerContext } from "./triggers";
+
+// V4-247 — les briques des sorts personnels du Manuel, sur des données inventées.
+describe("V4-247 — des dégâts plus forts sur une cible blessée (`amount_if_wounded`)", () => {
+  const liste: EffectNode[] = [
+    {
+      action: "saving_throw",
+      who: "target",
+      ability: "wis",
+      dc: { op: "num", value: 13 },
+      on_fail: [{ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 8 }, amount_if_wounded: { op: "dice", count: 1, faces: 12 }, damage_type: "necrotic" }],
+    },
+  ];
+  const degats = (l: EffectNode[]) => (l[0]!.action === "saving_throw" ? l[0]!.on_fail![0]! : null);
+
+  it("demande le profil des cibles, et se valide", () => {
+    expect(aDesDegatsEpargnes(liste)).toBe(true);
+    expect(zEffect.safeParse(liste[0]).success).toBe(true);
+  });
+
+  it("prend le second montant sur une cible blessée, le premier sur une cible indemne ou de PV inconnus", () => {
+    const blessee = degats(sansDegatsEpargnes(liste, { creatureType: "humanoid", conditionImmunities: [], hp: { current: 5, max: 12 } }));
+    expect(blessee).toEqual({ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 12 }, damage_type: "necrotic" });
+    const indemne = degats(sansDegatsEpargnes(liste, { creatureType: "humanoid", conditionImmunities: [], hp: { current: 12, max: 12 } }));
+    expect(indemne).toEqual({ action: "deal_damage", who: "target", amount: { op: "dice", count: 1, faces: 8 }, damage_type: "necrotic" });
+    const inconnue = degats(sansDegatsEpargnes(liste, { creatureType: null, conditionImmunities: [] }));
+    expect(inconnue && "amount" in inconnue ? inconnue.amount : null).toEqual({ op: "dice", count: 1, faces: 8 });
+  });
+});
+
+describe("V4-247 — une activation réservée à la cible qui porte sa marque (`requires` sur `target`)", () => {
+  const LANCEUSE = "lanceuse";
+  const bloc = zActivationBlockData.parse({
+    activations: [
+      {
+        id: "arc",
+        label: { fr: "Arc inventé" },
+        cost: { action: "bonus", resources: [] },
+        requires: { op: "bears_effect", who: "target", key: "marque-inventee", from: "self" },
+        targets: { kind: "creature" },
+        effects: [{ action: "deal_damage", who: "target", amount: { op: "num", value: 3 }, damage_type: "lightning" }],
+        variants: null,
+      },
+    ],
+    durable_effects: [],
+  });
+  const scene = (marques: { effect: string; source: string }[]): TriggerContext => ({
+    actors: {
+      [LANCEUSE]: { conditions: [], features: [], numbers: {} },
+      gobelin: { conditions: [], features: [], numbers: {}, marks: marques },
+    },
+  });
+  const lancer = (ctx: TriggerContext) =>
+    planActivation({ block: bloc, activationId: "arc", actorId: LANCEUSE, targetIds: ["gobelin"], ctx, resources: [], used: {}, budget: null, currentTurn: LANCEUSE, round: 1, locale: "fr", rng: { nextInt: () => 0 } });
+
+  it("joue contre la cible marquée par la lanceuse, refuse une autre", () => {
+    expect(lancer(scene([{ effect: "marque-inventee", source: LANCEUSE }])).ok).toBe(true);
+    const refus = lancer(scene([{ effect: "marque-inventee", source: "autre" }]));
+    expect(refus.ok === false && refus.reason).toBe("requires_not_met");
+    const sansMarque = lancer(scene([]));
+    expect(sansMarque.ok === false && sansMarque.reason).toBe("requires_not_met");
+  });
+});
+
+describe("V4-247 — un dé retiré des attaques contre le porteur (`rolls.dice_against`)", () => {
+  it("se valide sur un effet qui dure et passe dans le profil des états de la cible", () => {
+    expect(zRollsBrick.safeParse({ dice_against: { count: 1, faces: 4 } }).success).toBe(true);
+    expect(zRollsBrick.safeParse({ dice_against: { count: 0, faces: 4 } }).success).toBe(false);
+    const profil = profilDEtats({ conditions: [], effets: [{ sourceId: "lanceuse", conditions: [], rolls: { dice_against: { count: 1, faces: 4 } } }] });
+    expect(profil.desContre).toEqual([{ count: 1, faces: 4 }]);
+    expect(profilDEtats({ conditions: [] }).desContre).toEqual([]);
+  });
+});
+
+describe("V4-247 — les représailles au corps à corps lues sur les effets d'un PJ (à la table)", () => {
+  it("rend le montant figé par type, et rien sans PV temporaires", () => {
+    const effets = [{ label: "Armure inventée", modifiers: [{ target: "retaliation.melee.cold", op: "add" as const, value: { op: "mul" as const, args: [{ op: "num" as const, value: 5 }, { op: "num" as const, value: 2 }] as [FormulaNode, FormulaNode] } }, { target: "ac", op: "add" as const, value: 1 }] }];
+    expect(represaillesDesEffets(effets, 3)).toEqual([{ type: "cold", amount: 10, label: "Armure inventée" }]);
+    expect(represaillesDesEffets(effets, 0)).toEqual([]);
+  });
+});

@@ -354,6 +354,10 @@ describe("characterSheet — cas dores (specs/wiki-liens-et-personnages.md §B7)
     // Résistance (le sort mineur) : 1d4 de moins aux dégâts de feu, posé par la fiche.
     const resistance: ActiveEffect = { key: "resistance-fire", label: "Résistance (feu)", modifiers: [{ target: "damage_reduction.fire", op: "add", formula: parseFormula("1d4"), layer: 7, source: "effect:resistance", label: "Résistance (feu)" }] };
     expect(characterSheet(build, ruleset, [], [resistance]).damageReduction).toEqual([{ type: "fire", count: 1, faces: 4, label: "Résistance (feu)" }]);
+    // V4-247 (Armure d'Agathys) : des dégâts rendus à qui le touche au corps à corps, par type, montant figé à la pose.
+    const armure: ActiveEffect = { key: "armure-inventee", label: "Armure inventée", modifiers: [{ target: "retaliation.melee.cold", op: "add", formula: parseFormula("2 * 5"), layer: 7, source: "effect:armure", label: "Armure inventée" }] };
+    expect(characterSheet(build, ruleset, [], [armure]).retaliation).toEqual([{ type: "cold", amount: 10, label: "Armure inventée" }]);
+    expect(characterSheet(build, ruleset, [], []).retaliation).toEqual([]);
     // Crosse des druides : le dé lu sur la fiche, selon le niveau (ici 1 : 1d8).
     const crosse: ActiveEffect = { key: "shillelagh", label: "Crosse des druides", modifiers: [
       { target: "spell_weapon.die", op: "set", formula: parseFormula("8 + 2 * min(2, floor(({level} + 1) / 6)) - 6 * floor(({level} + 1) / 18)"), layer: 7, source: "effect:shillelagh", label: "Crosse des druides" },

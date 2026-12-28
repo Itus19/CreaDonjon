@@ -1,6 +1,7 @@
 import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
+import { represaillesDesEffets } from "@/src/core/rules/represailles";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
 import { chargeDuTexte, renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
 import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
@@ -27,7 +28,7 @@ import { ceQueDonnentSesEffets } from "@/src/core/rules/effetsDuPnj";
 import { protectionsSelonLaSource } from "@/src/server/services/typesDesSources";
 import { attaqueInvestie, lancerDepuis } from "@/src/core/rules/pacteDeLaChaine";
 import { sauvegardeALaTouche, type IssueALaTouche } from "@/src/core/rules/sauvegardeALaTouche";
-import { npcAttackFromAction, resoudreJetPnj } from "@/src/core/rules/npcRolls";
+import { DAMAGE_TYPE_LABELS_FR, npcAttackFromAction, resoudreJetPnj } from "@/src/core/rules/npcRolls";
 import { concentrationDeLaLigne, demandesDeConcentrationDesPj, jetsDeConcentrationDesPnj } from "@/src/server/services/concentrationDesPnj";
 import { weaponRollProperties } from "@/src/core/rules/srdMapping";
 import { armeMagique, clesDesAptitudes, rollBonus } from "@/src/core/rules/sheet";
@@ -2034,13 +2035,17 @@ export async function resolveTargetedRoll(
       // V4-175 : revenu d'entre les morts (Rappel à la vie), son malus aux Tests d20 (une lecture des effets de la ligne).
       const retour = actorParticipant ? await malusDuRetourDuPnj(supabase, { campaignId: params.campaignId, entityId: actorParticipant.entity_id, participantId: actorParticipant.id }) : 0;
       const parSesEffets = effetsDeLAttaquant && !effetsDeLAttaquant.vide ? effetsDeLAttaquant.attaque : null;
+      // V4-247 (Voile défensif) : les dés que le PJ visé retire de chaque attaque contre lui (ses effets, déjà lus).
+      const desDeLaCible = [...briquesCible, ...briquesDeZoneCible].flatMap((b) =>
+        b.rolls?.dice_against ? [{ count: b.rolls.dice_against.count, faces: b.rolls.dice_against.faces, label: "défense de la cible", source: "effect:defense", soustrait: true as const }] : [],
+      );
       attack = resolveAttackRoll(
         {
           abilityMod: retour,
           proficiencyBonus: monsterAction.attack_bonus,
           proficient: true,
           advantage: combineAdvantage(avantage, parSesEffets?.etat ?? "normal"),
-          ...(parSesEffets ? { bonus: parSesEffets.valeur, bonusDice: parSesEffets.des } : {}),
+          ...(parSesEffets || desDeLaCible.length > 0 ? { bonus: parSesEffets?.valeur ?? 0, bonusDice: [...(parSesEffets?.des ?? []), ...desDeLaCible] } : {}),
         },
         rngAttaque,
       );
@@ -2693,6 +2698,20 @@ export async function resolveTargetedRoll(
     const premierCoup = effects.length;
     effects.push({ action: "deal_damage", who: targetKey, amount: total, ...(damageType ? { damage_type: damageType } : {}), critical: critique, ...(assommer ? { knock_out: true as const } : {}) });
     degatsAPart(extras, critique);
+    // V4-247 (Armure d'Agathys) : le PJ touché au corps à corps par un monstre, tant qu'il a des PV temporaires, lui rend
+    // des dégâts. Coût (QUOTAS) : une lecture des effets du PJ, seulement pour ce coup-là (MJ qui lance pour un monstre).
+    const coupAuContactDeMonstre = action.kind === "monster_action" && monsterAction !== null && !estUnProjectile({ texte: `${monsterAction.name} ${monsterAction.description ?? ""}` }) && !/ranged attack|attaque à distance/i.test(monsterAction.description ?? "");
+    if (coupAuContactDeMonstre && !joueur && targetIsPc && target.entity_id && actorParticipant && (target.temp_hp ?? 0) > 0) {
+      const porteur = target.entity_id;
+      const lus = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: [porteur], participantIds: [] })).flatMap((r) => {
+        const e = effectFromRow(r, porteur);
+        return e ? [e] : [];
+      });
+      for (const r of represaillesDesEffets(lus, target.temp_hp ?? 0)) {
+        effects.push({ action: "deal_damage", who: `participant:${actorParticipant.id}`, amount: r.amount, damage_type: r.type, critical: false });
+        fait(`${r.label} : ${actorParticipant.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
+    }
     // V4-197 (Égide projetée) : le réservoir de celui qui a réagi prend ces dégâts (toutes leurs parts) à la place de la cible.
     const prisPar = params.preset?.damage?.prisPar;
     if (prisPar) {
