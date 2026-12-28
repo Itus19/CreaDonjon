@@ -237,7 +237,7 @@ function recolteAmenagee(state: WorldSimState, i: number, indice: number, termes
 
 type Emit = (event: HistoryEvent, cause?: Cause) => void;
 
-const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
+export const CAUSES = ["froid", "secheresse", "pluies", "eruption", "sauterelles"] as const;
 const TERME_DE_PREFIXE: Readonly<Record<string, number>> = { climate_era: TERME_FROID, drought: TERME_SECHERESSE, eruption: TERME_ERUPTION, locusts: TERME_SAUTERELLES };
 
 function ajouterCause(liste: string[], id: string): void {
@@ -245,7 +245,7 @@ function ajouterCause(liste: string[], id: string): void {
 }
 
 /** Les événements d'où vient le manque de la ville `i` cette année (seulement quand elle a faim). */
-function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year: number, liste: string[]): void {
+export function causesDeLaVille(state: WorldSimState, monde: MondeSim, i: number, year: number, liste: string[]): void {
   const c = state.climat;
   const rec = state.recoltes;
   const r = monde.region[i];

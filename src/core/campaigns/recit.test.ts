@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_RECIT, REGISTRE_MAX, STYLE_MATURE_MAX, mergeRecit, parseRecit, sansRecit, zRecitPatch } from "./recit";
+import { DEFAULT_RECIT, RECIT_CRANS, REGISTRE_MAX, STYLE_MATURE_MAX, iaPropose, mergeRecit, parseRecit, sansRecit, zRecitPatch } from "./recit";
 
 describe("réglage « Récit » (V3.2-5)", () => {
   it("une colonne vide donne le défaut : « tu », registre de l'auteur, scènes intimes coupées", () => {
@@ -55,20 +55,31 @@ describe("réglage « Récit » (V3.2-5)", () => {
   });
 });
 
-describe("V4-225 : le cran « sans récit »", () => {
-  it("une partie sans cran garde le récit, et un cran illisible y retombe", () => {
-    expect(DEFAULT_RECIT.cran).toBe("recit");
-    expect(parseRecit({}).cran).toBe("recit");
-    expect(parseRecit({ cran: "enorme" }).cran).toBe("recit");
-    expect(sansRecit(parseRecit({}))).toBe(false);
+describe("V4-225, V4-17 : les crans du récit", () => {
+  it("une partie sans cran, ou d'avant les crans, garde le récit qu'elle avait : grand, où l'IA propose encore", () => {
+    expect(DEFAULT_RECIT.cran).toBe("grand");
+    for (const avant of [{}, { cran: "recit" }, { cran: "enorme" }]) {
+      expect(parseRecit(avant).cran).toBe("grand");
+      expect(iaPropose(parseRecit(avant))).toBe(true);
+      expect(sansRecit(parseRecit(avant))).toBe(false);
+    }
   });
 
-  it("le cran aucun se lit, s'écrit et se change en cours de partie", () => {
-    expect(zRecitPatch.safeParse({ cran: "aucun" }).success).toBe(true);
+  it("chaque cran se lit, s'écrit et se change en cours de partie", () => {
+    for (const cran of RECIT_CRANS) {
+      expect(zRecitPatch.safeParse({ cran }).success).toBe(true);
+      const regle = mergeRecit(DEFAULT_RECIT, { cran });
+      expect(parseRecit(regle)).toEqual(regle);
+      expect(sansRecit(regle)).toBe(cran === "aucun");
+    }
     expect(zRecitPatch.safeParse({ cran: "autre" }).success).toBe(false);
-    const sans = mergeRecit(DEFAULT_RECIT, { cran: "aucun" });
-    expect(sansRecit(sans)).toBe(true);
-    expect(parseRecit(sans)).toEqual(sans);
-    expect(sansRecit(mergeRecit(sans, { cran: "recit" }))).toBe(false);
+  });
+
+  it("l'ancien récit structuré n'existe qu'au cran grand, et se coupe", () => {
+    expect(iaPropose(mergeRecit(DEFAULT_RECIT, { cran: "petit" }))).toBe(false);
+    expect(iaPropose(mergeRecit(DEFAULT_RECIT, { cran: "moyen" }))).toBe(false);
+    const conte = mergeRecit(DEFAULT_RECIT, { ia_propose: false });
+    expect(iaPropose(conte)).toBe(false);
+    expect(parseRecit(conte)).toEqual(conte);
   });
 });

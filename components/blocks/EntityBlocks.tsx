@@ -119,6 +119,8 @@ import type { MapGeometryBlockData } from "@/src/core/schemas/blocks/mapGeometry
 import CarteDuMondeMj from "@/components/carte/CarteDuMondeMj";
 import KnownPricesView from "@/components/blocks/KnownPricesView";
 import type { KnownPricesBlockData } from "@/src/core/schemas/blocks/knownPrices";
+import { PlaceFindsBlock, SpeciesBlock } from "@/components/blocks/NatureViews";
+import type { PlaceFindsBlockData, SpeciesBlockData } from "@/src/core/schemas/blocks/nature";
 import type { RoomsBlockData } from "@/src/core/schemas/blocks/rooms";
 import RoomsBlockEditor from "./RoomsBlockEditor";
 import type { TrapsBlockData } from "@/src/core/schemas/blocks/traps";
@@ -177,6 +179,8 @@ export const BLOCK_TYPE_LABELS: Record<string, string> = {
   equippable: "Objet équipable",
   price_list: "Carte et tarifs",
   known_prices: "Cours connus",
+  species: "Espèce",
+  place_finds: "Trouvailles",
   rooms: "Pièces",
   settlement: "Ville",
   regime: "Régime",
@@ -356,6 +360,11 @@ export function BlockDataEditor({
     case "known_prices":
       // V4-86 : le moteur l'écrit quand le personnage apprend un prix ; il se lit, il ne s'édite pas.
       return <KnownPricesView data={block.data as KnownPricesBlockData} />;
+    case "species":
+      // V4-76 : le moteur écrit ces deux blocs à la découverte ; ils se lisent, ils ne s'éditent pas.
+      return <SpeciesBlock data={block.data as SpeciesBlockData} worldSlug={worldSlug} />;
+    case "place_finds":
+      return <PlaceFindsBlock data={block.data as PlaceFindsBlockData} worldSlug={worldSlug} />;
     case "price_list":
       return <PriceListBlockEditor data={block.data as PriceListBlockData} onChange={(d) => onChange(d)} blockId={block.id} />;
     case "settlement": {

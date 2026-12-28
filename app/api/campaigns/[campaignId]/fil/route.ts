@@ -6,6 +6,7 @@ import { buildFilApres, buildFilForSession } from "@/src/server/services/turnFil
 import { getSceneState } from "@/src/server/repos/sceneStates";
 import { checkCombatAccess } from "@/src/server/services/combats";
 import { lireTourDuPj } from "@/src/server/services/turnBudgetWrite";
+import { reactionAvailable } from "@/src/core/rules/rollWindow";
 import { lireConduiteDuPj, phraseObeir } from "@/src/server/services/conduiteALaBascule";
 
 /**
@@ -49,7 +50,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const conduite = tour ? await lireConduiteDuPj(supabase, { campaignId, ligne: tour.ligne, lignes: tour.lignes, stamp: tour.stamp }) : null;
   // V3.2-67 : le combat en cours, déjà dans la scène lue : le rail s'allume sans requête de plus.
   return NextResponse.json(
-    { items, depuis, combatId: scene?.activeCombatId ?? null, tourDuPj: tour?.budget ?? null, conduiteDuPj: conduite ? { ...conduite.bandeau, obeir: phraseObeir(conduite) } : null },
+    { items, depuis, combatId: scene?.activeCombatId ?? null, tourDuPj: tour?.budget ?? null, reactionDuPjDepensee: tour ? !reactionAvailable(tour.usage, tour.stamp, tour.rang) : undefined, conduiteDuPj: conduite ? { ...conduite.bandeau, obeir: phraseObeir(conduite) } : null },
     { status: 200 },
   );
 }

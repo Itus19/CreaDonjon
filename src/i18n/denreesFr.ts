@@ -1,3 +1,4 @@
+import type { ReserveFamily } from "@/src/core/nature/familles";
 import type { FamilleDeDenree, NiveauDAbondance } from "@/src/core/economie/familles";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { RaisonDePrix } from "@/src/core/economie/prix";
@@ -64,6 +65,33 @@ export function raisonDePrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): 
 /** Le fait établi d'un achat dont le prix s'écarte nettement : « C'est cher ici : l'essentiel du fer vient de loin. » */
 export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): string {
   return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison)}.`;
+}
+
+/** V4-80 — ce que donne chaque réserve du pays, avec l'article. */
+const LA_RESERVE: Record<ReserveFamily, readonly [string, "est" | "sont"]> = {
+  small_game: ["le petit gibier", "est"],
+  big_game: ["le gros gibier", "est"],
+  predators: ["la venaison", "est"],
+  fish: ["le poisson d'ici", "est"],
+  fruits: ["les fruits", "sont"],
+  roots: ["les racines et les feuilles", "sont"],
+  mushrooms: ["les champignons", "sont"],
+  herbs: ["les herbes", "sont"],
+  wood: ["les écorces et les pousses", "sont"],
+};
+
+/** V4-80 — la raison d'un prix monté par une réserve maigre. */
+export function faitDeLaReserveFr(famille: ReserveFamily): string {
+  const [nom, verbe] = LA_RESERVE[famille];
+  return `C'est cher ici : ${nom} ${verbe} rare${verbe === "sont" ? "s" : ""} en ce moment.`;
+}
+
+/** V4-80 — les lignes du récit sur la saison : ce qui est rare, puis ce que la cuisine n'a pas cette semaine. */
+export function lignesDeLaSaisonFr(nature: { raretes: ReadonlyMap<string, ReserveFamily>; horsSaison: readonly ReserveFamily[] } | undefined): string[] {
+  if (!nature) return [];
+  const lignes = [...new Set(nature.raretes.values())].map(faitDeLaReserveFr);
+  if (nature.horsSaison.length > 0) lignes.push(`Pas de saison ou pas du pays, donc pas à la carte cette semaine : ${nature.horsSaison.map((f) => LA_RESERVE[f][0]).join(", ")} (en partie au moins).`);
+  return lignes;
 }
 
 /** Une ligne de la carte du lieu pour le récit : pourquoi c'est cher, bon marché, ou absent. */

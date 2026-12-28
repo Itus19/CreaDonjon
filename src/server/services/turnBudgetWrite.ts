@@ -591,20 +591,21 @@ export async function updateTurnBudgetFor(
 export async function lireTourDuPj(
   supabase: TypedClient,
   params: { campaignId: string; entityId: string },
-): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string } | null> {
+): Promise<{ combatId: string; ligne: CombatParticipantRow; lignes: CombatParticipantRow[]; usage: TurnUsage; budget: TurnBudget; stamp: string; /** Sa place dans l'ordre du combat. */ rang: number } | null> {
   const combat = await getActiveCombatForCampaign(supabase, params.campaignId);
   if (!combat || combat.status !== "running") return null;
   const lignes = await listCombatParticipants(supabase, combat.id);
   const ligne = lignes.find((p) => p.entity_id === params.entityId);
   if (!ligne) return null;
   const ordre = orderParticipants(lignes);
-  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, Math.max(0, ordre.findIndex((o) => o.id === ligne.id)));
+  const rang = Math.max(0, ordre.findIndex((o) => o.id === ligne.id));
+  const stamp = ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rang);
   const lu = zTurnUsage.safeParse(ligne.turn_usage);
   const usage = lu.success ? lu.data : EMPTY_TURN_USAGE;
   // V4-188 : au tour neuf, le cavalier d'une monture contrôlée se déplace à la vitesse de sa monture.
   const neuf = usage.budget?.at !== stamp;
   const etats = Array.isArray(ligne.conditions) ? ligne.conditions.filter((c): c is string => typeof c === "string") : [];
-  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp };
+  return { combatId: combat.id, ligne, lignes, usage, budget: mouvementEnSelle(budgetForTurn(usage.budget, stamp), etats, neuf), stamp, rang };
 }
 
 /**

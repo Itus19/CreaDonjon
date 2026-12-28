@@ -100,6 +100,25 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   };
 }
 
+/** V4-79 — ce que l'histoire a laissé de bêtes autour d'une ville : 1, l'ordinaire du pays. */
+export interface NatureDuPresent {
+  gibier: number;
+  predateurs: number;
+}
+
+/** `null` : comme à l'ordinaire, ou une histoire plus ancienne. */
+export function natureDuPresent(resume: Pick<HistorySummary, "present"> | undefined, siteId: string): NatureDuPresent | null {
+  const n = resume?.present?.nature?.find((t) => t[0] === siteId);
+  return n ? { gibier: n[1] / 10, predateurs: n[2] / 10 } : null;
+}
+
+/** Le résumé après le rattrapage d'une ville (V3.2-201) : seule sa ligne change. */
+export function avecLaNatureDe(resume: HistorySummary, siteId: string, nature: readonly [number, number] | null): HistorySummary {
+  if (!resume.present) return resume;
+  const autres = (resume.present.nature ?? []).filter((t) => t[0] !== siteId);
+  return { ...resume, present: { ...resume.present, nature: nature ? [...autres, [siteId, nature[0], nature[1]]] : autres } };
+}
+
 export const FAMINE_PRIX_MIN = 1.15;
 export const FAMINE_PRIX_MAX = 2;
 

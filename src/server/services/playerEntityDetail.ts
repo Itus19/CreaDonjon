@@ -590,7 +590,7 @@ export async function getPlayerEntityDetail(
 
 /** Les fiches citées par les blocs de la page, et les clés de règle citées par ses textes. */
 /** V3.2-72 : les blocs de fiche d'un personnage, rendus en lecture par `PublicFicheBlocks`. */
-const BLOCS_DE_FICHE = new Set(["character", "inventory", "spellcasting"]);
+const BLOCS_DE_FICHE = new Set(["character", "inventory", "spellcasting", "species", "place_finds"]);
 
 function citedTargets(blocks: readonly PublicBlock[]): { entityIds: Set<string>; ruleKeys: Set<string> } {
   const entityIds = new Set<string>(lairEntityIds(blocks));
