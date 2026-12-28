@@ -24,6 +24,7 @@ import type { GenreDeBande } from "../bandes";
 import { tronesDeLHistoire } from "./sim/successions";
 import { versInstantane, type SimSnapshot } from "./sim/instantane";
 import type { CleDeTrace, Crise } from "../reponses";
+import type { CleDInstitution, FinDInstitution, OrigineDInstitution } from "../societe";
 import type { FormeDeMarque } from "../violence";
 import type { Conduite, FinDePuissance, GenreDePuissance } from "../puissances";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
@@ -162,6 +163,16 @@ export type HistoryEvent =
   | { kind: "power_end"; year: number; sinceYear: number; siteId: string; power: GenreDePuissance; name: string; conduct: Conduite; how: FinDePuissance; stateId: string | null }
   /** V4-42 — un sortilège tenté contre une crise tourne mal : les morts, et la terre maudite. */
   | { kind: "magic_disaster"; year: number; siteId: string; deaths: number }
+  /** V4-219 — les gens qu'une ville tient se soulèvent : `freed`, ils l'emportent et partent libres ; les morts des deux côtés (personnes). */
+  | { kind: "servile_revolt"; year: number; siteId: string; stateId: string | null; freed: boolean; deaths: number }
+  /** V4-219 — un État interdit de posséder, de prendre et de condamner des gens au travail. */
+  | { kind: "abolition"; year: number; stateId: string }
+  /** V4-219 — un État qui l'avait interdite ramène la servitude, après une guerre gagnée à crédit. */
+  | { kind: "servitude_restored"; year: number; stateId: string }
+  /** V4-39 — une institution naît dans une ville : d'une réponse à une crise, de la richesse ou des mœurs. */
+  | { kind: "institution_founded"; year: number; siteId: string; institution: CleDInstitution; origin: OrigineDInstitution }
+  /** V4-39 — elle finit : `since`, l'année de sa naissance ; `law`, la loi du royaume qui l'a fait dissoudre. */
+  | { kind: "institution_ended"; year: number; siteId: string; institution: CleDInstitution; since: number; reason: FinDInstitution; law: CleDeTrace | null }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -340,6 +351,11 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   fair_founded: 48,
   fair_lost: 49,
   band: 50,
+  servile_revolt: 51,
+  abolition: 52,
+  servitude_restored: 53,
+  institution_founded: 54,
+  institution_ended: 55,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

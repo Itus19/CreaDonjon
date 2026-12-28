@@ -191,7 +191,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `bataille-a-distance` | Bataille à distance (V4-165) | components/distance/VueMjDistance.tsx · VueJoueuseDistance.tsx · FilMele.tsx · SaisieMjDistance.tsx · SaisieJoueuseDistance.tsx · components/shell/combat/ZoneAOnglets.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (ligne « dernier message ») · components/shared/Tabs.tsx | 14 |
 | `plan-montre` | Plan montré aux joueuses à distance (V4-174) | components/distance/InterrupteurPlan.tsx · components/shell/combat/EcranDeCombatJoueuse.tsx (bouton « Plan ») · components/shared/usePlanReplie.ts | 4 |
 
-## WikiVisuel.dc.html (182 Ko, 22 sections)
+## WikiVisuel.dc.html (183 Ko, 22 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -210,7 +210,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `pieces` | Bloc Pièces | blocks/RoomsView.tsx · blocks/RoomsBlockEditor.tsx · src/core/rules/rooms.ts | 3 |
 | `pieges` | Bloc Pièges (MJ seul) | blocks/TrapsBlockEditor.tsx · lib/ui/piegesApi.ts · lib/ui/piegesTexte.ts · combat/plan/CalquePieges.tsx et BarresDePeinture.tsx (outil « Pièges ») | 4 |
 | `magie-du-lieu` | Bloc Magie du lieu (MJ seul) | blocks/WorldMagicBlockEditor.tsx · lib/ui/magieDuLieuApi.ts · /api/campaigns/[id]/magie-du-lieu | 7 |
-| `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 16 |
+| `ville` | Bloc Ville | blocks/SettlementView.tsx · blocks/SettlementBlockEditor.tsx | 17 |
 | `image` | Bloc Image et image dans le texte | blocks/ImageBlockEditor.tsx · entities/richtext/InlineImage.tsx · lib/ui/imageBloc.ts | 8 |
 | `fiche-personnage-lecture` | Blocs de fiche en lecture | PublicFicheBlocks.tsx · V3.2-72 | 1 |
 | `signes-distinctifs` | Signes distinctifs | entities/public/PublicDistinctiveMarks.tsx · V3.2-103 | 3 |

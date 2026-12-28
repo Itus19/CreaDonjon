@@ -215,7 +215,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-36](backlog-v4/07-un-monde-neuf-a-chaque-partie/36-plusieurs-reponses-a-une-crise.md) | ☑ | Opus | sans | Une crise a plusieurs réponses possibles, selon la société qui la traverse | — |
 | [V4-37](backlog-v4/07-un-monde-neuf-a-chaque-partie/37-une-langue-de-nommage-par-peuple.md) | ☑ | Opus | sans | Une langue de nommage par peuple | — |
 | [V4-38](backlog-v4/07-un-monde-neuf-a-chaque-partie/38-generer-la-carte.md) | ☑ | Opus | sans | Générer la carte du monde sans passer par un import : étude et choix | — |
-| [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
+| [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☑ | Opus | sans | La société : classes, institutions et savoirs | — |
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☑ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☑ | Opus | sans | Les espèces ne vivent pas le même temps | — |
 | [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☑ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
@@ -275,9 +275,9 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-216](backlog-v4/11-les-flux-et-les-ombres/216-les-bandes-et-les-compagnies.md) | ☑ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route (lignes directrices : Fable) | — |
 | [V4-217](backlog-v4/11-les-flux-et-les-ombres/217-les-drogues-et-leur-commerce.md) | ☑ | Opus | sans | Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société (lignes directrices : Fable) | — |
 | [V4-218](backlog-v4/11-les-flux-et-les-ombres/218-la-dependance.md) | ☑ | Opus | sans | La dépendance : l'effet, l'envie, le manque et le sevrage, pour le personnage et les PNJ (lignes directrices : Fable) | — |
-| [V4-219](backlog-v4/11-les-flux-et-les-ombres/219-la-servitude-et-la-traite.md) | ☐ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend (lignes directrices : Fable) | — |
+| [V4-219](backlog-v4/11-les-flux-et-les-ombres/219-la-servitude-et-la-traite.md) | ☑ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend (lignes directrices : Fable) | — |
 | [V4-220](backlog-v4/11-les-flux-et-les-ombres/220-ce-qui-se-passe-en-jeu-revient-dans-la-simulation.md) | ☑ | Opus | sans | Ce qui se passe en jeu revient dans la simulation du monde (lignes directrices : Fable) | — |
-| [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
+| [V4-221](backlog-v4/11-les-flux-et-les-ombres/221-la-condition-materielle-des-gens.md) | ☑ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire (lignes directrices : Fable) | — |
 | [V4-222](backlog-v4/11-les-flux-et-les-ombres/222-le-tamis-du-present.md) | ☑ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage (lignes directrices : Fable) | — |
 | [V4-223](backlog-v4/11-les-flux-et-les-ombres/223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes | — |
 | [V4-231](backlog-v4/11-les-flux-et-les-ombres/231-des-causes-pour-les-faits-politiques.md) | ☑ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions | — |

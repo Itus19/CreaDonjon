@@ -8,6 +8,8 @@ import type { Langue } from "../langue";
 import { CLES_D_ECARTS, STATUTS_DE_FOI, type FoiDeVille } from "../courants";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { CLES_D_INSTITUTIONS, ORIGINES_D_INSTITUTION, type SocietePresente } from "../societe";
+import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CAUSES_DE_BANDE, GENRES_DE_BANDE, type BandeDeVille } from "../bandes";
 import { GENRES_DE_PASSAGE, type PassageDeVille } from "../passages";
 import { CONDUITES, GENRES_DE_PUISSANCE, placeDeLaMagie, type PlaceDeLaMagie, type PuissancePresente, type TerreMarqueePresente } from "../puissances";
@@ -60,6 +62,10 @@ export interface PresentDeVille {
   fois: FoiDeVille[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
+  /** V4-219 — la servitude : la loi de son État, les gens tenus, le marché ; `null` pour une histoire plus ancienne. */
+  servitude: ServitudePresente | null;
+  /** V4-39 — ses classes et ses institutions ; `null` pour une histoire plus ancienne. */
+  societe: SocietePresente | null;
   /** V4-87 — ce que son État règle du commerce ; vide quand il est libre. */
   politiques: PolitiqueDuLieu[];
   /** V4-42 — la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée ; `null` sans rien de tel, ou pour une histoire plus ancienne. */
@@ -83,6 +89,25 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
 export function marquesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): MarqueDeViolence[] {
   const siennes = resume?.present?.scars?.find((s) => s[0] === siteId)?.[1] ?? [];
   return siennes.map(([year, forme, force, etat, people]) => ({ form: FORMES_DE_MARQUE[forme]!, year, force, by: resume!.states.find((s) => s[0] === etat)?.[1] ?? null, people }));
+}
+
+/** V4-219 — la servitude d'une ville relue du résumé ; une ville libre n'a pas de prince pour en décider : on y ferme les yeux. */
+export function servitudeDuResume(resume: HistorySummary | undefined, siteId: string, stateId: string | null): ServitudePresente | null {
+  const b = resume?.present?.bondage;
+  if (!b) return null;
+  const ici = b.towns.find((t) => t[0] === siteId);
+  return {
+    law: b.laws.find((l) => l[0] === stateId)?.[1] ?? FORMES_DE_SERVITUDE.map(() => TOLEREE),
+    share: ici?.[1] ?? 0,
+    origin: resume.states.find((s) => s[0] === ici?.[2])?.[1] ?? null,
+    market: MARCHES_AUX_CAPTIFS[ici?.[3] ?? 0]!,
+  };
+}
+
+/** V4-39 — la société d'une ville relue du résumé. */
+export function societeDuResume(resume: HistorySummary | undefined, siteId: string): SocietePresente | null {
+  const ici = resume?.present?.societies?.find((s) => s[0] === siteId);
+  return ici ? { classes: ici[1], institutions: ici[2].map(([rang, since, force, origine]) => ({ key: CLES_D_INSTITUTIONS[rang]!, since, force, origin: ORIGINES_D_INSTITUTION[origine]! })) } : null;
 }
 
 /** V4-52 — ce que pratique une ville, relu du résumé. */
@@ -174,6 +199,8 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     magie: magie === undefined ? null : placeDeLaMagie(magie),
     marqueDeLaTerre: terreMarqueeDuResume(resume, siteId),
     trone: troneDuResume(resume, maitre),
+    servitude: servitudeDuResume(resume, siteId, maitre),
+    societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
     politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
@@ -253,6 +280,8 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.servitude ? { bondage: present.servitude } : {}),
+    ...(present.societe ? { society: present.societe } : {}),
     ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
     ...(present.fois.length > 0 ? { faiths: present.fois } : {}),

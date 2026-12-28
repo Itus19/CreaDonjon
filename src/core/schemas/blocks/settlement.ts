@@ -1,3 +1,5 @@
+import { zSocietePresente } from "../../worldgen/societe";
+import { zServitudePresente } from "../../worldgen/servitude";
 import { avecLaLoiDesDrogues, zPolitiquesDuLieu, type PolitiqueDuLieu } from "../../economie/politiques";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
@@ -100,6 +102,10 @@ export const zSettlementHistoryPresent = z.object({
   edicts: zPolitiquesDuLieu.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
   scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
+  /** V4-219 : ce que la loi de son État fait de la servitude, les gens qui y sont tenus, d'où ils viennent, et si l'on en vend. */
+  bondage: zServitudePresente.optional(),
+  /** V4-39 : les parts de ses classes, et ses institutions, la plus forte d'abord. */
+  society: zSocietePresente.optional(),
   /** V4-52 : les courants qu'on y suit, le premier d'abord ; ceux que l'État persécute y sont cachés. */
   faiths: z.array(zFoiDeVille).max(FOIS_MAX).optional(),
   /** V4-42 : la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée. */

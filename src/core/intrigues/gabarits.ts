@@ -4,8 +4,9 @@ import { zIntrigueTemplate, type IntrigueTemplate, type IntrigueTemplateInput, t
 /**
  * V3.2-110 — La banque des gabarits de départ (specs/intrigues.md §4, ADR 0127).
  *
- * Trente-six intrigues d'une ville médiévale-fantastique (vingt au départ,
- * seize ajoutées par V4-241 : meurtres, adultère, imposture, incendie…), deux
+ * Trente-sept intrigues d'une ville médiévale-fantastique (vingt au départ,
+ * seize ajoutées par V4-241 : meurtres, adultère, imposture, incendie… ; une
+ * par V4-221 : la besogne d'une personne dans le besoin), deux
  * au moins par motif. Ce sont des données de jeu, comme les archétypes de vie
  * (`src/core/worldgen/archetypes.ts`) : pas du contenu de règles, rien qui
  * vienne d'un livre. La variété ne vient pas de leur nombre mais du casting :
@@ -733,6 +734,46 @@ const RAW: IntrigueTemplateInput[] = [
     outcomes: {
       success: [{ kind: "state", role: "temoin", state: "missing" }],
       failure: [{ kind: "reveal", witness: "temoin", author: "instigateur" }, { kind: "attitude", from: "temoin", toward: "instigateur", affinity: -20 }],
+    },
+  },
+  {
+    // V4-221 : le manque fait la main-d'œuvre ; l'instigateur ne risque rien lui-même.
+    key: "besogne_du_manque",
+    label: "La besogne du manque",
+    summary: "Quelqu'un fait voler à sa place une personne qui n'a plus rien à perdre.",
+    roles: [
+      instigateur("Qui paie la besogne", ["wealth", "equipment"]),
+      { key: "demuni", kind: "accomplice", label: "Qui n'a plus rien à perdre", conditions: [{ kind: "in_need" }, { kind: "age", adult: true }] },
+      { key: "vole", kind: "victim", label: "Qui sera volé", conditions: [{ kind: "archetype", in: ["marchand_etabli", "noble", "pretre", "artisan"] }] },
+    ],
+    stages: [
+      { key: "offre", label: "L'offre", weeks: { min: 1, max: 2 }, clues: [{ key: "repas_paye", label: "Un repas payé à quelqu'un qui n'en prend jamais", on: { place: "tavern" }, difficulty: "medium" }] },
+      { key: "besogne", label: "La besogne", weeks: { min: 1, max: 2 }, clues: [{ key: "guet_maladroit", label: "Quelqu'un qui guette une porte, mal à l'aise et mal habillé pour l'heure", on: { role: "demuni" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "demuni", toward: "instigateur", fear: 10 }] },
+      { key: "silence", label: "Le prix du silence", weeks: { min: 1, max: 2 }, clues: [{ key: "dette_effacee", label: "Une ardoise effacée d'un coup, sans explication", on: { place: "home", of: "demuni" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "attitude", from: "demuni", toward: "instigateur", trust: -15, fear: 15 }, { kind: "regime", aggregate: "crime", delta: 3 }],
+      failure: [{ kind: "state", role: "demuni", state: "imprisoned" }],
+    },
+  },
+  {
+    // V4-39 : deux institutions d'une même ville veulent la même chose, ou le contraire.
+    key: "la_mainmise",
+    label: "La mainmise",
+    summary: "Une institution de la ville veut en faire plier une autre, et commence par une personne.",
+    roles: [
+      instigateur("Qui parle au nom des siens", ["wealth", "reputation", "duty", "faith"], [{ kind: "institution", in: ["merchant_guild", "temple_order", "military_order", "faith_tribunal"] }]),
+      { key: "cible", kind: "target", label: "Qui tient tête pour les autres", conditions: [{ kind: "institution", in: ["town_council", "craft_guilds", "relief_house", "school", "penitents"] }] },
+      { key: "temoin", kind: "witness", label: "Qui a vu la main forcée", optional: true, conditions: [{ kind: "archetype", in: ["personnel_de_lieu", "journalier", "artisan"] }] },
+    ],
+    stages: [
+      { key: "visite", label: "La visite", weeks: { min: 1, max: 2 }, clues: [{ key: "sceau_brise", label: "Une lettre au sceau brisé, jetée au feu trop tard", on: { place: "home", of: "cible" }, difficulty: "medium" }] },
+      { key: "pression", label: "La pression", weeks: { min: 1, max: 3 }, clues: [{ key: "portes_fermees", label: "Des fournisseurs qui, tous le même jour, n'ont plus rien à vendre à cette personne", on: { role: "cible" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "cible", toward: "instigateur", fear: 15, affinity: -15 }] },
+      { key: "vote", label: "Le jour où l'on compte les voix", weeks: { min: 1, max: 2 }, clues: [{ key: "bourses_egales", label: "Des bourses toutes pareilles, à la ceinture de gens qui ne se connaissent pas", on: { place: "tavern" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "attitude", from: "cible", toward: "instigateur", trust: -30, fear: 20 }, { kind: "regime", aggregate: "corruption", delta: 4 }],
+      failure: [{ kind: "attitude", from: "instigateur", toward: "cible", affinity: -30 }, { kind: "regime", aggregate: "cohesion", delta: 4 }],
     },
   },
 ];

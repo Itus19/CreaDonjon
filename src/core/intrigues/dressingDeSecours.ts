@@ -57,6 +57,8 @@ const NOMS: Readonly<Record<string, readonly string[]>> = {
   mariage_qui_deplait: ["L'union de trop", "La troisième maison", "Des bans qui fâchent"],
   enfant_cache_qui_se_revele: ["Le sang qu'on ne connaissait pas", "Une chaise de plus à table", "Le portrait ressemblant"],
   desherite_qui_revient: ["La branche coupée", "Le retour par la grande porte", "Ce qu'on avait écarté"],
+  besogne_du_manque: ["Le ventre vide", "Une besogne de nuit", "Ce qu'on fait par besoin"],
+  la_mainmise: ["Rien sans leur accord", "Les portes qui se ferment", "Une ville dans une main"],
   otage_ou_pupille: ["L'enfant de la paix", "Une chambre bien gardée", "La promesse de le rendre"],
   vengeance_de_sang: ["Le sang appelle", "Un deuil armé", "La dette du mort"],
   represailles: ["Coup pour coup", "La réponse", "Le bien brisé en retour"],

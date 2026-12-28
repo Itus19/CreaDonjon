@@ -1,6 +1,7 @@
 import { BANDE_FR, FIN_DE_BANDE_FR } from "../../../i18n/bandesFr";
 import { effetDeLaPolitique, nomDeLEdit, type Politique } from "../../economie/politiques";
 import { RUINES_DE_TERRE } from "../milieu";
+import { INSTITUTIONS, PHRASE_DE_FIN } from "../societe";
 import type { GameDate } from "../../calendar/types";
 import type { TimelineEntry, TimelineScope } from "../../schemas/blocks/timeline";
 import type { AbstractWorld } from "../world";
@@ -625,6 +626,41 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };
     }
+    // V4-219 — la servitude : une révolte, un édit, un retour ; toujours sobrement.
+    if (event.kind === "servile_revolt") {
+      const morts = event.deaths >= 10 ? ` ${milliers(event.deaths)} morts.` : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Révolte d'esclaves à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${event.freed ? "Les gens que la ville tenait brisent leurs fers et partent libres." : "Les gens que la ville tenait se soulèvent ; leurs maîtres l'emportent."}${morts}`,
+        visibility,
+        scope: event.deaths >= 1_000 || event.freed ? "major" : "notable",
+      };
+    }
+    if (event.kind === "abolition") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Abolition de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "Plus personne n'y appartient à personne ; des maîtres ruinés ne le pardonnent pas.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "servitude_restored") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Retour de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "La guerre est gagnée, le trésor est vide : les captifs paieront.",
+        visibility,
+        scope: "major",
+      };
+    }
     // V4-42 — une puissance vient, ou finit ; un sortilège tourne mal.
     if (event.kind === "power_rise" || event.kind === "power_end") {
       const pres = siteName.get(event.siteId) ?? event.siteId;
@@ -650,6 +686,32 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         summary: `Il devait sauver la ville. ${event.deaths >= 10 ? `${milliers(event.deaths)} morts, et une` : "Il laisse une"} terre maudite.`,
         visibility,
         scope: event.deaths >= 1_000 ? "major" : "notable",
+      };
+    }
+    // V4-39 — les institutions d'une ville : ce qui les fonde, ce qui les finit.
+    if (event.kind === "institution_founded") {
+      const def = INSTITUTIONS[event.institution];
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `${def.nom} : ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: event.origin === "crisis" ? "Fondée de ce que la ville a traversé." : event.origin === "wealth" ? "La richesse de la ville la fait naître." : "Les gens de la ville la voulaient.",
+        visibility,
+        scope: "detail",
+      };
+    }
+    if (event.kind === "institution_ended") {
+      const def = INSTITUTIONS[event.institution];
+      const age = event.year - event.since;
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Disparition : ${def.nom}, ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${PHRASE_DE_FIN[event.reason]}${age >= 50 ? ` C'était là depuis ${age} ans.` : ""}`,
+        visibility,
+        scope: age >= 200 ? "notable" : "detail",
       };
     }
     if (event.kind === "town_renamed") {
