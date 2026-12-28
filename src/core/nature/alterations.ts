@@ -1,12 +1,11 @@
-import { z } from "zod";
-import donnee from "@/data/nature/alterations.json";
 import { SeededRng } from "../dice/rng";
 import { deriveSeed } from "../worldgen/seed";
 import { PLANTS, type PlantUse } from "./catalogue";
-import { CLES_D_ALTERATION, type CleDAlteration } from "./clesDAlteration";
+import type { CleDAlteration } from "./clesDAlteration";
 import { PIEDS_SUIVIS_MAX, type PiedPris } from "./memoire";
 import { portionEnKg, type Trouvaille } from "./recolte";
-import { TEINTES, type NiveauDEmpreinte, type Teinte } from "./teintes";
+import { ALTERATIONS, alteration } from "./tableDesAlterations";
+import type { NiveauDEmpreinte, Teinte } from "./teintes";
 
 /**
  * V4-99 (specs/faune-et-flore.md §3.8) — les plantes altérées par la magie :
@@ -19,19 +18,7 @@ import { TEINTES, type NiveauDEmpreinte, type Teinte } from "./teintes";
  * de feu, et seules la mort et l'ombre en gâtent.
  */
 
-const zAlteration = z.object({
-  key: z.enum(CLES_D_ALTERATION),
-  /** Le nom que la propriété donne à la plante ; `null` : elle garde le sien (« pied altéré »). */
-  name: z.string().min(1).nullable(),
-  tints: z.array(z.enum(TEINTES)),
-  sign: z.string().min(1),
-});
-export type Alteration = z.infer<typeof zAlteration>;
-export const ALTERATIONS: readonly Alteration[] = z.array(zAlteration).parse(donnee);
-
-export function alteration(cle: CleDAlteration): Alteration {
-  return ALTERATIONS.find((a) => a.key === cle)!;
-}
+export { ALTERATIONS, alteration, type Alteration } from "./tableDesAlterations";
 
 const TIREES = ALTERATIONS.filter((a) => a.name !== null);
 

@@ -24,6 +24,8 @@ export type Cause =
   | { kind: "paix" | "commerce"; because: string[] }
   /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
   | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion"; because: string[] }
+  /** V4-103 — une guerre pour la ville qui produit une denrée altérée par la magie. */
+  | { kind: "convoitise"; siteId: string; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
   | { kind: "reglement"; because: string[] }
   /**

@@ -206,6 +206,7 @@ function itemRef(item: InventoryItem): BlockReference | null {
 
 /** Meme motif que `itemRef` — recopie plutot qu'importee (`characterActions.ts` ne l'exporte pas), meme profil que `itemRef`/`itemLabel` deja dupliques ailleurs (inventoryItem.ts, cote client). */
 function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
+  if (item.artefact) return item.artefact.name;
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);
@@ -559,7 +560,7 @@ export async function buildIntentBarData(
     // À terre, la barre propose le jet contre la mort (`soloDowned.ts`).
     params.campaignId ? getEntityRuntimeState(supabase, params.entityId, params.campaignId) : Promise.resolve(null),
   ]);
-  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found ? chips[index].name : itemLabel(item)]));
+  const nameByItemId = new Map<string, string>(refItems.map((item, index) => [item.id, chips[index]?.found && !item.artefact ? chips[index].name : itemLabel(item)]));
   const nameOf = (item: InventoryItem) => nameByItemId.get(item.id) ?? itemLabel(item);
 
   const actions: IntentAction[] = [];
@@ -569,11 +570,13 @@ export async function buildIntentBarData(
   }
   (ctx.formeSauvage ? [] : equippedWeapons).forEach((item) => {
     const name = nameByItemId.get(item.id) ?? "";
+    // V4-51 : « je frappe avec l'épée de Marn » ou « avec l'épée longue » : un artefact répond aux deux.
+    const puce = item.artefact ? chips[refItems.indexOf(item)] : undefined;
     actions.push({
       id: item.id,
       kind: "weapon_attack",
       label: name || "Arme",
-      terms: name ? [name] : [],
+      terms: name ? [name, ...(puce?.found ? [puce.name] : [])] : [],
     });
   });
   // Propriété Légère : avec deux armes Légères en main, l'attaque en plus (action Bonus) avec chacune.

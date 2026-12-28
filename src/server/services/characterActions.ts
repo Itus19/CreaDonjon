@@ -1,5 +1,5 @@
 import "server-only";
-import { apparence, estNonIdentifie } from "@/src/core/rules/identification";
+import { apparence, estNonIdentifie, nomDArtefact } from "@/src/core/rules/identification";
 import { feetToPlanMetres } from "@/src/core/rules/geometry";
 import type { PreferenceDOrdre } from "@/src/core/rules/effetsSimultanes";
 import { effetDuProfil, lireFormePortee, type FormePortee } from "@/src/server/services/formeSauvage";
@@ -153,6 +153,8 @@ function itemRef(item: InventoryItem): BlockReference | null {
   return (item as { ref?: BlockReference }).ref ?? null;
 }
 export function itemLabel(item: InventoryItem, ruleNameByKey?: Record<string, string>): string {
+  // V4-51 : un artefact porte son nom, puis ce qu'on y voit : « Épée de Marn (Épée longue) » ; inconnu, sa magie n'est pas dans la ligne.
+  if (item.artefact) return nomDArtefact(item.artefact.name, "ref" in item ? itemLabel({ ...item, artefact: undefined, identified: item.magic ? item.identified : undefined }, ruleNameByKey) : null);
   const label = (item as { label?: string }).label;
   if (label) return label;
   const ref = itemRef(item);

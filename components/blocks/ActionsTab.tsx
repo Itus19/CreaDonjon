@@ -10,7 +10,7 @@ import { evaluate } from "@/src/core/formula/evaluate";
 import { formatFormulaNode } from "@/src/core/formula/format";
 import { niveauDeMontee, resolveScaledFormulaText } from "@/src/core/rules/scaling";
 import type { DescriptionBlockData, EffectsBlockData, ScalingBlockData } from "@/src/core/schemas/rule-blocks";
-import { itemLabel, itemRef } from "./inventoryItem";
+import { itemRef, nomDeLigne } from "./inventoryItem";
 import { munitionsDuSac } from "@/lib/ui/armeDuJet";
 import { armeFiche, type ArmeFiche, type SortFiche } from "@/lib/ui/ficheDes";
 import { frappeDuMoine, frappeSansArtsMartiaux } from "@/src/core/rules/moine";
@@ -406,13 +406,13 @@ export default function ActionsTab({
             const ref = itemRef(item);
             const chip = ref ? itemChips.get(refIdentity(ref)) : undefined;
             const weapon = ref?.kind === "rule" ? weaponByKey[ref.key] : null;
-            return { id: item.id, nom: chip?.found ? chip.name : itemLabel(item), distance: weapon?.isRanged ?? true };
+            return { id: item.id, nom: nomDeLigne(item, chip), distance: weapon?.isRanged ?? true };
           })}
           armesDuSac={inventaire.flatMap((item) => {
             const ref = itemRef(item);
             if (ref?.kind !== "rule" || !weaponByKey[ref.key]) return [];
             const chip = itemChips.get(refIdentity(ref));
-            return [{ id: item.id, nom: chip?.found ? chip.name : itemLabel(item), enMain: item.equipped === true, ...(item.bonded_to ? { lieeA: item.bonded_to } : {}) }];
+            return [{ id: item.id, nom: nomDeLigne(item, chip), enMain: item.equipped === true, ...(item.bonded_to ? { lieeA: item.bonded_to } : {}) }];
           })}
         />
       )}
@@ -480,7 +480,7 @@ export default function ActionsTab({
         const armeTenue = weapon ? avecLePacte(weapon, lienDePacte) : null;
         const arme = armeTenue
           ? {
-              ...armeFiche({ itemId: item.id, nom: chip?.found ? chip.name : itemLabel(item), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }),
+              ...armeFiche({ itemId: item.id, nom: nomDeLigne(item, chip), weapon: armeTenue, strMod, dexMod, chaMod: chaMod ?? 0, proficiencyBonus }),
               tir: { donnees: armeTenue, munitions: ref?.kind === "rule" ? munitionsDuSac(ref.key, armeTenue, inventaire) : null },
             }
           : null;

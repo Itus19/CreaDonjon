@@ -165,11 +165,13 @@ export const zResumeLegende = z.tuple([
 export type ResumeLegende = z.infer<typeof zResumeLegende>;
 
 /**
- * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne), nom,
- * dernier lieu connu (une ville ou une ruine), année du fait, figure, État.
+ * V3.2-199 — un artefact : genre (0 épée, 1 relique, 2 couronne ; V4-51 :
+ * 3 bâton, 4 armure, 5 livre, 6 instrument, 7 sceau), nom, dernier lieu connu
+ * (une ville ou une ruine), année du fait, figure, État. Sa puissance et sa
+ * renommée ne se gardent pas : elles se redéduisent (`natureDesArtefacts.ts`).
  */
 export const zResumeArtefact = z.tuple([
-  z.number().int().min(0).max(2),
+  z.number().int().min(0).max(7),
   z.string().min(1).max(300),
   zId,
   zAnnee,

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { DEFAULT_CALENDAR } from "@/src/core/calendar/defaultCalendar";
-import { sourcesNaturelles } from "@/src/core/nature/empreinte";
+import { sourcesNaturelles } from "@/src/core/nature/sourcesMagiques";
 import type { SceneState } from "@/src/core/rules/scene";
 import { MONDE_ESSAI } from "@/src/core/worldgen/history/mondeEssai";
 

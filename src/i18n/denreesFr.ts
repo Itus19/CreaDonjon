@@ -1,5 +1,7 @@
 import type { ReserveFamily } from "@/src/core/nature/familles";
 import type { FamilleDeDenree, NiveauDAbondance } from "@/src/core/economie/familles";
+import { DENREES_ALTEREES, denreeAlteree, type DenreeAlteree, type NatureAlteree } from "@/src/core/economie/denreesAlterees";
+import type { CleDAlteration } from "@/src/core/nature/clesDAlteration";
 import type { LexiqueDesPlats } from "@/src/core/economie/plats";
 import type { RaisonDePrix } from "@/src/core/economie/prix";
 
@@ -69,6 +71,11 @@ export function faitDuPrixFr(famille: FamilleDeDenree, raison: RaisonDePrix): st
   return `${raison === "abonde" ? "C'est bon marché ici" : "C'est cher ici"} : ${raisonDePrixFr(famille, raison)}.`;
 }
 
+/** V4-103 — la raison d'un lot : une denrée altérée n'est ni la famille, ni l'affaire de la région. */
+export function raisonDuLotFr(cle: string, famille: FamilleDeDenree, raison: RaisonDePrix): string {
+  return denreeAlteree(cle) && raison !== "monnaie" ? "la magie de la terre l'a changée, et presque aucune ville n'en produit" : raisonDePrixFr(famille, raison);
+}
+
 /** V4-80 — ce que donne chaque réserve du pays, avec l'article. */
 const LA_RESERVE: Record<ReserveFamily, readonly [string, "est" | "sont"]> = {
   small_game: ["le petit gibier", "est"],
@@ -112,7 +119,7 @@ interface MotsDUnLot {
   termes: readonly string[];
 }
 
-export const LOTS_FR: Readonly<Record<string, MotsDUnLot>> = {
+export const LOTS_FR: Record<string, MotsDUnLot> = {
   ble: { un: "Sac de blé", plusieurs: "Sacs de blé", denree: "le blé", termes: ["blé", "grain"] },
   fruits_secs: { un: "Panier de fruits secs", plusieurs: "Paniers de fruits secs", denree: "les fruits secs", pluriel: true, termes: ["fruits secs"] },
   viande_sechee: { un: "Caisse de viande séchée", plusieurs: "Caisses de viande séchée", denree: "la viande séchée", termes: ["viande séchée"] },
@@ -134,6 +141,33 @@ export const LOTS_FR: Readonly<Record<string, MotsDUnLot>> = {
   argent: { un: "Lingot d'argent", plusieurs: "Lingots d'argent", denree: "l'argent en lingots", termes: [] },
   ivoire: { un: "Défense d'ivoire", plusieurs: "Défenses d'ivoire", denree: "l'ivoire", termes: ["ivoire"] },
 };
+
+/** V4-103 — ce que la magie ajoute au nom d'une denrée : « du vin de givre », « du fer d'épine ». */
+const EPITHETE: Partial<Record<CleDAlteration, string>> = {
+  better_edible: "d'abondance", moon_tear: "de lune", bloodleaf: "de sang", frostbloom: "de givre", emberwort: "de braise", nightlight: "de lueur", liars_herb: "des menteurs", echo_root: "d'orage", hushleaf: "de silence",
+  breathweed: "de souffle", mother_vine: "de sève", better_medicinal: "vives", better_timber: "de plume", iron_thorn: "d'épine", better_fiber: "tenace",
+};
+const NATURE_FR: Record<NatureAlteree, { nom: string; article: string; lot: readonly [string, string]; portion: string | null; pluriel?: true }> = {
+  vin: { nom: "vin", article: "le ", lot: ["Caisse de", "Caisses de"], portion: "Vin" },
+  ble: { nom: "blé", article: "le ", lot: ["Sac de", "Sacs de"], portion: "Pain" },
+  herbes: { nom: "herbes", article: "les ", lot: ["Botte d'", "Bottes d'"], portion: null, pluriel: true },
+  bois: { nom: "bois", article: "le ", lot: ["Lot de", "Lots de"], portion: null },
+  fer: { nom: "fer", article: "le ", lot: ["Lot de", "Lots de"], portion: null },
+  laine: { nom: "laine", article: "la ", lot: ["Ballot de", "Ballots de"], portion: null },
+};
+function motsDUneAlteree(d: DenreeAlteree): MotsDUnLot {
+  const n = NATURE_FR[d.nature];
+  const nom = `${n.nom} ${EPITHETE[d.propriete]}`;
+  const lot = (mot: string) => `${mot}${mot.endsWith("'") ? "" : " "}${nom}`;
+  return { un: lot(n.lot[0]), plusieurs: lot(n.lot[1]), denree: `${n.article}${nom}`, ...(n.pluriel ? { pluriel: true as const } : {}), termes: [nom] };
+}
+for (const d of DENREES_ALTEREES) LOTS_FR[d.cle] = motsDUneAlteree(d);
+
+/** Une portion d'une denrée altérée, au sac et à la carte : « Vin de givre », « Pain de givre ». */
+export function portionAltereeFr(cle: string): string {
+  const d = denreeAlteree(cle);
+  return d ? `${NATURE_FR[d.nature].portion ?? NATURE_FR[d.nature].nom} ${EPITHETE[d.propriete]}` : "";
+}
 
 /** La denrée seule ne se lit qu'avec son article (« du sel », « ma laine ») : « un manteau de laine » n'est pas un ballot. */
 function avecArticle(mot: string, pluriel: boolean): string[] {
@@ -171,6 +205,12 @@ export function etatDeLaDenreeFr(cle: string, niveau: NiveauDAbondance): string 
 /** Une rumeur de prix, en fait établi : elle nomme la ville, la denrée et l'âge de la nouvelle. */
 export function rumeurDePrixFr(p: { ville: string; cle: string; niveau: NiveauDAbondance; ilYA: number }): string {
   return `On dit au marché que ${etatDeLaDenreeFr(p.cle, p.niveau).replace(/^./, (c) => c.toLowerCase())} à ${p.ville} (la nouvelle a ${p.ilYA} jour${p.ilYA > 1 ? "s" : ""}).`;
+}
+
+/** V4-103 — d'où vient une denrée altérée, en fait établi. */
+export function rumeurDOrigineFr(p: { ville: string; cle: string; ilYA: number }): string {
+  const m = LOTS_FR[p.cle];
+  return `On dit au marché que ${m?.denree ?? ""}, une denrée changée par la magie de la terre, ${m?.pluriel ? "viennent" : "vient"} de ${p.ville} (la nouvelle a ${p.ilYA} jour${p.ilYA > 1 ? "s" : ""}).`;
 }
 
 /** V4-86 — ce que le jet d'un marchandage a donné, en fait établi. */
