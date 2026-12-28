@@ -6,6 +6,7 @@ import type { DeSaisi } from "@/src/core/dice/deLaTable";
 import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import { definitionsDEtatsDeLaCampagne } from "@/src/server/services/definitionsDEtats";
 import { estObjetDeSort } from "@/src/core/rules/targeting";
+import { volSansOpportunite } from "@/src/core/rules/convocation";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
@@ -102,7 +103,7 @@ const meilleureAuContact = (actions: readonly { name: string; text: string }[]):
  * Un personnage frappe toujours (au moins à mains nues) ; un monstre s'il a une attaque au contact.
  *
  * Coût (docs/QUOTAS.md) : seulement en combat en cours, quand le jeton était déjà posé ; les lignes du
- * combat (lecture signée pour une joueuse), les personnages de la campagne, la fiche de chaque ennemi
+ * combat (lecture signée pour une joueuse), la fiche de la créature qui part (Repli aérien), les personnages de la campagne, la fiche de chaque ennemi
  * que le pas éloigne de son allonge ; une écriture par offre (une seule, signée, pour une joueuse).
  */
 export async function proposerOpportunitesALaTable(
@@ -119,6 +120,11 @@ export async function proposerOpportunitesALaTable(
   if (!partant || estObjetDeSort(partant)) return [];
   // Désengagé (V4-66) pendant son propre tour : personne ne frappe.
   if (budgetForTurn(usageDe(partant).budget, ownTurnStamp({ round: combat.round, turnIndex: combat.turn_index }, rang)).disengaged === true) return [];
+  // V4-197 (Repli aérien, « Flyby ») : une créature qui vole et porte ce trait ne provoque rien (sa fiche lue, une lecture).
+  if (partant.source_kind === "statblock" && partant.rule_key) {
+    const car = await getParticipantCharacteristics(supabase, { participant: partant, campaignId: params.campaignId, locale: "fr" });
+    if (car.kind === "monster" && volSansOpportunite(car.statBlock, car.traits?.traits ?? [], partant.label)) return [];
+  }
   // V4-197 (Vengeur implacable) : le déplacement qui suit son attaque d'Opportunité, pendant ce tour-ci.
   // V4-197 (Vengeur implacable) : le pas pris sur le demi-déplacement d'après le coup ne provoque rien (sa longueur se compte au pas).
   if (demiDeplacementRestant(usageDe(partant).once, turnStamp(combat.round, combat.turn_index)) !== null) return [];
