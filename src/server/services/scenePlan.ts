@@ -145,7 +145,7 @@ export function planDepuisBlocs(
   const spaceKey = name ? roomKeyOf(name, rooms) : MAIN_SPACE_KEY;
   const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : null;
   const template = name
-    ? spaceTemplateFor({ name, exposure: room?.exposure })
+    ? spaceTemplateFor({ name, kind: room?.kind, exposure: room?.exposure })
     : spaceTemplateFor({ name: "", kind: life ? MAIN_KIND_BY_PLACE[life.placeType] : undefined, exposure: mainExposure });
   const exits = name ? [{ to: MAIN_SPACE_KEY }] : [{ to: "dehors" }, ...rooms.slice(0, 8).map((r) => ({ to: r.id }))];
   const seed = deriveSeed(life?.settlement.seed ?? 0, scene.locationId);

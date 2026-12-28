@@ -345,7 +345,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
 
   // 2. Les crues, au printemps : les villes d'un fleuve, une année très pluvieuse.
   for (let i = 0; i < n; i++) {
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i]))) continue;
+    if (!fondee[i] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i])) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood]) continue;
     if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1)) continue;
     const morts = 0.01 + 0.04 * tirage(graine, i, RANG.crueMorts);
     tuer(state, i, morts);
@@ -375,7 +375,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     const r = monde.region[i];
     const secheresse = c.secheresseReste[r] > 0;
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.fire] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r))) continue;
+    if (!fondee[i] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r)) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.fire]) continue;
     if (tirage(graine, i, RANG.incendie) >= chanceSur(INCENDIE_CHANCE, 1)) continue;
     const richesse = 0.15 + 0.25 * tirage(graine, i, RANG.incendieRichesse);
     const morts = 0.02 * tirage(graine, i, RANG.incendieMorts);
@@ -404,7 +404,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
 
   // 6. Les tempêtes, à l'automne ou l'hiver : les villes côtières.
   for (let i = 0; i < n; i++) {
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm] || !conditions.tempete(monde.cotiere[i] === 1)) continue;
+    if (!fondee[i] || !conditions.tempete(monde.cotiere[i] === 1) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm]) continue;
     if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
     const morts = 0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts);
     tuer(state, i, morts);

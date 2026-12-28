@@ -15,6 +15,8 @@ export interface CastSpellInfo {
   slotLevel: number;
   /** V4-197 : le sort rend des points de vie ; absent : non. */
   heals?: boolean;
+  /** V4-197 : les listes de classes du sort (`spell_casting.classes`) ; absentes, un filtre de liste refuse. */
+  classLists?: readonly string[];
 }
 
 /** Les écoles telles que les traductions françaises les écrivent (`ruleset_entry_translations`), vers leur nom anglais. */
@@ -42,6 +44,7 @@ export function spellCastMatches(trigger: SpellCastTrigger, cast: CastSpellInfo)
   if (trigger.with_slot && cast.slotLevel <= 0) return false;
   if (trigger.cantrip && cast.slotLevel !== 0) return false;
   if (trigger.heals && cast.heals !== true) return false;
+  if (trigger.class_list && !(cast.classLists ?? []).includes(trigger.class_list)) return false;
   if (!trigger.schools) return true;
   const ecole = canonicalSchool(cast.school);
   return ecole !== null && trigger.schools.includes(ecole);
@@ -54,6 +57,8 @@ export interface SpellCastProposal {
   featureLabel: string;
   /** V4-197 (Coupe de vie) : l'utilisation suit un sort de soin (`heals`) ; elle se joue d'office en solo. */
   apresUnSoin?: true;
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : jouée d'office en solo après tout sort qui lui convient (`automatic`). */
+  dOffice?: true;
   /** V4-197 (esquisse A) : elle vise une créature, à `porteeM` mètres au plus (absente : sans limite connue). */
   cible?: { porteeM: number | null; soiFauteDeCible: boolean };
 }
@@ -66,8 +71,9 @@ export function proposalsAfterSpell(
   for (const f of features) {
     for (const a of f.activation?.activations ?? []) {
       if (a.trigger?.on !== "spell_cast" || !spellCastMatches(a.trigger, cast)) continue;
-      const visee = a.targets.kind === "creature" ? { cible: { porteeM: a.targets.range?.value ?? null, soiFauteDeCible: a.targets.self_if_none === true } } : {};
-      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...visee });
+      // V4-197 : une cible tirée au hasard ne se choisit pas.
+      const visee = a.targets.kind === "creature" && a.targets.random !== true ? { cible: { porteeM: a.targets.range?.value ?? null, soiFauteDeCible: a.targets.self_if_none === true } } : {};
+      out.push({ ruleKey: f.key, activationId: a.id, label: a.label.fr ?? a.label.en ?? a.id, featureLabel: f.label, ...(a.trigger.heals ? { apresUnSoin: true as const } : {}), ...(a.trigger.automatic ? { dOffice: true as const } : {}), ...visee });
     }
   }
   return out;

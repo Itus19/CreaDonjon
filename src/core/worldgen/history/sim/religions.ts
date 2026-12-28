@@ -3,7 +3,7 @@ import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
-import type { StateSim, WorldSimState } from "./etat";
+import { guerresDUneAnnee, type StateSim, type WorldSimState } from "./etat";
 
 /**
  * V3.2-199 (spec §5.8, lignes directrices de Fable) — la couche des
@@ -269,7 +269,12 @@ function causeDeLaConversion(state: WorldSimState, s: StateSim, k: number, carte
   const r = state.religions!;
   // La religion d'État se lit une fois l'an : un déplacement de la convergence, écrit après elle, se voit l'année suivante.
   const cour = s.capitales.length > 1 ? s.capitales[s.capitales.length - 1][0] : -Infinity;
-  if (cour >= year - 1) return { kind: "cour_deplacee", because: [eventId("capital_moved", cour, s.id)] };
+  if (cour >= year - 1) {
+    // V4-48 : la cour a pu suivre une ville créancière, dont l'événement nomme aussi la ville.
+    const creanciere = eventId("capital_moved", cour, `${s.id}:${s.capitales[s.capitales.length - 1][1]}`);
+    const prise = state.monnaie?.priseDuPouvoir[state.states.indexOf(s)] === creanciere;
+    return { kind: "cour_deplacee", because: [prise ? creanciere : eventId("capital_moved", cour, s.id)] };
+  }
   if (year > t.convergence && k === carte) return { kind: "limite", because: [] };
   const ne = r.naissance[k];
   return { kind: "conversion", because: ne === null ? [] : [eventId("schism", ne, r.ids[k])] };
@@ -277,13 +282,12 @@ function causeDeLaConversion(state: WorldSimState, s: StateSim, k: number, carte
 
 function schismes(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReligions, emit: Emit): void {
   const r = state.religions!;
-  const indiceEtat = new Map(state.states.map((s, e) => [s.id, e]));
   const candidats: Array<{ religion: number; camp: number; chance: number; cle: number; cause: Cause }> = [];
   // Les guerres longues : chaque paire d'États en guerre depuis plus de cinq ans, de même religion d'État.
-  for (const [paire, periodes] of state.busy) {
-    const p = periodes[periodes.length - 1];
+  for (const paire of guerresDUneAnnee(state, year).enCours) {
+    const p = state.busy.get(paire)?.at(-1);
     if (!p || p[1] < year || year - p[0] < GUERRE_DU_SCHISME) continue;
-    const [a, b] = paire.split("|").map((id) => indiceEtat.get(id) ?? -1);
+    const [a, b] = paire.split("|").map((id) => state.states.findIndex((s) => s.id === id));
     if (a < 0 || b < 0) continue;
     // La clé du tirage vient de la paire, pas de l'ordre de la table : même guerre, même tirage.
     const cle = Math.min(a, b) * 4096 + Math.max(a, b);

@@ -944,7 +944,7 @@
         "deQui": "Rolled by",
         "quand": "When",
         "jets": { "attack": "An attack", "save": "A saving throw", "check": "An ability check", "d20": "A d20 (attack, save or check)", "damage": "Damage" },
-        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "damage_against_ally": "Damage against an ally or me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone" },
+        "sujets": { "self": "Me", "attack_against_self": "An attack against me", "damage_against_self": "Damage against me", "damage_against_ally": "Damage against an ally or me", "ally": "An ally", "enemy": "An enemy", "any": "Anyone", "other": "Another creature" },
         "moments": { "rolled": "The die is rolled", "hit": "The attack hits", "failed": "The roll fails", "succeeded": "The roll succeeds", "natural": "The d20 shows a given value", "critical": "The attack is a critical hit" },
         "valeurDuD20": "d20 value (1 to 20)",
         "seuilDuD20": "d20 threshold (this value or lower)",
@@ -974,6 +974,7 @@
           "force_hit": "The missed attack hits",
           "impose_disadvantage": "The roll has Disadvantage",
           "straight": "The roll has neither Advantage nor Disadvantage",
+          "grant_advantage": "The roll has Advantage",
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
           "convert_damage": "Change the hit's damage type"
@@ -2506,6 +2507,7 @@
       },
       "titre": "Weather computed by the engine"
     },
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "garder": "Keep", "rien": "Nothing", "note": "The others wait for your choice. Writing another line keeps the first.", "echec": "The roll could not be kept."},
     "vigilant": {
       "titre": "Alert: swap your Initiative?",
       "echanger": "Swap",
@@ -4246,6 +4248,7 @@
     "enAttente": "Waiting for the saving throw…"
   },
   "fiche": {
+    "tirageAuChoix": {"titre": "Two rolls: {table}", "note": "Nothing applies before the choice. The same window is open for the GM and the player.", "garder": "Keep", "rien": "Nothing", "erreur": "The roll could not be kept.", "dejaGarde": "One of the two rolls is already kept."},
     "armeDAptitude": {"enPlus": "{nom} (Bonus Action)", "enPlusDetail": "After an attack with the blade this turn", "portee": "Thrown {normale}/{longue} m", "botte": "Mastery: {botte}", "proprietes": {"finesse": "Finesse", "light": "Light", "thrown": "Thrown", "reach": "Reach"}, "bottes": {"vex": "Vex", "nick": "Nick", "sap": "Sap", "slow": "Slow", "topple": "Topple", "push": "Push", "graze": "Graze", "cleave": "Cleave"}},
     "regime": {
       "normes": "Norms",

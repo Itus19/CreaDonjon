@@ -31,6 +31,7 @@ import { lireLaVieDuLieu } from "@/src/server/services/sceneLife";
 import { enHeures } from "@/src/core/worldgen/agenda";
 import { faireNaitreAlentour } from "@/src/server/services/lieuxAlentour";
 import { faireVivreLesIntrigues } from "@/src/server/services/intrigues";
+import { histoireDeLieuALArrivee } from "@/src/server/services/lieuxAventure";
 import { rumeurDePrixALArrivee } from "@/src/server/services/comptoir";
 import { laReputationQuiPrecede } from "@/src/server/services/reputation";
 import { readGameSeed } from "@/src/server/services/tableSettings";
@@ -326,6 +327,12 @@ export async function setScene(
       scene = await rumeurDePrixALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
     } catch (e) {
       console.error("Rumeur de prix à l'arrivée non lue", e);
+    }
+    // V4-43 — et l'on y raconte parfois l'histoire d'un lieu des environs.
+    try {
+      scene = await histoireDeLieuALArrivee(supabase, { worldId: params.worldId, campaignId: params.campaignId, callerId: params.callerId, scene });
+    } catch (e) {
+      console.error("Histoire d'un lieu à l'arrivée non lue", e);
     }
   }
 
