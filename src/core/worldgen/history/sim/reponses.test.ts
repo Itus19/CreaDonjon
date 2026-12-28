@@ -34,11 +34,11 @@ describe("la couche des réponses aux crises (V4-36)", () => {
   it("chaque genre de crise ouvre au moins quatre réponses, toutes tirées sur vingt graines", () => {
     for (const crise of CRISES) {
       const vues = new Set<CleDeTrace>();
-      // Des sociétés de toutes sortes : vingt graines de mœurs, cent tirages chacune.
+      // Des sociétés de toutes sortes : vingt graines de mœurs, de la magie absente à la magie partout (V4-42), cent tirages chacune.
       for (let g = 0; g < 20; g++) {
         const moeurs = Array.from({ length: NB_AXES }, (_, a) => (deriveSeed(g, "moeurs", a) % 1_000) / 500 - 1);
         for (let u = 0; u < 100; u++) {
-          const r = choisirReponse(crise, societe(moeurs), (u + 0.5) / 100);
+          const r = choisirReponse(crise, societe(moeurs, { magie: g / 19 }), (u + 0.5) / 100);
           if (r) vues.add(r);
         }
       }

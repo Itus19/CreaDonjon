@@ -2,6 +2,7 @@ import { createTranslator } from "next-intl";
 import { describe, expect, it } from "vitest";
 import fr from "@/messages/fr.json";
 import en from "@/messages/en.json";
+import { gesteDeFenetre } from "./reponsesDeDemande";
 import type { FilItem, PendingRequest } from "@/lib/solo/types";
 import {
   REPONSE,
@@ -118,6 +119,13 @@ describe("les demandes de la table dans le type commun", () => {
     expect(demandesDeFenetre(f, { userId: "u1", isMj: false }, t)[0]!.choix[0]).toMatchObject({ cle: "cible", defaut: ["a"], facultatif: false });
   });
 
+  it("V4-197 — l'Échappatoire brumeuse propose sa suite, ou rien ; le choix part avec la réponse", () => {
+    const f = { ...fenetre, choices: [{ ...fenetre.choices[0]!, options_apres: [{ id: "disparaitre", nom: "Disparaître" }] }] };
+    expect(demandesDeFenetre(f, { userId: "u1", isMj: false }, t)[0]!.choix).toMatchObject([{ cle: "apres", defaut: [], facultatif: true, options: [{ cle: "disparaitre", libelle: "Disparaître" }] }]);
+    expect(gesteDeFenetre({ cle: REPONSE.agir, choix: { apres: ["disparaitre"] } }, 0)).toEqual({ action: "answer", index: 0, use: true, after: "disparaitre" });
+    expect(gesteDeFenetre({ cle: REPONSE.agir, choix: { apres: [] } }, 0)).toEqual({ action: "answer", index: 0, use: true });
+  });
+
   it("l'attaque d'opportunité se dit autrement au MJ et à la joueuse, avec les mêmes réponses", () => {
     const o = { reactorId: "p1", moverId: "m1", attaquant: "Brann", partant: "Ogre" };
     const joueuse = demandeDOpportunite(o, "joueuse", t);
@@ -133,6 +141,7 @@ describe("les demandes de la table dans le type commun", () => {
     ["retaliation", "Frapper", true],
     ["counterspell", "Contrer", false],
     ["attirer--branches", "Attirer", false],
+    ["venger--vengeance", "Relever", false],
   ])("la réaction %s : « %s », vrai dé %s", (regle, verbe, vraiDe) => {
     const d = demandeDeReaction(reaction(regle), "joueuse", {}, t);
     expect(d.reponses[0]!.libelle).toBe(verbe);
@@ -187,12 +196,12 @@ describe("les demandes de la table dans le type commun", () => {
 
   it("Vigilant : la demande reçue d'abord, l'offre avec un allié neutralisé grisé, l'attente, ou rien", () => {
     const offre = { ligneId: "p1", monInitiative: 8, attente: null, partenaires: [{ id: "p2", label: "Lia", initiative: 15, neutralise: false, pnj: true }, { id: "p3", label: "Osk", initiative: 4, neutralise: true, pnj: false }] };
-    const recue = demandeDeVigilant({ offre, demande: { allieId: "p1", de: { id: "p2", label: "Lia", initiative: 15 }, monInitiative: 8 } }, "Brann", t);
+    const recue = demandeDeVigilant({ offre, demande: { allieId: "p1", de: { id: "p2", label: "Lia", initiative: 15 }, monInitiative: 8 } }, "Brann", "joueuse", t);
     expect(recue).toMatchObject({ phrase: "Lia veut échanger son Initiative avec toi : tu passerais de 8 à 15.", reponses: [{ cle: REPONSE.accepter }], renoncer: { cle: REPONSE.passer } });
-    const propre = demandeDeVigilant({ offre }, "Brann", t)!;
+    const propre = demandeDeVigilant({ offre }, "Brann", "joueuse", t)!;
     expect(propre.reponses.map((r) => [r.cle, r.detail, r.refus])).toEqual([["p2", "15 · le MJ répond", null], ["p3", "4", "Neutralisé"]]);
-    expect(demandeDeVigilant({ offre: { ...offre, attente: { id: "p2", label: "Lia" } } }, "Brann", t)).toMatchObject({ reponses: [], renoncer: { cle: REPONSE.annuler } });
-    expect(demandeDeVigilant({}, "Brann", t)).toBeNull();
+    expect(demandeDeVigilant({ offre: { ...offre, attente: { id: "p2", label: "Lia" } } }, "Brann", "joueuse", t)).toMatchObject({ reponses: [], renoncer: { cle: REPONSE.annuler } });
+    expect(demandeDeVigilant({}, "Brann", "joueuse", t)).toBeNull();
   });
 
   it("l'Initiative : les cases avant le jet, décochées", () => {

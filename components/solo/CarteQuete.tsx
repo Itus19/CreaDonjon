@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import type { FilItem, SceneView } from "@/lib/solo/types";
-import { enDeuxPromesses } from "@/lib/solo/tourEnDeuxTemps";
+import { lireTourSolo } from "@/lib/ui/soloApi";
 
 type Offre = Extract<FilItem, { kind: "quest_offer" }>;
 
@@ -53,7 +53,7 @@ export default function CarteQuete({ item, reponse, onRepondu }: { item: Offre; 
       }
       // Acceptée, la réponse porte la scène : l'écran relit la colonne Quêtes par le même chemin qu'un changement de scène (docs/CABLAGE.md C5).
       // V3.2-273 (ADR 0146) : la réponse jouée d'abord, puis le récit ; le fil est relu à chacun des deux temps.
-      const { tour, recit } = await enDeuxPromesses<{ scene?: SceneView }>(res);
+      const { tour, recit } = await lireTourSolo<{ scene?: SceneView }>(res);
       onRepondu(tour.scene ?? null);
       const suite = await recit;
       if (suite !== null) onRepondu(suite.scene ?? null);

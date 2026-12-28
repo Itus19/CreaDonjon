@@ -24,7 +24,8 @@ Le jeu pose une question à quelqu'un **hors de son propre geste** : une sauvega
 - **À la table** : une fenêtre, la même chez la personne qui joue et chez le MJ ; la première réponse ferme l'autre (choix du 12 décembre 2026). Feuille du bas au téléphone, fenêtre centrée sans voile dès la tablette, modale chez le MJ. Jamais sous une ligne de l'ordre du tour, jamais dans un bandeau à part.
 - **En solo** : la même carte, posée dans le fil ; le tour des PNJ attend. Écrire une autre phrase vaut un refus. Une fois répondue, la carte garde sa réponse en pastille.
 - **Plusieurs demandes** : elles s'empilent dans la même fenêtre, la plus ancienne ouverte, les suivantes sur une ligne qu'un clic ouvre ; la pastille du dé de la barre les compte.
-- **Composants** : `CarteDeDemande` (la carte), `PileDeDemandes` (l'empilement dans `FenetreDeDemande`), `lib/ui/demande.ts` (le type commun et les conversions) : V4-202. À remplacer par eux (V4-203, V4-204) : `BandeauSauvegarde`, `BandeauReaction`, `OffreReaction`, `OffreOpportunite`, `RappelPret`, `FenetreVigilant`, `FenetreDeChute`, `InvitationInitiative` ; en solo `CarteReaction`, `CarteOpportunite`, `CartePret`, `QuestionVigilant`, `PastilleJet`.
+- **Composants** : `CarteDeDemande` (la carte), `PileDeDemandes` (l'empilement dans `FenetreDeDemande`), `ListeDeDemandes` (la liste du MJ), `lib/ui/demande.ts` (le type commun et les conversions) : V4-202. À la table (V4-203), `lib/ui/pileDeLaTable.ts` tient l'unique pile de la page : un écran y **dépose** ses demandes (`components/shell/demandes/useDeposer.ts`, fabriques dans `lib/ui/demandesDeTable.ts`) et n'en dessine aucune. En solo (V4-204), la carte se pose dans le fil avec `forme="fil"` : `OffreDuFil` (opportunité, réaction, action prête), `QuestionVigilant`, `PastilleJet` (le jet et l'Inspiration).
+- **Ce qui s'ouvre seul** (V4-203) : tout, chez la personne qui joue, sans voile ; « Plus tard » range la fenêtre derrière une pastille qui la rouvre. Chez le MJ, qui en reçoit pour toute la table, seuls un jet suspendu et une chute s'ouvrent seuls ; le reste attend dans une liste, et la modale ouverte passe d'elle-même à la demande suivante du même genre.
 
 ### 2.2 La rangée d'action
 
@@ -46,7 +47,7 @@ Tout ce qui se **pose, se trace ou se déplace** sur le plan : une zone, un mur,
 - Une pose demandée par une rangée (un sort de zone) ouvre le même mode : la rangée attend, le plan prend la main, « Valider » rend la main à la rangée.
 - Ce qui dure se lit sur le plan (zone peinte et nommée, mur, halo) et se retire depuis l'onglet « Zones et effets ».
 - **Sans plan** (solo sans plan d'espace, table sans jetons posés) : la rangée d'action et ses cibles à cocher suffisent ; le moteur lit les zones abstraites.
-- **Composants communs** (V4-209) : `BarreDuPlan` (la barre), `BandeauDePose` (le mode de pose), `lib/ui/plan/poses.ts` (ce qu'une touche change, qui est pris, ce qui part) ; `PoseSurLePlan` pour une rangée qui demande une pose, sous `PoseZone` et `PoseTeleportation`. Un geste nouveau est un genre de plus dans `PoseDuPlan`, jamais une barre à part. Un calque par fichier dans `components/shell/combat/plan/` (V4-208). En solo : `PlanDeLaPiece`.
+- **Composants communs** (V4-209, V4-210) : `BarreDuPlan` (la barre ; `BarreDeVue` seule quand rien ne se pose, en solo), `BandeauDePose` (le mode de pose ; `BandeauDePeinture` pour « Terrain » et « Pièges », dont les pinceaux se déplient sous la barre), `lib/ui/plan/poses.ts` (ce qu'une touche change, qui est pris, ce qui part) ; `PoseSurLePlan` pour une rangée qui demande une pose, sous `PoseZone` et `PoseTeleportation`. Un geste nouveau est un genre de plus dans `PoseDuPlan`, jamais une barre à part. Un calque par fichier dans `components/shell/combat/plan/` (V4-208). En solo : `PlanDeLaPiece`.
 
 ### 2.4 La capsule du tour
 
@@ -114,6 +115,6 @@ Une mécanique faite de plusieurs briques prend plusieurs formes, dans cet ordre
 
 ## 5. Où en est la convergence
 
-Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (composant fait par V4-202, à brancher par V4-203 et V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (barre et mode de pose communs, V4-209 ; terrain et pièges y entrent par V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
+Trois formes tiennent (§2.5, §2.6, §2.7). Quatre attendent leur composant commun : la demande (branchée à la table par V4-203, en solo par V4-204), la rangée d'action (`RangeeDAction` existe, V4-205 ; les autres rangées par V4-206), la capsule du tour (`CapsuleDuTour` est commune, V4-207), le geste sur le plan (barre et mode de pose communs, V4-209 et V4-210). Les pastilles de ressource par classe se réunissent par V4-211. La planche « Mécaniques » du catalogue (V4-201) montre les sept formes.
 
 Ces chantiers partent **après** le bloc « Toutes les règles jouables » (choix de l'auteur du 18 décembre 2026), pour ne pas croiser les fils qui touchent les mêmes fichiers. D'ici là, la règle du §1 s'applique à tout ticket nouveau.

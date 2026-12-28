@@ -56,15 +56,15 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-2](backlog-v4/01-le-poste-et-l-installateur/02-vercel-ne-deploie-que-la-version-publiee.md) | ☑ | Sonnet | sans | Vercel ne déploie plus que la version publiée | V3.2-257 |
 | [V4-3](backlog-v4/01-le-poste-et-l-installateur/03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine | V3.2-249 |
 | [V4-4](backlog-v4/01-le-poste-et-l-installateur/04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur | V3.2-254 |
-| [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
+| [V4-5](backlog-v4/01-le-poste-et-l-installateur/05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre | V3.2-251 |
 | [V4-6](backlog-v4/01-le-poste-et-l-installateur/06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe | V3.2-255 |
 | [V4-7](backlog-v4/01-le-poste-et-l-installateur/07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail | V3.2-256 |
 | [V4-8](backlog-v4/02-la-base-sur-le-poste/08-essayer-la-base-locale-avec-l-ia-locale.md) | ☑ | Sonnet | **avec** | Essayer la base locale avec l'IA locale allumée | V3.2-241 |
 | [V4-15](backlog-v4/04-le-moteur-prepare-l-ia-raconte/15-relire-le-projet-pour-un-petit-modele.md) | ☑ | Fable | sans | Relire le projet pour un petit modèle local : note, ADR et tickets | — |
 | [V4-16](backlog-v4/04-le-moteur-prepare-l-ia-raconte/16-mesurer-le-tour-avec-un-petit-modele.md) | ☐ | Sonnet | **avec** | Mesurer ce que pèse un tour pour un petit modèle, sur la Surface | — |
 | [V4-17](backlog-v4/04-le-moteur-prepare-l-ia-raconte/17-le-recit-se-regle-par-cran.md) | ☑ | Opus | **avec** | Le récit en texte simple, réglé par un cran selon la machine | — |
-| [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☐ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
-| [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☐ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
+| [V4-18](backlog-v4/04-le-moteur-prepare-l-ia-raconte/18-le-recit-s-ecrit-sous-les-yeux.md) | ☑ | Opus | **avec** | Le récit en texte simple s'écrit sous les yeux | — |
+| [V4-19](backlog-v4/04-le-moteur-prepare-l-ia-raconte/19-un-contexte-de-tour-court.md) | ☑ | Opus | **avec** | Un contexte de tour court, sous budget (lignes directrices : Fable) | — |
 | [V4-20](backlog-v4/04-le-moteur-prepare-l-ia-raconte/20-le-moteur-lit-les-deplacements-et-la-duree.md) | ☑ | Opus | sans | Le moteur lit seul les déplacements et fixe la durée | — |
 | [V4-21](backlog-v4/04-le-moteur-prepare-l-ia-raconte/21-ce-que-les-presents-font-et-montrent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents font et montrent | — |
 | [V4-22](backlog-v4/04-le-moteur-prepare-l-ia-raconte/22-ce-que-les-presents-savent-et-disent.md) | ☐ | Opus | sans | Le moteur décide ce que les présents savent et disent | — |
@@ -217,7 +217,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-39](backlog-v4/07-un-monde-neuf-a-chaque-partie/39-classes-et-institutions.md) | ☐ | Opus | sans | La société : classes, institutions et savoirs | — |
 | [V4-40](backlog-v4/07-un-monde-neuf-a-chaque-partie/40-le-milieu-de-vie-pese-sur-l-histoire.md) | ☑ | Opus | sans | Le milieu de vie pèse sur l'histoire d'un peuple | — |
 | [V4-41](backlog-v4/07-un-monde-neuf-a-chaque-partie/41-les-especes-ne-vivent-pas-le-meme-temps.md) | ☑ | Opus | sans | Les espèces ne vivent pas le même temps | — |
-| [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☐ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
+| [V4-42](backlog-v4/07-un-monde-neuf-a-chaque-partie/42-les-monstres-et-la-magie-font-l-histoire.md) | ☑ | Opus | sans | Les monstres et la magie font aussi l'histoire | — |
 | [V4-43](backlog-v4/07-un-monde-neuf-a-chaque-partie/43-les-lieux-d-aventure-naissent-de-l-histoire.md) | ☑ | Opus | sans | Les lieux d'aventure naissent de l'histoire | — |
 | [V4-44](backlog-v4/07-un-monde-neuf-a-chaque-partie/44-les-regles-de-succession.md) | ☑ | Opus | sans | Les règles de succession et de famille | — |
 | [V4-45](backlog-v4/07-un-monde-neuf-a-chaque-partie/45-la-memoire-et-le-mensonge.md) | ☑ | Opus | sans | La mémoire et le mensonge : chaque peuple a sa version | — |
@@ -259,14 +259,14 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-200](backlog-v4/10-une-grammaire-pour-les-mecaniques/200-ecrire-la-grammaire-des-mecaniques.md) | ☑ | Fable | sans | Écrire la grammaire des mécaniques : état des lieux, sept formes, ADR et tickets | — |
 | [V4-201](backlog-v4/10-une-grammaire-pour-les-mecaniques/201-la-planche-mecaniques-du-catalogue.md) | ☑ | Sonnet | sans | La planche « Mécaniques » du catalogue : les sept formes côte à côte | — |
 | [V4-202](backlog-v4/10-une-grammaire-pour-les-mecaniques/202-la-demande-une-carte-commune.md) | ☑ | Opus | sans | La demande : une seule carte pour toute question posée par le jeu | — |
-| [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☐ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
-| [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☐ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
+| [V4-203](backlog-v4/10-une-grammaire-pour-les-mecaniques/203-les-demandes-de-la-table-sur-la-carte-commune.md) | ☑ | Sonnet | sans | À la table, toutes les demandes passent par la carte commune | — |
+| [V4-204](backlog-v4/10-une-grammaire-pour-les-mecaniques/204-les-demandes-du-solo-sur-la-carte-commune.md) | ☑ | Sonnet | sans | En solo, toutes les demandes passent par la carte commune du fil | — |
 | [V4-205](backlog-v4/10-une-grammaire-pour-les-mecaniques/205-la-rangee-d-action-commune.md) | ☑ | Sonnet | sans | La rangée d'action : un seul composant, les rangées des monstres d'abord | — |
 | [V4-206](backlog-v4/10-une-grammaire-pour-les-mecaniques/206-les-autres-rangees-sur-le-composant-commun.md) | ☐ | Sonnet | sans | Les autres rangées passent sur le composant commun | — |
 | [V4-207](backlog-v4/10-une-grammaire-pour-les-mecaniques/207-la-capsule-du-tour-commune.md) | ☑ | Sonnet | sans | La capsule du tour : la même à la table et en solo | — |
 | [V4-208](backlog-v4/10-une-grammaire-pour-les-mecaniques/208-le-plan-decoupe-en-calques.md) | ☑ | Opus | sans | Le plan découpé en calques, sans rien changer à l'écran | — |
 | [V4-209](backlog-v4/10-une-grammaire-pour-les-mecaniques/209-la-barre-d-outils-et-le-mode-de-pose.md) | ☑ | Opus | sans | Le plan : une barre d'outils et un seul mode de pose | — |
-| [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☐ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
+| [V4-210](backlog-v4/10-une-grammaire-pour-les-mecaniques/210-terrain-pieges-et-lumiere-dans-la-barre.md) | ☑ | Sonnet | sans | Terrain, pièges et lumière entrent dans la barre du plan | — |
 | [V4-211](backlog-v4/10-une-grammaire-pour-les-mecaniques/211-les-ressources-de-classe-en-pastilles-communes.md) | ☐ | Sonnet | sans | Les ressources de classe en pastilles, sans fichier par classe | — |
 | [V4-213](backlog-v4/11-les-flux-et-les-ombres/213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices | — |
 | [V4-214](backlog-v4/11-les-flux-et-les-ombres/214-le-trafic-des-routes-dure-au-present.md) | ☐ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route (lignes directrices : Fable) | — |
@@ -356,8 +356,11 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 - Les défauts de l'essai local : V3.2-278 (au prochain essai local, lancer un jet depuis la pastille : le récit arrive ; s'il répond encore 404, relever la ligne « Récit du jet refusé » de la console du serveur, ou « Le serveur a répondu 404. » à l'écran, qui dit alors que c'est Next et non la route) ; V3.2-281 (ouvrir le solo d'une partie neuve : « Chargement… » puis les vrais PV, jamais 0/0).
 - Le banc de cohérence : V4-223 et V4-233 (sur le portable, `npm run apercu:budget -- anteau.json 1 2000 1` avec l'export « Complet » d'Anteau : quelques secondes ; relever les lignes `temps_*` et les reporter dans V4-233).
 - Le récit par cran : V4-17 (sur la Surface, avec LM Studio, volet « Réglages », cran « Petit » : jouer cinq tours, chacun reçoit un récit de 80 à 150 mots, en texte simple ; rouvrir le volet : un cran est conseillé ; passer à « Moyen » : le tour suivant est plus long).
+- Le récit s'écrit sous les yeux : V4-18 (sur la Surface, avec LM Studio, cran « Petit » : le texte apparaît peu à peu, même si le récit dure plus de 45 s ; arrêter le modèle en plein récit : ce qui est écrit reste, le fil dit que le récit s'arrête là, et « Raconter ce tour » le redemande).
+- Le contexte court : V4-19 (sur la Surface, avec V4-16 : noter la durée d'un tour au cran « Petit » ; jouer dix tours : aucun récit ne finit par une question à la personne qui joue, aucun nom inventé, aucune parole prêtée au personnage ; poser au bouton « MJ » « Combien de PV me reste-t-il ? » : il répond juste).
 - L'IA locale en production : V4-3 (sur la Surface, ajouter `AI_ALLOW_PRIVATE_ADDRESSES=1` à `.env.local`, `npm run build` puis `npm run start`, LM Studio allumé : un tour solo est narré ; retirer la ligne, relancer `npm run start` : la page Compte refuse l'adresse `http://localhost:1235/v1` et le tour reste sans récit, la pastille de l'IA dit pourquoi).
 - L'app sans aucun secret : V4-4 (sur la Surface, une fois la PR en ligne ; dans `.env.local`, garder les deux lignes `NEXT_PUBLIC_SUPABASE_…`, ajouter `MODE_POSTE=1`, `POSTE_PORTAIL_URL=` suivi de l'adresse de l'app en ligne, et `AI_ALLOW_PRIVATE_ADDRESSES=1` ; `npm run build` puis `npm run start`, LM Studio allumé : se connecter, jouer un tour solo raconté, puis un tour où une réaction se propose ; un lien de partage copié ouvre l'app en ligne).
+- L'app installée : V4-5 (sur la Surface : lancer l'installateur, se connecter, jouer un tour solo raconté par LM Studio ; envoyer une image sur une fiche ; laisser la fenêtre ouverte plus d'une minute, la fermer, et recopier ici les lignes « mémoire » de `%APPDATA%\CreaDonjon\journal.log`).
 - La conversion assistée : V3.2-270 (avec LM Studio, dans une variante, ouvrir l'éditeur de briques d'une aptitude non jouable, « Proposer depuis le texte » : en moins d'une minute les cartes se remplissent, citations surlignées ; corriger une brique, Enregistrer : la règle devient jouable et `ai_proposals` garde la proposition `applied` avec `applied` ; recommencer et Rejeter : rien ne change. Essayer Second souffle, Rage et Inspiration bardique).
 
 ---

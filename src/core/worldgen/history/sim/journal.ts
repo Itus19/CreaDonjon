@@ -40,6 +40,8 @@ export type Cause =
   | { kind: "usure"; because: string[] }
   /** V4-50 — un massacre (le malheur dont on cherche les coupables), une purge (ce qui a fait trembler le pouvoir) ; un sac a pour cause sa guerre. */
   | { kind: "peur" | "pouvoir"; because: string[] }
+  /** V4-42 — le fait qui attire une puissance ; celui de sa venue, à sa fin et pour une ville qu'elle vide ; la crise contre laquelle un sortilège a été tenté. */
+  | { kind: "attrait" | "puissance" | "sortilege"; because: string[] }
   /** V4-44 — ce qui a mis un trône en jeu ; `because` : la fin du règne, le mariage ou le partage d'où cela vient. */
   | { kind: "sans_heritier" | "heritier_enfant" | "heritiers_rivaux" | "vote_conteste" | "choix_conteste" | "partage" | "mariage" | "avenement"; because: string[] }
   /**
@@ -153,6 +155,11 @@ export function idOf(event: HistoryEvent): string {
       return eventId(event.kind, event.year, `${event.siteIds[0] ?? ""}:${event.trace}`);
     case "violence":
       return eventId(event.kind, event.year, `${event.siteId}:${event.form}`);
+    case "power_rise":
+    case "power_end":
+      return eventId(event.kind, event.year, `${event.siteId}:${event.power}`);
+    case "magic_disaster":
+      return eventId(event.kind, event.year, event.siteId);
     case "debt":
     case "debasement":
     case "bankruptcy":
@@ -187,7 +194,12 @@ export function familleOf(event: HistoryEvent): Famille {
     case "fire":
     case "land_ruined":
     case "epidemic":
+    case "magic_disaster":
       return "catastrophes";
+    // V4-42 : une puissance pèse sur une région comme un pouvoir.
+    case "power_rise":
+    case "power_end":
+      return "politique";
     case "war":
       return "politique";
     case "economic_era":
@@ -258,6 +270,10 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
   switch (event.kind) {
     case "town_renamed":
       return { etats: [event.stateId], villes: [event.siteId] };
+    case "power_rise":
+    case "magic_disaster":
+      return { etats: [], villes: event.kind === "power_rise" ? [event.siteId, ...event.siteIds.filter((id) => id !== event.siteId)] : [event.siteId] };
+    case "power_end":
     case "violence":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "founding":
@@ -329,7 +345,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
 
 /** Les morts qu'un événement compte, quand il les connaît : l'épidémie les écrit, une catastrophe donne sa part de morts. */
 function mortsDe(event: HistoryEvent, ctx: ContexteImportance | undefined): number {
-  if (event.kind === "epidemic" || event.kind === "violence") return event.deaths;
+  if (event.kind === "epidemic" || event.kind === "violence" || event.kind === "magic_disaster") return event.deaths;
   if (ctx === undefined) return 0;
   if (event.kind === "fire") return event.deathShare * ctx.population(event.siteId);
   if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
@@ -350,6 +366,7 @@ function dureeDe(event: HistoryEvent, presentYear: number | undefined): number {
   // V4-44 : un partage, une union et un mariage ne durent pas, ils ont lieu.
   if (event.kind === "succession" && event.outcome !== "regency" && event.outcome !== "crisis") return 0;
   if (event.kind === "war_end") return event.year - event.warYear;
+  if (event.kind === "power_end") return event.year - event.sinceYear;
   // V4-79 : un pays sans gibier ne se remarque pas à sa durée, mais à l'hiver des loups qu'il amène.
   if (event.kind === "game_collapse") return 0;
   if ("endYear" in event) return (event.endYear ?? presentYear ?? event.year) - event.year;
@@ -368,6 +385,9 @@ function rompt(event: HistoryEvent): boolean {
     case "capital_moved":
     case "rallying":
     case "independence":
+    // V4-42 : une puissance change la vie d'une région en arrivant, et en partant.
+    case "power_rise":
+    case "power_end":
       return true;
     case "treaty":
     case "uprising":
@@ -514,7 +534,7 @@ export interface CartePourLesCauses {
 }
 
 /** Les fléaux d'une ville que `reason` peut nommer, du genre du journal. */
-const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "locusts", "storm", "eruption", "land_ruined"]);
+const GENRES_DE_CATASTROPHE = new Set<string>(["flood", "earthquake", "fire", "locusts", "storm", "eruption", "land_ruined", "power_rise", "magic_disaster"]);
 
 /**
  * V4-223 — relie après coup les ruines et les exodes au fléau dont le moteur
@@ -582,6 +602,11 @@ export function relierLesCauses(journal: SimEvent[], carte: CartePourLesCauses):
       }
       case "exode":
         return { kind: "limite", because: [] };
+      // V4-42 : la ville s'est vidée sous une puissance, ou d'un sortilège qui a mal tourné.
+      case "puissance":
+        return { kind: "puissance", because: dernier(ville !== null ? parVille.get(ville) : parRegion.get(region), annee, (e) => e.kind === "power_rise") };
+      case "sortilege":
+        return { kind: "sortilege", because: dernier(ville !== null ? parVille.get(ville) : parRegion.get(region), annee, (e) => e.kind === "magic_disaster") };
       case "oppression":
       case "surpeuplement":
         return { kind: reason, because: [] };

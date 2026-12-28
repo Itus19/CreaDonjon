@@ -54,6 +54,8 @@ export const zSimSnapshot = z.object({
       terres: z.record(z.string(), z.unknown()).optional(),
       /** V4-44 — absentes d'un instantané écrit avant : chaque trône tire alors sa loi. */
       successions: z.record(z.string(), z.unknown()).optional(),
+      /** V4-42 — absentes d'un instantané écrit avant : aucune puissance n'y est encore venue. */
+      puissances: z.record(z.string(), z.unknown()).optional(),
       /** V4-50 — absentes d'un instantané écrit avant : aucune ville n'est alors marquée. */
       violences: z.record(z.string(), z.unknown()).optional(),
       /** V4-48 — absente d'un instantané écrit avant : chaque État repart d'une bonne monnaie. */

@@ -157,6 +157,8 @@ export interface Societe {
   vecu: number;
   /** V4-40 — sa terre, de −1 (ingrate) à 1 (grasse) ; 0 sans la connaître. */
   terre?: number;
+  /** V4-42 — la place de la magie dans la ville, de 0 à 1 ; 0 sans la connaître. */
+  magie?: number;
 }
 
 const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -166,6 +168,8 @@ export function poidsDe(r: ReponsePossible, s: Societe): number {
   let f = 1;
   if (r.moeurs) for (let a = 0; a < NB_AXES; a++) f *= borner(1 + (r.moeurs[MORES_AXES[a]] ?? 0) * (s.moeurs[a] ?? 0), 0.1, 3);
   f *= borner(1 + (r.richesse ?? 0) * s.richesse, 0.1, 3) * borner(1 + (r.stabilite ?? 0) * s.stabilite, 0.1, 3) * borner(1 + (r.terre ?? 0) * (s.terre ?? 0), 0.1, 3);
+  // V4-42 : sans mages, personne ne guérit ni ne nourrit par la magie.
+  if (r.magie !== undefined) f *= Math.min(3, r.magie * (s.magie ?? 0) ** 2);
   if (r.apres?.some((k) => s.traces.includes(RANG_DE[k]))) f *= 2;
   const famille = TRACES[r.trace].famille;
   // Ce qu'on a déjà vécu instruit : on s'organise et on invente davantage à la deuxième, à la troisième fois.
@@ -247,6 +251,7 @@ function societeDe(state: WorldSimState, monde: MondeSim, i: number, crise: numb
     traces: state.reponses!.traces[i].map((x) => x[0]),
     vecu: state.reponses!.vecu[i * NC + crise],
     terre: borner(2 * (monde.fertilite[i] - 0.7), -1, 1),
+    magie: state.puissances?.magie[i] ?? 0,
   };
 }
 
@@ -271,6 +276,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
       return { crise: "disaster", villes: e.siteIds };
     case "land_ruined":
       return { crise: "land_ruin", villes: [e.siteId] };
+    case "magic_disaster":
+      return { crise: "magic_disaster", villes: [e.siteId] };
     case "fire":
       return e.wealthLoss >= INCENDIE_MARQUANT ? { crise: "disaster", villes: [e.siteId] } : null;
     case "town_taken":

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
-import { buildSoloTurnContext } from "./turnContext";
+import { buildSoloGmQuestionContext, buildSoloTurnContext } from "./turnContext";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
 import type { Viewer } from "@/src/core/visibility";
 
@@ -183,6 +183,19 @@ describe.skipIf(!hasCreds)("buildSoloTurnContext (integration, base reelle)", ()
     // hasard (« c961a40d-… ») qui portent parfois ces deux chiffres.
     expect(text).not.toMatch(/(?<![0-9a-f-])40(?![0-9a-f-])/);
     expect(npcIds).toEqual([npcEntityId]);
+  });
+
+  it("V4-19 : la question au MJ lit la meme scene, sans rien de ce que seul le MJ sait, meme pour qui possede le monde", async () => {
+    const { data: monde } = await admin.from("worlds").select("owner_id").eq("id", worldId).single();
+    const possede: Viewer = { kind: "user", userId: monde!.owner_id, worldRole: "owner", campaignRoles: {} };
+    const { text } = await buildSoloGmQuestionContext(admin as never, { worldId, campaignId, playerEntityId, viewer: possede, sessionId, question: "Combien de PV me reste-t-il ?", cran: "moyen", scenesIntimes: false });
+    for (const attendu of ["L'Ancre Rouillée (test)", "Perrin (test)", "un étranger au regard dur", "Bram repose sa pinte.", "Combien de PV me reste-t-il ?"]) expect(text).toContain(attendu);
+    for (const cache of ["Le Vrai Nom Du PNJ", "Secret du MJ"]) expect(text).not.toContain(cache);
+
+    // Le cran grand ajoute les quetes en cours, vues par le personnage (les passages du wiki demandent un modele, absent ici).
+    const grand = await buildSoloGmQuestionContext(admin as never, { worldId, campaignId, playerEntityId, viewer: possede, sessionId, question: "Que dois-je faire ?", cran: "grand", scenesIntimes: false });
+    expect(grand.text).toContain("Quête visible du joueur");
+    expect(grand.text).not.toContain("Secret du MJ");
   });
 
   it("seule la quete visible du joueur entre dans le contexte, jamais le secret du MJ", async () => {

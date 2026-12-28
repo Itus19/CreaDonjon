@@ -22,7 +22,7 @@ const espions = {
 };
 
 vi.mock("server-only", () => ({}));
-vi.mock("./callAi", () => ({ AiRateLimitError: class extends Error {}, runAiCompletion: async (_s: unknown, provider: OpenAiCompatibleProvider, _c: unknown, requete: Parameters<OpenAiCompatibleProvider["complete"]>[0]) => provider.complete(requete) }));
+vi.mock("./callAi", () => ({ AiRateLimitError: class extends Error {}, runAiCompletion: async (_s: unknown, provider: OpenAiCompatibleProvider, _c: unknown, requete: Parameters<OpenAiCompatibleProvider["complete"]>[0], _l: unknown, surMorceau?: (t: string) => void) => (surMorceau ? provider.completeEnFlux(requete, surMorceau) : provider.complete(requete)) }));
 vi.mock("@/src/server/repos/campaigns", async (reel) => ({ ...(await reel<object>()), getCampaignTableSettingsRaw: async () => ({ recit }) }));
 vi.mock("@/src/server/repos/sessions", async (reel) => ({ ...(await reel<object>()), nextEventSeq: async () => 7, insertSessionEvent: espions.insertSessionEvent }));
 vi.mock("@/src/server/services/turnContext", () => ({
@@ -65,7 +65,7 @@ beforeEach(() => {
   for (const e of Object.values(espions)) e.mockClear();
   vi.stubGlobal("fetch", async (_url: string, init: { body: string }) => {
     corps.push(JSON.parse(init.body) as Record<string, unknown>);
-    return new Response(JSON.stringify({ choices: [{ message: { content: reponse } }], usage: { prompt_tokens: 900, completion_tokens: 120 } }), { status: 200 });
+    return new Response(JSON.stringify({ choices: [{ message: { content: reponse } }], usage: { prompt_tokens: 900, completion_tokens: 120 } }), { status: 200, headers: { "content-type": "application/json" } });
   });
 });
 
@@ -148,5 +148,49 @@ describe("le récit en texte simple", () => {
     reponse = "Elle rit encore.";
     expect((await narrateSoloTurn(supabase, provider, params)).narration).toBe(reponse);
     expect(corps.at(-1)).not.toHaveProperty("response_format");
+  });
+});
+
+describe("le récit s'écrit sous les yeux (V4-18)", () => {
+  const evenement = (texte: string) => `data: ${JSON.stringify({ choices: [{ delta: { content: texte } }] })}\n\n`;
+  /** Un modèle qu'on fait écrire à la main, bout par bout. */
+  function modeleALaMain() {
+    let c!: ReadableStreamDefaultController<Uint8Array>;
+    const corpsDuFlux = new ReadableStream<Uint8Array>({ start: (controleur) => void (c = controleur) });
+    vi.stubGlobal("fetch", async () => new Response(corpsDuFlux, { status: 200, headers: { "content-type": "text/event-stream" } }));
+    const envoyer = (t: string) => c.enqueue(new TextEncoder().encode(t));
+    return { envoyer, fermer: () => c.close() };
+  }
+
+  it("montre le premier morceau avant la fin de l'appel, et enregistre le texte entier une seule fois", async () => {
+    recit = { cran: "petit", ia_propose: false };
+    const modele = modeleALaMain();
+    const morceaux: { garde: number; texte: string }[] = [];
+    let fini = false;
+    const tour = narrateSoloTurn(supabase, provider, { ...params, surRecit: (m) => morceaux.push(m) }).then((o) => ((fini = true), o));
+    modele.envoyer(evenement("La porte"));
+    await vi.waitFor(() => expect(morceaux).toEqual([{ garde: 0, texte: "La porte" }]));
+    expect(fini).toBe(false);
+    expect(espions.insertSessionEvent).not.toHaveBeenCalled();
+    modele.envoyer(`${evenement(" cède.")}data: [DONE]\n\n`);
+    await expect(tour).resolves.toMatchObject({ ok: true, narration: "La porte cède." });
+    expect(espions.insertSessionEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("une coupure garde ce qui est arrivé et le note ; coupé avant tout récit, le tour dit pourquoi", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    recit = { cran: "petit", ia_propose: false };
+    let modele = modeleALaMain();
+    let tour = narrateSoloTurn(supabase, provider, params);
+    modele.envoyer(evenement("La porte cède. Derrière, une vo"));
+    modele.fermer();
+    await expect(tour).resolves.toMatchObject({ ok: true, narration: "La porte cède." });
+    expect((espions.insertSessionEvent.mock.calls as unknown as [unknown, { payload: object }][])[0]![1].payload).toMatchObject({ coupe: "echec" });
+
+    modele = modeleALaMain();
+    tour = narrateSoloTurn(supabase, provider, params);
+    modele.envoyer(evenement("<think>hmm"));
+    modele.fermer();
+    await expect(tour).rejects.toMatchObject({ raison: "echec" });
   });
 });

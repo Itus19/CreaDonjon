@@ -53,9 +53,13 @@ export default function FenetreTirageAuChoix({
       variante={estMj ? "modale" : "feuille"}
       titre={t("titre", { table: choix.label })}
       note={t("note")}
-      refus={refus}
       onPlusTard={() => (refus ? onGarde() : setEcartee(cle))}
     >
+      {refus && (
+        <p role="alert" className="text-xs text-danger">
+          {refus}
+        </p>
+      )}
       <ul className="flex flex-col gap-2">
         {choix.tirages.map((tirage, i) => (
           <li key={`${i}:${tirage.valeur}`} className="flex items-center justify-between gap-3 border-b border-edge/60 pb-2 text-sm text-ink">

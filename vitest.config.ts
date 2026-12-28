@@ -8,7 +8,7 @@ import { defaultExclude, defineConfig } from "vitest/config";
  * `test:core` reste borne a `src/core` par son argument de ligne de
  * commande, inchange.
  */
-const ALL_TEST_GLOBS = ["src/**/*.test.ts", "lib/**/*.test.ts"];
+const ALL_TEST_GLOBS = ["src/**/*.test.ts", "lib/**/*.test.ts", "poste/src/**/*.test.ts"];
 
 /**
  * Motif des tests d'integration : un fichier `*.integration.test.ts`, quelle

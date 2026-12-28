@@ -58,6 +58,7 @@ import { OPENING_SOURCE, consigneDOuverture } from "@/src/core/rules/ouverture";
 import { cocherEtapeDeQuete, offrirQuete } from "@/src/server/services/soloQuests";
 import { aiderIntrigue, contrecarrerIntrigueDeQuete } from "@/src/server/services/intrigues";
 import { demanderDeLAideApresLeRecit } from "@/src/server/services/demandeApresRecit";
+import type { MorceauDeRecit } from "@/src/core/ai/conteuse";
 import { iaPropose } from "@/src/core/campaigns/recit";
 import { conterLeTour, mesureDuRecit } from "./soloConteuse";
 
@@ -112,6 +113,8 @@ export interface SoloNarrationParams {
   npcCheckAllowed?: boolean;
   /** V3.2-100 — les PV max du personnage quand le tour vient de les calculer ; sans eux, le contexte dit les PV seuls. */
   playerHpMax?: number | null;
+  /** V4-18 — reçoit le récit en texte simple à mesure qu'il s'écrit. L'ancien récit structuré, validé d'un bloc, ne l'appelle jamais. */
+  surRecit?: (morceau: MorceauDeRecit) => void;
 }
 
 export interface SoloNarrationOutcome {
@@ -359,7 +362,10 @@ export async function narrateSoloTurn(supabase: TypedClient, provider: AiProvide
   let chosenSteps = firstContext.questSteps;
   // V3.2-112 : la table repère → intrigue vue par l'essai retenu.
   let chosenIntrigues = firstContext.intrigueTokens;
-  if (first.newCharacterRequest) {
+  // V4-18 (ADR 0148, point 7) : en local, un seul essai ; un second doublerait une attente déjà longue.
+  if (provider.capabilities().isLocal) {
+    if (first.newCharacterRequest) console.warn(`Figurant demandé (« ${first.newCharacterRequest.role} ») non tiré : un seul essai en local`);
+  } else if (first.newCharacterRequest) {
     // V3-C2 — jamais le modele qui invente un nom : le generateur tire une
     // esquisse (dés réels, journalisée), et SEULEMENT ALORS un second essai
     // raconte avec l'identite reellement tiree. Sans outil MJ dans ce monde,
