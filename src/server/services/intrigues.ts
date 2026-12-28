@@ -22,8 +22,9 @@ import { clueSegment, clueTarget, cluesOnArrival, outdoorKindOf, parentsWithin, 
 import { formatGameDate } from "@/src/core/calendar/formatDate";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
 import { threadForDressing, type IntrigueDressing } from "@/src/core/intrigues/dressing";
+import { habillageDeSecours } from "@/src/core/intrigues/dressingDeSecours";
 import { habillerIntrigue } from "@/src/server/ai/intrigueDressing";
-import { resolveProviderForCampaign } from "@/src/server/ai/resolveProvider";
+import { resolveProviderAnnexe } from "@/src/server/ai/resolveProvider";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
 import { infoboxValueText, zInfoboxBlockData, type InfoboxEntry } from "@/src/core/schemas/blocks/infobox";
@@ -1450,8 +1451,13 @@ async function poserLesIndicesALArrivee(
  * d'un appel (deux au plus, avec la nouvelle tentative).
  *
  * La sortie est consignée dans `ai_proposals` (règle 9) : appliquée si elle
- * passe la validation, refusée sinon, avec les raisons. Sans fournisseur,
- * rien ne change.
+ * passe la validation, refusée sinon, avec les raisons.
+ *
+ * V4-26 — Sans fournisseur, ou quand l'IA ne fait que conter
+ * (`resolveProviderAnnexe`), le moteur l'habille lui-même
+ * (`habillageDeSecours`), et toutes celles qui viennent de naître : rien à
+ * attendre, donc rien à étaler. Ce n'est pas une proposition d'IA : aucune
+ * ligne dans `ai_proposals`.
  */
 async function habillerUneIntrigue(
   supabase: TypedClient,
@@ -1474,8 +1480,14 @@ async function habillerUneIntrigue(
   if (!candidate) return p.changes;
   const template = templateByKey(candidate.state.templateKey);
   if (!template) return p.changes;
-  const provider = await resolveProviderForCampaign(supabase, { userId: p.callerId, campaignId: p.campaignId });
-  if (!provider) return p.changes;
+  const provider = await resolveProviderAnnexe(supabase, { userId: p.callerId, campaignId: p.campaignId });
+  if (!provider) {
+    const habiller = (c: typeof candidate): typeof candidate => {
+      const gabarit = undressed(c.state) ? templateByKey(c.state.templateKey) : undefined;
+      return gabarit ? { ...c, state: { ...c.state, dressing: habillageDeSecours(gabarit, c.state.seed) } } : c;
+    };
+    return (p.changes.includes(candidate) ? p.changes : [...p.changes, candidate]).map(habiller);
+  }
 
   const holders = [...new Set(Object.values(candidate.state.roles).filter((id): id is string => id !== null))];
   const [entities, trueNames] = await Promise.all([listEntitiesByIds(supabase, holders), listTrueNamesForEntities(supabase, holders)]);
