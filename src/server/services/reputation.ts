@@ -8,6 +8,7 @@ import { aEntendu, bavardageDe, jugementDuHautFait, reputationQuiPrecede, souven
 import { ceQueTuAsEntendu } from "@/src/core/reputation/entendu";
 import type { DeedKind } from "@/src/core/reputation/natures";
 import { jugerSurnomPropose, laVilleDit } from "@/src/core/reputation/rue";
+import { delaiConnu, type DelaisDeNouvelles } from "@/src/core/worldgen/nouvelles";
 import { facetteDeRumeur, rumeursDuPorteur, type BandeDeRenommee, type HautFaitConnu, type RumeurDuPorteur } from "@/src/core/reputation/rumeur";
 import { presentsIci } from "@/src/core/rules/scenePresence";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -60,7 +61,7 @@ interface ReserveDeRumeurs {
  */
 export async function lireLaReserveDeRumeurs(
   supabase: TypedClient,
-  p: { worldId: string; campaignId: string; pcEntityId: string; locationId: string | null; hour: number; edges?: Edges; autresLieux?: readonly string[] }
+  p: { worldId: string; campaignId: string; pcEntityId: string; locationId: string | null; hour: number; edges?: Edges; autresLieux?: readonly string[]; /** V4-46 : les délais de la scène (`scene.delaisDeNouvelles`). */ delais?: DelaisDeNouvelles }
 ): Promise<ReserveDeRumeurs | null> {
   const deeds = await listPcDeeds(supabase, { campaignId: p.campaignId, subjectEntityId: p.pcEntityId });
   if (deeds.length === 0) return null;
@@ -95,7 +96,7 @@ export async function lireLaReserveDeRumeurs(
   const cityId = villeDe(p.locationId);
   const population = cityId ? (populationDe.get(cityId) ?? 0) : 0;
   const porteur = (factionId: string | null): RumeurDuPorteur[] =>
-    rumeursDuPorteur(faits, { holderId: cityId ?? `hors-ville:${p.locationId ?? ""}`, population, sautsDepuis: (autre) => (cityId ? distanceEnSauts(cityId, autre, edges) : null), factionId, hour: p.hour, seed });
+    rumeursDuPorteur(faits, { holderId: cityId ?? `hors-ville:${p.locationId ?? ""}`, population, sautsDepuis: (autre) => (cityId ? distanceEnSauts(cityId, autre, edges) : null), heuresDepuis: (autre) => delaiConnu(p.delais, cityId, autre), factionId, hour: p.hour, seed });
   return { faits, cityId, population, edges, seed, populationDe, victimes: new Map(deeds.map((d) => [d.id, d.victimEntityId])), ville: porteur(null), porteur };
 }
 
@@ -123,7 +124,7 @@ export async function entendreParlerDuPersonnage(
   if (!scene?.locationId) return 0;
   const ici = [...new Set(presentsIci(scene).map((x) => x.entityId))].filter((id) => id !== p.pcEntityId);
   if (ici.length === 0) return 0;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
   if (!reserve) return 0;
 
   const [blocs, adhesions, connus] = await Promise.all([
@@ -200,7 +201,7 @@ export async function laReputationQuiPrecede(
 ): Promise<SceneState> {
   const life = p.scene.life;
   if (!p.scene.locationId || !life || life.locationId !== p.scene.locationId) return p.scene;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: p.scene.locationId, hour: p.scene.time.day * 24 + p.scene.time.hour, edges: p.edges, delais: p.scene.delaisDeNouvelles });
   if (!reserve?.cityId) return p.scene;
   if (p.avant && placeChain(p.avant, p.edges).includes(reserve.cityId)) return p.scene;
   const visite = p.scene.time.day;
@@ -253,7 +254,7 @@ export async function raconterSaReputation(
   if (!scene?.locationId || !presentsIci(scene).some((x) => x.entityId === p.npcId)) return 0;
   const sait = await listNpcKnowledge(supabase, { campaignId: p.campaignId, subjectId: p.pcEntityId, knowerIds: [p.npcId] });
   if (!sait.some((k) => k.source === "rumour" && k.facet === facetteDeRumeur(p.deedId))) return 0;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles });
   if (!reserve?.cityId) return 0;
   if (!reserve.faits.some((f) => f.id === p.deedId)) return 0;
   return entendreSaReputation(supabase, { campaignId: p.campaignId, cityId: reserve.cityId, deedIds: [p.deedId], userId: p.callerId, sourceEventId: p.sessionEventId });
@@ -288,7 +289,7 @@ export async function lireTaReputation(supabase: TypedClient, p: { campaignId: s
   }
   const scene = await getSceneState(supabase, p.campaignId);
   const hour = scene ? scene.time.day * 24 + scene.time.hour : 0;
-  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: qui.worldId, campaignId: p.campaignId, pcEntityId: qui.entityId, locationId: scene?.locationId ?? null, hour, autresLieux: [...parVille.keys()] });
+  const reserve = await lireLaReserveDeRumeurs(supabase, { worldId: qui.worldId, campaignId: p.campaignId, pcEntityId: qui.entityId, locationId: scene?.locationId ?? null, hour, autresLieux: [...parVille.keys()], delais: scene?.delaisDeNouvelles });
   if (!reserve) return { villes: [] };
   const [entites, titres] = await Promise.all([
     listEntitiesByIds(supabase, [...parVille.keys()]),
@@ -350,7 +351,7 @@ export async function proposerSurnom(
   if (!(await isWorldAdmin(supabase, { worldId: p.worldId, userId: p.callerId }))) return { ok: false, raison: "forbidden" };
   const scene = await getSceneState(supabase, p.campaignId);
   const reserve = scene?.locationId
-    ? await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour })
+    ? await lireLaReserveDeRumeurs(supabase, { worldId: p.worldId, campaignId: p.campaignId, pcEntityId: p.pcEntityId, locationId: scene.locationId, hour: scene.time.day * 24 + scene.time.hour, delais: scene.delaisDeNouvelles })
     : null;
   const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionEventId: p.sessionEventId, kind: "set_title" as const, targetEntityId: reserve?.cityId ?? null };
   const cityId = reserve?.cityId ?? null;

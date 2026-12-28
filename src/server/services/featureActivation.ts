@@ -81,7 +81,7 @@ import { applyResolvedEffects, resolveTargetedRoll, targetProfileFor, targetSave
 import { TAILLES, tailleDe } from "@/src/core/rules/tailles";
 import { ecrireLeTransfert, effetsDuCombat, marquesSurLaCible, porteurDeLaLigne, porteurTombe } from "@/src/server/services/marquesEtTransferts";
 import { lisLesMarques } from "@/src/core/rules/situation";
-import { clesDesAptitudes, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
+import { choixParRegle, clesDesAptitudes, desSurLaCibleDuSort, resolveChoiceTarget, rollBonus } from "@/src/core/rules/sheet";
 import { resolveTypedBonusDice } from "@/src/core/rules/action";
 import type { TargetProfile } from "@/src/core/rules/targetRestriction";
 import { serverRng } from "@/src/server/services/rng";
@@ -962,7 +962,7 @@ async function jouerLActivation(
     // V4-108 : les épargnées, en clés de porteur (l'entité d'un PJ, `participant:<id>` sinon), comme la zone les lit.
     ...(epargnees ? { spared: epargnees } : {}),
     // V4-167 (Sanctuaire de dame Nature) : la Résistance que donne la zone suit le terrain choisi par le lanceur.
-    resoudreCible: (target: string) => resolveChoiceTarget(target, ctx.characterData.choices),
+    resoudreCible: (target: string) => resolveChoiceTarget(target, choixParRegle(ctx.characterData.choices, sheet.features)),
     ...((r) => (r ? { repartition: r } : {}))(
       params.repartition ??
         (params.phrase && cibles.length > 1 ? repartitionDeLaPhrase(params.phrase, cibles.map((id) => ({ id: `participant:${id}`, nom: participants.find((x) => x.id === id)?.label ?? "" }))) : null),
@@ -1193,6 +1193,26 @@ async function jouerLActivation(
       const des = enPlus.dice.map((d) => (d.damageType ? d : { ...d, damageType: typeDuCoup ?? "untyped" }));
       for (const part of resolveTypedBonusDice(des, t.critical, serverRng)) {
         plan.plan.effects.push({ action: "deal_damage", who: t.who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}), critical: t.critical });
+      }
+    }
+  }
+
+  // V4-195 (Malédiction, à la table) : un sort sans jet d'attaque (à sauvegarde, ou qui blesse d'office) ajoute les dés de
+  // `damage.spell_target` à chaque cible qu'il blesse et que ce personnage a maudite, lancés à part, cible par cible.
+  if (params.spell && combatRow && (sheet.situationalModifiers ?? []).some((m) => m.target === "damage.spell_target")) {
+    const touchees = new Set(touches.map((t) => t.who));
+    const blessees = [...new Set(plan.plan.effects.flatMap((e) => (e.action === "deal_damage" && e.who.startsWith("participant:") && !touchees.has(e.who) && e.amount > 0 ? [e.who] : [])))];
+    if (blessees.length > 0) {
+      const effetsLus = await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combatRow.id, participants, pcEntityIds, callerIsGm: params.callerIsGm });
+      for (const who of blessees) {
+        const ligne = participants.find((x) => `participant:${x.id}` === who);
+        if (!ligne) continue;
+        const faits = marquesSurLaCible(effetsLus, ligne, params.entityId, pcEntityIds);
+        const des = desSurLaCibleDuSort(sheet, { situations: faits.situations, marques: faits.marques });
+        for (const part of resolveTypedBonusDice(des.map((d) => (d.damageType ? d : { ...d, damageType: "untyped" })), false, serverRng)) {
+          if (part.roll.total <= 0) continue;
+          plan.plan.effects.push({ action: "deal_damage", who, amount: part.roll.total, ...(part.damageType !== "untyped" ? { damage_type: part.damageType } : {}) });
+        }
       }
     }
   }

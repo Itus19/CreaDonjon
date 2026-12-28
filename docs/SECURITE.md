@@ -107,6 +107,7 @@ Le registre complet, une ligne par faille trouvée depuis septembre avec sa date
 | `AI_LOCAL_API_KEY` | **serveur seulement**, facultative | Le jeton du serveur d'IA local quand LM Studio exige l'authentification (en-tête `Bearer`). Indispensable si le serveur est exposé par un tunnel : sans elle, n'importe qui sur Internet utilise le modèle. Lue par le seul adaptateur `openAiCompatible.ts`. |
 | `AI_ALLOW_PRIVATE_ADDRESSES` | **serveur seulement**, facultative, **jamais en ligne** | Pas un secret, une porte (V4-3). Posée à `1` sur le poste du MJ, elle laisse l'app lancée en production (`next start`) appeler une adresse privée, comme LM Studio sur `localhost`. Sur un serveur hébergé, elle rouvrirait la SSRF ci-dessous vers le réseau privé de l'hébergeur, métadonnées d'instance (`169.254.169.254`) comprises : elle n'existe donc **jamais** sur Vercel, et `adressesPriveesAutorisees()` l'ignore quand `VERCEL` est posé. Toute autre valeur que `1` vaut absence. Son nom est cherché par `npm run verifier:secrets`. |
 | `MODE_POSTE`, `POSTE_PORTAIL_URL`, `POSTE_DOSSIER` | **serveur seulement**, sur l'app installée, **jamais en ligne** | Pas des secrets : elles disent que cette app est un poste, où est le portail, et où ranger les réglages de la machine (V4-4, ADR 0187). `MODE_POSTE` est ignorée quand `VERCEL` est posé. |
+| `POSTE_CLE_MACHINE` | **serveur seulement**, posée par la fenêtre de l'app installée, **jamais à la main** | La clé qui chiffre les clés d'IA de cet ordinateur, ouverte par Windows au démarrage (V4-5, ADR 0188). Elle ne vit que dans la mémoire des deux processus de l'app. |
 
 **Où vivent les valeurs.**
 - En local : `.env.local`, ignoré par Git (`.gitignore` : `.env*`, sauf `.env.example`, qui ne porte que des noms).
@@ -124,12 +125,16 @@ Le registre complet, une ligne par faille trouvée depuis septembre avec sa date
 
 **L'app installée n'a aucun secret du serveur** (V4-4, ADR 0187). Tout ce qu'un poste contient est lisible par qui l'a : aucune protection ne repose sur lui.
 - `SUPABASE_SERVICE_ROLE_KEY` n'a qu'un lecteur, `lib/supabase/cleService.ts`, qui refuse sur un poste même si la variable y est posée (`cleService.test.ts` échoue si un autre fichier la lit).
-- Une clé d'IA saisie sur un poste reste sur la machine, chiffrée par une clé propre à l'ordinateur (`src/server/ai/clesDuPoste.ts`). Cela protège une copie du seul fichier des clés, pas contre qui ouvre la session de l'ordinateur.
+- Une clé d'IA saisie sur un poste reste sur la machine, chiffrée par une clé propre à l'ordinateur (`src/server/ai/clesDuPoste.ts`). L'installateur confie cette clé à Windows (V4-5) : une copie du dossier entier ne s'ouvre pas ailleurs. Rien ne protège contre un programme lancé dans la session de la personne.
 - `POST /api/moteur/signature` donne au poste les signatures du moteur, jamais la clé. La session arrive par l'en-tête `Authorization`, sans cookie, donc hors de portée d'un autre site. La route ne sert que la personne qui administre le monde de la partie : une joueuse qui signerait elle-même fixerait ses touches et ses dégâts. Le poste n'envoie ce jeton qu'à `POSTE_PORTAIL_URL`, en `https`, sans suivre de redirection.
 
 **L'adresse que l'utilisateur fournit est une SSRF.** Une URL saisie dans les options sera appelée par **notre** serveur, avec ses privilèges réseau. `verifierUrlFournisseur` (noyau pur, testé) la refuse si elle n'est pas en `http(s)`, si elle porte des identifiants, si elle est en clair hors machine locale, ou si elle désigne une adresse privée en production — `169.254.169.254`, les métadonnées d'instance, en tête. Seule exception, l'app lancée en production sur le poste du MJ avec `AI_ALLOW_PRIVATE_ADDRESSES=1` (ci-dessus). Elle est revérifiée **avant chaque appel**, pas seulement à l'enregistrement, parce qu'une ligne peut avoir été écrite autrement depuis. Limite connue et assumée : un nom public qui résout vers une adresse privée (*DNS rebinding*) passerait ; les deux autres gardes (aucune redirection suivie, délai court) bornent ce que cela permettrait.
 
 **Les données, pas seulement les clés.** Un secret du MJ envoyé au navigateur est exposé comme une clé : il ne se cache ni par CSS, ni par `spoiler`, ni dans un champ inutilisé du JSON (règles absolues 5 et 6). Le filtrage se fait sur le serveur, avant l'envoi.
+
+**Le paquet de l'installateur** (V4-5) est public : `poste/scripts/construire.mjs` le construit sans l'environnement de la machine, efface tout `.env`, puis cherche un secret dans chaque fichier livré (`chercherSecrets.mjs` : valeurs, formes de clés, jeton autre que la clé publique). Un constat fait échouer la construction. Un secret trouvé dans un paquet déjà publié est un incident : on change la clé.
+
+**Une barrière d'import se teste.** ESLint ne cumule pas deux blocs qui règlent la même règle pour un même fichier : le dernier remplace les autres. Les confinements des règles absolues 2 et 19 s'étaient ainsi annulés, sauf un, sans que le lint le dise (trouvé par V4-5 ; aucun fichier n'en avait profité). `lib/importsInterdits.test.ts` soumet désormais chaque import interdit et exige le refus.
 
 ## 5. Les en-têtes HTTP
 
@@ -137,7 +142,7 @@ Des consignes que le serveur donne au navigateur avec chaque page. Posées le 12
 
 | En-tête | Ce qu'il empêche |
 |---|---|
-| `X-Frame-Options: DENY` et `Content-Security-Policy: frame-ancestors 'none'` | Qu'un autre site affiche CreaDonjon dans un cadre invisible pour faire cliquer à l'insu de la personne (piège au clic). |
+| `X-Frame-Options: DENY` et `Content-Security-Policy: frame-ancestors 'none'` | Qu'un autre site affiche CreaDonjon dans un cadre invisible pour faire cliquer à l'insu de la personne (piège au clic). Seule exception, `/azgaar/` (ADR 0191) : l'app l'affiche dans ses propres pages, et l'en-tête du dossier l'isole d'elle. |
 | `X-Content-Type-Options: nosniff` | Que le navigateur « devine » qu'une image téléversée est un script et l'exécute. |
 | `Referrer-Policy: strict-origin-when-cross-origin` | Qu'un lien sortant emporte l'adresse complète de la page, avec un jeton d'invitation (`/rejoindre/…`) ou de partage (`/partage/…`). |
 | `Permissions-Policy: camera=(), microphone=(), geolocation=()` | Toute demande de caméra, de micro ou de position : l'app n'en a pas besoin. |
@@ -155,6 +160,8 @@ Chaque paquet installé est du code d'un tiers qui tourne avec nos droits.
 - **Ne jamais** lancer un script trouvé dans une issue, un commentaire ou une page web sans l'avoir lu.
 
 **Paquets qui montent ensemble.** Les extensions Tiptap exigent toutes exactement la même version que `@tiptap/core` : on les monte d'un bloc (même plage dans `package.json`), sinon npm refuse avec `ERESOLVE`.
+
+**Les outils de l'installateur** (V4-5) ont leur propre verrou, `poste/package-lock.json` : Electron (MIT, ≈ 230 Mo une fois installé, livré) et electron-builder (MIT, ≈ 110 Mo avec ses 280 dépendances, jamais livré). `npm audit` y signale des failles de `tar`, `minimatch` et `semver`, tirées par electron-builder : elles ne touchent que la machine qui construit, sur nos propres fichiers. Electron se met à jour avec chaque version publiée : c'est le navigateur du poste.
 
 **Quand npm plante.** npm 10.9 (celui du système) s'arrête parfois sur `Cannot read properties of null (reading 'edgesOut')` en suivant les dépendances facultatives d'un paquet. npm 11 n'a pas ce défaut : `npx -y npm@11 install …` ou `npx -y npm@11 update …`. Ensuite, toujours vérifier que `npm ci` (npm 10, celui de Vercel) installe le fichier de verrouillage depuis zéro.
 

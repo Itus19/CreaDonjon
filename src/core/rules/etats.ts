@@ -631,7 +631,8 @@ export function estAuContact(p: { assaillant?: { x: number; y: number } | null; 
  */
 const NEUTRALISE = ["Ne peut pas parler : pas encore signalé"];
 export const ECARTS_DES_ETATS: Readonly<Record<string, readonly string[]>> = {
-  charmed: ["L'avantage de la source aux tests sociaux contre le porteur"],
+  // V4-195 : Charmé est joué en entier : en solo (`charmeeParLaSource`) et à la table (pastille « Charmé par toi »,
+  // en combat comme hors combat, `creaturesCharmeesALaTable`).
   incapacitated: NEUTRALISE,
   paralyzed: NEUTRALISE,
   stunned: NEUTRALISE,

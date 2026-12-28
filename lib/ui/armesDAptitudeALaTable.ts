@@ -13,7 +13,7 @@ export interface ClasseLue {
   level: number;
   subclass?: { kind: string; key?: string } | null;
 }
-type BlocsParCle = Record<string, readonly { blockType: string; data: unknown }[]>;
+export type BlocsParCle = Record<string, readonly { blockType: string; data: unknown }[]>;
 
 /** Les clés des sous-classes de règle du personnage, avec le niveau de leur classe. */
 export function sousClassesDuPersonnage(classes: readonly ClasseLue[]): { cle: string; niveau: number }[] {

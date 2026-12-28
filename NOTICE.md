@@ -19,7 +19,9 @@ Les identifiants et les noms latins des plantes de `data/nature/flore.json` vien
 
 ## Azgaar's Fantasy Map Generator
 
-`src/core/worldgen/azgaar/` lit le format d'export JSON d'Azgaar's Fantasy Map Generator (https://github.com/Azgaar/Fantasy-Map-Generator), logiciel sous licence MIT. Aucune ligne de son code n'est reprise : seul son format de fichier est lu. Les cartes importées appartiennent à la personne qui les a générées.
+`src/core/worldgen/azgaar/` lit le format d'export JSON d'Azgaar's Fantasy Map Generator (https://github.com/Azgaar/Fantasy-Map-Generator), logiciel sous licence MIT, © 2017-2024 Max Haniyeu (Azgaar). Le noyau n'en reprend aucune ligne : seul son format de fichier est lu.
+
+`public/azgaar/` contient une copie de ce logiciel, allégée et modifiée par `scripts/azgaar/copier.ts` (mesure d'audience, icônes et écrans d'édition retirés, `pont.js` ajouté) ; sa licence est jointe dans `LICENSE.txt` (ADR 0191). Les cartes importées appartiennent à la personne qui les a générées.
 
 ## TownGeneratorOS (Medieval Fantasy City Generator)
 

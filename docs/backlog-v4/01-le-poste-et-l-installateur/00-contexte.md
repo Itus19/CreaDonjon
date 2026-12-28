@@ -16,9 +16,9 @@ Un exécutable installe l'app sur l'ordinateur du MJ, ouvre le jeu dans sa fenê
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V4-1](01-concevoir-l-installateur.md) | ☑ | Fable | sans | Concevoir l'app installée sur le poste du MJ : ADR et tickets |
-| [V4-2](02-vercel-ne-deploie-que-la-version-publiee.md) | ☐ | Sonnet | sans | Vercel ne déploie plus que la version publiée |
+| [V4-2](02-vercel-ne-deploie-que-la-version-publiee.md) | ☑ | Sonnet | sans | Vercel ne déploie plus que la version publiée |
 | [V4-3](03-l-ia-locale-en-mode-production-local.md) | ☑ | Opus | **avec** | L'IA locale acceptée quand l'app tourne en production sur la machine |
 | [V4-4](04-le-poste-tourne-sans-secret-du-serveur.md) | ☑ | Opus | **avec** | L'app tourne sur un poste sans aucun secret du serveur |
-| [V4-5](05-un-executable-de-lancement.md) | ☐ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre |
+| [V4-5](05-un-executable-de-lancement.md) | ☑ | Opus | sans | Un installateur : un .exe qui installe l'app et ouvre le jeu dans sa fenêtre |
 | [V4-6](06-le-lanceur-se-met-a-jour.md) | ☐ | Opus | sans | L'app installée vérifie les mises à jour et les installe |
 | [V4-7](07-telecharger-l-app-depuis-le-portail.md) | ☐ | Sonnet | sans | Télécharger l'app depuis le portail |

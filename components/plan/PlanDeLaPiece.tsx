@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import { useTranslations } from "next-intl";
 import { cameraDuPlan, dessinerPlan, ecranVersPlan, type CameraPlan, type SouvenirPlan, type VueDuPlanRecue } from "@/lib/plan/dessinPlan";
+import BarreDeVue from "@/components/shell/combat/plan/BarreDeVue";
 import type { EffetsMeteo } from "@/lib/carte/calques";
 
 /**
@@ -12,7 +13,7 @@ import type { EffetsMeteo } from "@/lib/carte/calques";
  * ne montre que ce qu'on lui a envoyé. Toucher le plan, ou une flèche du
  * clavier, PROPOSE un déplacement (`onDeplacer`) ; la place vient de la
  * réponse du moteur, jamais du composant. Glisser déplace la vue, pincer ou
- * la molette zoome.
+ * la molette zoome ; la barre au-dessus est celle du plan de combat (V4-210).
  *
  * L'animation (le personnage qui glisse vers sa place, la pluie dehors) ne
  * tourne que quand il y a quelque chose à animer, et s'arrête avec « réduire
@@ -26,8 +27,6 @@ const SEUIL_GLISSE = 6;
 const GLISSE_MS = 260;
 /** Une flèche du clavier : une case de 1,5 m. */
 const PAS = 1.5;
-const BOUTON =
-  "flex h-8 w-8 items-center justify-center rounded-md border border-edge bg-panel text-ink shadow-sm transition-colors hover:bg-panel-sunken focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent motion-reduce:transition-none";
 
 export interface PlanDeLaPieceProps {
   vue: VueDuPlanRecue;
@@ -244,33 +243,23 @@ export default function PlanDeLaPiece({ vue, souvenir, meteo = null, onDeplacer,
   const description = `${autres.length === 0 ? t("descriptionSeul") : t("description", { noms: autres.map((p) => p.name).join(", ") })}${sol.length > 0 ? ` ${t("descriptionAuSol", { objets: sol.map((o) => o.label).join(", ") })}` : ""}`;
 
   return (
-    <div ref={boite} className={`relative h-full min-h-64 w-full overflow-hidden rounded-lg ${className}`}>
-      <canvas
-        ref={toile}
-        tabIndex={0}
-        className="absolute inset-0 h-full w-full cursor-crosshair touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
-        role="img"
-        aria-label={`${t("titre")}. ${description}${onDeplacer ? ` ${t("aideClavier")}` : ""}`}
-        aria-busy={occupe}
-        onPointerDown={appui}
-        onPointerMove={mouvement}
-        onPointerUp={relache}
-        onPointerCancel={relache}
-        onKeyDown={clavier}
-      />
-      <div className="absolute right-2 top-2 flex flex-col gap-1">
-        <button type="button" className={BOUTON} onClick={() => zoomCentre(1.4)} aria-label={t("rapprocher")}>
-          +
-        </button>
-        <button type="button" className={BOUTON} onClick={() => zoomCentre(1 / 1.4)} aria-label={t("eloigner")}>
-          −
-        </button>
-        <button type="button" className={BOUTON} onClick={recentrer} aria-label={t("recentrer")}>
-          <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-            <circle cx="8" cy="8" r="4.5" />
-            <path d="M8 1v3M8 12v3M1 8h3M12 8h3" />
-          </svg>
-        </button>
+    <div className={`flex h-full min-h-64 w-full flex-col gap-2 ${className}`}>
+      {/* V4-210 : la barre du plan de combat, en lecture (rien à poser ici). */}
+      <BarreDeVue onZoom={zoomCentre} onRecentrer={recentrer} />
+      <div ref={boite} className="relative min-h-0 w-full flex-1 overflow-hidden rounded-lg">
+        <canvas
+          ref={toile}
+          tabIndex={0}
+          className="absolute inset-0 h-full w-full cursor-crosshair touch-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent"
+          role="img"
+          aria-label={`${t("titre")}. ${description}${onDeplacer ? ` ${t("aideClavier")}` : ""}`}
+          aria-busy={occupe}
+          onPointerDown={appui}
+          onPointerMove={mouvement}
+          onPointerUp={relache}
+          onPointerCancel={relache}
+          onKeyDown={clavier}
+        />
       </div>
     </div>
   );
