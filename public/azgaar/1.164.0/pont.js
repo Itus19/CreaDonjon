@@ -21,6 +21,10 @@
     Object.defineProperty(window, nom, { value: stockage, configurable: true });
   }
 
+  // Les réglages choisis dans l'app (V4-246) : le générateur les lit comme s'ils étaient verrouillés chez lui.
+  const verrous = new URLSearchParams(location.search).get("verrous");
+  if (verrous) localStorage.setItem("fmg-locks", verrous);
+
   // Même graine, même monde, quel que soit le navigateur : ses unités et ses textes suivent la langue.
   Object.defineProperty(navigator, "language", { value: "en" });
   Object.defineProperty(navigator, "languages", { value: ["en"] });
