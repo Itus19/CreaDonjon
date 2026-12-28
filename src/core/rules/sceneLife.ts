@@ -17,6 +17,7 @@ import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi"
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
+import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
 import { effectiveEquilibrium, initialRegime, REGIME_AGGREGATES, type RegimeValues } from "../worldgen/regime";
@@ -303,6 +304,8 @@ interface GensDIci {
   age: number;
   seed: number | null;
   people: string | null;
+  /** Tient le lieu où il se trouve. */
+  chef: boolean;
 }
 
 /** Les présents qui vivent ici : les gens calculés (personnel, habitués), et les PNJ du wiki qui y travaillent et dont l'âge est connu. */
@@ -312,7 +315,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
   const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
   const calcules = gens
     .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
-    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people }] : []));
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head" }] : []));
   // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
   const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
   const duWiki = pnj.flatMap((p) => {
@@ -320,7 +323,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
     const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
     if (o && (o.role === "lodger" || o.role === "passing")) return [];
     const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
-    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null }];
+    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head" }];
   });
   return [...duWiki, ...calcules];
 }
@@ -328,6 +331,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
 /** Au plus tant de présents dont le passé se dit en un tour, et tant de marques de la ville. */
 const PASSES_DITS = 2;
 const MARQUES_DITES = 2;
+const STATUTS_DITS = 2;
 
 /**
  * V4-50 (specs/histoire-du-monde.md §24) — la violence du lieu, réservée au
@@ -342,15 +346,26 @@ export function secretDeLaViolence(scene: SceneState | null, annee: number | nul
   const regime = regimeDeLaVie(life);
   const violence = violenceDeLaVille(life.settlement, regime, loiDeLaVille(life.settlement, regime), annee);
   const marques = (present.scars ?? []).slice(0, MARQUES_DITES).map((m) => direLaMarque(m, reglages));
-  const passes = annee === null ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
-    if (g.seed === null) return [];
-    const adulte = especeDe({ people: g.people }, present.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  // V4-219 : ce que la loi du lieu fait de la servitude, et le statut de deux présents.
+  const { bondage } = present;
+  const adulteDe = (g: GensDIci) => especeDe({ people: g.people }, present.species)?.adult ?? ageAdulte(VIE_DE_REFERENCE);
+  const gens = gensDIci(scene, life, present, pnj);
+  const statuts = new Map(gens.flatMap((g) => {
+    const statut = g.seed === null ? null : statutDeLaPersonne({ seed: g.seed, age: g.age, adulte: adulteDe(g), chef: g.chef }, life.settlement);
+    return statut === null ? [] : [[g, statut] as const];
+  }));
+  const servitude = bondage === undefined || (bondage.share === 0 && bondage.market === "none") ? [] : [{ name: "La servitude dans la ville", text: phraseDeLaServitude(bondage, reglages) }];
+  const passes = annee === null ? [] : gens.flatMap((g) => {
+    if (g.seed === null || statuts.has(g)) return [];
+    const adulte = adulteDe(g);
     const passe = passeViolent({ seed: g.seed, age: g.age, adulte, people: g.people }, life.settlement, violence, annee);
     return passe === null ? [] : [{ name: g.name, text: `Son passé, que cette personne ne dit pas d'elle-même : ${direLePasse(passe, reglages)} Cela se devine à un geste, un silence ou une colère.` }];
   });
   return [
     { name: "La violence dans la ville", text: `${phraseDeLaViolence(violence)} Montre-la par ce que les gens évitent ou tolèrent ; une agression n'a lieu que quand un fait du tour le dit.` },
     ...(marques.length > 0 ? [{ name: "Ce qui a marqué la ville", text: `${marques.join(" ")} Les murs, les noms des rues et les vieilles rancunes le rappellent encore.` }] : []),
+    ...servitude,
+    ...(bondage === undefined ? [] : [...statuts].slice(0, STATUTS_DITS).map(([g, statut]) => ({ name: g.name, text: `Son statut : ${direLeStatut(statut, bondage, reglages)}` }))),
     ...passes.slice(0, PASSES_DITS),
   ];
 }

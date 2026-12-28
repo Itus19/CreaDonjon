@@ -1,3 +1,4 @@
+import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
@@ -143,6 +144,16 @@ export const zHistoryPresent = z.object({
    * faite, peuple visé]`. Une ville sans marque n'y est pas.
    */
   scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
+  /**
+   * V4-219 (spec §13.6) — la servitude : la loi de chaque État vivant (ses huit formes, 0 interdite, 1 tolérée, 2 admise), et les villes où des gens
+   * sont tenus ou vendus : `[ville, centièmes de la ville, État d'où vient le plus grand nombre, rang du marché]`. Absent d'un résumé plus ancien.
+   */
+  bondage: z
+    .object({
+      laws: z.array(z.tuple([zId, zLoiDeServitude])).max(2_000),
+      towns: z.array(z.tuple([zId, z.number().int().min(0).max(100 * PART_ASSERVIE_MAX), zId.nullable(), z.number().int().min(0).max(MARCHES_AUX_CAPTIFS.length - 1)])).max(5_000),
+    })
+    .optional(),
   /**
    * V4-48 (spec §18) — les États dont la monnaie a perdu de sa valeur : le
    * niveau de leurs prix (1 : l'ordinaire, non écrit), et l'événement où ils

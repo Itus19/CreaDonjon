@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15), les violences (§24) et la servitude (§13.6), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -347,7 +347,7 @@ Trois mesures servent à plusieurs couches. Elles ont **une seule formule**, dan
 
 L'histoire ne connaît ni le crime ni l'emprise d'une ville (ce sont des agrégats du régime, qui n'existent qu'au présent, `specs/vie-du-monde.md` §6). `garde` et `misere` en tiennent lieu dans le pas annuel ; le §13.8 dit comment les deux côtés se rejoignent.
 
-**Les couches nouvelles** passent après l'économie et avant la politique, dans cet ordre : `… → economie → routes → bandes → vice → servitude → politique → regnes`. Chacune a sa graine (`history:routes`, `history:bandes`, `history:vice`, `history:servitude`), son morceau d'état **facultatif** dans l'instantané (comme `religions` : absent d'un instantané écrit avant, il part vide), ses colonnes à l'aperçu et ses vérifications au banc de cohérence (V4-223). Aucune n'a de famille nouvelle au tamis : les routes, les foires et les drogues se rangent dans `economie`, les bandes et la servitude dans `politique`.
+**Les couches nouvelles** passent après l'économie et avant la politique, dans cet ordre : `… → economie → routes → bandes → vice → politique → regnes`, sauf la servitude, qui passe **après les violences et avant la convergence** : elle lit les villes cédées, les paix et les réponses de l'année même (V4-219). Chacune a sa graine (`history:routes`, `history:bandes`, `history:vice`, `history:servitude`), son morceau d'état **facultatif** dans l'instantané (comme `religions` : absent d'un instantané écrit avant, il part vide), ses colonnes à l'aperçu et ses vérifications au banc de cohérence (V4-223). Aucune n'a de famille nouvelle au tamis : les routes, les foires et les drogues se rangent dans `economie`, les bandes et la servitude dans `politique`.
 
 ### 13.2 Le trafic d'un lien, et ce qu'il laisse (V4-214)
 
@@ -406,6 +406,25 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Les suites** : le revenu de la ville est multiplié par `1 + 0,3 × asservis` ; la stabilité de l'État perd 0,05 × la part moyenne par an au-dessus de 0,2. La **révolte servile** passe par la couche des révoltes, cause `servitude`, avec une probabilité `base × asservis × (1 − stabilité)`, doublée pendant une famine. L'**abolition** est une réponse à une crise (V4-36), après une révolte servile ou un changement de mœurs : la forme devient interdite, la part tombe en dix ans, et les maîtres ruinés pèsent sur la stabilité. Un peuple asservi garde une **rancune** contre l'État qui l'a pris (`rancunes`, V3.2-191).
 - **Bornes** : celles de V4-50. Les faits existent ; le récit les montre selon les réglages de contenu de la partie ; aucune violence sexuelle n'est mise en scène, aucune ne vise un enfant.
 
+**Tel que construit (V4-219, 28 décembre).** Le noyau commun à l'histoire et au jeu est `src/core/worldgen/servitude.ts` (les formes, la loi, le marché), la couche `sim/servitude.ts`, le jeu `servitudeEnVille.ts`. Les formules ci-dessus étaient des points de départ ; le banc sur Anteau a donné :
+
+| Ce qui a bougé | Départ | Retenu | Pourquoi |
+|---|---|---|---|
+| La dette et la peine, par an × `misere` | 0,1 % | 0,5 %, moitié moins là où elles sont tolérées | Les fers se vidaient plus vite qu'ils ne se remplissaient (1,8 % de gens tenus) |
+| Morts et affranchissements | 2 % partout | 2 %, mais 0,3 % là où l'esclavage-marchandise est admis | Il s'hérite |
+| Fuites, par an et par lien | 0,5 % | 0,3 %, trois liens au plus | Même raison |
+| Loi de départ | un tirage par forme dure | un tirage commun aux trois, à 0,08 près, déplacé par les mœurs | Qui possède des gens vend aussi ses captifs ; sinon, neuf États sur dix en admettaient une |
+| Budget | 40 ms | 110 à 140 ms mesurés, cible portée à 150 ms comme les autres couches | Vingt mille passages de gens d'une ville à l'autre, avec leurs peuples et leurs cultes ; le temps total est le sujet de V4-233 |
+
+- **Le pas** : les lois, les prises et les révoltes, chaque année ; tout ce qui est lent (morts, dette, raids, fuites, ventes, poids sur la stabilité), tous les cinq ans, de cinq ans d'un coup.
+- **Au départ**, une ville où l'on possède des gens en compte de 4 à 14 %. Une ville libre n'a pas de prince pour en décider : tout y est toléré.
+- **La vente** : une ville-marché revend par an 2 % de ses captifs à ses voisines qui admettent l'esclavage, avec leur origine.
+- **La révolte** est écrasée quatre fois sur cinq environ. Elle ouvre une crise (`servile_revolt`) dont une réponse est l'abolition (trace `abolition`, qui voyage comme les autres).
+- **Une cour abolit aussi d'elle-même** quand ses mœurs tiennent à la liberté et à l'entraide, d'autant plus que l'idée lui est venue d'ailleurs. Un vainqueur endetté qui avait aboli rétablit la servitude huit fois sur cent (`servitude_restored`).
+- **Au présent**, `present.bondage` garde la loi de chaque État et les villes où des gens sont tenus ou vendus ; `history_present.bondage` du bloc Ville en reçoit la sienne. Le marché est `open`, `hidden` (la loi l'interdit ou ferme les yeux, et des captifs y passent) ou `none`.
+- **De près**, `statutDeLaPersonne` tire à graine fixe, chez les adultes seulement : tenu·e par quelqu'un (à la part de la ville), serf, affranchi·e, ancien·ne captif·ve, marchand·e de gens, maître. Qui tient un lieu n'est jamais tenu par personne. Le récit reçoit, au MJ seul, la loi du lieu et le statut de deux présents au plus.
+- **Ce qui attend d'autres tickets** : les raids viennent des villes qui vivent de pillage (trace `raiding`) en attendant les bandes (V4-216) ; V4-88 lira `market: "hidden"` ; V4-39 affinera la loi de départ par les classes ; le fait `captifs_liberes` se branche quand V4-220 est fusionné.
+
 ### 13.7 Les substances : ce que l'histoire en retient
 
 L'histoire ne suit pas chaque substance. Elle connaît une seule famille de denrées, `drugs` (`specs/economie-des-denrees.md` §3.3), et une part de consommateurs par ville. La liste des substances (`docs/economie/substances.md`), leurs effets et la dépendance sont du jeu de près : les règles de V4-218, en données.
@@ -463,7 +482,7 @@ Sur vingt graines du monde d'essai et sur Anteau, à l'aperçu et au banc de coh
 | Révoltes serviles, par siècle et pour vingt États | 0 à 2 |
 | Abolitions, sur 2 000 ans | au moins une dans trois mondes sur quatre |
 
-Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms, les quatre ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
+Les cibles du §12.8 tiennent toujours, couches nouvelles allumées. **Budget** sur Anteau, 2 000 ans : chaque couche nouvelle sous 40 ms (la servitude : 150 ms, §13.6), les autres ensemble sous 120 ms ; un an de jeu reste sous 5 ms, étape `faits` comprise ; `traficDuLien` au présent, moins d'une milliseconde par lien.
 
 ## 14. Les mœurs (V4-35, 27 décembre)
 

@@ -170,6 +170,7 @@ export function lieuxDAventureOf(world: AbstractWorld, sources: SourcesDesLieux)
         for (const id of uneParRegion(e.siteIds)) ajouter("camp", id, e, { stateId: e.fromStateId });
         break;
       case "tax_revolt":
+      case "servile_revolt":
         ajouter("camp", e.siteId, e, { stateId: e.stateId });
         break;
       case "war":

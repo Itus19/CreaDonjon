@@ -12,7 +12,7 @@ import type { MoresAxis } from "./moeurs";
  */
 
 /** Les genres de crise que la simulation produit. L'ordre est celui des données gardées : on ajoute à la fin. */
-export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin"] as const;
+export const CRISES = ["epidemic", "famine", "drought", "defeat", "conquest", "trade_ruin", "schism", "revolt", "disaster", "land_ruin", "servile_revolt"] as const;
 export type Crise = (typeof CRISES)[number];
 
 /** Les familles de réponses ; « subir » ne laisse aucune trace, c'est ne pas répondre. */
@@ -117,6 +117,8 @@ export const TRACES = T({
   fallow_law: { famille: "s_organiser", nom: "Terres au repos", usage: "un champ sur trois y reste en friche chaque année, et l'on punit qui le laboure", effets: { terre: 0.5, recolte: 0.98 }, moeurs: { mutual_aid: 0.4, freedom: -0.3 } },
   terraces: { famille: "inventer", nom: "Terrasses et haies", usage: "des murets et des haies y retiennent la terre, et chacun entretient les siens", effets: { terre: 0.6 }, moeurs: { novelty: 0.4, mutual_aid: 0.4 } },
   forest_law: { famille: "s_organiser", nom: "Forêts gardées", usage: "on n'y coupe pas un arbre sans permission, et des gardes veillent sur les bois", effets: { terre: 0.65, stabilite: 0.01 }, moeurs: { freedom: -0.4 }, loi: true },
+  // — V4-219 : ce qu'une révolte servile oblige à regarder en face —
+  abolition: { famille: "s_organiser", nom: "Personne n'est à vendre", usage: "on y tient que personne n'appartient à personne, et l'on y cache qui s'est enfui de ses maîtres", effets: { accueil: 1.1 }, moeurs: { freedom: 0.8, mutual_aid: 0.4 }, loi: true },
 });
 export type CleDeTrace = keyof typeof TRACES;
 export const CLES_DE_TRACES = Object.keys(TRACES) as CleDeTrace[];
@@ -231,6 +233,14 @@ export const REPONSES: Record<Crise, readonly ReponsePossible[]> = {
     { trace: "diaspora", base: 0.8, terre: -0.7, moeurs: { openness: 0.8 }, richesse: -0.4 },
     { trace: "raiding", base: 0.5, terre: -0.7, moeurs: { warlike: 1.4 }, stabilite: -0.5 },
   ],
+  servile_revolt: [
+    { trace: "abolition", base: 2.2, moeurs: { freedom: 1.5, mutual_aid: 0.8, warlike: -0.4 } },
+    { trace: "remembrance", base: 0.4, moeurs: { mutual_aid: 0.6, piety: 0.4 } },
+    { trace: "strong_rule", base: 1, moeurs: { freedom: -1.4 } },
+    { trace: "standing_army", base: 0.6, moeurs: { warlike: 1 }, richesse: 0.6 },
+    { trace: "persecution", base: 0.5, moeurs: { openness: -1.3, mutual_aid: -0.4 } },
+    { trace: "charter", base: 0.4, moeurs: { freedom: 1.3 }, stabilite: 0.3 },
+  ],
 };
 
 /** « après une épidémie », pour la page d'une ville et la frise. */
@@ -245,6 +255,7 @@ export const APRES_LA_CRISE: Record<Crise, string> = {
   revolt: "après une révolte",
   disaster: "après une catastrophe",
   land_ruin: "quand la terre a cédé",
+  servile_revolt: "après une révolte d'esclaves",
 };
 
 /** Une trace au présent, telle que la page d'une ville la garde : ce que c'est, depuis quand, la crise d'origine, et si elle vient d'ailleurs. */

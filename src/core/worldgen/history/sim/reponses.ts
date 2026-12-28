@@ -221,6 +221,14 @@ export function poser(state: WorldSimState, i: number, trace: number, force: num
   relireFacteurs(r, i);
 }
 
+/** V4-219 — retire une trace d'une ville : ce que l'on y tenait n'a plus cours. */
+export function oter(state: WorldSimState, i: number, cle: CleDeTrace): void {
+  const r = state.reponses;
+  if (r === undefined || !r.traces[i].some((x) => x[0] === RANG_DE[cle])) return;
+  r.traces[i] = r.traces[i].filter((x) => x[0] !== RANG_DE[cle]);
+  relireFacteurs(r, i);
+}
+
 /** Une ville fondée ou refondée : elle repart de zéro, avec les usages que ses colons apportent de leur mère. */
 export function heriterDesTraces(state: WorldSimState, i: number, mere: number, year: number): void {
   const r = state.reponses;
@@ -281,6 +289,8 @@ export function epreuveDe(e: HistoryEvent): Epreuve | null {
       return e.fromStateId === null ? null : { crise: "revolt", etat: e.fromStateId };
     case "uprising":
       return { crise: "revolt", etat: e.fromStateId };
+    case "servile_revolt":
+      return e.stateId === null ? null : { crise: "servile_revolt", etat: e.stateId };
     default:
       return null;
   }
@@ -397,6 +407,8 @@ export function stepReponses(state: WorldSimState, year: number, graine: number,
     for (const [trace, villes] of choix) {
       const premiere = r.connues[trace] === 0;
       r.connues[trace] = 1;
+      // V4-219 : une abolition est une loi du royaume, que la couche de la servitude écrit elle-même.
+      if (CLES_DE_TRACES[trace] === "abolition") continue;
       emit(
         {
           kind: "response",

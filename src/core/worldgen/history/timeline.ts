@@ -502,6 +502,41 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: event.deaths >= 1_000 ? "major" : "notable",
       };
     }
+    // V4-219 — la servitude : une révolte, un édit, un retour ; toujours sobrement.
+    if (event.kind === "servile_revolt") {
+      const morts = event.deaths >= 10 ? ` ${milliers(event.deaths)} morts.` : "";
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "revolt",
+        title: `Révolte d'esclaves à ${siteName.get(event.siteId) ?? event.siteId}`,
+        summary: `${event.freed ? "Les gens que la ville tenait brisent leurs fers et partent libres." : "Les gens que la ville tenait se soulèvent ; leurs maîtres l'emportent."}${morts}`,
+        visibility,
+        scope: event.deaths >= 1_000 || event.freed ? "major" : "notable",
+      };
+    }
+    if (event.kind === "abolition") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Abolition de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "Plus personne n'y appartient à personne ; des maîtres ruinés ne le pardonnent pas.",
+        visibility,
+        scope: "major",
+      };
+    }
+    if (event.kind === "servitude_restored") {
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: "society",
+        title: `Retour de l'esclavage : ${nameOf(event.stateId)}`,
+        summary: "La guerre est gagnée, le trésor est vide : les captifs paieront.",
+        visibility,
+        scope: "major",
+      };
+    }
     if (event.kind === "town_renamed") {
       return {
         id: `history:${idOf(event)}`,

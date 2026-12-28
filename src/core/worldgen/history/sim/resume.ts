@@ -1,3 +1,5 @@
+import { MARCHES_AUX_CAPTIFS } from "../../servitude";
+import { marcheDe } from "./servitude";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
@@ -240,6 +242,17 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[siteId, marques] as [string, typeof marques]];
   });
 
+  // V4-219 : ce que la loi fait de la servitude, et les villes où des gens sont tenus ou vendus.
+  const sv = state.servitude;
+  const bondage: NonNullable<HistorySummary["present"]>["bondage"] = sv && {
+    laws: state.states.flatMap((s, e) => (s.founded && s.mort === null ? [[s.id, [...sv.formes[e]]] as [string, number[]]] : [])),
+    towns: monde.siteIds.flatMap((siteId, i) => {
+      const part = state.sites[i].founded ? Math.round(100 * sv.asservis[i]) : 0;
+      const marche = MARCHES_AUX_CAPTIFS.indexOf(marcheDe(state, monde, i));
+      return part === 0 && marche === 0 ? [] : [[siteId, part, state.states[sv.origine[i]]?.id ?? null, marche] as [string, number, string | null, number]];
+    }),
+  };
+
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
   const money = mon
@@ -259,5 +272,5 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(money.length > 0 ? { money } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(bondage ? { bondage } : {}), ...(money.length > 0 ? { money } : {}) };
 }

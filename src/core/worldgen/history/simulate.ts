@@ -148,6 +148,12 @@ export type HistoryEvent =
    * les morts, les gens partis (personnes) et la ville où ils vont.
    */
   | { kind: "violence"; year: number; form: FormeDeMarque; siteId: string; stateId: string | null; peopleId: string | null; deaths: number; fled: number; toSiteId: string | null }
+  /** V4-219 — les gens qu'une ville tient se soulèvent : `freed`, ils l'emportent et partent libres ; les morts des deux côtés (personnes). */
+  | { kind: "servile_revolt"; year: number; siteId: string; stateId: string | null; freed: boolean; deaths: number }
+  /** V4-219 — un État interdit de posséder, de prendre et de condamner des gens au travail. */
+  | { kind: "abolition"; year: number; stateId: string }
+  /** V4-219 — un État qui l'avait interdite ramène la servitude, après une guerre gagnée à crédit. */
+  | { kind: "servitude_restored"; year: number; stateId: string }
   /** V4-37 — une ville prend un nom dans la langue de son nouveau maître ; `to` est le nom de la carte, ou le nom suivant de la chaîne. */
   | { kind: "town_renamed"; year: number; siteId: string; stateId: string; from: string; to: string }
   /** V4-40 — la terre d'une ville, trop exploitée, cède : comment, et la part de ce qu'elle nourrissait encore qui est perdue. */
@@ -276,6 +282,9 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   land_ruined: 36,
   succession: 37,
   violence: 38,
+  servile_revolt: 39,
+  abolition: 40,
+  servitude_restored: 41,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

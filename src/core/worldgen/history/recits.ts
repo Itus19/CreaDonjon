@@ -122,10 +122,10 @@ const genreDe = (factId: string) => factId.split(":")[0]!;
 const cites = (factId: string) => factId.split(/[:+>]/).slice(2);
 
 const SUJET_DU_GENRE: Readonly<Record<string, SujetDeRecit>> = {
-  war_end: "guerre", town_taken: "guerre", uprising: "guerre", tax_revolt: "guerre",
+  war_end: "guerre", town_taken: "guerre", uprising: "guerre", tax_revolt: "guerre", servile_revolt: "guerre",
   schism: "foi", state_religion: "foi",
   epidemic: "fleau", famine: "fleau", drought: "fleau", flood: "fleau", storm: "fleau", earthquake: "fleau", locusts: "fleau", eruption: "fleau", fire: "fleau", exodus: "fleau", ruin: "fleau",
-  state_birth: "royaume", state_fall: "royaume", treaty: "royaume", capital_moved: "royaume", refounding: "royaume", independence: "royaume", rallying: "royaume",
+  state_birth: "royaume", abolition: "royaume", servitude_restored: "royaume", state_fall: "royaume", treaty: "royaume", capital_moved: "royaume", refounding: "royaume", independence: "royaume", rallying: "royaume",
 };
 
 /** L'État qui tenait la ville cette année-là, d'après ses maîtres successifs. */
@@ -311,6 +311,9 @@ function faitEnMots(factId: string, noms: Noms): string {
     case "rallying": return `${noms.ville(un ?? "")} s'est donné des maîtres`;
     case "state_religion": return `${etat} a changé de foi`;
     case "tax_revolt": return `l'impôt a soulevé le peuple ${deLEtat}`;
+    case "servile_revolt": return `les esclaves de ${noms.ville(un ?? "")} se sont soulevés`;
+    case "abolition": return `${etat} a aboli l'esclavage`;
+    case "servitude_restored": return `${etat} a ramené l'esclavage`;
     case "treaty": return `${etat} et ${leNom(noms.etat(deux ?? ""))} ont signé la paix${trois ? ` pour ${noms.ville(trois)}` : ""}`;
     case "uprising": return `${trois ? noms.ville(trois) : "une ville"} s'est soulevée contre ${etat}`;
     case "war_end": return `une grande guerre s'est finie`;

@@ -1,3 +1,4 @@
+import { zServitudePresente } from "../../worldgen/servitude";
 import { zTrone } from "../../worldgen/succession";
 import { z } from "zod";
 import { MARQUES_MAX, zMarqueDeViolence } from "../../worldgen/violence";
@@ -82,6 +83,8 @@ export const zSettlementHistoryPresent = z.object({
   throne: zTrone.optional(),
   /** V4-50 : ce que la violence y a marqué depuis des générations, le plus vif d'abord. */
   scars: z.array(zMarqueDeViolence).max(MARQUES_MAX).optional(),
+  /** V4-219 : ce que la loi de son État fait de la servitude, les gens qui y sont tenus, d'où ils viennent, et si l'on en vend. */
+  bondage: zServitudePresente.optional(),
   /** V4-41 : l'espèce de ses peuples, pour ceux que la carte en a dotés : ce que vivent ses habitants. */
   species: z.array(z.object({ people: z.string().min(1).max(64), name: z.string().min(1).max(120), lifespan: z.number().int().min(20).max(20_000), adult: z.number().int().min(1).max(5_000) })).max(32).optional(),
   /** V4-41 : les faits de la ville qu'une personne en vie peut avoir vus, `[année, « une épidémie »]`, du plus ancien au plus récent. */

@@ -1,4 +1,5 @@
 import type { HistoryEvent } from "../simulate";
+import type { Entree } from "./servitude";
 
 /**
  * V3.2-186 — Le journal de la simulation : chaque événement daté, avec son
@@ -34,6 +35,12 @@ export type Cause =
   | { kind: "usure"; because: string[] }
   /** V4-50 — un massacre (le malheur dont on cherche les coupables), une purge (ce qui a fait trembler le pouvoir) ; un sac a pour cause sa guerre. */
   | { kind: "peur" | "pouvoir"; because: string[] }
+  /**
+   * V4-219 — une révolte servile : d'où viennent les gens que la ville tient (la dernière entrée et son année) ; `because` : la prise qui les a emmenés.
+   */
+  | { kind: "servitude"; entree: Entree; depuis: number | null; because: string[] }
+  /** V4-219 — une abolition que la cour a voulue : ses mœurs, et l'idée venue d'une autre ville quand elle y a pris. */
+  | { kind: "moeurs"; idee: boolean; because: string[] }
   /** V4-44 — ce qui a mis un trône en jeu ; `because` : la fin du règne, le mariage ou le partage d'où cela vient. */
   | { kind: "sans_heritier" | "heritier_enfant" | "heritiers_rivaux" | "vote_conteste" | "choix_conteste" | "partage" | "mariage" | "avenement"; because: string[] }
   /**
@@ -143,7 +150,11 @@ export function idOf(event: HistoryEvent): string {
     case "debasement":
     case "bankruptcy":
     case "tax_revolt":
+    case "abolition":
+    case "servitude_restored":
       return eventId(event.kind, event.year, event.stateId);
+    case "servile_revolt":
+      return eventId(event.kind, event.year, event.siteId);
   }
 }
 
@@ -187,6 +198,10 @@ export function familleOf(event: HistoryEvent): Famille {
     case "rallying":
     case "independence":
     case "uprising":
+    // V4-219 : qui l'on peut tenir et vendre est affaire de loi.
+    case "servile_revolt":
+    case "abolition":
+    case "servitude_restored":
       return "politique";
     case "founding":
     case "refounding":
@@ -236,6 +251,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
   switch (event.kind) {
     case "town_renamed":
       return { etats: [event.stateId], villes: [event.siteId] };
+    case "servile_revolt":
     case "violence":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: [event.siteId] };
     case "founding":
@@ -254,6 +270,8 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "ruler_death":
     case "economic_era":
     case "debasement":
+    case "abolition":
+    case "servitude_restored":
       return { etats: [event.stateId], villes: [] };
     case "debt":
     case "bankruptcy":
@@ -301,7 +319,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
 
 /** Les morts qu'un événement compte, quand il les connaît : l'épidémie les écrit, une catastrophe donne sa part de morts. */
 function mortsDe(event: HistoryEvent, ctx: ContexteImportance | undefined): number {
-  if (event.kind === "epidemic" || event.kind === "violence") return event.deaths;
+  if (event.kind === "epidemic" || event.kind === "violence" || event.kind === "servile_revolt") return event.deaths;
   if (ctx === undefined) return 0;
   if (event.kind === "fire") return event.deathShare * ctx.population(event.siteId);
   if (event.kind === "flood" || event.kind === "earthquake" || event.kind === "locusts" || event.kind === "storm") {
@@ -340,6 +358,8 @@ function rompt(event: HistoryEvent): boolean {
     case "capital_moved":
     case "rallying":
     case "independence":
+    case "abolition":
+    case "servitude_restored":
       return true;
     case "treaty":
     case "uprising":

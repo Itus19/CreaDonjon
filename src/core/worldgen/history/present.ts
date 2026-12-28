@@ -5,6 +5,7 @@ import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
 import type { Langue } from "../langue";
 import { FORMES_DE_MARQUE, type MarqueDeViolence } from "../violence";
 import type { Mores } from "../moeurs";
+import { FORMES_DE_SERVITUDE, MARCHES_AUX_CAPTIFS, TOLEREE, type ServitudePresente } from "../servitude";
 import { CLES_DE_TRACES, CRISES, type TracePresente } from "../reponses";
 
 /**
@@ -45,6 +46,8 @@ export interface PresentDeVille {
   marques: MarqueDeViolence[];
   /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
   monnaie: { prix: number; source: string } | null;
+  /** V4-219 — la servitude : la loi de son État, les gens tenus, le marché ; `null` pour une histoire plus ancienne. */
+  servitude: ServitudePresente | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -60,6 +63,19 @@ export function tracesDuResume(resume: HistorySummary | undefined, siteId: strin
 export function marquesDuResume(resume: HistorySummary | undefined, siteId: string | undefined): MarqueDeViolence[] {
   const siennes = resume?.present?.scars?.find((s) => s[0] === siteId)?.[1] ?? [];
   return siennes.map(([year, forme, force, etat, people]) => ({ form: FORMES_DE_MARQUE[forme]!, year, force, by: resume!.states.find((s) => s[0] === etat)?.[1] ?? null, people }));
+}
+
+/** V4-219 — la servitude d'une ville relue du résumé ; une ville libre n'a pas de prince pour en décider : on y ferme les yeux. */
+export function servitudeDuResume(resume: HistorySummary | undefined, siteId: string, stateId: string | null): ServitudePresente | null {
+  const b = resume?.present?.bondage;
+  if (!b) return null;
+  const ici = b.towns.find((t) => t[0] === siteId);
+  return {
+    law: b.laws.find((l) => l[0] === stateId)?.[1] ?? FORMES_DE_SERVITUDE.map(() => TOLEREE),
+    share: ici?.[1] ?? 0,
+    origin: resume.states.find((s) => s[0] === ici?.[2])?.[1] ?? null,
+    market: MARCHES_AUX_CAPTIFS[ici?.[3] ?? 0]!,
+  };
 }
 
 /** V4-37 — la langue du peuple le plus nombreux de cette liste. */
@@ -109,6 +125,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     langue: langueDesPeuples(resume, ville?.peoples ?? []),
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
     trone: troneDuResume(resume, maitre),
+    servitude: servitudeDuResume(resume, siteId, maitre),
     marques: marquesDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
   };
@@ -161,6 +178,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.langue ? { tongue: present.langue } : {}),
     ...(present.terre ? { land: { nature: present.terre.nature, since: present.terre.depuis } } : {}),
     ...(present.trone ? { throne: present.trone } : {}),
+    ...(present.servitude ? { bondage: present.servitude } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
   };
 }
