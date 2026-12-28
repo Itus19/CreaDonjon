@@ -43,3 +43,4 @@ V4-35 (mœurs), puis V4-36 (réponses aux crises), V4-37 (noms), V4-39 (sociét�
 | [V4-50](50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue |
 | [V4-51](51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités |
 | [V4-52](52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent |
+| [V4-243](243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 |
