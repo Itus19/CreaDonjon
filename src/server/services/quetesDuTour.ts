@@ -10,6 +10,7 @@ import { axesDepuisJson } from "@/src/core/psyche/perception";
 import { dispositionEnvers, type Disposition } from "@/src/core/psyche/disposition";
 import { aQuiParle, aUnPanneau, confierait, demandeDuTravail, litUnPanneau, offreDuTour, tirerQueteLibre, type MondeDeLaQuete } from "@/src/core/rules/quetesDuTour";
 import type { SceneState } from "@/src/core/rules/scene";
+import { choisirLesFils, filsProches, noterMontre, retirerLeFait, type ContexteDuTamis, type FilsDeLaScene } from "@/src/core/rules/tamisDuPresent";
 import { amitieDansLaScene } from "@/src/core/rules/sceneLife";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
 import { etapesConstatees, objetsPresentsDansLeSac, offresDeLaSeance, offresEnAttente, seCocheALaMain, type ContexteDEtape } from "@/src/core/rules/soloQuests";
@@ -18,13 +19,15 @@ import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import { zStatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { zRuntimeState } from "@/src/core/schemas/runtimeState";
 import type { ThreatState } from "@/src/core/threats/threats";
+import { apprendreLesNouvelles, type NouvelleQuIlPorterait } from "@/src/core/worldgen/nouvelles";
+import { FIL_MONTRE_FR } from "@/src/i18n/filsFr";
 import { FAITS_DE_QUETE_FR } from "@/src/i18n/quetesFr";
 import { listBlocksByTypesForEntities, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import { listEntitiesByIds } from "@/src/server/repos/entities";
 import { listAttitudesTowardTarget } from "@/src/server/repos/psyche";
 import { listRuntimeStatesForCampaign } from "@/src/server/repos/runtimeState";
-import { getSceneState } from "@/src/server/repos/sceneStates";
+import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { listSessionEvents } from "@/src/server/repos/sessions";
 import { absentsDontParler } from "@/src/server/services/absents";
 import { readInventorySnapshot } from "@/src/server/services/inventoryActions";
@@ -84,7 +87,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * morts, les affaires de la ville). Quand le personnage parle à quelqu'un :
  * les noms, les attitudes, les réglages et les affaires de la ville ; le journal
  * seulement si cette personne porte une quête ou qu'on demande du travail. Une
- * quête à tirer lit les gens et les lieux autour. Remplace les écritures que le
+ * quête à tirer lit les gens et les lieux autour. Le tamis du présent (V4-222) ne lit
+ * que la scène déjà là ; un fil montré ajoute la graine et l'écriture de la scène,
+ * trois fois par jour de jeu au plus, et une demande d'aide les lectures d'une offre. Remplace les écritures que le
  * récit structuré provoquait après coup.
  */
 export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour): Promise<QuetesDuTour> {
@@ -114,9 +119,11 @@ export async function quetesDuTour(supabase: TypedClient, p: ParamsQuetesDuTour)
   if (p.offrir && !scene.activeCombatId) {
     try {
       const offre = await offrirCeTour(supabase, p, { scene, quetes, gens, affaires });
-      if (offre) {
-        out.faits.push(offre.fait);
-        out.offre = offre.posee;
+      // V4-222 : quand personne n'a rien confié, une histoire du monde peut venir au-devant du personnage.
+      const dit = offre ?? (await laisserVenirUnFil(supabase, p, { scene, quetes, gens, affaires }));
+      if (dit) {
+        out.faits.push(dit.fait);
+        out.offre = dit.posee;
       }
     } catch (erreur) {
       console.error("Offre de quête du tour impossible", erreur);
@@ -236,49 +243,49 @@ async function offrirCeTour(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tab
   const presents = scene.voyage ? [] : await t.gens();
   const adresseId = parole ? aQuiParle(p.text, presents, cibleDuTour(p.detail)) : null;
   if (presents.length > 0) {
-    const [reglages, attitudes] = await Promise.all([
-      getCampaignTableSettingsRaw(supabase, p.campaignId).then(parseTableSettings),
-      listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: presents.map((x) => x.id).filter((id) => UUID.test(id)), targetEntityId: p.playerEntityId }),
-    ]);
-    const dispositionDe = (id: string): Disposition => {
-      const ressenti = axesDepuisJson(attitudes.find((a) => a.source_entity_id === id)?.axes) ?? {};
-      const amitie = amitieDansLaScene(scene, id, ressenti.friendship_hostility ?? null);
-      return dispositionEnvers(amitie === null ? ressenti : { ...ressenti, friendship_hostility: amitie });
-    };
+    const [reglages, dispositionDe] = await Promise.all([lireLesReglages(supabase, p), lireLesDispositions(supabase, p, scene, presents)]);
     const adresse = presents.find((x) => x.id === adresseId);
-    const dit = await laPersonneOffre(supabase, p, t, { presents, dispositionDe, ...(adresse ? { adresse } : {}), destiny: reglages.solo_destiny });
+    const dit = adresse ? await laPersonneOffre(supabase, p, t, { presents, dispositionDe, adresse, destiny: reglages.solo_destiny }) : null;
     if (dit) return dit;
   }
   // En arrivant là où l'on affiche, la prime de la ville saute aux yeux.
   return p.entre && (await panneauIci(supabase, scene)) ? prime(supabase, p, t) : null;
 }
 
+const lireLesReglages = (supabase: TypedClient, p: ParamsQuetesDuTour) => getCampaignTableSettingsRaw(supabase, p.campaignId).then(parseTableSettings);
+
+/** Ce que chacun ressent pour le personnage, l'humeur de la scène comprise. */
+async function lireLesDispositions(supabase: TypedClient, p: ParamsQuetesDuTour, scene: SceneState, qui: readonly Personne[]): Promise<(id: string) => Disposition> {
+  const attitudes = await listAttitudesTowardTarget(supabase, { campaignId: p.campaignId, sourceEntityIds: qui.map((x) => x.id).filter((id) => UUID.test(id)), targetEntityId: p.playerEntityId });
+  return (id) => {
+    const ressenti = axesDepuisJson(attitudes.find((a) => a.source_entity_id === id)?.axes) ?? {};
+    const amitie = amitieDansLaScene(scene, id, ressenti.friendship_hostility ?? null);
+    return dispositionEnvers(amitie === null ? ressenti : { ...ressenti, friendship_hostility: amitie });
+  };
+}
+
 async function laPersonneOffre(
   supabase: TypedClient,
   p: ParamsQuetesDuTour,
   t: Tablee,
-  g: { presents: Personne[]; adresse?: Personne; dispositionDe: (id: string) => Disposition; destiny: Destiny }
+  g: { presents: Personne[]; adresse: Personne; dispositionDe: (id: string) => Disposition; destiny: Destiny }
 ): Promise<Dit | null> {
   const { adresse } = g;
   const demande = demandeDuTravail(p.text);
-  const offre = adresse ? await decider(supabase, p, t, adresse, g.dispositionDe(adresse.id)) : null;
-  if (adresse && offre?.kind === "wiki") {
+  const offre = await decider(supabase, p, t, adresse, g.dispositionDe(adresse.id));
+  if (offre?.kind === "wiki") {
     const res = await poser(supabase, p, { kind: "existante", blockId: offre.blockId }, adresse.name);
     if (res.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
     console.warn(`Quête du wiki non offerte (${res.raison})`);
   }
 
-  // Une intrigue ou une menace : on demande de l'aide quand le personnage lui parle ; de soi-même seulement aux destinées héroïques.
-  const vient = g.destiny === "heroic" || g.destiny === "chosen";
-  const quiPeut = g.presents.filter((x) => (x.id === adresse?.id || vient) && confierait(g.dispositionDe(x.id), demande || vient));
-  if (quiPeut.length > 0 && g.destiny !== "anonymous") {
-    const { intrigues, menaces } = await t.affaires();
-    const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, destiny: g.destiny, presents: quiPeut };
-    const aide = (await demanderDeLAide(supabase, { ...commun, intrigues })) ?? (await demanderDeLAideContreUneMenace(supabase, { ...commun, menaces }));
-    if (aide?.donneur) return { fait: FAITS_DE_QUETE_FR.offre(aide.donneur, aide.title, aide.etapes), posee: true };
+  // Une intrigue ou une menace : on demande de l'aide quand le personnage lui parle. De soi-même, c'est le tamis du présent qui l'amène.
+  if (g.destiny !== "anonymous" && confierait(g.dispositionDe(adresse.id), demande)) {
+    const aide = await demanderSonAide(supabase, p, g.destiny, [adresse], await t.affaires());
+    if (aide) return aide;
   }
 
-  if (!adresse || !offre || offre.kind === "wiki") return null;
+  if (!offre || offre.kind === "wiki") return null;
   if (offre.kind === "rien") {
     if (offre.raison === "refuse") return { fait: FAITS_DE_QUETE_FR.refuseDeConfier(adresse.name), posee: false };
     return { fait: offre.raison === "deja" ? FAITS_DE_QUETE_FR.dejaProposee(offre.title ?? "") : FAITS_DE_QUETE_FR.resteAFinir(adresse.name, offre.title ?? ""), posee: false };
@@ -289,6 +296,73 @@ async function laPersonneOffre(
   if (res?.ok) return { fait: FAITS_DE_QUETE_FR.offre(adresse.name, res.title, res.etapes), posee: true };
   if (res) console.warn(`Petite quête non offerte (${res.raison})`);
   return demande ? { fait: FAITS_DE_QUETE_FR.rienAConfier(adresse.name), posee: false } : null;
+}
+
+/** La demande d'aide de quelqu'un que touche une intrigue ou une menace, avec la carte de sa quête. */
+async function demanderSonAide(supabase: TypedClient, p: ParamsQuetesDuTour, destiny: Destiny, presents: readonly Personne[], affaires: Awaited<ReturnType<typeof lireLesAffaires>>): Promise<Dit | null> {
+  const commun = { worldId: p.worldId, campaignId: p.campaignId, sessionId: p.sessionId, sessionEventId: p.eventId, callerId: p.callerId, playerEntityId: p.playerEntityId, destiny, presents };
+  const aide = (await demanderDeLAide(supabase, { ...commun, intrigues: affaires.intrigues })) ?? (await demanderDeLAideContreUneMenace(supabase, { ...commun, menaces: affaires.menaces }));
+  return aide?.donneur ? { fait: FAITS_DE_QUETE_FR.offre(aide.donneur, aide.title, aide.etapes), posee: true } : null;
+}
+
+// ——— Le tamis du présent ———
+
+/**
+ * V4-222 (`specs/vie-du-monde.md` §17) — Une histoire du monde se présente :
+ * une rumeur, un détail ou un événement de la ville, ou quelqu'un que l'affaire
+ * touche et qui demande de l'aide. Le noyau choisit parmi les faits que la
+ * semaine a laissés dans la scène ; la scène retient ce qui a été montré.
+ */
+async function laisserVenirUnFil(supabase: TypedClient, p: ParamsQuetesDuTour, t: Tablee): Promise<Dit | null> {
+  const { scene } = t;
+  const fils = scene.fils;
+  if (!fils || fils.faits.length === 0 || scene.voyage) return null;
+  const autour = [...presentsIci(scene).flatMap((x) => (x.entityId === p.playerEntityId ? [] : [x.entityId])), ...esquissesIci(scene).map((s) => s.id)];
+  const enCours = t.quetes.filter((q) => q.data.state === "in_progress");
+  const sansGraine: ContexteDuTamis = {
+    jour: scene.time.day,
+    lieu: scene.locationId,
+    graine: 0,
+    connus: new Set([...autour, ...enCours.flatMap((q) => (q.data.giver?.kind === "entity" ? [q.data.giver.id] : []))]),
+    presents: new Set(autour),
+    villesVisitees: new Set(Object.keys(scene.intrigueWeeks ?? {})),
+    suivis: new Set(enCours.flatMap((q) => q.data.objectives.flatMap((o) => (o.check?.kind === "threat_destroyed" ? [`menace:${o.check.seed}`] : o.check?.kind === "intrigue_foiled" ? [`intrigue:${o.check.seed}`] : [])))),
+    entoure: autour.length > 0 || scene.street !== undefined,
+    enCombat: scene.activeCombatId !== null,
+  };
+  const proches = filsProches(fils.faits, lieuDeVie(scene)?.cityId ?? scene.locationId, sansGraine.jour);
+  // La graine ne sert qu'à départager : sans fil à montrer, le cas de presque tous les tours, on ne la lit pas.
+  if (choisirLesFils(proches, sansGraine, fils.montres).length === 0) return null;
+  const c = { ...sansGraine, graine: await readGameSeed(supabase, p.campaignId) };
+  let [fil] = choisirLesFils(proches, c, fils.montres);
+  if (fil?.forme === "demande") {
+    const gens = await t.gens();
+    const dispositionDe = await lireLesDispositions(supabase, p, scene, gens);
+    // Qui se méfie du personnage ne vient pas à lui ; l'affaire attend un meilleur jour, un autre fil peut passer.
+    const venus = new Set(gens.filter((x) => confierait(dispositionDe(x.id), false)).map((x) => x.id));
+    [fil] = choisirLesFils(proches, { ...c, presents: venus }, fils.montres);
+    const qui = gens.find((x) => x.id === fil?.par);
+    if (fil && qui) {
+      const [reglages, { intrigues, menaces }] = await Promise.all([lireLesReglages(supabase, p), t.affaires()]);
+      const seed = fil.fait.affaire;
+      const dit = await demanderSonAide(supabase, p, reglages.solo_destiny, [qui], { intrigues: intrigues.filter((i) => i.seed === seed), menaces: menaces.filter((m) => m.seed === seed) });
+      // Demandée ou déjà réglée, l'affaire n'attend plus.
+      const reste = retirerLeFait(fils, fil.fait.id);
+      await garderLesFils(supabase, p, dit ? { ...reste, montres: noterMontre(fils.montres, fil, c) } : reste);
+      return dit;
+    }
+  }
+  if (!fil || fil.forme === "demande" || fil.fait.phrase === undefined) return null;
+  await garderLesFils(supabase, p, { ...fils, montres: noterMontre(fils.montres, fil, c) }, fil.fait.nouvelle);
+  return { fait: FIL_MONTRE_FR[fil.forme](fil.fait.phrase, fil.fait.ailleurs === true), posee: false };
+}
+
+/** La scène se relit avant de s'écrire : une offre a pu y ancrer une esquisse. `dite` : la nouvelle que le personnage vient d'apprendre (V4-46). */
+async function garderLesFils(supabase: TypedClient, p: ParamsQuetesDuTour, fils: FilsDeLaScene, dite?: NouvelleQuIlPorterait): Promise<void> {
+  const scene = await getSceneState(supabase, p.campaignId);
+  if (!scene) return;
+  const sues = dite ? { nouvellesSues: apprendreLesNouvelles(scene.nouvellesSues, [{ ...dite, dites: [] }], scene.time.day * 24 + scene.time.hour) } : {};
+  await putSceneState(supabase, { campaignId: p.campaignId, state: { ...scene, fils, ...sues }, updatedBy: p.callerId });
 }
 
 /** Ce que cette personne offre d'elle-même. Le journal ne se lit que si une carte a pu la concerner. */

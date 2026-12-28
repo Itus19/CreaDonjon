@@ -1,5 +1,7 @@
 import type { AnnonceProposee, EtapeProposee, NouvelleQueteProposee, QuestStakes } from "../rules/soloQuests";
 import type { Destiny } from "./settings";
+import type { FaitProche } from "../rules/tamisDuPresent";
+import type { Wrong, WrongTrace } from "./wrongs";
 import { templateByKey } from "./gabaritsDeSuite";
 import type { IntrigueState } from "./progress";
 import type { GesteDuPersonnage } from "@/src/i18n/gestesFr";
@@ -117,32 +119,70 @@ export function intrigueSecrets(intrigues: readonly IntrigueState[], presents: r
 const HELP_KINDS = new Set(["target", "victim", "ally"]);
 
 /**
- * V3.2-112 — Un PNJ du casting vient demander de l'aide au personnage, quand
- * la destinée le permet : jamais en anonyme ; en remarquable, seulement une
- * fois l'affaire engagée (deuxième étape ou plus) ; en héroïque et élu·e, dès
- * la première étape. Une intrigue qui a déjà sa quête ne redemande rien.
- * Le premier trouvé gagne : une demande par tour au plus.
+ * Qui, dans cette intrigue, demanderait de l'aide au personnage, dans l'ordre
+ * des rôles, quand la destinée le permet : jamais en anonyme ; en remarquable,
+ * seulement une fois l'affaire engagée (deuxième étape ou plus) ; en héroïque
+ * et élu·e, dès la première étape. Une intrigue qui a déjà sa quête ne
+ * redemande rien.
  */
+export function demandeursDe(state: IntrigueState, destiny: Destiny, playerId: string | null): string[] {
+  if (destiny === "anonymous" || state.status !== "active" || state.questBlockId || state.stage < (destiny === "notable" ? 1 : 0)) return [];
+  return (templateByKey(state.templateKey)?.roles ?? []).flatMap((role) => {
+    const holder = HELP_KINDS.has(role.kind) ? state.roles[role.key] : null;
+    return holder && holder !== playerId ? [holder] : [];
+  });
+}
+
+/** V3.2-112 — Un PNJ présent vient demander de l'aide au personnage. Le premier trouvé gagne : une demande par tour au plus. */
 export function helpSeeker(
   intrigues: readonly IntrigueState[],
   presents: readonly { id: string; name: string }[],
   destiny: Destiny,
   playerId: string,
 ): { seed: number; npcId: string; npcName: string } | null {
-  if (destiny === "anonymous") return null;
-  const minStage = destiny === "notable" ? 1 : 0;
   for (const state of intrigues) {
-    if (state.status !== "active" || state.questBlockId || state.stage < minStage) continue;
-    const template = templateByKey(state.templateKey);
-    if (!template) continue;
-    for (const role of template.roles) {
-      if (!HELP_KINDS.has(role.kind)) continue;
-      const holder = state.roles[role.key];
-      const npc = holder && holder !== playerId ? presents.find((p) => p.id === holder) : undefined;
+    for (const holder of demandeursDe(state, destiny, playerId)) {
+      const npc = presents.find((p) => p.id === holder);
       if (npc) return { seed: state.seed, npcId: npc.id, npcName: npc.name };
     }
   }
   return null;
+}
+
+/** Ce que pèse une affaire qui commence ; elle s'alourdit à chaque étape. */
+const GRAVITE_AU_DEPART = 0.5;
+const GRAVITE_PAR_ETAPE = 0.15;
+
+/**
+ * V4-222 — L'intrigue vue du tamis du présent : un secret, sans phrase. Seule
+ * une personne qui en souffre peut l'amener au personnage, en lui demandant de
+ * l'aide. Ses causes sont les torts dont elle descend et ce qui les a fait
+ * naître (`chaineDesTorts`) : l'incendie qu'on a vu et la vengeance qui en
+ * découle sont le même fil. `null` quand personne ne demanderait rien, et pour
+ * une affaire qui met le personnage en cause : ses étapes viennent à lui sans
+ * passer par le tamis (`specs/intrigues.md` §19.1).
+ */
+export function faitDeLIntrigue(state: IntrigueState, chaine: readonly (Wrong | WrongTrace)[], p: { villeId: string; jour: number; destiny: Destiny; playerId: string | null }): FaitProche | null {
+  if (p.playerId !== null && Object.values(state.roles).includes(p.playerId)) return null;
+  const aide = [...new Set(demandeursDe(state, p.destiny, p.playerId))].slice(0, 6);
+  if (aide.length === 0) return null;
+  const sujet = `intrigue:${state.seed}`;
+  const causes = [...new Set(chaine.flatMap((t) => [`tort:${t.id}`, t.cause.id]))].map((c) => c.slice(0, 160)).slice(0, 8);
+  return {
+    id: sujet,
+    villeId: p.villeId,
+    jour: p.jour,
+    genre: "intrigue",
+    gravite: Math.min(1, GRAVITE_AU_DEPART + GRAVITE_PAR_ETAPE * state.stage),
+    sauts: 0,
+    cache: true,
+    sujets: [sujet],
+    ...(causes.length > 0 ? { causes } : {}),
+    personnes: aide,
+    aide,
+    affaire: state.seed,
+    ...(p.playerId !== null && chaine.some((t) => t.authorId === p.playerId) ? { deLui: true } : {}),
+  };
 }
 
 /** L'offre de quête d'un PNJ qui demande de l'aide : il la confie lui-même, enjeu sérieux. Elle ne nomme que lui. */

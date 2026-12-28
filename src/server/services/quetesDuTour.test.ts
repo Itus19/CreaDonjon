@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+import type { FaitProche } from "@/src/core/rules/tamisDuPresent";
 import type { QuestBlockData } from "@/src/core/schemas/blocks/quest";
 
 /** V4-24 — Câblage : ce qu'on lit selon le tour, ce qui se coche et ce qui s'offre. Les règles sont testées dans `src/core/rules/quetesDuTour.test.ts` et `soloQuests.test.ts`. */
@@ -39,7 +40,12 @@ vi.mock("@/src/server/services/soloQuests", () => ({
     return refus ?? { ok: true, blockId: BLOC, title: p.offre.quete?.title ?? "L'anneau perdu", etapes: p.offre.quete?.objectives.map((o) => o.text) ?? ["Retrouver l'anneau"] };
   },
 }));
-vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene }));
+vi.mock("@/src/server/repos/sceneStates", () => ({
+  getSceneState: async () => scene,
+  putSceneState: async (_s: unknown, p: { state: SceneState }) => {
+    scene = p.state;
+  },
+}));
 vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => (lectures.push("fiches"), ids.map((id) => ({ id, name: id === MIRA ? "Mira" : "Garin" }))) }));
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksByTypesForEntities: async (_s: unknown, _ids: string[], types: string[]) => blocs[types[0]!] ?? [],
@@ -58,7 +64,7 @@ vi.mock("@/src/server/services/intrigues", () => ({
 vi.mock("@/src/server/services/menaces", () => ({ demanderDeLAideContreUneMenace: async () => null, lireLaPrime: async () => prime, menacesDesBlocs: () => [] }));
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async (_s: unknown, p: { userId: string }) => (p.userId === "u" ? { entityId: PJ, worldId: "w" } : { refus: "interdit" }) }));
 vi.mock("@/src/server/services/sessions", () => ({ getOrOpenSessionForCampaign: async () => "s" }));
-vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => (lectures.push("graine"), 42) }));
 vi.mock("@/src/server/services/turnContext", () => ({ knownAsByTarget: async () => new Map(), resolveMoveTargets: async () => [{ id: "44444444-4444-4444-8444-444444444444", name: "Le moulin" }] }));
 vi.mock("@/src/server/services/visibility", () => ({ buildViewerForWorld: async () => ({}) }));
 
@@ -190,5 +196,64 @@ describe("cocherALaMain", () => {
     mj = false;
     expect(await cocher("o1")).toEqual({ ok: false, raison: "interdit" });
     expect(cochees).toEqual([]);
+  });
+});
+
+describe("quetesDuTour — le tamis du présent (V4-222)", () => {
+  const JOUR = 40;
+  const incendie: FaitProche = { id: "ev-1", villeId: "place", jour: JOUR - 1, genre: "incendie", gravite: 0.6, sauts: 0, trace: true, phrase: "Un incendie a ravagé plusieurs maisons d'un quartier." };
+  const affaire: FaitProche = { id: "intrigue:9", villeId: "place", jour: JOUR - 1, genre: "intrigue", gravite: 0.65, sauts: 0, cache: true, sujets: ["intrigue:9"], personnes: [MIRA], aide: [MIRA], affaire: 9 };
+  const avec = (...faits: FaitProche[]) => {
+    scene = { ...scene!, time: { ...scene!.time, day: JOUR }, fils: { faits, montres: [] } };
+  };
+
+  it("une histoire de la ville se présente une fois dans la scène, et la scène s'en souvient", async () => {
+    avec(incendie);
+    expect(await jouer("je marche")).toEqual({ faits: ["En ville, cela se remarque encore : Un incendie a ravagé plusieurs maisons d'un quartier."], sceneARelire: false, offre: false });
+    expect(scene!.fils!.montres).toEqual([{ id: "ev-1", forme: "detail", jour: JOUR, genre: "incendie", lieu: "place" }]);
+    lectures = [];
+    expect(await jouer("je marche")).toMatchObject({ faits: [] });
+    // Un tour sans fil à montrer ne coûte aucune lecture de plus.
+    expect(lectures).toEqual([]);
+  });
+
+  it("V4-46 : une nouvelle dite au personnage est une nouvelle qu'il peut porter ailleurs, pas avant", async () => {
+    const nouvelle = { id: "ev-1", key: "incendie", cityId: "place", ville: "Hornver", phrase: incendie.phrase!, heure: (JOUR - 1) * 24 };
+    avec({ ...incendie, nouvelle });
+    expect(scene!.nouvellesSues).toBeUndefined();
+    await jouer("je marche");
+    expect(scene!.nouvellesSues).toEqual([{ ...nouvelle, dites: [] }]);
+  });
+
+  it("qu'une affaire touche une personne présente, et elle vient demander de l'aide d'elle-même", async () => {
+    avec(incendie, affaire);
+    aide = { donneur: "Mira", title: "Aider Mira", etapes: ["Découvrir qui la menace"] };
+    expect(await jouer("je marche")).toMatchObject({ offre: true, faits: [expect.stringContaining("« Aider Mira »")] });
+    expect(scene!.fils).toMatchObject({ faits: [{ id: "ev-1" }], montres: [{ id: "intrigue:9", forme: "demande" }] });
+  });
+
+  it("qui se méfie du personnage ne vient pas ; un autre fil passe, et le secret ne se dit pas", async () => {
+    amitie = -80;
+    aide = { donneur: "Mira", title: "Aider Mira", etapes: [] };
+    avec(affaire);
+    expect(await jouer("je marche")).toMatchObject({ faits: [], offre: false });
+    avec(incendie, affaire);
+    expect(await jouer("je marche")).toMatchObject({ faits: [expect.stringContaining("Un incendie")], offre: false });
+  });
+
+  it("une affaire réglée entre-temps quitte la réserve sans un mot", async () => {
+    avec(affaire);
+    expect(await jouer("je marche")).toMatchObject({ faits: [], offre: false });
+    expect(scene!.fils).toEqual({ faits: [], montres: [] });
+  });
+
+  it("rien en combat, ni sur la route, ni quand quelqu'un vient de confier une tâche", async () => {
+    avec(incendie);
+    scene = { ...scene!, activeCombatId: "cb" };
+    expect(await jouer("je marche")).toMatchObject({ faits: [] });
+    scene = { ...scene, activeCombatId: null };
+    quetes = [quete({ state: "not_started" })];
+    expect((await jouer("« Bonjour Mira ! »")).faits).toHaveLength(1);
+    expect(scene!.fils!.montres).toEqual([]);
   });
 });
