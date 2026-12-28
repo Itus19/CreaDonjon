@@ -1,7 +1,7 @@
 "use client";
 
 import { lbToKg } from "@/src/core/rules/encumbrance";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslations } from "next-intl";
 import RangeeChiffree from "@/components/blocks/RangeeChiffree";
 import { applyCurrencyDelta, CURRENCY_ORDER, type CoinType } from "@/src/core/rules/currency";
@@ -17,7 +17,10 @@ import {
 } from "@/lib/ui/outilTable";
 import { lireBourse, posterGeste, relirePj, reposLongDesPnj, type Resultat } from "@/lib/ui/tableApi";
 import type { TablePc } from "@/src/server/services/tableParty";
-import ListeSauvegardesMj from "./sauvegarde/ListeSauvegardesMj";
+import ListeDeDemandes from "@/components/shared/demande/ListeDeDemandes";
+import { useDeposer } from "./demandes/useDeposer";
+import { usePileDuMj } from "./demandes/usePileDuMj";
+import { useSauvegardesDeTable } from "./demandes/useSauvegardesDeTable";
 import { useSauvegardes } from "./SauvegardesProvider";
 import type { DemandeSauvegarde } from "@/lib/ui/sauvegardes";
 import FeuilleToutelaTable, { type ModeToutelaTable } from "./FeuilleToutelaTable";
@@ -113,16 +116,29 @@ export default function OutilTable({
   }
 
   /** Une sauvegarde répondue a pu changer les PV ou les états de sa cible : on relit ce seul PJ. */
-  async function relireCible(demande: DemandeSauvegarde) {
-    const id = demande.target_entity_id;
-    if (!id) return;
-    const etat = await relirePj(id, campaignId);
-    if (etat.ok) {
-      setPcs((prev) => prev.map((p) => (p.entityId === id ? fusionnerEtat(p, etat.donnees) : p)));
-    } else {
-      setErreurs((prev) => ({ ...prev, [id]: etat.erreur ?? t("erreurRelecture") }));
-    }
-  }
+  const relireCible = useCallback(
+    async (demande: DemandeSauvegarde) => {
+      const id = demande.target_entity_id;
+      if (!id) return;
+      const etat = await relirePj(id, campaignId);
+      if (etat.ok) {
+        setPcs((prev) => prev.map((p) => (p.entityId === id ? fusionnerEtat(p, etat.donnees) : p)));
+      } else {
+        setErreurs((prev) => ({ ...prev, [id]: etat.erreur ?? t("erreurRelecture") }));
+      }
+    },
+    [campaignId, t]
+  );
+  const nomDeLaCible = useCallback(
+    (d: DemandeSauvegarde) => {
+      const pc = pcs.find((p) => p.entityId === d.target_entity_id);
+      return pc ? (pc.playerName ?? pc.name) : null;
+    },
+    [pcs]
+  );
+  const attentes = usePileDuMj();
+  const { demandes, fenetre: annonces } = useSauvegardesDeTable({ campaignId, vue: "mj", liste: sauvegardes, qui: nomDeLaCible, onRepondue: relireCible });
+  useDeposer(attentes.pile, "sauvegarde", demandes);
 
   /**
    * AG-14 : un PJ passe en réserve, ou revient à la table. L'écran change
@@ -172,15 +188,14 @@ export default function OutilTable({
       </div>
 
       {/* V3.1-112 : toutes les sauvegardes en attente (hors combat ; celles d'un combat ouvert y figurent aussi). */}
-      <ListeSauvegardesMj
-        campaignId={campaignId}
-        demandes={sauvegardes}
-        nomDeLaCible={(d) => {
-          const pc = pcs.find((p) => p.entityId === d.target_entity_id);
-          return pc ? (pc.playerName ?? pc.name) : null;
-        }}
-        onRepondue={(d) => void relireCible(d)}
-      />
+      {attentes.demandes.length > 0 && (
+        <section aria-label={t("sauvegardes")} className="flex flex-col gap-2 rounded-[18px] border border-accent bg-panel p-3 backdrop-blur-[var(--blur)]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-muted">{t("sauvegardes")}</h2>
+          <ListeDeDemandes demandes={attentes.demandes} onOuvrir={attentes.ouvrir} />
+        </section>
+      )}
+      {attentes.fenetre}
+      {annonces}
 
       {pcs.length === 0 ? (
         <p className="text-sm italic text-ink-muted">{t("aucunPj")}</p>

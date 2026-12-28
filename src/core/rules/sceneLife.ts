@@ -1,4 +1,5 @@
 import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
+import { direLaPuissance, direLaTerreMarquee, PHRASE_DE_LA_MAGIE, PRATIQUANTS_POUR_MILLE } from "../worldgen/puissances";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
@@ -380,6 +381,21 @@ export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId
     return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
   });
   return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
+}
+
+/**
+ * V4-42 (specs/histoire-du-monde.md §26) — la puissance qui tient le pays, la
+ * place de la magie et la terre marquée, réservées au MJ : le récit les fait
+ * sentir, il ne les récite pas. Une magie ordinaire ne se dit pas.
+ */
+export function secretDesPuissances(scene: SceneState | null): { name: string; text: string }[] {
+  const present = scene !== null && scene.life?.locationId === scene.locationId ? scene.life.settlement.history_present : undefined;
+  if (!present) return [];
+  const out: { name: string; text: string }[] = [];
+  if (present.power) out.push({ name: "Ce qui tient le pays", text: `${direLaPuissance(present.power)}. ${present.power.seat ? "Son repaire est tout près" : "Son repaire est ailleurs dans la région"} ; les gens baissent la voix pour en parler, et chacun vit selon ses règles.` });
+  if (present.magic && present.magic !== "rare") out.push({ name: "La magie ici", text: `${PHRASE_DE_LA_MAGIE[present.magic]}${present.magic === "absent" ? "" : ` : environ ${PRATIQUANTS_POUR_MILLE[present.magic]} personnes sur mille`}. Les gens réagissent à un sort selon cela : avec peur là où l'on n'en voit jamais, sans surprise là où elle est partout.` });
+  if (present.hallow) out.push({ name: "Une terre marquée", text: `${direLaTerreMarquee(present.hallow)}. ${present.hallow.sacred ? "On y vient de loin, et l'on y parle bas." : "Les bêtes y sont nerveuses, et peu de gens y restent la nuit par choix."}` });
+  return out;
 }
 
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */

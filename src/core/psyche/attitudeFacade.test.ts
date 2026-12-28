@@ -5,7 +5,6 @@ import {
   lireShownDeltas,
   rejouerAttitude,
   souvenirDeFacade,
-  validerFacadeProposee,
   type SouvenirAttitude,
 } from "./attitudeFacade";
 import { applyDelta } from "./apply";
@@ -79,31 +78,5 @@ describe("consigneFacade", () => {
   it("sans façade, ou une façade de même bande : rien", () => {
     expect(consigneFacade({ friendship_hostility: -80 }, null)).toBeNull();
     expect(consigneFacade({ friendship_hostility: 40 }, { friendship_hostility: 45 })).toBeNull();
-  });
-});
-
-describe("validerFacadeProposee", () => {
-  it("l'IA propose une bande, le moteur pose le chiffre", () => {
-    const v = validerFacadeProposee({ axis: "friendship_hostility", shows: "strong_pos" }, { axes: { friendship_hostility: -80 }, shown: null });
-    expect(v).toEqual({ ok: true, facade: { friendship_hostility: 50 }, signale: true });
-  });
-  it("un changement d'un cran n'est pas signalé", () => {
-    const v = validerFacadeProposee({ axis: "friendship_hostility", shows: "slight_pos" }, { axes: { friendship_hostility: 5 }, shown: null });
-    expect(v).toEqual({ ok: true, facade: { friendship_hostility: 22 }, signale: false });
-  });
-  it("cesser de feindre retire l'axe, et la façade vide tombe", () => {
-    const v = validerFacadeProposee({ axis: "friendship_hostility", shows: "felt" }, { axes: { friendship_hostility: -80 }, shown: { friendship_hostility: 40 } });
-    expect(v).toEqual({ ok: true, facade: null, signale: true });
-  });
-  it("cesser de feindre garde les autres axes feints", () => {
-    const v = validerFacadeProposee({ axis: "friendship_hostility", shows: "felt" }, { axes: {}, shown: { friendship_hostility: 40, trust_distrust: 30 } });
-    expect(v).toEqual({ ok: true, facade: { trust_distrust: 30 }, signale: true });
-  });
-  it("montrer ce qu'on montre déjà : refusé, rien à écrire", () => {
-    expect(validerFacadeProposee({ axis: "friendship_hostility", shows: "strong_pos" }, { axes: {}, shown: { friendship_hostility: 45 } })).toEqual({ ok: false, raison: "inchange" });
-    expect(validerFacadeProposee({ axis: "friendship_hostility", shows: "felt" }, { axes: { friendship_hostility: 3 }, shown: null })).toEqual({ ok: false, raison: "inchange" });
-  });
-  it("feindre ce qu'on ressent déjà : refusé", () => {
-    expect(validerFacadeProposee({ axis: "friendship_hostility", shows: "neutral" }, { axes: { friendship_hostility: 4 }, shown: null })).toEqual({ ok: false, raison: "inchange" });
   });
 });

@@ -83,7 +83,8 @@ export interface ForcedMove {
 }
 
 /** V4-113 (brique C12) : où arrive la téléportation — un point vu, ou un lieu décrit sans le voir (Porte dimensionnelle). */
-export const TELEPORT_TARGETS = ["seen", "described"] as const;
+/** V4-247 (Portail arcanique) : `linked_object`, par l'un des deux objets du sort, à côté de l'autre (`portail.ts`). */
+export const TELEPORT_TARGETS = ["seen", "described", "linked_object"] as const;
 export type TeleportTarget = (typeof TELEPORT_TARGETS)[number];
 const ZONE_RANK: Record<TriggerZone, number> = { engaged: 0, near: 1, far: 2 };
 

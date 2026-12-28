@@ -4,6 +4,9 @@ import type { Database, Json } from "@/src/types/database";
 import type { Viewer } from "@/src/core/visibility";
 import { buildSoloGmQuestionContext } from "@/src/server/services/turnContext";
 import { insertSessionEvent, nextEventSeq } from "@/src/server/repos/sessions";
+import { CONSIGNE_QUESTION_MJ, nettoyerRecit } from "@/src/core/ai/conteuse";
+import { parseTableSettings } from "@/src/core/campaigns/tableSettings";
+import { getCampaignTableSettingsRaw } from "@/src/server/repos/campaigns";
 import type { AiProvider } from "./provider";
 import { runAiCompletion } from "./callAi";
 
@@ -25,20 +28,14 @@ type TypedClient = SupabaseClient<Database>;
  * lettres qu'elle est hors du temps de jeu — jamais confondue avec un fait
  * de tour.
  *
- * **Pas de recherche dans les règles.** Le contexte est le même que pour
- * narrer un tour (scène, PNJ présents, quêtes, dernières narrations) —
- * aucune recherche dans le wiki ou le SRD : ça demande la RAG de V3-E2,
- * qui n'existe pas encore. Une question de règle reçoit donc une réponse
- * du modèle SEUL, sans lecture du contenu réel — une limite assumée du
- * ticket, pas une omission.
+ * **Le contexte court du récit (V4-19).** La même scène et le même cran que la
+ * conteuse (`contexteQuestionMj`), avec les faits du dernier tour ; aucune
+ * recherche dans les règles : la consigne demande de le dire plutôt que d'en
+ * inventer une.
  */
 
-const SYSTEM_PROMPT =
-  "Tu es le maitre du jeu d'une session de jeu de role solo, et le joueur te pose une question HORS du " +
-  "temps de jeu — la scene n'avance pas pendant que tu reponds. Ta reponse n'est jamais un jet ni un fait " +
-  "qui change l'etat du jeu : c'est le moteur, jamais toi, qui decide de tout ce qui est mecanique. " +
-  "Reponds en deux a quatre phrases, en francais, sans jouer de personnage ni faire avancer la scene. Si " +
-  "tu ne sais pas, dis-le plutot que d'inventer.";
+/** Un garde-fou contre une sortie qui s'emballe ; la consigne demande deux à quatre phrases. */
+const JETONS_MAX = 700;
 
 export interface SoloGmQuestionParams {
   worldId: string;
@@ -61,6 +58,7 @@ export interface SoloGmQuestionOutcome {
 }
 
 export async function askSoloGm(supabase: TypedClient, provider: AiProvider, params: SoloGmQuestionParams): Promise<SoloGmQuestionOutcome> {
+  const { recit } = parseTableSettings(await getCampaignTableSettingsRaw(supabase, params.campaignId));
   const { text: context } = await buildSoloGmQuestionContext(supabase, {
     worldId: params.worldId,
     campaignId: params.campaignId,
@@ -68,17 +66,29 @@ export async function askSoloGm(supabase: TypedClient, provider: AiProvider, par
     viewer: params.viewer,
     sessionId: params.sessionId,
     question: params.question,
+    cran: recit.cran === "aucun" ? "petit" : recit.cran,
+    scenesIntimes: recit.scenes_intimes,
   });
 
-  const result = await runAiCompletion(supabase, provider, { userId: params.userId, campaignId: params.campaignId, purpose: "solo_gm_question" }, {
-    messages: [
-      { role: "system", content: SYSTEM_PROMPT },
-      { role: "user", content: context },
-    ],
-  });
+  const result = await runAiCompletion(
+    supabase,
+    provider,
+    { userId: params.userId, campaignId: params.campaignId, purpose: "solo_gm_question" },
+    {
+      messages: [
+        { role: "system", content: CONSIGNE_QUESTION_MJ },
+        { role: "user", content: context },
+      ],
+      maxOutputTokens: JETONS_MAX,
+      disableThinking: true,
+    },
+    undefined,
+    // Rien ne s'affiche en route, mais le flux remplace le délai total d'un modèle local par un délai de silence (V4-18).
+    () => {}
+  );
 
-  const answer = result.text.trim();
-  if (answer.length === 0) {
+  const answer = nettoyerRecit(result.text);
+  if (answer === null) {
     return { ok: false, invalidReason: "réponse vide", inputTokens: result.inputTokens, outputTokens: result.outputTokens };
   }
 

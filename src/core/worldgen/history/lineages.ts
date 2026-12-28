@@ -1,10 +1,12 @@
 import { SeededRng } from "../../dice/rng";
-import { composeFragmentName } from "../../generators/nameFragments";
-import { languesDuMonde, nommer, type Langue } from "../langue";
+import { languesDuMonde, type Langue } from "../langue";
 import { deriveSeed } from "../seed";
 import type { LoiDeSuccession } from "../succession";
 import { stateNeighbors, type AbstractWorld } from "../world";
+import { givenName, houseName } from "./noms";
 import type { HistoryEvent } from "./simulate";
+
+export { givenName, houseName };
 
 /**
  * V3.2-146 — Les couches 2 et 3 de l'histoire du monde
@@ -85,25 +87,7 @@ export interface TronesDeLHistoire {
 /** Une défaite compte pour la succession qui la suit de près. */
 const DEFEAT_WINDOW = 3;
 
-const GIVEN_START = ["Al", "Ber", "Cor", "Dar", "El", "Fal", "Gar", "Hal", "Is", "Jor", "Kel", "Lor", "Mar", "Nor", "Or", "Per", "Ros", "Sel", "Tor", "Ul", "Val", "Wen", "Yr", "Zan"];
-const GIVEN_MID = ["a", "e", "i", "o", "an", "el", "is"];
-const GIVEN_END = ["dric", "wen", "mund", "ric", "ane", "ys", "orn", "ith", "ald", "eth", "ance", "ion", "ra", "ine", "ard", "o"];
-const HOUSE_START = ["Ors", "Var", "Bel", "Cal", "Dren", "Esc", "Fen", "Gal", "Hav", "Ir", "Lys", "Mor", "Nev", "Os", "Pell", "Quen", "Rav", "Sol", "Tar", "Vel"];
-const HOUSE_END = ["el", "n", "ec", "ard", "mont", "ier", "ane", "ot", "in", "as", "eux", "ac"];
-
 const pick = <T>(rng: SeededRng, items: readonly T[]): T => items[rng.nextInt(items.length)]!;
-
-/** Un prénom de souverain, dans la langue de son peuple (V4-37) quand on la connaît ; exporté pour les règnes d'après le présent (`apres.ts`, V3.2-158). */
-export function givenName(rng: SeededRng, langue?: Langue | null): string {
-  if (langue) return nommer(langue, "people", rng);
-  return composeFragmentName(pick(rng, GIVEN_START), rng.nextInt(4) === 0 ? pick(rng, GIVEN_MID) : null, pick(rng, GIVEN_END));
-}
-
-/** Un nom de maison ; mêmes tirages que la naissance d'une maison, exporté pour `apres.ts` (V3.2-158). */
-export function houseName(rng: SeededRng, langue?: Langue | null): string {
-  if (langue) return nommer(langue, "houses", rng);
-  return composeFragmentName(pick(rng, HOUSE_START), null, pick(rng, HOUSE_END));
-}
 
 /** L'identifiant d'une maison d'après son nom : « Orsel » donne `orsel`. */
 export function houseIdOf(name: string): string {

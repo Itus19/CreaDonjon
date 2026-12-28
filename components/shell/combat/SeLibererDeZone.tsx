@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
+import RangeeDAction from "@/components/shell/initiative/RangeeDAction";
 import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLiberer, type ExtinctionOfferte, type IncendieOffert, type LiberationOfferte, type RamassageOffert, type RetensionOfferte, type ReveilOffert } from "@/lib/ui/planCombatApi";
 
 /**
@@ -10,7 +11,7 @@ import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLibere
  * participant dans le suivi du MJ. Les libérations se lisent seulement quand
  * la créature porte un état, et à nouveau quand ses états ou le tour changent
  * (`cle`) : jamais en boucle (docs/QUOTAS.md). Le serveur paie l'action et
- * lance le dé ; la phrase du journal s'affiche à côté.
+ * lance le dé ; la phrase du journal s'affiche dessous.
  *
  * V4-132 (esquisse A, choix de l'auteur) : à côté, « Éteindre les flammes »
  * pour une créature en feu (feu grégeois), lu dans la même réponse. « En feu »
@@ -23,6 +24,8 @@ import { enflammer, eteindre, lireSecours, ramasser, retendre, secouer, seLibere
  *
  * V4-195 (même forme, la rangée d'action) : « Secouer Brann », un bouton par allié à 1,50 m endormi (Souffle de
  * sommeil) ou hébété (Motif hypnotique), lu dans la même réponse ; l'action se paie, l'effet tombe.
+ *
+ * V4-206 : chaque geste offert est une rangée d'action commune, avec son coût en puce.
  */
 export default function SeLibererDeZone({
   campaignId,
@@ -30,7 +33,6 @@ export default function SeLibererDeZone({
   participantId,
   etats,
   cle,
-  classeBouton,
   sonTour = false,
   onFait,
 }: {
@@ -41,7 +43,6 @@ export default function SeLibererDeZone({
   etats: readonly string[];
   /** Ce qui fait relire (le tour, les états). */
   cle: string;
-  classeBouton: string;
   /** V4-132 : c'est le tour de la créature (s'éteindre se lit alors même sans état). */
   sonTour?: boolean;
   onFait?: () => void;
@@ -54,7 +55,7 @@ export default function SeLibererDeZone({
   const [reveils, setReveils] = useState<ReveilOffert[]>([]);
   const [incendies, setIncendies] = useState<IncendieOffert[]>([]);
   const [busy, setBusy] = useState(false);
-  const [statut, setStatut] = useState<string | null>(null);
+  const [resultat, setResultat] = useState<{ cle: string; texte: string; erreur: boolean } | null>(null);
   const porteUnEtat = etats.length > 0;
   const aLire = porteUnEtat || sonTour;
 
@@ -75,137 +76,109 @@ export default function SeLibererDeZone({
     };
   }, [campaignId, combatId, participantId, aLire, cle]);
 
-  async function sEteindre() {
+  /** Joue un geste : la phrase du journal sous sa rangée, et la rangée s'en va quand il a réussi (`apres`). */
+  async function jouer<R extends { phrase: string; over: boolean }>(cle: string, erreur: string, appel: (erreur: string) => Promise<R>, apres: (r: R) => void) {
     setBusy(true);
-    setStatut(null);
+    setResultat(null);
     try {
-      const r = await eteindre(campaignId, combatId, participantId, t("erreurEteindre"));
-      setStatut(r.over ? `${r.phrase} ${t("horsBudget")}` : r.phrase);
-      if (r.eteint) setFeux([]);
+      const r = await appel(erreur);
+      setResultat({ cle, texte: r.over ? `${r.phrase} ${t("horsBudget")}` : r.phrase, erreur: false });
+      apres(r);
       onFait?.();
     } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurEteindre"));
+      console.error("Geste de secours en échec", cle, e);
+      setResultat({ cle, texte: e instanceof Error ? e.message : erreur, erreur: true });
     } finally {
       setBusy(false);
     }
   }
 
-  async function tenter(l: LiberationOfferte) {
-    setBusy(true);
-    setStatut(null);
-    try {
-      const r = await seLiberer(campaignId, combatId, { participantId, zoneId: l.zoneId }, t("erreurSeLiberer"));
-      setStatut(r.over ? `${r.phrase} ${t("horsBudget")}` : r.phrase);
-      if (r.reussi) setOffertes((o) => o.filter((x) => x.zoneId !== l.zoneId));
-      onFait?.();
-    } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurSeLiberer"));
-    } finally {
-      setBusy(false);
-    }
-  }
+  const rangees: { cle: string; nom: string; detail?: string; verbe: string; onClick: () => void }[] = [
+    ...pieges.map((r) => ({
+      cle: `retendre-${r.zoneId}`,
+      nom: t("retendre", { piege: r.label }),
+      verbe: t("verbe.retendre"),
+      onClick: () =>
+        void jouer(`retendre-${r.zoneId}`, t("erreurRetendre"), (e) => retendre(campaignId, combatId, { participantId, zoneId: r.zoneId }, e), (f) => {
+          if (f.retendu) setPieges((p) => p.filter((x) => x.zoneId !== r.zoneId));
+        }),
+    })),
+    ...objets.map((o) => ({
+      cle: `ramasser-${o.zoneId}`,
+      nom: t("ramasser", { objet: o.label }),
+      verbe: t("verbe.ramasser"),
+      onClick: () =>
+        void jouer(`ramasser-${o.zoneId}`, t("erreurRamasser"), (e) => ramasser(campaignId, combatId, { participantId, zoneId: o.zoneId }, e), (f) => {
+          if (!f.ramasse) return;
+          setObjets((p) => p.filter((x) => x.zoneId !== o.zoneId));
+          setPieges((p) => p.filter((x) => x.zoneId !== o.zoneId));
+        }),
+    })),
+    ...(feux.length > 0
+      ? [
+          {
+            cle: "eteindre",
+            nom: t("eteindre"),
+            verbe: t("verbe.eteindre"),
+            onClick: () =>
+              void jouer("eteindre", t("erreurEteindre"), (e) => eteindre(campaignId, combatId, participantId, e), (f) => {
+                if (f.eteint) setFeux([]);
+              }),
+          },
+        ]
+      : []),
+    ...offertes.map((l) => ({
+      cle: `liberer-${l.zoneId}`,
+      nom: l.allie ? t("libererAllie", { allie: l.allie, zone: l.zone ?? l.label }) : t("seLiberer", { zone: l.label }),
+      detail: t("dd", { dd: l.dc }),
+      verbe: t("verbe.tenter"),
+      onClick: () =>
+        void jouer(`liberer-${l.zoneId}`, t("erreurSeLiberer"), (e) => seLiberer(campaignId, combatId, { participantId, zoneId: l.zoneId }, e), (f) => {
+          if (f.reussi) setOffertes((o) => o.filter((x) => x.zoneId !== l.zoneId));
+        }),
+    })),
+    ...reveils.map((r) => ({
+      cle: `secouer-${r.allieId}`,
+      nom: t("secouer", { allie: r.allie }),
+      verbe: t("verbe.secouer"),
+      onClick: () =>
+        void jouer(`secouer-${r.allieId}`, t("erreurSecouer"), (e) => secouer(campaignId, combatId, { participantId, allieId: r.allieId }, e), (f) => {
+          if (f.reveille) setReveils((p) => p.filter((x) => x.allieId !== r.allieId));
+        }),
+    })),
+    ...incendies.map((i) => ({
+      cle: `feu-${i.zoneId}`,
+      nom: t("enflammer", { toile: i.toile }),
+      verbe: t("verbe.enflammer"),
+      onClick: () =>
+        void jouer(`feu-${i.zoneId}`, t("erreurEnflammer"), (e) => enflammer(campaignId, combatId, { participantId, zoneId: i.zoneId }, e), (f) => {
+          if (f.enflamme) setIncendies((p) => p.filter((x) => x.zoneId !== i.zoneId));
+        }),
+    })),
+  ];
 
-  async function mettreLeFeu(i: IncendieOffert) {
-    setBusy(true);
-    setStatut(null);
-    try {
-      const fait = await enflammer(campaignId, combatId, { participantId, zoneId: i.zoneId }, t("erreurEnflammer"));
-      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
-      if (fait.enflamme) setIncendies((p) => p.filter((x) => x.zoneId !== i.zoneId));
-      onFait?.();
-    } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurEnflammer"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function reveiller(r: ReveilOffert) {
-    setBusy(true);
-    setStatut(null);
-    try {
-      const fait = await secouer(campaignId, combatId, { participantId, allieId: r.allieId }, t("erreurSecouer"));
-      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
-      if (fait.reveille) setReveils((p) => p.filter((x) => x.allieId !== r.allieId));
-      onFait?.();
-    } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurSecouer"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function reArmer(r: RetensionOfferte) {
-    setBusy(true);
-    setStatut(null);
-    try {
-      const fait = await retendre(campaignId, combatId, { participantId, zoneId: r.zoneId }, t("erreurRetendre"));
-      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
-      if (fait.retendu) setPieges((p) => p.filter((x) => x.zoneId !== r.zoneId));
-      onFait?.();
-    } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurRetendre"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function prendre(o: RamassageOffert) {
-    setBusy(true);
-    setStatut(null);
-    try {
-      const fait = await ramasser(campaignId, combatId, { participantId, zoneId: o.zoneId }, t("erreurRamasser"));
-      setStatut(fait.over ? `${fait.phrase} ${t("horsBudget")}` : fait.phrase);
-      if (fait.ramasse) {
-        setObjets((p) => p.filter((x) => x.zoneId !== o.zoneId));
-        setPieges((p) => p.filter((x) => x.zoneId !== o.zoneId));
-      }
-      onFait?.();
-    } catch (e) {
-      setStatut(e instanceof Error ? e.message : t("erreurRamasser"));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  if (!aLire || (offertes.length === 0 && feux.length === 0 && pieges.length === 0 && objets.length === 0 && reveils.length === 0 && incendies.length === 0 && statut === null)) return null;
+  if (!aLire || (rangees.length === 0 && resultat === null)) return null;
+  const reste = resultat && !rangees.some((r) => r.cle === resultat.cle) ? resultat : null;
   return (
-    <>
-      {pieges.map((r) => (
-        <button key={r.zoneId} type="button" disabled={busy} onClick={() => void reArmer(r)} className={classeBouton}>
-          {t("retendre", { piege: r.label })}
-        </button>
+    <ul className="flex flex-col gap-1.5">
+      {rangees.map((r) => (
+        <RangeeDAction
+          key={r.cle}
+          nom={r.nom}
+          puce={t("coutAction")}
+          {...(r.detail ? { detail: r.detail } : {})}
+          boutons={[{ libelle: r.verbe, onClick: r.onClick, inactif: busy }]}
+          resultat={resultat?.cle === r.cle ? { faits: [resultat.texte], erreur: resultat.erreur } : null}
+        />
       ))}
-      {objets.map((o) => (
-        <button key={`ramasser-${o.zoneId}`} type="button" disabled={busy} onClick={() => void prendre(o)} className={classeBouton}>
-          {t("ramasser", { objet: o.label })}
-        </button>
-      ))}
-      {feux.length > 0 && (
-        <button type="button" disabled={busy} onClick={() => void sEteindre()} className={classeBouton}>
-          {t("eteindre")}
-        </button>
+      {/* Le geste réussi a retiré sa rangée : sa phrase reste. */}
+      {reste && (
+        <li>
+          <p role={reste.erreur ? "alert" : "status"} className={`px-2.5 text-xs ${reste.erreur ? "text-danger" : "text-ink-muted"}`}>
+            {reste.texte}
+          </p>
+        </li>
       )}
-      {offertes.map((l) => (
-        <button key={l.zoneId} type="button" disabled={busy} onClick={() => void tenter(l)} className={classeBouton}>
-          {l.allie ? t("libererAllie", { allie: l.allie, zone: l.zone ?? l.label, dd: l.dc }) : t("seLiberer", { zone: l.label, dd: l.dc })}
-        </button>
-      ))}
-      {reveils.map((r) => (
-        <button key={`secouer-${r.allieId}`} type="button" disabled={busy} onClick={() => void reveiller(r)} className={classeBouton}>
-          {t("secouer", { allie: r.allie })}
-        </button>
-      ))}
-      {incendies.map((i) => (
-        <button key={`feu-${i.zoneId}`} type="button" disabled={busy} onClick={() => void mettreLeFeu(i)} className={classeBouton}>
-          {t("enflammer", { toile: i.toile })}
-        </button>
-      ))}
-      {statut && (
-        <span role="status" className="text-xs text-ink-soft">
-          {statut}
-        </span>
-      )}
-    </>
+    </ul>
   );
 }

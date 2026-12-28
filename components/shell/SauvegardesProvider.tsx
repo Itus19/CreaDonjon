@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import {
   appliquerSignal,
@@ -44,8 +44,6 @@ interface SauvegardesValue {
   compte: number;
   /** L'issue d'une demande répondue depuis l'ouverture de la page, ou `undefined`. */
   issue: (requestId: string) => IssueSauvegarde | undefined;
-  /** « Laisser le MJ saisir » : replie le bandeau, le temps de la page ; n'écrit rien. */
-  laisserAuMj: (requestId: string) => void;
   /** V3.1-161 : les fenêtres de réaction que le bandeau montre (le MJ : toutes les ouvertes). */
   fenetres: FenetreReaction[];
   /** Mes lignes de réaction à répondre. */
@@ -61,7 +59,6 @@ const VIDE: SauvegardesValue = {
   aRepondre: [],
   compte: 0,
   issue: () => undefined,
-  laisserAuMj: () => {},
   fenetres: [],
   lignesReaction: [],
   compteReactions: 0,
@@ -93,7 +90,6 @@ export default function SauvegardesProvider({
   const [etat, setEtat] = useState<EtatSauvegardes>({ enAttente: initiales, repondues: {} });
   // Le layout rend les ouvertes ET les fermées pas encore reprises (une reprise survit à un rechargement).
   const [reactions, setReactions] = useState<EtatReactions>(() => separerFenetres(fenetresInitiales));
-  const [laissees, setLaissees] = useState<ReadonlySet<string>>(new Set());
   const supabase = useMemo(() => createClient(), []);
 
   // Le layout relit la liste quand la page se recharge : on repart d'elle.
@@ -142,24 +138,19 @@ export default function SauvegardesProvider({
     };
   }, [campaignId, supabase]);
 
-  const laisserAuMj = useCallback((requestId: string) => {
-    setLaissees((s) => new Set(s).add(requestId));
-  }, []);
-
   const value = useMemo<SauvegardesValue>(() => {
-    const qui = { userId, isMj, laisseesAuMj: laissees };
+    const qui = { userId, isMj };
     return {
       enAttente: etat.enAttente,
       aRepondre: demandesARepondre(etat.enAttente, qui),
       compte: compteDuDe(etat.enAttente, qui),
       issue: (requestId) => etat.repondues[requestId],
-      laisserAuMj,
       fenetres: fenetresAffichees(reactions.enAttente, qui),
       lignesReaction: lignesARepondre(reactions.enAttente, qui),
       compteReactions: compteReactions(reactions.enAttente, qui),
       aReprendre: fenetresAReprendre(reactions.fermees, userId),
     };
-  }, [etat, reactions, userId, isMj, laissees, laisserAuMj]);
+  }, [etat, reactions, userId, isMj]);
 
   return <SauvegardesContext.Provider value={value}>{children}</SauvegardesContext.Provider>;
 }
