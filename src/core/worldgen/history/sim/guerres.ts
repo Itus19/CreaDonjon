@@ -469,7 +469,9 @@ export function tomber(state: WorldSimState, e: number, year: number, raison: st
 function faireLaPaix(state: WorldSimState, w: GuerreSim, year: number, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
   const g = state.guerres;
   g.enCours.splice(g.enCours.indexOf(w), 1);
-  if (!w.imposee) for (const cle of w.cles) prolonger(state, cle, w.debut, year);
+  // V4-42 : deux États peuvent être d'une autre guerre née la même année ; tant qu'elle dure, leur période reste ouverte.
+  const encore = (cle: string) => g.enCours.some((x) => !x.imposee && x.debut === w.debut && x.cles.includes(cle));
+  if (!w.imposee) for (const cle of w.cles) if (!encore(cle)) prolonger(state, cle, w.debut, year);
   const [a, b] = w.chefs;
   const ids = (es: number[]) => es.map((e) => state.states[e].id);
   const attackers = ids(camp(w, 0));
