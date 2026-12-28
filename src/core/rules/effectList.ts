@@ -163,6 +163,8 @@ export function runEffectList(p: {
   partage?: { total?: number; parts?: Readonly<Record<string, number>> };
   /** V4-118 (H4) : comment répartir une réserve de dégâts (parts choisies, une cible d'abord, à parts égales). Absente : la répartition par défaut. */
   repartition?: Repartition;
+  /** V4-197 (Résistance aux sorts) : la liste est celle d'un sort ; ses dégâts le disent (`from_spell`). */
+  parUnSort?: boolean;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -300,6 +302,10 @@ export function runEffectList(p: {
       );
     }
     const totalPartage = [...partagesTotaux.values()][0];
+    if (p.parUnSort) for (let i = 0; i < effects.length; i++) {
+      const e = effects[i]!;
+      if (e.action === "deal_damage") effects[i] = { ...e, from_spell: true };
+    }
     return { ok: true, effects, applied, ...(reserve ? { reserve } : {}), ...(totalPartage !== undefined ? { totalPartage } : {}) };
   } catch (err) {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };
