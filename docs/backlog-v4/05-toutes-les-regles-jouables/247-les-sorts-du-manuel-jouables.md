@@ -49,4 +49,9 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 **Note** : `faux-amis` est une fiche maison de l'auteur, en double d'Amis ; elle n'est pas touchée.
 
-**Restent pour le lot 1c** (une brique chacun) : Flèche de foudre (remplacer les effets d'une attaque, touchée ou ratée), Vigueur arcanique (dépenser des Dés de vie), Cordon de flèches (une zone à munitions comptées), Couronne du dément (l'attaque imposée), Perception bestiale (percevoir par les sens d'une Bête).
+### Lot 1c — Vigueur arcanique et Flèche de foudre (28 décembre)
+
+- **Plusieurs dés de vie d'un coup** : un coût `hit_die` d'un montant de plus de 1 dépense autant de dés, les plus gros d'abord (`desDeVieApresDepense`, `pacteDeLaLame.ts`) ; jusqu'ici un seul partait, quel que soit le montant. Vigueur arcanique s'en sert avec la quantité choisie (`amount`, au plus le niveau de l'emplacement) : à la table, le nombre dans la fiche ; en solo, dit dans la phrase (« deux dés »), un sinon. Les dés lancés ont les faces du plus gros (un personnage multiclassé aux dés mêlés est arrondi vers le haut).
+- **Une explosion qui épargne la cible** : `saving_throw.splash_skips_target` (`effectList.ts`) ; les voisines sauvegardent, la cible non. Flèche de foudre se saisit en deux réactions à l'attaque d'arme à distance : touchée, l'attaque est rendue sans effet (`force_miss`) et la suite inflige 4d8 à la cible ; ratée, la moitié ; dans les deux cas les créatures à 3 m de la cible sauvegardent (`follow_up_other.around_m`). Le lanceur, à 3 m de sa cible, n'est pas compté parmi les voisines.
+
+**Restent pour un lot suivant** (une brique chacun) : Cordon de flèches (une zone à munitions comptées), Couronne du dément (l'attaque imposée), Perception bestiale (percevoir par les sens d'une Bête).

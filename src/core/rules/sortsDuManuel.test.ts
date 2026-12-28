@@ -3,6 +3,7 @@ import { aDesDegatsEpargnes, sansDegatsEpargnes } from "./effectList";
 import { planActivation } from "./activation";
 import { profilDEtats } from "./etats";
 import { represaillesDesEffets } from "./represailles";
+import { desDeVieApresDepense } from "./pacteDeLaLame";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -85,5 +86,13 @@ describe("V4-247 — les représailles au corps à corps lues sur les effets d'u
     const effets = [{ label: "Armure inventée", modifiers: [{ target: "retaliation.melee.cold", op: "add" as const, value: { op: "mul" as const, args: [{ op: "num" as const, value: 5 }, { op: "num" as const, value: 2 }] as [FormulaNode, FormulaNode] } }, { target: "ac", op: "add" as const, value: 1 }] }];
     expect(represaillesDesEffets(effets, 3)).toEqual([{ type: "cold", amount: 10, label: "Armure inventée" }]);
     expect(represaillesDesEffets(effets, 0)).toEqual([]);
+  });
+});
+
+describe("V4-247 — dépenser plusieurs dés de vie (Vigueur arcanique)", () => {
+  it("prend les plus gros d'abord, sans passer sous zéro", () => {
+    expect(desDeVieApresDepense({ d10: 1, d8: 3 }, 2)).toEqual({ d10: 0, d8: 2 });
+    expect(desDeVieApresDepense({ d8: 3 }, 1)).toEqual({ d8: 2 });
+    expect(desDeVieApresDepense({ d6: 1 }, 3)).toEqual({ d6: 0 });
   });
 });
