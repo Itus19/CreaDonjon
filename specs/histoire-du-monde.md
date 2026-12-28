@@ -1172,3 +1172,49 @@ Le journal garde l'édit et sa levée (`edict`). L'édit cite sa famine, sa guer
 Sur la graine de la carte : 307 édits, 253 levées, 76 révoltes de l'impôt, aucun édit sans cause ; 6 édits en vigueur au présent pour 9 États. Sur cinq autres graines : 6 à 11 au présent, et un État en a au moins un 16 à 22 % du temps. La couche coûte 0,09 s, sous les 150 ms du §12.9 (`temps_edits`). Toute l'histoire prend 3,9 à 4,2 s sur la machine de mesure ; la couche en est 2 %.
 
 Le banc de cohérence (cinq graines d'Anteau) garde toutes ses fourchettes du §12.8, avec et sans les édits. Les couches qui dépassaient déjà leur temps dans le conteneur le dépassent encore, au même niveau (4,8 s pour toute l'histoire, dans les deux cas) : V4-233 attend la mesure sur le portable.
+
+## 30. Le physique des peuples (V4-32, 28 décembre)
+
+Une ville née d'une migration ressemble à ceux qui l'ont peuplée. Code : `sim/lignees.ts` (ce qui voyage), `src/core/worldgen/traits.ts` (les répartitions et le tirage, V4-31).
+
+### 30.1 Les traits retenus
+
+Les cinq qui se transmettent : stature, carrure, teint, couleur des cheveux, couleur des yeux. La coiffure, le signe particulier et l'allure sont propres à chaque personne. Aucun trait n'a d'effet en jeu.
+
+### 30.2 La répartition de départ d'un peuple
+
+Pour chaque trait, un poids par valeur de la liste fermée. Il part d'une répartition commune, que quatre choses déplacent :
+
+- **la graine du monde et le nom du peuple** : chaque poids se multiplie ou se divise par 4,5 au plus. Le teint suit un seul penchant, clair ou foncé ;
+- **le climat de son pays** (la moyenne de ses villes sur la carte) : plus foncé sous un pays chaud, plus clair sous un pays froid. Le hasard du peuple peut le contredire ;
+- **son espèce**, quand son nom la dit ;
+- **l'espèce, l'âge et le métier de la personne**, au tirage (V4-31).
+
+### 30.3 Ce qui voyage : les lignées
+
+La simulation ne suit pas les traits, mais **de quels peuples descendent les gens** de chaque ville : une part par peuple, somme 1. Ces lignées suivent les mêmes voyages que les parts de peuples (§5.4) : colons, échanges, exodes, villes désertées, 10 % de gens du pays dans une colonie.
+
+**Une lignée ne s'assimile pas.** C'est la seule différence avec les parts de peuples. Une ville peut ne plus se dire que d'un peuple et garder le visage des autres. La carte ne dit rien des lignées : la convergence (§6) n'y touche pas.
+
+La répartition d'une ville est la somme de celles de ses lignées, au prorata. Une personne tire d'abord sa lignée, puis ses cinq traits dans celle-là : on naît d'un peuple, pas d'une moyenne.
+
+### 30.4 Ce que le jeu en garde
+
+- **Le résumé** (`present.ancestry`, facultatif) : la graine, le climat du pays de chaque peuple, et par ville ses lignées en pour cent, dès 3 %. Le bloc Ville reçoit les siennes (`history_present.ancestry`), avec la graine : la copie d'un monde garde les mêmes visages.
+- **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
+- **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
+
+### 30.5 Hors champ
+
+Ni sélection, ni mutation, ni généalogie. Les enfants de parents connus sont V4-33, ceux de deux espèces V4-34.
+
+### 30.6 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
+
+| Villes | Écart moyen |
+|---|---|
+| reliées par une route | 0,013 |
+| deux villes au hasard | 0,22 (0,41 pour une paire sur dix) |
+
+La lignée la plus nombreuse d'une ville compte en moyenne 63 % de ses gens. L'histoire entière passe de 1,95 s à 1,99 s sur la même machine ; ses événements ne changent pas, un par un. Le résumé gagne 18 Ko, l'instantané compressé 11 Ko (de 96 à 107). `npm run apercu:histoire` affiche ces écarts.

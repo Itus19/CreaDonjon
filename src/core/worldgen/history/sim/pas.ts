@@ -20,6 +20,7 @@ import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
+import { ligneesInitiales } from "./lignees";
 import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { routesInitiales, stepRoutes } from "./routes";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
@@ -454,6 +455,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   const monde = indexerMonde(world);
   // V4-35 : un monde créé avant les mœurs les reçoit ici, d'après les peuples de ses villes.
   state.moeurs ??= moeursInitiales(world, monde, state);
+  // V4-32 : et des lignées, celles de ses peuples du jour.
+  state.population.lignees ??= ligneesInitiales(state.population);
   // V4-214 : de même pour les chemins, qui repartent alors de la carte.
   if (state.routes?.genre.length !== monde.liens.a.length) state.routes = routesInitiales(state, monde);
   // V4-36 : un monde plus ancien n'a encore rien gardé de ses crises.

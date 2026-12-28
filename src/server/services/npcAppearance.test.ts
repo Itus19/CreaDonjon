@@ -19,6 +19,7 @@ const propositions: { kind: string; status: string; payload: unknown }[] = [];
 let admin = true;
 let presents: { entityId: string; room?: string | null }[] = [];
 let peuples: { key: string; share: number }[] = [];
+let attaches: { source_entity_id: string; target_entity_id: string; relation_type: string }[] = [];
 
 vi.mock("@/src/server/repos/blocks", () => ({
   listBlocksForEntity: async (_s: unknown, entityId: string) => blocs.filter((b) => b.entity_id === entityId),
@@ -54,6 +55,10 @@ vi.mock("@/src/server/services/blocks", () => ({
 vi.mock("@/src/server/services/facetDiscoveries", () => ({
   nameInventoryItems: async (_s: unknown, p: { items: { id: string; label?: string; qty: number }[] }) => p.items.map((i) => ({ id: i.id, name: i.label ?? "objet", qty: i.qty })),
 }));
+vi.mock("@/src/server/repos/relations", () => ({
+  listRelationsOfTypesFromSources: async () => attaches,
+  listPartOfRelationsForWorld: async () => [{ source_entity_id: "auberge", target_entity_id: "autre-ville" }],
+}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
 
 const { ensureNpcAppearance, poserLesTraits, preparerLesPresents } = await import("./npcAppearance");
@@ -85,6 +90,7 @@ beforeEach(() => {
   admin = true;
   presents = [];
   peuples = [];
+  attaches = [];
 });
 
 describe("ensureNpcAppearance — V3.2-54", () => {
@@ -203,6 +209,22 @@ describe("preparerLesPresents — V4-31", () => {
     blocs = [texte("app", "a", "Apparence", 0, [{ level: "public", v: PORTRAIT }]), encadre("b", [{ label: "Yeux", value: "verts" }])];
     expect(await preparer()).toEqual({ portraitAFaire: "b" });
     expect(crees).toHaveLength(0);
+  });
+
+  it("une personne venue d'ailleurs a le physique de chez elle, pas du lieu où on la rencontre (V4-32)", async () => {
+    // Le peuple « Orcs » n'a que des teints d'orc : on lit d'où vient la personne sur sa peau.
+    const ville: Bloc = { id: "v", entity_id: "autre-ville", block_type: "settlement", display: { label: "Ville" }, data: { __v: 1, seed: 1, population: 900, zone: "bourg", wealth: "modeste", biome: "grassland", peoples: [{ key: "orcs", share: 1 }], trades: [] }, display_order: 0, version: 1 };
+    const teint = () => JSON.stringify(crees.find((c) => c.label === "Traits physiques")!.data).match(/"Teint","value":"([^"]+)"/)![1];
+    presents = [{ entityId: "voyageuse" }];
+    peuples = [{ key: "drakeides", share: 1 }];
+    blocs = [ville];
+    await preparer();
+    expect(teint()).toBe("écailles");
+    crees.length = 0;
+    blocs = [ville];
+    attaches = [{ source_entity_id: "voyageuse", target_entity_id: "auberge", relation_type: "works_at" }];
+    await preparer();
+    expect(teint()).not.toBe("écailles");
   });
 
   it("réservé au MJ du monde", async () => {
