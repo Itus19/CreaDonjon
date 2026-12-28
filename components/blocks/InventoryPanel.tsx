@@ -1,5 +1,6 @@
 "use client";
 
+import PlanteDuSac from "@/components/blocks/PlanteDuSac";
 import PastilleObjetInconnu, { type GesteDIdentification } from "@/components/blocks/PastilleObjetInconnu";
 import { estNonIdentifie, potionInconnueVue } from "@/src/core/rules/identification";
 
@@ -18,7 +19,7 @@ import { lbToKg, ftToM } from "@/src/core/rules/encumbrance";
 import { coinAmount, DEFAULT_CURRENCY_SYSTEM, isStandardCoin, depositCoins, spendCoins, type CurrencySystem } from "@/src/core/rules/currency";
 import { piecesAffichees } from "@/lib/ui/monnaie";
 import { useReferenceChips, refIdentity, type ResolvedChipView } from "./useReferenceChips";
-import { itemLabel, itemRef } from "./inventoryItem";
+import { itemRef, nomDeLigne } from "./inventoryItem";
 import { ligneAvecLeRecu, recuDeLaLigne } from "@/lib/blocks/objetRecu";
 import ItemAutocomplete from "./ItemAutocomplete";
 import { ChampChoixRecu, PuceChoixRecu } from "./ChoixRecu";
@@ -29,6 +30,7 @@ import { dieSidesFromFormula } from "@/src/core/dice/dieSides";
 import DieIcon from "@/components/shared/DieIcon";
 import Dropdown from "@/components/shared/Dropdown";
 import InfoTags, { type InfoTagItem } from "@/components/shared/InfoTags";
+import { PROPRIETE_ARTS_MARTIAUX } from "@/src/core/rules/moine";
 import { useRuleEntryBlocks } from "./useRuleEntryBlocks";
 
 /**
@@ -236,7 +238,9 @@ export function ItemCard({
   const tv = useTranslations("valeursCalculees");
   const [collapsed, setCollapsed] = useState(collapsible);
   const [choixOuvert, setChoixOuvert] = useState(false);
-  const title = chip?.found ? chip.name : itemLabel(item);
+  const title = nomDeLigne(item, chip);
+  // V4-51 : sous le nom d'un artefact, l'objet qu'il est, puis sa fiche magique une fois connue.
+  const sousTitre = item.artefact && chip?.found ? [chip.name, precision].filter(Boolean).join(", ") : precision;
   /** V4-164 : la fiche courte de l'arme, seulement quand elle a une fiche de règle. */
   const regleArme: ReglePourFiche | undefined = chip?.found && chip.kind === "rule" ? { worldSlug, nom: title, cle: chip.key } : undefined;
 
@@ -258,7 +262,7 @@ export function ItemCard({
     return `weapon-property-${property}`;
   }
   const propertyRefs = weapon
-    ? weapon.properties.filter((p) => p !== "monk" || isMonk).map((p) => ({ key: p, label: WEAPON_PROPERTY_LABELS_FR[p] ?? p }))
+    ? weapon.properties.filter((p) => p !== PROPRIETE_ARTS_MARTIAUX && (p !== "monk" || isMonk)).map((p) => ({ key: p, label: WEAPON_PROPERTY_LABELS_FR[p] ?? p }))
     : [];
   const armorLabel = armor ? (ARMOR_CATEGORY_LABELS_FR[armor.category] ?? armor.category) : null;
   // Tableau recree a chaque rendu, sans useMemo : `useReferenceChips` deduplique
@@ -418,7 +422,8 @@ export function ItemCard({
                   ) : (
                     <span className="block truncate text-sm font-semibold text-ink">{title || "Sans nom"}</span>
                   )}
-                  {precision && <span className="block truncate text-xs text-ink-muted">({precision})</span>}
+                  {sousTitre && <span className="block truncate text-xs text-ink-muted">({sousTitre})</span>}
+                  <PlanteDuSac item={item} />
                   {identification && <PastilleObjetInconnu {...identification} />}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">

@@ -92,3 +92,16 @@ export async function getAiUsageWindowStats(
   const rows = data ?? [];
   return { count: rows.length, oldestCreatedAt: rows[0]?.created_at ?? null };
 }
+
+/** V4-17 — Les derniers appels de récit d'un compte, du plus récent au plus ancien : un appel perdu (délai dépassé) y est aussi, avec zéro jeton (règle 13). */
+export async function listDerniersAppelsDuRecit(supabase: TypedClient, userId: string, limit: number): Promise<{ model: string; outputTokens: number }[]> {
+  const { data, error } = await supabase
+    .from("ai_usage_log")
+    .select("model, output_tokens")
+    .eq("user_id", userId)
+    .eq("purpose", "solo_turn")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data.map((l) => ({ model: l.model, outputTokens: l.output_tokens }));
+}

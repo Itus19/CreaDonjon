@@ -39,7 +39,7 @@ export interface PersonalEntry {
   refs: never[];
 }
 
-export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses" | "Backgrounds" | "Species" | "Traits";
+export type PersonalFamily = "Feats" | "Spells" | "Monsters" | "Magic-Items" | "Subclasses" | "Backgrounds" | "Species" | "Traits" | "Substances" | "Dependence";
 
 export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; label: string }> = {
   Feats: { entryType: "feature", label: "dons" },
@@ -52,6 +52,9 @@ export const PERSONAL_FAMILIES: Record<PersonalFamily, { entryType: EntryType; l
   Backgrounds: { entryType: "background", label: "historiques" },
   Species: { entryType: "species", label: "espèces" },
   Traits: { entryType: "feature", label: "traits d'espèce" },
+  // V4-218 : une dose de substance, et la table des degrés de dépendance.
+  Substances: { entryType: "item", label: "substances" },
+  Dependence: { entryType: "rule", label: "table de dépendance" },
 };
 
 /** Une fiche importée mais à compléter : elle entre en base avec son nom, et le script la liste. */
@@ -540,6 +543,22 @@ function buildTrait(raw: RawRecord): Built {
   return { entry: base(raw, "feature", { ...raw, species }, text, blocks), incomplete: text ? null : "description absente" };
 }
 
+/** V4-218 : `substance` et `cost` ont déjà la forme de leur bloc ; Zod refuse une fiche mal saisie. */
+function buildSubstance(raw: RawRecord): Built {
+  const text = str(raw.description) ?? "";
+  const blocks: PersonalBlock[] = text ? [descriptionBlock(text)] : [];
+  if (raw.cost !== undefined) blocks.push(block("item_properties", "Propriétés", "key_values", { cost: raw.cost, category: "Substance" }, 150));
+  blocks.push(block("substance", "Substance", "key_values", raw.substance, 200));
+  return { entry: base(raw, "item", { ...raw }, text, blocks), incomplete: text ? null : "description absente" };
+}
+
+function buildDependence(raw: RawRecord): Built {
+  const text = str(raw.description) ?? "";
+  const blocks: PersonalBlock[] = text ? [descriptionBlock(text)] : [];
+  blocks.push(block("dependence", "Degrés de dépendance", "table", raw.dependence, 200));
+  return { entry: base(raw, "rule", { ...raw }, text, blocks), incomplete: text ? null : "description absente" };
+}
+
 const BUILDERS: Record<PersonalFamily, (raw: RawRecord) => Built> = {
   Feats: buildFeat,
   Spells: buildSpell,
@@ -549,6 +568,8 @@ const BUILDERS: Record<PersonalFamily, (raw: RawRecord) => Built> = {
   Backgrounds: buildBackground,
   Species: buildSpecies,
   Traits: buildTrait,
+  Substances: buildSubstance,
+  Dependence: buildDependence,
 };
 
 function isFamily(key: string): key is PersonalFamily {
@@ -786,6 +807,14 @@ export interface MecaniqueSaisie {
    */
   stat_block?: unknown;
   creature_actions?: unknown[];
+  /**
+   * V4-247 : un sort, sa charge d'effets entière (bloc `effects`, forme 2, comme `payload` de `spell-effects-2024.json`),
+   * sa montée en puissance (`scaling` : la table, par l'emplacement ou, pour un sort mineur, par le niveau du personnage)
+   * et sa zone (`area`, en mètres), fusionnée dans son bloc `spell_casting`.
+   */
+  effects?: unknown;
+  scaling?: { axis?: "slot_level" | "character_level"; table: Record<string, string> };
+  area?: unknown;
 }
 
 const RANGS: Record<"modifiers" | "choices" | "triggers" | "resources" | "activation" | "forced_save_failures" | "coverage", { label: string; order: number }> = {
@@ -813,6 +842,12 @@ function blocsSaisis(m: MecaniqueSaisie): PersonalBlock[] {
   if (m.granted_spells !== undefined) blocs.push(block("granted_spells", "Sorts toujours préparés", "table", m.granted_spells, 140));
   if (m.stat_block !== undefined) blocs.push(block("stat_block", "Profil", "key_values", m.stat_block, 150));
   if (plein(m.creature_actions)) blocs.push(block("actions", "Actions", "key_values", { actions: m.creature_actions }, 300));
+  if (m.effects !== undefined) blocs.push(block("effects", "Effets", "formula_list", m.effects, 300));
+  if (m.scaling !== undefined) {
+    const table = m.scaling.table ?? {};
+    const data = { axis: m.scaling.axis ?? "slot_level", base: Number(Object.keys(table)[0] ?? 1), rule: null, table };
+    blocs.push(block("scaling", "Montée en puissance", "progression_table", data, 400));
+  }
   return blocs;
 }
 
@@ -846,6 +881,18 @@ export function appliquerMecanique(entries: PersonalEntry[], saisie: Record<stri
       const actuel = entry.blocks[i]!;
       try {
         const nouveau = block("subclass_features", actuel.display.label, actuel.display.layout, { ...(actuel.data as Record<string, unknown>), ...colonnes }, actuel.display_order);
+        entry.blocks = entry.blocks.map((b, j) => (j === i ? nouveau : b));
+      } catch (error) {
+        throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    const zone = (valeur as MecaniqueSaisie | null)?.area;
+    if (zone !== undefined) {
+      const i = entry.blocks.findIndex((b) => b.block_type === "spell_casting");
+      if (i < 0) throw new Error(`Mécanique de ${cle} : une zone sur une fiche sans bloc d'incantation.`);
+      const actuel = entry.blocks[i]!;
+      try {
+        const nouveau = block("spell_casting", actuel.display.label, actuel.display.layout, { ...(actuel.data as Record<string, unknown>), area: zone }, actuel.display_order);
         entry.blocks = entry.blocks.map((b, j) => (j === i ? nouveau : b));
       } catch (error) {
         throw new Error(`Mécanique de ${cle} : ${error instanceof Error ? error.message : String(error)}`);

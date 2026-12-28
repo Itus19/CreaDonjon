@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ResolvedFeature } from "./sheet";
 import { zEffect } from "./triggers";
-import { zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
+import { zDurableEffect, zEffectVariant } from "../schemas/rule-blocks/effectVocabulary";
 import { zFormulaNode, zLocalized, zModifier } from "../schemas/rule-blocks/primitives";
 import { rollOperationProblems, zRemovableConditions, zRollOperation, type ActivationBlockData } from "../schemas/rule-blocks/playable";
 
@@ -86,6 +86,25 @@ export function allegerLesActivations(bloc: ActivationBlockData, a: Allegement):
   );
   const effets = bloc.durable_effects.filter((d) => doubles.has(d.id)).map((d) => reecrire({ ...d, id: d.id + SUFFIXE_DE_JUMELLE }, a, new Set()));
   return { ...bloc, activations: [...bloc.activations, ...jumelles], durable_effects: [...bloc.durable_effects, ...effets] };
+}
+
+/** V4-197 (Maléfice occulte) : des effets qui durent ajoutés à la règle visée ; un identifiant déjà là n'est pas doublé. */
+const zAppendDurables = z.object({ append: z.array(zDurableEffect).min(1).max(8) });
+
+/**
+ * V4-197 (Maléfice occulte) — une règle que le personnage ne possède pas comme aptitude (un sort qu'il lance) se joue
+ * avec les retouches que ses aptitudes déclarent vers elle : celles de `applyPatches`, appliquées à ce seul bloc.
+ */
+export function retoucherHorsDeLaFiche(
+  features: readonly { key: string; patches?: readonly { rule: string; field: string; value: unknown }[] }[],
+  ruleKey: string,
+  bloc: ActivationBlockData,
+): ActivationBlockData {
+  const vers = features.flatMap((f) => (f.patches ?? []).filter((p) => p.rule === ruleKey));
+  if (vers.length === 0) return bloc;
+  const porteur = { key: "\u0000retouches", patches: vers, modifiers: [] } as unknown as ResolvedFeature;
+  const regle = { key: ruleKey, modifiers: [], activation: bloc } as unknown as ResolvedFeature;
+  return retoucher([porteur, regle])[1]?.activation ?? bloc;
 }
 
 const zAppendTokenGrants = z.object({ append: z.array(z.object({ rule: z.string().min(1), activation: z.string().min(1) })).min(1).max(4) });
@@ -254,6 +273,12 @@ function retoucher(features: readonly ResolvedFeature[]): ResolvedFeature[] {
               durable_effects: out.activation.durable_effects.map((d) => (d.id === rest[0] ? { ...d, frozen_modifiers: [...(d.frozen_modifiers ?? []), ...lu.data.append].slice(0, 4) } : d)),
             },
           };
+        }
+      } else if (kind === "durable_effects" && rest.length === 0 && out.activation) {
+        const lu = zAppendDurables.safeParse(p.value);
+        if (lu.success) {
+          const deja = new Set(out.activation.durable_effects.map((d) => d.id));
+          out = { ...out, activation: { ...out.activation, durable_effects: [...out.activation.durable_effects, ...lu.data.append.filter((d) => !deja.has(d.id))] } };
         }
       } else if (kind === "activations" && rest.length === 1 && rest[0] === "relief" && out.activation) {
         const lu = zAllegement.safeParse(p.value);

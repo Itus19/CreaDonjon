@@ -27,6 +27,7 @@ import {
   creationDemandee,
   sansConcentrationDemandee,
   sansConcentrationPermise,
+  illusionAuLieuDEmplacement,
 } from "./ensorceleur";
 
 const boule = { genre: "save", rangeM: 45, touch: false, damage: true, damageTypes: ["fire"], durationRounds: null, castingAction: "action", components: ["V", "S", "M"], upcastAddsTarget: false } as const;
@@ -240,6 +241,9 @@ describe("Compagnon draconique : sans Concentration", () => {
     expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(true);
     expect(sansConcentrationPermise({ spellKey: "summon-dragon", aptitudes: [] })).toBe(false);
     expect(sansConcentrationPermise({ spellKey: "fireball", aptitudes: ["draconic-sorcery-dragon-companion"] })).toBe(false);
+    // V4-197 (Asservissement) : une aptitude qui nomme le sort par son modificateur.
+    expect(sansConcentrationPermise({ spellKey: "convocation-d-exemple", aptitudes: [], modifiers: [{ target: "spell_no_concentration.convocation-d-exemple", value: 1 }] })).toBe(true);
+    expect(sansConcentrationPermise({ spellKey: "fireball", aptitudes: [], modifiers: [{ target: "spell_no_concentration.convocation-d-exemple", value: 1 }] })).toBe(false);
   });
   it("la phrase le demande", () => {
     expect(sansConcentrationDemandee("je convoque un dragon sans concentration")).toBe(true);
@@ -258,5 +262,19 @@ describe("V4-197 — Sorcellerie psionique : le sort payé par les points", () =
   it("trouve l'option pour un sort permis seulement", () => {
     expect(optionQuiRemplaceLEmplacement(aptitudes, "mind-spike")).toEqual({ ruleKey: "psi", optionId: "psi", ressource: "sorcery-points", sansComposantes: true });
     expect(optionQuiRemplaceLEmplacement(aptitudes, "fireball")).toBeNull();
+  });
+});
+
+describe("V4-197 — Créatures fantasmagoriques : la version Illusion dans la phrase", () => {
+  it("reconnaît « en illusion », « fantasmagorique », « spectrale »", () => {
+    expect(illusionAuLieuDEmplacement("je lance convocation de bête en illusion")).toBe(true);
+    expect(illusionAuLieuDEmplacement("une fée fantasmagorique")).toBe(true);
+    expect(illusionAuLieuDEmplacement("une bête spectrale")).toBe(true);
+    expect(illusionAuLieuDEmplacement("je lance convocation de bête")).toBe(false);
+  });
+  it("l'option rend son prix et la moitié des PV", () => {
+    const features = [{ key: "illusionniste-creatures-fantasmagoriques", activation: { activations: [{ cast_options: [{ id: "illusion", only_spells: ["convocation-de-bete"], replaces_slot: true as const, summon_hp: "half" as const, cost: { resources: [{ key: "creatures-fantasmagoriques", amount: { op: "num" as const, value: 1 } }] } }] }] } }];
+    expect(optionQuiRemplaceLEmplacement(features, "convocation-de-bete")).toMatchObject({ ressource: "creatures-fantasmagoriques", moitieDesPv: true, montant: { op: "num", value: 1 } });
+    expect(optionQuiRemplaceLEmplacement(features, "convocation-de-fee")).toBeNull();
   });
 });

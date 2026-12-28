@@ -36,7 +36,7 @@ const zDonnees = z.object({
   objetMagique: z.object({
     competence: zSkill,
     diviseurConsommable: z.number().int().positive(),
-    table: z.array(z.object({ rarete: z.enum(RARETES), jours: zJours, po: z.number().int().nonnegative() })).length(RARETES.length),
+    table: z.array(z.object({ rarete: z.enum(RARETES), jours: zJours, po: z.number().int().nonnegative(), valeurPo: z.number().int().positive() })).length(RARETES.length),
     outils: z.record(z.enum(CATEGORIES_MAGIQUES), z.object({ outils: z.array(zCle).min(1), selonLaBase: z.boolean().optional(), ouCeluiDeLaBase: z.boolean().optional() })),
   }),
   disponibiliteDesMatieres: z.object({ villePourcent: z.number().int().min(0).max(100), autrePourcent: z.number().int().min(0).max(100), joursAvantNouvelEssai: zJours }),
@@ -59,7 +59,8 @@ export interface TablesDeFabrication {
   magique: {
     competence: Skill;
     diviseurConsommable: number;
-    parRarete: Record<Rarete, { jours: number; cp: number }>;
+    /** `valeurCp` : ce que vaut l'objet fini (V4-102). */
+    parRarete: Record<Rarete, { jours: number; cp: number; valeurCp: number }>;
     outils: Record<CategorieMagique, { outils: string[]; selonLaBase: boolean; ouCeluiDeLaBase: boolean }>;
   };
   disponibilite: { villePourcent: number; autrePourcent: number; joursAvantNouvelEssai: number };
@@ -74,7 +75,7 @@ export function lireTablesDeFabrication(brut: unknown): TablesDeFabrication {
   parNiveau.forEach((l, i) => {
     if (l.niveau !== i) throw new Error(`Coût des parchemins : niveau ${i} absent`);
   });
-  const parRarete = Object.fromEntries(d.objetMagique.table.map((l) => [l.rarete, { jours: l.jours, cp: l.po * CP_PAR_PO }])) as Record<Rarete, { jours: number; cp: number }>;
+  const parRarete = Object.fromEntries(d.objetMagique.table.map((l) => [l.rarete, { jours: l.jours, cp: l.po * CP_PAR_PO, valeurCp: l.valeurPo * CP_PAR_PO }])) as TablesDeFabrication["magique"]["parRarete"];
   for (const r of RARETES) if (!parRarete[r]) throw new Error(`Fabrication d'objet magique : rareté sans ligne : ${r}`);
   const outils = {} as TablesDeFabrication["magique"]["outils"];
   for (const c of CATEGORIES_MAGIQUES) {

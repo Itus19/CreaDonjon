@@ -4,8 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { lireApercuDegagement, tenterDegagement, type ApercuDegagementUi } from "@/lib/ui/degagementApi";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
-
-const BOUTON = "rounded-full border border-edge px-2.5 py-1 text-xs text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-40 disabled:hover:border-edge disabled:hover:text-ink";
+import RangeeDAction from "./RangeeDAction";
 
 const empoigne = (p: CombatParticipantRow) => Array.isArray(p.conditions) && p.conditions.some((c) => typeof c === "string" && c.toLowerCase() === "grappled");
 
@@ -66,24 +65,13 @@ export default function RangeeDegager({
     ? t("degagerDetail", { competence: t(apercu.competence === "athletics" ? "competenceAthletisme" : "competenceAcrobaties"), bonus: apercu.bonus >= 0 ? `+${apercu.bonus}` : String(apercu.bonus), dd: apercu.dd })
     : (erreurApercu ?? t("chargement"));
   return (
-    <li className="flex flex-col gap-1">
-      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-edge bg-panel-sunken px-2.5 py-1.5">
-        <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex flex-wrap items-center gap-1.5">
-            <b className="truncate text-sm font-semibold text-ink">{t("degager")}</b>
-            {apercu && <span className="rounded-full border border-edge px-2 text-xs text-ink-muted">{t("empoignePar", { nom: apercu.agrippeur })}</span>}
-          </span>
-          <small className={`truncate text-xs ${erreurApercu ? "text-danger" : "text-ink-muted"}`}>{detail}</small>
-        </span>
-        <button type="button" disabled={!contexte.enCours || busy || !apercu} title={contexte.enCours ? undefined : t("jetsApresDebut")} onClick={() => void tenter()} className={BOUTON}>
-          {t("tenter")} ▸
-        </button>
-      </div>
-      {resultat && (
-        <p role={resultat.erreur ? "alert" : "status"} className={`ml-3.5 text-xs ${resultat.erreur ? "text-danger" : "text-ink-muted"}`}>
-          {resultat.faits.join(" ")}
-        </p>
-      )}
-    </li>
+    <RangeeDAction
+      nom={t("degager")}
+      puce={apercu ? t("empoignePar", { nom: apercu.agrippeur }) : undefined}
+      detail={detail}
+      detailEnErreur={erreurApercu !== null}
+      boutons={[{ libelle: <>{t("tenter")} ▸</>, onClick: () => void tenter(), inactif: !contexte.enCours || busy || !apercu, raison: contexte.enCours ? undefined : t("jetsApresDebut") }]}
+      resultat={resultat}
+    />
   );
 }

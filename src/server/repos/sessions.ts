@@ -147,6 +147,24 @@ export async function listRecentEventsByKinds(supabase: TypedClient, sessionId: 
   return data;
 }
 
+/**
+ * V4-17 — Le temps qu'ont pris les derniers récits de CE compte, toutes parties
+ * confondues, du plus récent au plus ancien (`payload.mesure`, écrit par
+ * `mesureDuRecit`) ; `null` pour un récit d'avant V4-17. Seul ce champ du
+ * payload est lu (index `session_events_actor_user_id_fk_idx`).
+ */
+export async function listMesuresDesRecits(supabase: TypedClient, userId: string, limit: number): Promise<unknown[]> {
+  const { data, error } = await supabase
+    .from("session_events")
+    .select("mesure:payload->mesure")
+    .eq("actor_user_id", userId)
+    .eq("kind", "narration")
+    .order("created_at", { ascending: false })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  return data.map((ligne) => ligne.mesure);
+}
+
 export async function getSessionEventById(supabase: TypedClient, id: string): Promise<SessionEventRow | null> {
   const { data, error } = await supabase
     .from("session_events")
@@ -264,6 +282,9 @@ export async function nextEventSeq(supabase: TypedClient, sessionId: string): Pr
  * ici (specs/wiki-blocs.md §4.5) : annuler un tour ecrit un evenement de
  * compensation, ne retouche jamais un evenement passe.
  */
+/** V4-166 : la base refuse cet événement à qui l'écrit (RLS, code 42501) : une joueuse ne journalise au combat que la ligne qu'elle joue. */
+export class EvenementRefuse extends Error {}
+
 export async function insertSessionEvent(
   supabase: TypedClient,
   params: {
@@ -296,7 +317,7 @@ export async function insertSessionEvent(
     })
     .select("id, session_id, seq, kind, actor, actor_user_id, payload, created_at")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw error.code === "42501" ? new EvenementRefuse(error.message) : new Error(error.message);
   if (params.gmDetails === undefined) return data;
   const { error: detailsError } = await supabase.from("session_event_gm_details").insert({ event_id: data.id, payload: params.gmDetails });
   if (detailsError) throw new Error(detailsError.message);

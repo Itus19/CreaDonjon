@@ -25,6 +25,7 @@ import { zSessionJournalMetaBlockData } from "./sessionJournalMeta";
 import { zEquippableBlockData, DEFAULT_EQUIPPABLE_BLOCK_DATA } from "./equippable";
 import { zPriceListBlockData, DEFAULT_PRICE_LIST_BLOCK_DATA } from "./priceList";
 import { zKnownPricesBlockData, DEFAULT_KNOWN_PRICES_BLOCK_DATA } from "./knownPrices";
+import { zPlaceFindsBlockData, zSpeciesBlockData, DEFAULT_PLACE_FINDS_BLOCK_DATA, DEFAULT_SPECIES_BLOCK_DATA } from "./nature";
 import { zSettlementBlockData } from "./settlement";
 import { DEFAULT_REGIME_BLOCK_DATA, zRegimeBlockData } from "./regime";
 import { DEFAULT_SPACE_PLAN_BLOCK_DATA, zSpacePlanBlockData } from "./spacePlan";
@@ -158,6 +159,9 @@ import { PERSONALITY_POLE_KEYS, WORLDVIEW_POLE_KEYS } from "@/src/core/psyche/ke
  * V4-86 : known_prices — « Cours connus » d'une ville, ce que le personnage a
  * appris du prix des denrées là-bas et quand. Écrit par le moteur, lisible
  * par la personne qui joue, jamais dans la palette.
+ * V4-76 : species — « Espèce », la page d'une plante ou d'une bête trouvée ;
+ * place_finds — « Trouvailles », ce qu'on a pris dans un lieu. Écrits par le
+ * moteur, lisibles par la personne qui joue, jamais dans la palette.
  */
 export const BLOCK_TYPES = [
   "text",
@@ -197,6 +201,8 @@ export const BLOCK_TYPES = [
   "wrongs",
   "threat",
   "known_prices",
+  "species",
+  "place_finds",
 ] as const;
 export type BlockType = (typeof BLOCK_TYPES)[number];
 
@@ -241,6 +247,8 @@ export const DEFAULT_LAYOUT_BY_BLOCK_TYPE: Record<BlockType, BlockDisplayLayout>
   equippable: "key_values",
   price_list: "table",
   known_prices: "table",
+  species: "key_values",
+  place_finds: "table",
   rooms: "key_values",
   settlement: "key_values",
   regime: "key_values",
@@ -282,6 +290,8 @@ const DATA_SCHEMA_BY_BLOCK_TYPE = {
   equippable: zEquippableBlockData,
   price_list: zPriceListBlockData,
   known_prices: zKnownPricesBlockData,
+  species: zSpeciesBlockData,
+  place_finds: zPlaceFindsBlockData,
   rooms: zRoomsBlockData,
   settlement: zSettlementBlockData,
   regime: zRegimeBlockData,
@@ -383,6 +393,8 @@ const DEFAULT_DATA_BY_BLOCK_TYPE: Record<BlockType, unknown> = {
   equippable: DEFAULT_EQUIPPABLE_BLOCK_DATA,
   price_list: DEFAULT_PRICE_LIST_BLOCK_DATA,
   known_prices: DEFAULT_KNOWN_PRICES_BLOCK_DATA,
+  species: DEFAULT_SPECIES_BLOCK_DATA,
+  place_finds: DEFAULT_PLACE_FINDS_BLOCK_DATA,
   rooms: DEFAULT_ROOMS_BLOCK_DATA,
   settlement: {
     __v: 1,

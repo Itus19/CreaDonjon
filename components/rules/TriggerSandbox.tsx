@@ -167,6 +167,8 @@ export default function TriggerSandbox() {
         return `${effect.who} dépense ${effect.amount} de « ${effect.key} »`;
       case "grant_inspiration":
         return `${effect.who} gagne l'Inspiration héroïque`;
+      case "give_item":
+        return `${effect.who} reçoit l'objet « ${effect.item} »`;
       case "apply_effect":
         return `${effect.who} reçoit l'effet « ${effect.effect} »`;
       case "roll":
@@ -189,6 +191,8 @@ export default function TriggerSandbox() {
         return `${effect.who} prend la forme « ${effect.form} » (${effect.mode === "overlay" ? "physique" : "entière"})`;
       case "summon":
         return `${effect.who} invoque ${effect.count} × « ${effect.creature} »`;
+      case "fill_reservoir":
+        return `${effect.who} : réservoir ${effect.key} ${effect.mode === "set" ? "à" : "+"} ${effect.amount} (max ${effect.max})`;
       case "restore_resource":
         return `${effect.who} regagne ${effect.all ? "toutes ses utilisations" : effect.amount} (${effect.key})`;
     }
