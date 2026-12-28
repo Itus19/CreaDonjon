@@ -367,14 +367,20 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     }
   }
 
-  // 3. Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions.
+  rendreLaFoiDeLaCarte(state, year, t);
+}
+
+/** Le présent : la famille de la carte repasse devant dans chaque ville ; ses courants gardent leurs proportions. */
+function rendreLaFoiDeLaCarte(state: WorldSimState, year: number, t: TravailReligions): void {
+  const r = state.religions!;
+  const n = state.sites.length;
   if (year < t.convergence) return;
   const derniere = state.presentYear - year <= 1;
   for (let i = 0; i < n; i++) {
     const kc = t.carte[i];
     if (kc < 0 || !state.sites[i].founded) continue;
     let avant = 0;
-    for (let k = 0; k < r.ids.length; k++) if (r.racine[k] === kc) avant += r.parts[i * C + k];
+    for (let k = 0; k < r.ids.length; k++) if (r.racine[k] === kc) avant += r.parts[i * r.capacite + k];
     if (avant < PART_DE_LA_CARTE) glisserLaFamille(r, i, kc, avant, (derniere ? 1 : RELIGION_PAS) * (PART_DE_LA_CARTE - avant));
   }
 }
@@ -494,6 +500,8 @@ export function stepCourants(state: WorldSimState, year: number, graine: number,
   if (r === undefined) return;
   if ((year - state.startYear) % PAS_DU_BILAN === 0 && year > state.startYear) bilan(state, year, graine, t, emit);
   naissances(state, year, graine, monde, t, journal, emit);
+  // La dernière année, une crise ou un exode a pu défaire, après la couche des religions, ce qu'elle venait de rendre à la carte.
+  if (state.presentYear - year <= 1) rendreLaFoiDeLaCarte(state, year, t);
 }
 
 /** Les courants nés l'an dernier, relus de l'état (une histoire reprise au présent n'a plus le journal d'avant), là où ils sont les premiers. */
