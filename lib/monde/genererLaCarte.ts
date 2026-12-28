@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { DOSSIER_AZGAAR } from "./azgaar";
+import { verrousDuGenerateur, type ReglagesDeCarte } from "./reglagesDeCarte";
 import { zAzgaarExport } from "@/src/core/worldgen/azgaar/import";
 
 /**
@@ -19,14 +20,19 @@ export type DemandeDeCarte = {
   /** La taille du dessin, en points. Une autre taille donne un autre monde, à graine égale. */
   largeur?: number;
   hauteur?: number;
+  /** Ce qui est choisi plutôt que tiré de la graine (V4-246). */
+  reglages?: ReglagesDeCarte;
   /** Au-delà, la génération échoue. */
   delaiMs?: number;
   signal?: AbortSignal;
 };
 
-/** L'adresse du générateur pour une graine et une taille. */
-export function adresseDuGenerateur({ graine, largeur = 1536, hauteur = 722 }: DemandeDeCarte): string {
-  return `${DOSSIER_AZGAAR}/index.html?${new URLSearchParams({ seed: String(graine), width: String(largeur), height: String(hauteur) })}`;
+/** L'adresse du générateur pour une graine, une taille et des réglages. */
+export function adresseDuGenerateur({ graine, largeur = 1536, hauteur = 722, reglages = {} }: DemandeDeCarte): string {
+  const parametres = new URLSearchParams({ seed: String(graine), width: String(largeur), height: String(hauteur) });
+  const verrous = verrousDuGenerateur(reglages);
+  if (Object.keys(verrous).length > 0) parametres.set("verrous", JSON.stringify(verrous));
+  return `${DOSSIER_AZGAAR}/index.html?${parametres}`;
 }
 
 /** Relit l'export reçu : c'est une donnée venue d'un code tiers. Lève une erreur s'il ne se lit pas. */

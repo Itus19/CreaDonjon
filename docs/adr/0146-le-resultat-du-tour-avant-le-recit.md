@@ -29,3 +29,7 @@ Mesuré par V3.2-246 : tout le tour solo tient dans une seule requête (`POST /a
 - Le fil est relu deux fois par tour au lieu d'une (une lecture de `GET /fil` de plus) ; aucune fonction Vercel de plus. La durée de la fonction ne change pas : elle attend toujours le modèle.
 - `.../raconter` reste pour le jet de la fiche, l'outil de dés et l'ouverture ; `encaisser-fiche` garde `narrer: false`.
 - La reprise après une fenêtre de réaction (`roll-windows/[windowId]`) raconte encore en un temps : à revoir si elle se fait sentir.
+
+## Précision (V4-18, 27 décembre 2026)
+
+L'option C vaut désormais pour le récit en texte simple (ADR 0148, point 7), qui n'a rien à valider : des lignes `{"temps":"morceau","morceau":{"garde":n,"texte":…}}` s'intercalent entre les deux temps (garder les `n` premiers caractères de l'aperçu, puis écrire `texte`). `.../raconter` répond de même, sans la ligne du tour. La ligne du récit fait foi.

@@ -24,6 +24,7 @@ function fakeProvider(result: CompletionResult | Error): AiProvider {
       if (result instanceof Error) throw result;
       return result;
     },
+    completeEnFlux: () => Promise.reject(new Error("ce test ne diffuse rien")),
     async embed(texts: string[]) {
       if (result instanceof Error) throw result;
       return texts.map(() => [0, 0, 0]);
@@ -91,6 +92,7 @@ describe.skipIf(!hasCreds)("runAiCompletion / runAiEmbedding (integration, base 
         calls += 1;
         return { text: "x", toolCalls: [], inputTokens: 1, outputTokens: 1, cachedTokens: 0 };
       },
+      completeEnFlux: () => Promise.reject(new Error("ce test ne diffuse rien")),
       async embed() {
         return [];
       },

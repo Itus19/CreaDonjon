@@ -2,7 +2,9 @@
 
 import { useTranslations } from "next-intl";
 import CarteDuMonde from "@/components/carte/CarteDuMonde";
+import type { ReglagesDeCarte } from "@/lib/monde/reglagesDeCarte";
 import type { CarteNeuve } from "@/lib/monde/useCarteNeuve";
+import ReglerLaCarte from "./ReglerLaCarte";
 
 /**
  * V4-245 — « Un monde neuf » sur l'écran « Nouvelle partie » : la carte tirée
@@ -14,7 +16,10 @@ const PASTILLE = "rounded-full border border-edge px-3 py-1.5 text-sm text-ink t
 
 export default function MondeNeuf({
   carte,
+  aJour,
   graine,
+  reglages,
+  onReglages,
   occupe,
   onGenerer,
   onAutre,
@@ -22,8 +27,12 @@ export default function MondeNeuf({
   onImporter,
 }: {
   carte: CarteNeuve;
+  /** La carte tirée est-elle celle de la graine et des réglages affichés ? */
+  aJour: boolean;
   /** La graine du champ si elle est valable, sinon `null`. */
   graine: number | null;
+  reglages: ReglagesDeCarte;
+  onReglages: (reglages: ReglagesDeCarte) => void;
   /** La partie se lance : on ne change plus de carte. */
   occupe: boolean;
   onGenerer: () => void;
@@ -34,17 +43,17 @@ export default function MondeNeuf({
 }) {
   const t = useTranslations("partie.neuf");
   const attente = carte.phase === "attente";
-  // La graine a changé à la main depuis le tirage : la carte montrée n'est plus la sienne.
-  const autreGraine = carte.phase === "prete" && carte.graine !== graine;
-  const prete = carte.phase === "prete" && !autreGraine ? carte.apercu : null;
+  const perimee = carte.phase === "prete" && !aJour;
+  const prete = carte.phase === "prete" && aJour ? carte.apercu : null;
 
   return (
     <div className="flex flex-col gap-2">
+      <ReglerLaCarte reglages={reglages} onChange={onReglages} occupe={occupe || attente} />
       <div className="relative flex h-64 items-center justify-center overflow-hidden rounded-lg border border-edge bg-panel-sunken" aria-busy={attente}>
         {prete?.terres && <CarteDuMonde fixe view={prete.terres} etiquette={t("dessin", { nom: prete.nom })} />}
         {!prete?.terres && (
           <p className={`max-w-sm px-6 text-center text-sm text-ink-soft ${attente ? "animate-pulse motion-reduce:animate-none" : ""}`}>
-            {attente ? t("attente") : carte.phase === "echec" ? t("echec") : autreGraine ? t("autreGraine") : prete ? t("sansDessin") : t("rien")}
+            {attente ? t("attente") : carte.phase === "echec" ? t("echec") : perimee ? t("perimee") : prete ? t("sansDessin") : t("rien")}
           </p>
         )}
       </div>

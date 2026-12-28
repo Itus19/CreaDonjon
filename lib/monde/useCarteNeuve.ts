@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ApercuDeCarte } from "@/src/core/worldgen/azgaar/apercu";
+import type { ReglagesDeCarte } from "./reglagesDeCarte";
 
 /**
  * V4-245 — la carte d'un monde neuf vue d'un écran : `generer` la tire d'une
@@ -11,7 +12,7 @@ import type { ApercuDeCarte } from "@/src/core/worldgen/azgaar/apercu";
 export type CarteNeuve =
   | { phase: "rien" }
   | { phase: "attente"; graine: number }
-  | { phase: "prete"; graine: number; json: unknown; apercu: ApercuDeCarte }
+  | { phase: "prete"; graine: number; reglages: ReglagesDeCarte; json: unknown; apercu: ApercuDeCarte }
   | { phase: "echec"; graine: number };
 
 export function useCarteNeuve() {
@@ -25,7 +26,7 @@ export function useCarteNeuve() {
   useEffect(() => arreter, [arreter]);
 
   const generer = useCallback(
-    async (graine: number): Promise<ApercuDeCarte | null> => {
+    async (graine: number, reglages: ReglagesDeCarte): Promise<ApercuDeCarte | null> => {
       arreter();
       const tirage = new AbortController();
       enCours.current = tirage;
@@ -33,10 +34,10 @@ export function useCarteNeuve() {
       try {
         // Chargés à la demande : l'écran s'ouvre sans eux.
         const [{ genererLaCarte }, { apercuDeLaCarte }] = await Promise.all([import("./genererLaCarte"), import("@/src/core/worldgen/azgaar/apercu")]);
-        const json = await genererLaCarte({ graine, signal: tirage.signal });
+        const json = await genererLaCarte({ graine, reglages, signal: tirage.signal });
         const apercu = apercuDeLaCarte(json);
         if (tirage.signal.aborted) return null;
-        setCarte({ phase: "prete", graine, json, apercu });
+        setCarte({ phase: "prete", graine, reglages, json, apercu });
         return apercu;
       } catch (e) {
         if (tirage.signal.aborted) return null;

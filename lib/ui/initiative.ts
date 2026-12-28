@@ -364,6 +364,11 @@ export function choixDuMoine(p: { classes: readonly { class: { kind: string; key
 
 /** V4-146 (esquisse A) — l'Arme sacrée s'offre à l'attaque d'un paladin du Serment de dévotion, dès le niveau 3. */
 /** V4-195 (Coup au but) : le sort est connu (bloc de sorts de la fiche) : la pastille rejoint l'attaque d'arme. */
+/** V4-195 (Crosse des druides) : la pastille « Dégâts de force » quand le sort est dans les sorts connus ; le serveur vérifie l'arme et le sort actif. */
+export function connaitLaCrosse(sorts: { known?: readonly { ref: { kind: string; key?: string } }[] } | null | undefined): boolean {
+  return (sorts?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === "shillelagh");
+}
+
 export function connaitLeCoupAuBut(sorts: { known?: readonly { ref: { kind: string; key?: string } }[] } | null | undefined): boolean {
   return (sorts?.known ?? []).some((k) => k.ref.kind === "rule" && k.ref.key === "true-strike");
 }
