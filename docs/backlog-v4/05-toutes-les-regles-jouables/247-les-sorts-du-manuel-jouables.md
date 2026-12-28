@@ -147,3 +147,9 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - Les gestes du personnage (attaque, sort) préviennent les effets qu'il a posés sur d'autres (`expirerLesEffetsDeLaSource`), en solo comme à la table. Une ligne alliée visée (un soin) ne compte pas. Coût : l'état de jeu du personnage, puis les effets du combat seulement s'il se concentre.
 - La laisse (`leash_m`, avec la marque `en_laisse` sur la ligne, `laisse.ts`) borne un pas volontaire. Le pas s'arrête au bout de la laisse ; une créature déjà au-delà ne s'éloigne pas davantage. En solo, elle s'applique au pas des PNJ vers une cible, à la recherche d'un abri et au ramassage d'une arme. Un PNJ en laisse qui perd courage reste au combat. À la table, le pas d'une personne qui joue est refusé hors de la laisse ; le MJ déplace librement, comme pour les murs. La fin « finit son tour à plus de 9 m » reste `ends_beyond_m`.
 - Hors du moteur : un PNJ qui lance le sort sur le personnage (ses gestes à lui ne sont pas suivis pour ces fins).
+
+### Lot 17 — Portail arcanique, toute créature (28 décembre)
+
+- Le sort marque ses deux objets comme des portails liés (`linked_objects`, `ActiveDurableEffect.objetsLies`). À la table, le pas d'une créature, quelle qu'elle soit, qui finit sur la case d'un portail (`portailsSousLePas`, à moins de 0,75 m de son centre) la fait ressortir par l'autre portail, dans l'espace libre le plus proche (`passageDuPortail`). Le journal le dit. Seul le contact ne suffit pas : on longe un portail sans le franchir. Coût : rien de plus, les lignes et les effets sont déjà lus avec les zones du pas.
+- En solo, le personnage franchit par son geste (lot 12). Les PNJ ne cherchent pas le portail dans leur chemin : c'est un choix de conduite, pas une règle du sort.
+- Au passage (Duel forcé) : le pas que le MJ fait faire hors de la laisse est signalé au journal, comme celui d'une créature effrayée qui s'approche.

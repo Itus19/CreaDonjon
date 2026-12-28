@@ -9,7 +9,8 @@ import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
-import { passageDuPortail } from "./portail";
+import { passageDuPortail, portailsSousLePas } from "./portail";
+import { distance } from "./geometry";
 import { bornerALaLaisse, horsDeLaLaisse } from "./laisse";
 import { CIBLE_REUSSITE_SANS_DEGATS, faitsDeSauvegarde, reussiteSansDegatsEnSituation } from "./situation";
 import { degatsAvecDerobade } from "./roublard";
@@ -345,5 +346,23 @@ describe("V4-247 — Duel forcé : la laisse de 9 m", () => {
   it("déjà au-delà (poussée), il peut revenir, pas s'éloigner davantage", () => {
     expect(bornerALaLaisse({ x: 12, y: 0 }, { x: 10, y: 0 }, lanceur, 9)).toEqual({ x: 10, y: 0 });
     expect(bornerALaLaisse({ x: 12, y: 0 }, { x: 14, y: 0 }, lanceur, 9).x).toBeCloseTo(12, 5);
+  });
+});
+
+describe("V4-247 — Portail arcanique : toute créature qui y entre sort par l'autre", () => {
+  const objets = [
+    { id: "p1", pos: { x: 0, y: 0 }, groupe: "mage|portail" },
+    { id: "p2", pos: { x: 20, y: 0 }, groupe: "mage|portail" },
+    { id: "mur", pos: { x: 5, y: 5 }, groupe: "mage|mur" },
+  ];
+  it("un pas sur la case d'un portail trouve la paire ; au contact seulement, non", () => {
+    expect(portailsSousLePas({ x: 0.5, y: 0 }, objets)?.map((p) => p.id)).toEqual(["p1", "p2"]);
+    expect(portailsSousLePas({ x: 1.5, y: 0 }, objets)).toBeNull();
+    expect(portailsSousLePas({ x: 5, y: 5 }, objets)).toBeNull();
+  });
+  it("la paire trouvée, le passage sort près de l'autre portail", () => {
+    const paire = portailsSousLePas({ x: 0, y: 0.5 }, objets)!;
+    const p = passageDuPortail({ ici: { x: 0, y: 0.5 }, portails: paire, autres: [] });
+    expect(p.ok && distance(p.vers, { x: 20, y: 0 }) <= 1.6).toBe(true);
   });
 });
