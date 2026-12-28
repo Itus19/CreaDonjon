@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { advanceSceneTime, emptyScene, enterScene, type SceneState } from "./scene";
-import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
+import { annoncerLesDecouvertes, resoudreLesVols, tentativesContreLePersonnage, ancrerPersonneCalculee, graineCalculee, inscrireDansLaVie, marquerDites, nouvellesNonDites, secretDeLaViolence, secretDesPuissances, secretDesTemoins, poserLaVie, rafraichirLaVie, roleCalcule } from "./sceneLife";
 import { enHeures } from "../worldgen/agenda";
 import { esquissesIci, presentsIci } from "./scenePresence";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
@@ -278,5 +278,99 @@ describe("V4-196 (G3) — l'horloge compte le temps passé en ville", () => {
   it("une ville écrite à la main (sans site de carte) ne compte rien", () => {
     const scene = advanceSceneTime(aLAuberge(8), 60);
     expect(scene.tempsEnVille).toBeUndefined();
+  });
+});
+
+describe("les puissances et la magie (V4-42)", () => {
+  const chez = (present: Partial<NonNullable<SettlementBlockData["history_present"]>>) => {
+    const settlement: SettlementBlockData = { ...ville, history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, ...present } };
+    return poserLaVie(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), { placeType: "inn", settlement, workers: [] });
+  };
+
+  it("le MJ reçoit la puissance, la magie qui sort de l'ordinaire et la terre marquée ; rien à dire, rien d'écrit", () => {
+    const dits = secretDesPuissances(
+      chez({ power: { kind: "dragon", name: "Vorath", conduct: "ransoms", since: 1120, seat: false, source: "power_rise:1120:b-4:dragon" }, magic: "known", hallow: { sacred: false, since: 1043 } }),
+    );
+    expect(dits).toHaveLength(3);
+    expect(dits[0]!.text).toContain("Vorath, un dragon, rançonne le pays depuis l'an 1120");
+    expect(dits[0]!.text).toContain("ailleurs dans la région");
+    expect(dits[1]!.text).toContain("8 personnes sur mille");
+    expect(secretDesPuissances(chez({ magic: "absent" }))[0]!.text).not.toContain("sur mille");
+    expect(secretDesPuissances(chez({ magic: "rare" }))).toEqual([]);
+    expect(secretDesPuissances(null)).toEqual([]);
+  });
+});
+
+describe("les témoins (V4-41)", () => {
+  const memoire: [number, string][] = [[700, "une épidémie"], [960, "la ville passée à Tarnelle"]];
+  const chez = (vie: number, adulte: number, workers: { entityId: string }[] = []) => {
+    const settlement: SettlementBlockData = { ...ville, peoples: [{ key: "c-1", share: 100 }], history_present: { stability: null, famine: null, epidemic: null, refugees: 0, war: null, species: [{ people: "c-1", name: "Elfe", lifespan: vie, adult: adulte }], memory: memoire } };
+    const scene = enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" });
+    return poserLaVie(scene, { placeType: "inn", settlement, workers });
+  };
+
+  it("un PNJ d'ici assez âgé est reconnu témoin d'un fait ancien ; un plus jeune, ou quelqu'un d'ailleurs, ne l'est pas", () => {
+    const scene = chez(20, 4, [{ entityId: "aubergiste" }]);
+    const doyen = secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 400 }]);
+    expect(doyen).toHaveLength(1);
+    expect(doyen[0]!.name).toBe("Ilwen");
+    expect(doyen[0]!.text).toContain("une épidémie (an 700)");
+    expect(doyen[0]!.text).toContain("la ville passée à Tarnelle (an 960)");
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 60 }])[0]!.text).not.toContain("une épidémie");
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "aubergiste", name: "Ilwen", age: 30 }])).toEqual([]);
+    expect(secretDesTemoins(scene, 1000, [{ entityId: "voyageuse", name: "Ilwen", age: 400 }])).toEqual([]);
+    expect(secretDesTemoins(scene, null, [{ entityId: "aubergiste", name: "Ilwen", age: 400 }])).toEqual([]);
+  });
+
+  it("les gens calculés d'un peuple qui vit longtemps se souviennent ; ceux d'un peuple bref, non", () => {
+    const elfes = secretDesTemoins(chez(750, 150), 1000);
+    expect(elfes.length).toBeGreaterThan(0);
+    expect(elfes.length).toBeLessThanOrEqual(2);
+    expect(secretDesTemoins(chez(30, 6), 1000)).toEqual([]);
+    expect(secretDesTemoins(emptyScene(AUBERGE, { day: 1, hour: 8, minute: 0 }), 1000)).toEqual([]);
+  });
+
+  it("le peuple se lit sur l'esquisse quand la carte lui donne une espèce", () => {
+    expect(chez(750, 150).sketches.some((s) => s.name.endsWith("(elfe)"))).toBe(true);
+    expect(aLAuberge(20).sketches.some((s) => s.name.includes("("))).toBe(false);
+  });
+});
+
+describe("la violence passée (V4-50)", () => {
+  const sobre = { violence_crue: false, themes_durs: false };
+  const cru = { violence_crue: true, themes_durs: true };
+  const present = { stability: null, famine: null, epidemic: null, refugees: 0, war: null };
+  const scene = (scars?: { form: "sack"; year: number; force: number; by: string | null; people: string | null }[], seed = 99) =>
+    poserLaVie(enterScene(emptyScene(AUBERGE, { day: 10, hour: 20, minute: 0 }), { entityId: "pj", zone: "near" }), {
+      placeType: "inn", settlement: { ...ville, seed, history_present: { ...present, ...(scars ? { scars } : {}) } }, workers: [{ entityId: "aubergiste" }],
+    });
+  const sac = [{ form: "sack" as const, year: 980, force: 9, by: "Tarnelle", people: null }];
+  const texte = (l: { text: string }[]) => l.map((s) => s.text).join("\n");
+
+  it("une ville mise à sac le dit au récit, sobrement ou non selon les réglages", () => {
+    const doux = secretDeLaViolence(scene(sac), 1000, sobre);
+    const franc = secretDeLaViolence(scene(sac), 1000, cru);
+    expect(doux.some((s) => s.name === "Ce qui a marqué la ville")).toBe(true);
+    expect(texte(doux)).toContain("Tarnelle");
+    expect(texte(franc).length).toBeGreaterThan(texte(doux).length);
+    expect(texte(doux)).not.toMatch(/viol(s|é|ée|er)?\b/);
+  });
+
+  it("une ville sans marque ne s'en invente pas, et un lieu hors de la carte ne dit rien", () => {
+    expect(secretDeLaViolence(scene(), 1000, cru).some((s) => s.name === "Ce qui a marqué la ville")).toBe(false);
+    expect(secretDeLaViolence(aLAuberge(20), 1000, cru)).toEqual([]);
+    expect(secretDeLaViolence(null, 1000, cru)).toEqual([]);
+  });
+
+  it("une fiche écrite à la main ne reçoit jamais de passé, et deux passés au plus par tour", () => {
+    let vus = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const secrets = secretDeLaViolence(scene(sac, seed), 1000, cru, [{ entityId: "aubergiste", name: "Ilwen", age: 60 }]);
+      expect(secrets.some((x) => x.name === "Ilwen")).toBe(false);
+      const passes = secrets.filter((x) => x.text.startsWith("Son passé")).length;
+      expect(passes).toBeLessThanOrEqual(2);
+      vus += passes;
+    }
+    expect(vus).toBeGreaterThan(0);
   });
 });

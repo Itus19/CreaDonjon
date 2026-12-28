@@ -1,6 +1,7 @@
 import type { FilItem } from "@/lib/solo/types";
 import { montureSousSonCavalier } from "@/lib/ui/selleDuVolet";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
+import { sansMarquesDeLumiere } from "@/src/core/rules/lumieres";
 import { conditionLabel } from "@/src/core/rules/weaponMastery";
 import { etatsDe, fractionsAnneau, libellePv, type FractionsAnneau } from "./initiative";
 import type { SecondTourDansLOrdre } from "@/src/core/rules/roublard";
@@ -146,7 +147,7 @@ export function entreesDuJournal(items: readonly FilItem[], depuis: string, corr
 
 export interface LigneEffet {
   id: string;
-  genre: "zone" | "aura" | "etat";
+  genre: "zone" | "aura" | "etat" | "lumiere" | "savoir";
   titre: string;
   detail: string;
   /** Ce qui reste de la zone ; vide pour une aura, un état, ou une zone sans durée rendue. */
@@ -167,19 +168,29 @@ export function partiesDeDuree(d: DureeDeZone | undefined, nomDe: (participantId
 }
 
 /**
+ * Une zone de la liste. V4-166 : la lumière qu'une créature porte (`halo`, sans nom) se dit « Lumière · Gobelin · 6 m vive,
+ * 6 m faible », jamais par une ligne sans titre ; sa marque d'état (« Torche allumée ») n'est alors pas répétée.
+ */
+export function ligneDeZone(z: ZoneDurable, nom: (id: string) => string, duree: PartieDuree[]): LigneEffet {
+  if (z.halo) return { id: `z:${z.id}`, genre: "lumiere", titre: nom(z.ancreId), detail: `${metres(z.halo.vive)} m + ${metres(z.halo.faible)} m`, duree };
+  return { id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree };
+}
+const metres = (m: number) => m.toLocaleString("fr-FR");
+
+/**
  * Les zones qui durent, les auras portées et les états posés, avec qui les porte. La durée restante n'existe que pour les zones (les états et les auras n'en ont pas dans la lecture).
  * V4-166 : une aura dont le rayon est connu (`aurasDuPlan`) le dit (« 3 m »).
  */
 export function zonesEtEffets(p: { zones: readonly ZoneDurable[]; participants: readonly CombatParticipantRow[]; porteursDAura: readonly string[]; aurasDuPlan?: readonly { porteurId: string; rayonM: number }[] }): LigneEffet[] {
   const nom = (id: string) => p.participants.find((x) => x.id === id)?.label ?? "—";
   const out: LigneEffet[] = [];
-  for (const z of p.zones) out.push({ id: `z:${z.id}`, genre: "zone", titre: z.label, detail: `${nom(z.ancreId)} · ${z.taille} m`, duree: partiesDeDuree(z.duree, nom) });
+  for (const z of p.zones) out.push(ligneDeZone(z, nom, partiesDeDuree(z.duree, nom)));
   for (const id of p.porteursDAura) {
     const rayon = p.aurasDuPlan?.find((a) => a.porteurId === id)?.rayonM;
     out.push({ id: `a:${id}`, genre: "aura", titre: nom(id), detail: rayon === undefined ? "" : `${rayon} m`, duree: [] });
   }
   for (const x of p.participants) {
-    for (const e of etatsDe(x)) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
+    for (const e of sansMarquesDeLumiere(etatsDe(x))) out.push({ id: `e:${x.id}:${e}`, genre: "etat", titre: conditionLabel(e), detail: x.label, duree: [] });
   }
   return out;
 }

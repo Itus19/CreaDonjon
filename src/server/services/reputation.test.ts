@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
+import { SURNOMS_FR } from "@/src/i18n/surnomsFr";
 import { emptyScene, type SceneState } from "@/src/core/rules/scene";
 
 /**
@@ -47,18 +48,18 @@ vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({
 vi.mock("@/src/server/services/soloFin", () => ({ personnageDuJoueur: async () => joueur }));
 let titres: { id: string; cityEntityId: string; title: string; deedId: string }[] = [];
 const titresEcrits: Record<string, unknown>[] = [];
-const propositions: { kind: string; status: string; validationErrors?: unknown }[] = [];
+const notes: { payload: { note: string } }[] = [];
+vi.mock("@/src/server/repos/sessions", () => ({
+  nextEventSeq: async () => 8,
+  insertSessionEvent: async (_s: unknown, e: (typeof notes)[number]) => {
+    notes.push(e);
+  },
+}));
 vi.mock("@/src/server/repos/pcTitles", () => ({
   listPcTitles: async () => titres,
   insertPcTitle: async (_s: unknown, row: Record<string, unknown>) => {
     titresEcrits.push(row);
     return "titre-1";
-  },
-}));
-vi.mock("@/src/server/repos/aiProposals", () => ({
-  insertAiProposal: async (_s: unknown, p: (typeof propositions)[number]) => {
-    propositions.push(p);
-    return { id: "prop-1" };
   },
 }));
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
@@ -100,7 +101,7 @@ vi.mock("@/src/core/reputation/rencontre", async (importOriginal) => {
   };
 });
 
-const { ceQueLaVilleDit, entendreParlerDuPersonnage, laReputationQuiPrecede, lireTaReputation, proposerSurnom, raconterSaReputation } = await import("./reputation");
+const { ceQueLaVilleDit, entendreParlerDuPersonnage, laReputationQuiPrecede, lireTaReputation, raconterSaReputation } = await import("./reputation");
 const supabase = {} as SupabaseClient<Database>;
 
 function meurtre(): Record<string, unknown> {
@@ -144,7 +145,7 @@ beforeEach(() => {
   joueur = { entityId: PJ, worldId: "w" };
   titres = [];
   titresEcrits.length = 0;
-  propositions.length = 0;
+  notes.length = 0;
 });
 
 describe("entendreParlerDuPersonnage — V3.2-168", () => {
@@ -209,7 +210,7 @@ describe("laReputationQuiPrecede — V3.2-168 §4.1", () => {
 });
 
 describe("raconterSaReputation — V3.2-169", () => {
-  const appel = (npcId: string) => raconterSaReputation(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", npcId, sessionEventId: "tour-9" });
+  const appel = (npcId: string) => raconterSaReputation(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", npcId, deedId: "d1", sessionEventId: "tour-9" });
 
   it("Mira a vraiment entendu la rumeur : le personnage l'apprend, liée au tour, sur la ville", async () => {
     connus = [{ knowerId: MIRA, facet: "rumour:d1", claim: "par ouï-dire : …", source: "rumour" }];
@@ -217,7 +218,7 @@ describe("raconterSaReputation — V3.2-169", () => {
     expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "rumour:d1", userId: "u", sourceEventId: "tour-9" }]);
   });
 
-  it("un PNJ qui n'a rien entendu ne peut rien raconter : l'IA n'invente pas une rumeur", async () => {
+  it("un PNJ qui n'a rien entendu ne peut rien raconter", async () => {
     connus = [{ knowerId: ILSE, facet: null, claim: "Ash a tué Bram.", source: "observation" }];
     expect(await appel(ILSE)).toBe(0);
     expect(facettesEcrites).toEqual([]);
@@ -256,13 +257,13 @@ describe("lireTaReputation — V3.2-169", () => {
 describe("ceQueLaVilleDit — V3.2-170", () => {
   const appel = (hour: number) => ceQueLaVilleDit(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, locationId: "taverne", hour });
 
-  it("un meurtre que toute la ville raconte : la rue s'écarte, et elle peut lui donner un surnom", async () => {
-    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringMatching(/s'écarte|interrompent/), peutSurnommer: expect.any(Boolean) });
+  it("un meurtre que toute la ville raconte : la rue s'écarte", async () => {
+    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringMatching(/s'écarte|interrompent/) });
   });
 
-  it("le surnom retenu entre dans la ligne, et la ville n'en propose pas un second", async () => {
+  it("le surnom retenu entre dans la ligne", async () => {
     titres = [{ id: "t1", cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1" }];
-    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringContaining("« le Boucher du Gué »"), peutSurnommer: false });
+    expect(await appel(24 * 4)).toMatchObject({ phrase: expect.stringContaining("« le Boucher du Gué »") });
   });
 
   it("une ville qui ne sait rien du personnage : ni réaction, ni surnom", async () => {
@@ -271,28 +272,29 @@ describe("ceQueLaVilleDit — V3.2-170", () => {
   });
 });
 
-describe("proposerSurnom — V3.2-170 (règle 9)", () => {
-  const appel = (title: string, deedKind: "meurtre" | "sauvetage") =>
-    proposerSurnom(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", sessionEventId: "tour-7" }, { title, deedKind });
+describe("le surnom que donne la ville — V4-23", () => {
+  const appel = () => entendreParlerDuPersonnage(supabase, { worldId: "w", campaignId: "c", pcEntityId: PJ, callerId: "u", tour: { sessionId: "s", eventId: "tour-7" } });
 
-  it("justifié par le meurtre qu'on raconte : retenu pour la ville, lié au tour, entendu aussitôt", async () => {
-    scene = sceneA("taverne", 4, [PJ]);
-    expect(await appel("le Boucher du Gué", "meurtre")).toEqual({ ok: true });
-    expect(titresEcrits).toMatchObject([{ cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1", sourceEventId: "tour-7", proposalId: "prop-1" }]);
-    expect(propositions).toMatchObject([{ kind: "set_title", status: "applied" }]);
+  it("un meurtre que toute la ville raconte : un surnom de sa table, lié au tour, entendu et dit aussitôt", async () => {
+    scene = sceneA("taverne", 4, [PJ, MIRA]);
+    await appel();
+    expect(titresEcrits).toMatchObject([{ cityEntityId: "ville", deedId: "d1", sourceEventId: "tour-7", proposalId: null }]);
+    const titre = titresEcrits[0]!.title as string;
+    expect(SURNOMS_FR.meurtre).toContain(titre);
     expect(facettesEcrites).toEqual([{ campaignId: "c", entityId: "ville", facet: "title:titre-1", userId: "u", sourceEventId: "tour-7" }]);
-  });
-
-  it("un surnom sans haut fait connu qui le justifie est refusé et consigné", async () => {
-    scene = sceneA("taverne", 4, [PJ]);
-    expect(await appel("le Sauveur", "sauvetage")).toEqual({ ok: false, raison: "sans_haut_fait" });
-    expect(titresEcrits).toEqual([]);
-    expect(propositions).toMatchObject([{ kind: "set_title", status: "rejected" }]);
+    expect(notes).toMatchObject([{ payload: { note: `Par ici, on t'appelle désormais « ${titre} ».` } }]);
   });
 
   it("une ville qui a déjà donné un surnom n'en donne pas un second", async () => {
+    scene = sceneA("taverne", 4, [PJ, MIRA]);
+    titres = [{ id: "t1", cityEntityId: "ville", title: "Lame-Froide", deedId: "d1" }];
+    await appel();
+    expect(titresEcrits).toEqual([]);
+  });
+
+  it("personne autour : le surnom attend", async () => {
     scene = sceneA("taverne", 4, [PJ]);
-    titres = [{ id: "t1", cityEntityId: "ville", title: "le Boucher du Gué", deedId: "d1" }];
-    expect(await appel("la Lame", "meurtre")).toEqual({ ok: false, raison: "deja" });
+    await appel();
+    expect(titresEcrits).toEqual([]);
   });
 });

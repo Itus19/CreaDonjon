@@ -19,11 +19,17 @@ Les identifiants et les noms latins des plantes de `data/nature/flore.json` vien
 
 ## Azgaar's Fantasy Map Generator
 
-`src/core/worldgen/azgaar/` lit le format d'export JSON d'Azgaar's Fantasy Map Generator (https://github.com/Azgaar/Fantasy-Map-Generator), logiciel sous licence MIT. Aucune ligne de son code n'est reprise : seul son format de fichier est lu. Les cartes importées appartiennent à la personne qui les a générées.
+`src/core/worldgen/azgaar/` lit le format d'export JSON d'Azgaar's Fantasy Map Generator (https://github.com/Azgaar/Fantasy-Map-Generator), logiciel sous licence MIT, © 2017-2024 Max Haniyeu (Azgaar). Le noyau n'en reprend aucune ligne : seul son format de fichier est lu.
+
+`public/azgaar/` contient une copie de ce logiciel, allégée et modifiée par `scripts/azgaar/copier.ts` (mesure d'audience, icônes et écrans d'édition retirés, `pont.js` ajouté) ; sa licence est jointe dans `LICENSE.txt` (ADR 0191). Les cartes importées appartiennent à la personne qui les a générées.
 
 ## TownGeneratorOS (Medieval Fantasy City Generator)
 
 `src/core/worldgen/ville/` est un portage en TypeScript de TownGeneratorOS de Oleg Dolya (watabou), https://github.com/watabou/TownGeneratorOS, logiciel sous licence GNU GPL-3.0. Les fichiers portés gardent cet en-tête et cette licence ; CreaDonjon est un outil personnel qui n'est pas distribué, ce que la GPL permet (ADR 0132, amendement du 6 décembre 2026).
+
+## Drugs and Addiction (GameMastery Guide)
+
+La règle de la dépendance (`src/core/rules/dependance.ts`, V4-218) reprend des mécaniques de *Drugs and Addiction*, contenu de jeu ouvert du *Pathfinder Roleplaying Game GameMastery Guide*, sous Open Game License 1.0a. **Contenu de jeu ouvert** dans ce projet : les trois degrés de dépendance, le DD qui monte à chaque prise rapprochée et baisse chaque jour sans prise, la suite de réussites qui guérit et la rechute. Le texte de la licence et les avis de droit d'auteur sont dans `docs/licences/OGL-1.0a.md`. Aucun texte ni nom propre n'est repris.
 
 ## Rappels
 

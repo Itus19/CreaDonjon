@@ -75,6 +75,9 @@ interface SoloContexteValeur {
   /** V4-212 : joue une phrase comme une action libre du fil (l'atelier : « Je fabrique… ») ; `null` hors du Jeu solo (le jeu à distance, l'écran de bataille). */
   envoyerAuJeu: ((phrase: string) => void) | null;
   definirEnvoiAuJeu: (envoi: ((phrase: string) => void) | null) => void;
+  /** V4-25 : l'IA classe-t-elle encore les phrases ? `null` : le réglage n'a pas bougé depuis la page. Posé par le volet Réglages, lu par la barre, sans recharger. */
+  iaClasse: boolean | null;
+  definirIaClasse: (classe: boolean) => void;
   /** V3.2-214 : le changement de scène à la main (outil du MJ), ouvert par le bouton du bandeau, montré par le Jeu. */
   sceneOuverte: boolean;
   basculerScene: (ouverte?: boolean) => void;
@@ -106,6 +109,8 @@ const SoloContexte = createContext<SoloContexteValeur>({
   definirCombat: () => {},
   envoyerAuJeu: null,
   definirEnvoiAuJeu: () => {},
+  iaClasse: null,
+  definirIaClasse: () => {},
   sceneOuverte: false,
   basculerScene: () => {},
 });

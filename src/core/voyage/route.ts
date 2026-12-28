@@ -12,7 +12,7 @@ import { HEURES_DE_MARCHE, kmParHeureEnMer, extendedTravelDc, vitesseDuMoyen, ty
  * nuit, au premier imprévu ou à l'arrivée. Fonctions pures.
  */
 
-export type ArretDeRoute = "soir" | "nuit" | "imprevu" | "arrivee";
+export type ArretDeRoute = "soir" | "nuit" | "imprevu" | "relais" | "arrivee";
 
 const enMinutes = (t: GameTime) => t.day * DAY_MINUTES + t.hour * 60 + t.minute;
 
@@ -71,6 +71,11 @@ export interface OptionsDuPas {
    * distance). Absent : aucun imprévu.
    */
   imprevu?: (fin: GameTime, troncon: TronconDeVoyage, kmFaits: number) => EffetImprevu | null;
+  /**
+   * V4-214 — un relais fait-il étape sur l'heure qui vient de passer (`de` à `a`,
+   * en km du tronçon) ? Rend où il se trouve. Jamais demandé en marche forcée.
+   */
+  etape?: (troncon: TronconDeVoyage, de: number, a: number, minutesCeJour: number) => number | null;
   /** Plafond d'un tour : une semaine (une traversée en mer se fait d'un trait, au port ou à l'imprévu). */
   maxMinutes?: number;
   /**
@@ -143,7 +148,14 @@ export function avancerLaRoute(voyage: Voyage, maintenant: GameTime, options: Op
       traversees.push(t.to);
       v = { ...v, index: v.index + 1, kmFaits: 0 };
     } else {
-      v = { ...v, kmFaits: Math.min(t.km, v.kmFaits + (t.kmh * pas) / 60) };
+      const de = v.kmFaits;
+      v = { ...v, kmFaits: Math.min(t.km, de + (t.kmh * pas) / 60) };
+      const etape = enMer || options.forcer ? null : (options.etape?.(t, de, v.kmFaits, v.minutesCeJour) ?? null);
+      if (etape !== null) {
+        v = { ...v, kmFaits: etape };
+        arret = "relais";
+        break;
+      }
     }
     const effet = options.imprevu?.(time, v.troncons[v.index], v.kmFaits) ?? null;
     if (effet && "arret" in effet) arret = "imprevu";

@@ -22,7 +22,7 @@ export const zGeneratedWorldBlockData = z
     places: z.array(z.object({ siteId: z.string().min(1), entity: zEntityRef })).default([]),
     factions: z.array(z.object({ stateId: z.string().min(1), entity: zEntityRef })).default([]),
     /** V3.2-225 — les pages des routes déjà parcourues, par lien (`a|b|genre`) : une route n'en reçoit jamais deux. */
-    roads: z.array(z.object({ key: z.string().min(1).max(200), entity: zEntityRef })).max(40_000).optional(),
+    roads: z.array(z.object({ key: z.string().min(1).max(200), entity: zEntityRef, /** V4-214 — ses relais déjà nés en page, par rang. */ relais: z.array(z.object({ rang: z.number().int().positive(), nom: z.string().min(1).max(120), entity: zEntityRef })).max(200).optional() })).max(40_000).optional(),
     /** V3.2-194 — les ruines déjà nées en page (par leur emplacement) : une ruine n'en reçoit jamais deux. */
     ruinPages: z.array(z.object({ siteId: z.string().min(1).max(120), entity: zEntityRef })).max(5_000).optional(),
     /** V3.2-194 — les royaumes disparus déjà nés en page : un royaume n'en reçoit jamais deux. */
@@ -31,6 +31,10 @@ export const zGeneratedWorldBlockData = z
     figurePages: z.array(z.object({ figureId: z.string().min(1).max(220), entity: zEntityRef })).max(2_000).optional(),
     /** V3.2-199 — les artefacts déjà nés en page (par leur identifiant `artefact:…`) : un artefact n'en reçoit jamais deux. */
     artefactPages: z.array(z.object({ artefactId: z.string().min(1).max(240), entity: zEntityRef })).max(2_000).optional(),
+    /** V4-43 — les lieux d'aventure dont le personnage a entendu parler (par leur identifiant `lieu:…`), et leur page. */
+    placePages: z.array(z.object({ placeId: z.string().min(1).max(160), entity: zEntityRef })).max(5_000).optional(),
+    /** V4-45 — les récits que le personnage a entendus (le fait, ou `efface:…`), et leur page : un fait n'en reçoit jamais deux. */
+    storyPages: z.array(z.object({ storyId: z.string().min(1).max(400), entity: zEntityRef })).max(5_000).optional(),
     /** V3.2-193 — le résumé compact de l'histoire simulée (spec §7.2) ; absent pour un monde créé avant. */
     history: zHistorySummary.optional(),
     /**

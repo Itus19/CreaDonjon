@@ -6,8 +6,10 @@ import { deriveSeed } from "../worldgen/seed";
 import { sitesWithinKm } from "../worldgen/reveal";
 import type { AbstractWorld } from "../worldgen/world";
 import type { OfferPrice } from "../schemas/blocks/priceList";
+import { denreesAlterees } from "./alterees";
+import { DENREES_ALTEREES, denreeAlteree } from "./denreesAlterees";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import type { CommerceDuMonde, DenreeAuMarche } from "./prix";
+import { facteurEnBonneMonnaie, facteurPourQuiVend, horsDesEtals, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
 import { VENTES_SUIVIES_MAX, type Marchandage, type SensDuMarchandage, type VentesRecentes } from "./memoire";
 
 /**
@@ -32,9 +34,9 @@ export interface DenreeEnGros {
 /**
  * Ce qui se vend en gros. Les prix marqués SRD sont ceux de la table
  * « Marchandises » du SRD 5.1 (CC-BY), au poids ou à la surface ; les autres
- * sont des prix maison, à la mesure de cette table. Pas de drogue (son statut
- * légal vient avec V4-87 et V4-88) ni de bête : une monture s'achète déjà
- * comme un objet de règle.
+ * sont des prix maison, à la mesure de cette table. Pas de bête : une
+ * monture s'achète déjà comme un objet de règle. V4-217 : les drogues suivent
+ * en plus la loi de l'État (`avecLaLoiDesDrogues`).
  */
 export const DENREES_EN_GROS: readonly DenreeEnGros[] = [
   { cle: "ble", famille: "grain", poidsLb: 50, prix: { amount: 5, coin: "sp" } }, // SRD : 1 pc la livre
@@ -57,9 +59,14 @@ export const DENREES_EN_GROS: readonly DenreeEnGros[] = [
   { cle: "teinture_rare", famille: "luxury", nommee: "teinture_rare", poidsLb: 5, prix: { amount: 50, coin: "gp" } },
   { cle: "argent", famille: "precious", poidsLb: 10, prix: { amount: 50, coin: "gp" } }, // SRD : 5 po la livre
   { cle: "ivoire", famille: "precious", nommee: "ivoire", poidsLb: 20, prix: { amount: 100, coin: "gp" } },
+  { cle: "opium", famille: "drugs", nommee: "opium", poidsLb: 5, prix: { amount: 60, coin: "gp" } },
+  { cle: "feuilles_a_macher", famille: "drugs", poidsLb: 10, prix: { amount: 20, coin: "gp" } },
 ];
 
-const PAR_CLE: ReadonlyMap<string, DenreeEnGros> = new Map(DENREES_EN_GROS.map((d) => [d.cle, d]));
+/** V4-103 : les denrées altérées se vendent en gros comme les autres, là où le monde en produit. */
+const ALTEREES_EN_GROS: readonly DenreeEnGros[] = DENREES_ALTEREES.map(({ cle, famille, poidsLb, prix }) => ({ cle, famille, nommee: cle, poidsLb, prix }));
+
+const PAR_CLE: ReadonlyMap<string, DenreeEnGros> = new Map([...DENREES_EN_GROS, ...ALTEREES_EN_GROS].map((d) => [d.cle, d]));
 
 export function denreeEnGros(cle: string): DenreeEnGros | null {
   return PAR_CLE.get(cle) ?? null;
@@ -77,9 +84,10 @@ export function coursDe(commerce: CommerceDuMonde, siteId: string, denree: Denre
   return cote ? { ...cote, denree, prix: prixMultiplie(denree.prix, cote.facteur) } : null;
 }
 
-/** Tous les cours d'une ville, dans l'ordre du catalogue ; vide pour une ville inconnue. Ce qui est en pénurie y est aussi : on le vend cher, on ne l'achète pas. */
+/** Tous les cours d'une ville, dans l'ordre du catalogue ; vide pour une ville inconnue. Ce qui est en pénurie y est aussi : on le vend cher, on ne l'achète pas. Sauf une denrée altérée : où elle n'arrive pas, personne ne sait qu'elle existe (`coursDe` la cote quand même). V4-217 : ce que la loi interdit n'est au cours d'aucun marché ouvert. */
 export function coursDeLaVille(commerce: CommerceDuMonde, siteId: string): Cours[] {
-  return DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []);
+  const alterees = ALTEREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []).filter((c) => c.niveau !== "penurie");
+  return [...DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []), ...alterees].filter((c) => c.politique !== "ban");
 }
 
 // ——— Vendre ———
@@ -185,7 +193,12 @@ export interface RumeurDePrix {
   /** Le jour où la nouvelle est partie de là-bas : elle était vraie ce jour-là. */
   jour: number;
   km: number;
+  /** V4-103 : la nouvelle dit d'où vient une denrée altérée. */
+  origine?: true;
 }
+
+/** V4-103 : tant de rumeurs de prix sur cent parlent plutôt d'une denrée altérée, là où l'on en a entendu parler. */
+const RUMEURS_D_ORIGINE = 30;
 
 /**
  * Ce que disent un marchand, une auberge ou la rue : une ville à portée où une
@@ -209,24 +222,32 @@ export function rumeurDePrix(p: {
 }): RumeurDePrix | null {
   if (!p.world.sites.some((s) => s.id === p.siteId)) return null;
   const kmParJour = kmDuJour("normal", "pied");
+  const rng = new SeededRng(deriveSeed(p.graine, `rumeur-de-prix:${p.siteId}:${Math.floor(p.jour / JOURS_D_UNE_RUMEUR)}`));
+  const tropRecente = (jour: number) => p.depuisLeJour != null && jour < p.depuisLeJour;
+  const proches = sitesWithinKm(p.world, p.siteId, PORTEE_DES_NOUVELLES_KM).filter((x) => x.siteId !== p.siteId).map((x) => ({ ...x, jour: p.jour - Math.max(1, Math.ceil(x.km / kmParJour)) }));
+  const origines = denreesAlterees(p.world).flatMap(({ siteId, cle }): RumeurDePrix[] => {
+    const la = proches.find((x) => x.siteId === siteId);
+    const cote = la && !tropRecente(la.jour) ? p.commerce.nommee(siteId, cle) : null;
+    return la && cote ? [{ siteId, denree: cle, niveau: cote.niveau, jour: la.jour, km: la.km, origine: true }] : [];
+  });
+  if (origines.length > 0 && new SeededRng(deriveSeed(p.graine, "rumeur-d-origine", p.siteId, Math.floor(p.jour / JOURS_D_UNE_RUMEUR))).nextInt(100) < RUMEURS_D_ORIGINE) return origines[rng.nextInt(origines.length)]!;
   const ici = new Map(coursDeLaVille(p.commerce, p.siteId).map((c) => [c.denree.cle, c]));
   const toutes: RumeurDePrix[] = [];
   const bonnes: RumeurDePrix[] = [];
-  for (const { siteId, km } of sitesWithinKm(p.world, p.siteId, PORTEE_DES_NOUVELLES_KM)) {
-    if (siteId === p.siteId) continue;
-    const jour = p.jour - Math.max(1, Math.ceil(km / kmParJour));
-    if (p.depuisLeJour != null && jour < p.depuisLeJour) continue;
+  for (const { siteId, km, jour } of proches) {
+    if (tropRecente(jour)) continue;
     for (const la of coursDeLaVille(p.commerce, siteId)) {
-      if (la.niveau !== "penurie" && la.niveau !== "rare") continue;
+      // V4-87 : on ne conseille à personne d'aller vendre ce que l'État interdit là-bas.
+      // Une denrée altérée est rare partout : la dire de chaque ville noierait les autres nouvelles.
+      if ((la.niveau !== "penurie" && la.niveau !== "rare") || la.politique === "ban" || denreeAlteree(la.denree.cle)) continue;
       const r: RumeurDePrix = { siteId, denree: la.denree.cle, niveau: la.niveau, jour, km };
       toutes.push(r);
       const chezNous = ici.get(la.denree.cle);
-      if (chezNous && chezNous.niveau !== "penurie" && chezNous.facteur < la.facteur * REPRISE_EN_GROS) bonnes.push(r);
+      if (chezNous && !horsDesEtals(chezNous) && facteurEnBonneMonnaie(chezNous) < facteurPourQuiVend(la) * REPRISE_EN_GROS) bonnes.push(r);
     }
   }
   const choix = bonnes.length > 0 ? bonnes : toutes;
   if (choix.length === 0) return null;
-  const rng = new SeededRng(deriveSeed(p.graine, `rumeur-de-prix:${p.siteId}:${Math.floor(p.jour / JOURS_D_UNE_RUMEUR)}`));
   return choix[rng.nextInt(choix.length)];
 }
 

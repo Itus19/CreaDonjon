@@ -46,7 +46,11 @@ function echapper(mot: string): string {
 
 /** L'id du PNJ à qui le joueur parle, ou `null` si ce n'est pas clair. */
 export function npcAddressedBy(playerAction: string, npcs: AddressableNpc[]): string | null {
-  if (npcs.length === 0 || !contientParole(playerAction)) return null;
+  return contientParole(playerAction) ? npcNomme(playerAction, npcs) : null;
+}
+
+/** Le premier PNJ que la phrase nomme, parole ou pas (« Bran, retrouvons-nous demain »). */
+export function npcNomme(playerAction: string, npcs: AddressableNpc[]): string | null {
   const action = normaliser(playerAction);
 
   let meilleur: { id: string; position: number } | null = null;

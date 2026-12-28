@@ -25,6 +25,8 @@ export const zOuvrage = z.object({
   materials_paid_cp: z.number().int().min(0),
   started_day: z.number().int().min(0),
   last_day: z.number().int().min(0).optional(),
+  /** V4-99 : une plante altérée y est entrée ; l'ouvrage donne tant de fois sa quantité. */
+  doses: z.number().int().min(2).max(10).optional(),
   /** À la table : l'outil que le MJ a choisi pour un objet hors liste. */
   tool: z.string().min(1).max(120).optional(),
   /** À la table : le nombre d'aides que le MJ permet (une sinon). */

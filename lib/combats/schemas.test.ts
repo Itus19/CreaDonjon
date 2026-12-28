@@ -75,3 +75,24 @@ describe("V4-166 — rollInitiativeSchema, le d20 de la table", () => {
     expect(rollInitiativeSchema.safeParse({ natural: 12 }).success).toBe(false);
   });
 });
+
+/** V4-211 — les options au jet qui jouent une activation de leur fiche : cochées avec le jet, ou aux dégâts. */
+describe("targetedRollSchema — options au jet", () => {
+  const base = {
+    kind: "attack",
+    actor: { kind: "character", entityId: "11111111-1111-4111-8111-111111111111" },
+    targetId: "22222222-2222-4222-8222-222222222222",
+  };
+  const arme = { kind: "weapon", itemId: "33333333-3333-4333-8333-333333333333" };
+  const option = { rule: "lame-de-braise", option: "frappe" };
+  it("accepte trois options au plus, au jet comme aux dégâts, à l'arme et au sort", () => {
+    for (const schema of [targetedRollSchema, playerTargetedRollSchema]) {
+      expect(schema.safeParse({ ...base, action: { ...arme, options: [option], damageOptions: [option, option, option] } }).success).toBe(true);
+      expect(schema.safeParse({ ...base, kind: "spell_save", action: { kind: "spell", spellKey: "fireball", slotLevel: 3, options: [option] } }).success).toBe(true);
+      expect(schema.safeParse({ ...base, action: { ...arme, options: [option, option, option, option] } }).success).toBe(false);
+    }
+  });
+  it("refuse une option qui voudrait dire elle-même ce qu'elle joue", () => {
+    expect(playerTargetedRollSchema.safeParse({ ...base, action: { ...arme, options: [{ ...option, activation: "boule-de-feu" }] } }).success).toBe(false);
+  });
+});

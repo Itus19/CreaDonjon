@@ -62,6 +62,18 @@ describe("lastUndoableTurn", () => {
     expect(lastUndoableTurn(journal)?.othersInventoryBefore).toBeUndefined();
   });
 
+  it("V4-24 : le sac du personnage relevé avant la récompense d'une quête ne remplace pas celui d'avant le tour", () => {
+    const avantDon = { __v: 1, items: [], containers: [], currency: { pp: 0, gp: 1, ep: 0, sp: 0, cp: 0 } };
+    const apresDon = { ...avantDon, currency: { pp: 0, gp: 9, ep: 0, sp: 0, cp: 0 } };
+    const recompense = ev("w", 2, "world_update", "system", { others_inventory_before: [{ entity_id: "pj", inventory: apresDon }] });
+    const avecDon = lastUndoableTurn([ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null, inventory: avantDon } }), recompense]);
+    expect(avecDon?.before?.inventory).toEqual(avantDon);
+    expect(avecDon?.othersInventoryBefore).toBeUndefined();
+    // Sans échange ce tour, le relevé de la récompense est le seul.
+    const sansDon = lastUndoableTurn([ev("a", 1, "player_action", "player", { undo_before: { entity_id: "pj", runtime: null, scene: null } }), recompense]);
+    expect(sansDon?.othersInventoryBefore).toEqual([{ entity_id: "pj", inventory: apresDon }]);
+  });
+
   it("V3.2-94 : rend les quêtes changées pendant le tour, le plus ancien relevé par bloc", () => {
     const avant = { __v: 1, state: "not_started" };
     const tour = lastUndoableTurn([

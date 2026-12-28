@@ -37,9 +37,8 @@ import { apresLePas, cleDuTour, maniereDuPas } from "@/lib/ui/allureDuTour";
 import JournalDuCombat from "./JournalDuCombat";
 import OrdreDuTourBande from "./OrdreDuTourBande";
 import OrdreDuTourCompact from "./OrdreDuTourCompact";
-import { GestesDeLaJoueuse, OffresDeLaJoueuse } from "./OffresDeLaJoueuse";
-import FenetreDeChute from "./FenetreDeChute";
-import { chuteALaTable } from "@/src/core/rules/enVol";
+import GestesDeLaJoueuse from "./GestesDeLaJoueuse";
+import DemandesDuCombatJoueuse from "@/components/shell/demandes/DemandesDuCombatJoueuse";
 import PlanCombat from "./PlanCombat";
 import { aurasNommees } from "@/lib/ui/ecranBataille";
 import { usePlanReplie } from "@/components/shared/usePlanReplie";
@@ -50,6 +49,7 @@ import { useFilDuCombat } from "./useFilDuCombat";
 import { useLargeurElement } from "./useLargeurElement";
 import { useZonesDurables } from "./useZonesDurables";
 import { lireObstacles } from "@/lib/ui/obstaclesPlan";
+import { cleDeLaLigne } from "@/lib/ui/voletDeCombat";
 import { selleDuVolet } from "@/lib/ui/selleDuVolet";
 import { useSavoirDuChasseur } from "./useSavoirDuChasseur";
 import { useLienDePerception } from "./useLienDePerception";
@@ -156,9 +156,9 @@ export default function EcranDeCombatJoueuse({
   const { items, erreur } = useFilDuCombat(campaignId, ongletActif === "journal" || ongletActif === "fil", `${combat.round}:${combat.turnIndex}:${combat.updatedAt}`, t("historiqueErreur"));
   const entrees = entreesDuJournal(items, combat.createdAt ?? DEPUIS_TOUJOURS, []);
   const nonLus = useNonLusDuFil(aDistance?.feed ?? [], ongletActif === "fil");
-  const effets = zonesEtEffetsJoueuse({ zones, participants, auras: combat.auras ?? [] });
   // V4-173 (esquisse 4A) : le Savoir du chasseur, lu seulement pour une fiche qui porte l'aptitude.
   const savoir = useSavoirDuChasseur(campaignId, savoirDuChasseur && combat.status === "running", combat.updatedAt);
+  const effets = zonesEtEffetsJoueuse({ zones, participants, auras: combat.auras ?? [], savoir });
   // V4-138 (esquisse 3A) : le lien de la Perception transférée, relu quand le round ou le tour change.
   const lienDePerception = useLienDePerception(entityId, campaignId, perceptionTransferee && combat.status === "running", combat.round, combat.turnIndex);
   const bandeauPerception = texteBandeauPerception(lienDePerception, (label) => tj("perceptionTransferee", { label }));
@@ -246,7 +246,7 @@ export default function EcranDeCombatJoueuse({
         <VoletDeCombat
           worldSlug={worldSlug}
           campaignId={campaignId}
-          cible={{ kind: "pj", entityId, entityName }}
+          cible={{ kind: "pj", entityId, entityName, ligne: cleDeLaLigne({ pv: moi.hp?.current ?? null, pvTemporaires: moi.hp?.temp ?? 0, etats: moi.conditions }) }}
           estMj={false}
           etatsDisponibles={etatsDisponibles}
           tour={{
@@ -262,7 +262,7 @@ export default function EcranDeCombatJoueuse({
               ? { onFinir: () => void finirMonTour(moi.id), finDeLaJoueuse: { demandee: combat.finDeTour?.demandee === true || finEnvoyee === cleDuTour(combat) } }
               : {}),
           }}
-          allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id).map((p) => ({ id: p.id, label: p.label }))}
+          allies={participants.filter((p) => p.side === "ally" && p.id !== moi.id && !p.spellObject).map((p) => ({ id: p.id, label: p.label }))}
           apresGeste={onRelire}
           selle={combat.status === "running" ? selleDuVolet(participants.map((p) => ({ id: p.id, label: p.label, conditions: p.conditions, hpCurrent: p.hp?.current ?? null, objetDeSort: p.spellObject === true })), moi.id) : null}
         />
@@ -284,17 +284,8 @@ export default function EcranDeCombatJoueuse({
       <span className="min-w-0 flex-1 truncate">{dernier.texte}</span>
     </button>
   ) : null;
-  // V4-182 (esquisse A) : son PJ tombe du ciel : la même fenêtre que chez le MJ (dés de l'app ou vrais dés).
-  const chuteDuPj = participants.flatMap((p) => {
-    const c = p.id === moiId ? chuteALaTable(p.conditions) : null;
-    return c ? [{ id: p.id, label: p.label, ...c }] : [];
-  });
-  const offres = (
-    <>
-      <OffresDeLaJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} />
-      {combat.status === "running" && chuteDuPj.length > 0 && <FenetreDeChute campaignId={campaignId} combatId={combat.id} chutes={chuteDuPj} onResolue={onRelire} vue="joueuse" />}
-    </>
-  );
+  // V4-203 : ce que le combat lui demande (opportunité, réaction, chute) part dans la fenêtre commune de la page.
+  const offres = <DemandesDuCombatJoueuse campaignId={campaignId} combat={combat} participants={participants} moiId={moiId} onRelire={onRelire} />;
 
   const poignee = (
     <PoigneeVerticale conteneur={centre} fraction={fraction} min={bornes.min} max={bornes.max} onChange={definirFraction} etiquette={tb("poignee")} />
@@ -369,7 +360,8 @@ export default function EcranDeCombatJoueuse({
           </div>
           {ficheOuverte && !voletEnOnglet && (
             <FeuilleDuBas titre={t("maFicheTitre")} titreVisible onFermer={() => setFicheOuverte(false)}>
-              <div className="h-[70dvh]">{volet}</div>
+              {/* V4-166 : une hauteur minimale, pas fixe ; à 70 % d'un petit téléphone, les capsules du haut écrasaient les onglets à zéro. */}
+              <div className="min-h-[70dvh]">{volet}</div>
             </FeuilleDuBas>
           )}
         </>

@@ -1,3 +1,5 @@
+import { tronesApres, type TroneApres } from "./apres";
+import { loisDesTrones } from "./sim/successions";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { seedForGame } from "../gameSeed";
 import { zAbstractWorld, type AbstractWorld } from "../world";
@@ -5,9 +7,11 @@ import type { Chronicle, HistoryEvent } from "./simulate";
 import { chronicleToTimelineEntries } from "./timeline";
 import type { WorldSimState } from "./sim/etat";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
-import { importanceOf, toHistoryEvent, visibiliteApres, type SimEvent } from "./sim/journal";
+import { importanceOf, seRaconte, toHistoryEvent, visibiliteApres, type SimEvent } from "./sim/journal";
+import type { FaitQuiPese } from "./sim/faits";
 import { avancerDesAnnees } from "./sim/pas";
 import { indexerMonde } from "./sim/monde";
+import { ROUTE } from "./sim/routes";
 import { finishCatastrophes } from "./sim/catastrophes";
 import { finishRecoltes } from "./sim/recoltes";
 import { finishGuerres } from "./sim/guerres";
@@ -88,6 +92,8 @@ export interface AbsenceDuMonde {
   autresEtats: { id: string; name: string }[];
   /** Le présent que le jeu lit (V3.2-195), à l'année du retour : famines, épidémies, réfugiés, stabilité, climat. */
   present: NonNullable<HistorySummary["present"]>;
+  /** V4-44 — chaque trône pendant ces années : sa loi, ses fins de règne, ses crises. */
+  trones: Map<string, TroneApres>;
   /** L'écart global de température de la dernière année simulée, en °C. */
   ecartGlobalC: number;
   /** Les villes (de la carte ou non) dont le maître a changé entre le départ et le retour, avec l'année du retour − 1 (`null` : libre ou désertée). */
@@ -165,6 +171,8 @@ export function vivreLAbsence(p: {
   /** La graine de la partie (0 : celle du monde) ; deux parties du même monde ne vivent pas la même suite. */
   graineDePartie: number;
   wiki?: WikiDesVilles;
+  /** V4-220 — les faits de la partie en attente : chacun passe au pas de son année. */
+  faits?: readonly FaitQuiPese[];
   ici: IciDuPersonnage;
 }): AbsenceDuMonde {
   const depart = depuisInstantane(p.instantane);
@@ -174,7 +182,7 @@ export function vivreLAbsence(p: {
   const annees = Math.max(0, p.jusquA - depart.year);
   const debut = depart.year;
   const mondeDeLaPartie = mondeDeLaPartieDe(p.world, p.graineDePartie);
-  const { state, events } = avancerDesAnnees(depart, mondeDeLaPartie, annees);
+  const { state, events } = avancerDesAnnees(depart, mondeDeLaPartie, annees, p.faits ?? []);
 
   const etatsDeLaCarte = new Set(p.world.states.map((s) => s.id));
   const autresEtats = state.states.filter((s) => !etatsDeLaCarte.has(s.id)).map((s) => ({ id: s.id, name: s.name }));
@@ -211,7 +219,8 @@ export function vivreLAbsence(p: {
   const tamis = { startYear: debut, presentYear: Math.max(debut + 1, p.jusquA), etatsDeLaCarte: [...etatsDeLaCarte], citesDeLaCarte: p.world.sites.filter((s) => s.settlement.zone !== "bourg").map((s) => s.id) };
   const gardes = sift(journal, tamis, Math.max(FRISE_MIN, annees * FRISE_PAR_AN));
   const notes = notesDeCause(journal, gardes, p.jusquA);
-  const racontes = [...gardes.map((i) => journal[i]!), ...finsDeLaCarte, ...enCours].sort((a, b) => a.year - b.year);
+  // V4-220 : ce que la partie a changé se raconte toujours, sans passer au tamis.
+  const racontes = [...gardes.map((i) => journal[i]!).filter((e) => e.kind !== "played_fact"), ...events.filter(seRaconte), ...finsDeLaCarte, ...enCours].sort((a, b) => a.year - b.year);
   const entrees = entreesDesEvenements({ racontes, world: p.world, debut, jusquA: p.jusquA, notes, autresEtats, ici: p.ici });
 
   // Les guerres racontées : finies (avec leur vainqueur) ou en cours.
@@ -240,6 +249,7 @@ export function vivreLAbsence(p: {
     populations,
     maitres,
     autresEtats,
+    trones: tronesApres(events, loisDesTrones(state)),
     present: presentApres(mondeDeLaPartie, state, events),
     ecartGlobalC: Math.round(state.climat.global * 100) / 100,
     changementsDeMaitre,
@@ -253,7 +263,7 @@ export function vivreLAbsence(p: {
  * fléau fini juste avant l'absence n'y est plus (le journal ne couvre que
  * l'absence).
  */
-function presentApres(world: AbstractWorld, state: WorldSimState, events: readonly SimEvent[]): NonNullable<HistorySummary["present"]> {
+export function presentApres(world: AbstractWorld, state: WorldSimState, events: readonly SimEvent[]): NonNullable<HistorySummary["present"]> {
   const monde = indexerMonde(world);
   const copie = structuredClone(state);
   const enCours: SimEvent[] = [];
@@ -273,6 +283,36 @@ function presentApres(world: AbstractWorld, state: WorldSimState, events: readon
  * (le monde généré exige une capitale à chaque État). Si le monde ne se
  * valide plus, seules les populations changent.
  */
+/**
+ * V4-214 — les chemins qui ont changé de genre après le présent : la carte du
+ * monde le sait, donc le voyage aussi. Un chemin effacé reste un sentier sur la
+ * carte (on peut toujours s'y risquer) : un lien n'en sort jamais, l'histoire
+ * range les siens dans cet ordre.
+ */
+export function cheminsApresLAbsence(avant: AbstractWorld, state: WorldSimState): Pick<AbstractWorld, "links" | "travelLinks"> {
+  const inchanges = { links: avant.links, ...(avant.travelLinks ? { travelLinks: avant.travelLinks } : {}) };
+  const { routes } = state;
+  if (routes === undefined) return inchanges;
+  const monde = indexerMonde(avant);
+  const cle = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const change = new Map<string, "road" | "trail">();
+  for (let l = 0; l < monde.liens.a.length; l++) {
+    const route = routes.genre[l] === ROUTE;
+    if (monde.liens.carte[l] === 1 && route !== (monde.liens.route[l] === 1)) change.set(cle(monde.siteIds[monde.liens.a[l]], monde.siteIds[monde.liens.b[l]]), route ? "road" : "trail");
+  }
+  if (change.size === 0) return inchanges;
+  const refaire = (liens: AbstractWorld["links"]): AbstractWorld["links"] => {
+    const genres = new Set(liens.map((l) => `${cle(l.a, l.b)}|${l.kind}`));
+    return liens.flatMap((lien) => {
+      const vers = change.get(cle(lien.a, lien.b));
+      if (vers === undefined || lien.kind === "sea" || lien.kind === vers) return [lien];
+      // Le lien du nouveau genre existe déjà (une carte peut donner une route et un sentier) : celui-ci s'y fond.
+      return genres.has(`${cle(lien.a, lien.b)}|${vers}`) ? [] : [{ ...lien, kind: vers }];
+    });
+  };
+  return { links: refaire(avant.links), ...(avant.travelLinks ? { travelLinks: refaire(avant.travelLinks) } : {}) };
+}
+
 function mondeApresLAbsence(
   avant: AbstractWorld,
   state: WorldSimState,
@@ -306,7 +346,7 @@ function mondeApresLAbsence(
     if (garde) garde.stateId = etat.id;
     return etat;
   });
-  const candidat: AbstractWorld = { ...avant, sites, states, anchors };
+  const candidat: AbstractWorld = { ...avant, ...cheminsApresLAbsence(avant, state), sites, states, anchors };
   const valide = zAbstractWorld.safeParse(candidat);
   const world = valide.success
     ? valide.data

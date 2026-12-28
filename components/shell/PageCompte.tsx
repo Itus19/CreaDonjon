@@ -10,6 +10,7 @@ import PasswordForm from "./PasswordForm";
 import MyInvitePanel from "./MyInvitePanel";
 import DeleteAccountSection from "./DeleteAccountSection";
 import FournisseurIaSection from "./FournisseurIaSection";
+import AppInstalleeSection from "./AppInstalleeSection";
 
 const idSection = (s: SectionCompte) => `compte-section-${s}`;
 
@@ -22,7 +23,7 @@ const idSection = (s: SectionCompte) => `compte-section-${s}`;
 export default function PageCompte({ compte, apparence }: { compte: DonneesCompte; apparence?: ReactNode }) {
   const t = useTranslations("compte");
   const avecApparence = apparence != null;
-  const sections = entreesSommaire({ aRejointParUnLien: compte.invite !== null, avecApparence });
+  const sections = entreesSommaire({ aRejointParUnLien: compte.invite !== null, avecApparence, avecApp: compte.appAInstaller !== null });
   const [active, setActive] = useState<SectionCompte>(sections[0] ?? "identite");
   const visibles = useRef(new Set<SectionCompte>());
   const cle = sections.join(",");
@@ -60,7 +61,7 @@ export default function PageCompte({ compte, apparence }: { compte: DonneesCompt
   }
 
   const libelle = (s: SectionCompte) => t(`sections.${s}`);
-  const libelleCourt = (s: SectionCompte) => (s === "invitation" || s === "suppression" ? t(`sectionsCourt.${s}`) : libelle(s));
+  const libelleCourt = (s: SectionCompte) => (s === "invitation" || s === "suppression" || s === "app" ? t(`sectionsCourt.${s}`) : libelle(s));
 
   const parties = partiesContexte(compte.contexte).map((p) =>
     p.cle === "mene"
@@ -149,6 +150,7 @@ export default function PageCompte({ compte, apparence }: { compte: DonneesCompt
       </>
     ),
     ia: <FournisseurIaSection />,
+    app: compte.appAInstaller ? <AppInstalleeSection version={compte.appAInstaller} /> : null,
     suppression: <DeleteAccountSection mondesPossedes={compte.mondesPossedes} />,
   };
 

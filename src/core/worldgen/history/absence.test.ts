@@ -4,7 +4,7 @@ import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { grandMonde } from "./grandMondeEssai";
 import { simulateHistory } from "./simulate";
-import { appliquerLeWiki, fusionnerEntrees, vivreLAbsence, type IciDuPersonnage } from "./absence";
+import { appliquerLeWiki, cheminsApresLAbsence, fusionnerEntrees, vivreLAbsence, type IciDuPersonnage } from "./absence";
 import { compresserInstantane, decompresserInstantane, depuisInstantane, versInstantane } from "./sim/instantane";
 import { runSimulation } from "./sim/pas";
 
@@ -86,7 +86,8 @@ describe("vivreLAbsence (V3.2-196) : l'absence par le pas de l'histoire", () => 
   it("une absence de dix ans sur un grand monde : catastrophes, migrations, guerres avec effets, frise triée et visibilité", () => {
     const monde = grandMonde();
     const snap = versInstantane(runSimulation(monde, { years: 300, instantane: true }).instantane!);
-    const r = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 3, ici: nulle });
+    // V4-87 : la graine 3 vit désormais dix ans de paix ; sept graines sur huit ont leur guerre.
+    const r = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 4, ici: nulle });
     const sortes = new Set(r.events.map((e) => e.kind));
     expect([...sortes].some((k) => ["epidemic", "flood", "fire", "earthquake", "storm", "locusts", "eruption", "famine", "drought"].includes(k))).toBe(true);
     expect(r.populations.some((p) => p.apres !== p.avant)).toBe(true);
@@ -96,7 +97,7 @@ describe("vivreLAbsence (V3.2-196) : l'absence par le pas de l'histoire", () => 
     expect(r.entrees.some((e) => e.id.includes("ruler_death"))).toBe(false);
     // Personne nulle part : seul ce qui vaut 8 et plus est public.
     const ici = { etat: monde.states[0]!.id, villesConnuesProches: new Set<string>() };
-    const vu = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 3, ici });
+    const vu = vivreLAbsence({ world: monde, instantane: snap, jusquA: monde.presentYear + 10, graineDePartie: 4, ici });
     const publiques = (es: TimelineEntry[]) => es.filter((e) => e.visibility.level === "public").length;
     expect(publiques(vu.entrees)).toBeGreaterThanOrEqual(publiques(r.entrees));
   });
@@ -152,5 +153,19 @@ describe("instantané gardé compressé", () => {
 
   it("refuse un instantané illisible", async () => {
     await expect(decompresserInstantane({ __v: 1, derniereAnnee: 1, gz: "AAAA" })).rejects.toThrow();
+  });
+});
+
+describe("les chemins après le présent (V4-214)", () => {
+  it("un sentier devenu une route l'est sur la carte ; sans changement, la carte ne bouge pas", () => {
+    const { state, monde } = runSimulation(MONDE_ESSAI, { years: 300 });
+    expect(cheminsApresLAbsence(MONDE_ESSAI, state).links).toBe(MONDE_ESSAI.links);
+    const l = Array.from(monde.liens.route).indexOf(0);
+    const change = structuredClone(state);
+    change.routes!.genre[l] = 2;
+    const [a, b] = [monde.siteIds[monde.liens.a[l]], monde.siteIds[monde.liens.b[l]]];
+    const { links } = cheminsApresLAbsence(MONDE_ESSAI, change);
+    expect(links).toHaveLength(MONDE_ESSAI.links.length);
+    expect(links.find((x) => [x.a, x.b].includes(a) && [x.a, x.b].includes(b))?.kind).toBe("road");
   });
 });

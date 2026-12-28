@@ -13,10 +13,14 @@ import {
   porteUneTrousseDEmpoisonneur,
   verifierFrappes,
   SNEAK_ATTACK,
+  MAIN_DU_MAGE,
+  prochesDeLaMainDuMage,
   type FrappeMalicieuse,
   type RefusDeFrappe,
 } from "@/src/core/rules/roublard";
-import { getCombatParticipantById } from "@/src/server/repos/combats";
+import { getCombatParticipantById, listCombatParticipants } from "@/src/server/repos/combats";
+import { estObjetDeSort, objetDeSortDe } from "@/src/core/rules/targeting";
+import { distance } from "@/src/core/rules/geometry";
 import { listBlocksByTypeForEntities } from "@/src/server/repos/blocks";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -78,6 +82,24 @@ export async function frappesALaPose(
 }
 
 /**
+ * V4-197 (Omniprésence) — la seconde cible du Croc-en-jambe en solo : l'ennemi debout le plus proche de la main du mage
+ * du roublard, à 1,50 m d'elle sur le plan. Sans main du mage au combat, aucune ; une main sans place sur le plan (le
+ * solo sans plan) laisse le premier autre ennemi debout, comme la table laisse le MJ trancher. Coût : les lignes du
+ * combat (une lecture), seulement avec l'aptitude.
+ */
+async function secondeCibleSolo(supabase: TypedClient, p: { ctx: CharacterActionContext; combatId: string; cibleId: string }): Promise<{ id: string; label: string } | null> {
+  const lignes = await listCombatParticipants(supabase, p.combatId);
+  const soi = lignes.find((l) => l.entity_id === p.ctx.entityId);
+  const main = soi ? objetDeSortDe(lignes, soi.id, MAIN_DU_MAGE) : null;
+  if (!soi || !main) return null;
+  const ennemis = lignes.filter((l) => l.id !== p.cibleId && l.id !== soi.id && l.is_ally !== soi.is_ally && !estObjetDeSort(l) && (l.hp_current ?? 1) > 0);
+  const place = main.pos_x !== null && main.pos_y !== null ? { x: Number(main.pos_x), y: Number(main.pos_y) } : null;
+  const loin = (l: (typeof ennemis)[number]) => (place && l.pos_x !== null && l.pos_y !== null ? distance({ x: Number(l.pos_x), y: Number(l.pos_y) }, place) : Number.POSITIVE_INFINITY);
+  const proches = prochesDeLaMainDuMage(ennemis, main).sort((a, b) => loin(a) - loin(b));
+  return proches[0] ? { id: proches[0].id, label: proches[0].label } : null;
+}
+
+/**
  * Aux dégâts, une fois l'Attaque sournoise jouée : chaque frappe est jouée
  * comme la variante de l'activation Frappe malicieuse (sauvegarde de la cible
  * lancée par le serveur, état, effet qui dure), sans coût d'action ; le Repli
@@ -125,6 +147,26 @@ export async function jouerFrappes(
       continue;
     }
     faits.push(`${fiche.nom} : ${r.changes.length > 0 ? r.changes.join(" ") : "jouée"}`);
+    // V4-197 (Omniprésence) : en solo, le Croc-en-jambe vise d'office aussi l'ennemi le plus proche de la main du mage
+    // du roublard, à 1,50 m d'elle (le plan le dit) ; sans main posée ni place, pas de seconde cible.
+    if (f === "trip" && p.ctx.sheet.tripSecondTarget && ligne) {
+      const seconde = await secondeCibleSolo(supabase, { ctx: p.ctx, combatId: ligne.combat_id, cibleId: ligne.id });
+      if (seconde) {
+        const r2 = await activateFeature(supabase, {
+          entityId: p.ctx.entityId,
+          campaignId: p.campaignId,
+          ruleKey: "rogue-cunning-strike",
+          activationId: "cunning-strike",
+          variantId: "trip",
+          targetParticipantIds: [seconde.id],
+          callerId: p.callerId,
+          callerIsGm,
+          locale: p.locale,
+          skipBudget: true,
+        });
+        faits.push(r2.ok ? `Omniprésence, ${fiche.nom} sur ${seconde.label} : ${r2.changes.length > 0 ? r2.changes.join(" ") : "jouée"}` : `Omniprésence non jouée (${r2.reason}).`);
+      }
+    }
     if (f === "withdraw") await poserRepli(supabase, { campaignId: p.campaignId, actor: { entityId: p.ctx.entityId }, callerIsGm });
   }
   return faits;

@@ -1623,6 +1623,32 @@ function grantedSpellsBlock(category: string, entryIndex: string, baseSystem: st
 }
 
 /**
+ * V4-211 (brique A14, ADR 0190) — Ce qu'une règle propose de cocher au moment d'un jet (Témérité, Métamagie…),
+ * écrit à la main d'après le texte (`data/srd/roll-options-2024.json`). Une fiche saisie mais jamais rencontrée
+ * arrête l'import complet : ses pastilles manqueraient à l'écran sans un mot. Propre au SRD 2024.
+ */
+const SRD_ROLL_OPTIONS: Record<string, { options?: unknown[] }> = JSON.parse(
+  readFileSync(resolve(process.cwd(), "data/srd/roll-options-2024.json"), "utf-8")
+);
+const mergedRollOptions = new Set<string>();
+
+function rollOptionsBlock(category: string, entryIndex: string, baseSystem: string): EntryBlock | null {
+  // Un index peut désigner aussi un équipement ou une sous-espèce (V3.1-167, V4-118) : seules les fiches qui se jouent.
+  if (baseSystem !== "dnd_srd_52" || !["Features", "Feats", "Traits", "Spells"].includes(category) || entryIndex.startsWith("_")) return null;
+  const authored = SRD_ROLL_OPTIONS[entryIndex];
+  if (!authored?.options) return null;
+  const data = validateBlockData("roll_options", { options: authored.options }) as SrdRecord;
+  mergedRollOptions.add(entryIndex);
+  return { block_type: "roll_options", display: { label: "Options au jet", layout: "key_values" }, data, display_order: 222 };
+}
+
+function assertRollOptionsMerged(baseSystem: string): void {
+  if (baseSystem !== "dnd_srd_52") return;
+  const missing = Object.keys(SRD_ROLL_OPTIONS).filter((k) => !k.startsWith("_") && !mergedRollOptions.has(k));
+  if (missing.length > 0) throw new Error(`roll-options-2024.json : fiches introuvables dans ${baseSystem} : ${missing.join(", ")}`);
+}
+
+/**
  * Tous les champs du schema sont optionnels (V1-D1) : `null` seulement si
  * aucun n'a pu etre rempli, pour eviter un bloc "present" mais vide de sens
  * (qui masquerait a tort le signal "regle incomplete").
@@ -2837,6 +2863,8 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
         t.blocks.push(...playableBlocks(category, String(item.index), config.baseSystem));
         const granted = grantedSpellsBlock(category, String(item.index), config.baseSystem);
         if (granted) t.blocks.push(granted);
+        const auJet = rollOptionsBlock(category, String(item.index), config.baseSystem);
+        if (auJet) t.blocks.push(auJet);
         mergeClassSpellcasting(category, String(item.index), config.baseSystem, t.blocks);
         mergeStandardArray(category, String(item.index), config.baseSystem, t.blocks);
         mergeSpellEffects(category, String(item.index), config.baseSystem, t.blocks);
@@ -2879,6 +2907,7 @@ async function importSrdVersion(config: SrdVersionConfig): Promise<ImportResult>
     assertSpellTargetsMerged(config.baseSystem);
     assertSpellEffectsMerged(config.baseSystem);
     assertStandardArrayMerged(config.baseSystem);
+    assertRollOptionsMerged(config.baseSystem);
   }
 
   // V3.1-115 : la fiche des regles de personnage, absente du JSON du SRD.

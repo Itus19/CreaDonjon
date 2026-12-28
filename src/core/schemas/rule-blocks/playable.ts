@@ -69,6 +69,11 @@ export const zRuleResource = z.object({
   last_charge: zLastCharge.optional(),
   /** ADR 0095 : regagner une utilisation en dépensant autre chose. Absent : seulement au repos. */
   regain: zResourceRegain.optional(),
+  /**
+   * V4-197 (Présage) : à chaque Repos long, le serveur lance un dé de ces faces et le note (`valeur:<clé>` dans l'état
+   * de jeu) ; les formules le lisent (`resource.<clé>.value`). L'utilisation le dépense, le repos suivant en tire un autre.
+   */
+  rest_value: z.object({ faces: z.number().int().min(2).max(100) }).strict().optional(),
   /** V3.1-132 : le passage du texte de la règle dont vient la brique (surligné à côté de l'éditeur). */
   passage: zPassage.optional(),
 });
@@ -102,6 +107,11 @@ const zActivationCost = z.object({
       pact: z.literal(true).optional(),
     })
     .optional(),
+  /**
+   * V4-197 (Égide arcanique) : une aptitude qui dépense un emplacement au choix, d'au moins `min_level` (ordinaire, ou
+   * de pacte à son niveau) ; les formules lisent son niveau (`slot.level`). Sans choix, le plus bas qui reste.
+   */
+  any_slot: z.object({ min_level: z.number().int().min(1).max(9) }).strict().optional(),
   /** V3.1-182 (ADR 0078) : un objet de l'inventaire consommé (fiole, munition), par sa clé de règle. */
   consume_item: z.object({ key: z.string().min(1), count: z.number().int().min(1).max(100) }).optional(),
 });
@@ -121,6 +131,8 @@ export const zCastOption = z.object({
   replaces_slot: z.literal(true).optional(),
   /** V4-197 (Sorcellerie psionique) : ni composante verbale ni somatique (la matérielle reste si elle a un coût ou est détruite). */
   no_components: z.literal(true).optional(),
+  /** V4-197 (Créatures fantasmagoriques) : la créature que le sort convoque n'a que la moitié de ses points de vie. */
+  summon_hp: z.literal("half").optional(),
 });
 export type CastOption = z.infer<typeof zCastOption>;
 
@@ -135,7 +147,8 @@ export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as co
  * `damage_against_ally` (V4-197, Champ protecteur) : les dégâts que subit un allié ou soi-même, d'une attaque ou non ;
  * sa portée (`range`) se mesure jusqu'à la créature blessée.
  */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any"] as const;
+// V4-197 (Comme par hasard) : `other`, le jet d'une autre créature, alliée ou non.
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any", "other"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
@@ -252,6 +265,19 @@ export const zSpellCastTrigger = z.object({
   cantrip: z.literal(true).optional(),
   /** V4-197 : seulement après un sort qui rend des points de vie (le Calice de la Forme stellaire). */
   heals: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : en solo, jouée d'office après le sort ; à la table, proposée comme les autres. */
+  automatic: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : seulement un sort de la liste de cette classe (`sorcerer`), lue sur sa fiche (`spell_casting.classes`). */
+  class_list: z.string().min(1).max(40).optional(),
+  /** V4-197 (Foulée des fées) : seulement après l'un de ces sorts (leurs clés : `misty-step`). */
+  spells: z.array(z.string().min(1)).min(1).max(20).optional(),
+  /** V4-197 (Magie envoûtante) : seulement un sort lancé par l'action (son temps d'incantation), pas l'action Bonus ni la Réaction. */
+  action_cast: z.literal(true).optional(),
+  /**
+   * V4-197 (Âme radiante) : seulement un sort qui inflige des dégâts de l'un de ces types (`radiant`, `fire`) : celui de
+   * sa formule, ou l'énergie choisie ou transmutée au lancer ; un sort sans type connu n'en propose pas.
+   */
+  damage_types: z.array(z.string().min(1)).min(1).max(13).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -274,12 +300,13 @@ export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
  */
 /** V4-197 (Déplacement exaltant) : `turn_ended`, une autre créature finit son tour (à `range` de celui qui réagit). */
 /** V4-197 (Branches de l'arbre) : `turn_started`, une autre créature commence son tour (à `range` de celui qui réagit). */
-export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended", "turn_started"] as const;
+/** V4-197 (Vengeance aveuglante) : `death_save`, on est sur le point de faire un jet contre la mort (en solo, joué avant le jet). */
+export const REACTION_EVENTS = ["spell_cast", "leaves_reach", "enters_reach", "attacked", "damaged", "drops_to_zero", "initiative", "turn_ended", "turn_started", "death_save"] as const;
 export type ReactionEvent = (typeof REACTION_EVENTS)[number];
 export const EVENT_SUBJECTS = ["self", "ally", "enemy", "any"] as const;
 export type EventSubject = (typeof EVENT_SUBJECTS)[number];
 /** Les événements que l'on subit soi-même : leur sujet est toujours `self`. */
-const EVENEMENTS_SUR_SOI: readonly ReactionEvent[] = ["damaged", "drops_to_zero", "initiative"];
+const EVENEMENTS_SUR_SOI: readonly ReactionEvent[] = ["damaged", "drops_to_zero", "initiative", "death_save"];
 
 export const zEventTrigger = z
   .object({
@@ -294,9 +321,11 @@ export const zEventTrigger = z
     if (t.targets_self && t.event !== "spell_cast") ctx.addIssue({ code: "custom", message: "« targets_self » ne vaut que pour un sort lancé." });
     // V4-197 (Revitalisation) : la chute à 0 PV d'un allié à portée, que l'on rattrape.
     const chuteDUnAllie = t.event === "drops_to_zero" && t.subject === "ally";
-    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
+    // V4-197 (Vengeance aveuglante) : le jet contre la mort d'un allié à portée, que l'on relève avant.
+    const mourantAllie = t.event === "death_save" && t.subject === "ally";
+    if (EVENEMENTS_SUR_SOI.includes(t.event) && t.subject !== "self" && !chuteDUnAllie && !mourantAllie) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » se subit soi-même : son sujet est « self ».` });
     if (!EVENEMENTS_SUR_SOI.includes(t.event) && t.subject === "self" && t.event !== "attacked") ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » est fait par une autre créature.` });
-    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative") && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
+    if (((t.event === "drops_to_zero" && !chuteDUnAllie) || t.event === "initiative" || (t.event === "death_save" && !mourantAllie)) && t.range) ctx.addIssue({ code: "custom", message: `L'événement « ${t.event} » n'a pas de portée.` });
   });
 export type EventTrigger = z.infer<typeof zEventTrigger>;
 
@@ -373,10 +402,17 @@ export const zRollOperation = z.discriminatedUnion("op", [
   /** `advantage` (V4-145, Contre-charme) : la relance a l'Avantage — deux d20, le meilleur gardé. */
   z.object({ op: z.literal("reroll"), bonus: zFormulaNode.optional(), advantage: z.literal(true).optional() }),
   z.object({ op: z.literal("set_natural"), value: z.number().int().min(1).max(20) }),
+  /** V4-197 (Présage) : le d20 remplacé par un nombre lu (un dé noté au Repos long : `resource.<clé>.value`). */
+  z.object({ op: z.literal("replace_natural"), value: zFormulaNode }),
   /** V4-197 (Éclat protecteur) : le Désavantage imposé au jet — un second d20, le plus bas gardé. */
   z.object({ op: z.literal("impose_disadvantage") }),
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
   z.object({ op: z.literal("straight") }),
+  /**
+   * V4-197 (Marée du chaos : l'Avantage « avant de lancer le d20 ») : un second d20, le plus haut gardé — la même loi
+   * qu'un jet à l'Avantage. Au Désavantage, les deux s'annulent (un d20 neuf) ; déjà à l'Avantage, rien ne change.
+   */
+  z.object({ op: z.literal("grant_advantage") }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
@@ -414,8 +450,15 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("replace_mastery"), mastery: z.enum(["push", "sap", "slow"]) }),
   /** V4-133 (Faveur de prouesse martiale, Visée infaillible) : l'attaque ratée touche, sans devenir un critique. */
   z.object({ op: z.literal("force_hit") }),
+  /** V4-197 (Calque illusoire) : l'attaque qui touche rate (un critique aussi). */
+  z.object({ op: z.literal("force_miss") }),
   /** V4-172 (Déviation d'assaut) : les dégâts totaux de l'attaque diminuent de la formule, jamais sous 0. */
   z.object({ op: z.literal("reduce_damage"), formula: zFormulaNode }),
+  /**
+   * V4-197 (Égide projetée) : le réservoir de celui qui réagit (`reservoir.ts`, la clé de sa règle) prend ces dégâts à la
+   * place de la cible, après les défenses de la cible ; le reste passe.
+   */
+  z.object({ op: z.literal("reservoir_takes"), key: z.string().regex(/^[a-z0-9-]{1,60}$/) }),
   /**
    * V4-197 (Défense glorieuse, Esprit de la vengeance) : dans la même réaction, une attaque avec l'arme en main de
    * celui qui réagit contre l'auteur du jet (`against: "roller"`), jouée après le jet ; `if_missed` : seulement si
@@ -435,8 +478,10 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   add_die: REACTION_ROLLS,
   reroll: ["attack", "save", "check", "d20"],
   set_natural: ["attack", "save", "check", "d20"],
+  replace_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
   straight: ["attack", "save", "check", "d20"],
+  grant_advantage: ["attack", "save", "check", "d20"],
   floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
@@ -447,7 +492,9 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   reroll_weapon_dice: ["damage"],
   replace_mastery: ["attack"],
   force_hit: ["attack"],
+  force_miss: ["attack"],
   reduce_damage: ["damage"],
+  reservoir_takes: ["damage"],
   weapon_attack: ["attack"],
   convert_damage: ["damage"],
 };
@@ -516,6 +563,11 @@ export const zActivation = z.object({
    * (Frappe soudaine) : une nouvelle attaque, avec l'arme tenue, contre une autre créature à cette distance de la cible
    * (`autresPresDeLaCible`), choisie dans la fenêtre ; sans suite (l'attaque est la suite), sur une attaque ou ses dégâts.
    */
+  /**
+   * V4-197 (Charmantes défenses) : la suite vise l'auteur du jet (l'assaillant), jouée APRÈS le jet modifié par les
+   * réactions ; elle lit `roll.total` (les dégâts tels qu'ils restent). Sur des dégâts subis d'une créature seulement.
+   */
+  follow_up_roller: z.literal(true).optional(),
   follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) }), z.object({ around_m: z.number().positive().max(9) }), z.object({ seen_within_m: z.number().positive().max(36) }), z.object({ attack_within_m: z.number().positive().max(9) })]).optional(),
   /**
    * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
@@ -529,6 +581,11 @@ export const zActivation = z.object({
    */
   token_only: z.literal(true).optional(),
   /**
+   * V4-247 (Chaudron bouillonnant de Tasha : « les potions non bues disparaissent si vous relancez le sort ») : jouée,
+   * l'activation reprend des sacs des personnages de la partie les objets que sa règle avait fait apparaître (`give_item`).
+   */
+  clears_conjured: z.literal(true).optional(),
+  /**
    * V4-197 (Bastion de loi : « dépenser un ou plusieurs de ces dés ») : jouée par un jeton, elle en dépense tant d'usages
    * d'un coup, et n'est offerte que s'il en reste assez ; absent : un usage.
    */
@@ -538,6 +595,12 @@ export const zActivation = z.object({
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
    */
   keeps_replaced_duration: z.literal(true).optional(),
+  /**
+   * V4-197 (Foulée des fées : « chaque fois que vous lancez ce sort, l'un des effets suivants ») : jouée juste après une
+   * téléportation de qui agit par l'une de ces règles (`misty-step`, ou l'aptitude qui la lance) ; sur un plan, elle
+   * demande la place de départ notée à la téléportation et la consomme (une seule option par téléportation).
+   */
+  after_teleport: z.object({ rules: z.array(z.string().min(1)).min(1).max(10) }).strict().optional(),
   /** V4-197 (Carte stellaire : « un rite de 1 heure ») : refusée en plein combat. */
   out_of_combat: z.literal(true).optional(),
   /**

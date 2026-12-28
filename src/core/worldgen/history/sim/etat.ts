@@ -1,11 +1,19 @@
+import type { EditsSim } from "./edits";
 import type { AbstractWorld } from "../../world";
 import { gauss, rngOf } from "./couches";
 import type { MondeSim } from "./monde";
 import { LENT_ECART_TYPE } from "./climat";
+import type { FacteurDInstabilite } from "./journal";
 import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
+import type { ReponsesSim } from "./reponses";
+import type { SuccessionsSim } from "./trones";
+import type { TerresSim } from "./terres";
+import type { PuissancesSim } from "./puissances";
+import type { ViolencesSim } from "./violences";
+import type { ViceSim } from "./vice";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -35,6 +43,8 @@ export interface PopulationSim {
   lignees?: number[];
   /** Année de fondation (ou de refondation) ; `null` : jamais fondée. */
   fondeeEn: (number | null)[];
+  /** V4-232 — `fondeeEn` est une refondation : le journal l'écrit sous un autre genre, et une colonie doit citer le bon. Absent d'un instantané écrit avant. */
+  refondee?: boolean[];
   /** Année où la ville a été désertée, et pourquoi ; `null` : jamais. */
   ruinee: (number | null)[];
   causeDeRuine: (string | null)[];
@@ -130,7 +140,9 @@ export interface EpidemieSim {
   malades: number;
   /** Les morts, en personnes. */
   morts: number;
-  cause: "densite" | "famine" | "guerre";
+  cause: "densite" | "famine" | "guerre" | "personnage" | "vie_du_monde";
+  /** V4-220 — le fait de la partie qui l'a apportée (`fleau_porte`). */
+  fait?: string;
 }
 
 /**
@@ -170,8 +182,14 @@ export const FLEAUX_GARDES = 8;
 
 export function retenirFleau(memoire: Fleau[], fleau: Fleau): void {
   if (memoire.length >= FLEAUX_GARDES && (memoire[memoire.length - 1]?.[2] ?? 0) >= fleau[2]) return;
+  // La mémoire est toujours triée (la plus forte d'abord, puis la plus ancienne) : on glisse le nouveau à sa place, sans tri.
+  let k = memoire.length;
   memoire.push(fleau);
-  memoire.sort((a, b) => b[2] - a[2] || a[0] - b[0]);
+  while (k > 0 && (memoire[k - 1][2] < fleau[2] || (memoire[k - 1][2] === fleau[2] && memoire[k - 1][0] > fleau[0]))) {
+    memoire[k] = memoire[k - 1];
+    k -= 1;
+  }
+  memoire[k] = fleau;
   if (memoire.length > FLEAUX_GARDES) memoire.length = FLEAUX_GARDES;
 }
 
@@ -191,7 +209,7 @@ export interface StateSim {
   /** V3.2-190, V3.2-191 — la stabilité, 0 à 1 (spec §5.6). */
   stabilite: number;
   /** V3.2-191 — le terme qui pèse le plus sur la stabilité (la cause d'une révolte ou d'une chute), `null` s'il n'y en a pas. */
-  causeStabilite: string | null;
+  causeStabilite: FacteurDInstabilite | null;
   /** V3.2-191 — un État du passé : absent de la carte, né des villes libres du départ. */
   passe: boolean;
   naissance: number | null;
@@ -253,6 +271,25 @@ export interface EconomieSim {
   ereDisette: number[];
 }
 
+/** V4-48 — la monnaie et la dette, par État (`monnaie.ts`). */
+export interface MonnaieSim {
+  /** Le métal des pièces : 1, bon ; 0,5, moitié moins. */
+  titre: number[];
+  /** Le niveau des prix : 1, l'ordinaire ; il rejoint `1 / titre`. */
+  prix: number[];
+  /** L'année où la dette en cours a commencé, et la ville qui a prêté (−1 : personne). */
+  detteEn: (number | null)[];
+  creanciere: number[];
+  /** L'année où la dernière altération a commencé. */
+  altereeEn: (number | null)[];
+  /** Après un défaut, plus personne ne prête avant cette année. */
+  creditFermeJusqua: (number | null)[];
+  /** La dernière prise de pouvoir d'une créancière : l'identifiant de l'événement. */
+  priseDuPouvoir: (string | null)[];
+  /** La dernière révolte fiscale. */
+  revolteEn: (number | null)[];
+}
+
 /** V3.2-191 (deuxième partie) — une guerre en cours, jouée année par année. */
 export interface GuerreSim {
   /** Les chefs des deux camps (indices d'États) : l'attaquant, puis le défenseur. */
@@ -266,13 +303,17 @@ export interface GuerreSim {
   /** Positif : l'attaquant mène. */
   score: number;
   lassitude: [number, number];
+  /** V4-45 — les morts de chaque camp depuis le début ; absent d'une guerre ouverte avant ce ticket (instantané). */
+  pertes?: [number, number];
   /** Les villes de chaque chef au début de la guerre. */
   villesAuDebut: [number, number];
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `ressource`, `foi`, `commerce`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "ressource" | "foi" | "commerce" | null;
+  /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
+  convoitee?: string;
   because: string[];
   /** Les paires d'États (clés `a|b`) réservées dans `busy`, prolongées chaque année de guerre. */
   cles: string[];
@@ -327,8 +368,39 @@ export interface WorldSimState {
   religions?: ReligionsSim;
   /** V4-35 — les mœurs ; absentes quand la couche est coupée. */
   moeurs?: MoeursSim;
+  /** V4-214 — ce que le trafic laisse sur les liens de terre ; absent d'un instantané écrit avant. */
+  routes?: RoutesSim;
+  /** V4-36 — les traces que les crises ont laissées ; absentes quand la couche est coupée. */
+  reponses?: ReponsesSim;
+  /** V4-40 — l'usure des terres (absente sans la couche, et d'un instantané écrit avant). */
+  terres?: TerresSim;
+  /** V4-44 — la loi de succession de chaque État, ses régences, ses crises et ses mariages (absentes sans les couches des règnes et de la politique). */
+  successions?: SuccessionsSim;
+  /** V4-50 — ce que la violence a marqué, ville par ville (absent sans la couche, et d'un instantané écrit avant). */
+  violences?: ViolencesSim;
+  /** V4-42 — les puissances, la magie et les terres marquées (absentes sans la couche, et d'un instantané écrit avant). */
+  puissances?: PuissancesSim;
+  /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
+  monnaie?: MonnaieSim;
+  /** V4-87 — les édits en vigueur, par État ; absents quand la couche est coupée. */
+  edits?: EditsSim;
+  /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
+  vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
+}
+
+/**
+ * V4-214 (spec §13.2) — les liens de terre, dans l'ordre de `MondeSim.liens`.
+ * Le trafic de l'année n'est jamais gardé : seulement sa moyenne lente et ce
+ * qu'elle a fait du chemin.
+ */
+export interface RoutesSim {
+  usage: number[];
+  /** 0 effacé, 1 sentier, 2 route. */
+  genre: number[];
+  /** L'année du dernier changement de genre : jamais deux en vingt ans. */
+  depuis: number[];
 }
 
 /**
@@ -342,6 +414,8 @@ export interface WorldSimState {
 export interface RattrapageSim {
   faitJusqua: number[];
   frappes: Array<[string, number, number]>;
+  /** V4-220 — les faits de la partie déjà comptés cette année, `[identifiant, force comptée]` : le pas annuel ne fait que le reste. */
+  faits?: Array<[string, number]>;
 }
 
 /** Les saisons de l'année `year` déjà faites par le rattrapage pour la ville `i` (0 à 4). */
@@ -362,6 +436,57 @@ export function pairKey(a: string, b: string): string {
 export function reserve(state: WorldSimState, a: string, b: string, from: number, to: number): void {
   const key = pairKey(a, b);
   state.busy.set(key, [...(state.busy.get(key) ?? []), [from, to]]);
+  oublierLesGuerresLues(state);
+}
+
+/** V4-233 — les guerres d'une année, lues une fois dans `busy` : les paires (`pairKey`) en guerre, celles dont une période commence cette année, celles dont une a fini l'an passé. */
+export interface GuerresDUneAnnee {
+  annee: number;
+  enCours: string[];
+  commencees: string[];
+  finies: string[];
+}
+
+const guerresLues = new WeakMap<WorldSimState["busy"], GuerresDUneAnnee>();
+
+/**
+ * V4-233 (spec §12.9) — les guerres de l'année. La table des périodes garde
+ * toutes celles de l'histoire, et cinq couches la lisaient en entier chaque
+ * année : la lecture de l'année est gardée jusqu'à la suivante. Qui change une
+ * période en place appelle `oublierLesGuerresLues`.
+ */
+export function guerresDUneAnnee(state: WorldSimState, year: number): GuerresDUneAnnee {
+  let g = guerresLues.get(state.busy);
+  if (g !== undefined && g.annee === year) return g;
+  if (g === undefined) {
+    g = { annee: year, enCours: [], commencees: [], finies: [] };
+    guerresLues.set(state.busy, g);
+  }
+  g.annee = year;
+  g.enCours.length = 0;
+  g.commencees.length = 0;
+  g.finies.length = 0;
+  for (const [cle, periodes] of state.busy) {
+    let enCours = false;
+    let commence = false;
+    let finit = false;
+    for (let k = 0; k < periodes.length; k++) {
+      const debut = periodes[k][0];
+      const fin = periodes[k][1];
+      if (debut <= year && fin >= year) enCours = true;
+      if (debut === year) commence = true;
+      if (fin === year - 1) finit = true;
+    }
+    if (enCours) g.enCours.push(cle);
+    if (commence) g.commencees.push(cle);
+    if (finit) g.finies.push(cle);
+  }
+  return g;
+}
+
+/** Après tout changement de `busy` : la prochaine lecture reprend la table. */
+export function oublierLesGuerresLues(state: WorldSimState): void {
+  guerresLues.delete(state.busy);
 }
 
 export function overlaps(state: WorldSimState, key: string, from: number, to: number): boolean {
@@ -525,14 +650,10 @@ function catastrophesDeDepart(monde: MondeSim): CatastrophesSim {
 /** V3.2-188, 189 — les États en guerre cette année, dans `out` (vidé, pas recréé). */
 export function etatsEnGuerre(state: WorldSimState, year: number, out: Set<string>): void {
   out.clear();
-  for (const [key, periodes] of state.busy) {
-    for (const [f, t] of periodes) {
-      if (year < f || year > t) continue;
-      const bar = key.indexOf("|");
-      out.add(key.slice(0, bar));
-      out.add(key.slice(bar + 1));
-      break;
-    }
+  for (const key of guerresDUneAnnee(state, year).enCours) {
+    const bar = key.indexOf("|");
+    out.add(key.slice(0, bar));
+    out.add(key.slice(bar + 1));
   }
 }
 
@@ -569,6 +690,21 @@ export function ajouterEtat(state: WorldSimState, def: { id: string; name: strin
   eco.ereSerie.push(0);
   eco.ereGuerre.push(0);
   eco.ereDisette.push(0);
+  // V4-48 : un État neuf frappe une bonne monnaie, sans dette.
+  const mon = state.monnaie;
+  if (mon) {
+    mon.titre.push(1);
+    mon.prix.push(1);
+    mon.detteEn.push(null);
+    mon.creanciere.push(-1);
+    mon.altereeEn.push(null);
+    mon.creditFermeJusqua.push(null);
+    mon.priseDuPouvoir.push(null);
+    mon.revolteEn.push(null);
+  }
+  // V4-87 : et n'a encore rien édicté.
+  state.edits?.enVigueur.push([]);
+  state.edits?.dernier.push(null);
   const pol = state.politique;
   for (const ligne of pol.relation) ligne.push(0);
   pol.relation.push(new Array<number>(e + 1).fill(0));

@@ -188,6 +188,20 @@ export async function findEventByFromEvent(supabase: TypedClient, sessionId: str
   return data ? mergeGmDetails(data as unknown as EventWithGmDetails) : null;
 }
 
+/** V4-21 — L'événement qu'un tour a fait naître sous un autre nom que `from_event` (`payload.du_tour`) : un au plus. */
+export async function findEventDuTour(supabase: TypedClient, sessionId: string, kind: string, eventId: string): Promise<{ payload: Json } | null> {
+  const { data, error } = await supabase.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", kind).eq("payload->>du_tour", eventId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
+/** V4-242 — L'événement qui garde les faits des suites d'un tour (`payload.suites_de`) : un au plus. */
+export async function findEventSuitesDuTour(supabase: TypedClient, sessionId: string, eventId: string): Promise<{ payload: Json } | null> {
+  const { data, error } = await supabase.from("session_events").select("payload").eq("session_id", sessionId).eq("kind", "rule_application").eq("payload->>suites_de", eventId).maybeSingle();
+  if (error) throw new Error(error.message);
+  return data;
+}
+
 /** V4-18 — Les récits déjà écrits d'un tour, et s'ils ont été coupés en route (`payload.coupe`). Deux ou trois lignes au plus. */
 export async function listRecitsDuTour(supabase: TypedClient, sessionId: string, fromEventId: string): Promise<{ coupe: boolean }[]> {
   const { data, error } = await supabase
@@ -276,6 +290,9 @@ export async function nextEventSeq(supabase: TypedClient, sessionId: string): Pr
  * ici (specs/wiki-blocs.md §4.5) : annuler un tour ecrit un evenement de
  * compensation, ne retouche jamais un evenement passe.
  */
+/** V4-166 : la base refuse cet événement à qui l'écrit (RLS, code 42501) : une joueuse ne journalise au combat que la ligne qu'elle joue. */
+export class EvenementRefuse extends Error {}
+
 export async function insertSessionEvent(
   supabase: TypedClient,
   params: {
@@ -308,7 +325,7 @@ export async function insertSessionEvent(
     })
     .select("id, session_id, seq, kind, actor, actor_user_id, payload, created_at")
     .single();
-  if (error) throw new Error(error.message);
+  if (error) throw error.code === "42501" ? new EvenementRefuse(error.message) : new Error(error.message);
   if (params.gmDetails === undefined) return data;
   const { error: detailsError } = await supabase.from("session_event_gm_details").insert({ event_id: data.id, payload: params.gmDetails });
   if (detailsError) throw new Error(detailsError.message);

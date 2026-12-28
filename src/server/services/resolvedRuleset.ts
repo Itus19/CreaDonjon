@@ -81,6 +81,9 @@ import {
   progressionColumns,
 } from "@/src/core/rules/srdMapping";
 import { zActivationBlockData, zRuleResourcesBlockData, type ActivationBlockData, type RuleResource } from "@/src/core/schemas/rule-blocks/playable";
+import { zRollOptionsBlockData, type RollOption } from "@/src/core/schemas/rule-blocks/rollOptions";
+import { zItemPropertiesBlockData } from "@/src/core/schemas/rule-blocks";
+import { estConsommable } from "@/src/core/rules/objetQuiLance";
 import type { ArmorBlockData, BackgroundBlockData, ItemPropertiesBlockData, WeaponBlockData } from "@/src/core/schemas/rule-blocks";
 import type { AttunementBy, ItemReceives } from "@/src/core/schemas/rule-blocks/blocks";
 import {
@@ -92,7 +95,7 @@ import {
   listRulesetEntryChipsByKeys,
   listTranslationsForEntries,
 } from "@/src/server/repos/rules";
-import { entryNameFrom, resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain } from "./rules";
+import { entryNameFrom, resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "./rules";
 import { LANGUAGE_LABELS_FR, WEAPON_ARMOR_PROFICIENCY_LABELS_FR } from "@/src/i18n/fr";
 import {
   backgroundAbilityBonusModifiers,
@@ -268,6 +271,8 @@ interface BatchEntry {
   /** V3.1-163 : ce qu'un trait d'espèce déclare de jouable (Chance du halfelin), pour en faire une aptitude de la fiche. */
   activation?: ActivationBlockData;
   resources?: RuleResource[];
+  /** V4-211 : les options au jet (bloc `roll_options`). */
+  rollOptions?: RollOption[];
   /** V4-56 : l'identité d'un don (bloc `feat`) et ses prérequis (bloc `prerequisites`, relu en v2). */
   feat?: FeatBlockData;
   prerequisites?: Prerequisite[];
@@ -407,6 +412,17 @@ function declaredResources(data: unknown): RuleResource[] {
   return parsed.data.resources;
 }
 
+/** V4-211 (brique A14) : le bloc de règle `roll_options`. Absent : aucune. Mal formé : aucune, mais journalisé. */
+function declaredRollOptions(data: unknown): RollOption[] {
+  if (data === undefined || data === null) return [];
+  const parsed = zRollOptionsBlockData.safeParse(data);
+  if (!parsed.success) {
+    console.error("Bloc roll_options mal forme, ignore", parsed.error.issues);
+    return [];
+  }
+  return parsed.data.options;
+}
+
 /** V3.1-131 : le bloc de règle `activation`. Absent : `undefined`. Mal formé : `undefined`, mais journalisé. */
 function declaredActivation(data: unknown): ActivationBlockData | undefined {
   if (data === undefined || data === null) return undefined;
@@ -544,6 +560,7 @@ async function fetchEntriesBatch(
         ...parseSubclassSpellcasting(subclassSpellcastingRow?.data),
         activation: declaredActivation(overrideBlocks.activation ?? activationRow?.data),
         resources: declaredResources(overrideBlocks.resources ?? resourcesRow?.data),
+        rollOptions: declaredRollOptions(overrideBlocks.roll_options ?? rows.find((r) => r.block_type === "roll_options")?.data),
         ...featIdentity(rows.find((r) => r.block_type === "feat"), rows.find((r) => r.block_type === "prerequisites")),
       });
       remaining.delete(entry.entry_key);
@@ -576,6 +593,7 @@ async function fetchEntriesBatch(
         ...parseSubclassSpellcasting(resolved.blocksByType.get("subclass_spellcasting")),
         activation: declaredActivation(resolved.blocksByType.get("activation")),
         resources: declaredResources(resolved.blocksByType.get("resources")),
+        rollOptions: declaredRollOptions(resolved.blocksByType.get("roll_options")),
         ...featIdentity(
           resolved.blocksByType.has("feat") ? { data: resolved.blocksByType.get("feat"), schema_version: 1 } : undefined,
           // La résolution a déjà relu les blocs à leur version courante.
@@ -706,6 +724,7 @@ async function fetchFeatCatalog(
       // V4-133 : ce que le don joue, déjà lu avec ses blocs (aucune requête de plus).
       ...(entry.activation ? { activation: entry.activation } : {}),
       ...(entry.resources && entry.resources.length > 0 ? { resources: entry.resources } : {}),
+      ...(entry.rollOptions && entry.rollOptions.length > 0 ? { rollOptions: entry.rollOptions } : {}),
       // V4-136 : les sorts qu'il accorde (Armure d'ombres : armure du mage à volonté).
       ...(entry.grantedSpells && entry.grantedSpells.length > 0 ? { spells: entry.grantedSpells } : {}),
     };
@@ -1132,7 +1151,7 @@ export async function assembleResolvedRuleset(
       }
       // V3.1-163 : un trait qui se JOUE (activation, ressource : Chance du halfelin) devient une aptitude
       // de la fiche, sous sa propre clé ; ses modificateurs restent sur l'espèce (jamais comptés deux fois).
-      if (trait.activation || (trait.resources?.length ?? 0) > 0) {
+      if (trait.activation || (trait.resources?.length ?? 0) > 0 || (trait.rollOptions?.length ?? 0) > 0) {
         features[traitKey] = {
           key: traitKey,
           label: trait.name,
@@ -1140,6 +1159,7 @@ export async function assembleResolvedRuleset(
           modifiers: [],
           ...(trait.activation ? { activation: trait.activation } : {}),
           ...((trait.resources?.length ?? 0) > 0 ? { resources: trait.resources } : {}),
+          ...((trait.rollOptions?.length ?? 0) > 0 ? { rollOptions: trait.rollOptions } : {}),
         };
       }
       // V3.1-116 : un trait qui porte un bloc `choices` (Compétent, Sens
@@ -1216,6 +1236,7 @@ export async function assembleResolvedRuleset(
       // V3.1-129 : ressources déclarées (Conduit divin…), déjà lues avec les blocs de l'aptitude : aucune requête de plus.
       const resources = declaredResources(resolvedFeatureBlocks.get(fk)?.blocksByType.get("resources"));
       const activation = declaredActivation(resolvedFeatureBlocks.get(fk)?.blocksByType.get("activation"));
+      const optionsAuJet = declaredRollOptions(resolvedFeatureBlocks.get(fk)?.blocksByType.get("roll_options"));
       const echecs = declaredForcedSaveFailures(resolvedFeatureBlocks.get(fk)?.blocksByType.get("forced_save_failures"));
       // V3.1-171 (ADR 0077) : les auras et retouches du bloc `modifiers` (Aura de protection, Aura étendue).
       const extras = zModifiersBlockData.safeParse(resolvedFeatureBlocks.get(fk)?.blocksByType.get("modifiers"));
@@ -1233,6 +1254,7 @@ export async function assembleResolvedRuleset(
         ...(spells.length > 0 ? { spells } : {}),
         ...(resources.length > 0 ? { resources } : {}),
         ...(activation ? { activation } : {}),
+        ...(optionsAuJet.length > 0 ? { rollOptions: optionsAuJet } : {}),
         ...(echecs.length > 0 ? { forcedSaveFailures: echecs } : {}),
         ...(auras.length > 0 ? { auras } : {}),
         ...(patches.length > 0 ? { patches } : {}),
@@ -1253,14 +1275,15 @@ export async function assembleResolvedRuleset(
         parseChoicesBlock(resolvedFeatureBlocks.get(fk)?.blocksByType.get("choices")),
         featureClassKey ? { origin: "class", classKey: featureClassKey } : { origin: source.startsWith("background:") ? "background" : "species" }
       );
+      const prefixeDesChoix = cleDesChoix !== fk ? { choicePrefix: cleDesChoix } : {};
       features[fk] = chip
-        ? { key: fk, label, source, modifiers, ...jouable }
+        ? { key: fk, label, source, modifiers, ...jouable, ...prefixeDesChoix }
         : // Aucune ligne `ruleset_entries` : fiche maison (label resolu
           // ci-dessus) ou, plus rarement, aptitude jamais importee (label =
           // cle brute). Conservee dans les deux cas pour que
           // build.featureKeys puisse la referencer sans faire echouer
           // characterSheet().
-          { key: fk, label, source, modifiers, ...jouable };
+          { key: fk, label, source, modifiers, ...jouable, ...prefixeDesChoix };
     }
 
     for (const p of proficiencies) {
@@ -1339,6 +1362,22 @@ export interface ObjetMagiqueLu {
   receives?: ItemReceives;
 }
 
+/** V4-102 : la rareté, la catégorie et l'usage d'un objet magique, et s'il se pose sur une arme ou une armure. */
+export interface FicheRare {
+  rarete: string | null;
+  categorie: string | null;
+  consommable: boolean;
+  recoit: boolean;
+}
+
+export function ficheRare(key: string, blocs: ResolvedEntryBlocks | null | undefined): FicheRare | null {
+  if (blocs?.entryType !== "magic_item") return null;
+  const props = zItemPropertiesBlockData.safeParse(blocs.blocksByType.get("item_properties"));
+  if (!props.success) return null;
+  const act = zActivationBlockData.safeParse(blocs.blocksByType.get("activation"));
+  return { rarete: props.data.rarity ?? null, categorie: props.data.category ?? null, consommable: estConsommable(props.data.category, act.success ? act.data : null, key), recoit: props.data.receives !== undefined };
+}
+
 function objetMagiqueLu(key: string, blocks: ReadonlyMap<string, unknown> | undefined, props: ItemPropertiesBlockData | undefined): ObjetMagiqueLu | null {
   if (!blocks) return null;
   const mods = blocks.get("modifiers");
@@ -1404,7 +1443,10 @@ export async function resolveEquipmentData(
    * (« lance un sort »), sa restriction d'harmonisation lisible. Même lot, aucune lecture de plus.
    */
   magic: Record<string, ObjetMagiqueLu | null>;
+  /** V4-102 : ce qui fait l'estimation d'un objet magique ; absent pour tout autre objet. Même lot, aucune lecture de plus. */
+  rares: Record<string, FicheRare>;
 }> {
+  const rares: Record<string, FicheRare> = {};
   const magic: Record<string, ObjetMagiqueLu | null> = {};
   const resources: Record<string, { resources: RuleResource[]; requiresAttunement: boolean } | null> = {};
   const armor: Record<string, ArmorData | null> = {};
@@ -1428,11 +1470,13 @@ export async function resolveEquipmentData(
     const parsed = declarees ? zRuleResourcesBlockData.safeParse(declarees) : null;
     if (parsed && !parsed.success) console.error("Ressources d'objet mal formées, ignorées", key, parsed.error.issues[0]?.message);
     resources[key] = parsed?.success ? { resources: parsed.data.resources, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null;
+    const rare = ficheRare(key, resolvedByKey.get(key));
+    if (rare) rares[key] = rare;
     // V4-95 : toute fiche d'objet magique est dite magique (l'écran du MJ y propose « inconnu de… »), même sans brique.
     magic[key] = objetMagiqueLu(key, resolvedByKey.get(key)?.blocksByType, found?.itemProperties) ?? (resolvedByKey.get(key)?.entryType === "magic_item" ? { modifiers: [], activation: null, requiresAttunement: found?.itemProperties?.requires_attunement === true } : null);
   }
 
-  return { armor, weapon, weight, cost, resources, magic };
+  return { armor, weapon, weight, cost, resources, magic, rares };
 }
 
 /** Donnees mecaniques d'armure d'un objet d'equipement, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de donnees d'armure (une arme, par exemple). */
@@ -1501,23 +1545,28 @@ export async function resolveEquipmentCost(
   return result;
 }
 
-/** Niveau d'un sort connu, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de niveau renseigne (tri Magie par niveau, V1-C6). */
-export async function resolveSpellLevels(
+/**
+ * Niveau d'un sort connu, par cle de regle — `null` si l'entree n'existe pas ou n'a pas de niveau renseigne (tri Magie par niveau, V1-C6).
+ * V4-211 : et ses options au jet (Coup au but à l'attaque d'arme), lues dans les memes blocs, seulement pour qui en porte.
+ */
+export async function resolveKnownSpells(
   supabase: TypedClient,
   rulesetId: string,
   keys: readonly string[]
-): Promise<Record<string, number | null>> {
+): Promise<{ levels: Record<string, number | null>; rollOptions: Record<string, RollOption[]> }> {
   // Locale "en" : seul le niveau de `spell_casting` (numerique, jamais traduit) est lu
   // ici, `fetchEntriesBatch` saute alors la jointure de traduction — meme
   // comportement que l'ancien `fetchEntryFields`, qui ne l'appliquait
   // jamais non plus.
   const batch = await fetchEntriesBatch(supabase, rulesetId, [...keys], "en");
-  const result: Record<string, number | null> = {};
+  const levels: Record<string, number | null> = {};
+  const rollOptions: Record<string, RollOption[]> = {};
   for (const key of keys) {
     const found = batch.get(key);
-    result[key] = found?.spell?.level ?? null;
+    levels[key] = found?.spell?.level ?? null;
+    if (found?.rollOptions && found.rollOptions.length > 0) rollOptions[key] = found.rollOptions;
   }
-  return result;
+  return { levels, rollOptions };
 }
 
 /** Reponse de `/api/worlds/[worldSlug]/resolved-ruleset` quand le monde n'a pas de ruleset par defaut. */
@@ -1536,6 +1585,7 @@ const EMPTY_RULESET_VIEW = {
   weight: {},
   cost: {},
   spellLevels: {},
+  spellRollOptions: {} as Record<string, RollOption[]>,
   currencySystem: DEFAULT_CURRENCY_SYSTEM,
   artefacts: {} as ArtefactsEquipables,
   objetsMagiques: {} as Record<string, ObjetMagiqueVue>,
@@ -1559,10 +1609,10 @@ export async function buildResolvedRulesetView(
   // V3.1-219 (ADR 0102) : le système monétaire du monde voyage avec le ruleset résolu
   // (une résolution de fiche de plus, en parallèle ; la réponse est mise en cache 30 s côté écran).
   // AG-19 : les artéfacts du sac et leur bloc « Objet équipable », une requête de plus seulement s'il y en a.
-  const [assembled, equipmentData, spellLevels, currencySystem, artefacts] = await Promise.all([
+  const [assembled, equipmentData, connus, currencySystem, artefacts] = await Promise.all([
     assembleResolvedRuleset(supabase, rulesetId, selection, locale),
     resolveEquipmentData(supabase, rulesetId, selection.equipmentKeys ?? []),
-    resolveSpellLevels(supabase, rulesetId, selection.spellKeys ?? []),
+    resolveKnownSpells(supabase, rulesetId, selection.spellKeys ?? []),
     readCurrencySystem(supabase, rulesetId),
     artifactIds.length > 0 ? chargerArtefacts(supabase, artifactIds) : Promise.resolve({} as ArtefactsEquipables),
   ]);
@@ -1580,8 +1630,8 @@ export async function buildResolvedRulesetView(
       ...Object.values(artefacts).flatMap((a) => a.data.spells.map((sp) => sp.key)),
     ]),
   ].filter(
-    (k) => !(k in spellLevels)
+    (k) => !(k in connus.levels)
   );
-  const niveauxAccordes = accordes.length > 0 ? await resolveSpellLevels(supabase, rulesetId, accordes) : {};
-  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...spellLevels, ...niveauxAccordes }, currencySystem, artefacts, objetsMagiques };
+  const lusAccordes = accordes.length > 0 ? await resolveKnownSpells(supabase, rulesetId, accordes) : { levels: {}, rollOptions: {} };
+  return { ...assembled, equipment, weaponByKey, weight, cost, spellLevels: { ...connus.levels, ...lusAccordes.levels }, spellRollOptions: { ...connus.rollOptions, ...lusAccordes.rollOptions }, currencySystem, artefacts, objetsMagiques };
 }

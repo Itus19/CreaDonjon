@@ -10,7 +10,7 @@ import { promoteToEntity, type PromoteToEntityResult } from "@/src/server/servic
 import { discoverEntity } from "@/src/server/services/discoveries";
 import type { EntitySummary } from "@/src/server/repos/entities";
 import type { SceneState } from "@/src/core/rules/scene";
-import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, roleCalcule } from "@/src/core/rules/sceneLife";
+import { ancrerPersonneCalculee, archetypeCalcule, graineCalculee, langueDuLieu, roleCalcule } from "@/src/core/rules/sceneLife";
 import { deriveSeed } from "@/src/core/worldgen/seed";
 import { readGameSeed } from "@/src/server/services/tableSettings";
 import { DEFAULT_NPC_WEALTH, giveNpcGear, giveNpcSheet } from "@/src/server/services/npcSheet";
@@ -19,6 +19,7 @@ import { upsertTrueName } from "@/src/server/repos/entityTrueNames";
 import { isWorldAdmin } from "@/src/server/services/permissions";
 import { serverRng } from "@/src/server/services/rng";
 import { figurantDeSecours } from "@/src/core/generators/figurantDeSecours";
+import type { Langue } from "@/src/core/worldgen/langue";
 import { revelerEsquissesDites, titreVu } from "@/src/core/rules/inconnus";
 
 type TypedClient = SupabaseClient<Database>;
@@ -53,12 +54,13 @@ export type DrawSketchOutcome =
  */
 export async function drawSketchForScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; sessionId: string; callerId: string }
+  params: { campaignId: string; worldId: string; sessionId: string; callerId: string; /** V4-21 — qui la phrase appelle (« garde ») : la première chose que son trait dit. */ role?: string }
 ): Promise<DrawSketchOutcome> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
 
-  const { name, trait, titre, secours } = await tirerNomEtTrait(supabase, params);
+  const { name, trait: traitTire, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const trait = params.role ? `${params.role}, ${traitTire}` : traitTire;
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {
@@ -111,7 +113,7 @@ export async function drawSketchForScene(
  */
 async function tirerNomEtTrait(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; callerId: string }
+  params: { campaignId: string; worldId: string; callerId: string; langue: Langue | null }
 ): Promise<{ name: string; trait: string; titre: string; secours: { reason: string; seed: number } | null }> {
   const drawn = await generateForScene(supabase, { campaignId: params.campaignId, worldId: params.worldId, toolKey: PNJ_TOOL_KEY, callerId: params.callerId });
   const name = "error" in drawn ? undefined : drawn.sections.find((s) => s.key === NAME_SECTION_KEY)?.text.trim();
@@ -122,7 +124,7 @@ async function tirerNomEtTrait(
   const reason = "error" in drawn ? drawn.error : "nom manquant au tirage";
   const seed = serverRng.nextInt(2 ** 32);
   console.warn(`Générateur PNJ indisponible (${reason}) : tirage de secours, graine ${seed}`);
-  return { ...figurantDeSecours(seed), secours: { reason, seed } };
+  return { ...figurantDeSecours(seed, params.langue), secours: { reason, seed } };
 }
 
 /**
@@ -242,7 +244,7 @@ async function nommerPersonneCalculee(
 
   if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return;
   // V3.2-266 : sans générateur utilisable, le tirage de secours donne quand même un vrai nom.
-  const { name: trueName } = await tirerNomEtTrait(supabase, params);
+  const { name: trueName } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(params.scene) });
   await upsertTrueName(supabase, { entityId: params.entityId, worldId: params.worldId, secret: { trueName, trueAliases: [] } });
 }
 

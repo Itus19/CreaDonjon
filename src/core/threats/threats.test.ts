@@ -9,7 +9,7 @@ import { INTRIGUE_DENSITIES } from "../intrigues/settings";
 import type { RegimeValues } from "../worldgen/regime";
 import { deriveSeed } from "../worldgen/seed";
 import { creaturesDeLaMenace, DANGER_PAR_ETAPE, genresPossibles, type FicheDeMonstre } from "./creatures";
-import { demandeurPresent, indicesOuverts, primeOfferte, procheQuiDemande, queteDUnIndice, queteDUnProche, rumeurDeLaMenace, secretsDesMenaces } from "./contact";
+import { demandeDeLaMenace, demandeurPresent, faitDeLaMenace, indicesOuverts, primeOfferte, procheQuiDemande, queteDUnIndice, queteDUnProche, rumeurDeLaMenace, secretsDesMenaces } from "./contact";
 import {
   ANS_ENTRE_MENACES,
   avancerLaMenace,
@@ -296,6 +296,20 @@ describe("les torts, l'aide et ce qui se voit", () => {
     expect(demandeurPresent([{ ...avecProche, questBlockId: "q" }], [{ id: "fils", name: "Garin" }], "notable")).toBeNull();
   });
 
+  it("vue du tamis du présent (V4-222) : ce qui se répète en ville, sans la source, et le proche qui cherche de l'aide", () => {
+    const ici = { villeId: VILLE.cityId, jour: 20, destiny: "notable" as const };
+    const dit = faitDeLaMenace({ ...m, stage: 1 }, { ...ev.events[0]!, kind: "stage_started", stage: 1 }, ici)!;
+    expect(dit).toMatchObject({ genre: "menace", cache: true, sujets: [`menace:${m.seed}`] });
+    expect(JSON.stringify(dit)).not.toContain("Vieille-Tour");
+    const avecProche = { ...m, petitionerId: "fils" };
+    const demande = demandeDeLaMenace(avecProche, ici)!;
+    expect(demande).toMatchObject({ aide: ["fils"], affaire: m.seed, sujets: dit.sujets });
+    expect(demande.phrase).toBeUndefined();
+    expect(demandeDeLaMenace(m, ici)).toBeNull();
+    expect(demandeDeLaMenace({ ...avecProche, questBlockId: "q" }, ici)).toBeNull();
+    expect(demandeDeLaMenace(avecProche, { ...ici, destiny: "anonymous" })).toBeNull();
+  });
+
   it("la prime ne se propose que dans la ville qui l'offre", () => {
     const prime = { ...m, responses: [{ response: "bounty" as const, stage: 1, week: 1, helped: false }] };
     expect(primeOfferte([prime], VILLE.cityId)).toBe(prime);
@@ -314,7 +328,7 @@ describe("les torts, l'aide et ce qui se voit", () => {
       expect(indices[2]!.label).toContain("Vieille-Tour");
       expect(indices.every((c) => /^[a-z0-9_]+$/.test(c.key))).toBe(true);
     }
-    expect(JSON.stringify([queteDUnProche("fils", "Garin"), queteDUnIndice("Une carcasse au rabais.", "Ostral")])).not.toContain("Vieille-Tour");
+    expect(JSON.stringify([queteDUnProche("fils", "Garin", 7), queteDUnIndice("Une carcasse au rabais.", "Ostral", 7)])).not.toContain("Vieille-Tour");
     expect(secretsDesMenaces([m], [], VILLE.cityId)[0]!.text).toContain("Vieille-Tour");
     expect(secretsDesMenaces([m], [], "ailleurs")).toEqual([]);
     expect(indicesOuverts(detruireLaSource(m, 9).state)).toEqual([]);

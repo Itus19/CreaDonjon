@@ -238,5 +238,33 @@ describe("V4-184 — l'action bonus de la monture d'outre-monde", () => {
   });
 });
 
+describe("V4-197 (Convocation de fée) — la Foulée féerique de l'esprit, sans plan", () => {
+  const fee = (): Ligne => ({ ...esprit(), id: "p-fee", label: "Esprit féerique (rieuse)" });
+  const foulee = (humeur: "furibonde" | "rieuse" | "espiegle") => ({ kind: "foulee" as const, nom: "Foulée féerique", cle: "foulee-feerique", portee: 9, humeur, dc: 13 });
+  const appel = (humeur: "furibonde" | "rieuse" | "espiegle"): ConvoqueEnScene => ({ combatId: "c1", participantId: "p-fee", maitreId: "pj", noms: ["esprit"], attaques: [saignee], parTour: 1, ordre: { cibleId: "p-garde" }, bonus: [foulee(humeur)] });
+  it("furibonde : l'avantage à sa prochaine attaque du tour", async () => {
+    lignes = [pj, fee(), garde];
+    convoques = [appel("furibonde")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("use de sa Foulée féerique (action bonus) : elle se téléporte près du garde.");
+    expect(faits).toContain("furibonde : avantage");
+  });
+  it("rieuse : le garde rate sa sauvegarde de Sagesse et est Charmé par le maître, 1 minute ou jusqu'aux dégâts", async () => {
+    lignes = [pj, fee(), garde];
+    convoques = [appel("rieuse")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Rieuse, elle charme le garde d'un éclat de rire (sauvegarde de Sagesse : 10 (dé : 10) contre DD 13) : Charmé par Ysolde et par elle");
+    expect(effetsAppliques).toContainEqual({ action: "apply_condition", who: "participant:p-garde", key: "charmed" });
+    expect(effetsPoses[0]).toMatchObject({ bearer: { participantId: "p-garde" }, duration: { remainingRounds: 10 } });
+  });
+  it("espiègle, sans plan : le cube de ténèbres reste au récit", async () => {
+    lignes = [pj, fee(), garde];
+    convoques = [appel("espiegle")];
+    const faits = (await jouerTourDesPnj(supabase, { campaignId: "camp", callerId: "u", pcEntityId: "pj" })).join(" ");
+    expect(faits).toContain("Espiègle, elle emplit de ténèbres magiques un cube de 3 m tout près d'elle");
+    expect(effetsPoses).toEqual([]);
+  });
+});
+
 // V4-198 : le repos long des PNJ lit leur agenda complet.
 vi.mock("@/src/server/repos/lifeAgenda", () => ({ listActiveAgenda: async () => [] }));

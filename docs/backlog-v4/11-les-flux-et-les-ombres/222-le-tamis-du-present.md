@@ -1,4 +1,4 @@
-# ☐ V4-222 — Le tamis du présent : les histoires qui émergent viennent au-devant du personnage · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-222 — Le tamis du présent : les histoires qui émergent viennent au-devant du personnage · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -35,10 +35,20 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Un fil qui touche une personne connue du personnage passe avant un fil lointain de même gravité (test).
-- [ ] Le tamis ne crée aucun fait : chaque fil montré renvoie à des faits du journal (test).
-- [ ] Deux jours de suite ne montrent pas deux fois le même fil sous la même forme (test).
+- [x] Un fil qui touche une personne connue du personnage passe avant un fil lointain de même gravité (test).
+- [x] Le tamis ne crée aucun fait : chaque fil montré renvoie à des faits du journal (test).
+- [x] Deux jours de suite ne montrent pas deux fois le même fil sous la même forme (test).
 
 **Dépend de.** V4-24, V4-21, V4-223 (la chaîne des causes). Lit V4-214 à V4-221 quand ils existent.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+
+- **Le noyau** : `src/core/rules/tamisDuPresent.ts`. `filsProches` regroupe les faits qui partagent une cause ou un sujet ; `noteDuFil` suit la formule du §17.2, les poids vivent dans `POIDS_DU_TAMIS` ; `choisirLesFils` rend au plus un fil par scène et trois par jour, avec sa forme, les identifiants de ses faits et le fait à dire.
+- **D'où viennent les faits** : du passage de la semaine dans une ville (`faireVivreLesIntrigues`), qui les lisait déjà. Événements de la ville, rumeurs des autres villes et de l'histoire, nouvelles et proches d'une menace, intrigues dont quelqu'un souffre. Avant, événements et rumeurs partaient tous au même tour, une fois ; ils attendent maintenant dans la scène (`scene.fils`), vingt-quatre au plus, vingt-huit jours au plus.
+- **Les liens** : une intrigue de suite porte la chaîne de ses torts (`chaineDesTorts`) et l'événement qui les a causés ; une rumeur de l'histoire porte l'événement dont elle parle ; une quête acceptée contre une menace ou une intrigue rattache ses suites au personnage.
+- **Le tour** (`quetesDuTour.ts`) : quand personne n'a rien confié, le tamis choisit. Une rumeur, un événement ou un détail devient un fait du tour ; une demande passe par l'offre de quête de V4-24. Cela vaut à tous les crans, « sans récit » compris.
+- **Un écart assumé avec le comportement d'avant** : une personne qui a besoin d'aide ne venait d'elle-même qu'aux destinées héroïque et élu·e, au premier tour où elle était là. Le tamis en décide, à toutes les destinées sauf anonyme, au débit du §17.3. Qui se méfie du personnage ne vient pas.
+- **Deux ajouts à la note** : jamais deux jours de suite sous la même forme, quelle que soit la note (la pénalité seule laissait revenir un fil très lié au personnage) ; deux points de moins par passage resté sans suite, ce qui éteint un fil ignoré trois fois jusqu'à ce qu'un fait nouveau le relance.
+- **Ce qui reste hors du tamis** : ce que le personnage voit de ses yeux dans l'heure (`vivreLesHeures`), ce qui a changé dans une ville au retour, sa réputation qui le précède, les prix, et les étapes d'une intrigue qui le met en cause (`specs/intrigues.md` §19.1).
+- **`chaineDesCauses`** (V4-223) n'est pas appelée : la lire demanderait de décompresser l'instantané de l'histoire à chaque passage, un chargement que les lignes directrices excluent. Une rumeur de l'histoire porte sa cause directe. V4-214 à V4-221 donneront leurs faits par le même format, `FaitProche`.
+- **Mesure** : bien sous 2 ms par tour avec vingt-quatre faits (test). Aucune migration.

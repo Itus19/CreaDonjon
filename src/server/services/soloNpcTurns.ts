@@ -40,6 +40,7 @@ import { MARQUE_SPECTRE_LEVE, corpsALever, leveeDe, type ProfilDeLevee } from "@
 import { zDateDeMort } from "@/src/core/rules/relever";
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks/blocks";
+import { bloqueLesSoinsALaTouche, marqueDeSoinsBloques } from "@/src/core/rules/soinsBloques";
 import { drainDuMaximum, effetDeDrain, montantDuDrain } from "@/src/core/rules/drainDuMaximum";
 import { cleDeMalediction, effetDeMalediction, estDejaMaudit, maledictionALaTouche } from "@/src/core/rules/maledictionDuLycanthrope";
 import { apresUnTour, etatDesTetes, finDeSonTour, marqueDesTetes, marqueDesTetesDans, morsuresParTete, tetesMultiplesDe, type EtatDesTetes, type ProfilDeTetes } from "@/src/core/rules/tetesMultiples";
@@ -56,6 +57,7 @@ import { sortDuVaincu, aSecourir, declencheursDeMoral, jetDeSecours, testDeMoral
 import { abilityModifier } from "@/src/core/rules/combat";
 import { isDying } from "@/src/core/rules/deathSaves";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { LIBELLE_RESERVOIR, reservoirDesUsages } from "@/src/core/rules/reservoir";
 import { zStatblockBlockData, type StatblockBlockData } from "@/src/core/schemas/blocks/statblock";
 import { type ZoneDeSort, areaTargetsInScene, cleDUsage, usagesReportes, effetDEtatsDuSort, ordreDuPnj, epargnerAllies, FACETTE_MAGIE, facetteSortReconnu, facetteSortVu, incantationDuPnj, sculpteLesSorts, sortDuTour, sortPermisSurLaCible, type IncantationPnj, type SortDePnj } from "@/src/core/rules/npcSpells";
 import { etiquettesDeCreature, exclueParSesEtats, typeDeCreatureSrd } from "@/src/core/rules/targetRestriction";
@@ -272,6 +274,7 @@ import type { Situation } from "@/src/core/schemas/rule-blocks/primitives";
 import { degatsAvecDerobade, estNeutralise, ouvrirLeSecondTour, partagerAutourDuSecondTour, rangDuSecondTour, rangDuSecondTourOuvert, secondTourOuvert } from "@/src/core/rules/roublard";
 import { spellSummary } from "@/src/core/rules/spellCast";
 import { laisserLesAssommes, lightingAt, pieceCourante, type ConvoqueEnScene } from "@/src/core/rules/scene";
+import { zoneDeTenebresDeFoulee } from "@/src/core/rules/convocation";
 import { CACHETTE, illusionDeCachette, illusionDeFuite, SORTS_DE_FUITE } from "@/src/core/rules/illusionsDePnj";
 import { poserIllusion, type Illusion } from "@/src/core/rules/illusion";
 import { minutesAbsolues } from "@/src/core/rules/objetDuMonde";
@@ -309,6 +312,8 @@ const ALLONGE_LA_PLUS_LONGUE_M = 4.5;
 const metresFr = (m: number) => `${String(m).replace(".", ",")} m`;
 /** V4-184 : la clé de l'objet et de l'effet du Nuage d'encre (zone posée par une réaction de pieuvre). */
 const CLE_NUAGE_D_ENCRE = "ink-cloud";
+/** V4-197 (Foulée féerique, humeur espiègle) : la clé du cube de ténèbres et de son objet de sort. */
+const CLE_TENEBRES_DE_FOULEE = "foulee-feerique-tenebres";
 
 /**
  * ADR 0121, point 5 (V3.2-73) — Les PNJ du combat jouent leur tour, entre deux
@@ -419,6 +424,8 @@ async function jouerTourDesPnjSansSelles(
       reaction?: { reagi: boolean; annule: boolean; seulSurSoi?: boolean; faits: string[]; /** V4-197 (Branches de l'arbre) : la sauvegarde ratée, le PNJ est attiré près du personnage. */ attire?: boolean };
       /** V4-150 : la fenêtre portait sur les dégâts (`npcEnPause.surLesDegats`) : les dégâts après la réaction. */
       degats?: number;
+      /** V4-197 (Égide projetée) : la garde magique du personnage prend ces dégâts à la place de l'allié touché. */
+      prisPar?: { who: string; key: string };
       /** V4-150 : la fenêtre portait sur un test du PNJ (`npcEnPause.degagement`) : son issue après la réaction. */
       reussi?: boolean;
     };
@@ -972,6 +979,8 @@ async function jouerTourDesPnjSansSelles(
   };
   /** V4-140 : ceux qui ont déjà joué leur action bonus ce tour (une seule par tour). */
   const bonusJoues = new Set<string>();
+  /** V4-197 (Foulée féerique, humeur furibonde) : l'avantage à la prochaine attaque de l'esprit, ce tour. */
+  const avantagesDeFoulee = new Set<string>();
   /** Sa Vitesse ce tour : ralentie (bottes, Visée), divisée par deux sous un Souffle de lenteur (V4-184). */
   /**
    * V4-184 : affaibli par un Souffle affaiblissant (sa marque) : le désavantage en Force, et le malus aux dégâts du souffle
@@ -2388,6 +2397,7 @@ async function jouerTourDesPnjSansSelles(
         aideRecue = aideRecue.filter((id) => id !== pnj.entity_id);
         aideChangee = true;
       }
+      const furie = avantagesDeFoulee.delete(pnj.id);
       // V4-173 : la Défense contre les attaques multiples posée par son premier coup compte pour les suivants.
       const etatsCible = [...etatsActuels(cible), ...clesDEtats(cible).filter((c) => lireDefenseMultiattaque(c) !== null && !etatsActuels(cible).includes(c))];
       // V4-140 : caché (sa Ruse au tour d'avant), il attaque avec l'avantage, et l'attaque le révèle.
@@ -2401,7 +2411,7 @@ async function jouerTourDesPnjSansSelles(
       // V4-184 : affaibli par un souffle, le désavantage à ses attaques de Force (au corps à corps) et le malus aux dégâts.
       const affaibli = affaibliDe(pnj);
       const enForce = attaque.melee && !attaque.ranged;
-      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || crie || cacheAvant.length > 0 || disparuAvant ? "advantage" : "normal" });
+      const marques = advantageFromMarkers({ attackerSource: pnj.id, attackerConditions: etatsActuels(pnj), targetConditions: etatsCible, chosen: aide || furie || crie || cacheAvant.length > 0 || disparuAvant ? "advantage" : "normal" });
       for (const key of marques.removeFromAttacker) retirerMarque(pnj, key);
       for (const key of marques.removeFromTarget) retirerMarque(cible, key);
       // V4-130 : Coup déchirant — +5 à la prochaine attaque d'une autre créature que le barbare contre cette cible ; la marque est consommée.
@@ -2422,6 +2432,7 @@ async function jouerTourDesPnjSansSelles(
       const fauves = fauvesDeLAttaque({ effets: effetsDuCombatLus, lignes, pcEntityIds: new Set(pj.entity_id ? [pj.entity_id] : []), attaquant: pnj, cible, posDe: (l) => at[l.id] ?? null });
       const notes = [
         ...(aide ? ["aidé : avantage"] : []),
+        ...(furie ? ["furibonde : avantage"] : []),
         ...(crie ? ["cri de guerre : avantage"] : []),
         ...(affaibli ? [`affaibli : ${enForce ? "désavantage, " : ""}-${affaibli.malusAuxDegats} aux dégâts`] : []),
         ...(effetsDuPnj?.des ?? []).map((d) => `${d.label} : ${deDeBonusSigne(d)}`),
@@ -2461,7 +2472,11 @@ async function jouerTourDesPnjSansSelles(
       const insaisissable = cible.id === pj.id && ficheDuPj?.sheet.elusive ? { conditions: etatsCible } : undefined;
       // V4-94 : son Épuisement (marque de sa ligne) retranche 2 par niveau au jet d'attaque.
       const bonusEnPlus = dechirant.bonus + malusDEpuisement(epuisementDesEtats(etatsDe(pnj))) + malusDuRetourDe(pnj) + (effetsDuPnj?.valeur ?? 0);
-      const desEnPlus = (effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) }));
+      const desEnPlus = [
+        ...(effetsDuPnj?.des ?? []).map((d) => ({ count: d.count, faces: d.faces, label: d.label, ...(d.soustrait ? { soustrait: true as const } : {}) })),
+        // V4-247 (Voile défensif) : les dés que la cible retire de chaque attaque contre elle.
+        ...profilCible.desContre.map((d) => ({ count: d.count, faces: d.faces, label: "défense de la cible", soustrait: true as const })),
+      ];
       const attaqueAvecBonus =
         bonusEnPlus !== 0 || desEnPlus.length > 0 ? { ...attaque, attackBonus: attaque.attackBonus + bonusEnPlus, ...(desEnPlus.length > 0 ? { attackDice: [...(attaque.attackDice ?? []), ...desEnPlus] } : {}) } : attaque;
       const attaqueJouee = affaibli ? { ...attaqueAvecBonus, damage: attaqueAvecBonus.damage.map((d, i) => (i === 0 ? { ...d, bonus: d.bonus - affaibli.malusAuxDegats } : d)) } : attaqueAvecBonus;
@@ -2638,7 +2653,8 @@ async function jouerTourDesPnjSansSelles(
             types,
             parts: jet.parts,
             surLesDegats: true,
-            ...(familierDuPj ? { cibleId: cible.id } : {}),
+            // V4-197 : le compagnon protégé (Champ protecteur, Égide projetée) reste la cible du coup repris.
+            ...(familierDuPj || allieProtege ? { cibleId: cible.id } : {}),
             ...(jet.etats.length > 0 ? { etats: jet.etats } : {}),
             ...(suite.length > 0 ? { suite, abri: bonusAbri } : {}),
           });
@@ -2658,8 +2674,16 @@ async function jouerTourDesPnjSansSelles(
       // V4-173 (Défense contre les attaques multiples) : touché par ce PNJ, le rôdeur lui impose le Désavantage à ses autres attaques ce tour.
       const defenseMulti = jet.touche && cible.id === pj.id ? await defenseMultiDuPj(pnj) : null;
       const pvAvantLeCoup = pv.get(cible.id) ?? 0;
+      // V4-247 (Armure d'Agathys) : touché au corps à corps tant qu'il lui reste des PV temporaires, le personnage rend des
+      // dégâts à l'assaillant (ses PV temporaires de début de tour, moins ce qu'il a déjà subi ce tour).
+      const pvTemporairesDuPj = Math.max(0, (pj.temp_hp ?? 0) - coupsSurPj.reduce((t, n) => t + n, 0));
+      const represailles = jet.touche && cible.id === pj.id && attaque.melee && !attaque.ranged && pvTemporairesDuPj > 0 ? (ficheDuPj?.sheet.retaliation ?? []) : [];
       coupAuContactEnCours = attaque.melee && !attaque.ranged;
       if (jet.touche) await toucher(cible, degats, defenseMulti ? [...jet.etats, defenseMulti] : jet.etats, jet.typesPortes, jet.parts);
+      for (const r of represailles) {
+        await toucher(pnj, r.amount, [], [r.type]);
+        faits.push(`${r.label} : ${pnj.label} subit ${r.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[r.type] ?? r.type}.`);
+      }
       coupAuContactEnCours = false;
       // V4-176 : des dégâts sur une créature déjà En péril ouvrent son Moulinet (joué après ses attaques).
       if (jet.touche && pnj.entity_id && moulinets.has(pnj.entity_id) && moulinetDeclenche({ pvAvant: pvAvantLeCoup, pvMax: cible.hp_max ?? 0, degats })) moulinetsOuverts.add(pnj.id);
@@ -2667,6 +2691,8 @@ async function jouerTourDesPnjSansSelles(
       if (jet.touche) await priseALaTouchePourDe(pnj, cible, attaque.name, jet.etats);
       // V4-184 : le Drain de vie (âme-en-peine, spectre, golem d'argile) : le maximum de PV baisse d'autant que les dégâts subis.
       if (jet.touche) await drainerLeMaximum(pnj, cible, attaque.name, Math.max(0, pvAvantLeCoup - (pv.get(cible.id) ?? 0)), jet.parts);
+      // V4-247 (Griffes du slaad) : la touche qui empêche de regagner des PV jusqu'au début du prochain tour de la source.
+      if (jet.touche) bloquerLesSoins(pnj, cible, attaque.name);
       // V4-184 : la touche qui pétrifie en deux temps (Morsure pétrifiante de la cocatrice) : sa sauvegarde, tenue comme un regard.
       if (jet.touche && (await petrificationApresLaTouche(pnj, cible, attaque.name))) return true;
       // V4-184 : la Morsure du lycanthrope qui maudit le personnage.
@@ -2771,6 +2797,11 @@ async function jouerTourDesPnjSansSelles(
   let coupAuContactEnCours = false;
   /** V4-189 : le personnage, assommé ce tour par un PNJ qui voulait l'arrêter : à 1 PV, sans connaissance, il a perdu. */
   let pjAssomme = false;
+  /** V4-197 (Égide arcanique) : les points de la garde magique du personnage, lus au premier coup qu'il prend. */
+  let reservoirDuPj: number | undefined;
+  /** V4-197 (Égide projetée) : la ligne de l'allié dont le coup repris passe d'abord sur la garde du personnage. */
+  let gardeProjeteeSur: string | null = null;
+  let gardeDuCoup: string | null = null;
   const coupPorte = async (
     id: string,
     brut: number,
@@ -2829,13 +2860,26 @@ async function jouerTourDesPnjSansSelles(
         jetonDepense = true;
       }
     }
+    // V4-197 (Égide arcanique) : la garde magique du personnage prend les coups d'abord. L'application (`turn.ts`) les
+    // retire de ses points ; ici, seulement ce qui passe sur ses PV, que le tour suit.
+    let surSesPv = degats;
+    const projetee = id !== pj.id && id === gardeProjeteeSur;
+    if ((id === pj.id || projetee) && degats > 0 && pj.entity_id) {
+      reservoirDuPj ??= reservoirDesUsages((await getEntityRuntimeState(supabase, pj.entity_id, params.campaignId)).resources)?.restant ?? 0;
+      const pris = Math.min(reservoirDuPj, degats);
+      if (pris > 0) {
+        reservoirDuPj -= pris;
+        surSesPv -= pris;
+        faits.push(`${LIBELLE_RESERVOIR} de ${pj.label} prend ${pris} dégâts${projetee ? ` à la place de ${lignes.find((l) => l.id === id)?.label ?? "son allié"}` : ""}${surSesPv > 0 ? ` ; ${surSesPv} passent` : ""}.`);
+      }
+    }
     const avant = pv.get(id) ?? 0;
-    const apres = Math.max(0, avant - degats);
-    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}), ...(jetonDepense ? { token_spent: true as const } : {}) };
+    const apres = Math.max(0, avant - surSesPv);
+    const effet: Extract<ResolvedEffect, { action: "deal_damage" }> = { action: "deal_damage", who: `participant:${id}`, amount: degats, ...(auteurDuCoup ? { by: `participant:${auteurDuCoup.id}` } : {}), ...(jetonDepense ? { token_spent: true as const } : {}), ...(projetee && gardeDuCoup ? { absorbed_by: { who: `participant:${pj.id}`, key: gardeDuCoup } } : {}) };
     // V4-189 (SRD 5.2.1, « Assommer une créature ») : qui veut arrêter sans tuer (ADR 0122, but « arreter ») assomme le
     // personnage d'un coup au corps à corps qui l'aurait mis à 0 PV : 1 PV et Inconscient, sauf tué sur le coup.
     const butDeLAuteur = auteurDuCoup?.entity_id ? esprits.get(auteurDuCoup.entity_id)?.but : undefined;
-    if (id === pj.id && avant > 0 && apres === 0 && coupAuContactEnCours && butDeLAuteur === "arreter" && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
+    if (id === pj.id && avant > 0 && apres === 0 && coupAuContactEnCours && butDeLAuteur === "arreter" && surSesPv - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
       pv.set(id, ASSOMMER.pv);
       pjAssomme = true;
       faits.push(`${auteurDuCoup!.label} assomme ${pj.label} au lieu de lui porter le coup fatal : ${ASSOMMER.pv} PV, sans connaissance.`);
@@ -2846,12 +2890,12 @@ async function jouerTourDesPnjSansSelles(
         chuteDuPj = (await reglesDeChute(supabase, { keys: [`participant:${pj.id}`], participants: lignes, pcEntityIds: new Set([pj.entity_id]), campaignId: params.campaignId, locale: params.locale ?? "fr" }))[`participant:${pj.id}`] ?? null;
       }
       // Tué sur le coup (les dégâts restants atteignent les PV max) : aucune règle ne joue.
-      if (chuteDuPj && degats - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
+      if (chuteDuPj && surSesPv - avant < (pj.hp_max ?? Number.POSITIVE_INFINITY)) {
         const d20 = chuteDuPj.sauvegarde?.d20s[0];
         const decision = decisionDeChute(chuteDuPj.op, {
           label: chuteDuPj.label,
           qui: chuteDuPj.nom,
-          degats,
+          degats: surSesPv,
           critique: false,
           types: [],
           ...(chuteDuPj.ressource ? { ressource: chuteDuPj.ressource } : {}),
@@ -3004,7 +3048,7 @@ async function jouerTourDesPnjSansSelles(
    * V4-149 (D5) — au début du tour d'un PNJ, les coups des zones où il se tient (le Nimbe sacré : Charisme + maîtrise
    * de dégâts radiants), dés et sauvegardes du serveur (règle 8). Rend les phrases du journal.
    */
-  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
+  const imposeeParLaZone = issuesImposeesParLesZones(supabase, { campaignId: params.campaignId, combatId: combat.id, lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true, horsDuTourDeLaLanceuse: true });
   const coupsDeZoneAuDebutDuTour = async (pnj: CombatParticipantRow): Promise<string[]> => {
     const { zones: autour, pos, campDe } = await zonesAutourDe(pnj);
     if (!pos || autour.length === 0) return [];
@@ -3028,9 +3072,11 @@ async function jouerTourDesPnjSansSelles(
       }
       const issue = resoudreCoup(du.coup, total, serverRng);
       await toucher(pnj, issue.degats?.amount ?? 0, issue.conditions, issue.degats ? [issue.degats.damage_type] : []);
+      if (issue.degatsEnPlus) await toucher(pnj, issue.degatsEnPlus.amount, [], [issue.degatsEnPlus.damage_type]);
       const morceaux = [
         ...(du.coup.save ? [`sauvegarde de ${ABILITY_LABELS[du.coup.save.ability]} ${issue.sauvegarde === null ? "ratée d'office" : `${issue.sauvegarde} contre DD ${du.coup.save.dc}, ${issue.reussie ? "réussie" : "ratée"}`}`] : []),
         ...(issue.degats ? [`${issue.degats.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[issue.degats.damage_type] ?? issue.degats.damage_type}`] : []),
+        ...(issue.degatsEnPlus ? [`${issue.degatsEnPlus.amount} dégâts ${DAMAGE_TYPE_LABELS_FR[issue.degatsEnPlus.damage_type] ?? issue.degatsEnPlus.damage_type}`] : []),
         ...issue.conditions.map((c) => nomDEtat(c, definitions).toLowerCase()),
       ];
       if (morceaux.length > 0) dits.push(`${pnj.label} débute son tour dans ${du.zone.label} : ${morceaux.join(", ")}.`);
@@ -3680,11 +3726,99 @@ async function jouerTourDesPnjSansSelles(
    * encore effrayé : une sauvegarde de Sagesse contre le DD de son maître ; ratée, Effrayé jusqu'à la fin du prochain
    * tour du maître.
    */
+  /**
+   * V4-197 (Convocation de fée) — la Foulée féerique de l'esprit, son action Bonus à chaque tour, avant son action : il
+   * se téléporte (sa portée, sur le plan) au plus près de sa cible quand il n'est pas à son contact, puis son humeur
+   * joue. Furibonde : l'avantage à sa prochaine attaque de ce tour. Rieuse : la créature ennemie qu'il voit à 3 m ou
+   * moins (sa cible d'abord), pas déjà charmée ni immunisée, fait une sauvegarde de Sagesse contre le DD de son maître ;
+   * ratée, Charmée par son maître et par lui, 1 minute ou jusqu'à ce qu'elle subisse des dégâts. Espiègle : un cube de
+   * 3 m de ténèbres magiques sur un point à 1,50 m de lui (sur sa cible à son contact, sinon sur lui), sur son objet de
+   * sort, jusqu'à la fin de son prochain tour. Sans plan, la téléportation et le cube restent au récit.
+   */
+  const jouerLaFoulee = async (pnj: CombatParticipantRow, convoque: ConvoqueEnScene, visee: CombatParticipantRow | undefined, f: Extract<NonNullable<ConvoqueEnScene["bonus"]>[number], { kind: "foulee" }>) => {
+    depenserActionBonus(pnj, null);
+    const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : null);
+    const ennemi = (l: CombatParticipantRow) => l.is_ally !== pnj.is_ally && auCombat(l) && !estObjetDeSort(l);
+    const cible = visee && ennemi(visee) ? visee : lignes.filter(ennemi).sort((a, b) => (loin(a) ?? 0) - (loin(b) ?? 0))[0];
+    let saut = "";
+    const ecart = cible ? loin(cible) : null;
+    if (cible && ecart !== null && ecart > CONTACT_METRES + 1e-9) {
+      const arrivee = sauterVers(null, pnj, cible, f.portee);
+      const franchi = arrivee && at[pnj.id] ? await franchirParTeleport(pnj, at[pnj.id]!, arrivee.point) : null;
+      if (franchi) faits.push(franchi.phrase);
+      if (arrivee && (!franchi || franchi.reussi)) {
+        await deplacer(pnj, arrivee.point);
+        saut = arrivee.contact ? ` au contact ${deNom(cible.label)}` : ` vers ${cible.label} (${metresFr(arrivee.metres)})`;
+      }
+    } else if (cible && ecart === null) saut = ` près ${deNom(cible.label)}`;
+    faits.push(`${pnj.label} use de sa ${f.nom} (action bonus) : elle se téléporte${saut || " d'un pas, sur place"}.`);
+    if (f.humeur === "furibonde") {
+      avantagesDeFoulee.add(pnj.id);
+      faits.push(`Furibonde, elle aura l'avantage à sa prochaine attaque de ce tour.`);
+      return;
+    }
+    if (f.humeur === "rieuse" && f.dc !== null) {
+      const proche = (l: CombatParticipantRow) => {
+        const d = loin(l);
+        return d !== null ? d <= 3 + 0.01 : contactEntre(pnj, l) !== false;
+      };
+      const immunise = (l: CombatParticipantRow) => (l.entity_id ? (statblocks.get(l.entity_id)?.defenses?.condition_immunities ?? []) : []).some((x) => /^(?:charm|charme)/i.test(x.normalize("NFD").replace(/\p{M}/gu, "")));
+      const prend = (l: CombatParticipantRow) => ennemi(l) && proche(l) && !clesDEtats(l).includes("charmed") && !immunise(l);
+      const charmee = cible && prend(cible) ? cible : lignes.filter(prend).sort((a, b) => (loin(a) ?? 0) - (loin(b) ?? 0))[0];
+      if (!charmee) return;
+      const jet = resoudreJetPnj(await sauvegardeDe(charmee, "wis"), f.dc, serverRng, null);
+      const lu = `sauvegarde de Sagesse : ${jet.total} (dé : ${jet.naturel}) contre DD ${f.dc}`;
+      if (jet.reussi) {
+        faits.push(`Rieuse, elle charme ${charmee.label} d'un éclat de rire (${lu}), sans effet.`);
+        return;
+      }
+      const maitre = lignes.find((l) => l.entity_id === convoque.maitreId);
+      await toucher(charmee, 0, ["charmed"]);
+      await tenirLEtatDuSort(charmee, { sortKey: f.cle, nom: f.nom, etats: ["charmed"], concentration: false, repete: null, lanceurId: maitre?.id ?? pnj.id, rounds: 10, finSurDegats: true });
+      faits.push(`Rieuse, elle charme ${charmee.label} d'un éclat de rire (${lu}) : Charmé par ${maitre?.label ?? pnj.label} et par elle, 1 minute ou jusqu'à ce qu'il subisse des dégâts.`);
+      return;
+    }
+    if (f.humeur === "espiegle") {
+      if (!surLePlanPnj(pnj)) {
+        faits.push(`Espiègle, elle emplit de ténèbres magiques un cube de 3 m tout près d'elle, jusqu'à la fin de son prochain tour.`);
+        return;
+      }
+      const surLaCible = cible && at[cible.id] && contactEntre(pnj, cible) === true;
+      const centre = surLaCible ? at[cible.id]! : at[pnj.id]!;
+      const objet = await insertSummonedParticipant(supabase, {
+        id: randomUUID(),
+        summoner: { ...pnj, pos_x: centre.x, pos_y: centre.y },
+        ruleKey: CLE_TENEBRES_DE_FOULEE,
+        label: `Ténèbres (${f.nom})`,
+        ac: null,
+        hpMax: null,
+        controlledBy: null,
+        sourceRuleKey: CLE_TENEBRES_DE_FOULEE,
+      });
+      const effet = { ...effetDEtatsDuSort({ sortKey: CLE_TENEBRES_DE_FOULEE, nom: objet.label, porteur: `participant:${pnj.id}`, lanceurId: pnj.id, etats: [], concentration: false, repete: null, round: combat.round, finDuProchainTourDuPorteur: true }), zone: zoneDeTenebresDeFoulee() };
+      const row = effectToRow(effet, CLE_TENEBRES_DE_FOULEE);
+      await insertFeatureEffect(supabase, {
+        campaignId: params.campaignId,
+        bearer: { participantId: pnj.id },
+        label: row.label,
+        sourceKey: row.source_key,
+        modifiers: row.modifiers as unknown as Json,
+        duration: row.duration as unknown as Json,
+        payload: row.payload as unknown as Json,
+      });
+      faits.push(`Espiègle, elle emplit de ténèbres magiques un cube de 3 m ${surLaCible ? `sur ${cible!.label}` : "autour d'elle"}, jusqu'à la fin de son prochain tour : aucune lumière ni vision dans le noir n'y perce.`);
+    }
+  };
   const bonusDuConvoque = async (pnj: CombatParticipantRow, convoque: ConvoqueEnScene, visee: CombatParticipantRow | undefined) => {
     if (bonusJoues.has(pnj.id)) return;
     const utilises = usagesApres.get(pnj.id) ?? ((pnj.resources_used ?? {}) as Record<string, number>);
     const libres = (convoque.bonus ?? []).filter((b) => !(utilises[b.cle] ?? 0));
     const loin = (l: CombatParticipantRow) => (at[pnj.id] && at[l.id] ? distance(at[pnj.id]!, at[l.id]!) : 0);
+    const foulee = libres.find((b) => b.kind === "foulee");
+    if (foulee?.kind === "foulee") {
+      await jouerLaFoulee(pnj, convoque, visee, foulee);
+      return;
+    }
     const soin = libres.find((b) => b.kind === "soin");
     if (soin?.kind === "soin") {
       const blesse = lignes
@@ -4060,6 +4194,16 @@ async function jouerTourDesPnjSansSelles(
    * jusqu'à son repos long (`effetDeDrain`, lu par sa fiche). Un maximum ramené à 0 tue. Coût : une écriture de ligne,
    * et pour le personnage une insertion d'effet (et son état de jeu s'il en meurt).
    */
+  /** V4-247 — la marque de soins bloqués que pose la touche, si l'action le dit (sa fiche, ou l'attaque chiffrée d'une convocation). */
+  const bloquerLesSoins = (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string): void => {
+    const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
+    const bloque = action ? bloqueLesSoinsALaTouche(action.text) : convoques.find((x) => x.participantId === source.id)?.attaques.find((a) => a.name === nomDeLAction)?.soinsBloques === true;
+    if (!bloque) return;
+    const marque = marqueDeSoinsBloques(source.id);
+    marquesRetirees.delete(`participant:${cible.id}|${marque}`);
+    if (!etatsActuels(cible).includes(marque)) effets.push({ action: "apply_condition", who: `participant:${cible.id}`, key: marque });
+    faits.push(`${cible.label} ne peut plus regagner de points de vie avant le début du prochain tour ${deNom(source.label)}.`);
+  };
   const drainerLeMaximum = async (source: CombatParticipantRow, cible: CombatParticipantRow, nomDeLAction: string, subis: number, parts: readonly { type: string; amount: number }[]): Promise<void> => {
     const action = source.entity_id ? actionsDesFiches.get(source.entity_id)?.find((a) => a.name === nomDeLAction) : undefined;
     // V4-184 : un spectre levé (sans fiche du wiki) porte son drain sur son attaque chiffrée.
@@ -5375,7 +5519,12 @@ async function jouerTourDesPnjSansSelles(
       else if (!enAttente.parBouclier && !parUnDouble) faits.push(`${enAttente.phrase}${touche ? ` — touché${enAttente.critique ? " — critique" : ""}. Dégâts : ${degatsRepris}${enAttente.types ? ` ${enAttente.types}` : ""}.` : " — raté."}`);
       // V4-138 : la fenêtre portait sur les dégâts subis par le familier du personnage (Engagement du maître des chaînes).
       const frappe = (enAttente.surLesDegats && enAttente.cibleId ? lignes.find((l) => l.id === enAttente.cibleId) : undefined) ?? pj;
+      if (touche && params.reprise!.prisPar && frappe.id !== pj.id) {
+        gardeProjeteeSur = frappe.id;
+        gardeDuCoup = params.reprise!.prisPar.key;
+      }
       if (touche) await toucher(frappe, degatsRepris, enAttente.etats ?? [], clesDesTypesDeDegats(enAttente.types), enAttente.parts);
+      gardeProjeteeSur = null;
       // V4-104 : le reste de sa multiattaque, après la réaction.
       const restantes = (enAttente.suite ?? []).flatMap((nom) => (pnj.entity_id ? (fiches.get(pnj.entity_id)?.filter((a) => a.name === nom).slice(0, 1) ?? []) : []));
       if (restantes.length > 0 && (await frapper(pnj, frappe, restantes, "", enAttente.abri ?? 0))) break;
@@ -5405,7 +5554,13 @@ async function jouerTourDesPnjSansSelles(
     // V4-115 (D11 + F5) : la Régénération au début de son tour, sauf après les dégâts qui l'en empêchent ; à 0 PV,
     // le troll ne revient que s'il en porte la marque (posée à sa chute), sinon il meurt. Ses marques de dégâts tombent.
     {
-      const regen = pnj.entity_id ? regenerations.get(pnj.entity_id) : undefined;
+      // V4-197 (Convocation d'aberration) : une créature convoquée régénère selon sa forme (le slaad), lue à sa convocation.
+      const regenDuConvoque = convoques.find((x) => x.participantId === pnj.id)?.regeneration;
+      const regen: Regeneration | undefined = pnj.entity_id
+        ? regenerations.get(pnj.entity_id)
+        : regenDuConvoque
+          ? { label: regenDuConvoque.nom, brique: { when: "turn_start", kind: "heal", amount: { op: "num", value: regenDuConvoque.pv } }, revientDeZero: false, auMoinsUnPv: true }
+          : undefined;
       const etatsDebut = [...etatsDe(pnj), ...[...(subisDuPassage.get(pnj.id) ?? [])].map(marqueDeDegats)];
       subisDuPassage.delete(pnj.id);
       // V4-184 : le feu subi depuis son dernier tour, lu avant que ses marques tombent, empêche ses têtes de repousser.
@@ -5472,6 +5627,8 @@ async function jouerTourDesPnjSansSelles(
       if (l.id === pnj.id) continue;
       // V4-184 : la Protection qu'il a donnée au porteur de son amulette tombe au début de son tour.
       for (const key of protectionsDuGardien(etatsDe(l), pnj.id)) retirerMarque(l, key);
+      // V4-247 : les soins qu'il bloquait reprennent au début de son tour.
+      if (etatsDe(l).includes(marqueDeSoinsBloques(pnj.id))) retirerMarque(l, marqueDeSoinsBloques(pnj.id));
       for (const key of etatsDe(l)) {
         const m = parseMasteryMarker(key);
         if (m && m.source === pnj.id && (m.kind === "sap" || m.kind === "slow" || m.round < combat.round - 1)) retirerMarque(l, key);
@@ -5485,6 +5642,16 @@ async function jouerTourDesPnjSansSelles(
       if (empecheC) {
         faits.push(`${pnj.label} ne peut pas agir (${empecheC}).`);
         continue;
+      }
+      // V4-197 (Convocation d'aberration) : l'aura de sa forme (les murmures du flagelleur mental) au début de son tour, sur
+      // chaque créature autre que son maître à sa portée, sur le plan (sans plan, le moteur ne sait pas qui est si près).
+      if (convoque.aura && at[pnj.id]) {
+        const a = convoque.aura;
+        const ids = lignes.filter((l) => l.id !== pnj.id && l.entity_id !== convoque.maitreId && auCombat(l) && !estObjetDeSort(l) && at[l.id] && distance(at[pnj.id]!, at[l.id]!) <= a.metres + 1e-9).map((l) => l.id);
+        if (ids.length > 0) {
+          const cap: NpcSaveAction = { name: a.nom, ability: a.ability, dc: a.dc, zone: null, failDamage: { count: a.count, faces: a.faces, bonus: 0, type: a.type }, failCondition: null, halfOnSuccess: false };
+          if ((await jouerCapacite(pnj, cap, ids)) !== "suite") break;
+        }
       }
       // V4-184 : un spectre levé par une âme-en-peine (son maître n'est pas le personnage) vise l'ennemi debout le plus proche
       // quand sa cible est tombée.
@@ -5569,6 +5736,31 @@ async function jouerTourDesPnjSansSelles(
           faits.push(`${pnj.label} prend aussi l'action ${commune === "dash" ? "Foncer" : "Se désengager"}.`);
         }
         continue;
+      }
+      // V4-197 (Asservissement) : sa première touche du tour sur une créature sous le maléfice de son maître (un effet du
+      // maître dont l'id a ce préfixe) inflige les dés de ce sort en plus.
+      const contre = convoque.contreMarque;
+      if (contre) {
+        const pcIds = new Set(pj.entity_id ? [pj.entity_id] : []);
+        effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIds, callerIsGm: true });
+        const porteur = porteurDeLaLigne(cible, pcIds);
+        const marquee = effetsDuCombatLus.some((e) => e.bearer === porteur && e.source === convoque.maitreId && e.effectId.startsWith(contre.effectPrefix));
+        if (marquee) {
+          let donne = false;
+          let interrompu = false;
+          for (const a of sequence) {
+            const avantLeCoup = pv.get(cible.id) ?? 0;
+            const coup = donne ? a : { ...a, damage: [...a.damage, { count: contre.count, faces: contre.faces, bonus: 0, type: contre.damageType }] };
+            if (await frapper(pnj, cible, [coup], "", bonusC)) {
+              interrompu = true;
+              break;
+            }
+            if ((pv.get(cible.id) ?? 0) < avantLeCoup) donne = true;
+            if ((pv.get(cible.id) ?? 0) <= 0) break;
+          }
+          if (interrompu) break;
+          continue;
+        }
       }
       if (await frapper(pnj, cible, sequence, "", bonusC)) break;
       continue;
@@ -5723,7 +5915,15 @@ async function jouerTourDesPnjSansSelles(
         await deleteFeatureEffect(supabase, imposee.instanceId);
         faits.push(`${pnj.label} : personne à portée, ${imposee.label.toLowerCase()} retombe.`);
       }
-      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}) });
+      // V4-247 (Couronne du dément) : la source désigne une créature au contact, du camp opposé au sien ; le moteur choisit pour elle.
+      const choisies =
+        imposee.conduct.order === "attack_chosen" && source
+          ? aPortee.filter((id) => {
+              const l = lignes.find((x) => x.id === id);
+              return l !== undefined && l.id !== source.id && campDe(l) !== campDe(source);
+            })
+          : undefined;
+      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}), ...(choisies ? { choisies } : {}) });
       const g = conduite.geste;
       const visee = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
       const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
@@ -7825,7 +8025,7 @@ async function zonesDeFinDeTourSolo(
     const [combat, lignes, partie] = await Promise.all([getCombatById(supabase, p.combatId), listCombatParticipants(supabase, p.combatId), getCampaignById(supabase, p.campaignId)]);
     if (!combat || combat.status !== "running" || !partie) return [];
     const creatures = lignes.filter((l) => p.ids.includes(l.id));
-    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId });
+    return await zonesAuMomentEnSolo(supabase, { campaignId: p.campaignId, worldId: partie.world_id, combat, lignes, pcEntityIds: new Set([p.pjEntityId]), creatures, moment: "turn_end", callerId: p.callerId, zonesPortees: true });
   } catch (err) {
     console.error("V4-179 : zones de fin de tour en solo impossibles", p.combatId, err);
     return [];

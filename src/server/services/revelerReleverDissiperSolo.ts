@@ -1,4 +1,5 @@
 import "server-only";
+import { emplacementRendu } from "@/src/core/rules/briseurDeSorts";
 import { liensRompus } from "@/src/server/services/maledictionsEtIdentification";
 import { modifierLeSac } from "@/src/server/services/sacEcriture";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -301,6 +302,11 @@ export async function finDEffetsSolo(
     rng: Rng;
     /** V4-175 (la table) : l'appelant est une joueuse ; lectures et écritures signées (ADR 0041). */
     joueuse?: boolean;
+    /**
+     * V4-197 (Briseur de sorts) : le sort dépensait un emplacement de ce niveau que le lanceur garde si rien ne prend
+     * fin (`spell_slot_kept_on_fail.<sort>`) ; l'appelant l'a déjà vérifié.
+     */
+    emplacementGarde?: { niveau: number; pacte: { slotLevel: number } | null };
   }
 ): Promise<string[]> {
   const running = (await listCombatsForCampaign(supabase, p.campaignId)).find((c) => c.status === "running") ?? null;
@@ -375,5 +381,22 @@ export async function finDEffetsSolo(
       await applyRuntimeStateChange(supabase, { entityId, campaignId: p.campaignId, patch: { conditions: etatHors.conditions.filter((c) => !seuls.includes(c)) }, note: `${p.spellLabel} : états levés`, sessionId, actor: "system", actorUserId: null });
     }
   }
-  return faitsDeDissipation(p.spellLabel, p.targetLabel, r, (k) => nomDEtat(k));
+  const faits = faitsDeDissipation(p.spellLabel, p.targetLabel, r, (k) => nomDEtat(k));
+  if (p.emplacementGarde && r.ended.length === 0 && r.conditionsRemoved.length === 0) {
+    const etat = await getEntityRuntimeState(supabase, p.casterEntityId, p.campaignId);
+    const rendu = emplacementRendu(etat, p.emplacementGarde.niveau, p.emplacementGarde.pacte);
+    if (rendu) {
+      await applyRuntimeStateChange(supabase, {
+        entityId: p.casterEntityId,
+        campaignId: p.campaignId,
+        patch: rendu,
+        note: `${p.spellLabel} : rien ne prend fin, l'emplacement de niveau ${p.emplacementGarde.niveau} est gardé`,
+        sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+        actor: p.joueuse ? "player" : "system",
+        actorUserId: p.joueuse ? p.callerId : null,
+      });
+      faits.push(`Rien ne prend fin : l'emplacement de niveau ${p.emplacementGarde.niveau} n'est pas dépensé.`);
+    }
+  }
+  return faits;
 }

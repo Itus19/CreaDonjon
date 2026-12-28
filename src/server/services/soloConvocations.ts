@@ -1,12 +1,15 @@
 import "server-only";
+import { bloqueLesSoinsALaTouche } from "@/src/core/rules/soinsBloques";
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
+import { auraDeDebutDeTour, fouleeDeLEsprit, moitieDesPv, actionsBonusDeMonture, genreDeMonture, typeDeDegatsDuGenre, attaquesDuConvoque, convocationsDeLActivation, creatureProfile, entreesDeLaVariante, nomsDuConvoque, ordreAuConvoque, varianteDuProfil } from "@/src/core/rules/convocation";
 import type { ConvoqueEnScene, SceneState } from "@/src/core/rules/scene";
-import { zActionsBlockData, zStatBlockBlockData } from "@/src/core/schemas/rule-blocks";
+import { zActionsBlockData, zStatBlockBlockData, zTraitsBlockData } from "@/src/core/schemas/rule-blocks";
+import { regenerationDesTraits } from "@/src/core/rules/legendaires";
 import { zActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { retoucherHorsDeLaFiche } from "@/src/core/rules/patches";
 import { insertSummonedParticipant, listCombatParticipants, listCombatsForCampaign, updateCombatParticipant, type CombatParticipantRow } from "@/src/server/repos/combats";
 import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { actorNumbersFor } from "@/src/server/services/actorNumbers";
@@ -41,14 +44,16 @@ const GENRE_FR = { celestial: "céleste", fey: "fée", fiend: "fiélon" } as con
 
 export async function convoquerEnSolo(
   supabase: TypedClient,
-  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string },
+  params: { ctx: CharacterActionContext; spellKey: string; spellLabel: string; slotLevel: number; campaignId: string | null; worldId: string; locale: Locale; callerId: string; text: string; /** V4-197 (Créatures fantasmagoriques) */ moitieDesPv?: boolean },
 ): Promise<{ facts: string[]; poses: boolean } | null> {
   const { ctx } = params;
   const resolu = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, params.spellKey);
-  const activation = zActivationBlockData.safeParse(resolu?.blocksByType.get("activation"));
-  if (!activation.success) return null;
+  const lue = zActivationBlockData.safeParse(resolu?.blocksByType.get("activation"));
+  if (!lue.success) return null;
+  // V4-197 (Asservissement) : les retouches qu'une aptitude de la fiche porte sur le sort (ses formes sans concentration).
+  const activation = { data: retoucherHorsDeLaFiche(ctx.sheet.features, params.spellKey, lue.data) };
   const refs = { ...actorNumbersFor(ctx, params.spellKey), "slot.level": params.slotLevel };
-  const convocations = convocationsDeLActivation(activation.data.activations, refs, params.text);
+  const convocations = convocationsDeLActivation(activation.data.activations, refs, params.text, activation.data.durable_effects);
   if (convocations.length === 0) return null;
 
   const running = params.campaignId ? ((await listCombatsForCampaign(supabase, params.campaignId)).find((c) => c.status === "running") ?? null) : null;
@@ -70,18 +75,34 @@ export async function convoquerEnSolo(
     }
     // V4-121 : la variante choisie (nommée dans la phrase, sinon la première) change le profil, les actions et le nom.
     const variante = varianteDuProfil(stat.data, c.variant);
-    const profil = creatureProfile(stat.data, refs, c.variant);
+    const profilLu = creatureProfile(stat.data, refs, c.variant);
+    // V4-197 (Créatures fantasmagoriques) : lancée sans emplacement, la créature n'a que la moitié de ses points de vie.
+    const profil = params.moitieDesPv ? { ...profilLu, hit_points: moitieDesPv(profilLu.hit_points) } : profilLu;
     const actions = zActionsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "actions")?.data);
+    // V4-197 (Convocation d'aberration) : les traits de sa forme qui jouent au début de son tour (Régénération, aura).
+    const traitsLus = zTraitsBlockData.safeParse(fiche.blocks.find((b) => b.blockType === "traits")?.data);
+    const traitsDeLaForme = entreesDeLaVariante(traitsLus.success ? traitsLus.data.traits : [], stat.data, c.variant).map((t) => ({ name: t.name, text: t.description }));
+    const regen = regenerationDesTraits(traitsDeLaForme);
+    const aura = auraDeDebutDeTour(traitsDeLaForme);
+    const debutDeTour = {
+      ...(regen && regen.brique.amount.op === "num" ? { regeneration: { nom: regen.label, pv: regen.brique.amount.value } } : {}),
+      ...(aura && profil.save_dc !== null ? { aura: { ...aura, dc: profil.save_dc } } : {}),
+    };
     const { attaques: attaquesLues, parTour } = attaquesDuConvoque(entreesDeLaVariante(actions.success ? actions.data.actions : [], stat.data, c.variant), profil, refs, variante);
     // V4-184 : les actions bonus réservées à un genre (la monture d'outre-monde : céleste, fée ou fiélon), le genre nommé par la phrase.
     const entrees = actions.success ? actions.data.actions : [];
     const reservees = entrees.some((a) => /\b(?:Fiend|Fey|Celestial) Only\b|\b(?:Fiélon|Fée|Céleste) uniquement\b/i.test(a.name));
     const genre = reservees ? genreDeMonture(params.text) : null;
-    const bonus = genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : [];
+    // V4-197 (Convocation de fée) : la Foulée féerique de l'esprit, avec l'humeur de sa forme.
+    const foulee = fouleeDeLEsprit(entrees, c.variant, profil.save_dc);
+    const bonus = [...(genre ? actionsBonusDeMonture(entrees, genre.genre, refs, profil.save_dc) : []), ...(foulee ? [foulee] : [])];
     // V4-184 : le Coup d'outre-monde frappe radiant (céleste), psychique (fée) ou nécrotique (fiélon).
     const attaques = attaquesLues.map((a) => {
-      const type = genre ? typeDeDegatsDuGenre(entrees.find((e) => e.name === a.name)?.description ?? "", genre.genre) : null;
-      return type ? { ...a, damage: a.damage.map((d) => (d.type ? d : { ...d, type })) } : a;
+      const texte = entrees.find((e) => e.name === a.name)?.description ?? "";
+      const type = genre ? typeDeDegatsDuGenre(texte, genre.genre) : null;
+      // V4-247 (Griffes du slaad) : la touche bloque les soins de la cible.
+      const lue = bloqueLesSoinsALaTouche(texte) ? { ...a, soinsBloques: true as const } : a;
+      return type ? { ...lue, damage: lue.damage.map((d) => (d.type ? d : { ...d, type })) } : lue;
     });
     const nom = variante ? `${fiche.name} (${variante.label.toLowerCase()})` : genre ? `${fiche.name} (${GENRE_FR[genre.genre]})` : fiche.name;
     if (genre && !genre.nomme) facts.push(`Aucun genre nommé pour ${params.spellLabel} : le moteur prend une monture céleste.`);
@@ -92,7 +113,9 @@ export async function convoquerEnSolo(
       await insertSummonedParticipant(supabase, { id, summoner: pj, ruleKey: c.creature, label, ac: profil.armor_class, hpMax: profil.hit_points, controlledBy: null, sourceRuleKey: params.spellKey });
       // Elle partage l'initiative de son maître et joue juste après lui (l'ordre d'affichage départage).
       if (pj.initiative !== null) await updateCombatParticipant(supabase, id, { initiative: pj.initiative });
-      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour), ...(bonus.length > 0 ? { bonus: bonus.slice(0, 4) } : {}) });
+      // V4-197 (Asservissement) : les PV temporaires que la forme choisie donne à la convocation.
+      if (profil.temp_hp) await updateCombatParticipant(supabase, id, { tempHp: profil.temp_hp });
+      nouveaux.push({ combatId: running.id, participantId: id, maitreId: ctx.entityId, noms: nomsDuConvoque(label, params.spellLabel).slice(0, 10), attaques: attaques.slice(0, 6), parTour: Math.min(10, parTour), ...(bonus.length > 0 ? { bonus: bonus.slice(0, 4) } : {}), ...(profil.bonus_vs_marked ? { contreMarque: profil.bonus_vs_marked } : {}), ...debutDeTour });
     }
     const jeu =
       (attaques.length > 0 ? `${parTour > 1 ? `${parTour} × ` : ""}${attaques[0]!.name} (+${attaques[0]!.attackBonus})` : "aucune attaque que le moteur sache jouer") +
