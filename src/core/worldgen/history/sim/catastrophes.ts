@@ -64,7 +64,14 @@ const ERUPTION_VILLES = 3;
 const EPIDEMIE_POPULATION = 5_000;
 export const EPIDEMIE_IMMUNITE = 15;
 /** La chance de naissance d'une épidémie, par an et par grande ville, avant densité, famine et guerre (réglée à l'aperçu). */
-const EPIDEMIE_NAISSANCE = 1 / 3000;
+const EPIDEMIE_NAISSANCE = 1 / 3_500;
+/**
+ * Ce qu'une épidémie tue dans une ville : de 10 % à `VIRULENCE_MIN + VIRULENCE_ECART`.
+ * V4-232 : 40 % au plus emportaient à eux seuls la limite d'un tiers du monde en
+ * un siècle (§12.8), quand la maladie suivait des famines.
+ */
+const VIRULENCE_MIN = 0.1;
+const VIRULENCE_ECART = 0.15;
 /** La contagion d'une ville à une voisine reliée, avant taille et distance. */
 const CONTAGION_BASE = 5;
 /** Un lien de mer compte pour 300 km. */
@@ -208,7 +215,7 @@ export function catastrophesDeLaSaison(
     const guerre = stateId !== null && enGuerreCetteAnnee.has(stateId) ? 1 : 0;
     if (tirage(graine, i, RANG.naissance) < EPIDEMIE_NAISSANCE * densite * (1 + famine) * (1 + guerre)) {
       const cause = famine > 0 ? "famine" : guerre > 0 ? "guerre" : "densite";
-      k.epidemies.push({ origine: i, debut: year, virulence: 0.1 + 0.3 * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
+      k.epidemies.push({ origine: i, debut: year, virulence: VIRULENCE_MIN + VIRULENCE_ECART * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
       frapperIci("epidemic", attraper(state, year, graine, i, k.epidemies.length - 1));
     }
   }
@@ -341,7 +348,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
 
   // 2. Les crues, au printemps : les villes d'un fleuve, une année très pluvieuse.
   for (let i = 0; i < n; i++) {
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i]))) continue;
+    if (!fondee[i] || !conditions.crue(monde.riviere[i] === 1, precipitationOf(c, monde.region[i])) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.flood]) continue;
     // V4-40 : sans bois en amont, la crue vient plus souvent (jusqu'à deux fois).
     if (tirage(graine, i, RANG.crue) >= chanceSur(CRUE_CHANCE, 1) * (1 + monde.boisPerdus[i])) continue;
     const morts = (0.01 + 0.04 * tirage(graine, i, RANG.crueMorts)) * effetDe(state, i, "catastrophe");
@@ -372,7 +379,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
   for (let i = 0; i < n; i++) {
     const r = monde.region[i];
     const secheresse = c.secheresseReste[r] > 0;
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.fire] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r))) continue;
+    if (!fondee[i] || !conditions.incendie(state.population.pop[i], secheresse, precipitationOf(c, r)) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.fire]) continue;
     if (tirage(graine, i, RANG.incendie) >= chanceSur(INCENDIE_CHANCE, 1)) continue;
     const richesse = 0.15 + 0.25 * tirage(graine, i, RANG.incendieRichesse);
     const morts = 0.02 * tirage(graine, i, RANG.incendieMorts);
@@ -401,7 +408,7 @@ export function stepCatastrophes(state: WorldSimState, year: number, rng: Seeded
 
   // 6. Les tempêtes, à l'automne ou l'hiver : les villes côtières.
   for (let i = 0; i < n; i++) {
-    if (!fondee[i] || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm] || !conditions.tempete(monde.cotiere[i] === 1)) continue;
+    if (!fondee[i] || !conditions.tempete(monde.cotiere[i] === 1) || saisonsFaites(state, i, year) > SAISON_INDICE[SAISON.storm]) continue;
     if (tirage(graine, i, RANG.tempete) >= chanceSur(TEMPETE_CHANCE, 1)) continue;
     const morts = (0.005 + 0.025 * tirage(graine, i, RANG.tempeteMorts)) * effetDe(state, i, "catastrophe");
     tuer(state, i, morts);
@@ -475,7 +482,7 @@ function stepEpidemies(state: WorldSimState, year: number, graine: number, monde
     const guerre = stateId !== null && travail.enGuerre.has(stateId) ? 1 : 0;
     if (tirage(graine, i, RANG.naissance) >= EPIDEMIE_NAISSANCE * densite * (1 + famine) * (1 + guerre)) continue;
     const cause = famine > 0 ? "famine" : guerre > 0 ? "guerre" : "densite";
-    k.epidemies.push({ origine: i, debut: year, virulence: 0.1 + 0.3 * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
+    k.epidemies.push({ origine: i, debut: year, virulence: VIRULENCE_MIN + VIRULENCE_ECART * tirage(graine, i, RANG.virulence), villes: [], malades: 0, morts: 0, cause });
     infecter(state, year, graine, monde, travail, i, k.epidemies.length - 1);
   }
 

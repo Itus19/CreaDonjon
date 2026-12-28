@@ -867,8 +867,9 @@ async function resolveMoney(
 
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
+    // V4-48 : une mauvaise monnaie renchérit chaque famille de la carte ; la phrase ne se dit qu'une fois (`Set`).
     priceList: carte || lots.length > 0
-      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lignesDeLaSaisonFr(carte?.nature), ...lots]
+      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...new Set((carte?.ecarts ?? []).map(ligneDuMarcheFr)), ...lignesDeLaSaisonFr(carte?.nature), ...lots]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };

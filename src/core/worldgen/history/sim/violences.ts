@@ -12,7 +12,7 @@ import { GENERATION, partir } from "./reponses";
 const NB_AXES = NOMBRE_D_AXES;
 
 /**
- * V4-50 (spec §20) — la couche des violences : ce que la guerre, la peur et le
+ * V4-50 (spec §23) — la couche des violences : ce que la guerre, la peur et le
  * pouvoir font aux gens d'une ville, au-delà des pertes d'une bataille.
  *
  * - **Le sac** : une ville prise au siège est pillée, d'autant plus souvent que

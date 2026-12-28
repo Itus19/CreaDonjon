@@ -13,7 +13,7 @@ import { fonder } from "./revoltes";
 import type { TroneSim } from "./trones";
 
 /**
- * V4-44 (spec §19) — à chaque fin de règne, la loi du royaume dit qui
+ * V4-44 (spec §22) — à chaque fin de règne, la loi du royaume dit qui
  * hérite : une régence quand c'est un enfant, une crise quand la règle ne
  * tranche pas, un partage quand les héritiers se divisent les villes, une
  * union quand le trône est vide et qu'un mariage donne un droit au voisin.
@@ -154,7 +154,7 @@ function partager(state: WorldSimState, e: number, year: number, trone: TroneSim
   const because = [finDuRegne(state, e, year)];
   const id = state.states[e].id;
   const partage = eventId("succession", year, `${id}:partition`);
-  const neuf = fonder(state, part, e, year, monde, tp, o.guerres, (event) => o.emit(event, { kind: "partage", because: [partage] }));
+  const neuf = fonder(state, part, e, year, { kind: "partage", because: [partage] }, monde, tp, o.guerres, o.emit);
   o.emit(
     { kind: "succession", year, endYear: null, stateId: id, otherStateId: state.states[neuf].id, outcome: "partition", law: LOIS_DE_SUCCESSION[trone.loi], newLaw: null, reason: null, siteIds: part.slice(0, 20).map((i) => monde.siteIds[i]) },
     { kind: "partage", because },
@@ -190,7 +190,7 @@ function unir(state: WorldSimState, e: number, year: number, trone: TroneSim, o:
   const maitre = state.politique.maitre;
   for (let i = 0; i < maitre.length; i++) if (maitre[i] === fondu && state.sites[i].founded) changerDeMaitre(state, i, garde, year, tp);
   const union = eventId("succession", year, `${state.states[e].id}:union`);
-  tomber(state, fondu, year, "union", o.monde, tp, o.guerres, (event, cause) => o.emit(event, cause ?? { kind: "mariage", because: [union] }));
+  tomber(state, fondu, year, "union", { kind: "mariage", because: [union] }, o.monde, tp, o.guerres, o.emit);
   return true;
 }
 

@@ -8,7 +8,7 @@ import type { AbstractWorld } from "./world";
 import type { Chronicle } from "./history/simulate";
 import { chronicleToTimelineEntries } from "./history/timeline";
 import { blocHistoire, histoireDe, TITRE_HISTOIRE } from "./history/histoire";
-import { especesDeLaVille, memoireDeLaVille } from "./history/memoire";
+import { especesDeLaVille, memoireDeLaVille } from "./history/temoins";
 import { presentDe, presentPourLaVille } from "./history/present";
 import { especesDuMonde } from "./longevite";
 import type { SettlementBlockData, SettlementShare } from "../schemas/blocks/settlement";

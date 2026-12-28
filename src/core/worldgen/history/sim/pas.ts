@@ -14,6 +14,7 @@ import { successionsInitiales } from "./trones";
 import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
 import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
@@ -141,6 +142,11 @@ const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, a
 
 const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
 
+// V4-48 : la monnaie et la dette, sur le trésor et le commerce de l'année ; sans l'économie, il n'y a rien à compter.
+const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
+};
+
 const catastrophes: Step = (state, year, { world, monde, travailCatastrophes: travail, emit }) =>
   stepCatastrophes(state, year, rngOf(world.seed, "catastrophes", year), graineDeLAnnee(world.seed, "catastrophes", year), monde, travail, emit);
 
@@ -172,7 +178,7 @@ const reponses: Step = (state, year, { world, monde, travailReponses: t, journal
 const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
   stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -231,6 +237,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("terres")) state.terres = terresInitiales(monde);
   if (actives.has("violences")) state.violences = violencesInitiales(monde);
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
+  if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
   const ctx = contexte(world, monde, state, journal, actives);
@@ -335,6 +342,11 @@ function carteDesCauses(monde: MondeSim, state: WorldSimState): CartePourLesCaus
     },
     etatDe: (id) => state.sites[indice.get(id) ?? -1]?.stateId ?? null,
     villesDe: (r) => villes.get(r) ?? [],
+    tenait: (etat, id, annee) => {
+      let maitre = -1;
+      for (const [y, m] of state.politique.maitres[indice.get(id) ?? -1] ?? []) if (y <= annee) maitre = m;
+      return state.states[maitre]?.id === etat;
+    },
   };
 }
 
@@ -404,6 +416,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   // V4-44 : et chaque trône tire sa loi à la première année.
   state.successions ??= successionsInitiales();
   poserLesTerres(state, monde);
+  // V4-48 : un monde créé avant la monnaie part d'une bonne monnaie.
+  state.monnaie ??= monnaieDeDepart(state.states.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.
   state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);

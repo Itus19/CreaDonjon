@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * V4-50 (specs/histoire-du-monde.md §20) — la violence des sociétés, ce qui en
+ * V4-50 (specs/histoire-du-monde.md §23) — la violence des sociétés, ce qui en
  * est commun à l'histoire et au jeu : les marques qu'elle laisse à une ville.
  * Module PUR.
  */

@@ -2,7 +2,7 @@ import type { WorldSimState } from "./etat";
 import type { MondeSim } from "./monde";
 
 /**
- * V4-41 (spec §18) — ce que la longévité des peuples d'une ville change à son
+ * V4-41 (spec §21) — ce que la longévité des peuples d'une ville change à son
  * année. Les rythmes de chaque peuple sont dans le monde indexé ; ceux d'une
  * ville en sont la moyenne, au prorata de ses habitants. Un monde où tous
  * vivent une vie de référence ne calcule rien, et ses nombres ne changent pas.

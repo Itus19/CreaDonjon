@@ -86,15 +86,19 @@ describe("les règnes et les figures à la mesure d'une vie (V4-41)", () => {
 
   it("aucun règne ne dépasse la longévité de son espèce, et les reines elfes règnent bien plus longtemps", () => {
     const durees = new Map<string, number[]>();
-    for (const r of chronique.lineages.rulers) {
-      const etat = world.states.find((s) => s.id === r.stateId)!;
-      const espece = etat.cultureId === null ? undefined : especeDe.get(etat.cultureId);
-      const duree = (r.endYear ?? world.presentYear) - r.startYear;
+    // Trois histoires de deux royaumes anciens, l'un elfe et l'autre orc : dans le grand monde, les royaumes de la carte ne naissent qu'à la fin.
+    const deux = peuple(MONDE_ESSAI, [ELFE, ORC]);
+    const deDeux = new Map(deux.cultures.map((c) => [c.id, c.species]));
+    const regnes = [chronique, ...[1, 2, 4].map((seed) => simulateHistory({ ...deux, seed }, { years: 1_000 }))].flatMap((c) => c.lineages.rulers.map((r) => ({ ...r, fin: r.endYear ?? c.presentYear })));
+    for (const r of regnes) {
+      const etat = [...world.states, ...deux.states].find((s) => s.id === r.stateId)!;
+      const espece = etat.cultureId === null ? undefined : (especeDe.get(etat.cultureId) ?? deDeux.get(etat.cultureId));
+      const duree = r.fin - r.startYear;
       expect(duree).toBeLessThanOrEqual(regneMaximal(espece));
       if (r.endYear !== null) durees.set(espece?.key ?? "", [...(durees.get(espece?.key ?? "") ?? []), duree]);
     }
     expect(moyenne(durees.get("elf") ?? [])).toBeGreaterThan(3 * moyenne(durees.get("orc") ?? []));
-  });
+  }, 30_000);
 
   it("une figure n'a jamais vécu plus longtemps que son espèce, ni agi enfant", () => {
     const sim = runSimulation(world, { years: 1_000 });

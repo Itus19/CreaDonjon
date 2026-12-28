@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * V4-41 (specs/histoire-du-monde.md §18) — ce que la longévité d'une espèce
+ * V4-41 (specs/histoire-du-monde.md §21) — ce que la longévité d'une espèce
  * change à un peuple : ses naissances, sa mémoire, ses règnes. L'espérance de
  * vie vient de la fiche de l'espèce (bloc `species_traits`, règle 18), jamais
  * d'une table du code : ici, rien que des fonctions d'un nombre d'années.

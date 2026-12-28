@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { CalendarConfig } from "@/src/core/calendar/types";
 import { SeededRng } from "@/src/core/dice/rng";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { normaliser } from "@/src/core/nature/lexique";
 import { connaitLaMagie, demanderALHabitant, gesteSurLaTerre, signeVu, sonderLaTerre, type ReponseDeLaTerre } from "@/src/core/nature/terreMarquee";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -12,7 +13,7 @@ import { dateDuJour } from "@/src/server/services/comptoir";
 import { marchesDe, type MarchesGardes } from "@/src/server/services/marche";
 import { noterLaMagieDuLieu } from "@/src/server/services/pagesDeLaNature";
 import { gensDIci } from "@/src/server/services/plantes";
-import { contreeDeLaScene, empreinteDuJour } from "@/src/server/services/recolte";
+import { contreeDeLaScene } from "@/src/server/services/recolte";
 
 type TypedClient = SupabaseClient<Database>;
 

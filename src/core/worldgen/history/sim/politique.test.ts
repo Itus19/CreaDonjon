@@ -93,8 +93,10 @@ describe("la stabilité", () => {
 
   it("baisse avec la famine, la dette, les peuples mêlés ; le terme le plus lourd est la cause", () => {
     expect(cibleDeStabilite({ ...base, famine: 1 })).toEqual({ cible: expect.closeTo(0.65, 9), cause: "famine" });
-    expect(cibleDeStabilite({ ...base, famine: 0.5, anneesDeDette: 10 })).toEqual({ cible: expect.closeTo(0.425, 9), cause: "dette" });
-    expect(cibleDeStabilite({ ...base, autrePeuple: 1, loin: 1, anneesDeDette: 30 }).cible).toBe(0);
+    expect(cibleDeStabilite({ ...base, famine: 0.5, anneesDeDette: 5 })).toEqual({ cible: expect.closeTo(0.575, 9), cause: "dette" });
+    // V4-232 : la dette pèse au plus 0,2, si longue soit-elle.
+    expect(cibleDeStabilite({ ...base, anneesDeDette: 40 })).toEqual({ cible: expect.closeTo(cibleDeStabilite(base).cible - 0.2, 9), cause: "dette" });
+    expect(cibleDeStabilite({ ...base, autrePeuple: 1, loin: 1, anneesDeDette: 30, famine: 1, malades: 2 }).cible).toBe(0);
   });
 });
 

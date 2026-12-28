@@ -1,106 +1,89 @@
-import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
-import type { SettlementHistoryPresent } from "../../schemas/blocks/settlement";
+import { SeededRng } from "../../dice/rng";
+import type { ResumeEfface, ResumeRecit } from "../../schemas/blocks/historySummary";
 import { deriveSeed } from "../seed";
-import { ageAdulte, aPuVoir, VIE_DE_REFERENCE, type EspeceDePeuple } from "../longevite";
-import type { Occupant } from "../occupants";
-import { marquesDuResume } from "./present";
+import type { AbstractWorld } from "../world";
+import type { LieuDAventure } from "./lieuxAventure";
+import type { Lineages } from "./lineages";
+import { idOf } from "./sim/journal";
+import type { HistoryEvent } from "./simulate";
 
 /**
- * V4-41 (spec §18.4) — ce que l'on peut avoir vu de ses yeux. La page d'une
- * ville garde les derniers faits de son histoire qu'une personne en vie peut
- * avoir connus ; en partie, le moteur sait qui, parmi les présents, est assez
- * âgé et d'ici pour en être témoin. Le récit reçoit la liste, il n'en déduit
- * rien. Module PUR.
+ * V4-45 (spec `histoire-du-monde.md` §20) — Ce que le résumé garde pour que
+ * les peuples se souviennent chacun à leur façon : les faits qui ont eu deux
+ * camps, tels qu'ils se sont passés, et les noms qu'un État a effacés, avec ce
+ * qui s'en souvient ailleurs. Les versions elles-mêmes se redéduisent
+ * (`recits.ts`).
+ *
+ * Fonctions pures, après la simulation : l'histoire ne change pas.
  */
 
-/** Au plus tant de faits par ville : le bloc Ville voyage avec la scène. */
-export const FAITS_DE_MEMOIRE_MAX = 12;
-/** Au plus tant de témoins et de faits par témoin dans un tour. */
-const TEMOINS_MAX = 2;
-const FAITS_PAR_TEMOIN = 3;
+/** Au plus tant de faits gardés de chaque genre (environ 10 Ko en tout). */
+export const FAITS_PAR_GENRE = { war_end: 80, town_taken: 50, schism: 20 } as const;
+/** Chaque État garde au moins ses deux dernières guerres. */
+const GUERRES_PAR_ETAT = 2;
+/** La chance, en pour cent, qu'un nouveau pouvoir efface le nom de l'ancien. */
+const CHANCE_D_EFFACER = 60;
 
-const FLEAUX: Readonly<Record<string, string>> = {
-  epidemic: "une épidémie",
-  famine: "une famine",
-  flood: "une crue",
-  storm: "une tempête",
-  earthquake: "un séisme",
-  fire: "un incendie",
-  locusts: "les sauterelles",
-  eruption: "une éruption",
-  ruin: "l'abandon de la ville",
-  land_ruined: "la terre qui a cédé",
-};
+type FaitADeuxCamps = Extract<HistoryEvent, { kind: "war_end" | "town_taken" | "schism" }>;
 
-type Memoire = NonNullable<SettlementHistoryPresent["memory"]>;
-type Especes = NonNullable<SettlementHistoryPresent["species"]>;
-
-/** Les faits de la ville dont quelqu'un peut se souvenir : aussi loin que vit l'espèce la plus âgée de ses habitants. */
-export function memoireDeLaVille(resume: HistorySummary, siteId: string, especes: Especes): Memoire {
-  const brut = resume.towns.find((t) => t[0] === siteId);
-  if (!brut) return [];
-  const v = villeDuResume(brut);
-  const nomDEtat = new Map(resume.states.map((e) => [e[0], e[1]]));
-  const debut = resume.presentYear - Math.max(VIE_DE_REFERENCE, ...especes.map((e) => e.lifespan));
-  const faits: Memoire = [];
-  v.masters.forEach(([annee, maitre], k) => {
-    if (k === 0) return;
-    const nom = maitre === null ? null : nomDEtat.get(maitre);
-    if (maitre === null) faits.push([annee, "la ville devenue libre"]);
-    else if (nom) faits.push([annee, `la ville passée à ${nom}`]);
-  });
-  for (const f of v.scourges) if (FLEAUX[f.kind]) faits.push([f.year, FLEAUX[f.kind]]);
-  // V4-50 : ce que la violence a marqué, en un mot ; le détail se dit à part, selon les réglages de la partie.
-  for (const m of marquesDuResume(resume, siteId)) faits.push([m.year, { sack: "la ville mise à sac", massacre: "le massacre d'une minorité", purge: "une purge" }[m.form]]);
-  if (v.refoundedYear !== null) faits.push([v.refoundedYear, "la ville refondée"]);
-  for (const [site, annee, nom] of resume.oldNames ?? []) if (site === siteId) faits.push([annee, `la ville perdre son ancien nom, ${nom}`]);
-  return faits
-    .filter(([annee]) => annee >= debut && annee <= resume.presentYear)
-    .sort((a, b) => a[0] - b[0] || a[1].localeCompare(b[1]))
-    .slice(-FAITS_DE_MEMOIRE_MAX);
+function enTuple(e: FaitADeuxCamps): ResumeRecit {
+  switch (e.kind) {
+    case "war_end":
+      return [idOf(e), e.attackers, e.defenders, e.winner === null ? 0 : e.winner === "attackers" ? 1 : 2, e.deaths ?? null, e.siteIds[0] ?? null, null];
+    case "town_taken":
+      return [idOf(e), [e.toStateId], [e.fromStateId], 1, null, e.siteId, null];
+    case "schism":
+      return [idOf(e), [e.religionId], [e.parentId], 0, null, e.siteIds[0] ?? null, [e.stateId, e.name, e.parentName]];
+  }
 }
 
-/** Les espèces des peuples d'une ville, pour ceux que la carte en a dotés. */
-export function especesDeLaVille(peuples: readonly string[], especes: ReadonlyMap<string, EspeceDePeuple>): Especes {
-  return peuples.flatMap((p) => {
-    const e = especes.get(p);
-    return e ? [{ people: p, name: e.name, lifespan: e.lifespan, adult: e.adult }] : [];
-  });
-}
+const parties = (e: FaitADeuxCamps): string[] => (e.kind === "war_end" ? [...e.attackers, ...e.defenders] : e.kind === "town_taken" ? [e.toStateId, e.fromStateId] : [e.stateId]);
 
-/** L'espèce d'une personne calculée, d'après son peuple. */
-export function especeDe(o: Pick<Occupant, "people">, especes: Especes | undefined): Especes[number] | undefined {
-  return o.people === null ? undefined : especes?.find((e) => e.people === o.people);
-}
-
-/** Les bornes d'âge d'une tranche, en part de la vie de l'espèce. */
-const TRANCHES: Readonly<Record<Occupant["ageBand"], readonly [number, number]>> = { young: [0.2, 0.33], adult: [0.38, 0.6], elder: [0.7, 0.92] };
-
-/** L'âge d'une personne calculée : le même à chaque visite, à la mesure de son espèce, jamais sous l'âge adulte. */
-export function ageDeLOccupant(o: Pick<Occupant, "people" | "ageBand" | "seed">, especes: Especes | undefined): number {
-  const e = especeDe(o, especes);
-  const vie = e?.lifespan ?? VIE_DE_REFERENCE;
-  const [min, max] = TRANCHES[o.ageBand];
-  const u = (deriveSeed(o.seed, "age") % 1_000) / 1_000;
-  return Math.max(e?.adult ?? ageAdulte(VIE_DE_REFERENCE), Math.round(vie * (min + (max - min) * u)));
-}
-
-/** Une personne présente qui vit ici, avec son âge. */
-export interface PresentDIci {
-  name: string;
-  age: number;
+/** Les faits à deux camps que le résumé garde : ceux des légendes d'abord, puis les derniers de chaque État, puis les plus récents. */
+export function faitsDesDeuxCamps(events: readonly HistoryEvent[], enLegende: ReadonlySet<string>): ResumeRecit[] {
+  const out: FaitADeuxCamps[] = [];
+  for (const kind of ["war_end", "town_taken", "schism"] as const) {
+    const duGenre = events.filter((e): e is FaitADeuxCamps => e.kind === kind).sort((a, b) => b.year - a.year || (idOf(a) < idOf(b) ? -1 : 1));
+    const vus = new Map<string, number>();
+    const prioritaires: FaitADeuxCamps[] = [];
+    const autres: FaitADeuxCamps[] = [];
+    for (const e of duGenre) {
+      const utile = parties(e).some((p) => (vus.get(p) ?? 0) < GUERRES_PAR_ETAT);
+      for (const p of parties(e)) vus.set(p, (vus.get(p) ?? 0) + 1);
+      (enLegende.has(idOf(e)) || utile ? prioritaires : autres).push(e);
+    }
+    out.push(...[...prioritaires, ...autres].slice(0, FAITS_PAR_GENRE[kind]));
+  }
+  return out.sort((a, b) => a.year - b.year || (idOf(a) < idOf(b) ? -1 : 1)).map(enTuple);
 }
 
 /**
- * Qui, parmi les présents d'ici, a vu quoi : les deux plus âgés, trois faits
- * chacun, les plus anciens d'abord (ce sont ceux que les autres ne tiennent
- * que par ouï-dire). Personne quand nul n'a l'âge.
+ * Les noms effacés : une maison chassée du trône, un culte que l'État a
+ * quitté. Un par État au plus, le dernier. Un nom dont plus rien ne se
+ * souviendrait n'est pas effacé : il faut une ville d'un autre État qui a
+ * accueilli l'exil ou garde le culte, ou un temple oublié (V4-43).
  */
-export function temoinsParmi(presents: readonly PresentDIci[], memoire: Memoire | undefined, annee: number | null): { name: string; age: number; faits: [number, string][] }[] {
-  if (!memoire || memoire.length === 0 || annee === null) return [];
-  return [...presents]
-    .sort((a, b) => b.age - a.age || a.name.localeCompare(b.name))
-    .map((p) => ({ name: p.name, age: p.age, faits: memoire.filter(([y]) => aPuVoir(annee - p.age, y, annee)).slice(0, FAITS_PAR_TEMOIN) }))
-    .filter((t) => t.faits.length > 0)
-    .slice(0, TEMOINS_MAX);
+export function effacementsOf(world: AbstractWorld, p: { events: readonly HistoryEvent[]; lineages: Lineages; places: readonly LieuDAventure[] }): ResumeEfface[] {
+  const etatDe = new Map(world.sites.map((s) => [s.id, s.stateId]));
+  const vivants = new Set(world.states.map((s) => s.id));
+  const candidats: ResumeEfface[] = [];
+  for (const e of p.lineages.events) {
+    if (e.kind !== "usurpation") continue;
+    const nom = p.lineages.houses.find((h) => h.id === e.deposedHouseId)?.name;
+    const exil = p.lineages.events.find((x) => x.kind === "exile" && x.year === e.year && x.houseId === e.deposedHouseId);
+    const siteId = exil?.kind === "exile" ? exil.siteId : null;
+    if (nom && siteId !== null && etatDe.get(siteId) !== e.stateId) candidats.push([0, e.deposedHouseId, nom, e.stateId, e.year, siteId, null]);
+  }
+  for (const e of p.events) {
+    if (e.kind !== "state_religion") continue;
+    const temple = p.places.find((l) => l.factId === idOf(e))?.id ?? null;
+    const fidele = world.sites.find((s) => s.religionId === e.fromReligionId && s.stateId !== e.stateId)?.id ?? null;
+    if (temple !== null || fidele !== null) candidats.push([1, e.fromReligionId, e.fromReligionName, e.stateId, e.year, fidele, temple]);
+  }
+  const parEtat = new Map<string, ResumeEfface>();
+  for (const c of candidats.sort((a, b) => a[4] - b[4] || (a[1] < b[1] ? -1 : 1))) {
+    if (!vivants.has(c[3])) continue;
+    if (new SeededRng(deriveSeed(world.seed, "history:efface", c[3], c[1], c[4])).nextInt(100) < CHANCE_D_EFFACER) parEtat.set(c[3], c);
+  }
+  return [...parEtat.values()].sort((a, b) => a[4] - b[4] || (a[3] < b[3] ? -1 : 1));
 }

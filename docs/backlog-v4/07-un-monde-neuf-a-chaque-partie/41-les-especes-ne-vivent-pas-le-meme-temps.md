@@ -22,7 +22,7 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Dépend de.** V4-35.
 
 **Ce qui a été fait** (27 décembre 2026).
-- **Spec** : `specs/histoire-du-monde.md` §18 (écrite par Opus dans ce fil).
+- **Spec** : `specs/histoire-du-monde.md` §21 (écrite par Opus dans ce fil).
 - **Les âges** : lus sur les fiches d'espèce (`services/longevites.ts`) ; la table en dur de `annees.ts` a disparu ; `adult_age` s'ajoute au bloc `species_traits`, facultatif.
 - **La simulation** : naissances, parts d'une ville mêlée, mœurs, rancunes, relations, règnes, figures et légendes suivent la longévité. Sans espèce, le monde est celui d'avant.
 - **À la création du monde** : l'écran « Nouvelle partie » demande l'espèce de chaque peuple de la carte (esquisse A), ou les tire au sort.

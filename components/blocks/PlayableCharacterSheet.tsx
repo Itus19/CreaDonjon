@@ -47,6 +47,7 @@ import TuileCaracteristique from "./TuileCaracteristique";
 import { commandesDeLaFiche, TOUTES_LES_COMMANDES, type CommandesFiche } from "@/lib/ui/commandesFiche";
 import { useJetsDeLaFiche } from "./useJetsDeLaFiche";
 import { suiteApresSort } from "@/lib/ui/apresSort";
+import FenetreTirageAuChoix from "@/components/blocks/FenetreTirageAuChoix";
 import { TAB_LABELS, type Tab } from "./ongletsFiche";
 import ChoixRouverts from "./ChoixRouverts";
 import { relireBloc, repondreChoixRouvert } from "@/lib/ui/choixRouvertsApi";
@@ -307,7 +308,7 @@ export default function PlayableCharacterSheet({
       suiteApresSort({
         ...(cibles ? { cibles } : {}),
         features: sheet.features,
-        sort: { school: sort.ecole, slotLevel: sort.niveauLance, ...(sort.genre === "heal" ? { heals: true } : {}) },
+        sort: { school: sort.ecole, slotLevel: sort.niveauLance, classLists: sort.listes ?? [], spellKey: sort.spellKey, ...(sort.parAction !== undefined ? { castByAction: sort.parAction } : {}), ...(sort.genre === "heal" ? { heals: true } : {}) },
         entityId,
         campaignId,
         textes: {
@@ -539,6 +540,10 @@ export default function PlayableCharacterSheet({
       />
       </fieldset>
       <ChoixRouverts worldSlug={worldSlug} choix={choixRouverts} onRepondre={repondreChoixRouvertFiche} />
+      {/* V4-197 (Chaos maîtrisé, esquisse A) : un double tirage attend qu'on garde l'un des deux dés. */}
+      {!apercu && campaignId && runtimeState?.table_choice && (
+        <FenetreTirageAuChoix entityId={entityId} campaignId={campaignId} choix={runtimeState.table_choice} estMj={isWorldAdmin} onGarde={() => void reloadRemote()} />
+      )}
       {/* V3.1-49 : un personnage créé avec des choix ouverts les retrouve ici (la création ne les impose pas). L'aperçu les montre déjà, sous la fiche. */}
       {!apercu && aRappeler.length > 0 && (
         <p className="rounded-md border border-accent/50 bg-accent/10 px-3 py-1.5 text-xs text-ink">

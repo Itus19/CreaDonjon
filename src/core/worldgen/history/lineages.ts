@@ -115,7 +115,7 @@ export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): st
   return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
-export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map(), trones?: TronesDeLHistoire): Lineages {
+export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map(), trones?: TronesDeLHistoire, naissances?: ReadonlyMap<string, number>): Lineages {
   const rng = new SeededRng(deriveSeed(world.seed, "history", 2));
   const houses: House[] = [];
   const rulers: Ruler[] = [];
@@ -148,11 +148,13 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   for (const state of [...world.states].sort((a, b) => a.id.localeCompare(b.id))) {
     const founded = foundings.get(state.id);
     if (founded === undefined) continue;
+    // Un royaume né en cours de route : sa première maison commence avec lui, pas avec la ville.
+    const debut = Math.max(founded, naissances?.get(state.id) ?? founded);
     const deaths = chronicle.events
       .filter((e): e is Extract<HistoryEvent, { kind: "ruler_death" }> => e.kind === "ruler_death" && e.stateId === state.id)
       .sort((a, b) => a.rulerOrdinal - b.rulerOrdinal);
-    let house = newHouse(state.id, founded);
-    let start = founded;
+    let house = newHouse(state.id, debut);
+    let start = debut;
     // Un règne par fin de règne gardée, puis celui qui dure au présent.
     const reigns = [...deaths.map((d) => ({ ordinal: d.rulerOrdinal, end: d.year as number | null })), { ordinal: (deaths.at(-1)?.rulerOrdinal ?? 0) + 1, end: null }];
     for (const [i, reign] of reigns.entries()) {

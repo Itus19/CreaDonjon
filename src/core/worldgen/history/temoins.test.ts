@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { villeDuResume } from "../../schemas/blocks/historySummary";
-import { ageDeLOccupant, FAITS_DE_MEMOIRE_MAX, memoireDeLaVille } from "./memoire";
+import { ageDeLOccupant, FAITS_DE_MEMOIRE_MAX, memoireDeLaVille } from "./temoins";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { simulateHistory } from "./simulate";
 

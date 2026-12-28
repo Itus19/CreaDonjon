@@ -12,6 +12,7 @@ import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, phrase
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { CalendarConfig } from "@/src/core/calendar/types";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { betesDuPays, phraseDesTraces, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
 import { CALENDRIER_SANS_SAISONS, dateDeNature, type Contree } from "@/src/core/nature/reserve";
@@ -20,6 +21,7 @@ import type { Skill } from "@/src/core/rules/sheet";
 import type { TravelTerrain } from "@/src/core/voyage/terrain";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
 import { readTableSettings } from "@/src/server/services/tableSettings";
+import { carteAvecLesLieux, lieuxDuResume } from "@/src/core/worldgen/history/pagesDesLieux";
 import { lieuxNommes } from "@/src/core/worldgen/reveal";
 import { listBlocksByTypeForEntities, type BlockRow } from "@/src/server/repos/blocks";
 import { updateBlockContent } from "@/src/server/services/blocks";
@@ -110,7 +112,11 @@ export async function preparerLaRoute(
 
   const carte = await lireLaCarte(supabase, p.worldId);
   if (!carte) return enCours ? null : refus(RAISON_FR.sans_carte);
-  const sites = carte.map.world.sites;
+  // V4-43 : les lieux d'aventure dont le personnage a entendu parler sont des étapes au bout d'un sentier (la carte gardée ne change pas).
+  const pagesDesLieux = new Map((carte.map.placePages ?? []).map((x) => [x.placeId, x.entity.id]));
+  const lieuxConnus = lieuxDuResume(carte.map.history).filter((l) => pagesDesLieux.has(l.id));
+  const monde = carteAvecLesLieux(carte.map.world, lieuxConnus);
+  const sites = monde.sites;
   const noms = new Map(sites.map((s) => [s.id, s.name]));
 
   const faits: string[] = [];
@@ -133,7 +139,7 @@ export async function preparerLaRoute(
       const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
       const cible = nommes.find((n) => n.siteId !== enCours.destinationSiteId) ?? null;
       if (cible) {
-        const r = nouveauCap(voyage, { world: carte.map.world, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
+        const r = nouveauCap(voyage, { world: monde, destinationSiteId: cible.siteId, destinationName: cible.name, options: { rythme: rythmeNouveau ?? "normal", moyen: moyenNouveau ?? voyage.moyen, mer: merEcrite(text) ?? false }, names: noms, ciels });
         if ("refus" in r) return refus(RAISON_FR[r.refus], enCours);
         voyage = r.voyage;
         faits.push(phraseDeChangement({ genre: "cap", voyage }));
@@ -154,7 +160,7 @@ export async function preparerLaRoute(
     // Le nom le plus long d'abord : « Gué-Salé » plutôt que « Gué ».
     const nommes = lieuxNommes(text, sites.map((s) => ({ siteId: s.id, name: s.name }))).sort((a, b) => b.name.length - a.name.length);
     const life = scene.life && scene.life.locationId === scene.locationId ? scene.life : undefined;
-    const origine = life?.settlement.siteId;
+    const origine = life?.settlement.siteId ?? lieuxConnus.find((l) => pagesDesLieux.get(l.id) === scene.locationId)?.id;
     const destination = nommes.find((n) => n.siteId !== origine);
     if (!destination) return null; // Un départ sans lieu de la carte : la narration le raconte, l'horloge suit son cours.
     if (!origine || !noms.has(origine)) return refus(RAISON_FR.hors_carte);
@@ -166,7 +172,7 @@ export async function preparerLaRoute(
     }
     const options = { rythme: rythmeEcrit(text) ?? "normal", moyen: moyenEcrit(text) ?? "pied" } as const;
     const merDemandee = merEcrite(text);
-    let it = itineraire(carte.map.world, origine, destination.siteId, { ...options, mer: merDemandee ?? true });
+    let it = itineraire(monde, origine, destination.siteId, { ...options, mer: merDemandee ?? true });
     if (!it.ok) return refus(RAISON_FR[it.raison]);
     // V3.2-232 — la mer quand elle est plus courte, si la bourse paie le passage ; sinon la terre, ou le moteur dit pourquoi on reste.
     const prix = prixDuPassage(it);
@@ -175,7 +181,7 @@ export async function preparerLaRoute(
       if (paye === true) {
         faits.push(`Le personnage paie ${sommeEnMots(prix)} son passage en mer.`);
       } else {
-        const terre = merDemandee === true ? null : itineraire(carte.map.world, origine, destination.siteId, { ...options, mer: false });
+        const terre = merDemandee === true ? null : itineraire(monde, origine, destination.siteId, { ...options, mer: false });
         const manque = `Le passage en mer coûte ${sommeEnMots(prix)}${paye === false ? "" : ` ; ${paye}`}`;
         if (!terre?.ok) return refus(`${manque} : le personnage ne peut pas embarquer.`);
         faits.push(`${manque} : le personnage prend la route de terre.`);
@@ -198,11 +204,12 @@ export async function preparerLaRoute(
   let arrete: ImprevuTire | null = null;
   // V4-78 : les bêtes suivent la contrée du tronçon et sa réserve ; un calcul par bout de tronçon, sans lecture.
   const parBout = new Map<string, { contree: Contree; betes: BetesDuPays } | null>();
+  const terreDe = (contree: Contree) => empreinteDuJour(carte.map, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS);
   const betesIci = (t: TronconDeVoyage, kmFaits: number) => {
     const cle = `${cleDeRoute(t)}|${siteDuTroncon(t, kmFaits)}`;
     if (!parBout.has(cle)) {
       const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, carte.map.history);
-      parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) } : null);
+      parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], terreDe(contree)) } : null);
     }
     return parBout.get(cle) ?? null;
   };
@@ -218,7 +225,7 @@ export async function preparerLaRoute(
     const type = typeImprevu(tire.key);
     if (!type) return null;
     if (tire.genre === "signe") {
-      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed) : null) ?? type.phrase);
+      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed, terreDe(pays.contree)) : null) ?? type.phrase);
       return null;
     }
     if (arreteLaRoute(tire.genre)) {
@@ -295,12 +302,12 @@ export async function preparerLaRoute(
   return { minutes: pas.minutes, voyage: { ...pas.voyage, troncons }, faits, lieu: route, epuisement, ...(rencontre ? { rencontre } : {}), ...(halte ? { halte: true as const } : {}) };
 }
 
-/** La page d'une ville de la carte : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */
+/** La page d'une ville de la carte (ou d'un lieu d'aventure connu, V4-43) : celle qui existe, sinon elle naît. `null` si elle ne peut pas naître. */
 export async function pageDeLaVille(
   supabase: TypedClient,
   p: { worldId: string; userId: string; carte: NonNullable<Awaited<ReturnType<typeof lireLaCarte>>>; siteId: string }
 ): Promise<string | null> {
-  const placee = p.carte.map.places.find((pl) => pl.siteId === p.siteId)?.entity.id;
+  const placee = p.carte.map.places.find((pl) => pl.siteId === p.siteId)?.entity.id ?? p.carte.map.placePages?.find((x) => x.placeId === p.siteId)?.entity.id;
   if (placee) return placee;
   const nes = await creerLesPagesDesVilles(supabase, { worldId: p.worldId, userId: p.userId, timelineId: p.carte.timelineId, block: p.carte.block, map: p.carte.map, siteIds: [p.siteId] });
   if (nes.ok) return nes.created[0]?.id ?? null;

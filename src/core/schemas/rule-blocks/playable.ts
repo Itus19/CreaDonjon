@@ -135,7 +135,8 @@ export const REACTION_ROLLS = ["attack", "save", "check", "d20", "damage"] as co
  * `damage_against_ally` (V4-197, Champ protecteur) : les dégâts que subit un allié ou soi-même, d'une attaque ou non ;
  * sa portée (`range`) se mesure jusqu'à la créature blessée.
  */
-export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any"] as const;
+// V4-197 (Comme par hasard) : `other`, le jet d'une autre créature, alliée ou non.
+export const REACTION_SUBJECTS = ["self", "attack_against_self", "damage_against_self", "damage_against_familiar", "damage_against_ally", "ally", "enemy", "any", "other"] as const;
 /**
  * `rolled` : le dé est connu, l'issue pas encore. `hit`, `failed` : l'issue est connue, rien n'est appliqué.
  * `succeeded` (V4-145, Mots cinglants) : une sauvegarde ou un test réussis (sur un `d20`, une attaque qui touche compte).
@@ -252,6 +253,14 @@ export const zSpellCastTrigger = z.object({
   cantrip: z.literal(true).optional(),
   /** V4-197 : seulement après un sort qui rend des points de vie (le Calice de la Forme stellaire). */
   heals: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : en solo, jouée d'office après le sort ; à la table, proposée comme les autres. */
+  automatic: z.literal(true).optional(),
+  /** V4-197 (Bouffée de Sorcellerie sauvage) : seulement un sort de la liste de cette classe (`sorcerer`), lue sur sa fiche (`spell_casting.classes`). */
+  class_list: z.string().min(1).max(40).optional(),
+  /** V4-197 (Foulée des fées) : seulement après l'un de ces sorts (leurs clés : `misty-step`). */
+  spells: z.array(z.string().min(1)).min(1).max(20).optional(),
+  /** V4-197 (Magie envoûtante) : seulement un sort lancé par l'action (son temps d'incantation), pas l'action Bonus ni la Réaction. */
+  action_cast: z.literal(true).optional(),
 });
 export type SpellCastTrigger = z.infer<typeof zSpellCastTrigger>;
 
@@ -377,6 +386,11 @@ export const zRollOperation = z.discriminatedUnion("op", [
   z.object({ op: z.literal("impose_disadvantage") }),
   /** V4-197 (Équilibre restauré) : ni Avantage ni Désavantage — un seul d20 compte (un d20 neuf, qui vaut un jet simple). */
   z.object({ op: z.literal("straight") }),
+  /**
+   * V4-197 (Marée du chaos : l'Avantage « avant de lancer le d20 ») : un second d20, le plus haut gardé — la même loi
+   * qu'un jet à l'Avantage. Au Désavantage, les deux s'annulent (un d20 neuf) ; déjà à l'Avantage, rien ne change.
+   */
+  z.object({ op: z.literal("grant_advantage") }),
   /** V3.2-269 : le d20 compte au moins `value` ; un dé plus haut reste tel quel (Savoir-faire : 10). */
   z.object({ op: z.literal("floor_natural"), value: z.number().int().min(2).max(20) }),
   z.object({ op: z.literal("ac_bonus"), value: zFormulaNode }),
@@ -437,6 +451,7 @@ const OPERATION_ROLLS: Record<RollOperation["op"], readonly (typeof REACTION_ROL
   set_natural: ["attack", "save", "check", "d20"],
   impose_disadvantage: ["attack", "save", "check", "d20"],
   straight: ["attack", "save", "check", "d20"],
+  grant_advantage: ["attack", "save", "check", "d20"],
   floor_natural: ["attack", "save", "check", "d20"],
   ac_bonus: ["attack"],
   damage_multiplier: ["damage"],
@@ -516,6 +531,11 @@ export const zActivation = z.object({
    * (Frappe soudaine) : une nouvelle attaque, avec l'arme tenue, contre une autre créature à cette distance de la cible
    * (`autresPresDeLaCible`), choisie dans la fenêtre ; sans suite (l'attaque est la suite), sur une attaque ou ses dégâts.
    */
+  /**
+   * V4-197 (Charmantes défenses) : la suite vise l'auteur du jet (l'assaillant), jouée APRÈS le jet modifié par les
+   * réactions ; elle lit `roll.total` (les dégâts tels qu'ils restent). Sur des dégâts subis d'une créature seulement.
+   */
+  follow_up_roller: z.literal(true).optional(),
   follow_up_other: z.union([z.object({ within_m: z.number().positive().max(9) }), z.object({ allies: z.literal(true) }), z.object({ around_m: z.number().positive().max(9) }), z.object({ seen_within_m: z.number().positive().max(36) }), z.object({ attack_within_m: z.number().positive().max(9) })]).optional(),
   /**
    * V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'activation vise deux créatures, un allié et un ennemi
@@ -538,6 +558,12 @@ export const zActivation = z.object({
    * (`replaces`) garde le temps qui restait à celui-ci, au lieu de repartir de sa durée entière.
    */
   keeps_replaced_duration: z.literal(true).optional(),
+  /**
+   * V4-197 (Foulée des fées : « chaque fois que vous lancez ce sort, l'un des effets suivants ») : jouée juste après une
+   * téléportation de qui agit par l'une de ces règles (`misty-step`, ou l'aptitude qui la lance) ; sur un plan, elle
+   * demande la place de départ notée à la téléportation et la consomme (une seule option par téléportation).
+   */
+  after_teleport: z.object({ rules: z.array(z.string().min(1)).min(1).max(10) }).strict().optional(),
   /** V4-197 (Carte stellaire : « un rite de 1 heure ») : refusée en plein combat. */
   out_of_combat: z.literal(true).optional(),
   /**

@@ -43,6 +43,8 @@ export interface PresentDeVille {
   terre: { nature: NatureDeRuine; depuis: number } | null;
   /** V4-50 — ce que la violence y a marqué, la marque la plus vive d'abord ; vide sans marque ou pour une histoire plus ancienne. */
   marques: MarqueDeViolence[];
+  /** V4-48 — la monnaie de l'État de la ville a perdu de sa valeur : le niveau des prix (plus de 1) et l'événement d'où il vient. `null` : bonne monnaie. */
+  monnaie: { prix: number; source: string } | null;
   /** V4-44 — le trône dont elle dépend ; `null` pour une ville libre ou une histoire plus ancienne. */
   trone: Trone | null;
 }
@@ -88,6 +90,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
   const touchee = present.towns.find((t) => t[0] === siteId);
   const maitre = ville?.masters[ville.masters.length - 1]?.[1] ?? null;
   const etat = maitre !== null ? present.states.find((s) => s[0] === maitre) : undefined;
+  const monnaie = maitre !== null ? present.money?.find((m) => m[0] === maitre) : undefined;
   const region = present.regions.find((r) => r[0] === (regionId ?? siteId));
   const famine = touchee?.[1] ?? null;
   const epidemie = touchee?.[2] ?? null;
@@ -107,6 +110,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     terre: terre ? { nature: NATURES_DE_RUINE[terre[1]], depuis: terre[2] } : null,
     trone: troneDuResume(resume, maitre),
     marques: marquesDuResume(resume, siteId),
+    monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
   };
 }
 

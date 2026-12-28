@@ -4,7 +4,7 @@ import type { AbstractWorld } from "../world";
 import { azgaarToAbstractWorld, zAzgaarExport } from "./import";
 
 /**
- * V4-41 (spec §18.2) — l'espèce de chaque peuple d'une carte. Azgaar n'en
+ * V4-41 (spec §21.2) — l'espèce de chaque peuple d'une carte. Azgaar n'en
  * connaît pas : au mieux, la langue du peuple en a une (« Elven »). L'écran
  * propose, la personne choisit ou tire au sort. Module PUR.
  */

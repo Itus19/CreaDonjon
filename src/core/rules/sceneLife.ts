@@ -1,6 +1,6 @@
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
-import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/memoire";
+import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
 import { RUINES_DE_TERRE } from "../worldgen/milieu";
 import { z } from "zod";
 import type { SceneState } from "./scene";
@@ -330,7 +330,7 @@ const PASSES_DITS = 2;
 const MARQUES_DITES = 2;
 
 /**
- * V4-50 (specs/histoire-du-monde.md §20) — la violence du lieu, réservée au
+ * V4-50 (specs/histoire-du-monde.md §23) — la violence du lieu, réservée au
  * MJ : combien il y en a et d'où elle vient, ce qui a marqué la ville, et ce
  * que deux présents en portent. Le moteur a décidé des faits ; les réglages de
  * la partie disent seulement jusqu'où on les montre.
@@ -534,9 +534,14 @@ export function roleCalcule(scene: SceneState, seed: number): Occupant["role"] |
 
 /** V3.2-47 — l'archétype de vie de la personne calculée de cette graine dans le lieu, `null` si elle n'en est pas. */
 export function archetypeCalcule(scene: SceneState, seed: number): string | null {
+  return gensDuLieu(scene).find((o) => o.seed === seed)?.archetype ?? null;
+}
+
+/** Les gens attachés au lieu de la scène aujourd'hui, avec leur peuple et leur archétype (V4-45) ; vide sans vie du lieu. */
+export function gensDuLieu(scene: SceneState): Occupant[] {
   const life = scene.life;
-  if (!life || life.locationId !== scene.locationId) return null;
-  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers).find((o) => o.seed === seed)?.archetype ?? null;
+  if (!life || life.locationId !== scene.locationId) return [];
+  return attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, scene.time.day, life.workers);
 }
 
 /**

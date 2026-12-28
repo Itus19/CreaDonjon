@@ -167,6 +167,8 @@ function PreparedSpellCard({
     ...(classe.delaiMinutes !== undefined ? { delaiMinutes: classe.delaiMinutes } : {}),
     modificateurAttaque: spellAttackBonus,
     ecole: findBlock<{ school?: string }>(blocks, "spell_casting")?.school ?? null,
+    listes: findBlock<{ classes?: string[] }>(blocks, "spell_casting")?.classes ?? [],
+    parAction: (findBlock<{ casting_time?: { unit?: string } }>(blocks, "spell_casting")?.casting_time?.unit ?? "action") === "action",
     zone: zoneDuSort(blocks),
   });
 
