@@ -66,3 +66,12 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - **Un filtre de cible par PV** : `hp_at_most` (`targetRestriction.ts`), lu sur le profil de la cible ; PV inconnus, elle est prise.
 - **4 sorts saisis** : Présence royale de Yolane (émanation de 3 m, 4d6 psychiques, À terre, repoussée de 3 m), Tempête radieuse de Jallarzi (cylindre sur un objet de sort : Aveuglée dedans, silence, radiants et tonnerre), Cercle de pouvoir (Avantage aux sauvegardes contre la magie), Châtiment du ban (5d10 force ; à 50 PV ou moins, sauvegarde de Charisme ou Neutralisée).
 - **Limites inscrites au relevé** : la poussée de zone en solo ; une sauvegarde par type de dégâts dans la Tempête ; la réussite sans dégâts du Cercle de pouvoir ; la créature bannie reste sur le plan.
+
+### Lot 3 — les sorts 6 à 8 dans les briques existantes (28 décembre, données seules)
+
+3 sorts saisis, importés : Mot de pouvoir fortifiant (120 PV temporaires partagés au choix entre six créatures, comme la Chevauchée mécanique), Télépathie et Perception bestiale (un effet qui dure sur le lanceur ; il n'y a rien à arbitrer, le récit porte les échanges et les sens partagés).
+
+### Lot 4 — deux limites comblées (28 décembre)
+
+- **Le jet de Concentration d'un PNJ lit ses effets** : les modificateurs `add` de `save`, `save.con` et `save.concentration` de ses effets qui durent (le −1d6 de Perturbations synaptiques, le −1d4 d'Imprécation), dés du serveur (`bonusDeConcentrationDesEffets`, `concentration.ts` ; `concentrationDesPnj.ts`, une lecture de plus quand un PNJ concentré est touché).
+- **En solo, la fin du round lit aussi les zones portées par une créature** (une émanation comme la Présence royale), plus seulement celles d'un objet de sort : leurs coups de fin de tour, et la poussée, sont joués (`zonesAuMomentEnSolo`, `zonesPortees` ; une lecture des effets du combat par fin de round).

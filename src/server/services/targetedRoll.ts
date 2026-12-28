@@ -821,7 +821,7 @@ export async function applyResolvedEffects(
   );
   const concentrations =
     coupsSurPnj.length > 0
-      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined })
+      ? await jetsDeConcentrationDesPnj(supabase, { participants, coups: coupsSurPnj, pcEntityIds, callerId: params.callerId, joueur: params.signedWrites !== undefined, campaignId: params.campaignId })
       : { mj: [], publiques: [] };
 
   // V4-168 : à la table (journal du MJ, ou geste signé d'une joueuse), un PJ concentré qui perd des PV reçoit sa

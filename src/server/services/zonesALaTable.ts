@@ -700,7 +700,8 @@ export async function zonesAuPasDesPnj(
  * solo. Datés du tour du combat (« une fois par tour »).
  *
  * Coût (QUOTAS) : rien sans objet de sort posé (le cas courant) ; sinon une
- * lecture des effets du combat, puis les écritures des coups.
+ * lecture des effets du combat, puis les écritures des coups. Avec
+ * `zonesPortees` (la fin du round solo, V4-247), cette lecture a toujours lieu.
  */
 export async function zonesAuMomentEnSolo(
   supabase: TypedClient,
@@ -715,9 +716,14 @@ export async function zonesAuMomentEnSolo(
     callerId: string;
     /** V4-195 : seulement ces coups (le feu d'une toile au début du tour du personnage). */
     seulement?: (coup: CoupFige) => boolean;
+    /**
+     * V4-247 (Présence royale de Yolane) : lire aussi les zones portées par une créature (une émanation), pas
+     * seulement celles d'un objet de sort ; une lecture des effets du combat de plus quand aucun objet n'est posé.
+     */
+    zonesPortees?: boolean;
   },
 ): Promise<string[]> {
-  if (!p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
+  if (!p.zonesPortees && !p.lignes.some((l) => estObjetDeSort(l) && posOf(l) !== null)) return [];
   const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combat.id, lignes: p.lignes, pcEntityIds: p.pcEntityIds, callerIsGm: true });
   if (scene.zones.length === 0) return [];
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);

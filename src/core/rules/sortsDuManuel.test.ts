@@ -6,6 +6,7 @@ import { represaillesDesEffets } from "./represailles";
 import { desDeVieApresDepense } from "./pacteDeLaLame";
 import { repousseeParLaZone } from "./zones";
 import { filtreDeCible } from "./targetRestriction";
+import { bonusDeConcentrationDesEffets } from "./concentration";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -112,5 +113,18 @@ describe("V4-247 — filtre de cible `hp_at_most` (Châtiment du ban)", () => {
     expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [], hp: { current: 50, max: 120 } }).ok).toBe(true);
     expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [], hp: { current: 51, max: 120 } })).toEqual({ ok: false, reason: "too_many_hp", detail: "51" });
     expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [] }).ok).toBe(true);
+  });
+});
+
+describe("V4-247 — ce que les effets d'un PNJ ajoutent à son jet de Concentration (Perturbations synaptiques, Imprécation)", () => {
+  it("additionne les modificateurs de sauvegarde, de Constitution et de Concentration, dés du Rng", () => {
+    const moinsUnD6: FormulaNode = { op: "sub", args: [{ op: "num", value: 0 }, { op: "dice", count: { op: "num", value: 1 }, faces: { op: "num", value: 6 } }] };
+    const effets = [
+      { modifiers: [{ target: "save.concentration", op: "add", value: moinsUnD6 }, { target: "attack", op: "add", value: moinsUnD6 }] },
+      { modifiers: [{ target: "save", op: "add", value: -1 }, { target: "save.dex", op: "add", value: 5 }] },
+    ];
+    // Le d6 tombe sur 4 (nextInt rend 3).
+    expect(bonusDeConcentrationDesEffets(effets, { nextInt: () => 3 })).toBe(-5);
+    expect(bonusDeConcentrationDesEffets([], { nextInt: () => 3 })).toBe(0);
   });
 });
