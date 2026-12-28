@@ -225,7 +225,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-48](backlog-v4/07-un-monde-neuf-a-chaque-partie/48-la-monnaie-et-la-dette.md) | ☑ | Opus | sans | La monnaie et la dette | — |
 | [V4-49](backlog-v4/07-un-monde-neuf-a-chaque-partie/49-l-intime-dans-les-societes.md) | ☐ | Opus | sans | L'intime dans les sociétés : couples, mariages, désirs et normes | — |
 | [V4-50](backlog-v4/07-un-monde-neuf-a-chaque-partie/50-la-violence-des-societes.md) | ☐ | Opus | sans | La violence des sociétés : admise, punie ou tue | — |
-| [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☐ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
+| [V4-51](backlog-v4/07-un-monde-neuf-a-chaque-partie/51-les-artefacts-deviennent-des-objets-jouables.md) | ☑ | Opus | sans | Les artefacts deviennent des objets jouables, puissants ou seulement convoités | — |
 | [V4-52](backlog-v4/07-un-monde-neuf-a-chaque-partie/52-les-religions-se-ramifient.md) | ☐ | Opus | sans | Les religions se ramifient en courants qui durent | — |
 | [V4-243](backlog-v4/07-un-monde-neuf-a-chaque-partie/243-lire-les-cartes-d-azgaar-1-164.md) | ☑ | Opus | sans | L'import lit les cartes d'Azgaar 1.164 | — |
 | [V4-244](backlog-v4/07-un-monde-neuf-a-chaque-partie/244-embarquer-le-generateur-d-azgaar.md) | ☐ | Opus | sans | Embarquer le générateur de cartes d'Azgaar, isolé dans un cadre | — |

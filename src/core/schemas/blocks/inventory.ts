@@ -39,6 +39,11 @@ const zItemCommon = z.object({
    * Identification ou une gorgée (potion) le font connaître. Absent : connu (les objets d'avant ce ticket).
    */
   identified: z.boolean().optional(),
+  /**
+   * V4-51 : un artefact de l'histoire. Son nom et sa page du wiki suivent l'objet, identifié ou non ; `id` retrouve
+   * son origine dans le résumé du monde (`artefact:…`). La ligne ne dit rien de sa magie : `identified` s'en charge.
+   */
+  artefact: z.object({ id: z.string().min(1).max(240), name: z.string().min(1).max(300), page: z.string().min(1).max(64).optional() }).optional(),
   /** V4-95 : la malédiction de l'objet est connue de qui le porte (révélée par Identification ou par l'harmonisation). */
   curse_known: z.literal(true).optional(),
   /**

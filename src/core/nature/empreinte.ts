@@ -2,9 +2,9 @@ import { yearLength } from "../calendar/sortKey";
 import type { CalendarConfig } from "../calendar/types";
 import { SeededRng } from "../dice/rng";
 import { reliefDe } from "../economie/familles";
-import type { HistorySummary } from "../schemas/blocks/historySummary";
 import type { Biome } from "../worldgen/biomes";
-import { artefactDuResume, type GenreDArtefact } from "../worldgen/history/artefacts";
+import type { GenreDArtefact } from "../worldgen/history/artefacts";
+import { artefactsMagiques, type HistoireDesArtefacts } from "../worldgen/history/natureDesArtefacts";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
 import type { NiveauDEmpreinte, OrigineDEmpreinte, Teinte } from "./teintes";
@@ -130,11 +130,11 @@ export function sourcesNaturelles(monde: MondeMarque): SourceNaturelle[] {
 
 // ——— Les faits de l'histoire ———
 
-const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"] };
+const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"], baton: ["life", "storm"], armure: ["cold", "shadow"], livre: ["mind", "light"], instrument: ["storm", "mind"], sceau: ["mind", "shadow"] };
 
-/** Ce que l'histoire du monde a laissé de magie. V4-42 y ajoutera ses guerres de mages, ses puissances et ses lieux maudits. */
-export function faitsMagiques(graine: number, histoire: Pick<HistorySummary, "artefacts"> | undefined): FaitMagique[] {
-  return (histoire?.artefacts ?? []).map(artefactDuResume).map((a) => {
+/** Ce que l'histoire du monde a laissé de magie : ses artefacts qui en portent vraiment (V4-51). V4-42 y ajoutera ses guerres de mages, ses puissances et ses lieux maudits. */
+export function faitsMagiques(graine: number, histoire: HistoireDesArtefacts | undefined): FaitMagique[] {
+  return artefactsMagiques(graine, histoire ?? {}).map((a) => {
     const teintes = TEINTES_D_ARTEFACT[a.genre];
     return { siteId: a.siteId, teinte: teintes[new SeededRng(deriveSeed(graine, "nature:teinte", a.id)).nextInt(teintes.length)]!, genre: "artefact", debut: a.year, fin: null };
   });
@@ -166,7 +166,7 @@ export function empreinteMagique(monde: MondeMarque, faits: readonly FaitMagique
 }
 
 /** Ce que la magie a laissé dans cette contrée, ce jour de la partie : les années jouées s'ajoutent au présent de la carte. */
-export function empreinteDuJour(monde: { world: MondeMarque & Pick<AbstractWorld, "presentYear">; history?: Pick<HistorySummary, "artefacts"> }, contree: string, jour: number, calendrier: CalendarConfig): Empreinte {
+export function empreinteDuJour(monde: { world: MondeMarque & Pick<AbstractWorld, "presentYear">; history?: HistoireDesArtefacts }, contree: string, jour: number, calendrier: CalendarConfig): Empreinte {
   const longueur = yearLength(calendrier);
   const annee = monde.world.presentYear + (longueur > 0 ? Math.floor((jour - 1) / longueur) : 0);
   return empreinteMagique(monde.world, faitsMagiques(monde.world.seed, monde.history), contree, annee);
