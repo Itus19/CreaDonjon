@@ -2,7 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
-import { actionsChiffrees, creatureProfile, varianteDeLEtiquette } from "@/src/core/rules/convocation";
+import { actionsChiffrees, creatureProfile, niveauDuConvoque, varianteDeLEtiquette } from "@/src/core/rules/convocation";
 import { ficheDuCompagnon } from "@/src/core/rules/compagnonPrimitif";
 import type { ActionEntry, StatBlockBlockData } from "@/src/core/schemas/rule-blocks";
 import { getCombatParticipantById, type CombatParticipantRow } from "@/src/server/repos/combats";
@@ -27,8 +27,11 @@ export async function chiffrerLeConvoque<A extends Pick<ActionEntry, "name" | "a
   const maitre = p.participants?.find((l) => l.id === p.ligne.summoned_by) ?? (await getCombatParticipantById(supabase, p.ligne.summoned_by));
   const ctx = maitre?.entity_id ? await resolveCharacterActionContext(supabase, maitre.entity_id, p.campaignId, p.locale) : null;
   if (!ctx) return monstre;
-  const refs = actorNumbersFor(ctx, p.ligne.source_rule_key ?? "");
+  const nombres = actorNumbersFor(ctx, p.ligne.source_rule_key ?? "");
   const variante = varianteDeLEtiquette(monstre.statBlock, p.ligne.label);
+  // V4-166 : « 1d8 + niveau du sort » (la monture d'outre-monde) a besoin du niveau, relu dans ses PV.
+  const niveau = niveauDuConvoque(monstre.statBlock, nombres, variante, p.ligne.hp_max);
+  const refs = niveau === null ? nombres : { ...nombres, "slot.level": niveau };
   // V4-197 (Lien primal) : la bête du rôdeur ajoute le bonus de maîtrise à ses sauvegardes et à ses tests ; sa fiche
   // prend aussi la CA, les PV et la maîtrise du profil (les sauvegardes et compétences de l'écran du MJ et des jets).
   const offert = ctx.sheet.compagnon;

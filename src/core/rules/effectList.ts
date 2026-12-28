@@ -163,6 +163,8 @@ export function runEffectList(p: {
   partage?: { total?: number; parts?: Readonly<Record<string, number>> };
   /** V4-118 (H4) : comment répartir une réserve de dégâts (parts choisies, une cible d'abord, à parts égales). Absente : la répartition par défaut. */
   repartition?: Repartition;
+  /** V4-197 (Résistance aux sorts) : la liste est celle d'un sort ; ses dégâts le disent (`from_spell`). */
+  parUnSort?: boolean;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -233,6 +235,9 @@ export function runEffectList(p: {
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
       }
+      // V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que les dégâts d'un drain.
+      const draine = effects.slice(avant).reduce((s, e) => s + (e.action === "deal_damage" && e.drain ? Math.max(0, e.amount) : 0), 0);
+      if (draine > 0) effects.push({ action: "heal", who: p.actorId, amount: draine });
       if (reserves.size > 0) {
         const recu = effects.slice(avant).reduce((s, e) => s + (e.action === "heal" && e.who === cible ? e.amount : 0), 0);
         // Une seule réserve par liste en pratique (Survivance) ; s'il y en a plusieurs, chacune perd ce que la cible a reçu.
@@ -297,6 +302,10 @@ export function runEffectList(p: {
       );
     }
     const totalPartage = [...partagesTotaux.values()][0];
+    if (p.parUnSort) for (let i = 0; i < effects.length; i++) {
+      const e = effects[i]!;
+      if (e.action === "deal_damage") effects[i] = { ...e, from_spell: true };
+    }
     return { ok: true, effects, applied, ...(reserve ? { reserve } : {}), ...(totalPartage !== undefined ? { totalPartage } : {}) };
   } catch (err) {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };

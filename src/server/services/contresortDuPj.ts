@@ -1,4 +1,5 @@
 import "server-only";
+import { emplacementGardeSiEchec, emplacementRendu } from "@/src/core/rules/briseurDeSorts";
 import { epuisementDesEtats, malusDEpuisement } from "@/src/core/rules/epuisement";
 import { memoireMagique } from "@/src/core/rules/faveursEpiques";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -77,6 +78,8 @@ export async function contrerLeSortDUnPnj(
   if (!activation || !op || op.op !== "cancel") return nul(`${p.ctx.entityName} ne peut plus jouer ${p.label}.`);
   const faits: string[] = [];
   let paye = "";
+  /** V4-197 (Briseur de sorts) : l'emplacement payé, à rendre si le sort passe malgré tout. */
+  let emplacementPaye: number | null = null;
   if (parUnSort) {
     const niveau = activation.cost.slot?.level ?? 3;
     const [emplacement] = slotLevelsAvailable({
@@ -108,6 +111,7 @@ export async function contrerLeSortDUnPnj(
       actorUserId: p.callerId,
     });
     paye = ` (emplacement de niveau ${emplacement.level})`;
+    if (!souvenir?.gratuit) emplacementPaye = emplacement.level;
   } else {
     // V4-197 : une aptitude paie ses ressources (Voleur de sorts : une fois par repos long).
     const couts = activation.cost.resources.map((c) => ({ key: c.key, n: c.amount.op === "num" ? c.amount.value : 1 }));
@@ -140,6 +144,23 @@ export async function contrerLeSortDUnPnj(
   const seulSurSoi = op.scope === "self";
   const suite = !issue.annule ? `${p.sortNom} passe.` : seulSurSoi ? `${p.sortNom} n'a aucun effet sur ${p.ctx.entityName}.` : `${p.sortNom} se dissipe sans effet.`;
   faits.push(`${p.ctx.entityName} ${parUnSort ? "lance" : "joue"} ${p.label}${paye}${jet}. ${suite}`);
+  // V4-197 (Briseur de sorts) : le sort n'a rien contré ; l'emplacement n'est pas dépensé.
+  if (!issue.annule && emplacementPaye !== null && emplacementGardeSiEchec(p.ctx.sheet.features.flatMap((f) => f.modifiers), p.regle)) {
+    const apres = await getEntityRuntimeState(supabase, p.ctx.entityId, p.campaignId);
+    const rendu = emplacementRendu(apres, emplacementPaye, p.ctx.sheet.spellcasting?.pactSlots ?? null);
+    if (rendu) {
+      await applyRuntimeStateChange(supabase, {
+        entityId: p.ctx.entityId,
+        campaignId: p.campaignId,
+        patch: rendu,
+        note: `${p.label} : rien n'est contré, l'emplacement de niveau ${emplacementPaye} est gardé`,
+        sessionId: await getOrOpenSessionForCampaign(supabase, p.campaignId),
+        actor: "player",
+        actorUserId: p.callerId,
+      });
+      faits.push(`L'emplacement de niveau ${emplacementPaye} n'est pas dépensé.`);
+    }
+  }
   // V4-197 — le vol : un sort de niveau 1 ou plus, d'un niveau que le personnage peut lancer.
   if (issue.annule && op.steal_spell && p.sort) {
     const vole = p.sort.niveau >= 1 && p.sort.niveau <= niveauMaxLancable(p.ctx);

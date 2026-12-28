@@ -46,6 +46,7 @@ vi.mock("@/src/server/services/piegesSolo", () => ({
     return [];
   },
 }));
+vi.mock("@/src/server/services/connaisseurs", () => ({ connaisseursApresTour: () => etape("connaisseurs", { facts: ["on indique une porte"], sceneARelire: false })() }));
 vi.mock("@/src/server/services/pcConcealment", () => ({ applyPcConcealment: () => etape("dissimulation", "caché")() }));
 vi.mock("@/src/server/services/soloScene", () => ({
   discoverWhoIsHere: () => etape("decouverte", 2)(),
@@ -160,10 +161,10 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
 });
 
 describe("jouerApresTour — le résultat du tour", () => {
-  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, gestes", async () => {
+  it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, connaisseurs, gestes", async () => {
     const p = params({ negociation: { marge: 0 } });
     await jouerApresTour(supabase, p);
-    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "Mabelle essuie une chope"]);
+    expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte", "Mabelle essuie une chope"]);
   });
 
   it("relit la scène une seule fois, à la fin", async () => {
@@ -190,7 +191,7 @@ describe("jouerApresTour — le résultat du tour", () => {
   it("V4-242 : les faits des suites sont gardés au journal, sans ceux du tour ni des présents, qui y sont déjà", async () => {
     const p = params();
     await jouerApresTour(supabase, p);
-    expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel"]]);
+    expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "on indique une porte"]]);
     echoue = new Set(["journal"]);
     const q = params();
     await jouerApresTour(supabase, q);

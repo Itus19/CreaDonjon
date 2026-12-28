@@ -58,10 +58,10 @@ export default function OrdreDuTourCompact({
               </span>
               <span className="flex min-w-0 flex-col">
                 <b className="truncate text-sm font-semibold text-ink">{l.nom}</b>
-                {l.savoir && <span className="truncate text-xs text-ink-soft">{l.savoir}</span>}
+                {l.savoir && <span className="line-clamp-2 text-xs text-ink-soft">{l.savoir}</span>}
                 {l.second && <span className="text-xs font-semibold text-accent">{t("secondTour")}</span>}
                 <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
-                  {l.ca !== null && <span>{t("caCourt", { n: l.ca })}</span>}
+                  {l.ca !== null && <span className="shrink-0">{t("caCourt", { n: l.ca })}</span>}
                   {l.premierEtat && <span className="min-w-0 truncate rounded-full border border-gm px-1.5 text-gm">{l.premierEtat}</span>}
                   {l.autresEtats > 0 && <span>{t("etatsEnPlus", { n: l.autresEtats })}</span>}
                   {l.horsCombat && <span className="text-danger">{t("horsDeCombat")}</span>}

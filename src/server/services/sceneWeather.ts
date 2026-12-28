@@ -95,7 +95,7 @@ export async function loadWeatherContext(
     seed: settlement ? deriveSeed(seedForGame(gameSeed, settlement.seed), "meteo") : deriveSeed(gameSeed, "meteo", params.worldId, cityId ?? params.locationId),
     calendar,
     roomBlocks,
-    buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list"),
+    buildingHint: blocks.some((b) => b.entity_id === params.locationId && b.block_type === "price_list" && (b.data as { shop?: unknown } | null)?.shop !== "market"),
     elevationM: settlement?.climate?.elevation_m ?? null,
     biome: settlement?.biome ?? null,
   };
