@@ -26,9 +26,9 @@ const TIREES = ALTERATIONS.filter((a) => a.name !== null);
 const PART_DES_TIREES = 20;
 const PART_DES_GATEES = 10;
 
-/** L'usage qui s'améliore : l'un des siens, au hasard ; le fourrage seulement quand il n'a rien d'autre. */
+/** L'usage qui s'améliore : l'un des siens, au hasard ; le fourrage seulement quand il n'a rien d'autre. Une drogue n'a pas de « mieux » : ses effets sont ceux de sa fiche. */
 function enMieux(uses: readonly PlantUse[], rng: SeededRng): CleDAlteration | null {
-  const utiles = uses.filter((u) => u !== "magic");
+  const utiles = uses.filter((u) => u !== "magic" && u !== "drug");
   const choix = utiles.length > 1 ? utiles.filter((u) => u !== "fodder") : utiles;
   return choix.length > 0 ? (`better_${choix[rng.nextInt(choix.length)]!}` as CleDAlteration) : null;
 }

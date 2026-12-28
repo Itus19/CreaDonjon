@@ -34,9 +34,9 @@ export interface DenreeEnGros {
 /**
  * Ce qui se vend en gros. Les prix marqués SRD sont ceux de la table
  * « Marchandises » du SRD 5.1 (CC-BY), au poids ou à la surface ; les autres
- * sont des prix maison, à la mesure de cette table. Pas de drogue (son statut
- * légal vient avec V4-87 et V4-88) ni de bête : une monture s'achète déjà
- * comme un objet de règle.
+ * sont des prix maison, à la mesure de cette table. Pas de bête : une
+ * monture s'achète déjà comme un objet de règle. V4-217 : les drogues suivent
+ * en plus la loi de l'État (`DenreeAuMarche.interdite`).
  */
 export const DENREES_EN_GROS: readonly DenreeEnGros[] = [
   { cle: "ble", famille: "grain", poidsLb: 50, prix: { amount: 5, coin: "sp" } }, // SRD : 1 pc la livre
@@ -59,6 +59,8 @@ export const DENREES_EN_GROS: readonly DenreeEnGros[] = [
   { cle: "teinture_rare", famille: "luxury", nommee: "teinture_rare", poidsLb: 5, prix: { amount: 50, coin: "gp" } },
   { cle: "argent", famille: "precious", poidsLb: 10, prix: { amount: 50, coin: "gp" } }, // SRD : 5 po la livre
   { cle: "ivoire", famille: "precious", nommee: "ivoire", poidsLb: 20, prix: { amount: 100, coin: "gp" } },
+  { cle: "opium", famille: "drugs", nommee: "opium", poidsLb: 5, prix: { amount: 60, coin: "gp" } },
+  { cle: "feuilles_a_macher", famille: "drugs", poidsLb: 10, prix: { amount: 20, coin: "gp" } },
 ];
 
 /** V4-103 : les denrées altérées se vendent en gros comme les autres, là où le monde en produit. */
@@ -82,10 +84,10 @@ export function coursDe(commerce: CommerceDuMonde, siteId: string, denree: Denre
   return cote ? { ...cote, denree, prix: prixMultiplie(denree.prix, cote.facteur) } : null;
 }
 
-/** Tous les cours d'une ville, dans l'ordre du catalogue ; vide pour une ville inconnue. Ce qui est en pénurie y est aussi : on le vend cher, on ne l'achète pas. Sauf une denrée altérée : où elle n'arrive pas, personne ne sait qu'elle existe (`coursDe` la cote quand même). */
+/** Tous les cours d'une ville, dans l'ordre du catalogue ; vide pour une ville inconnue. Ce qui est en pénurie y est aussi : on le vend cher, on ne l'achète pas. Sauf une denrée altérée : où elle n'arrive pas, personne ne sait qu'elle existe (`coursDe` la cote quand même). V4-217 : ce que la loi interdit n'est au cours d'aucun marché ouvert. */
 export function coursDeLaVille(commerce: CommerceDuMonde, siteId: string): Cours[] {
   const alterees = ALTEREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []).filter((c) => c.niveau !== "penurie");
-  return [...DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []), ...alterees];
+  return [...DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []), ...alterees].filter((c) => !c.interdite);
 }
 
 // ——— Vendre ———

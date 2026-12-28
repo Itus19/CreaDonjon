@@ -48,4 +48,11 @@ Thème : [11-les-flux-et-les-ombres](00-contexte.md) · Index : [BACKLOG_V4.md](
 
 **Dépend de.** V4-74 (le catalogue de la nature), V4-84, V4-85, V4-87, V4-88. Avec V4-218 (ce que la drogue fait au corps).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait.**
+
+*Première partie (28 décembre 2026)* : l'histoire, le catalogue et le commerce.
+- La couche `vice` de l'histoire (`sim/vice.ts`, `sim/mesures.ts`) : les deux parts par ville, le statut légal par État, la recette au trésor, la crise de la drogue et ses cinq réponses, la guerre pour un commerce, l'héritage du régime. Écarts aux formules et mesures : `specs/histoire-du-monde.md` §13.5, « Tel que codé ».
+- Le catalogue : trente-huit substances (`data/nature/substances.json`), neuf plantes et quatre bêtes de plus, la table des drogues par biome.
+- Le commerce : l'opium suit le pavot, la loi change le prix des drogues, et un interdit les retire de tout marché ouvert.
+
+*Reste, seconde partie* : les lieux du vice, les revendeurs et les consommateurs parmi les présents, la vente sous le manteau.

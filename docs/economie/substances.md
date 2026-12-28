@@ -101,3 +101,7 @@ Thé, café, kola, tabac, bière et vin sont des denrées ordinaires (`drink`, `
 - **La famille** : les substances à dépendance moyenne ou sévère, les plantes à visions et les substances magiques sont de la famille `drugs` ; les excitants ordinaires du §5 restent dans `drink` et `luxury` (`specs/economie-des-denrees.md` §3.3).
 - **Les chiffres de la dépendance**, par degré : proposition dans le ticket V4-218 (DD 10, 13 et 16 ; premier jet à la 4ᵉ, 3ᵉ ou 2ᵉ prise en sept jours ; manque après 3, 2 ou 1 jour). À valider par l'auteur avant le code.
 - **Les prix par dose** : proposition dans `specs/economie-des-denrees.md` §3.3. À valider de même.
+
+## 8. Ce que V4-217 a fait (28 décembre 2026)
+
+La liste est en données dans `data/nature/substances.json`, sans les effets ni le degré de dépendance, qui attendent V4-218. L'aréquier et le kolatier étaient déjà dans la flore sauvage : ils gagnent leur culture. Le miel fou vient d'une abeille maison (pas d'espèce propre à Wikidata) et le rhododendron entre dans la flore.

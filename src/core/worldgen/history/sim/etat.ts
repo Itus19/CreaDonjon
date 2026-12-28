@@ -7,6 +7,7 @@ import type { PlanPolitique } from "./politique";
 import type { MoeursSim } from "./moeurs";
 import type { NatureSim } from "./nature";
 import type { ReligionsSim } from "./religions";
+import type { ViceSim } from "./vice";
 
 /**
  * V3.2-186 (ADR 0137, spec §4) — L'état du monde simulé, que le pas annuel
@@ -299,8 +300,8 @@ export interface GuerreSim {
   /** Les villes occupées par l'un des chefs, et l'année de leur siège (tableaux parallèles). */
   occupees: number[];
   prisesEn: number[];
-  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`) et les événements dont elle découle. */
-  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | null;
+  /** La cause de la déclaration (`rapport_de_force`, `rancune`, `disette`, `hostilite`, `expansion`, `convoitise`, `commerce`) et les événements dont elle découle. */
+  cause: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "commerce" | null;
   /** V4-103 — la ville convoitée, pour la cause `convoitise`. */
   convoitee?: string;
   because: string[];
@@ -359,6 +360,8 @@ export interface WorldSimState {
   moeurs?: MoeursSim;
   /** V4-48 — la monnaie et la dette ; absentes quand la couche est coupée. */
   monnaie?: MonnaieSim;
+  /** V4-217 — les drogues et les commerces du vice ; absents quand la couche est coupée. */
+  vice?: ViceSim;
   /** V4-79 — le gibier et les prédateurs ; absents quand la couche est coupée. */
   nature?: NatureSim;
 }
