@@ -2821,7 +2821,8 @@
     "quetesAucuneEnCours": "No ongoing quest.",
     "quetesAucuneTerminee": "No completed quest.",
     "queteDonneePar": "given by {nom}",
-    "queteRecompense": "Reward: {texte}"
+    "queteRecompense": "Reward: {texte}",
+    "queteCocheImpossible": "This step could not be ticked."
   },
   "ecranTitre": {
     "menu": "‹ Menu",

@@ -5,13 +5,11 @@ import type { Database, Json } from "@/src/types/database";
 import { zQuestBlockData, type QuestBlockData } from "@/src/core/schemas/blocks/quest";
 import {
   abandonnerQuete,
-  cocherEtape,
+  cocherEtapes,
   echecDeLaQuete,
-  objetsPresentsDansLeSac,
   queteVisee,
   recompensesARemettre,
   remiseDesRecompenses,
-  verifierEtape,
   construireQueteProposee,
   offresEnAttente,
   recompensesSelonEnjeu,
@@ -22,8 +20,6 @@ import {
   type AnnonceProposee,
   type NouvelleQueteProposee,
   type QuestStakes,
-  type ContexteDEtape,
-  type RefusDEtape,
   type RefusDeQuete,
 } from "@/src/core/rules/soloQuests";
 import { presentsIci, esquissesIci } from "@/src/core/rules/scenePresence";
@@ -65,28 +61,28 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const zClassLevels = z.object({ classes: z.array(z.object({ level: z.number().int().min(0) })) });
 
 /**
- * V3.2-94 (ADR 0128) — Les quêtes du solo, côté serveur : la narration en
- * propose une, la personne qui joue l'accepte ou la refuse. Les décisions
+ * V3.2-94 (ADR 0128) — Les quêtes du solo, côté serveur : le moteur en
+ * offre une (V4-24, `quetesDuTour.ts`), la personne qui joue l'accepte ou la refuse. Les décisions
  * vivent dans `src/core/rules/soloQuests.ts` ; ici on lit et on écrit.
  *
  * Tout ce qui change passe par le journal du tour en cours, pour que
- * « Annuler ce tour » le défasse : la page d'une quête inventée naît d'une
+ * « Annuler ce tour » le défasse : la page d'une quête neuve naît d'une
  * proposition `create_entity` appliquée d'office (mise à la corbeille par
  * l'annulation), la carte est un événement du tour, et une réponse relève
  * le bloc d'avant (`quest_before`), que l'annulation remet.
  */
 
-export type OffreDeQuete = { kind: "nouvelle"; quete: NouvelleQueteProposee } | { kind: "annonce"; quete: AnnonceProposee } | { kind: "existante"; blockId: string };
+export type OffreDeQuete = { kind: "nouvelle"; quete: NouvelleQueteProposee } | { kind: "annonce"; quete: AnnonceProposee } | { kind: "existante"; blockId: string; /** Relue sur un panneau : elle n'a pas de donneur. */ affichee?: true };
 
 /** V3.2-116 — la graine d'une quête dans une partie : son titre (unique dans le monde, `deja_connue`). Même quête, même budget. */
 const graineDeQuete = (campaignId: string, title: string) => deriveSeed(0, campaignId, normalizeForMatching(title.trim()));
 
-export type OffrirQueteResultat = { ok: true; blockId: string; title: string } | { ok: false; raison: RefusDeQuete | "interdit" | "sans_scene" | "introuvable" | "donneur_non_ancre" };
+export type OffrirQueteResultat = { ok: true; blockId: string; title: string; etapes: string[] } | { ok: false; raison: RefusDeQuete | "interdit" | "sans_scene" | "introuvable" | "donneur_non_ancre" };
 
-const journal = (rows: Awaited<ReturnType<typeof listSessionEvents>>): JournalEvent[] =>
+export const journal = (rows: Awaited<ReturnType<typeof listSessionEvents>>): JournalEvent[] =>
   rows.map((r) => ({ id: r.id, seq: r.seq, kind: r.kind, actor: r.actor, payload: (r.payload as Record<string, unknown> | null) ?? {} }));
 
-async function estLeMjDeLaPartie(supabase: TypedClient, campaignId: string, userId: string): Promise<boolean> {
+export async function estLeMjDeLaPartie(supabase: TypedClient, campaignId: string, userId: string): Promise<boolean> {
   const campaign = await getCampaignById(supabase, campaignId);
   return campaign !== null && campaign.mode === "solo" && campaign.gm_user_id === userId;
 }
@@ -111,20 +107,20 @@ async function ecrireEvenement(supabase: TypedClient, params: { sessionId: strin
 }
 
 /**
- * La narration a fait confier une tâche par un PNJ présent : le moteur la
+ * Quelqu'un confie une tâche, ou une annonce en promet une : le moteur la
  * valide (donneur présent, étapes, pas de doublon dans le wiki), crée la
- * page d'une quête inventée, puis pose la carte de l'offre dans le fil.
+ * page d'une quête neuve, puis pose la carte de l'offre dans le fil.
  * Une esquisse qui confie une quête s'ancre d'abord : une quête a besoin
  * d'un donneur qui existe dans le wiki.
  *
- * Coût (docs/QUOTAS.md) : seulement quand la narration propose une quête.
+ * Coût (docs/QUOTAS.md) : seulement quand une quête s'offre.
  * La campagne, la scène, les quêtes du monde (une requête), le niveau du
- * personnage ; pour une quête inventée, une fiche, un bloc et sa donnée,
+ * personnage ; pour une quête neuve, une fiche, un bloc et sa donnée,
  * une proposition et une découverte ; un événement de journal.
  */
 export async function offrirQuete(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete }
+  params: { worldId: string; campaignId: string; sessionId: string; sessionEventId: string; callerId: string; playerEntityId: string; offre: OffreDeQuete; /** Le nom sous lequel le personnage connaît qui la confie ; sinon celui de sa fiche. */ nomDuDonneur?: string }
 ): Promise<OffrirQueteResultat> {
   if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
   const scene = await getSceneState(supabase, params.campaignId);
@@ -135,15 +131,15 @@ export async function offrirQuete(
     const bloc = await getBlockById(supabase, params.offre.blockId);
     const data = bloc?.block_type === "quest" ? zQuestBlockData.safeParse(bloc.data) : null;
     if (!bloc || !data?.success) return { ok: false, raison: "introuvable" };
-    const valide = validerOffreExistante(data.data, presentIds);
+    const valide = validerOffreExistante(data.data, presentIds, params.offre.affichee === true);
     if (!valide.ok) return valide;
-    // Déjà sur une carte qui attend sa réponse : le modèle la repropose, on ne pose pas une seconde carte.
+    // Déjà sur une carte qui attend sa réponse : on ne pose pas une seconde carte.
     if (offresEnAttente(journal(await listSessionEvents(supabase, params.sessionId))).some((o) => o.blockId === bloc.id)) return { ok: false, raison: "deja_proposee" };
     const title = (bloc.display as { label?: string } | null)?.label ?? "";
     // Une quête du wiki ne dit pas son enjeu : sérieux par défaut. Sa somme écrite au bloc reste la promesse de départ.
     const budget = budgetDuDonneur({ seed: graineDeQuete(params.campaignId, title), stakes: "serieux", wealth: scene.life?.settlement.wealth ?? DEFAULT_NPC_WEALTH });
     await poserLaCarte(supabase, { ...params, blockId: bloc.id, entityId: bloc.entity_id, title, data: data.data, budget, stakes: "serieux" });
-    return { ok: true, blockId: bloc.id, title };
+    return { ok: true, blockId: bloc.id, title, etapes: data.data.objectives.map((o) => o.text) };
   }
 
   const proposee = params.offre.quete;
@@ -158,7 +154,10 @@ export async function offrirQuete(
     if (!UUID.test(giverId)) {
       const ancree = await promoteSketch(supabase, { campaignId: params.campaignId, worldId: params.worldId, sessionId: params.sessionId, sketchId: giverId, callerId: params.callerId });
       if (!ancree.ok) return { ok: false, raison: "donneur_non_ancre" };
-      giverId = ancree.entity.id;
+      const [esquisse, fiche] = [giverId, ancree.entity.id];
+      // Les étapes qui la visaient visent désormais sa fiche.
+      valide.objectives = valide.objectives.map((o) => (o.check && "entity_id" in o.check && o.check.entity_id === esquisse ? { ...o, check: { ...o.check, entity_id: fiche } } : o));
+      giverId = fiche;
     }
   }
 
@@ -178,10 +177,9 @@ export async function offrirQuete(
     visibilityLevel: "public",
     visibilityScopeId: null,
     changedBy: params.callerId,
-    changeSource: "ai",
   });
   if (!ecrit.ok) return { ok: false, raison: "interdit" };
-  // Règle 9 : la page est née d'une proposition de l'IA, appliquée d'office par le moteur ; l'annulation du tour la retrouve par l'événement.
+  // V4-24 : le moteur l'a tirée, aucune IA ne l'a écrite. La proposition reste le fil par lequel l'annulation du tour retrouve la page.
   await insertAiProposal(supabase, {
     worldId: params.worldId,
     campaignId: params.campaignId,
@@ -194,16 +192,16 @@ export async function offrirQuete(
     appliedAt: new Date().toISOString(),
   });
   await poserLaCarte(supabase, { ...params, blockId: cree.block.id, entityId: entity.id, title: valide.title, data, budget, stakes: proposee.stakes });
-  return { ok: true, blockId: cree.block.id, title: valide.title };
+  return { ok: true, blockId: cree.block.id, title: valide.title, etapes: valide.objectives.map((o) => o.text) };
 }
 
 /** La carte de l'offre dans le fil : ce que la personne qui joue lit avant de répondre. La quête entre au Wiki, elle en a entendu parler. */
 async function poserLaCarte(
   supabase: TypedClient,
-  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData; budget: number; stakes: QuestStakes }
+  params: { campaignId: string; sessionId: string; sessionEventId: string; callerId: string; blockId: string; entityId: string; title: string; data: QuestBlockData; budget: number; stakes: QuestStakes; nomDuDonneur?: string }
 ): Promise<void> {
   const giverId = params.data.giver?.kind === "entity" ? params.data.giver.id : null;
-  const [giver] = giverId ? await listEntitiesByIds(supabase, [giverId]) : [];
+  const [giver] = giverId && !params.nomDuDonneur ? await listEntitiesByIds(supabase, [giverId]) : [];
   const recompenses = params.data.rewards.map((r) => r.text).filter((t) => t.trim() !== "");
   await ecrireEvenement(supabase, {
     sessionId: params.sessionId,
@@ -214,7 +212,7 @@ async function poserLaCarte(
         block_id: params.blockId,
         entity_id: params.entityId,
         title: params.title,
-        giver_name: giver?.name ?? null,
+        giver_name: giverId ? (params.nomDuDonneur ?? giver?.name ?? null) : null,
         objectives: params.data.objectives.map((o) => o.text),
         reward_text: recompenses.length > 0 ? recompenses.join(" · ") : null,
         // V3.2-116 — secret du MJ : ce que le donneur peut payer. Le fil ne le lit jamais (`mapQuestOffer`).
@@ -317,7 +315,7 @@ export async function restaurerQuetes(supabase: TypedClient, params: { avant: { 
 
 // ——— V3.2-95 : la quête avance avec l'histoire ———
 
-type BlocDeQuete = NonNullable<Awaited<ReturnType<typeof getBlockById>>>;
+export type BlocDeQuete = NonNullable<Awaited<ReturnType<typeof getBlockById>>>;
 
 async function lireQuete(supabase: TypedClient, blockId: string): Promise<{ bloc: BlocDeQuete; data: QuestBlockData } | null> {
   const bloc = await getBlockById(supabase, blockId);
@@ -325,20 +323,22 @@ async function lireQuete(supabase: TypedClient, blockId: string): Promise<{ bloc
   return bloc && data?.success ? { bloc, data: data.data } : null;
 }
 
-/** Les quêtes en cours du monde, en une requête. */
-async function quetesEnCours(supabase: TypedClient, worldId: string) {
+/** Les quêtes du monde, en une requête. */
+export async function lireLesQuetes(supabase: TypedClient, worldId: string) {
   return (await listBlocksOfTypeForWorld(supabase, worldId, "quest")).flatMap((bloc) => {
     const data = zQuestBlockData.safeParse(bloc.data);
-    return data.success && data.data.state === "in_progress" ? [{ bloc, data: data.data }] : [];
+    return data.success ? [{ bloc, data: data.data, titre: titreDe(bloc) || bloc.entity_name }] : [];
   });
 }
+
+const quetesEnCours = async (supabase: TypedClient, worldId: string) => (await lireLesQuetes(supabase, worldId)).filter((q) => q.data.state === "in_progress");
 
 const titreDe = (bloc: BlocDeQuete) => (bloc.display as { label?: string } | null)?.label ?? "";
 
 /** Écrit le nouvel état du bloc, puis l'événement qui le dit, avec le bloc d'avant pour « Annuler ce tour ». */
 async function changerLaQuete(
   supabase: TypedClient,
-  params: { sessionId: string; callerId: string; actor: "system" | "player"; bloc: BlocDeQuete; avant: QuestBlockData; apres: QuestBlockData; note: string; detail?: Record<string, unknown> }
+  params: { sessionId: string; callerId: string; actor: "system" | "player"; bloc: BlocDeQuete; avant: QuestBlockData; apres: QuestBlockData; note: string; detail?: Record<string, unknown>; sac?: { entity_id: string; inventory: unknown } }
 ): Promise<boolean> {
   const ecrit = await updateBlockContent(supabase, {
     id: params.bloc.id,
@@ -358,30 +358,10 @@ async function changerLaQuete(
       note: params.note,
       quest_change: { block_id: params.bloc.id, entity_id: params.bloc.entity_id, title: titreDe(params.bloc), from: params.avant.state, to: params.apres.state, ...params.detail },
       quest_before: { block_id: params.bloc.id, data: params.avant },
+      ...(params.sac ? { others_inventory_before: [params.sac] } : {}),
     },
   });
   return true;
-}
-
-/** Ce que le moteur doit savoir pour vérifier CETTE étape, et seulement cela : une lecture selon le genre de vérification. */
-async function contexteDeLEtape(supabase: TypedClient, params: { campaignId: string; playerEntityId: string; check: QuestBlockData["objectives"][number]["check"] }): Promise<ContexteDEtape> {
-  const vide: ContexteDEtape = { objets: [], morts: new Set(), lieux: [] };
-  const c = params.check;
-  if (!c) return vide;
-  if (c.kind === "have_item") {
-    const sac = await readInventorySnapshot(supabase, params.playerEntityId);
-    const fiches = (sac?.items ?? []).flatMap((i) => ("ref" in i && i.ref.kind === "entity" ? [i.ref.id] : []));
-    const noms = new Map((fiches.length > 0 ? await listEntitiesByIds(supabase, fiches) : []).map((e) => [e.id, e.name]));
-    return { ...vide, objets: objetsPresentsDansLeSac(sac, noms) };
-  }
-  if (c.kind === "npc_dead") {
-    // Trois échecs aux jets contre la mort : mort (règles 2024, `deathSaves.ts`).
-    const etat = await getEntityRuntimeState(supabase, c.entity_id, params.campaignId);
-    return { ...vide, morts: etat.death_saves.fail >= 3 ? new Set([c.entity_id]) : new Set() };
-  }
-  // Le lieu de la scène. Un lieu qui en contient d'autres (la ville du quartier) n'est pas déduit : l'étape vise le lieu exact.
-  const scene = await getSceneState(supabase, params.campaignId);
-  return { ...vide, lieux: scene ? [scene.locationId] : [] };
 }
 
 /** Remet ce que la réussite rapporte : l'XP à l'état de jeu, les pièces et objets au sac. Rend le texte de ce qui a été remis. */
@@ -413,52 +393,44 @@ async function remettreLesRecompenses(supabase: TypedClient, params: { campaignI
   return remis;
 }
 
-export type EtapeResultat = { ok: true; fait: string; reussie: boolean } | { ok: false; raison: RefusDEtape | "interdit" | "introuvable" | "pas_en_cours" | "etape_inconnue" | "conflit" };
+export type EtapeResultat = { ok: true; fait: string; reussie: boolean } | { ok: false; raison: "pas_en_cours" | "etape_inconnue" | "conflit" };
 
 /**
- * V3.2-95 — la narration dit une étape accomplie (`quest_step`) : le moteur
- * vérifie ce qu'il peut (l'objet est-il dans le sac ? le PNJ est-il mort ?
- * est-on au lieu ?) et refuse ce qui est faux. La dernière étape fait
- * réussir la quête et remet la récompense, une seule fois : seule une quête
- * en cours se coche, et une quête réussie ne l'est plus. Un tour rejoué
- * (« raconter autrement ») n'appelle pas cette fonction.
+ * V3.2-95, V4-24 — coche des étapes d'une quête : le moteur vient d'en
+ * constater le fait (`etapesConstatees`), ou la personne qui joue les coche
+ * (`seCocheALaMain`). La dernière fait réussir la quête et remet la récompense,
+ * une seule fois : seule une quête en cours se coche. Le sac d'avant la
+ * récompense est relevé, pour « Annuler ce tour ».
  *
- * Coût : seulement quand la narration coche une étape. La campagne, le
- * bloc, une lecture selon la vérification ; une écriture du bloc, un
- * événement ; à la réussite, l'état de jeu et le sac.
+ * Coût : une écriture du bloc, un événement ; à la réussite, l'état de jeu et
+ * le sac.
  */
-export async function cocherEtapeDeQuete(
+export async function cocherDansLaQuete(
   supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; blockId: string; objectiveId: string }
+  params: { worldId: string; campaignId: string; sessionId: string; callerId: string; playerEntityId: string; actor: "system" | "player"; quete: { bloc: BlocDeQuete; data: QuestBlockData }; objectiveIds: readonly string[] }
 ): Promise<EtapeResultat> {
-  if (!(await estLeMjDeLaPartie(supabase, params.campaignId, params.callerId))) return { ok: false, raison: "interdit" };
-  const quete = await lireQuete(supabase, params.blockId);
-  if (!quete) return { ok: false, raison: "introuvable" };
-  const etape = quete.data.objectives.find((o) => o.id === params.objectiveId);
-  if (!etape) return { ok: false, raison: "etape_inconnue" };
-  if (quete.data.state !== "in_progress") return { ok: false, raison: "pas_en_cours" };
-
-  const verifiee = verifierEtape(etape, await contexteDeLEtape(supabase, { campaignId: params.campaignId, playerEntityId: params.playerEntityId, check: etape.check }));
-  if (!verifiee.ok) return verifiee;
-  const cochee = cocherEtape(quete.data, etape.id);
+  const { quete } = params;
+  const cochee = cocherEtapes(quete.data, params.objectiveIds);
   if (!cochee.ok) return cochee;
-
   const title = titreDe(quete.bloc);
+  const faites = quete.data.objectives.filter((o) => params.objectiveIds.includes(o.id)).map((o) => o.text);
   const ecrit = await changerLaQuete(supabase, {
     sessionId: params.sessionId,
     callerId: params.callerId,
-    actor: "system",
+    actor: params.actor,
     bloc: quete.bloc,
     avant: quete.data,
     apres: cochee.data,
-    note: cochee.reussie ? `Quête réussie : ${title}` : `Étape accomplie : ${etape.text} (${title})`,
-    detail: { objective_id: etape.id },
+    note: cochee.reussie ? `Quête réussie : ${title}` : `Étape accomplie : ${faites.join(" ; ")} (${title})`,
+    detail: { objective_ids: [...params.objectiveIds] },
+    ...(cochee.reussie ? { sac: { entity_id: params.playerEntityId, inventory: await readInventorySnapshot(supabase, params.playerEntityId) } } : {}),
   });
   if (!ecrit) return { ok: false, raison: "conflit" };
-  if (!cochee.reussie) return { ok: true, fait: `Étape accomplie de la quête « ${title} » : ${etape.text}.`, reussie: false };
+  if (!cochee.reussie) return { ok: true, fait: `Étape accomplie de la quête « ${title} » : ${faites.join(" ; ")}.`, reussie: false };
 
-  const remis = await remettreLesRecompenses(supabase, { ...params, data: cochee.data, title });
-  const cadeau = await offrirUnCadeau(supabase, { ...params, data: cochee.data, title });
+  const commun = { ...params, blockId: quete.bloc.id, data: cochee.data, title };
+  const remis = await remettreLesRecompenses(supabase, commun);
+  const cadeau = await offrirUnCadeau(supabase, commun);
   if (cadeau) remis.push(cadeau);
   return { ok: true, fait: `La quête « ${title} » est réussie.${remis.length > 0 ? ` Récompense : ${remis.join(", ")}.` : ""}`, reussie: true };
 }

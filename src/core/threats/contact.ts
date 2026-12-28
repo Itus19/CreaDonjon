@@ -2,7 +2,7 @@ import type { ResolvedClue } from "../intrigues/progress";
 import { clueFitsArrival, type ClueWorld, type PlaceKind } from "../intrigues/clues";
 import type { Destiny } from "../intrigues/settings";
 import { porteursDuTort, type LiensDuTort, type Wrong } from "../intrigues/wrongs";
-import type { AnnonceProposee, NouvelleQueteProposee } from "../rules/soloQuests";
+import type { AnnonceProposee, EtapeProposee, NouvelleQueteProposee } from "../rules/soloQuests";
 import { THREAT_STAGES, type ThreatEvent, type ThreatKind, type ThreatState, type TownResponse } from "./threats";
 
 /**
@@ -143,21 +143,22 @@ export function indicesALArrivee(menaces: readonly ThreatState[], arrival: { id:
 
 const MAX_TITLE = 80;
 const court = (t: string) => (t.length > MAX_TITLE ? `${t.slice(0, MAX_TITLE - 1).trimEnd()}…` : t);
-const ETAPES = [{ text: "Trouver d'où vient le mal" }, { text: "Se rendre à sa source" }, { text: "Détruire la source" }];
+/** V4-24 — la source détruite emporte les étapes d'avant (`etapesConstatees`) : le moteur le sait, il l'a détruite. */
+const etapes = (seed: number): EtapeProposee[] => [{ text: "Trouver d'où vient le mal" }, { text: "Se rendre à sa source" }, { text: "Détruire la source", check: { kind: "threat_destroyed", seed } }];
 
 /** L'offre née d'un indice découvert : elle ne dit que l'indice. */
-export function queteDUnIndice(clueLabel: string, cityName: string): AnnonceProposee {
-  return { title: court(`Une menace sur ${cityName} : ${clueLabel.trim().replace(/[.!]+$/, "")}`), stakes: "serieux", objectives: ETAPES };
+export function queteDUnIndice(clueLabel: string, cityName: string, seed: number): AnnonceProposee {
+  return { title: court(`Une menace sur ${cityName} : ${clueLabel.trim().replace(/[.!]+$/, "")}`), stakes: "serieux", objectives: etapes(seed) };
 }
 
 /** L'offre d'un proche de victime. */
-export function queteDUnProche(npcId: string, npcName: string): NouvelleQueteProposee {
-  return { giverId: npcId, title: court(`${npcName} cherche de l'aide pour les siens`), stakes: "serieux", objectives: [{ text: `Écouter ce que ${npcName} a à dire` }, ...ETAPES] };
+export function queteDUnProche(npcId: string, npcName: string, seed: number): NouvelleQueteProposee {
+  return { giverId: npcId, title: court(`${npcName} cherche de l'aide pour les siens`), stakes: "serieux", objectives: [{ text: `Écouter ce que ${npcName} a à dire`, check: { kind: "talked_to", entity_id: npcId } }, ...etapes(seed)] };
 }
 
 /** La prime de la ville, affichée à la vue de tous. */
-export function queteDeLaPrime(cityName: string): AnnonceProposee {
-  return { title: court(`La prime de ${cityName}`), stakes: "serieux", objectives: ETAPES };
+export function queteDeLaPrime(cityName: string, seed: number): AnnonceProposee {
+  return { title: court(`La prime de ${cityName}`), stakes: "serieux", objectives: etapes(seed) };
 }
 
 /**
