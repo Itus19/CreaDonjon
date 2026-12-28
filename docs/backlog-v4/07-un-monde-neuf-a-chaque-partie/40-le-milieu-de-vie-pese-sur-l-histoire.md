@@ -1,4 +1,4 @@
-# ☐ V4-40 — Le milieu de vie pèse sur l'histoire d'un peuple · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-40 — Le milieu de vie pèse sur l'histoire d'un peuple · `M` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -15,11 +15,20 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Sur vingt graines, les villes des terres fertiles et bien reliées sont en moyenne plus grandes et plus riches à 1 000 ans (test).
-- [ ] Une ville qui épuise sa terre décline pour une cause lisible dans le journal (test).
-- [ ] Sur Anteau, le présent de la carte est toujours tenu (test de convergence existant).
-- [ ] Le temps de la simulation, avant et après.
+- [x] Sur vingt graines, les villes des terres fertiles et bien reliées sont en moyenne plus grandes et plus riches à 1 000 ans (test).
+- [x] Une ville qui épuise sa terre décline pour une cause lisible dans le journal (test).
+- [x] Sur Anteau, le présent de la carte est toujours tenu (test de convergence existant).
+- [x] Le temps de la simulation, avant et après.
 
 **Dépend de.** Rien. Nécessaire à V4-38 si la carte est générée (plus de population donnée par la carte).
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (27 décembre 2026).
+- **Spec** : `specs/histoire-du-monde.md` §17.
+- **Ce qu'un lieu apporte** (`src/core/worldgen/milieu.ts`) : fertilité, accès, ressources lues dans Azgaar ou tirées à graine fixe, métiers.
+- **La couche `terres`** (`sim/terres.ts`) : dans le passé, les grandes villes vont aux bonnes terres ; la carte reprend la main avant la convergence. Une terre surexploitée s'use, puis cède.
+- **Les autres couches** : cause `terre` des famines, trois traces de crise, mœurs des villes isolées, convoitise des ressources, crues après déboisement.
+- **De près** : métiers, denrées, page de la ville, secrets du récit. Le MJ coche les ressources dans l'éditeur du bloc Ville.
+- **Au passage** : plus de guerre entre deux États sans front commun ; le banc ne compte plus comme « sans morts » une guerre vue avant sa première année jouée.
+- **Temps** : 3,0 s avant, 3,0 s après, à 2 000 ans sur Anteau (la couche prend 135 ms ; le budget est à V4-233).
+- **Sans migration** : `resources` et `history_present.land` sont facultatifs. Une carte déjà importée garde ses métiers ; les ressources s'y cochent à la main.
+- **Reste** : deux mesures un peu hors cible, à V4-232 (spec §17.6).

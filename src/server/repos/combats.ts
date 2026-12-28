@@ -100,7 +100,7 @@ export async function getCombatObstacles(supabase: TypedClient, combatId: string
   return data?.obstacles ?? [];
 }
 
-/** V4-161 : le MJ écrit toutes les cases d'un bloc (« Terminé ») ; la RLS de `combats` réserve l'écriture à l'administrateur du monde. */
+/** V4-161 : le MJ écrit toutes les cases d'un bloc (« Valider ») ; la RLS de `combats` réserve l'écriture à l'administrateur du monde. */
 export async function setCombatObstacles(supabase: TypedClient, combatId: string, obstacles: Json): Promise<void> {
   const { error } = await supabase.from("combats").update({ obstacles }).eq("id", combatId);
   if (error) throw new Error(error.message);

@@ -1,3 +1,4 @@
+import { TITRE_DU_ON_DIT } from "@/src/server/services/artefactsJouables";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClient as createSupabaseClient, type SupabaseClient } from "@supabase/supabase-js";
 import { getReusableTestAccount } from "../testUtils/reusableTestAccounts";
@@ -70,9 +71,9 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
     expect(premier.ok && premier.created.map((c) => c.name)).toEqual(["Dalord Dary", "Épée de Dalord Dary"]);
     const page = premier.ok ? premier.created[0]! : null;
     const epee = premier.ok ? premier.created[1]! : null;
-    // L'artefact : infobox et « Histoire » au MJ, rien pour la personne qui joue ; la figure le possède.
-    expect((await listVisibleBlocks(client, world.id, epee!.id, gm.id)).map((b) => b.blockType).sort()).toEqual(["infobox", "text"]);
-    expect(await listVisibleBlocks(player.client as SupabaseClient<Database>, world.id, epee!.id, player.id)).toEqual([]);
+    // L'artefact : infobox et « Histoire » au MJ, et depuis V4-51 « ce qu'on dit », seul texte lisible une fois la page découverte ; la figure le possède.
+    expect((await listVisibleBlocks(client, world.id, epee!.id, gm.id)).map((b) => b.blockType).sort()).toEqual(["infobox", "text", "text"]);
+    expect((await listVisibleBlocks(player.client as SupabaseClient<Database>, world.id, epee!.id, player.id)).map((b) => (b.display as { label?: string }).label)).toEqual([TITRE_DU_ON_DIT]);
     const { data: possede } = await client.from("relations").select("relation_type").eq("source_entity_id", page!.id).eq("target_entity_id", epee!.id);
     expect(possede?.map((r) => r.relation_type)).toEqual(["owns"]);
 
@@ -85,6 +86,8 @@ describe.skipIf(!hasCreds)("les figures de l'histoire dans le wiki (integration,
     expect(liens ?? []).toEqual([]);
     const { data: ligne } = await admin.from("entities").select("is_public").eq("id", page!.id).single();
     expect(ligne?.is_public).toBe(false);
+    const { data: ligneDEpee } = await admin.from("entities").select("is_public").eq("id", epee!.id).single();
+    expect(ligneDEpee?.is_public).toBe(false);
 
     const second = await passer();
     expect(second.ok && second.created).toEqual([]);

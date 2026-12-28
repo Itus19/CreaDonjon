@@ -8,6 +8,8 @@ import { artefactDuResume } from "../worldgen/history/artefacts";
 import { artefactsMagiques } from "../worldgen/history/natureDesArtefacts";
 import { villeDuResume, type HistorySummary } from "../schemas/blocks/historySummary";
 import type { RegimeAggregate, RegimeValues } from "../worldgen/regime";
+import { puissanceDuResume } from "../worldgen/history/present";
+import { hostile, type GenreDePuissance } from "../worldgen/puissances";
 import { deriveSeed } from "../worldgen/seed";
 
 /**
@@ -33,7 +35,7 @@ export const THREAT_KINDS = ["risen_dead", "lair", "spreading_cult", "cursed_pla
 export type ThreatKind = (typeof THREAT_KINDS)[number];
 
 /** Le fait réel dont une menace naît. */
-export const THREAT_CAUSES = ["battle", "epidemic_pit", "ruin", "cult", "artefact", "epidemic", "famine"] as const;
+export const THREAT_CAUSES = ["battle", "epidemic_pit", "ruin", "cult", "artefact", "epidemic", "famine", "power", "cursed_land"] as const;
 export type ThreatCauseKind = (typeof THREAT_CAUSES)[number];
 
 /** Les quatre étapes : les signes, les premières victimes, les routes coupées, le lieu perdu. */
@@ -190,8 +192,8 @@ export function causesDuCulte(ville: VilleMenacee, intrigues: readonly { id: str
 /**
  * Les causes réelles qu'une ville a autour d'elle, triées pour rester
  * déterministes. Vide : aucune menace n'y naîtra jamais. L'histoire simulée
- * ne connaît pas de massacre (aucun événement de ce genre) : un lieu maudit
- * naît donc d'un artefact, s'il porte une vraie magie (V4-51).
+ * dit aussi les puissances hostiles et les terres maudites (V4-42) ; un lieu
+ * maudit naît encore d'un artefact, s'il porte une vraie magie (V4-51).
  */
 export function causesDeMenace(instantane: InstantaneDesMenaces | null, ville: VilleMenacee, intrigues: Parameters<typeof causesDuCulte>[1]): CauseDeMenace[] {
   const out: CauseDeMenace[] = causesDuCulte(ville, intrigues);
@@ -231,8 +233,20 @@ export function causesDeMenace(instantane: InstantaneDesMenaces | null, ville: V
   const present = resume.present?.towns.find((t) => t[0] === ville.siteId);
   if (present?.[1] && present[1][1] === null) out.push({ kind: "blight", source: source(ville.siteId), cause: { kind: "famine", id: present[1][3], year: present[1][0] } });
   if (present?.[2] && present[2][1] === null) out.push({ kind: "blight", source: source(ville.siteId), cause: { kind: "epidemic", id: present[2][2], year: present[2][0] } });
+  // V4-42 : une puissance hostile qui tient la région, et une terre maudite.
+  const puissance = puissanceDuResume(resume, ville.siteId);
+  const genre = puissance && hostile(puissance.conduct) ? MENACE_DE_LA_PUISSANCE[puissance.kind] : undefined;
+  if (puissance && genre) out.push({ kind: genre, source: source(resume.present!.powers!.find((p) => p[4] === puissance.name && p[3] === puissance.since)![0]), cause: { kind: "power", id: puissance.source, year: puissance.since } });
+  for (const [siteId, sacree, annee] of resume.present?.hallows ?? []) {
+    const ruine = ruines.get(siteId);
+    if (sacree === 1 || (!ici.has(siteId) && !(ruine && ruineAPortee(ruine)))) continue;
+    out.push({ kind: "cursed_place", source: source(siteId), cause: { kind: "cursed_land", id: `cursed_land:${annee}:${siteId}`, year: annee } });
+  }
   return trier(out);
 }
+
+/** V4-42 — la menace qu'une puissance hostile envoie ; un mage n'a pas de créatures à lui, un gardien ne menace personne. */
+const MENACE_DE_LA_PUISSANCE: Partial<Record<GenreDePuissance, ThreatKind>> = { dragon: "lair", undead_lord: "risen_dead", fiend: "cursed_place" };
 
 const cleDeCause = (c: { kind: ThreatKind; cause: { id: string } }) => `${c.kind}|${c.cause.id}`;
 function trier(causes: CauseDeMenace[]): CauseDeMenace[] {

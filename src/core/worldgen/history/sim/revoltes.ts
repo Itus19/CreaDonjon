@@ -6,6 +6,7 @@ import type { HistoryEvent } from "../simulate";
 import { changerDeMaitre, naitre, nomDEtatDuPasse, type TravailPolitique } from "./politique";
 import { ecartDesMoeurs, facteurDeRevolte, liberteDe } from "./moeurs";
 import { forceDe, tomber, type TravailGuerres } from "./guerres";
+import { effetDe } from "./reponses";
 
 /**
  * V3.2-191, troisième partie (specs/histoire-du-monde.md §5.6, lignes
@@ -152,16 +153,18 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
     const ruine = state.population.ruinee[c];
     const maitre = state.states[state.politique.maitre[c]];
     if (!state.sites[c].founded && ruine !== null) because.push(eventId("ruin", ruine, monde.siteIds[c]));
-    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c]) {
+    // Seulement si elle l'a perdue à cette naissance ; un royaume qui reprend son ancienne capitale la soulève, et `relierLesCauses` retrouve ce soulèvement.
+    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c] && state.politique.maitres[c].at(-1)?.[0] === maitre.naissance) {
       // Un État né avec sa ville (une colonie, le premier an) n'a pas d'entrée à lui : la fondation de sa capitale le dit.
-      because.push(state.population.fondeeEn[c] === maitre.naissance ? eventId("founding", maitre.naissance, monde.siteIds[c]) : eventId("state_birth", maitre.naissance, maitre.id));
+      const fondation = state.population.refondee?.[c] ? "refounding" : "founding";
+      because.push(state.population.fondeeEn[c] === maitre.naissance ? eventId(fondation, maitre.naissance, monde.siteIds[c]) : eventId("state_birth", maitre.naissance, maitre.id));
     }
   }
   return { kind: "capitale_perdue", because };
 }
 
-/** Les villes `villes` de l'État `de` forment un État (`cause` : au journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau. */
-function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): void {
+/** Les villes `villes` de l'État `de` forment un État (`cause` : au journal) : celui de la carte dont elles tiennent la capitale, sinon un nouveau ; rend son indice. */
+export function fonder(state: WorldSimState, villes: readonly number[], de: number, year: number, cause: Cause, monde: MondeSim, tp: TravailPolitique, t: TravailGuerres, emit: Emit): number {
   const carte = etatDeLaCarteANaitre(state, villes, tp);
   let e: number;
   if (carte >= 0) {
@@ -183,6 +186,7 @@ function fonder(state: WorldSimState, villes: readonly number[], de: number, yea
   const rel = state.politique.relation;
   rel[e][de] = RELATION_SECESSION;
   rel[de][e] = RELATION_SECESSION;
+  return e;
 }
 
 /** L'État `e` s'effondre (`cause` : au journal) : ses groupes peuplés deviennent des États, le reste va au voisin du même peuple ou devient libre. */
@@ -332,9 +336,11 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       let distance = 0;
       let liberte = 0;
       let ecart = 0;
+      let coutumes = 0;
       for (let q = d; q < f; q++) {
         const i = tr.villes[q];
         total += pop[i];
+        coutumes += pop[i] * effetDe(state, i, "revolte");
         autres += pop[i] * (1 - state.population.parts[i * K + kc]);
         if (state.moeurs) {
           liberte += pop[i] * liberteDe(state, i);
@@ -345,7 +351,7 @@ export function stepRevoltes(state: WorldSimState, year: number, graine: number,
       }
       if (total <= 0) continue;
       const eloignement = Math.min(1, Math.max(0, (distance / (f - d) - LIENS_PRES) / (LIENS_LOIN - LIENS_PRES)));
-      const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total)) * (state.moeurs ? facteurDeRevolte(liberte / total, ecart / total) : 1);
+      const chance = REVOLTE_BASE * instable * (0.5 * eloignement + 0.5 * (autres / total)) * (state.moeurs ? facteurDeRevolte(liberte / total, ecart / total) : 1) * Math.min(2, coutumes / total);
       // Le tirage du groupe se conditionne au premier (chance × 8 au plus) : la loi de chaque groupe reste `chance`.
       if (tirage(graine, 1_000_000 + e, 1 + g) * REVOLTE_BASE * instable * 8 >= chance) continue;
       const forceEtat = t.force[e] * etat.stabilite * (enGuerre(e) ? EN_GUERRE : 1);

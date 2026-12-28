@@ -34,7 +34,7 @@ export function peindreCase(obstacles: readonly Obstacle[], c: number, r: number
 /** Même case qu'au moment du dessin : le point du plan (mètres) → la case qui le contient. */
 export const caseDuPoint = caseDe;
 
-/** Deux listes disent-elles la même chose ? (« Terminé » n'envoie rien si rien n'a changé.) */
+/** Deux listes disent-elles la même chose ? (« Valider » n'envoie rien si rien n'a changé.) */
 export function memesObstacles(a: readonly Obstacle[], b: readonly Obstacle[]): boolean {
   if (a.length !== b.length) return false;
   const cle = (o: Obstacle) => `${o.c}:${o.r}:${o.k}`;
