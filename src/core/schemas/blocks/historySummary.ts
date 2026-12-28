@@ -2,6 +2,7 @@ import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
 import { zLangue } from "../../worldgen/langue";
+import { FORMES_DE_MARQUE, MARQUES_MAX } from "../../worldgen/violence";
 import { zMores } from "../../worldgen/moeurs";
 import { CLES_DE_TRACES, CRISES, TRACES_MAX } from "../../worldgen/reponses";
 
@@ -126,6 +127,11 @@ export const zHistoryPresent = z.object({
    * V4-44 (spec §19) — le trône de chaque État vivant : `[État, rang de la loi, rang de qui peut régner, le trouble en cours]`, le trouble étant
    * `[0 régence ou 1 crise, année, rang de la raison ou −1]`. Absent d'un résumé écrit avant ce ticket.
    */
+  /**
+   * V4-50 (spec §20) — les violences dont une ville porte la marque, la plus vive d'abord : `[année, rang de la forme, force de 1 à 10, État qui l'a
+   * faite, peuple visé]`. Une ville sans marque n'y est pas.
+   */
+  scars: z.array(z.tuple([zId, z.array(z.tuple([zAnnee, z.number().int().min(0).max(FORMES_DE_MARQUE.length - 1), z.number().int().min(1).max(10), zId.nullable(), zId.nullable()])).max(MARQUES_MAX)])).max(5_000).optional(),
   thrones: z
     .array(
       z.tuple([
