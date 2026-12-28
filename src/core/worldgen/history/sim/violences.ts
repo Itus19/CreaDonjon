@@ -7,6 +7,7 @@ import type { GuerreSim, WorldSimState } from "./etat";
 import { eventId, idOf, type Cause, type SimEvent } from "./journal";
 import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
+import { mortsSousGarde } from "./puissances";
 import { GENERATION, partir } from "./reponses";
 
 const NB_AXES = NOMBRE_D_AXES;
@@ -163,7 +164,7 @@ function sacs(state: WorldSimState, year: number, graine: number, monde: MondeSi
       etranger: premier < monde.peupleIds.length && chef.cultureId !== null && monde.peupleIds[premier] !== chef.cultureId,
     });
     if (tirage(graine, i, 0) >= chance) continue;
-    const morts = entre(SAC_MORTS, tirage(graine, i, 1));
+    const morts = entre(SAC_MORTS, tirage(graine, i, 1)) * mortsSousGarde(state, i);
     const avant = p.pop[i];
     p.pop[i] *= 1 - morts;
     const refuge = partir(state, monde, i, entre(SAC_FUITE, tirage(graine, i, 2)), false);
