@@ -756,6 +756,26 @@ const RAW: IntrigueTemplateInput[] = [
       failure: [{ kind: "state", role: "demuni", state: "imprisoned" }],
     },
   },
+  {
+    // V4-39 : deux institutions d'une même ville veulent la même chose, ou le contraire.
+    key: "la_mainmise",
+    label: "La mainmise",
+    summary: "Une institution de la ville veut en faire plier une autre, et commence par une personne.",
+    roles: [
+      instigateur("Qui parle au nom des siens", ["wealth", "reputation", "duty", "faith"], [{ kind: "institution", in: ["merchant_guild", "temple_order", "military_order", "faith_tribunal"] }]),
+      { key: "cible", kind: "target", label: "Qui tient tête pour les autres", conditions: [{ kind: "institution", in: ["town_council", "craft_guilds", "relief_house", "school", "penitents"] }] },
+      { key: "temoin", kind: "witness", label: "Qui a vu la main forcée", optional: true, conditions: [{ kind: "archetype", in: ["personnel_de_lieu", "journalier", "artisan"] }] },
+    ],
+    stages: [
+      { key: "visite", label: "La visite", weeks: { min: 1, max: 2 }, clues: [{ key: "sceau_brise", label: "Une lettre au sceau brisé, jetée au feu trop tard", on: { place: "home", of: "cible" }, difficulty: "medium" }] },
+      { key: "pression", label: "La pression", weeks: { min: 1, max: 3 }, clues: [{ key: "portes_fermees", label: "Des fournisseurs qui, tous le même jour, n'ont plus rien à vendre à cette personne", on: { role: "cible" }, difficulty: "easy" }], effects: [{ kind: "attitude", from: "cible", toward: "instigateur", fear: 15, affinity: -15 }] },
+      { key: "vote", label: "Le jour où l'on compte les voix", weeks: { min: 1, max: 2 }, clues: [{ key: "bourses_egales", label: "Des bourses toutes pareilles, à la ceinture de gens qui ne se connaissent pas", on: { place: "tavern" }, difficulty: "medium" }] },
+    ],
+    outcomes: {
+      success: [{ kind: "attitude", from: "cible", toward: "instigateur", trust: -30, fear: 20 }, { kind: "regime", aggregate: "corruption", delta: 4 }],
+      failure: [{ kind: "attitude", from: "instigateur", toward: "cible", affinity: -30 }, { kind: "regime", aggregate: "cohesion", delta: 4 }],
+    },
+  },
 ];
 
 /** Les gabarits, validés au chargement : une erreur de saisie casse les tests, pas une partie. */

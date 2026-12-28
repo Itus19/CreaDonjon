@@ -2,6 +2,7 @@ import { estDeCesArchetypes } from "../worldgen/archetypes";
 import { SeededRng } from "../dice/rng";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
 import { DANS_LE_BESOIN } from "../worldgen/condition";
+import type { CleDInstitution } from "../worldgen/societe";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
@@ -45,6 +46,8 @@ export interface CastPerson {
   age?: number;
   /** V4-221 — Ce que le manque pèse sur elle, de 0 à 100 (`worldgen/condition.ts`). Absent : inconnu, donc personne dans le besoin. */
   pression?: number;
+  /** V4-39 — L'institution de la ville dont elle est (`worldgen/societeEnVille.ts`). Absent : aucune, ou inconnue. */
+  institution?: CleDInstitution;
 }
 
 /** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
@@ -201,6 +204,8 @@ function meets(
     }
     case "in_need":
       return (person.pression ?? 0) >= DANS_LE_BESOIN;
+    case "institution":
+      return person.institution !== undefined && condition.in.includes(person.institution);
     case "kin": {
       const other = cast.get(condition.to);
       return other ? condition.degrees.some((d) => estParente(person, d, other, index)) : false;

@@ -235,7 +235,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15), les violences (§24), la servitude (§13.6), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15), les violences (§24), la servitude (§13.6), la société (§27), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -731,7 +731,7 @@ La couche `monnaie` (`sim/monnaie.ts`) passe après l'économie et avant la poli
 
 Une monnaie affaiblie appauvrit aussi les villes qui s'en servent (2 % par an quand les prix ont doublé). Une crise (`economic_era`) sans guerre ni fléau pendant ce temps a l'altération pour cause. La stabilité lisait déjà la dette ; sa cause remonte maintenant à l'emprunt.
 
-Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajouteront aux villes dans `chercherPreteuse`.
+Une guilde marchande ou un ordre du temple (§27) rend sa ville plus souvent prêteuse : leur effet `credit` s'ajoute dans `chercherPreteuse`.
 
 ### 18.2 En jeu
 
@@ -1069,3 +1069,37 @@ Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fi
 ### 25.6 Bornes et mesures
 
 À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.
+
+## 27. La société : classes et institutions (V4-39, 28 décembre)
+
+Ce qui structure une ville de l'intérieur. Code : `src/core/worldgen/societe.ts` (les données), `history/sim/societe.ts` (la couche), `src/core/worldgen/societeEnVille.ts` (vue de près). Le §26 est celui des monstres et de la magie (V4-42).
+
+### 27.1 Les classes ne se gardent pas
+
+Cinq parts, de somme 1 : qui possède, qui travaille, qui prie, qui porte les armes, qu'on tient à l'écart. `classesDe` les recalcule (règle 16) de ce qui les fait : richesse, `misere` (§13.1), piété et goût de la guerre (§14), commerce (liens ouverts et port), garnison (guerre en cours, armée de métier, ordre militaire), force des guildes et du temple, part asservie (§13.6). Le travail est ce qui reste, et il en reste toujours 5 % au moins.
+
+`tensionDesClasses` monte quand beaucoup de gens sont à l'écart et que peu possèdent beaucoup ; des soldats la font baisser. Elle multiplie la chance d'une révolte, jusqu'à ×1,8.
+
+### 27.2 Les institutions ont une vie
+
+Dix, dans une liste fermée (`INSTITUTIONS`, on ajoute à la fin) : guilde marchande, corps de métiers, ordre du temple, ordre militaire, école, conseil de la ville, maison de secours, tribunal de la foi, confrérie de pénitence, compagnie de l'ombre. Une ville en tient quatre au plus.
+
+- **Elles naissent** d'une réponse à une crise (§15) qui les appelle, deux fois sur trois ; ou d'un terreau (taille, richesse, commerce, mœurs), quatre chances sur mille par an.
+- **Elles pèsent** de 0 à 1 : +0,01 par an tant qu'une trace ou un terreau les porte, −0,0065 sinon, trois fois plus vite dans la misère.
+- **Elles finissent** pour une cause écrite au journal : le prince (une loi contraire du royaume, 2 % par an, et la loi est nommée), la misère, une conquête (chaque prise coûte 0,35), l'oubli, la mort de la ville.
+- **Elles agissent** : richesse de la ville, crédit de l'État (§18), révoltes (§13), et **savoirs**. Un savoir est une trace de V4-36 (médecine, assolement, construction solide…) : il s'use, il se perd, et une école divise cette usure par trois. Il n'y a pas de second état des savoirs.
+
+La couche passe après la servitude. Tout ce qui est lent y passe tous les cinq ans.
+
+### 27.3 De près
+
+Rien n'est stocké : une personne est d'une institution d'après sa graine, son métier (`membres`) et le poids de l'institution. Jamais un enfant, une personne asservie, ni quelqu'un de passage.
+
+- **Sa classe** est celle de son métier, puis de ce qu'elle a. Une institution ne laisse pas un des siens dans la misère, sauf si une intrigue l'y a mis ; et l'on ne doit à une guilde que là où il y en a une (`specs/vie-du-monde.md` §16).
+- **Au récit** (réservé au MJ) : ce qui frappe dans les classes, chaque institution avec ce qu'elle fait et ce qu'elle veut, et deux présents au plus qui en sont.
+- **Au wiki** : la première personne découverte qui en est membre fait naître la page de l'institution (une faction, `located_in` vers la ville avec `metadata.institution`), et la rejoint (`member_of`). La réputation auprès d'une faction s'y applique donc. La compagnie de l'ombre se cache : ni page, ni lien, seul le MJ la connaît.
+- **Dans les intrigues** : la condition de rôle `institution`, et le gabarit « La mainmise » (`specs/intrigues.md`).
+
+### 27.4 Bornes et mesures
+
+Sur dix graines d'Anteau, 2 000 ans : 1,7 institution par ville, 57 % ont plus de deux siècles, 136 ms pour la couche. Le banc vérifie `institutions_par_ville` (1 à 3) et `institutions_seculaires` (10 à 60 %).

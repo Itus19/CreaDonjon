@@ -4351,6 +4351,8 @@
       "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
       "servitude": "Servitude",
+      "classes": "Classes",
+      "institutions": "Institutions",
       "violence": "Violence",
       "cle": "Nom",
       "poids": "Poids",

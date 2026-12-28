@@ -110,6 +110,9 @@ export const VIVIER_DES_GABARITS: CastPool = {
     p("oblige_wim", "garde", "duty"),
     // V4-221 : la seule personne d'Hornver dans le besoin.
     p("demunie_rena", "journalier", "comfort", { pression: 75 }),
+    // V4-39 : les seules personnes d'Hornver qui soient d'une institution.
+    p("syndic_aldric", "marchand_etabli", "wealth", { institution: "merchant_guild" }),
+    p("echevine_berthe", "noble", "duty", { institution: "town_council" }),
   ],
   relations: [
     ...relations,

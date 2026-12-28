@@ -3,7 +3,7 @@ import type { MoresAxis } from "./moeurs";
 import type { CleDeTrace } from "./reponses";
 
 /**
- * V4-39 (specs/histoire-du-monde.md §26) — ce qui structure une société de
+ * V4-39 (specs/histoire-du-monde.md §27) — ce qui structure une société de
  * l'intérieur, commun à l'histoire et au jeu : ses classes, ses institutions,
  * et ce qu'une ville en montre au présent. Que des données et leurs lectures :
  * la couche vit dans `history/sim/societe.ts`. Module PUR.
@@ -50,7 +50,8 @@ export function classesDe(m: MesuresDeSociete): number[] {
   const owners = 0.04 + 0.04 * borner(m.richesse - 0.5, 0, 1.5) + 0.05 * m.commerce + 0.03 * m.guildes;
   const clergy = 0.025 + 0.02 * borner(m.piete, -1, 1) + 0.03 * m.clerge;
   const arms = 0.02 + 0.015 * borner(m.guerriere, -1, 1) + 0.12 * borner(m.garnison, 0, 1);
-  const outcasts = 0.05 + 0.25 * borner(m.misere, 0, 1) + m.asservis;
+  // Il reste toujours quelqu'un pour travailler.
+  const outcasts = Math.min(0.95 - owners - clergy - arms, 0.05 + 0.25 * borner(m.misere, 0, 1) + m.asservis);
   return [owners, 1 - owners - clergy - arms - outcasts, clergy, arms, outcasts];
 }
 
@@ -91,6 +92,8 @@ export interface InstitutionDef {
   effets: { richesse?: number; savoirs?: number; credit?: number; revolte?: number };
   /** Qui en est, par archétype de vie : la chance à pleine force. */
   membres: Readonly<Record<string, number>>;
+  /** Elle se cache : on n'en est pas au grand jour, et elle n'a pas de page publique. */
+  cachee?: true;
 }
 
 const I = <K extends string>(t: Record<K, InstitutionDef>) => t;
@@ -165,7 +168,7 @@ export const INSTITUTIONS = I({
     usage: "une compagnie sans enseigne y vend ce qui a été pris ailleurs, et personne n'a rien vu",
     interet: "que la garde regarde ailleurs",
     traces: ["raiding", "hidden_resistance"], contraires: [],
-    effets: { revolte: 1.1 }, membres: { malfrat: 0.7, garde: 0.05, marchand_ambulant: 0.1, joueur: 0.15 },
+    effets: { revolte: 1.1 }, membres: { malfrat: 0.7, garde: 0.05, marchand_ambulant: 0.1, joueur: 0.15 }, cachee: true,
   },
 });
 export type CleDInstitution = keyof typeof INSTITUTIONS;

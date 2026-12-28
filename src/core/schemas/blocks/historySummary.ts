@@ -158,7 +158,7 @@ export const zHistoryPresent = z.object({
     })
     .optional(),
   /**
-   * V4-39 (spec §26) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
+   * V4-39 (spec §27) — la société de chaque ville qui vit : `[ville, parts de ses cinq classes (centièmes),
    * institutions]`, une institution étant `[rang au catalogue, année, poids de 1 à 10, rang de l'origine]`. Absent d'un résumé plus ancien.
    */
   societies: z

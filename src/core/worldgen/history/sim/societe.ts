@@ -12,7 +12,7 @@ import type { MondeSim } from "./monde";
 const NB_AXES = NOMBRE_D_AXES;
 
 /**
- * V4-39 (spec §26) — la couche de la société. Les classes d'une ville ne se
+ * V4-39 (spec §27) — la couche de la société. Les classes d'une ville ne se
  * gardent pas : elles se recalculent de ce qui les fait (`classesDeLaVille`).
  * Les institutions, elles, ont une vie : elles naissent d'une réponse à une
  * crise, ou d'un terreau (la richesse, la foi, le commerce), prennent du poids
@@ -37,7 +37,7 @@ const PAR_LE_TERREAU = 0.004;
 /** Née, elle pèse un peu ; portée, elle grandit d'un centième par an ; sans rien qui la porte, elle s'use ; la misère va trois fois plus vite. */
 const FORCE_NEE = 0.4;
 const CROIT = 0.01;
-const S_USE = 0.005;
+const S_USE = 0.0065;
 const MISERE_QUI_RUINE = 0.6;
 const OUBLI = 0.1;
 /** Une loi contraire de l'État : la chance par an que le prince la dissolve. */
@@ -50,6 +50,14 @@ const DEFS = CLES_D_INSTITUTIONS.map((k) => INSTITUTIONS[k]);
 const rangsDeTraces = (cles: readonly string[]) => cles.map((k) => (CLES_DE_TRACES as readonly string[]).indexOf(k));
 const PORTEUSES = DEFS.map((d) => rangsDeTraces(d.traces));
 const CONTRAIRES = DEFS.map((d) => rangsDeTraces(d.contraires));
+/** Ce qu'une trace fait à une institution, à plat (`rang × nombre de traces + trace`) : 1 la porte, 2 s'y oppose. */
+const NB_TRACES = CLES_DE_TRACES.length;
+const RAPPORT = Uint8Array.from({ length: DEFS.length * NB_TRACES }, (_, k) => {
+  const r = Math.floor(k / NB_TRACES);
+  return PORTEUSES[r].includes(k % NB_TRACES) ? 1 : CONTRAIRES[r].includes(k % NB_TRACES) ? 2 : 0;
+});
+const AXE_DU_TERREAU = DEFS.map((d) => (d.terreau?.moeurs === undefined ? -1 : MORES_AXES.indexOf(d.terreau.moeurs[0])));
+const A_TERREAU = DEFS.flatMap((d, r) => (d.terreau === undefined ? [] : [r]));
 const EFFET = {
   richesse: DEFS.map((d) => (d.effets.richesse ?? 1) - 1),
   savoirs: DEFS.map((d) => (d.effets.savoirs ?? 1) - 1),
@@ -147,6 +155,14 @@ function fonder(state: WorldSimState, s: SocieteSim, i: number, rang: number, ye
   emit({ kind: "institution_founded", year, siteId, institution: CLES_D_INSTITUTIONS[rang], origin: ORIGINES_D_INSTITUTION[origine] }, cause);
 }
 
+/** Le terreau de l'institution `r` est-il réuni dans la ville `i` ? Déjà née, il lui en faut moins (`marge` sous 1). */
+function porte(state: WorldSimState, monde: MondeSim, i: number, r: number, marge: number): boolean {
+  const d = DEFS[r].terreau;
+  if (d === undefined || state.population.pop[i] < d.population * marge || state.economie.richesse[i] < d.richesse * marge) return false;
+  if (d.moeurs !== undefined && (state.moeurs?.villes[i * NB_AXES + AXE_DU_TERREAU[r]] ?? 0) < d.moeurs[1] * marge) return false;
+  return d.commerce === undefined || commerceDe(state, monde, i) >= d.commerce * marge;
+}
+
 export function stepSociete(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailSociete, journal: readonly SimEvent[], emit: Emit): void {
   const s = state.societe;
   if (s === undefined) return;
@@ -189,49 +205,40 @@ export function stepSociete(state: WorldSimState, year: number, graine: number, 
 
   // 3. Tous les cinq ans : elles grandissent, s'usent, finissent, et d'autres naissent d'un terreau.
   if ((year - state.startYear) % PAS_LENT !== 0) return;
-  const m = state.moeurs?.villes;
   for (let i = 0; i < n; i++) {
     if (!state.sites[i].founded) continue;
-    const pop = state.population.pop[i];
-    const riche = state.economie.richesse[i];
-    const manque = misere(state, i);
-    const traces = state.reponses?.traces[i];
-    let commerce = -1;
-    const porte = (r: number, marge: number): boolean => {
-      const d = DEFS[r].terreau;
-      if (d === undefined || pop < d.population * marge || riche < d.richesse * marge) return false;
-      if (d.moeurs !== undefined && (m?.[i * NB_AXES + MORES_AXES.indexOf(d.moeurs[0])] ?? 0) < d.moeurs[1] * marge) return false;
-      if (d.commerce === undefined) return true;
-      if (commerce < 0) commerce = commerceDe(state, monde, i);
-      return commerce >= d.commerce * marge;
-    };
     const liste = s.villes[i];
+    const miserable = liste.length > 0 && misere(state, i) > MISERE_QUI_RUINE;
+    const traces = state.reponses?.traces[i];
     for (let q = liste.length - 1; q >= 0; q--) {
       const x = liste[q];
       const r = x[0];
-      let vive = porte(r, 0.75);
+      let vive = false;
       /** La loi du royaume qui s'y oppose, s'il y en a une. */
       let contre = -1;
       if (traces !== undefined) {
         for (let y = 0; y < traces.length; y++) {
-          if (PORTEUSES[r].includes(traces[y][0])) vive = true;
-          if (CONTRAIRES[r].includes(traces[y][0])) contre = traces[y][0];
+          const f = RAPPORT[r * NB_TRACES + traces[y][0]];
+          if (f === 1) vive = true;
+          else if (f === 2) contre = traces[y][0];
         }
       }
       if (contre >= 0 && tirage(graine, i, 20 + r) < PAS_LENT * DISSOLUTION) {
         finir(i, x, "power", [], CLES_DE_TRACES[contre]);
         continue;
       }
-      const miserable = manque > MISERE_QUI_RUINE;
+      if (!vive && !miserable) vive = porte(state, monde, i, r, 0.75);
       x[1] = Math.min(1, x[1] + PAS_LENT * (miserable ? -3 * S_USE : vive ? CROIT : -S_USE));
       if (x[1] < OUBLI) finir(i, x, miserable ? "misery" : "neglect", []);
     }
     if (liste.length >= INSTITUTIONS_MAX) continue;
-    for (let r = 0; r < DEFS.length; r++) {
-      if (DEFS[r].terreau === undefined || tirage(graine, i, 40 + r) >= PAS_LENT * PAR_LE_TERREAU || !porte(r, 1) || liste.some((x) => x[0] === r)) continue;
-      const coutume = DEFS[r].terreau!.moeurs !== undefined;
-      fonder(state, s, i, r, year, coutume ? DE_COUTUME : DE_RICHESSE, monde.siteIds[i], { kind: "institution", facteur: coutume ? "custom" : "wealth", because: [] }, emit);
-    }
+    // Un seul tirage par ville : il dit si l'une d'elles pourrait naître, et laquelle.
+    const u = tirage(graine, i, 40) / (PAS_LENT * PAR_LE_TERREAU);
+    if (u >= A_TERREAU.length) continue;
+    const r = A_TERREAU[Math.floor(u)];
+    if (!porte(state, monde, i, r, 1) || liste.some((x) => x[0] === r)) continue;
+    const coutume = DEFS[r].terreau!.moeurs !== undefined;
+    fonder(state, s, i, r, year, coutume ? DE_COUTUME : DE_RICHESSE, monde.siteIds[i], { kind: "institution", facteur: coutume ? "custom" : "wealth", because: [] }, emit);
   }
 }
 

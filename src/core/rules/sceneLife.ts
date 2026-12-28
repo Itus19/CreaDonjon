@@ -17,7 +17,9 @@ import { loiDeLaVille, phraseDeLaGarde, phraseDesPeines } from "../worldgen/loi"
 import { phraseDeLAffaire } from "../reputation/justice";
 import type { Langue } from "../worldgen/langue";
 import { direLaMarque, direLePasse, passeViolent, phraseDeLaViolence, violenceDeLaVille, type ReglagesDeViolence } from "../worldgen/violenceEnVille";
-import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition } from "../worldgen/condition";
+import { conditionDe, DANS_LE_BESOIN, estAdulte, graineDeLaCondition, pentesDe, phraseDeLaCondition, pression, psycheCalculee, volerait, type Aisance, type Condition, type PersonneDeCondition, type PsycheDeCondition, personneDeSociete } from "../worldgen/condition";
+import type { InstitutionPresente } from "../worldgen/societe";
+import { classeDeLaPersonne, direLAppartenance, estCachee, institutionDeLaPersonne, phraseDeLaSociete } from "../worldgen/societeEnVille";
 import { direLeStatut, phraseDeLaServitude, statutDeLaPersonne } from "../worldgen/servitudeEnVille";
 import { ageAdulte, VIE_DE_REFERENCE } from "../worldgen/longevite";
 import { usagesDesTraces, type TracePresente } from "../worldgen/reponses";
@@ -307,6 +309,7 @@ interface GensDIci {
   people: string | null;
   /** Tient le lieu où il se trouve. */
   chef: boolean;
+  archetype: string | null;
 }
 
 /** Les présents qui vivent ici : les gens calculés (personnel, habitués), et les PNJ du wiki qui y travaillent et dont l'âge est connu. */
@@ -316,7 +319,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
   const gens = materializeOccupants(life.settlement, { key: life.locationId, type: life.placeType }, moment, life.workers, life.agenda ?? []);
   const calcules = gens
     .filter((o) => !o.entityId && (o.role === "head" || o.role === "staff" || o.role === "regular"))
-    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head" }] : []));
+    .flatMap((o) => (vus.has(occupantId(o)) ? [{ name: vus.get(occupantId(o)) || occupantLabel(o), age: ageDeLOccupant(o, present.species), seed: o.seed, people: o.people, chef: o.role === "head", archetype: o.archetype }] : []));
   // Une fiche sans âge née d'une personne calculée garde l'âge que celle-ci avait.
   const graines = new Map(life.workers.map((w) => [w.entityId, w.seed]));
   const duWiki = pnj.flatMap((p) => {
@@ -324,7 +327,7 @@ function gensDIci(scene: SceneState, life: SceneLife, present: SettlementHistory
     const o = graines.get(p.entityId) === undefined ? undefined : gens.find((g) => g.entityId === p.entityId);
     if (o && (o.role === "lodger" || o.role === "passing")) return [];
     const age = p.age ?? (o ? ageDeLOccupant(o, present.species) : null);
-    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head" }];
+    return age === null ? [] : [{ name: p.name, age, seed: o?.seed ?? null, people: o?.people ?? null, chef: o?.role === "head", archetype: o?.archetype ?? null }];
   });
   return [...duWiki, ...calcules];
 }
@@ -441,7 +444,47 @@ export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (Fic
     .filter((x) => x.condition.statut !== "enslaved" && pression(x.condition) >= DANS_LE_BESOIN)
     .sort((a, b) => pression(b.condition) - pression(a.condition))
     .slice(0, MANQUES_DITS)
-    .map((x) => ({ name: x.name, text: phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence) }));
+    .map((x) => ({
+      name: x.name,
+      text: [
+        // V4-39 : sa classe, quand c'est celle qu'on tient à l'écart.
+        classeDeLaPersonne(personneDeSociete(x.personne, life.settlement), x.condition.aisance) === "outcasts" ? "Cette personne est de celles qu'on tient à l'écart." : "",
+        phraseDeLaCondition(x.condition, pentesDe(x.condition, x.psyche, life.settlement, !estAdulte(x.personne)), apparence),
+      ]
+        .filter((t) => t !== "")
+        .join(" "),
+    }));
+}
+
+/** V4-39 — l'institution de la ville dont est cette personne calculée ; quelqu'un qui passe n'est d'aucune. */
+export function institutionDuPresent(life: SceneLife, o: Occupant): InstitutionPresente | null {
+  if (o.role !== "head" && o.role !== "staff" && o.role !== "regular") return null;
+  return institutionDeLaPersonne(personneDeSociete(personneDuLieu(o, life), life.settlement), life.settlement);
+}
+
+/** Au plus tant de présents dont l'appartenance se dit en un tour. */
+const APPARTENANCES_DITES = 2;
+
+/**
+ * V4-39 (specs/histoire-du-monde.md §27) — ce qui tient la ville, réservé au
+ * MJ : ses classes, ses institutions et ce qu'elles veulent, et qui, parmi les
+ * présents, en est. Celle qui se cache se dit d'abord : on ne la devine pas.
+ */
+export function secretDeLaSociete(scene: SceneState | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  if (!scene || !life || !present?.society) return [];
+  const ville = phraseDeLaSociete(present.society);
+  const gens = present.society.institutions.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    if (g.seed === null) return [];
+    const x = institutionDeLaPersonne(personneDeSociete({ seed: g.seed, archetype: g.archetype, chef: g.chef, ...ageDeCondition(g.age, g.people, life) }, life.settlement), life.settlement);
+    return x === null ? [] : [{ name: g.name, x }];
+  });
+  const cachees = (a: { x: InstitutionPresente }) => (estCachee(a.x.key) ? 0 : 1);
+  return [
+    ...(ville === "" ? [] : [{ name: "Ce qui tient la ville", text: ville }]),
+    ...[...gens].sort((a, b) => cachees(a) - cachees(b)).slice(0, APPARTENANCES_DITES).map(({ name, x }) => ({ name, text: direLAppartenance(x) })),
+  ];
 }
 
 /** Au plus tant de présents dont la foi se dit en un tour. */

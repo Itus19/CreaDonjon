@@ -6,6 +6,7 @@ import { getSceneState, putSceneState } from "@/src/server/repos/sceneStates";
 import { insertSessionEvent, listSketchAppearancesByName, nextEventSeq } from "@/src/server/repos/sessions";
 import { insertAiProposal } from "@/src/server/repos/aiProposals";
 import { generateForScene } from "@/src/server/services/sceneGeneration";
+import { rattacherASonInstitution } from "@/src/server/services/institutions";
 import { promoteToEntity, type PromoteToEntityResult } from "@/src/server/services/promotion";
 import { discoverEntity } from "@/src/server/services/discoveries";
 import type { EntitySummary } from "@/src/server/repos/entities";
@@ -171,6 +172,8 @@ export async function promoteSketch(
   const seed = graineCalculee(sketch.id);
   if (seed !== null) {
     await nommerPersonneCalculee(supabase, { ...params, scene, entityId: promoted.entity.id, seed });
+    // V4-39 : elle entre avec sa guilde ou son ordre ; sans eux, sa page tient quand même.
+    await rattacherASonInstitution(supabase, { ...params, scene, entityId: promoted.entity.id, seed });
     withEntity = ancrerPersonneCalculee(withEntity, { sketchId: sketch.id, entityId: promoted.entity.id });
   } else if (sketch.trueName) {
     // V3.2-268 : une esquisse inconnue s'ancre sous son titre, son vrai nom en secret.

@@ -421,7 +421,7 @@ export const VERIFICATIONS_HISTOIRE: readonly Verification[] = [
     mesure: (p) => par(de(p.sim.journal, "abolition").length > 0 ? 1 : 0, 1),
   },
 
-  // — La société (V4-39, §26) —
+  // — La société (V4-39, §27) —
   {
     cle: "institutions_par_ville",
     libelle: "Institutions d'une ville de 3 000 âmes ou plus, au présent",
