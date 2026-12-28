@@ -4,6 +4,8 @@ import { planActivation } from "./activation";
 import { profilDEtats } from "./etats";
 import { represaillesDesEffets } from "./represailles";
 import { desDeVieApresDepense } from "./pacteDeLaLame";
+import { repousseeParLaZone } from "./zones";
+import { filtreDeCible } from "./targetRestriction";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -94,5 +96,21 @@ describe("V4-247 — dépenser plusieurs dés de vie (Vigueur arcanique)", () =>
     expect(desDeVieApresDepense({ d10: 1, d8: 3 }, 2)).toEqual({ d10: 0, d8: 2 });
     expect(desDeVieApresDepense({ d8: 3 }, 1)).toEqual({ d8: 2 });
     expect(desDeVieApresDepense({ d6: 1 }, 3)).toEqual({ d6: 0 });
+  });
+});
+
+describe("V4-247 — repoussée par une zone qui n'est pas une ligne (Présence royale)", () => {
+  it("droit loin du centre ; au centre, nulle part", () => {
+    const z = { centre: { x: 0, y: 0 }, zone: { area: { shape: "emanation", size: 3, origin: "self" } } } as unknown as Parameters<typeof repousseeParLaZone>[0];
+    expect(repousseeParLaZone(z, { x: 1.5, y: 0 }, 3)).toEqual({ x: 4.5, y: 0 });
+    expect(repousseeParLaZone(z, { x: 0, y: 0 }, 3)).toBeNull();
+  });
+});
+
+describe("V4-247 — filtre de cible `hp_at_most` (Châtiment du ban)", () => {
+  it("prend la cible à 50 PV ou moins, refuse au-delà, prend des PV inconnus", () => {
+    expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [], hp: { current: 50, max: 120 } }).ok).toBe(true);
+    expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [], hp: { current: 51, max: 120 } })).toEqual({ ok: false, reason: "too_many_hp", detail: "51" });
+    expect(filtreDeCible({ hp_at_most: 50 }, { creatureType: "fiend", conditionImmunities: [] }).ok).toBe(true);
   });
 });

@@ -97,6 +97,8 @@ export const zTargetFilter = z
     wounded: z.literal(true).optional(),
     /** V4-171 (Survivance) : « En péril », à la moitié de ses PV ou moins. */
     bloodied: z.literal(true).optional(),
+    /** V4-247 (Châtiment du ban) : la cible n'a pas plus de ces PV (lus sur son profil ; inconnus, elle est prise). */
+    hp_at_most: z.number().int().min(0).max(1000).optional(),
     has_head: z.literal(true).optional(),
     conditions: z.array(z.string().min(1)).min(1).optional(),
     /** V4-195 (Motif hypnotique, « si elle voit le motif ») : qui porte l'un de ces états n'est pas pris (`blinded`). */
