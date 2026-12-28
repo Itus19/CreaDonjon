@@ -38,6 +38,7 @@ import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
 import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
+import { humeursIci, idsEnManque, signesDe } from "@/src/server/services/consommateurs";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
 import { tabAt } from "@/src/core/rules/tab";
@@ -1057,16 +1058,20 @@ export async function buildSoloTurnContext(
   const temoins = secretDesTemoins(scene, annee, pnjDIci);
   // V4-50 : le moteur a les mêmes faits quels que soient les réglages ; ils disent seulement jusqu'où on les montre.
   const violence = scene?.life ? secretDeLaViolence(scene, annee, await recit(), pnjDIci) : [];
+  // V4-218 : ce qui se voit d'une personne en manque, ou qui vient de prendre sa dose ; V4-221 : ce manque pèse aussi sur elle.
+  const humeurs = scene ? await humeursIci(supabase, { worldId: params.worldId, scene }) : [];
+  const signes = signesDe(humeurs);
   // V4-221 : les présents que le manque tient le plus ; ils jugent le personnage à sa mise (train de vie vécu), jamais à sa bourse.
   const manque = scene?.life
     ? secretDeLaCondition(
         scene,
         fichesDeCondition(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsDeCondition, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
         aisanceApparente(scene.trainDeVie?.[params.playerEntityId]?.vecu ?? null),
+        idsEnManque(humeurs),
       )
     : [];
   const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...manque, ...secretDeLaTerre(scene), ...secretDuTrone(scene), ...secretDesFois(scene, pnjDIci), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
-  const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])];
+  const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])].map((n) => (signes.has(n.id) ? { ...n, note: [n.note, signes.get(n.id)].filter(Boolean).join(", ") } : n));
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);
   const { quests, steps: questSteps } = questsWithSteps(allQuests.filter((q) => q.data.state === "in_progress"));

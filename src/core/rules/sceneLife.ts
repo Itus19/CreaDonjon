@@ -382,6 +382,8 @@ export interface FicheDeCondition {
   /** Ce que les intrigues ont fait d'elle (`manqueDesIntrigues`). */
   ruinee?: boolean;
   demunie?: boolean;
+  /** Sa dose lui manque en ce moment (V4-218). */
+  enManque?: boolean;
 }
 
 const attachesDuLieu = (life: SceneLife, day: number): Occupant[] => attachedPeople(life.settlement, { key: life.locationId, type: life.placeType }, day, life.workers);
@@ -409,6 +411,7 @@ export function conditionDuPnj(life: SceneLife, day: number, f: FicheDeCondition
     chef: place?.role === "head",
     ...(f.ruinee ? { ruinee: true } : {}),
     ...(f.demunie ? { demunie: true } : {}),
+    ...(f.enManque ? { enManque: true } : {}),
     ...ageDeCondition(f.age, place?.people ?? null, life),
   };
   return { personne, condition: conditionDe(personne, life.settlement) };
@@ -421,19 +424,19 @@ const MANQUES_DITS = 2;
  * V4-221 (specs/vie-du-monde.md §16) — les présents que le manque tient le
  * plus, réservés au MJ : ce qui se voit d'eux, la dette qu'ils cachent, et ce
  * que ce manque pourrait leur faire faire. `apparence` : l'aisance que montre
- * le personnage. Une personne qu'on tient n'y est pas : son statut se dit déjà (V4-219).
+ * le personnage ; `enManque` : ceux à qui leur dose manque (V4-218). Une personne qu'on tient n'y est pas : son statut se dit déjà (V4-219).
  */
-export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (FicheDeCondition & { name: string })[], apparence: Aisance): { name: string; text: string }[] {
+export function secretDeLaCondition(scene: SceneState | null, pnj: readonly (FicheDeCondition & { name: string })[], apparence: Aisance, enManque: ReadonlySet<string> = new Set()): { name: string; text: string }[] {
   const life = scene?.life;
   if (!scene || !life || life.locationId !== scene.locationId) return [];
   const vus = visibles(scene);
   const calcules = attachesDuLieu(life, scene.time.day)
     .filter((o) => !o.entityId && vus.has(occupantId(o)))
     .map((o) => {
-      const personne = personneDuLieu(o, life);
+      const personne = { ...personneDuLieu(o, life), enManque: enManque.has(occupantId(o)) };
       return { name: vus.get(occupantId(o)) || occupantLabel(o), personne, condition: conditionDe(personne, life.settlement), psyche: psycheCalculee(o.seed) };
     });
-  const duWiki = pnj.map((f) => ({ name: f.name, psyche: f.psyche, ...conditionDuPnj(life, scene.time.day, f) }));
+  const duWiki = pnj.map((f) => ({ name: f.name, psyche: f.psyche, ...conditionDuPnj(life, scene.time.day, { ...f, enManque: enManque.has(f.entityId) }) }));
   return [...duWiki, ...calcules]
     .filter((x) => x.condition.statut !== "enslaved" && pression(x.condition) >= DANS_LE_BESOIN)
     .sort((a, b) => pression(b.condition) - pression(a.condition))

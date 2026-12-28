@@ -102,6 +102,16 @@ describe("la condition matérielle d'une personne (V4-221)", () => {
     expect(phraseDeLaCondition(MISERE, pentes, aisanceApparente("mendiant"))).not.toContain("demander de l'aide");
   });
 
+  it("V4-218 : la dose qui manque pèse vingt-cinq de plus, et se dit sans nommer la dépendance", () => {
+    for (const seed of graines.slice(0, 50)) {
+      const sans = conditionDe({ seed, archetype: "journalier" }, ville());
+      const avec = conditionDe({ seed, archetype: "journalier", enManque: true }, ville());
+      expect({ ...avec, dependance: null }).toEqual(sans);
+      expect(pression(avec)).toBe(Math.min(100, pression(sans) + 25));
+      expect(phraseDeLaCondition(avec, [], "enough")).toContain("Une dose lui manque");
+    }
+  });
+
   it("reconnaît une offre d'argent, et rien d'autre", () => {
     for (const t of ["Je lui propose 10 po pour qu'il me laisse passer", "je glisse une bourse au garde", "Je tente de soudoyer Bran", "Je lui offre de l'argent"]) expect(offreDeLArgent(t), t).toBe(true);
     for (const t of ["Je lui demande où est l'orfèvre", "Je propose qu'on parte", "Je donne mon avis sur la guerre"]) expect(offreDeLArgent(t), t).toBe(false);

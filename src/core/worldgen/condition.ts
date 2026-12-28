@@ -32,7 +32,7 @@ export interface Condition {
   dette: { poids: "light" | "heavy"; envers: Creancier } | null;
   faim: boolean;
   travail: "steady" | "precarious" | "none";
-  /** La substance qui lui manque (V4-218 la tirera) ; `null` : aucune. */
+  /** La substance qui lui manque (V4-218) ; `null` : aucune, ou aucune qui se fasse sentir. */
   dependance: { enManque: boolean } | null;
   /** Son statut servile (V4-219) ; `null` : libre, sans rien de plus à dire. */
   statut: StatutDUnePersonne | null;
@@ -88,6 +88,8 @@ export interface PersonneDeCondition {
   ruinee?: boolean;
   /** Une intrigue l'a prise parce qu'elle n'avait plus rien (condition `in_need`) : elle garde ce manque, même une fois devenue une page. */
   demunie?: boolean;
+  /** Sa dose lui manque en ce moment (V4-218) ; l'appelant le sait, la ville non. */
+  enManque?: boolean;
 }
 
 export const estAdulte = (p: Pick<PersonneDeCondition, "archetype" | "age" | "adulte">): boolean => p.archetype !== "enfant" && (p.age === undefined || p.age >= (p.adulte ?? 18));
@@ -122,7 +124,7 @@ export function conditionDe(p: PersonneDeCondition, ville: SettlementBlockData):
     dette: endettee ? { poids: p.ruinee || uPoids < 0.4 ? "heavy" : "light", envers } : null,
     faim: famine && cran(aisance) < cran("enough"),
     travail,
-    dependance: null,
+    dependance: p.enManque ? { enManque: true } : null,
     statut,
   };
 }
@@ -312,9 +314,10 @@ export function phraseDeLaCondition(c: Condition, pentes: readonly Pente[], appa
   const vu = `${conditionVisible(c)} : cela se voit.`;
   const cache = c.dette ? `Cache une ${c.dette.poids === "heavy" ? "lourde dette" : "dette"} ${DU_CREANCIER[c.dette.envers]}.` : "";
   const gestes = pentes.filter((g) => g !== "ask_help");
+  const dose = c.dependance?.enManque ? "Une dose lui manque, et tout ce qui peut la payer est bon à prendre ; cela se voit à son corps, le mot ne se dit pas." : "";
   const pousse = gestes.length > 0 ? `Le manque pourrait lui faire ${liste(gestes.map((g) => DE_LA_PENTE[g]), "ou")}, si l'occasion se présente ; rien n'arrive sans un fait du tour.` : "";
   const aide = pentes.includes("ask_help") && cran(apparence) > cran(c.aisance) ? "Le personnage a l'air mieux loti : cette personne peut oser lui demander de l'aide." : "";
-  return [vu.charAt(0).toUpperCase() + vu.slice(1), cache, pousse, aide].filter((x) => x !== "").join(" ");
+  return [vu.charAt(0).toUpperCase() + vu.slice(1), cache, dose, pousse, aide].filter((x) => x !== "").join(" ");
 }
 
 // ——— L'offre d'argent ————————————————————————————————————————————————————
