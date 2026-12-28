@@ -811,3 +811,17 @@ describe("V4-197 — Égide projetée : la garde de celui qui réagit prend les 
     expect(rollOperationProblems({ on: "roll", roll: "damage", subject: "self", when: "rolled" }, [{ op: "reservoir_takes", key: "garde" }])).toHaveLength(0);
   });
 });
+
+describe("V4-197 — Présage : un dé noté remplace le d20 (`replace_natural`)", () => {
+  const presage = (valeur: number) => ({ actorId: "devin", operations: [{ op: "replace_natural" as const, value: { op: "ref" as const, name: "resource.presage-1.value" } }], numbers: { "resource.presage-1.value": valeur } });
+
+  it("le d20 devient le dé noté ; le total suit", () => {
+    const r = applyRollOperations(attaque(), [presage(2)], des()).roll;
+    expect(r.natural).toBe(2);
+    expect(r.total).toBe(attaque().total - attaque().natural! + 2);
+  });
+
+  it("un dé absent (0) ne change rien", () => {
+    expect(applyRollOperations(attaque(), [presage(0)], des()).roll).toEqual(attaque());
+  });
+});

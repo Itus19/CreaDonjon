@@ -978,6 +978,7 @@
           "reduce_damage": "Reduce damage",
           "weapon_attack": "Counterattack the roller",
           "convert_damage": "Change the hit's damage type",
+          "replace_natural": "Replace the d20 with a noted die",
           "reservoir_takes": "Take the damage on its magical ward"
         },
         "interposeAide": "The attack now targets whoever reacts. Nothing to set.",
@@ -4452,6 +4453,7 @@
       "capacites": "Abilities",
       "surLaScene": "On the scene",
       "reservoir": "Magical ward: {points} points",
+      "deNote": "die: {valeur}",
       "pastilles": "{restants, plural, one {# use left} other {# uses left}} of {max}",
       "restantes": "{restants}/{max} · {recharge}",
       "recharge": {

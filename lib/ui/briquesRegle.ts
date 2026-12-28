@@ -373,6 +373,7 @@ export type BrouillonOperation = { uid: string } & (
   | { op: "convert_damage"; brute: Extract<RollOperation, { op: "convert_damage" }> }
   /** V4-197 (Égide projetée) : un réservoir prend les dégâts ; lue et réécrite telle quelle, pas encore proposée. */
   | { op: "reservoir_takes"; brute: Extract<RollOperation, { op: "reservoir_takes" }> }
+  | { op: "replace_natural"; brute: Extract<RollOperation, { op: "replace_natural" }> }
 );
 export type GenreOperation = RollOperation["op"];
 
@@ -752,6 +753,8 @@ export function nouvelleOperation(op: GenreOperation): BrouillonOperation {
       return { ...base, op, brute: { op, damage_type: "fire" } };
     case "reservoir_takes":
       return { ...base, op, brute: { op, key: "garde" } };
+    case "replace_natural":
+      return { ...base, op, brute: { op, value: { op: "num", value: 20 } } };
   }
 }
 
@@ -1069,6 +1072,8 @@ function operationVersBrouillon(o: RollOperation): BrouillonOperation {
       return { ...base, op: "convert_damage", brute: o };
     case "reservoir_takes":
       return { ...base, op: "reservoir_takes", brute: o };
+    case "replace_natural":
+      return { ...base, op: "replace_natural", brute: o };
   }
 }
 
@@ -1593,6 +1598,8 @@ function operationEcrite(o: BrouillonOperation, contexte: string, ctx: CtxEcritu
     case "weapon_attack":
       return { op: "weapon_attack", against: "roller", ...(o.siRate ? { if_missed: true as const } : {}), ...(o.auContact ? { reach: "melee" as const } : {}) };
     case "reservoir_takes":
+      return o.brute;
+    case "replace_natural":
       return o.brute;
     case "convert_damage":
       return o.brute;
