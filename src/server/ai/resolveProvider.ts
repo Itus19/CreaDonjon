@@ -139,8 +139,9 @@ export async function resolveProviderForCampaign(supabase: TypedClient, params: 
 
 /**
  * V4-26 (ADR 0148) — Le fournisseur des travaux d'à-côté (l'habillage d'une
- * intrigue) : `null` dès que l'IA ne fait que conter, à tous les crans. Le
- * modèle ne sert alors qu'au récit, et l'appelant prend son repli sans modèle.
+ * intrigue) : `null` dès que l'IA ne fait que conter, à tous les crans. L'appelant
+ * prend alors son repli sans modèle. Le portrait d'un PNJ, écrit une fois par
+ * page, n'en est pas (V4-31).
  */
 export async function resolveProviderAnnexe(supabase: TypedClient, params: { userId: string | null; campaignId: string }): Promise<AiProvider | null> {
   if ((await roleDeLIa(supabase, params.campaignId)) !== "complet") return null;

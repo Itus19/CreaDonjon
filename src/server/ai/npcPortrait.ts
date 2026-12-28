@@ -1,38 +1,35 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
-import { buildNpcPortraitMessages, npcPortraitSchema, npcPortraitToolSchema, NPC_PORTRAIT_TOOL, type NpcPortrait, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
+import { buildNpcPortraitMessages, validerPortrait, type NpcPortraitInput } from "@/src/core/ai/npcPortrait";
 import type { AiProvider } from "./provider";
 import { runAiCompletion } from "./callAi";
 
 type TypedClient = SupabaseClient<Database>;
 
-export type DraftNpcPortraitOutcome = { ok: true; portrait: NpcPortrait } | { ok: false; reason: string };
+/** `texte` : tout ce que le modèle a rendu, pour la trace ; `apparence` : ce qui a passé le contrôle, ou `null`. */
+export type PortraitDraft = { apparence: string | null; errors: string[] };
 
 /**
- * V3.2-54 — Un seul aller-retour au modèle pour le portrait d'un PNJ
- * (`generate_npc`, journalisé dans `ai_usage_log` même en cas d'échec par
- * `runAiCompletion`, règle 13). Rien n'est écrit ici : la sortie, validée
- * par Zod, part à `ensureNpcAppearance`, qui l'écrit via `ai_proposals`.
+ * V4-31 (ADR 0148) — Le portrait romancé d'un PNJ, en texte simple, d'après les
+ * traits que le moteur a tirés. S'il en contredit un, il est refusé et refait
+ * une fois, avec la raison ; ensuite l'appelant prend le gabarit.
+ *
+ * Chaque appel est journalisé, échec compris (`generate_npc`, règle 13). Une
+ * panne remonte à l'appelant, qui sait si le modèle était seulement occupé.
  */
-export async function draftNpcPortrait(
-  supabase: TypedClient,
-  provider: AiProvider,
-  params: { userId: string; campaignId: string; input: NpcPortraitInput }
-): Promise<DraftNpcPortraitOutcome> {
-  const result = await runAiCompletion(
-    supabase,
-    provider,
-    { userId: params.userId, campaignId: params.campaignId, purpose: "generate_npc" },
-    {
-      messages: buildNpcPortraitMessages(params.input),
-      tools: [{ name: NPC_PORTRAIT_TOOL, description: "Décrit l'apparence d'un PNJ", inputSchema: npcPortraitToolSchema }],
-      maxOutputTokens: 900,
-    }
-  );
-  const call = result.toolCalls.find((tc) => tc.name === NPC_PORTRAIT_TOOL);
-  if (!call) return { ok: false, reason: "aucun appel d'outil" };
-  const parsed = npcPortraitSchema.safeParse(call.input);
-  if (!parsed.success) return { ok: false, reason: parsed.error.issues.map((i) => `${i.path.join(".") || "(racine)"} : ${i.message}`).join(" ; ") };
-  return { ok: true, portrait: parsed.data };
+export async function draftNpcPortrait(supabase: TypedClient, provider: AiProvider, params: { userId: string; campaignId: string; input: NpcPortraitInput }): Promise<PortraitDraft> {
+  let errors: string[] = [];
+  for (let essai = 0; essai < 2; essai++) {
+    const result = await runAiCompletion(
+      supabase,
+      provider,
+      { userId: params.userId, campaignId: params.campaignId, purpose: "generate_npc" },
+      { messages: buildNpcPortraitMessages(params.input, errors), maxOutputTokens: 500, temperature: 0.7, disableThinking: true }
+    );
+    const check = validerPortrait(result.text, params.input.mots);
+    if (check.ok) return { apparence: check.apparence, errors: [] };
+    errors = check.errors;
+  }
+  return { apparence: null, errors };
 }

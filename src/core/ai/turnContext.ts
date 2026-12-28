@@ -58,6 +58,8 @@ export interface TurnContextNpc {
    * qui propose de servir). Absent d'une page vide ou d'une esquisse.
    */
   description?: string;
+  /** V4-31 — ses traits physiques, en quelques mots (`traitsEnMots`) : les faits de l'encadré de sa page, jamais le paragraphe « Apparence ». */
+  traits?: string;
   /** V3.2-100 — « tempérament : Dureté forte ; parle : sec » (`npcTemperamentText`), lu sur son bloc `personality` quand le personnage peut le voir. */
   temperament?: string;
   /**
@@ -306,9 +308,10 @@ export function npcLine(npc: TurnContextNpc): string {
   const note = npc.note ? `, ${npc.note}` : "";
   const pronoms = npc.pronouns ? `, pronoms : ${npc.pronouns}` : "";
   const qui = npc.description ? ` — ${npc.description}` : "";
+  const traits = npc.traits ? ` [physique : ${npc.traits}]` : "";
   const temperament = npc.temperament ? ` (${npc.temperament})` : "";
   const remarque = npc.noticed ? ` [déjà remarqué, fait établi : ${npc.noticed}]` : "";
-  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}${temperament}${remarque}`;
+  return `- ${npc.name} (id: ${npc.id}) — ${ZONE_LABELS[npc.zone]}, ${attitude}${note}${pronoms}${qui}${traits}${temperament}${remarque}`;
 }
 
 export function questLine(quest: TurnContextQuest): string {

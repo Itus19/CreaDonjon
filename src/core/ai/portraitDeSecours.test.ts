@@ -1,39 +1,25 @@
 import { describe, expect, it } from "vitest";
+import { encadreDesTraits, lireLesTraits, tirerLesTraits } from "../worldgen/traits";
+import { contredit } from "./npcPortrait";
 import { portraitDeSecours } from "./portraitDeSecours";
 
-const portrait = (entityId: string, dejaDit = "", worn: string[] = []) => portraitDeSecours({ entityId, dejaDit, worn });
+const motsDe = (id: string, texte = "") => lireLesTraits(encadreDesTraits(tirerLesTraits({ id, texte, peuples: [] })).entries).mots;
 
-/** V4-26 — un PNJ a une apparence, toujours la même, sans aucun modèle. */
+/** V4-26, V4-31 — un PNJ a une apparence, tirée de ses traits, sans aucun modèle. */
 describe("portraitDeSecours", () => {
-  it("le même PNJ a toujours le même portrait, deux PNJ rarement", () => {
-    expect(portrait("a")).toBe(portrait("a"));
-    expect(new Set(Array.from({ length: 50 }, (_, i) => portrait(`pnj-${i}`))).size).toBeGreaterThan(45);
+  it("reprend chaque trait et ce qui est porté", () => {
+    const mots = motsDe("a");
+    const texte = portraitDeSecours({ mots, worn: ["Tablier", "Trousseau de clefs", "Couteau"] });
+    for (const mot of Object.values(mots)) expect(texte.toLowerCase()).toContain(mot.toLowerCase());
+    expect(texte).toMatch(/À la vue de tous : Tablier, Trousseau de clefs et Couteau\.$/);
   });
 
-  it("dit la stature, les cheveux, les yeux, un signe et ce qui est porté", () => {
-    const texte = portrait("a", "Aubergiste, d'âge mûr", ["Tablier", "Trousseau de clefs", "Couteau"]);
-    expect(texte).toMatch(/taille/i);
-    expect(texte).toMatch(/Cheveux .+ ; yeux .+\. On remarque .+\. À la vue de tous : Tablier, Trousseau de clefs et Couteau\.$/);
-    expect(texte).not.toContain("Aubergiste");
+  it("ne contredit jamais les traits dont il vient", () => {
+    for (let i = 0; i < 100; i++) expect(contredit(portraitDeSecours({ mots: motsDe(`p${i}`), worn: ["Manteau noir"] }), motsDe(`p${i}`))).toEqual([]);
   });
 
-  it("tait un trait que la page dit déjà, sans changer les autres", () => {
-    const libre = portrait("a");
-    const page = portrait("a", "Une femme chauve aux yeux verts.");
-    expect(page).not.toMatch(/cheveux|yeux/i);
-    expect(libre.startsWith(page.split(".")[0]!)).toBe(true);
-  });
-
-  it("les cheveux d'une personne âgée ont blanchi, pas ceux d'une personne d'âge mûr", () => {
-    const gris = /[Cc]heveux (gris|blancs|poivre et sel)/;
-    for (let i = 0; i < 20; i++) {
-      expect(portrait(`p${i}`, "Herboriste, âgé·e")).toMatch(gris);
-      expect(portrait(`p${i}`, "Herboriste, d'âge mûr")).not.toMatch(gris);
-    }
-  });
-
-  it("pas de cheveux pour qui n'en a pas ; jamais un bloc vide", () => {
-    expect(portrait("a", "Un drakéide marchand")).not.toMatch(/cheveux|teint/i);
-    expect(portrait("a", "Petite, trapue, la peau mate, chauve, borgne, une cicatrice.")).toBe("Rien d'autre ne se remarque au premier regard.");
+  it("tait un trait absent ; jamais un bloc vide", () => {
+    expect(portraitDeSecours({ mots: motsDe("a", "Un drakéide"), worn: [] })).not.toMatch(/cheveux/i);
+    expect(portraitDeSecours({ mots: {}, worn: [] })).toBe("Rien d'autre ne se remarque au premier regard.");
   });
 });
