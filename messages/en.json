@@ -2151,6 +2151,40 @@
   },
   "solo": {
     "nature": {
+      "magie": {
+        "terreMarquee": "Land marked by magic",
+        "signesDeMagie": "Signs of magic",
+        "niveaux": {
+          "faint": "Faint imprint",
+          "marked": "Clear imprint",
+          "strong": "Strong imprint"
+        },
+        "teintes": {
+          "fire": "fire",
+          "cold": "cold",
+          "storm": "storm",
+          "life": "life",
+          "death": "death",
+          "mind": "mind",
+          "shadow": "shadow",
+          "light": "light"
+        },
+        "origines": {
+          "source": "a natural source",
+          "artefact": "an ancient object",
+          "mage_war": "a war of mages",
+          "magic_disaster": "a magical disaster",
+          "power": "a power settled there",
+          "marked_place": "a cursed or sacred place"
+        },
+        "empreinte": "{niveau}, tint: {teinte}. Origin: {origine}.",
+        "empreinteVoisine": "{niveau}, tint: {teinte}. Origin: {origine}, in a neighbouring land.",
+        "appris": {
+          "sign": "seen on the spot",
+          "arcana": "read with an Arcana check",
+          "told": "told by {qui}"
+        }
+      },
       "vide": "Nothing found here yet.",
       "plante": "Plant, {famille}",
       "bete": "Beast, {famille}",
@@ -2216,6 +2250,30 @@
       "jour": "day {jour}",
       "vu": "seen on the spot",
       "entendu": "from hearsay"
+    },
+    "objetsRares": {
+      "aria": "Magic items in the bag and people who know their worth",
+      "pastille": "Rare items",
+      "sac": "In the bag",
+      "inconnue": "Value unknown",
+      "introuvable": "Value unknown: someone knowledgeable must appraise it",
+      "inestimable": "One of a kind, priceless",
+      "vaut": "Worth about {prix}",
+      "estimer": "Appraise",
+      "estimerObjet": "Appraise {objet}",
+      "vendre": "Sell",
+      "vendreObjet": "Sell {objet} for {prix}",
+      "aVendre": "For sale: {piece}",
+      "acheter": "Buy",
+      "acheterPiece": "Buy {piece} for {prix}",
+      "commande": {
+        "attente": "Being sought: {piece}",
+        "prete": "Order arrived: {piece}",
+        "introuvable": "Order not found: {piece}"
+      },
+      "commander": "Order an item",
+      "retourner": "Go back to {nom}",
+      "chercher": "Look for someone who knows"
     },
     "comptoir": {
       "aria": "Bulk goods",
