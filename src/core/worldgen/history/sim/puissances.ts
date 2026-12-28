@@ -9,7 +9,7 @@ import { CLES_DE_TRACES, type CleDeTrace } from "../../reponses";
 import { deriveSeed } from "../../seed";
 import { FORMES_DE_MARQUE } from "../../violence";
 import type { AbstractWorld } from "../../world";
-import { givenName } from "../lineages";
+import { givenName } from "../noms";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
 import { retenirFleau, type WorldSimState } from "./etat";
