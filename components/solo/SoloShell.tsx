@@ -277,12 +277,14 @@ export default function SoloShell({
     []
   );
   const combatActif = combat.id;
+  // V4-25 : le cran du récit changé en jeu décide si la barre pose la question du test.
+  const [iaClasse, definirIaClasse] = useState<boolean | null>(null);
   // V3.2-214 : le changement de scène à la main, ouvert depuis le bandeau.
   const [sceneOuverte, setSceneOuverte] = useState(false);
   const basculerScene = useCallback((ouverte?: boolean) => setSceneOuverte((v) => ouverte ?? !v), []);
   const contexte = useMemo(
-    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene }),
-    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, sceneOuverte, basculerScene]
+    () => ({ replie: ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, definirRepereFil, ongletMonde, choisirOngletMonde, deplierMonde, interlocuteur, definirInterlocuteur, heure, definirHeure, voletDeJeu, ouvrirPersonne, combatActif, repereCombat: combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, iaClasse, definirIaClasse, sceneOuverte, basculerScene }),
+    [ficheRepliee, jauges, publier, demande, definirDemande, rechargerFiche, inscrireRecharge, relireFil, inscrireRelectureFil, repereFil, ongletMonde, deplierMonde, interlocuteur, heure, voletDeJeu, ouvrirPersonne, combatActif, combat.repere, definirCombat, envoyerAuJeu, definirEnvoiAuJeu, iaClasse, sceneOuverte, basculerScene]
   );
 
   /**

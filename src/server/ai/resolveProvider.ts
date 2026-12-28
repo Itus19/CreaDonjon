@@ -112,6 +112,7 @@ export async function resolveProviderForUser(supabase: TypedClient, userId: stri
  * récit). Une lecture de `campaigns.table_settings` (docs/QUOTAS.md : une
  * ligne, par tour, seulement en solo). Une partie introuvable est `complet`.
  */
+<<<<<<< HEAD
 export type RoleDeLIa = "aucun" | "conteuse" | "complet";
 export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<RoleDeLIa> {
   const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
@@ -124,6 +125,18 @@ export async function roleDeLIa(supabase: TypedClient, campaignId: string): Prom
 /** V4-225 — La partie se joue-t-elle sans récit (cran `aucun`) ? */
 export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
   return (await roleDeLIa(supabase, campaignId)) === "aucun";
+=======
+export async function partieSansRecit(supabase: TypedClient, campaignId: string): Promise<boolean> {
+  return (await roleDeLIa(supabase, campaignId)).sansRecit;
+}
+
+/** V4-25 — Ce que l'IA fait dans cette partie, en la même lecture : `propose` seulement quand elle classe et propose encore (ADR 0148). */
+export async function roleDeLIa(supabase: TypedClient, campaignId: string): Promise<{ sansRecit: boolean; propose: boolean }> {
+  const raw = await getCampaignTableSettingsRaw(supabase, campaignId);
+  if (raw === undefined) return { sansRecit: false, propose: false };
+  const { recit } = parseTableSettings(raw);
+  return { sansRecit: sansRecit(recit), propose: iaPropose(recit) };
+>>>>>>> origin/master
 }
 
 /**
