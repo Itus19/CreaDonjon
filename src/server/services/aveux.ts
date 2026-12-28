@@ -14,9 +14,8 @@ type TypedClient = SupabaseClient<Database>;
 export type RefusAveuServeur = RefusAveu | "forbidden" | "absent";
 
 /**
- * V3.2-154 (règle 9) — Un présent confie une aspiration, une ligne ou une
- * limite, citée par la narration avec le repère que les secrets du MJ lui
- * donnaient (`npc_confide`).
+ * V3.2-154, V4-22 — Un présent confie une aspiration, une ligne ou une limite,
+ * citée par son repère, que le moteur a choisie (`tirerLaParole`).
  *
  * Le moteur juge (`jugerAveu`) : un PNJ réel de la scène, un repère de SA
  * fiche, encore inconnu. Accepté, l'élément devient une facette découverte,

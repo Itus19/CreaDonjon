@@ -26,7 +26,7 @@ export interface HautFaitConnu {
   /** La phrase du moteur (« Ash a tué Bram. »). */
   summary: string;
   pcName: string;
-  /** Faux pour une rumeur inventée (`npc_rumour`, ADR 0122). */
+  /** Faux pour une rumeur inventée (ADR 0122). */
   isTrue: boolean;
 }
 

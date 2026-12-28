@@ -35,6 +35,7 @@ export const DEFAULT_BLOCK_DISPLAY: Record<BlockType, { label: string; layout: s
   choices: { label: "Choix", layout: "key_values" },
   resources: { label: "Ressources", layout: "key_values" },
   activation: { label: "Activations", layout: "key_values" },
+  roll_options: { label: "Options au jet", layout: "key_values" },
   coverage: { label: "Couverture", layout: "key_values" },
   currency_system: { label: "Système monétaire", layout: "key_values" },
   substance: { label: "Substance", layout: "key_values" },

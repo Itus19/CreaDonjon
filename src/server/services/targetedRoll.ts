@@ -189,6 +189,9 @@ import { activationLimitAllows, daterPourLeTour, faitCeTour, spendTurnBudgetFor 
 
 /** V4-197 (Fureur bestiale) : la clé du tour du maître qui date la première touche de son compagnon sur sa proie marquée. */
 const CLE_FUREUR_MARQUEE = "fureur-marquee";
+import { jetsDArme, type SortDuJet } from "@/src/core/rules/optionsAuJet";
+import type { RollGesture, RollOptionRoll } from "@/src/core/schemas/rule-blocks/rollOptions";
+import type { JouerLesOptions, OptionCochee } from "@/src/server/services/optionsAuJet";
 import type { FrappeDuMoine, TechniqueDuMoine } from "@/src/core/schemas/techniquesDuMoine";
 import { ONCE_MAGIE } from "@/src/core/rules/turnBudget";
 import { FAVEUR_DEPLACEMENT_DIMENSIONNEL } from "@/src/core/rules/faveursEpiques";
@@ -1023,13 +1026,15 @@ export type TargetedRollErrorReason =
 
 /** V4-130 : l'action d'une attaque sans ce qui se choisit aux dégâts (l'effet du Coup brutal). */
 function sansChoixDesDegats(action: TargetedRollInput["action"]): TargetedRollInput["action"] {
-  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined && action.knockOut === undefined)) return action;
+  if (action.kind !== "weapon" || (action.brutalEffects === undefined && action.monkTechniques === undefined && action.knockOut === undefined && action.damageOptions === undefined)) return action;
   const reste = { ...action };
   delete reste.brutalEffects;
   // V4-189 : « Assommer » se choisit aux dégâts.
   delete reste.knockOut;
   // V4-172 : les techniques du moine se choisissent aussi aux dégâts.
   delete reste.monkTechniques;
+  // V4-211 : les options au jet proposées aux dégâts aussi.
+  delete reste.damageOptions;
   return reste;
 }
 
@@ -1357,6 +1362,8 @@ export async function resolveTargetedRoll(
     activerArmeSacree?: ActiverArmeSacree;
     /** V4-172 : la frappe du moine et ses techniques (`moineALaTable`), fournies par la route et la reprise d'une fenêtre, pour la même raison. */
     moine?: MoineALaTable;
+    /** V4-211 (brique A14) : les options au jet cochées qui jouent une activation (`optionsAuJetALaTable`), fournies par la route pour la même raison. */
+    jouerLesOptions?: JouerLesOptions;
     /** V4-95 : le tir rejoué contre le porteur du Bouclier d'attraction des projectiles (la phrase qui le dit) ; jamais par une route. */
     tirAttire?: string;
   }
@@ -1503,6 +1510,19 @@ export async function resolveTargetedRoll(
   }
   const actorName = ctx?.entityName ?? actorParticipant?.label ?? "?";
   const actorTriggerKey = ctx ? ctx.entityId : null;
+  /** V4-211 (brique A14) : les options cochées à ce jet, vérifiées et jouées par la fiche ; un refus se dit, le jet part. */
+  const jouerLesOptions = async (fiche: CharacterActionContext, cochees: readonly OptionCochee[], rolls: readonly RollOptionRoll[], sort?: SortDuJet): Promise<void> => {
+    if (!params.jouerLesOptions) throw new Error("Options au jet demandées sans service pour les jouer.");
+    const a = input.action;
+    const gestesPris: RollGesture[] = a.kind === "weapon" ? [...(a.brutal ? (["brutal_strike"] as const) : []), ...(a.monkStrike === "flurry" ? (["flurry_of_blows"] as const) : []), ...(a.reckless ? (["reckless"] as const) : []), ...(a.sacred ? (["sacred_weapon"] as const) : [])] : [];
+    const r = await params.jouerLesOptions(fiche, { cochees, rolls, ...(sort ? { sort } : {}), gestesPris, cibleParticipantId: target.id });
+    for (const f of r.faits) fait(f);
+    annonces.push(...r.annonces);
+    if (!r.joue) return;
+    // La suite de CE jet (DD, critique, effets actifs) lit la fiche telle que l'activation vient de la laisser.
+    const relue = await resolveCharacterActionContext(supabase, fiche.entityId, params.campaignId, params.locale);
+    if (relue) Object.assign(fiche, relue);
+  };
   // V3.1-160 : ceux qui pourraient réagir — tous les PJ du combat chez le MJ ; chez une joueuse, ses seules fiches.
   let pool: ReactorPool | null = null;
   const reactorPool = async (): Promise<ReactorPool> => {
@@ -1997,6 +2017,8 @@ export async function resolveTargetedRoll(
       const caracDuCoupAuBut = action.trueStrike ? caracDuCoupAuButALaTable(ctx) : null;
       if (caracDuCoupAuBut && "refus" in caracDuCoupAuBut) return { ok: false, reason: caracDuCoupAuBut.refus };
       if (caracDuCoupAuBut) hintsBefore.push(`${actorName} lance Coup au but : son attaque se fonde sur sa caractéristique d'incantation.`);
+      // V4-211 (brique A14) : ce que ses règles proposent à ce jet, une fois le jet permis ; un bonus posé vaut déjà (la fiche est relue).
+      if (action.options?.length) await jouerLesOptions(ctx, action.options, jetsDArme("attack", action.itemId === "unarmed"));
       const rolled = await rollWeaponAttack(supabase, {
         ...(caracDuCoupAuBut ? { caracImposee: caracDuCoupAuBut.carac } : {}),
         entityId: ctx.entityId,
@@ -2816,6 +2838,8 @@ export async function resolveTargetedRoll(
         return { ok: true, verdict: null, amount: null, facts, changes: [], hints: [], ignored: [], targetOutOfFight: false, chained: null, rollEventId: null, rollWindowId: null, saveRequestId: null, dice: null };
       }
     }
+    // V4-211 (brique A14) : ce que ses règles proposent à ce sort, joué avant lui ; `castSpell` relit la fiche.
+    if (action.options?.length && !action.seekingReroll) await jouerLesOptions(ctx, action.options, [input.kind], { key: action.spellKey, level: action.slotLevel, school: mechanics?.school });
     // V4-129 : Surcharge et lancer gratuit choisis au lancer ; `castSpell` vérifie qu'ils s'appliquent.
     const castBase = {
       // V4-159 : les dés de la formule principale saisis à la table.
@@ -3539,6 +3563,11 @@ export async function resolveTargetedRoll(
       ? { signedWrites: { ownEntityIds: new Set(ctx ? [ctx.entityId] : []), ...(jetonDegats ? { nonce: jetonDegats.nonce } : {}) }, participants: participantsSignes }
       : {}),
   });
+
+  // V4-211 (brique A14) : les options cochées aux dégâts, une fois ceux-ci appliqués (un effet de plus sur la cible touchée).
+  if (ctx && action.kind === "weapon" && action.damageOptions?.length && input.kind === "damage" && !panVise) {
+    await jouerLesOptions(ctx, action.damageOptions, jetsDArme("damage", action.itemId === "unarmed"));
+  }
 
   // V4-133 (Fusion avec l'ombre) : attaquer ou lancer un sort fait tomber les effets du personnage qui finissent ainsi.
   if (ctx && (input.kind === "attack" || input.kind === "spell_attack" || input.kind === "spell_save" || input.kind === "spell_effect")) {

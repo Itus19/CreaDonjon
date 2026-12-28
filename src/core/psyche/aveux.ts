@@ -1,13 +1,11 @@
 /**
  * V3.2-154 — L'aveu d'un PNJ, et ce qui a changé son attitude.
  *
- * **L'aveu.** Les secrets du MJ donnés à la narration (ADR 0117) listent ce
- * qu'un présent pourrait confier : ses aspirations, ses lignes et ses
- * limites encore inconnues du personnage, chacune avec un repère, qui est sa
- * facette de psyché (`aspiration:<id>`, `line:<rang>`, `limit:<rang>`). Quand
- * la narration le fait confier, elle cite le repère (`npc_confide`) ; le
- * moteur le juge contre la fiche (`jugerAveu`) : un repère inventé est
- * refusé, jamais deviné d'après un texte. L'IA propose, le moteur décide.
+ * **L'aveu.** Ce qu'un présent pourrait confier : ses aspirations, ses lignes et
+ * ses limites encore inconnues du personnage, chacune avec un repère, qui est sa
+ * facette de psyché (`aspiration:<id>`, `line:<rang>`, `limit:<rang>`). Le
+ * moteur choisit qui se confie et quoi (`parolesDuTour.ts`, V4-22), puis
+ * `jugerAveu` vérifie le repère contre la fiche avant de le révéler.
  *
  * **Ce qui a changé son attitude.** Seuls les souvenirs du PNJ envers le
  * personnage dont il connaît la cause : ceux qu'un tour a écrits pendant que
@@ -55,13 +53,6 @@ export function confidencesPossibles(p: { personality: PersonnaliteAvouable; kno
     });
   }
   return out;
-}
-
-/** La phrase des secrets du MJ : chaque élément entre crochets, et la consigne de citer le repère. `null` sans élément. */
-export function texteDesConfidences(confidences: readonly Confidence[]): string | null {
-  if (confidences.length === 0) return null;
-  const liste = confidences.map((c) => `[${c.repere}] ${c.texte}`).join(" ; ");
-  return `Ce qu'il garde pour lui et pourrait confier à qui a gagné sa confiance : ${liste}. S'il en confie un, signale-le dans npc_confide avec son repère exact, entre crochets ici.`;
 }
 
 export type RefusAveu = "repere_inconnu" | "deja_connu";
