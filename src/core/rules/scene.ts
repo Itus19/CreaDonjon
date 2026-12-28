@@ -15,6 +15,7 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { NOUVELLES_SUES_MAX, zDelaisDeNouvelles, zNouvelleSue, type DelaisDeNouvelles, type NouvelleSue } from "../worldgen/nouvelles";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
+import { zFaitsQuiPesent, type FaitQuiPese } from "../worldgen/history/sim/faits";
 import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
@@ -499,6 +500,13 @@ export interface SceneState {
    * changer `__v`.
    */
   fils?: FilsDeLaScene;
+  /**
+   * V4-220 — ce qui s'est passé en jeu et que l'histoire du monde n'a pas
+   * encore vécu (greniers brûlés, argent déplacé, fléau porté). Le pas annuel
+   * et le rattrapage de la ville les lisent ; chacun sait par son année ce qui
+   * est déjà compté. Secret du MJ, jamais envoyé au client.
+   */
+  faitsQuiPesent?: FaitQuiPese[];
   /** V4-46 — le temps que les nouvelles mettent entre la ville où l'on est et les autres, par les routes de la carte (`nouvelles.ts`). Secret du MJ. */
   delaisDeNouvelles?: DelaisDeNouvelles;
   /** V4-46 — les nouvelles que le personnage a vues ou entendues, et celles qu'il a annoncées. */
@@ -910,6 +918,7 @@ export const zSceneState = z.object({
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
   fils: zFilsDeLaScene.optional(),
+  faitsQuiPesent: zFaitsQuiPesent.optional(),
   delaisDeNouvelles: zDelaisDeNouvelles.optional(),
   nouvellesSues: z.array(zNouvelleSue).max(NOUVELLES_SUES_MAX).optional(),
   justice: zJustice.optional(),

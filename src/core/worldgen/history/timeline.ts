@@ -492,6 +492,19 @@ export function chronicleToTimelineEntries(chronicle: Chronicle, world: Abstract
         scope: "major",
       };
     }
+    // V4-220 — un fait de la partie que l'histoire a retenu.
+    if (event.kind === "played_fact") {
+      const ville = event.siteId === null ? null : (siteName.get(event.siteId) ?? event.siteId);
+      return {
+        id: `history:${idOf(event)}`,
+        date: yearDate(event.year),
+        kind: event.fact === "reserves_detruites" ? "disaster" : event.fact === "mort_de_notable" ? "death" : "custom",
+        title: event.title ?? (ville ? `Des greniers ${de(ville)} partent en fumée` : "Un fait marquant"),
+        summary: event.title !== null && ville ? `À ${ville}.` : "",
+        visibility,
+        scope: event.fact === "haut_fait" ? "notable" : "detail",
+      };
+    }
     if (event.kind === "faith") {
       return {
         id: `history:${idOf(event)}`,
