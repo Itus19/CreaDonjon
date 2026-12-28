@@ -85,6 +85,8 @@ export type Cause =
    * rognées (`alteration` : l'année où l'État a commencé).
    */
   | { kind: "tribut" | "dette" | "alteration"; because: string[] }
+  /** V4-87 — un édit levé ; `because` : l'édit. Un édit pris a pour cause sa famine, sa guerre ou sa dette. */
+  | { kind: "edit"; because: string[] }
   /**
    * V4-217 — une crise de la drogue (la misère, une route qui en porte ; la
    * famine et la guerre ont déjà leur genre), ou la politique qu'elle appelle.
@@ -182,6 +184,8 @@ export function idOf(event: HistoryEvent): string {
     case "institution_founded":
     case "institution_ended":
       return eventId(event.kind, event.year, `${event.siteId}:${event.institution}`);
+    case "edict":
+      return eventId(event.kind, event.year, `${event.stateId}:${event.policy}:${event.family}:${event.outcome}`);
   }
 }
 
@@ -220,6 +224,7 @@ export function familleOf(event: HistoryEvent): Famille {
     case "debasement":
     case "bankruptcy":
     case "tax_revolt":
+    case "edict":
     case "drug_crisis":
     case "vice_policy":
       return "economie";
@@ -316,6 +321,7 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "debasement":
     case "abolition":
     case "servitude_restored":
+    case "edict":
     case "vice_policy":
       return { etats: [event.stateId], villes: [] };
     case "debt":
@@ -451,7 +457,9 @@ export function importanceOf(event: HistoryEvent, ctx?: ContexteImportance): num
   // V4-44 : même loin de la carte, une couronne est en jeu.
   const couronne = event.kind === "succession" && rang === 0 ? 1 : 0;
   // V4-79 : on ne compte pas les morts d'un hiver des loups, mais un pays en garde la mémoire.
-  const memoire = event.kind === "wolf_winter" ? 2 : 0;
+  // V4-87 : un édit touche tout un État ; sa levée ne se retient guère.
+  if (event.kind === "edict" && event.outcome === "lifted") return 0.1;
+  const memoire = event.kind === "wolf_winter" ? 2 : event.kind === "edict" ? 0.5 : 0;
   return Math.min(IMPORTANCE_MAX, Math.round((morts + touchees + rang + couronne + duree + rupture + memoire) * 100) / 100);
 }
 
@@ -731,7 +739,7 @@ function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerr
     } else if (cause.kind === "annexion" && e.kind === "state_fall") {
       const paix = avant(k, (p) => p.kind === "war_end" && p.year === cause.depuis && p.vassal && (p.winner === "attackers" ? p.attackers : p.defenders)[0] === cause.suzerainId);
       journal[k] = { ...e, cause: { ...cause, because: paix } };
-    } else if (e.kind === "debt" || e.kind === "drug_crisis" || (e.kind === "debasement" && cause.kind !== "dette")) {
+    } else if (e.kind === "debt" || e.kind === "drug_crisis" || (e.kind === "debasement" && cause.kind !== "dette") || (e.kind === "edict" && cause.kind === "guerre")) {
       // V4-48 : ce qui a vidé le trésor. Un tribut vient de la dernière guerre perdue.
       const because =
         cause.kind === "tribut"

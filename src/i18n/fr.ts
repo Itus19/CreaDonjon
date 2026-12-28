@@ -52,6 +52,12 @@ const METTRE_UN_CACHE_FR = ["mets", "met", "mettre", "noue", "nouer", "enroule",
 );
 const GLISSER_UN_OBJET_FR = ["glisse", "glisser"].flatMap((verbe) => ["le", "la", "les", "l", "mon", "ma", "mes", "un", "une"].map((article) => `${verbe} ${article}`));
 
+/** V4-23 — Prendre à quelqu'un sans qu'il le voie. */
+const VERBES_DU_VOL_FR = [
+  ...["derobe", "derober", "chaparde", "chaparder", "chipe", "chiper", "fais les poches", "faire les poches", "lui vole", "lui voler"],
+  ...["vole", "voler"].flatMap((v) => ["la", "le", "les", "sa", "son", "ses", "une", "un", "des"].map((d) => `${v} ${d}`)),
+];
+
 /**
  * V3-B1 — Les verbes que la barre d'intention reconnait.
  *
@@ -79,6 +85,10 @@ const GLISSER_UN_OBJET_FR = ["glisse", "glisser"].flatMap((verbe) => ["le", "la"
  * Elles s'ajouteront sur des cas reellement rencontres en jouant, jamais
  * par anticipation.
  */
+const JOUER_D_UN_INSTRUMENT_FR = ["du luth", "de la flute", "du violon", "de la harpe", "de la lyre", "du tambour", "de la vielle", "de la musique", "un air", "un morceau"].flatMap((i) => [`joue ${i}`, `jouer ${i}`]);
+/** V4-25 : enfoncer un obstacle, jamais « défonce » seul, qui peut viser quelqu'un. */
+const ENFONCER_FR = ["la porte", "la grille", "le coffre", "la fenetre", "la barricade"].flatMap((quoi) => [`defonce ${quoi}`, `defoncer ${quoi}`, `enfonce ${quoi}`, `enfoncer ${quoi}`]);
+
 export const INTENT_VERBS_FR: IntentVerb[] = [
   // Attaque d'arme : la famille seulement. Laquelle des armes equipees
   // reste au catalogue, donc a la fiche, donc au joueur.
@@ -115,7 +125,7 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
     ],
   },
   { kind: "skill_check", actionId: "investigation", terms: ["fouille", "fouiller", "inspecte", "inspecter", "examine", "examiner"] },
-  { kind: "skill_check", actionId: "perception", terms: ["guette", "guetter", "scrute", "scruter", "ecoute", "ecouter"] },
+  { kind: "skill_check", actionId: "perception", terms: ["guette", "guetter", "scrute", "scruter", "ecoute", "ecouter", "tends l'oreille", "tendre l'oreille"] },
   // V3.2-46 (retour de jeu, Mabelle) : « j'essaie de déterminer si elle semble
   // apte à se défendre » cherche des indices sur quelqu'un, c'est de la Perception.
   {
@@ -123,18 +133,19 @@ export const INTENT_VERBS_FR: IntentVerb[] = [
     actionId: "perception",
     terms: ["determine", "determiner", "evalue", "evaluer", "observe", "observer", "toise", "toiser", "detaille", "detailler"],
   },
-  { kind: "skill_check", actionId: "athletics", terms: ["escalade", "escalader", "grimpe", "grimper", "saute", "sauter", "nage", "nager"] },
-  { kind: "skill_check", actionId: "acrobatics", terms: ["esquive", "esquiver", "roule", "rouler"] },
+  { kind: "skill_check", actionId: "athletics", terms: ["escalade", "escalader", "grimpe", "grimper", "saute", "sauter", "nage", "nager", ...ENFONCER_FR] },
+  { kind: "skill_check", actionId: "acrobatics", terms: ["esquive", "esquiver", "roule", "rouler", "marche en equilibre", "marcher en equilibre"] },
   { kind: "skill_check", actionId: "persuasion", terms: ["persuade", "persuader", "convaincs", "convaincre", "negocie", "negocier"] },
   { kind: "skill_check", actionId: "intimidation", terms: ["intimide", "intimider", "menace", "menacer"] },
-  { kind: "skill_check", actionId: "deception", terms: ["mens", "mentir", "bluffe", "bluffer"] },
+  { kind: "skill_check", actionId: "deception", terms: ["mens", "mentir", "bluffe", "bluffer", "dupe", "duper", "escroque", "escroquer", "arnaque", "arnaquer", "fais croire", "faire croire"] },
   { kind: "skill_check", actionId: "stealth", terms: ["cache", "cacher", "faufile", "faufiler", ...VERBES_COUVRIR_FR, ...METTRE_UN_CACHE_FR] },
-  { kind: "skill_check", actionId: "sleight_of_hand", terms: ["crochete", "crocheter", "subtilise", "subtiliser", "escamote", "escamoter", "dissimule", "dissimuler", ...GLISSER_UN_OBJET_FR] },
+  // V4-23 : un vol se joue aussi au jet, sinon le moteur ne saurait pas s'il s'est vu. « vole » seul reste au vol des oiseaux.
+  { kind: "skill_check", actionId: "sleight_of_hand", terms: [...VERBES_DU_VOL_FR, "crochete", "crocheter", "subtilise", "subtiliser", "escamote", "escamoter", "dissimule", "dissimuler", ...GLISSER_UN_OBJET_FR] },
   { kind: "skill_check", actionId: "medicine", terms: ["soigne", "soigner", "stabilise", "stabiliser"] },
-  { kind: "skill_check", actionId: "survival", terms: ["piste", "pister", "traque", "traquer"] },
-  { kind: "skill_check", actionId: "insight", terms: ["jauge", "jauger", "sonde", "sonder"] },
+  { kind: "skill_check", actionId: "survival", terms: ["piste", "pister", "traque", "traquer", "cherche des traces", "chercher des traces", "suis les traces", "suivre les traces"] },
+  { kind: "skill_check", actionId: "insight", terms: ["jauge", "jauger", "sonde", "sonder", "devine s'il", "devine si", "deviner s'il", "deviner si", "s'il me ment", "si elle me ment", "s'il ment", "si elle ment"] },
   { kind: "skill_check", actionId: "animal_handling", terms: ["amadoue", "amadouer", "dresse", "dresser"] },
-  { kind: "skill_check", actionId: "performance", terms: ["chante", "chanter", "danse", "danser"] },
+  { kind: "skill_check", actionId: "performance", terms: ["chante", "chanter", "danse", "danser", ...JOUER_D_UN_INSTRUMENT_FR] },
 ];
 
 /**

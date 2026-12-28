@@ -1,29 +1,16 @@
 import "server-only";
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type { Database, Json } from "@/src/types/database";
-import { jugerDetailDeLaPiece, planPourLeRecit, type PlanDuRecit } from "@/src/core/ai/planDuRecit";
+import { planPourLeRecit, type PlanDuRecit } from "@/src/core/ai/planDuRecit";
 import type { Point } from "@/src/core/rules/geometry";
 import type { Room } from "@/src/core/schemas/blocks/rooms";
 import type { SceneState } from "@/src/core/rules/scene";
 import { MAIN_SPACE_KEY } from "@/src/core/worldgen/spacePlanEdits";
-import { insertAiProposal } from "@/src/server/repos/aiProposals";
-import { getSceneState } from "@/src/server/repos/sceneStates";
-import { ajouterRetouchesAuPlan } from "@/src/server/services/retouchesDuPlan";
-import { isWorldAdmin } from "@/src/server/services/permissions";
-import { planDeLaPiece, positionDuPj, type PlanDuLieu } from "@/src/server/services/scenePlan";
-
-type TypedClient = SupabaseClient<Database>;
+import { positionDuPj, type PlanDuLieu } from "@/src/server/services/scenePlan";
 
 /**
- * V3.2-128 (ADR 0132, ADR 0104 §2) — le récit et le plan de la pièce.
- *
- * `planDuRecitPour` dit au modèle ce que l'espace contient (repères, sorties,
- * place des présents), sans lecture : le plan est tiré des blocs que le
- * contexte du tour a déjà lus. `appliquerDetailDeLaPiece` juge le détail que
- * la narration signale (`room_feature`) : une sortie absente ou un passage
- * dérobé est refusé (une ligne `ai_proposals` `rejected`) ; un petit objet
- * absent est posé dans le bloc « Plans des pièces » (règle 9 : une ligne
- * `update_block` appliquée d'office, ADR 0114).
+ * V3.2-128 (ADR 0132, ADR 0104 §2) — le plan de la pièce pour le récit :
+ * `planDuRecitPour` dit ce que l'espace contient (repères, sorties, place des
+ * présents), sans lecture : le plan est tiré de blocs déjà lus. Depuis V4-21,
+ * le récit ne signale plus de détail à poser : le décor vient du plan seul.
  */
 
 /** Le nom d'une sortie tel que le personnage le connaît : l'extérieur, la salle principale, ou une pièce visible du wiki. */
@@ -58,62 +45,4 @@ export function planDuRecitPour(
   },
 ): PlanDuRecit {
   return planPourLeRecit({ plan: lu.plan, at: placesAJour(scene, params.pcId), pcId: params.pcId, people: params.people, nomDeSortie: params.nomDeSortie ?? nommeur(params.roomsVues) });
-}
-
-export type DetailOutcome = { ok: true; verdict: "present" | "pose" } | { ok: false; reason: "refused" | "no_scene" | "forbidden" | "conflict" };
-
-/**
- * Coût : la scène et les blocs du lieu ; puis, pour un objet posé, le bloc
- * « Plans des pièces » relu et une écriture (ou sa création) ; une ligne
- * `ai_proposals` pour un refus ou une pose. Rien pour un détail déjà là.
- */
-export async function appliquerDetailDeLaPiece(
-  supabase: TypedClient,
-  params: { worldId: string; campaignId: string; sessionEventId: string; pcId: string; callerId: string; detail: { kind: "exit" | "object"; name: string }; roomsVues: readonly Room[] },
-): Promise<DetailOutcome> {
-  const scene = await getSceneState(supabase, params.campaignId);
-  if (!scene) return { ok: false, reason: "no_scene" };
-  const lu = await planDeLaPiece(supabase, scene);
-  if (!lu) return { ok: false, reason: "no_scene" };
-  const nom = nommeur(params.roomsVues);
-  const verdict = jugerDetailDeLaPiece({
-    plan: lu.plan,
-    at: placesAJour(scene, params.pcId),
-    pcId: params.pcId,
-    detail: params.detail,
-    sorties: lu.plan.exits.map((e) => ({ side: e.side, dest: nom(e.to) })),
-    // Toutes les pièces du lieu, même celles que le joueur ne voit pas : une sortie vers l'une d'elles doit exister au plan.
-    autresPieces: [...lu.rooms.map((r) => r.name), "la cave", "le grenier", "la rue", "la cour"],
-  });
-  if (verdict.verdict === "present") return { ok: true, verdict: "present" };
-  if (verdict.verdict === "refuse") {
-    await insertAiProposal(supabase, {
-      worldId: params.worldId,
-      campaignId: params.campaignId,
-      sessionEventId: params.sessionEventId,
-      kind: "update_block",
-      targetEntityId: scene.locationId,
-      payload: { room_feature: params.detail, space: lu.spaceKey } as unknown as Json,
-      status: "rejected",
-      validationErrors: { raison: verdict.raison } as Json,
-    });
-    return { ok: false, reason: "refused" };
-  }
-
-  // Le bloc est réservé au MJ du monde : en solo, la personne qui joue.
-  if (!(await isWorldAdmin(supabase, { worldId: params.worldId, userId: params.callerId }))) return { ok: false, reason: "forbidden" };
-  const ecrit = await ajouterRetouchesAuPlan(supabase, { locationId: scene.locationId, spaceKey: lu.spaceKey, edits: [verdict.edit], callerId: params.callerId, changeSource: "ai" });
-  if (!ecrit.ok) return { ok: false, reason: ecrit.reason };
-  await insertAiProposal(supabase, {
-    worldId: params.worldId,
-    campaignId: params.campaignId,
-    sessionEventId: params.sessionEventId,
-    kind: "update_block",
-    targetEntityId: scene.locationId,
-    payload: { room_feature: params.detail, space: lu.spaceKey, edit: verdict.edit } as unknown as Json,
-    status: "applied",
-    autoApplied: true,
-    appliedAt: new Date().toISOString(),
-  });
-  return { ok: true, verdict: "pose" };
 }

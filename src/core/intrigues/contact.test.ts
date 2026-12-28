@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { clueSegment } from "./clues";
-import { helpSeeker, intrigueSecrets, touchedIntrigues, intrigueSeedOfSegment, questFromClue, questFromHelp } from "./contact";
+import { estDejouee, helpSeeker, intrigueSecrets, intrigueSeedOfSegment, intrigueServie, meneursDe, peutServir, questFromClue, questFromHelp } from "./contact";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
 
@@ -14,17 +14,17 @@ describe("intrigueSeedOfSegment", () => {
 
 describe("questFromClue", () => {
   it("une annonce sérieuse qui ne cite que l'indice découvert et la ville", () => {
-    const q = questFromClue("Une lettre cachetée sous une latte.", "Hornver");
+    const q = questFromClue("Une lettre cachetée sous une latte.", "Hornver", 7);
     expect(q.title).toBe("Une piste à Hornver : Une lettre cachetée sous une latte");
     expect(q.stakes).toBe("serieux");
     expect(q.objectives.length).toBeGreaterThanOrEqual(2);
   });
 
   it("un titre trop long est coupé", () => {
-    expect(questFromClue("a".repeat(200), "Hornver").title.length).toBeLessThanOrEqual(80);
+    expect(questFromClue("a".repeat(200), "Hornver", 7).title.length).toBeLessThanOrEqual(80);
     // V3.2-114 : un chapitre du fil rouge donne son propre enjeu.
-    expect(questFromClue("Une lettre.", "Hornver", "grand").stakes).toBe("grand");
-    expect(questFromHelp("victime", "Odile", "grand").stakes).toBe("grand");
+    expect(questFromClue("Une lettre.", "Hornver", 7, "grand").stakes).toBe("grand");
+    expect(questFromHelp("victime", "Odile", 7, "grand").stakes).toBe("grand");
   });
 });
 
@@ -57,13 +57,11 @@ describe("intrigueSecrets", () => {
     const out = intrigueSecrets([state({ questBlockId: "q1" })], []);
     expect(out).toHaveLength(1);
     expect(out[0]!.name).toBe(template.label);
-    expect(out[0]!.text.startsWith("[I1] ")).toBe(true);
+    expect(out[0]!.text).toContain("une quête en est née");
   });
 
-  it("au plus trois intrigues touchées, avec leur repère : ce qui borne l'aide du récit", () => {
-    const quatre = [1, 2, 3, 4].map((seed) => state({ seed, questBlockId: `q${seed}` }));
-    expect(touchedIntrigues(quatre)).toEqual([{ token: "I1", seed: 1 }, { token: "I2", seed: 2 }, { token: "I3", seed: 3 }]);
-    expect(touchedIntrigues([state(), state({ status: "succeeded", questBlockId: "q" })])).toEqual([]);
+  it("au plus trois intrigues touchées", () => {
+    expect(intrigueSecrets([1, 2, 3, 4].map((seed) => state({ seed, questBlockId: `q${seed}` })), [])).toHaveLength(3);
   });
 
   it("rien pour une intrigue finie, ni pour un PNJ hors casting", () => {
@@ -115,9 +113,52 @@ describe("helpSeeker", () => {
   });
 
   it("l'offre est confiée par le PNJ, enjeu sérieux, et ne nomme que lui", () => {
-    const q = questFromHelp("victime", "Odile");
+    const q = questFromHelp("victime", "Odile", 7);
     expect(q.giverId).toBe("victime");
     expect(q.stakes).toBe("serieux");
     expect(q.title).toBe("Odile demande de l'aide");
+  });
+});
+
+describe("V4-24 — servir ou déjouer une intrigue, d'après l'action et sa cible", () => {
+  const template = INTRIGUE_TEMPLATES.find((t) => t.roles.some((r) => r.kind === "target"))!;
+  const meneur = template.roles.find((r) => r.kind === "instigator")!;
+  const cible = template.roles.find((r) => r.kind === "target")!;
+  const state = (over: Partial<IntrigueState> = {}): IntrigueState => ({
+    __v: 1,
+    templateKey: template.key,
+    siteId: "ville",
+    roles: { [meneur.key]: "garin", [cible.key]: "odile" },
+    seed: 9,
+    status: "active",
+    stage: 1,
+    stageEndsWeek: 3,
+    startedWeek: 1,
+    endedWeek: null,
+    questBlockId: "q",
+    ...over,
+  });
+
+  it("aider qui la mène ou nuire à qui elle vise la sert ; l'inverse, non", () => {
+    expect(intrigueServie([state()], [{ cle: "proteger", cibles: ["garin"] }])).toBe(9);
+    expect(intrigueServie([state()], [{ cle: "voler", cibles: ["odile"] }])).toBe(9);
+    expect(intrigueServie([state()], [{ cle: "aider", cibles: ["odile"] }, { cle: "menacer", cibles: ["garin"] }, { cle: "complimenter", cibles: ["garin"] }])).toBeNull();
+  });
+  it("jamais une intrigue que le personnage n'a pas touchée, ni une intrigue finie", () => {
+    const geste = [{ cle: "aider", cibles: ["garin"] }];
+    expect(intrigueServie([state({ questBlockId: undefined })], geste)).toBeNull();
+    expect(intrigueServie([state({ status: "succeeded" })], geste)).toBeNull();
+    expect(peutServir(geste)).toBe(true);
+    expect(peutServir([{ cle: "complimenter" }])).toBe(false);
+  });
+  it("déjouée, ou qui la menait est mort", () => {
+    expect(meneursDe(state())).toEqual(["garin"]);
+    expect(estDejouee(state(), new Set())).toBe(false);
+    expect(estDejouee(state(), new Set(["garin"]))).toBe(true);
+    expect(estDejouee(state({ status: "thwarted" }), new Set())).toBe(true);
+    expect(estDejouee(state({ status: "succeeded" }), new Set(["garin"]))).toBe(false);
+  });
+  it("la quête ne dit jamais qui mène l'affaire, pas même dans ses vérifications", () => {
+    expect(JSON.stringify([questFromClue("Une lettre.", "Hornver", 9), questFromHelp("odile", "Odile", 9)])).not.toContain("garin");
   });
 });

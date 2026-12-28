@@ -1597,7 +1597,7 @@ export async function ouvrirQuetesDIntrigue(
       sessionEventId: p.sessionEventId,
       callerId: p.callerId,
       playerEntityId: p.playerEntityId,
-      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville", enjeuDe(parsed.data)) },
+      offre: { kind: "annonce", quete: questFromClue(clue.text, city?.name ?? "la ville", clue.seed, enjeuDe(parsed.data)) },
     });
     if (!offre.ok) {
       console.warn(`Offre de quête d'intrigue refusée par le moteur (${offre.raison})`);
@@ -1622,14 +1622,20 @@ export async function ouvrirQuetesDIntrigue(
   return facts;
 }
 
+/** L'offre qu'une demande d'aide ou une prime vient de poser ; sans donneur, elle se lit sur une affiche. */
+export interface OffreDAide {
+  donneur: string | null;
+  title: string;
+  etapes: string[];
+}
+
 /**
  * V3.2-112 — Un PNJ du casting présent (la cible, la victime, un allié) vient
  * demander de l'aide au personnage, quand la destinée le permet
  * (`helpSeeker`). Le moteur ouvre l'offre par le chemin de V3.2-94, confiée
  * par ce PNJ, et la note sur le bloc de l'intrigue (`questBlockId`) : une
- * intrigue ne demande qu'une fois. La carte de l'offre se pose comme celle
- * d'une quête proposée par le récit ; au tour suivant, la narration sait
- * l'intrigue touchée (`intrigueSecrets`). Rend vrai si l'offre est posée.
+ * intrigue ne demande qu'une fois. La narration du tour sait alors l'intrigue
+ * touchée (`intrigueSecrets`). Rend l'offre posée, ou `null`.
  *
  * Coût : aucune lecture quand personne ne demande (les intrigues viennent du
  * contexte du tour) ; sinon le bloc de l'intrigue, l'offre et l'écriture du bloc.
@@ -1647,16 +1653,16 @@ export async function demanderDeLAide(
     intrigues: readonly IntrigueState[];
     presents: readonly { id: string; name: string }[];
   }
-): Promise<boolean> {
+): Promise<OffreDAide | null> {
   const seeker = helpSeeker(p.intrigues, p.presents, p.destiny, p.playerEntityId);
-  if (!seeker) return false;
+  if (!seeker) return null;
   const blocks = await listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue");
   const row = blocks.find((b) => {
     const parsed = zIntrigueBlockData.safeParse(b.data);
     return parsed.success && parsed.data.seed === seeker.seed;
   });
   const parsed = row ? zIntrigueBlockData.safeParse(row.data) : null;
-  if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) return false;
+  if (!row || !parsed?.success || parsed.data.status !== "active" || parsed.data.questBlockId) return null;
   const offre = await offrirQuete(supabase, {
     worldId: p.worldId,
     campaignId: p.campaignId,
@@ -1664,11 +1670,12 @@ export async function demanderDeLAide(
     sessionEventId: p.sessionEventId,
     callerId: p.callerId,
     playerEntityId: p.playerEntityId,
-    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName, enjeuDe(parsed.data)) },
+    nomDuDonneur: seeker.npcName,
+    offre: { kind: "nouvelle", quete: questFromHelp(seeker.npcId, seeker.npcName, seeker.seed, enjeuDe(parsed.data)) },
   });
   if (!offre.ok) {
     console.warn(`Demande d'aide refusée par le moteur (${offre.raison})`);
-    return false;
+    return null;
   }
   await releverIntrigue(supabase, { sessionId: p.sessionId, callerId: p.callerId, blockId: row.id, data: parsed.data });
   const saved = await updateBlockContent(supabase, {
@@ -1681,17 +1688,16 @@ export async function demanderDeLAide(
     changedBy: p.callerId,
   });
   if (!saved.ok) console.error("Demande d'aide non notée sur le bloc de l'intrigue", row.id, saved.reason);
-  return true;
+  return { donneur: seeker.npcName, title: offre.title, etapes: offre.etapes };
 }
 
 /**
- * V3.2-112 — Le récit a montré le personnage servir une intrigue qu'il a
- * touchée (`intrigue_help`, borné à trois repères) : l'étape en cours se
- * termine cette semaine (`hastenIntrigue`), et le moteur la fait avancer au
- * prochain passage. Rend vrai si le bloc a changé.
+ * V3.2-112, V4-24 — Le personnage a servi une intrigue qu'il a touchée
+ * (`intrigueServie`, lu sur son geste et sa cible) : l'étape en cours se termine
+ * cette semaine (`hastenIntrigue`), et le moteur la fait avancer au prochain
+ * passage. Rend vrai si le bloc a changé.
  *
- * Coût : seulement quand le récit le dit. Les intrigues du monde, la scène,
- * l'écriture du bloc.
+ * Coût : les intrigues du monde, la scène, l'écriture du bloc.
  */
 export async function aiderIntrigue(supabase: TypedClient, p: { worldId: string; campaignId: string; callerId: string; seed: number; sessionId: string }): Promise<boolean> {
   const [blocks, scene] = await Promise.all([listBlocksOfTypeForWorld(supabase, p.worldId, "intrigue"), getSceneState(supabase, p.campaignId)]);

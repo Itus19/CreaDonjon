@@ -1,5 +1,6 @@
 import "server-only";
 import { moineALaTable } from "@/src/server/services/moineSolo";
+import { optionsAuJetALaTable } from "@/src/server/services/optionsAuJet";
 import { DEVIATION, PARADE_ENERGETIQUE, renvoiPossible } from "@/src/core/rules/moine";
 import { abriDeLaCible } from "@/src/server/services/scenePlan";
 import { reprendreDegagementALaTable } from "@/src/server/services/degagementALaTable";
@@ -540,6 +541,8 @@ export async function resumeRollWindow(supabase: TypedClient, params: { windowId
     callerIsGm: resume.callerIsGm,
     // V4-172 : les techniques du moine cochées aux dégâts se jouent aussi après la fenêtre de réaction.
     moine: moineALaTable(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: resume.callerIsGm, locale: params.locale }),
+    // V4-211 : les options au jet cochées aux dégâts aussi.
+    jouerLesOptions: optionsAuJetALaTable(supabase, { campaignId: params.campaignId, callerId: params.callerId, callerIsGm: resume.callerIsGm, locale: params.locale }),
     preset:
       roll.kind === "damage"
         ? (() => {

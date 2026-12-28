@@ -14,6 +14,7 @@ import { successionsInitiales } from "./trones";
 import type { LoiDeSuccession } from "../../succession";
 import { assurerTaillePolitique, planPolitique, stepPolitique, travailPolitique, type TravailPolitique } from "./politique";
 import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type TravailEconomie } from "./economie";
+import { editsDeDepart, stepEdits } from "./edits";
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { finishVice, stepVice, viceDeDepart } from "./vice";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
@@ -154,6 +155,11 @@ const monnaie: Step = (state, year, { monde, travailEconomie, travailPolitique, 
   if (avecEconomie) stepMonnaie(state, year, monde, travailEconomie, travailPolitique, emit);
 };
 
+// V4-87 : les édits, sur la faim, la guerre et la dette de l'année ; la graine ne départage que des denrées équivalentes.
+const edits: Step = (state, year, { world, monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
+  if (avecEconomie) stepEdits(state, year, graineDeLAnnee(world.seed, "edits", year), monde, travailEconomie, travailPolitique, emit);
+};
+
 // V4-217 : les drogues et les commerces du vice, après la dette de l'année (elle pousse à les taxer) ; sans l'économie, ni misère ni trafic à lire.
 const vice: Step = (state, year, { world, monde, travailEconomie, travailPolitique, avecEconomie, emit }) => {
   if (avecEconomie) stepVice(state, year, world.seed, monde, travailEconomie, travailPolitique, emit);
@@ -203,7 +209,7 @@ const societe: Step = (state, year, { world, monde, travailSociete: t, journal, 
 // V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
 const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, convergence };
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, edits, vice, politique, regnes, guerres, religions, moeurs, puissances, reponses, violences, servitude, societe, courants, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -265,6 +271,7 @@ export function* runSimulationParSiecles(world: AbstractWorld, options: Simulati
   if (actives.has("societe")) state.societe = societeInitiale(monde);
   if (actives.has("politique") && actives.has("regnes")) state.successions = successionsInitiales();
   if (actives.has("monnaie")) state.monnaie = monnaieDeDepart(state.states.length);
+  if (actives.has("edits")) state.edits = editsDeDepart(state.states.length);
   if (actives.has("vice")) state.vice = viceDeDepart(monde.siteIds.length);
   if (actives.has("nature")) state.nature = natureInitiale(state, monde);
   const journal: SimEvent[] = [];
@@ -463,6 +470,8 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   poserLesTerres(state, monde);
   // V4-48 : un monde créé avant la monnaie part d'une bonne monnaie.
   state.monnaie ??= monnaieDeDepart(state.states.length);
+  // V4-87 : et ses États n'ont encore rien édicté.
+  state.edits ??= editsDeDepart(state.states.length);
   // V4-217 : de même pour le vice.
   state.vice ??= viceDeDepart(monde.siteIds.length);
   // V4-79 : de même pour la nature, à l'équilibre avec les gens du jour.

@@ -10,8 +10,8 @@ import type { AgendaEntry, LifeCondition, LifeConditionKind, WorldInstant } from
  * blessé, en fuite), de quand à quand, en heures absolues de l'horloge de la
  * partie (`jour × 24 + heure`), et pourquoi.
  *
- * Une proposition de l'IA (`schedule`) n'est qu'une proposition : le moteur
- * vérifie que la personne et le lieu existent, que le créneau est dans le
+ * Un rendez-vous pris en jeu (`parolesDuTour.ts`, V4-22) se vérifie : le moteur
+ * s'assure que la personne et le lieu existent, que le créneau est dans le
  * futur et borné, puis l'inscrit (règle absolue 9).
  *
  * Module PUR.
@@ -40,7 +40,7 @@ export interface LigneAgenda {
 export const enHeures = (t: WorldInstant): number => t.day * 24 + t.hour;
 export const enInstant = (heures: number): WorldInstant => ({ day: Math.floor(heures / 24), hour: ((heures % 24) + 24) % 24 });
 
-/** Ce que l'IA propose dans sa narration (`schedule`) : la forme seule, les identifiants se vérifient après. */
+/** Un rendez-vous à inscrire : la forme seule, les identifiants se vérifient après. */
 export const zRendezVousPropose = z.object({
   who: z.string().min(1).max(80),
   place_id: z.string().min(1).max(80),

@@ -55,12 +55,13 @@ export type DrawSketchOutcome =
  */
 export async function drawSketchForScene(
   supabase: TypedClient,
-  params: { campaignId: string; worldId: string; sessionId: string; callerId: string }
+  params: { campaignId: string; worldId: string; sessionId: string; callerId: string; /** V4-21 — qui la phrase appelle (« garde ») : la première chose que son trait dit. */ role?: string }
 ): Promise<DrawSketchOutcome> {
   const scene = await getSceneState(supabase, params.campaignId);
   if (!scene) return { ok: false, reason: "no_scene" };
 
-  const { name, trait, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const { name, trait: traitTire, titre, secours } = await tirerNomEtTrait(supabase, { ...params, langue: langueDuLieu(scene) });
+  const trait = params.role ? `${params.role}, ${traitTire}` : traitTire;
 
   const priorAppearances = await listSketchAppearancesByName(supabase, params.sessionId, name);
   if (priorAppearances.some((a) => a.locationId !== scene.locationId)) {

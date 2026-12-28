@@ -1,3 +1,5 @@
+import type { FamilleDeDenree } from "../../economie/familles";
+import type { Poigne, Politique } from "../../economie/politiques";
 import type { MotifDeCourant } from "../courants";
 import type { NatureDeRuine } from "../milieu";
 import type { LoiDeSuccession, RaisonDeCrise } from "../succession";
@@ -200,6 +202,8 @@ export type HistoryEvent =
   | { kind: "bankruptcy"; year: number; stateId: string; lenderSiteId: string | null }
   /** V4-48 — les prix et l'impôt soulèvent une ville contre son État. */
   | { kind: "tax_revolt"; year: number; stateId: string; siteId: string }
+  /** V4-87 — un État règle le commerce d'une famille de denrées (`grip` : comment il gouverne alors), ou lève son édit. */
+  | { kind: "edict"; year: number; stateId: string; policy: Politique; family: FamilleDeDenree; outcome: "issued" | "lifted"; grip: Poigne | null }
   /** V4-217 — une crise de la drogue dans un État, écrite à sa fin ; `siteIds` : les villes touchées ; `endYear` `null` : elle dure encore. */
   | { kind: "drug_crisis"; year: number; endYear: number | null; stateId: string; siteIds: string[] }
   /** V4-217 — un État change le statut d'un commerce de l'ombre (rangs de `COMMERCES_DE_L_OMBRE` et de `STATUTS_LEGAUX`) ; le même avant et après : il soigne. */
@@ -307,11 +311,12 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   magic_disaster: 41,
   power_rise: 42,
   power_end: 43,
-  servile_revolt: 44,
-  abolition: 45,
-  servitude_restored: 46,
-  institution_founded: 47,
-  institution_ended: 48,
+  edict: 44,
+  servile_revolt: 45,
+  abolition: 46,
+  servitude_restored: 47,
+  institution_founded: 48,
+  institution_ended: 49,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -9,7 +9,8 @@ import { formesMarquees, marqueEnMots, motDeLaViolence, nomCourtDeLaForme, viole
 import { classesEnMots, nomDeLInstitution, origineDeLInstitution } from "@/src/core/worldgen/societeEnVille";
 import { servitudeEnMots } from "@/src/core/worldgen/servitudeEnVille";
 import { loiDeLaVille, nomDuDelit, peineEnMots, peinesGroupees, phraseDeLaGarde } from "@/src/core/worldgen/loi";
-import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/blocks/settlement";
+import { phraseDeLEdit } from "@/src/core/economie/politiques";
+import { politiquesDeLaVille, type SettlementBlockData, type SettlementShare } from "@/src/core/schemas/blocks/settlement";
 
 /**
  * G-3 — le bloc « Ville » en lecture : des paires clé/valeur, sans la graine
@@ -20,6 +21,7 @@ import type { SettlementBlockData, SettlementShare } from "@/src/core/schemas/bl
  * ce que donne sa terre, et sa terre à bout, sur deux lignes ordinaires.
  * V4-50 : la violence de la ville en un mot, ses formes marquées et leur cause, puis ce qui l'a marquée.
  * V4-44 : le trône dont elle dépend, sa loi et ce qui s'y passe, sur une ligne.
+ * V4-87 : ce que son État, ou le MJ, règle du commerce, une ligne par denrée.
  * V4-42 : la puissance qui tient le pays, la place de la magie et la terre marquée, sur trois lignes ordinaires.
  * V4-219 : ce que la loi y fait de la servitude, les gens tenus et le marché, en mots.
  * V4-39 : ce qui frappe dans ses classes, puis ses institutions, une ligne chacune, avec leur origine et leur poids en mots.
@@ -55,6 +57,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const traces = data.history_present?.traces ?? [];
   const loi = loiDeLaVille(data);
   const violence = violenceDeLaVille(data, null, loi);
+  const commerce = politiquesDeLaVille(data);
   const fois = data.history_present?.faiths ?? [];
   const marques = data.history_present?.scars ?? [];
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
@@ -105,6 +108,20 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
           </ul>
         </dd>
       </div>
+      {commerce.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("commerce")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {commerce.map((p) => (
+                <li key={p.family} className="text-ink">
+                  {phraseDeLEdit(p)}
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
       <div className="contents">
         <dt className={libelle}>{t("violence")}</dt>
         <dd>

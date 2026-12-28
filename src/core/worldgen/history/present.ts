@@ -1,3 +1,5 @@
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES, type PolitiqueDuLieu } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE, type Trone } from "../succession";
 import { NATURES_DE_RUINE, type NatureDeRuine } from "../milieu";
 import { villeDuResume, type HistorySummary } from "../../schemas/blocks/historySummary";
@@ -56,6 +58,8 @@ export interface PresentDeVille {
   servitude: ServitudePresente | null;
   /** V4-39 — ses classes et ses institutions ; `null` pour une histoire plus ancienne. */
   societe: SocietePresente | null;
+  /** V4-87 — ce que son État règle du commerce ; vide quand il est libre. */
+  politiques: PolitiqueDuLieu[];
   /** V4-42 — la puissance qui la tient, la place qu'y a la magie, et sa terre maudite ou sacrée ; `null` sans rien de tel, ou pour une histoire plus ancienne. */
   puissance: PuissancePresente | null;
   magie: PlaceDeLaMagie | null;
@@ -147,6 +151,11 @@ export function troneDuResume(resume: HistorySummary | undefined, stateId: strin
   };
 }
 
+/** V4-87 — les édits en vigueur d'un État au présent. */
+export function editsDuResume(resume: HistorySummary | undefined, stateId: string | null | undefined): PolitiqueDuLieu[] {
+  return (resume?.present?.edicts ?? []).flatMap(([etat, politique, famille, since]) => (etat === stateId ? [{ policy: POLITIQUES[politique]!, family: FAMILLES_DE_DENREES[famille]!, since }] : []));
+}
+
 /** `regionId` : la région de la ville sur la carte (à défaut, la ville elle-même, comme la simulation). */
 export function presentDe(siteId: string, resume: HistorySummary | undefined, regionId?: string): PresentDeVille | null {
   const present = resume?.present;
@@ -182,6 +191,7 @@ export function presentDe(siteId: string, resume: HistorySummary | undefined, re
     servitude: servitudeDuResume(resume, siteId, maitre),
     societe: societeDuResume(resume, siteId),
     marques: marquesDuResume(resume, siteId),
+    politiques: editsDuResume(resume, maitre),
     fois: foisDuResume(resume, siteId),
     monnaie: monnaie ? { prix: monnaie[1], source: monnaie[2] } : null,
     vice: present.vice ? viceDe(present.vice, siteId, maitre) : null,
@@ -248,6 +258,7 @@ export function presentPourLaVille(present: PresentDeVille): SettlementHistoryPr
     ...(present.trone ? { throne: present.trone } : {}),
     ...(present.servitude ? { bondage: present.servitude } : {}),
     ...(present.societe ? { society: present.societe } : {}),
+    ...(present.politiques.length > 0 ? { edicts: present.politiques } : {}),
     ...(present.marques.length > 0 ? { scars: present.marques } : {}),
     ...(present.fois.length > 0 ? { faiths: present.fois } : {}),
     ...(present.puissance ? { power: present.puissance } : {}),

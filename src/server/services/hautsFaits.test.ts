@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 
-/** V3.2-166 — Câblage des hauts faits : témoins, savoir lié au tour, proposition consignée. Les règles sont testées dans `src/core/reputation/hautsFaits.test.ts`. */
+/** V3.2-166 — Câblage des hauts faits : témoins, savoir lié au tour. Les règles sont testées dans `src/core/reputation/hautsFaits.test.ts`. */
 
 const BRAM = "11111111-1111-4111-8111-111111111111";
 const ILSE = "22222222-2222-4222-8222-222222222222";
@@ -11,7 +11,6 @@ const PJ = "99999999-9999-4999-8999-999999999999";
 let admin = true;
 const hautsFaits: Record<string, unknown>[] = [];
 const savoirs: { facts: { knowerId: string; claim: string | null; source: string }[]; sourceEventId: string | null }[] = [];
-const propositions: { kind: string; status: string }[] = [];
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
@@ -36,12 +35,6 @@ vi.mock("@/src/server/repos/npcKnowledge", () => ({
     savoirs.push(p);
   },
 }));
-vi.mock("@/src/server/repos/aiProposals", () => ({
-  insertAiProposal: async (_s: unknown, p: (typeof propositions)[number]) => {
-    propositions.push(p);
-    return { id: "prop-1" };
-  },
-}));
 
 // V4-237 : le tort s'écrit avec le haut fait, dans le même tour (testé dans `intrigues.tortsDuPersonnage.test.ts`).
 const torts: { sessionEventId: string; faits: { id: string; victimId: string | null }[] }[] = [];
@@ -52,7 +45,7 @@ vi.mock("@/src/server/services/intrigues", () => ({
   },
 }));
 
-const { proposerHautFait, releverLesCoups } = await import("./hautsFaits");
+const { ecrireHautsFaits, releverLesCoups } = await import("./hautsFaits");
 const supabase = {} as SupabaseClient<Database>;
 const scene = { worldId: "w", campaignId: "c", sessionEventId: "tour-1", callerId: "u", pcEntityId: PJ, pcName: "Ash", placeId: "place", hour: 100, presentIds: [BRAM, ILSE, MIRA], anonymousWitnesses: 1 };
 
@@ -60,7 +53,6 @@ beforeEach(() => {
   admin = true;
   hautsFaits.length = 0;
   savoirs.length = 0;
-  propositions.length = 0;
   torts.length = 0;
 });
 
@@ -98,16 +90,9 @@ describe("releverLesCoups — V3.2-166", () => {
   });
 });
 
-describe("proposerHautFait — la narration propose (règle 9)", () => {
-  it("un vol accepté : consigné, écrit, et la victime qui l'a vu est témoin", async () => {
-    expect(await proposerHautFait(supabase, scene, { kind: "vol", gravity: "notable", victimId: BRAM })).toMatchObject({ ok: true, fait: { kind: "vol" } });
-    expect(propositions).toMatchObject([{ kind: "set_deed", status: "applied" }]);
-    expect(hautsFaits).toMatchObject([{ kind: "vol", origin: "ai", proposalId: "prop-1", witnessIds: [BRAM, ILSE, MIRA] }]);
-  });
-
-  it("une victime absente est refusée et consignée, sans haut fait", async () => {
-    expect(await proposerHautFait(supabase, scene, { kind: "vol", gravity: null, victimId: "inconnu" })).toEqual({ ok: false, raison: "victime_absente" });
-    expect(propositions).toMatchObject([{ status: "rejected" }]);
-    expect(hautsFaits).toEqual([]);
+describe("ecrireHautsFaits — V4-23", () => {
+  it("un vol manqué : la victime l'a vu, elle est témoin", async () => {
+    await ecrireHautsFaits(supabase, scene, [{ kind: "vol", gravity: "notable", victimId: BRAM, victimeTemoin: true }]);
+    expect(hautsFaits).toMatchObject([{ kind: "vol", origin: "engine", proposalId: null, witnessIds: [BRAM, ILSE, MIRA], summary: "Ash a volé Bram." }]);
   });
 });

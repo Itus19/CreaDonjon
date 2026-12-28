@@ -16,7 +16,7 @@ import type { ReperesFiche } from "@/lib/ui/ecranJoueuse";
 import ParticipantCharacterSheet from "@/components/shell/ParticipantCharacterSheet";
 import CombatJoueur from "@/components/shell/combat/CombatJoueur";
 import { zCharacterBlockData } from "@/src/core/schemas/blocks/character";
-import { choixDuRodeur } from "@/lib/ui/rodeurALaTable";
+import { aLeSavoirDuChasseur } from "@/lib/ui/rodeurALaTable";
 import ChooseCharacterScreen from "./ChooseCharacterScreen";
 import { listerPersonnagesTires } from "@/src/server/services/personnagesTires";
 
@@ -118,7 +118,7 @@ export default async function JoueurPersonnagePage({
 
   // V4-173 (esquisse 4A) : le Savoir du chasseur ne se lit que pour une fiche de Chasseur de niveau 3 ou plus.
   const fiche = zCharacterBlockData.safeParse(blocks.find((b) => b.blockType === "character")?.data);
-  const savoirDuChasseur = fiche.success && choixDuRodeur({ classes: fiche.data.classes, choices: fiche.data.choices }).savoir;
+  const savoirDuChasseur = fiche.success && aLeSavoirDuChasseur(fiche.data.classes);
 
   // V4-138 : le bandeau de la Perception transférée ne se lit que pour une fiche qui porte la manifestation.
   const perceptionTransferee = fiche.success && aLaManifestation(fiche.data.choices, PERCEPTION_TRANSFEREE);

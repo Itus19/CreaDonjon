@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import FeuilleDuBas from "@/components/shared/FeuilleDuBas";
 import Tabs from "@/components/shared/Tabs";
+import EtapesDeQuete from "@/components/solo/EtapesDeQuete";
 import { progressionQuete, trierQuetes, type FiltreQuetes } from "@/lib/ui/solo";
 import type { QuestColumnEntry } from "@/lib/solo/types";
 
@@ -12,8 +13,9 @@ import type { QuestColumnEntry } from "@/lib/solo/types";
  * quêtes déjà chargées par la page (`buildQuestColumn`, aucun appel de plus), et
  * une quête touchée s'ouvre en feuille du bas avec ses étapes. La page ne charge
  * que les quêtes actives : « Terminées » est celles dont toutes les étapes sont faites.
+ * `campaignId` (écran solo) : les étapes à cocher soi-même portent une case (V4-24).
  */
-export default function QuetesTelephone({ quests }: { quests: QuestColumnEntry[] }) {
+export default function QuetesTelephone({ quests, campaignId }: { quests: QuestColumnEntry[]; campaignId?: string }) {
   const t = useTranslations("solo");
   const [filtre, setFiltre] = useState<FiltreQuetes>("en_cours");
   const [ouverteId, setOuverteId] = useState<string | null>(null);
@@ -60,13 +62,7 @@ export default function QuetesTelephone({ quests }: { quests: QuestColumnEntry[]
         <FeuilleDuBas titre={ouverte.title} titreVisible onFermer={() => setOuverteId(null)}>
           <div className="flex flex-col gap-2 pb-2">
             {ouverte.giverName && <span className="text-xs text-ink-muted">{t("queteDonneePar", { nom: ouverte.giverName })}</span>}
-            <ul className="flex flex-col gap-1">
-              {ouverte.objectives.map((o) => (
-                <li key={o.id} className={`text-sm ${o.done ? "text-ink-muted line-through" : "text-ink-soft"}`}>
-                  {o.done ? "✓" : "○"} {o.text}
-                </li>
-              ))}
-            </ul>
+            <EtapesDeQuete key={ouverte.id} quete={ouverte} {...(campaignId ? { campaignId } : {})} />
             {ouverte.rewardText && <span className="text-xs text-ink-muted">{t("queteRecompense", { texte: ouverte.rewardText })}</span>}
           </div>
         </FeuilleDuBas>

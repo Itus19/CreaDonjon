@@ -9,7 +9,7 @@ import type { OfferPrice } from "../schemas/blocks/priceList";
 import { denreesAlterees } from "./alterees";
 import { DENREES_ALTEREES, denreeAlteree } from "./denreesAlterees";
 import type { FamilleDeDenree, NiveauDAbondance } from "./familles";
-import { facteurEnBonneMonnaie, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
+import { facteurEnBonneMonnaie, facteurPourQuiVend, horsDesEtals, type CommerceDuMonde, type DenreeAuMarche } from "./prix";
 import { VENTES_SUIVIES_MAX, type Marchandage, type SensDuMarchandage, type VentesRecentes } from "./memoire";
 
 /**
@@ -36,7 +36,7 @@ export interface DenreeEnGros {
  * « Marchandises » du SRD 5.1 (CC-BY), au poids ou à la surface ; les autres
  * sont des prix maison, à la mesure de cette table. Pas de bête : une
  * monture s'achète déjà comme un objet de règle. V4-217 : les drogues suivent
- * en plus la loi de l'État (`DenreeAuMarche.interdite`).
+ * en plus la loi de l'État (`avecLaLoiDesDrogues`).
  */
 export const DENREES_EN_GROS: readonly DenreeEnGros[] = [
   { cle: "ble", famille: "grain", poidsLb: 50, prix: { amount: 5, coin: "sp" } }, // SRD : 1 pc la livre
@@ -87,7 +87,7 @@ export function coursDe(commerce: CommerceDuMonde, siteId: string, denree: Denre
 /** Tous les cours d'une ville, dans l'ordre du catalogue ; vide pour une ville inconnue. Ce qui est en pénurie y est aussi : on le vend cher, on ne l'achète pas. Sauf une denrée altérée : où elle n'arrive pas, personne ne sait qu'elle existe (`coursDe` la cote quand même). V4-217 : ce que la loi interdit n'est au cours d'aucun marché ouvert. */
 export function coursDeLaVille(commerce: CommerceDuMonde, siteId: string): Cours[] {
   const alterees = ALTEREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []).filter((c) => c.niveau !== "penurie");
-  return [...DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []), ...alterees].filter((c) => !c.interdite);
+  return [...DENREES_EN_GROS.flatMap((d) => coursDe(commerce, siteId, d) ?? []), ...alterees].filter((c) => c.politique !== "ban");
 }
 
 // ——— Vendre ———
@@ -237,12 +237,13 @@ export function rumeurDePrix(p: {
   for (const { siteId, km, jour } of proches) {
     if (tropRecente(jour)) continue;
     for (const la of coursDeLaVille(p.commerce, siteId)) {
+      // V4-87 : on ne conseille à personne d'aller vendre ce que l'État interdit là-bas.
       // Une denrée altérée est rare partout : la dire de chaque ville noierait les autres nouvelles.
-      if ((la.niveau !== "penurie" && la.niveau !== "rare") || denreeAlteree(la.denree.cle)) continue;
+      if ((la.niveau !== "penurie" && la.niveau !== "rare") || la.politique === "ban" || denreeAlteree(la.denree.cle)) continue;
       const r: RumeurDePrix = { siteId, denree: la.denree.cle, niveau: la.niveau, jour, km };
       toutes.push(r);
       const chezNous = ici.get(la.denree.cle);
-      if (chezNous && chezNous.niveau !== "penurie" && facteurEnBonneMonnaie(chezNous) < facteurEnBonneMonnaie(la) * REPRISE_EN_GROS) bonnes.push(r);
+      if (chezNous && !horsDesEtals(chezNous) && facteurEnBonneMonnaie(chezNous) < facteurPourQuiVend(la) * REPRISE_EN_GROS) bonnes.push(r);
     }
   }
   const choix = bonnes.length > 0 ? bonnes : toutes;

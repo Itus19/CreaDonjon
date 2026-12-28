@@ -1,4 +1,5 @@
 import "server-only";
+import type { JouerLesOptions } from "@/src/server/services/optionsAuJet";
 import type { DeSaisi } from "@/src/core/dice/deLaTable";
 import { reponseDUnePersonne } from "@/src/server/services/reponseSaisieParLeMj";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -60,6 +61,8 @@ export async function repondreReactionALaTable(
     regle: string;
     reagir: boolean;
     locale: Locale;
+    /** V4-211 : les options au jet du sort suspendu, quand il repart (fournies par la route : cycle d'imports). */
+    jouerLesOptions?: JouerLesOptions;
     /** V4-162 */ tableDice?: readonly DeSaisi[];
     /** V4-197 (Déplacement exaltant) : les places choisies. */
     danse?: { barde: string; allie: { id: string; cle: string } | null; /** V4-197 (Frappes agiles, esquisse A) : frapper d'abord. */ frapper?: boolean };
@@ -92,7 +95,7 @@ export async function repondreReactionALaTable(
     // V4-127 : un personnage contre le sort d'un monstre (le sort attend sur la ligne du monstre) ; la joueuse répond pour le sien.
     if (sortDeMonstreEnAttente(source)) return repondreContresortDuPj(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, callerIsGm, locale: params.locale });
     if (!callerIsGm) return { ok: false, reason: "forbidden" };
-    return repondreContresort(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale });
+    return repondreContresort(supabase, { campaignId: params.campaignId, combat, lignes, reacteur, lanceur: source, userId: params.userId, contrer: params.reagir, locale: params.locale, jouerLesOptions: params.jouerLesOptions });
   }
   // V4-197 (Instruction, Manœuvre tactique ; esquisse A) : l'ordre reçu d'un allié. Un PNJ allié (le MJ répond)
   // frappe de son bloc, ou se replace (le MJ pose son jeton) ; un PJ frappe de son arme, ou danse sur ses places.
@@ -318,7 +321,7 @@ const zSortEnAttente = z.object({ stamp: z.string(), input: targetedRollSchema }
  */
 async function repondreContresort(
   supabase: TypedClient,
-  p: { campaignId: string; combat: CombatRow; lignes: CombatParticipantRow[]; reacteur: CombatParticipantRow; lanceur: CombatParticipantRow; userId: string; contrer: boolean; locale: Locale }
+  p: { campaignId: string; combat: CombatRow; lignes: CombatParticipantRow[]; reacteur: CombatParticipantRow; lanceur: CombatParticipantRow; userId: string; contrer: boolean; locale: Locale; jouerLesOptions?: JouerLesOptions | undefined }
 ): Promise<{ ok: true; faits: string[] } | { ok: false; reason: RefusReactionTable }> {
   const stamp = turnStamp(p.combat.round, p.combat.turn_index);
   const usageLanceur = usageDe(p.lanceur);
@@ -384,7 +387,7 @@ async function repondreContresort(
   } else if (!p.contrer) {
     faits.push(`${p.reacteur.label} laisse passer le sort de ${p.lanceur.label}.`);
   }
-  const lance = await resolveTargetedRoll(supabase, { campaignId: p.campaignId, combatId: p.combat.id, callerId: p.userId, locale: p.locale, input, callerIsGm: true, contresortTranche: true });
+  const lance = await resolveTargetedRoll(supabase, { campaignId: p.campaignId, combatId: p.combat.id, callerId: p.userId, locale: p.locale, input, callerIsGm: true, contresortTranche: true, ...(p.jouerLesOptions ? { jouerLesOptions: p.jouerLesOptions } : {}) });
   if (!lance.ok) faits.push(`Le sort de ${p.lanceur.label} ne part pas (${lance.reason}).`);
   else faits.push(...lance.facts, ...lance.changes);
   return { ok: true, faits };

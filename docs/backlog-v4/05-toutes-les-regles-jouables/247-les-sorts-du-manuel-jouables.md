@@ -114,3 +114,15 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 - Une activation peut reprendre ce que sa règle a fait apparaître (`clears_conjured`) : jouée, elle retire ces lignes des sacs des personnages de la partie. C'est le « les potions non bues disparaissent si vous relancez le sort ».
 - Le chaudron : la potion se choisit au lancer, une variante par potion courante ou peu courante du SRD (guérison, escalade, amitié avec les animaux, respiration aquatique, agrandissement, résistance, poison). Le chaudron est un objet de sort au contact. « Puiser » coûte une action Bonus et fait entrer une fiole dans le sac du lanceur, autant de fois que son modificateur d'incantation (au moins 1, en jeton). La dernière fiole puisée, le sort prend fin.
 - Choix du fil : c'est le lanceur qui puise, puis il donne la fiole à un allié par un échange ordinaire. Le texte laisse un allié puiser lui-même par son action Bonus, mais le jeton n'est porté que par le lanceur.
+
+### Lot 12 — Portail arcanique (28 décembre)
+
+- Les deux portails sont deux objets du même sort (`summon` de deux exemplaires), posés sur le plan comme les autres objets de sort. Choix du fil : le second n'est pas contraint à 3 m du lanceur, on le pose à la main.
+- Une arrivée de téléportation de plus, `to: "linked_object"` (`triggers.ts`). Le passage se tranche dans `portail.ts` : au contact (1,5 m) d'un portail, on sort dans l'espace libre le plus proche de l'autre, car le portail lui-même compte comme pris. Trop loin, ou sans les deux portails posés : refusé. Le jeton du lanceur accorde « Franchir le portail », sans action, dans son mouvement.
+- Choix du fil : la face ouverte n'est pas tenue, on entre de n'importe quel côté, et l'action Bonus qui la tourne n'a donc rien à faire.
+- Limite restante, inscrite au relevé : seul le lanceur franchit par le moteur. Une autre créature passe à la main du MJ, et les PNJ du solo ne s'en servent pas.
+
+### Lot 13 — Châtiment du ban (28 décembre)
+
+- Une marque de plus, `dans_un_demi_plan` (`MARQUE_DEMI_PLAN`, `declencheursDeMonstre.ts`) : la créature qui la porte est seule dans son demi-plan, et personne ne l'atteint ni n'est atteint par elle. C'est l'abri total que lisent déjà l'engloutissement et le Plan Éthéré, en solo comme sur le plan de la table (`abriTotalDEngloutissement`). À la table, les sorts et les attaques ciblées la refusent comme une créature éthérée (`horsDAtteinteEthere`).
+- Châtiment du ban : la bannie porte Neutralisé et la marque tant que l'effet dure. La marque tombe avec l'effet, et la créature reparaît à sa place.

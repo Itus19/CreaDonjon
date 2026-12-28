@@ -9,6 +9,8 @@ import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
+import { passageDuPortail } from "./portail";
+import { abriTotalDEngloutissement } from "./declencheursDeMonstre";
 import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } from "./conduite";
 import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
 import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
@@ -225,5 +227,29 @@ describe("V4-247 — un objet qui apparaît dans le sac (Chaudron bouillonnant d
   it("l'activation qui reprend ce que sa règle a fait apparaître se valide", () => {
     const bloc = { activations: [{ id: "c", label: { fr: "C" }, cost: { action: "magic", resources: [] }, targets: { kind: "self" }, clears_conjured: true, effects: [{ action: "give_item", who: "self", item: "potion-of-healing" }], variants: null }], durable_effects: [] };
     expect(zActivationBlockData.safeParse(bloc).success).toBe(true);
+  });
+});
+
+describe("V4-247 — passer d'un portail à l'autre (Portail arcanique)", () => {
+  const portails = [{ id: "p1", pos: { x: 0, y: 0 } }, { id: "p2", pos: { x: 60, y: 0 } }];
+  it("au contact de l'un, sort à côté de l'autre, dans une place libre", () => {
+    const r = passageDuPortail({ ici: { x: 1.5, y: 0 }, portails, autres: [] });
+    expect(r.ok && r.par).toBe("p2");
+    expect(r.ok && Math.abs(r.vers.x - 60) <= 1.5 && Math.abs(r.vers.y) <= 1.5 && !(r.vers.x === 60 && r.vers.y === 0)).toBe(true);
+  });
+  it("trop loin des deux, ou un seul portail : refusé", () => {
+    expect(passageDuPortail({ ici: { x: 9, y: 0 }, portails, autres: [] })).toEqual({ ok: false, raison: "trop_loin" });
+    expect(passageDuPortail({ ici: { x: 0, y: 0 }, portails: portails.slice(0, 1), autres: [] })).toEqual({ ok: false, raison: "deux_portails" });
+  });
+});
+
+describe("V4-247 — bannie dans un demi-plan (Châtiment du ban)", () => {
+  it("ni atteinte ni atteignant, sauf elle-même", () => {
+    const bannie = { id: "g", conditions: ["incapacitated", "dans_un_demi_plan"] };
+    const pj = { id: "pj", conditions: [] };
+    expect(abriTotalDEngloutissement(pj, bannie)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, pj)).toBe(true);
+    expect(abriTotalDEngloutissement(bannie, bannie)).toBe(false);
+    expect(abriTotalDEngloutissement(pj, { id: "o", conditions: [] })).toBe(false);
   });
 });

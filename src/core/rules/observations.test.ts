@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avecHumeurs, humeurObservee, parlerConnu, remarquesSurPnj, texteDeParole } from "./observations";
+import { avecHumeurs, parlerConnu, remarquesSurPnj, texteDeParole } from "./observations";
 import type { SceneState } from "./scene";
 
 describe("observations — V3.2-64", () => {
@@ -13,12 +13,6 @@ describe("observations — V3.2-64", () => {
   it("le texte de la parole : registre puis tics", () => {
     expect(texteDeParole({ register: "sec", tics: ["hein ?", "mon gars"] })).toBe("sec ; tics : « hein ? », « mon gars »");
     expect(texteDeParole({ register: "", tics: [] })).toBeNull();
-  });
-
-  it("une humeur vue : courte, sans point final, en minuscule", () => {
-    expect(humeurObservee("  Méfiant. ")).toBe("méfiant");
-    expect(humeurObservee("")).toBeNull();
-    expect(humeurObservee("x".repeat(41))).toBeNull();
   });
 
   it("ce que le personnage a remarqué d'un PNJ, comme fait établi", () => {

@@ -1,0 +1,162 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/src/types/database";
+import { defaultBlockData } from "@/src/core/schemas/blocks/registry";
+import { emptyScene, type SceneState } from "@/src/core/rules/scene";
+
+/** V4-21 — Câblage : quelle scène s'écrit, quelle fiche, quel fait part au journal. Les tirages sont testés dans `src/core/rules/presentsDuTour.test.ts`. */
+
+vi.mock("server-only", () => ({}));
+const ODON = "0d000000-0000-4000-8000-000000000001";
+const LOUP = "10000000-0000-4000-8000-000000000002";
+const PJ = "b0000000-0000-4000-8000-000000000003";
+
+let scene: SceneState;
+let admin: boolean;
+let blocs: { id: string; entity_id: string; block_type: string; data: unknown; version: number; display: unknown; visibility_level: string; visibility_scope_id: null }[];
+let attitudes: { source_entity_id: string; axes: unknown; shown_axes: unknown }[];
+let etats: { entity_id: string; state: unknown }[];
+let evenements: { payload: Record<string, unknown> }[];
+const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+let parole: { texte: string; annonce?: string } | null;
+
+vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
+vi.mock("@/src/server/repos/sceneStates", () => ({ getSceneState: async () => scene, putSceneState: async (_s: unknown, p: { state: SceneState }) => void ecritures.scenes.push(p.state) }));
+vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => 42 }));
+vi.mock("@/src/server/repos/entities", () => ({ listEntitiesByIds: async (_s: unknown, ids: string[]) => [{ id: ODON, name: "Odon Barrique" }, { id: LOUP, name: "Loup" }].filter((e) => ids.includes(e.id)) }));
+vi.mock("@/src/server/repos/npcKnowledge", () => ({ listNpcKnowledge: async () => [] }));
+vi.mock("@/src/server/services/parolesDuTour", () => ({
+  direLaParole: async (_s: unknown, _p: unknown, t: { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }) => (ecritures.tablees.push(t), parole),
+}));
+vi.mock("@/src/server/services/turnContext", () => ({ knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]) }));
+vi.mock("@/src/server/repos/blocks", () => ({ listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) => blocs.filter((b) => ids.includes(b.entity_id) && types.includes(b.block_type)) }));
+vi.mock("@/src/server/repos/psyche", () => ({ listAttitudesTowardTarget: async () => attitudes }));
+vi.mock("@/src/server/repos/runtimeState", () => ({ listRuntimeStatesForCampaign: async () => etats }));
+vi.mock("@/src/server/repos/entityFacetDiscoveries", () => ({ listFacetDiscoveries: async () => new Map() }));
+vi.mock("@/src/server/services/facetDiscoveries", () => ({ revealFacets: async (_s: unknown, p: { entityId: string; facets: string[] }) => void ecritures.facettes.push([p.entityId, ...p.facets]) }));
+vi.mock("@/src/server/services/narratedItems", () => ({ addNarratedItem: async (_s: unknown, p: { name: string }) => (ecritures.objets.push(p.name), { ok: true, itemId: "recit-0", added: true }) }));
+vi.mock("@/src/server/services/npcChecks", () => ({ jouerJetDePnj: async (_s: unknown, p: unknown) => (ecritures.jets.push(p), "Issue décidée par le moteur : réussite.") }));
+vi.mock("@/src/server/services/scenePlan", () => ({
+  planDeLaPiece: async () => ({ plan: { width: 6, depth: 5, exits: [{ to: "dehors", side: "south", at: 2, width: 1 }], furniture: [{ id: "c", landmark: "le comptoir", x: 1, y: 1, w: 2, d: 1 }], unplaced: [] }, spaceKey: "@lieu", rooms: [] }),
+  positionDuPj: () => null,
+}));
+vi.mock("@/src/server/services/sceneSketches", () => ({ drawSketchForScene: async (_s: unknown, p: unknown) => (ecritures.tires.push(p), { ok: true, anchored: false, sketch: { name: "La personne à la cicatrice", trait: "garde, une cicatrice" } }) }));
+vi.mock("@/src/server/services/blocks", () => ({
+  updateBlockContent: async (_s: unknown, p: { data: { speech?: unknown } }) => (ecritures.blocs.push(p), { ok: true }),
+  createBlockWithData: async (_s: unknown, p: Record<string, unknown>) => (ecritures.crees.push(p), { ok: true }),
+}));
+vi.mock("@/src/server/repos/sessions", () => ({
+  listRecentEventsByKind: async () => evenements,
+  nextEventSeq: async () => 9,
+  insertSessionEvent: async (_s: unknown, p: { payload: Record<string, unknown> }) => (evenements.push(p), { id: "ev" }),
+  findEventDuTour: async (_s: unknown, _session: string, _kind: string, id: string) => evenements.find((e) => e.payload.du_tour === id) ?? null,
+}));
+
+const { faitsDesPresents, presentsDuTour } = await import("./presentsDuTour");
+const supabase = {} as SupabaseClient<Database>;
+const base = { worldId: "w", campaignId: "c", sessionId: "s", eventId: "tour-1", playerEntityId: PJ, callerId: "u", text: "Je demande au vieux buveur ce qu'il sait.", entre: false, sansRecit: false };
+const bloc = (entity_id: string, block_type: string, data: unknown) => ({ id: `${block_type}-1`, entity_id, block_type, data, version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null });
+const fiche = (creature_type: string) => ({ ...(defaultBlockData("statblock") as Record<string, unknown>), creature_type });
+
+beforeEach(() => {
+  admin = true;
+  parole = null;
+  scene = { ...emptyScene("taverne", { day: 1, hour: 19, minute: 0 }), present: [{ entityId: PJ, zone: "engaged" }, { entityId: ODON, zone: "near" }] };
+  blocs = [bloc(ODON, "infobox", { __v: 1, entries: [] })];
+  attitudes = [];
+  etats = [];
+  evenements = [];
+  for (const liste of Object.values(ecritures)) liste.length = 0;
+});
+
+describe("presentsDuTour", () => {
+  it("fait réagir la personne à qui l'on parle, sous le nom que le personnage lui connaît", async () => {
+    const r = await presentsDuTour(supabase, base);
+    expect(r.faits[0]).toMatch(/^Le vieux buveur .+, l'air .+\. Sa façon de parler : /);
+    expect(r.sceneARelire).toBe(true);
+    expect(ecritures.scenes[0]!.present[1]!.disposition).toBeTruthy();
+  });
+
+  it("garde les faits au journal : le même tour raconté autrement les relit", async () => {
+    const r = await presentsDuTour(supabase, base);
+    expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
+    expect(await faitsDesPresents(supabase, "s", "autre")).toEqual([]);
+    expect(evenements[0]!.payload).toMatchObject({ source: "presents", changes_text: [] });
+    expect(evenements[0]!.payload).not.toHaveProperty("from_event");
+  });
+
+  it("sans récit, les faits se lisent dans la ligne du tour", async () => {
+    const r = await presentsDuTour(supabase, { ...base, sansRecit: true });
+    expect(evenements[0]!.payload.changes_text).toEqual(r.faits);
+  });
+
+  it("garde la façon de parler tirée sur la fiche, et la révèle ; celle du wiki l'emporte", async () => {
+    blocs.push(bloc(ODON, "statblock", fiche("Humanoid")));
+    await presentsDuTour(supabase, base);
+    expect(ecritures.crees).toMatchObject([{ blockType: "personality", visibilityLevel: "gm" }]);
+    expect(ecritures.facettes).toEqual([[ODON, "speech"]]);
+
+    ecritures.crees.length = 0;
+    blocs.push(bloc(ODON, "personality", { __v: 1, poles: [], speech: { register: "sec comme un coup de trique", tics: [] } }));
+    const r = await presentsDuTour(supabase, base);
+    expect(r.faits[0]).toContain("sec comme un coup de trique");
+    expect([...ecritures.crees, ...ecritures.blocs]).toEqual([]);
+  });
+
+  it("montre la façade du MJ, jamais ce qui est ressenti", async () => {
+    attitudes = [{ source_entity_id: ODON, axes: { friendship_hostility: -90 }, shown_axes: { friendship_hostility: 60 } }];
+    expect((await presentsDuTour(supabase, base)).faits[0]).toMatch(/l'air (amical|chaleureux)\./);
+  });
+
+  it("laisse en paix les bêtes, les assommés, ceux qu'un état fige, ceux qui suivent leur maître", async () => {
+    const muet = async () => (await presentsDuTour(supabase, base)).faits;
+    scene.present[1] = { entityId: LOUP, zone: "near" };
+    blocs = [bloc(LOUP, "statblock", fiche("Beast"))];
+    expect(await muet()).toEqual([]);
+    scene.present[1] = { entityId: ODON, zone: "near", disposition: "compagnon" };
+    expect(await muet()).toEqual([]);
+    scene.present[1] = { entityId: ODON, zone: "near" };
+    scene.assommes = [{ entityId: ODON, locationId: "taverne", reveil: { day: 1, hour: 20, minute: 0 }, zone: "near" }];
+    expect(await muet()).toEqual([]);
+    expect(evenements).toEqual([]);
+  });
+
+  it("rien en combat, rien pour qui n'est pas MJ de son monde", async () => {
+    scene.activeCombatId = "combat";
+    expect(await presentsDuTour(supabase, base)).toEqual({ faits: [], sceneARelire: false });
+    scene.activeCombatId = null;
+    admin = false;
+    expect(await presentsDuTour(supabase, base)).toEqual({ faits: [], sceneARelire: false });
+  });
+
+  it("dit le décor en entrant, d'après le plan", async () => {
+    const r = await presentsDuTour(supabase, { ...base, text: "J'entre.", entre: true });
+    expect(r.faits[0]).toBe("Ce qui se remarque en entrant : le comptoir ; une sortie, au sud, vers l'extérieur.");
+  });
+
+  it("fait naître la personne qu'on appelle, et personne sur la route", async () => {
+    const r = await presentsDuTour(supabase, { ...base, text: "J'appelle un garde !" });
+    expect(ecritures.tires).toMatchObject([{ role: "garde" }]);
+    expect(r.faits.at(-1)).toBe("À l'appel du personnage, une personne entre dans la scène : La personne à la cicatrice (garde, une cicatrice).");
+  });
+
+  it("joue la tentative avant le récit, avec le dé du moteur, et la garde avec les faits", async () => {
+    blocs.push(bloc(ODON, "statblock", fiche("Humanoid")));
+    attitudes = [{ source_entity_id: ODON, axes: { trust_distrust: -50 }, shown_axes: null }];
+    let i = 0;
+    while (ecritures.jets.length === 0 && i < 60) await presentsDuTour(supabase, { ...base, text: "J'attends.", eventId: `t${++i}` });
+    expect(ecritures.jets).toMatchObject([{ npcId: ODON, npcName: "Le vieux buveur", action: "jauger", onPc: { pcEntityId: PJ } }]);
+    expect(await faitsDesPresents(supabase, "s", `t${i}`)).toContain("Issue décidée par le moteur : réussite.");
+  });
+
+  it("V4-22 — ce que l'un d'eux dit rejoint les faits et le journal ; un rendez-vous annoncé se retient pour ne pas se redire", async () => {
+    parole = { texte: "Le vieux buveur annonce un rendez-vous.", annonce: "odon|105|fanal" };
+    blocs = [bloc(ODON, "statblock", fiche("Humanoid")), bloc(ODON, "personality", { ...(defaultBlockData("personality") as object), limits: ["Ne supporte pas le mensonge"] })];
+    const r = await presentsDuTour(supabase, base);
+    expect(r.faits.at(-1)).toBe(parole.texte);
+    expect(ecritures.tablees[0]!.presents[0]).toMatchObject({ confidences: [{ repere: "limit:0", texte: "Ne supporte pas le mensonge" }], sait: [] });
+    expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
+    await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
+    expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
+  });
+});

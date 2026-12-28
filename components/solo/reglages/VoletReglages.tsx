@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import ReglagesPartie, { type ValeursReglagesPartie } from "./ReglagesPartie";
 import { enregistrerReglagesTable } from "@/lib/ui/reglesActives";
-import { mergeRecit } from "@/src/core/campaigns/recit";
+import { useSoloContexte } from "@/components/solo/SoloContexte";
+import { iaPropose, mergeRecit } from "@/src/core/campaigns/recit";
 import type { CampaignTableSettingsPatch } from "@/src/core/campaigns/tableSettings";
 
 /** Ce que le volet lit sans le changer : la graine et le monde de départ (V3.2-89, 90). */
@@ -26,6 +27,7 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
   const [occupe, setOccupe] = useState(false);
   const [etat, setEtat] = useState<"rien" | "enregistre" | string>("rien");
   const [copiee, setCopiee] = useState(false);
+  const { definirIaClasse } = useSoloContexte();
 
   async function changer(patch: CampaignTableSettingsPatch) {
     const avant = valeurs;
@@ -49,6 +51,8 @@ export default function VoletReglages({ campaignId, initial, lecture }: { campai
       return;
     }
     setEtat("enregistre");
+    // V4-25 : la barre d'intention demande elle-même le test dès que l'IA ne fait plus que conter.
+    if (patch.recit) definirIaClasse(iaPropose(mergeRecit(avant.recit, patch.recit)));
   }
 
   async function copierGraine() {

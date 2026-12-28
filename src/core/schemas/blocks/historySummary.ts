@@ -1,5 +1,7 @@
 import { MARCHES_AUX_CAPTIFS, PART_ASSERVIE_MAX, zLoiDeServitude } from "../../worldgen/servitude";
 import { CLASSES, CLES_D_INSTITUTIONS, INSTITUTIONS_MAX, ORIGINES_D_INSTITUTION } from "../../worldgen/societe";
+import { FAMILLES_DE_DENREES } from "../../economie/familles";
+import { POLITIQUES } from "../../economie/politiques";
 import { ELIGIBLES, LOIS_DE_SUCCESSION, RAISONS_DE_CRISE } from "../../worldgen/succession";
 import { NATURES_DE_RUINE } from "../../worldgen/milieu";
 import { z } from "zod";
@@ -193,6 +195,11 @@ export const zHistoryPresent = z.object({
    * ont commencé à rogner leurs pièces. Absent d'un résumé écrit avant ce ticket.
    */
   money: z.array(z.tuple([zId, z.number().min(1).max(4), z.string().min(1).max(200)])).max(2_000).optional(),
+  /**
+   * V4-87 (spec §28) — les édits en vigueur : `[État, rang de la politique, rang de la famille de denrées, année]`.
+   * Absent quand aucun État n'en a, et d'un résumé écrit avant ce ticket.
+   */
+  edicts: z.array(z.tuple([zId, z.number().int().min(0).max(POLITIQUES.length - 1), z.number().int().min(0).max(FAMILLES_DE_DENREES.length - 1), zAnnee])).max(6_000).optional(),
   /**
    * V4-217 (spec §13.5) — par État, le statut de ses quatre commerces de
    * l'ombre (rangs de `STATUTS_LEGAUX`, dans l'ordre de
