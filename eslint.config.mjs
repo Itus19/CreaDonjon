@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Rapport genere par `npm run test:coverage`, jamais suivi par Git.
     "coverage/**",
+    // Copie d'un code tiers (V4-244), jamais retouchee a la main.
+    "public/azgaar/**",
     // Worktrees Git poses par les sessions d'agent (`.git/info/exclude` les
     // cache deja a Git, mais ESLint parcourt le disque, pas l'index) : ce
     // sont des COPIES du depot, avec leur propre `eslint.config.mjs`. Sans

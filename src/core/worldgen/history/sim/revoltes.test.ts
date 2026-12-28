@@ -5,7 +5,7 @@ import { indexerMonde } from "./monde";
 import { runSimulation } from "./pas";
 
 const GRAINES = [1, 2, 3, 4, 5, 6];
-const CAUSES = ["conquete", "effondrement", "annexion"];
+const CAUSES = ["conquete", "effondrement", "annexion", "union"];
 
 describe("révoltes, sécessions, effondrements (graines fixes)", () => {
   it("après une sécession, le nouvel État a une capitale qu'il tient et des voisins", () => {
