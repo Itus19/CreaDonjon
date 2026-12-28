@@ -3,6 +3,7 @@ import * as Co from "./couches";
 import { oublierLesGuerresLues, pairKey, type GuerreSim, type WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
 import { facteurDeGuerre } from "./moeurs";
+import { rapportDesFois } from "./religions";
 import { oubliDeLaVille } from "./longevite";
 import type { MondeSim } from "./monde";
 import type { AbstractWorld } from "../../world";
@@ -47,6 +48,9 @@ const RAPPORT_MAX = 2;
 const DISETTE_PART = 0.25;
 /** V4-40 — le voisin a du métal, du sel ou des gemmes que l'on n'a pas chez soi. */
 const CONVOITISE = 1.2;
+/** V4-52 — l'un des deux persécute la foi de l'autre : la guerre n'en vient qu'un peu plus souvent, mais c'est au nom de la foi qu'on la déclare. */
+const GUERRE_DE_FOI = 1.1;
+const FOI_INVOQUEE = 1.5;
 /** Au-dessus de 0,6, deux États sont alliés ; l'allié entre en guerre avec la chance `relation`. */
 const ALLIANCE = 0.6;
 /** Au plus deux guerres à la fois par État. */
@@ -146,7 +150,7 @@ export function forceDe(pop: number, tresor: number, stabilite: number): number 
  * La chance par an qu'un État `a` déclare la guerre à son voisin `b` (pur),
  * et le facteur le plus lourd, qui en est la cause.
  */
-export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; convoitise?: boolean }): {
+export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune: number; disette: boolean; relation: number; expansionnisme: number; convoitise?: boolean; foi?: boolean }): {
   chance: number;
   cause: NonNullable<GuerreSim["cause"]>;
 } {
@@ -167,6 +171,10 @@ export function chanceDeGuerre(termes: { forceA: number; forceB: number; rancune
   peser("hostilite", 1 - termes.relation);
   peser("expansion", termes.expansionnisme);
   if (termes.convoitise) peser("convoitise", CONVOITISE);
+  if (termes.foi) {
+    chance *= GUERRE_DE_FOI;
+    if (FOI_INVOQUEE > pire) cause = "foi";
+  }
   return { chance, cause };
 }
 
@@ -693,8 +701,11 @@ export function stepGuerres(state: WorldSimState, year: number, graine: number, 
         if (state.states[s].stabilite > SUZERAIN_FORT && state.states[v].stabilite <= state.states[s].stabilite) continue;
       }
       const disette = (x: number, y: number) => tp.villes[x] > 0 && tp.affamees[x] / tp.villes[x] > DISETTE_PART && tp.affamees[y] === 0;
-      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: (tresors[b] & ~tresors[a]) !== 0 });
-      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: (tresors[a] & ~tresors[b]) !== 0 });
+      // V4-52 : deux trônes de foi différente, dont l'un au moins persécute celle de l'autre.
+      const [fa, fb] = [state.religions?.religionDEtat[a] ?? -1, state.religions?.religionDEtat[b] ?? -1];
+      const foi = fa >= 0 && fb >= 0 && fa !== fb && (rapportDesFois(state, tp.capitale[a], a, fb) === "persecution" || rapportDesFois(state, tp.capitale[b], b, fa) === "persecution");
+      const ab = chanceDeGuerre({ forceA: t.force[a], forceB: t.force[b], rancune: ra, disette: disette(a, b), relation, expansionnisme: 1, convoitise: (tresors[b] & ~tresors[a]) !== 0, foi });
+      const ba = chanceDeGuerre({ forceA: t.force[b], forceB: t.force[a], rancune: rb, disette: disette(b, a), relation, expansionnisme: 1, convoitise: (tresors[a] & ~tresors[b]) !== 0, foi });
       const k = a * S + b;
       const u = tirage(graine, k, 0);
       // V3.2-192 : dans la fenêtre, la chance est multipliée par `1 + 2 × gain` (la part des villes frontalières de l'autre

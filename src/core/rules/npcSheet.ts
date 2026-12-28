@@ -68,6 +68,7 @@ export const NPC_SHEET_BY_ARCHETYPE: Readonly<Record<string, NpcSheetKey>> = {
   figure_fondateur: "noble",
   figure_heros: "priest",
   figure_guide: "scout",
+  figure_prophete: "priest",
 };
 
 const DEFAULT_SHEET: NpcSheetKey = "commoner";

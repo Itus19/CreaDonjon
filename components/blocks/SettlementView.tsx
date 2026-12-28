@@ -1,3 +1,4 @@
+import { direLaFoi, direLesEcarts } from "@/src/core/worldgen/courants";
 import { useTranslations } from "next-intl";
 import { phraseDuTrone, phraseDuTrouble } from "@/src/core/worldgen/succession";
 import { NOM_DE_RESSOURCE, RUINES_DE_TERRE } from "@/src/core/worldgen/milieu";
@@ -38,6 +39,7 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
   const traces = data.history_present?.traces ?? [];
   const loi = loiDeLaVille(data);
   const violence = violenceDeLaVille(data, null, loi);
+  const fois = data.history_present?.faiths ?? [];
   const marques = data.history_present?.scars ?? [];
   const libelle = "text-xs font-semibold uppercase tracking-wide text-ink-muted";
   return (
@@ -94,6 +96,24 @@ export default function SettlementView({ data }: { data: SettlementBlockData }) 
           </ul>
         </dd>
       </div>
+      {fois.length > 0 && (
+        <div className="contents">
+          <dt className={libelle}>{t("foi")}</dt>
+          <dd>
+            <ul className="space-y-0.5">
+              {fois.map((f) => (
+                <li key={f.id} className="text-ink">
+                  {direLaFoi(f)}{" "}
+                  <span className="text-ink-muted">
+                    · {t(`foiStatuts.${f.status}`)}
+                    {f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </dd>
+        </div>
+      )}
       {traces.length > 0 && (
         <div className="contents">
           <dt className={libelle}>{t("traces")}</dt>

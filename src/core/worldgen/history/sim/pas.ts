@@ -17,7 +17,7 @@ import { calculerCommerce, finishEconomie, stepEconomie, travailEconomie, type T
 import { monnaieDeDepart, stepMonnaie } from "./monnaie";
 import { debutDeLaConvergence, planPopulation, stepPopulation, travailPopulation, type TravailPopulation } from "./population";
 import { travailMigrations } from "./migrations";
-import { religionsInitiales, stepReligions, travailReligions, type TravailReligions } from "./religions";
+import { religionsInitiales, stepCourants, stepReligions, travailReligions, type TravailReligions } from "./religions";
 import { moeursInitiales, stepMoeurs, travailMoeurs, type TravailMoeurs } from "./moeurs";
 import { reponsesInitiales, stepReponses, travailReponses, type TravailReponses } from "./reponses";
 import { stepViolences, travailViolences, violencesInitiales, type TravailViolences } from "./violences";
@@ -178,7 +178,10 @@ const reponses: Step = (state, year, { world, monde, travailReponses: t, journal
 const violences: Step = (state, year, { world, monde, travailViolences: t, travailGuerres, journal, emit }) =>
   stepViolences(state, year, graineDeLAnnee(world.seed, "violences", year), monde, travailGuerres.murailles, t, journal, emit);
 
-const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, convergence };
+// V4-52 : la vie des courants, une fois l'année écrite : une crise, une succession, une conquête peuvent en faire naître un.
+const courants: Step = (state, year, { world, monde, travailReligions: t, journal, emit }) => stepCourants(state, year, graineDeLAnnee(world.seed, "courants", year), monde, t, journal, emit);
+
+const STEPS: Record<Couche, Step> = { climat, terres, catastrophes, recoltes, population, nature, economie, monnaie, politique, regnes, guerres, religions, moeurs, reponses, violences, courants, convergence };
 
 /** Les guerres de la carte, à leur date : des faits imposés, hors des couches. */
 function ancres(year: number, { world, emit }: Context, startYear: number): void {
@@ -365,6 +368,7 @@ function sansConvergence(ctx: Context): void {
 function unAn(state: WorldSimState, year: number, ctx: Context, actives: ReadonlySet<Couche>, startYear: number, chrono?: Partial<Record<Couche, number>>): void {
   ctx.travailReponses.debutDuJournal = ctx.journal.length;
   ctx.travailViolences.debutDuJournal = ctx.journal.length;
+  ctx.travailReligions.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;

@@ -132,6 +132,8 @@ Au-delà des souverains (option c, V3.2-200), le moteur fait naître des **figur
 
 ### 5.8 Plus tard : religions, légendes, artefacts (couche 4)
 
+Les schismes de cette première version sont remplacés par la vie des courants (§25, V4-52).
+
 Les religions d'Azgaar se répandent avec les peuples et les conquêtes, se divisent (schismes) ; les faits les plus marquants deviennent des légendes, certains objets des artefacts. Un ticket à part (V3.2-199), après les autres.
 
 ## 6. Tenir le présent (option A)
@@ -233,7 +235,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -630,7 +632,7 @@ Six petites listes : débuts de syllabe, voyelles, fins de syllabe, et des termi
 - Les règnes, les maisons et les figures de l'histoire, avant et après le présent.
 - Le tirage de secours d'une personne croisée ou d'un enfant né en jeu : la langue du peuple le plus nombreux de la ville où l'on est (`history_present.tongue`). Les tables de noms du monde, quand le MJ en a, l'emportent toujours.
 - Un nom déjà donné ne change pas. Un monde plus ancien garde les siens ; ses règnes suivants prennent la langue de leur État.
-- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. V4-52 y puisera pour les siens.
+- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. Un courant né dans l'histoire (§25) prend le nom de sa ville.
 
 ### 16.4 Les villes qui changent de nom
 
@@ -979,3 +981,59 @@ Les violences sexuelles n'existent que dans la troisième couche : un fait du pa
 ### 24.6 Mesures (Anteau, 2 000 ans)
 
 968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).
+
+## 25. Les courants religieux (V4-52, 28 décembre)
+
+Une religion est une **famille de courants** qui naissent, vivent côte à côte et durent jusqu'au présent. Code : `src/core/worldgen/courants.ts` (les données et les phrases), `history/sim/religions.ts` (la vie des courants).
+
+### 25.1 Un arbre
+
+Chaque courant a une mère ; sa famille est la religion au bout de la chaîne (`racine`). Une ville a des parts de courants. Sa famille première est celle qui réunit le plus de fidèles, son courant premier le plus suivi de cette famille.
+
+**La carte donne la famille d'une ville, jamais ses courants.** Dans la fenêtre de convergence (§12.5), la famille de la carte remonte à 60 % de la ville au moins, et ses courants gardent leurs proportions : aucun ne disparaît pour rejoindre le présent.
+
+### 25.2 Ce qui fait naître un courant
+
+La couche `courants` passe en fin d'année : elle lit ce que toutes les autres ont écrit. On répond à un schisme (§15) l'année suivante.
+
+| Motif | Fait d'une autre couche | Chance | Qui suit |
+|---|---|---|---|
+| guerre | deux États de même courant en guerre depuis cinq ans | 0,06 par an | un des deux royaumes |
+| chute | un État tombe | 0,3 | ses villes |
+| pouvoir | un État naît, une succession se dispute | 0,05 | le royaume : il veut son propre clergé |
+| peuple | une ville passe sous un maître d'un autre peuple | 0,12 | elle, et ses voisines du même peuple |
+| crise | une réponse qui remue la foi (culte de pénitence, culte nouveau, tribunal, foi perdue, sacrifices) | 0,03 | la moitié des fidèles des villes touchées |
+| exode | des gens arrivent en ville | 0,012 | la moitié des fidèles de leurs villes d'accueil |
+| mœurs | deux cours de même courant s'écartent de 15 % ou plus (§14) | 0,004 par an | le royaume qui s'éloigne |
+
+**Plus une foi est grande, plus elle se divise** (`chanceDeDivision`) : la chance monte avec sa part des fidèles, ses États et ses peuples (×4 au plus), et tombe à zéro quand la famille compte déjà trop de courants pour sa taille. Au plus 48 naissances par histoire, réparties sur les siècles.
+
+Un courant né d'une crise, d'un exode ou des mœurs a une figure (« prophète », `figures.ts`) : quelqu'un a prêché.
+
+### 25.3 Ce qui le distingue
+
+Deux ou trois écarts avec sa mère, tirés d'une liste fermée de dix-neuf (`ECARTS`) : le rite, le clergé, le trône, la richesse, les armes, les étrangers, la magie, la langue des prières, le jeûne, le mariage des prêtres. Le motif et les mœurs du lieu pèsent sur le tirage ; deux écarts contraires ne vont jamais ensemble. Chacun pousse lentement les mœurs des villes où son courant est le premier. La liste ne s'allonge que par la fin : les données gardées la citent par rang.
+
+### 25.4 Les rapports entre fois
+
+Ce qu'un trône fait d'une autre foi (`rapportDesFois`) vient des mœurs de sa cour, de la parenté des deux courants, de leurs écarts contraires et de sa loi (paix des cultes, tribunal de la foi, lois d'exception).
+
+| Rapport | Glissement vers la foi du trône | Elle s'arrête à |
+|---|---|---|
+| entente | ×0,3 | 60 % de la ville |
+| mépris | ×1 | 85 % |
+| persécution | ×3 | 97 % |
+
+Un peuple qui n'est pas celui de la cour garde mieux ses prières : ×0,4, et 65 % au plus sans persécution. Une foi persécutée par le voisin est une cause de guerre (`foi`). Un courant jeune gagne pendant deux siècles sur les siens, jamais sur une autre foi. Une religion organisée convertit d'autant moins qu'elle est déjà grande ou divisée : c'est le frein à la boule de neige.
+
+Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fidèles), **rentrer dans sa mère** (vieux, petit, sans trône et sans rien qui les oppose) ou **devenir une religion à part** (trois siècles, un trône, un quart de sa famille).
+
+### 25.5 En jeu
+
+- **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.
+- **Les gens** : une personne calculée a sa foi (`foiDeLaPersonne`), la même à chaque visite. Le récit reçoit, réservé au MJ, les courants de la ville et la foi de trois présents au plus, quand elle n'est pas celle de tout le monde ; une foi persécutée ne se dit jamais d'elle-même. Une fiche écrite à la main n'en reçoit pas.
+- **La frise** : le genre « Religion » (`faith`, signe « ∴ », violet), dans sa propre famille « croyances ».
+
+### 25.6 Bornes et mesures
+
+À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.

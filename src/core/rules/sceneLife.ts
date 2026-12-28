@@ -1,3 +1,4 @@
+import { direLaFoi, direLesEcarts, foiDeLaPersonne } from "../worldgen/courants";
 import { nouvellesEnAvance, phraseDeLIgnorance } from "../worldgen/nouvelles";
 import { phraseDuTrone, phraseDuTrouble } from "../worldgen/succession";
 import { ageDeLOccupant, especeDe, temoinsParmi } from "../worldgen/history/temoins";
@@ -353,6 +354,33 @@ export function secretDeLaViolence(scene: SceneState | null, annee: number | nul
     ...(marques.length > 0 ? [{ name: "Ce qui a marqué la ville", text: `${marques.join(" ")} Les murs, les noms des rues et les vieilles rancunes le rappellent encore.` }] : []),
     ...passes.slice(0, PASSES_DITS),
   ];
+}
+
+/** Au plus tant de présents dont la foi se dit en un tour. */
+const FOIS_DITES = 3;
+
+/**
+ * V4-52 (specs/histoire-du-monde.md §25) — ce qu'on croit ici, réservé au MJ :
+ * les courants de la ville, ceux qui s'y cachent, et la foi de quelques
+ * présents. Une foi cachée ne se dit jamais d'elle-même.
+ */
+export function secretDesFois(scene: SceneState | null, pnj: readonly { entityId: string; name: string; age: number | null }[] = []): { name: string; text: string }[] {
+  const life = scene?.life;
+  const present = life && life.locationId === scene.locationId ? life.settlement.history_present : undefined;
+  const fois = present?.faiths ?? [];
+  if (!scene || !life || !present || fois.length === 0) return [];
+  const [premiere, ...autres] = fois;
+  const usages = direLesEcarts(premiere!.ways);
+  const lignes = [
+    `La foi la plus suivie : ${direLaFoi(premiere!)}${usages ? ` ; ${usages}` : ""}.`,
+    ...autres.map((f) => `${f.status === "hidden" ? "Pourchassé, on le pratique en cachette" : "Admis à côté"} : ${direLaFoi(f)}${f.ways.length > 0 ? ` ; ${direLesEcarts(f.ways)}` : ""}.`),
+  ];
+  // Seule une foi qui n'est pas celle de tout le monde vaut d'être dite.
+  const personnes = autres.length === 0 ? [] : gensDIci(scene, life, present, pnj).flatMap((g) => {
+    const f = g.seed === null ? null : foiDeLaPersonne(g.seed, fois);
+    return f === null || f === premiere ? [] : [{ name: g.name, text: `Sa foi : ${direLaFoi(f)}.${f.status === "hidden" ? " Cette personne la cache, et risque gros si on l'apprend." : ""}` }];
+  });
+  return [{ name: "Ce qu'on croit ici", text: `${lignes.join(" ")} Cela se voit aux gestes, aux fêtes et aux silences, jamais dans une leçon.` }, ...personnes.slice(0, FOIS_DITES)];
 }
 
 /** V4-40 — la terre à bout autour de la ville, réservée au MJ : ce qu'on en voit, jamais une leçon. */

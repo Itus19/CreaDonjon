@@ -1,3 +1,4 @@
+import type { MoresAxis } from "../../moeurs";
 import type { HistoryEvent } from "../simulate";
 
 /**
@@ -23,13 +24,16 @@ export type Cause =
   /** V3.2-190 — un âge d'or (la paix, le commerce) ou une crise (la guerre, la famine, le commerce perdu). */
   | { kind: "paix" | "commerce"; because: string[] }
   /** V3.2-191 — une guerre déclarée : le facteur le plus lourd ; pour une rancune, les paix qui l'ont fait naître. */
-  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise"; because: string[] }
+  | { kind: "rapport_de_force" | "rancune" | "disette" | "hostilite" | "expansion" | "convoitise" | "foi"; because: string[] }
   /** V3.2-192 — un fait du règlement final ; `because` : la rancune ou la guerre qui le rend plausible. */
   | { kind: "reglement"; because: string[] }
   /** V4-37 — une ville renommée : sa prise, ou les usages du vainqueur qu'elle a pris. */
   | { kind: "conquete"; because: string[] }
   /** V4-36 — une réponse : la crise du journal qu'elle suit. */
   | { kind: "crise"; because: string[] }
+  /** V4-52 — un courant né d'une cour qui ne vit plus comme les autres de sa foi (l'axe où elle s'en éloigne le plus), ou des gens d'un exode arrivés en ville. */
+  | { kind: "ecart_de_moeurs"; axe: MoresAxis; because: string[] }
+  | { kind: "exode"; because: string[] }
   /** V4-40 — une terre trop exploitée cède ; `because` : la sécheresse en cours. */
   | { kind: "usure"; because: string[] }
   /** V4-50 — un massacre (le malheur dont on cherche les coupables), une purge (ce qui a fait trembler le pouvoir) ; un sac a pour cause sa guerre. */
@@ -134,6 +138,7 @@ export function idOf(event: HistoryEvent): string {
     case "state_religion":
       return eventId(event.kind, event.year, event.stateId);
     case "schism":
+    case "faith":
       return eventId(event.kind, event.year, event.religionId);
     case "response":
       return eventId(event.kind, event.year, `${event.siteIds[0] ?? ""}:${event.trace}`);
@@ -202,6 +207,7 @@ export function familleOf(event: HistoryEvent): Famille {
     // V3.2-199 — les religions comptent avec la politique (le tamis n'a pas de famille à elles).
     case "state_religion":
     case "schism":
+    case "faith":
       return "politique";
     // V4-50 : un sac compte avec sa guerre, une purge avec le pouvoir ; un massacre est affaire de société.
     case "violence":
@@ -293,7 +299,9 @@ export function sujetsDe(event: HistoryEvent): { etats: string[]; villes: string
     case "succession":
       return { etats: event.otherStateId === null ? [event.stateId] : [event.stateId, event.otherStateId], villes: event.siteIds };
     case "schism":
-      return { etats: [event.stateId], villes: event.siteIds };
+      return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteIds };
+    case "faith":
+      return { etats: [], villes: [] };
     case "response":
       return { etats: event.stateId === null ? [] : [event.stateId], villes: event.siteIds };
   }
@@ -666,8 +674,10 @@ function relierLaPolitique(journal: SimEvent[], carte: CartePourLesCauses, guerr
                 ? fleau("epidemic", e.stateId, e.year)
                 : [];
       journal[k] = { ...e, cause: { ...cause, because } };
+    } else if (cause.kind === "capitale_perdue" && cause.because.length === 0 && e.kind === "state_fall") {
+      journal[k] = { ...e, cause: { ...cause, because: avant(k, (p) => p.kind === "uprising" && p.fromStateId === e.stateId) } };
     } else if (cause.kind === "guerre" && e.kind === "schism") {
-      journal[k] = { ...e, cause: { ...cause, because: guerreDe(e.stateId, e.year) } };
+      journal[k] = { ...e, cause: { ...cause, because: e.stateId === null ? [] : guerreDe(e.stateId, e.year) } };
     }
   }
 }

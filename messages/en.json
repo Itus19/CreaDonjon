@@ -4313,6 +4313,8 @@
       "ressources": "Resources",
       "terre": "Land",
       "trone": "Throne",
+      "foi": "Faith",
+      "foiStatuts": { "first": "most followed", "tolerated": "accepted", "hidden": "practised in secret" },
       "peines": "Penalties",
       "violence": "Violence",
       "cle": "Name",
@@ -4961,7 +4963,8 @@
         "ruin": "Ruined town",
         "treaty": "Treaty",
         "climate": "Climate",
-        "society": "Law, custom, knowledge"
+        "society": "Law, custom, knowledge",
+        "faith": "Religion"
       },
       "axe": "Timeline axis",
       "axeAide": "Tap the axis to add an event at that date; drag for a period. The golden line: today in the game.",
@@ -5351,6 +5354,7 @@
       "politique": "politics",
       "climat": "climate and harvests",
       "fondations": "foundings and ruins",
+      "croyances": "beliefs",
       "personnes": "people"
     },
     "titre": "Timeline",

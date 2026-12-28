@@ -4318,6 +4318,8 @@
       "ressources": "Ressources",
       "terre": "Terre",
       "trone": "Trône",
+      "foi": "Foi",
+      "foiStatuts": { "first": "la plus suivie", "tolerated": "admise", "hidden": "pratiquée en cachette" },
       "peines": "Peines",
       "violence": "Violence",
       "cle": "Nom",
@@ -4965,7 +4967,8 @@
         "ruin": "Ville ruinée",
         "treaty": "Traité",
         "climate": "Climat",
-        "society": "Loi, coutume, savoir"
+        "society": "Loi, coutume, savoir",
+        "faith": "Religion"
       },
       "axe": "Axe du temps",
       "axeAide": "Toucher l'axe pour ajouter un événement à cette date ; glisser pour une période. Le trait doré : aujourd'hui en jeu.",
@@ -5355,6 +5358,7 @@
       "politique": "politique",
       "climat": "climat et récoltes",
       "fondations": "fondations et ruines",
+      "croyances": "croyances",
       "personnes": "personnes"
     },
     "titre": "Chronologie",

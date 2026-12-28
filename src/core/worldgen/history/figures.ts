@@ -234,6 +234,13 @@ export function toutesLesFigures(journal: readonly SimEvent[], monde: MondeDesFi
         ajouter(event, { role: "guide", stateId: null, siteId: event.toSiteIds[0] ?? null, cultureId: cultureDeRegion(monde, event.regionId) ?? cultureDe(event.toSiteIds[0]), perilleux: false, house: null });
         break;
       }
+      // V4-52 : un malheur, un exil ou une cour qui change : quelqu'un a prêché ; ailleurs, c'est le pouvoir ou la guerre qui a tranché.
+      case "schism": {
+        if (event.motive !== "crise" && event.motive !== "exode" && event.motive !== "moeurs") break;
+        const ville = event.siteIds[0] ?? null;
+        ajouter(event, { role: "prophete", stateId: event.stateId, siteId: ville, cultureId: cultureDe(ville), perilleux: false, house: null });
+        break;
+      }
       default:
         break;
     }

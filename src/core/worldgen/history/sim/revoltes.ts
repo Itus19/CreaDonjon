@@ -153,7 +153,8 @@ function perteDeLaCapitale(state: WorldSimState, c: number, monde: MondeSim): Ca
     const ruine = state.population.ruinee[c];
     const maitre = state.states[state.politique.maitre[c]];
     if (!state.sites[c].founded && ruine !== null) because.push(eventId("ruin", ruine, monde.siteIds[c]));
-    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c]) because.push(eventId("state_birth", maitre.naissance, maitre.id));
+    // Seulement si elle l'a perdue à cette naissance ; un royaume qui reprend son ancienne capitale la soulève, et `relierLesCauses` retrouve ce soulèvement.
+    else if (maitre !== undefined && maitre.naissance !== null && maitre.capitalSiteId === monde.siteIds[c] && state.politique.maitres[c].at(-1)?.[0] === maitre.naissance) because.push(eventId("state_birth", maitre.naissance, maitre.id));
   }
   return { kind: "capitale_perdue", because };
 }

@@ -1,7 +1,11 @@
+import { FOIS_MAX, STATUTS_DE_FOI } from "../../courants";
+import { capitaleDe, rapportDesFois, religionPremiere } from "./religions";
 import type { AbstractWorld } from "../../world";
 import { GENRES_DE_FLEAU, type HistorySummary } from "../../../schemas/blocks/historySummary";
 import type { Simulation } from "./pas";
 import { eventId, idOf } from "./journal";
+import type { MondeSim } from "./monde";
+import type { WorldSimState } from "./etat";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
@@ -35,6 +39,9 @@ function fleauxAPlat(fleaux: readonly (readonly [number, string, number])[]): nu
   }
   return out;
 }
+
+/** Un courant suivi par moins d'une personne sur vingt ne se voit pas. */
+const FOI_VISIBLE = 0.05;
 
 export function resumeDeLHistoire(sim: Simulation, world: AbstractWorld, climate: HistorySummary["climate"]): HistorySummary {
   const { state, monde, journal } = sim;
@@ -240,6 +247,8 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return [[siteId, marques] as [string, typeof marques]];
   });
 
+  const foi = state.religions && croyancesAuPresent(state, monde);
+
   // V4-48 : les monnaies qui ont perdu de leur valeur, dès cinq centièmes.
   const mon = state.monnaie;
   const money = mon
@@ -259,5 +268,30 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
       return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
     });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(money.length > 0 ? { money } : {}) };
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}), ...(thrones ? { thrones } : {}), ...(scars && scars.length > 0 ? { scars } : {}), ...(foi ?? {}), ...(money.length > 0 ? { money } : {}) };
+}
+
+/** V4-52 — les courants encore suivis, et ce que chaque ville pratique : le sien d'abord, puis les autres selon ce que son maître en fait. */
+function croyancesAuPresent(state: WorldSimState, monde: MondeSim): Pick<NonNullable<HistorySummary["present"]>, "creeds" | "faiths"> {
+  const r = state.religions!;
+  const t = { indiceDe: new Map(monde.siteIds.map((id, i) => [id, i])) };
+  const rangs = new Map<number, number>();
+  const rang = (k: number) => {
+    if (!rangs.has(k)) rangs.set(k, rangs.size);
+    return rangs.get(k)!;
+  };
+  const faiths = monde.siteIds.flatMap((siteId, i) => {
+    const premier = state.sites[i].founded ? religionPremiere(r, i) : -1;
+    if (premier < 0) return [];
+    const part = (k: number) => r.parts[i * r.capacite + k];
+    const maitre = state.politique.maitre[i] ?? -1;
+    const autres = r.ids.map((_, k) => k).filter((k) => k !== premier && part(k) >= FOI_VISIBLE).sort((a, b) => part(b) - part(a) || a - b);
+    const ici = [premier, ...autres.slice(0, FOIS_MAX - 1)].map((k): [number, number, number] => {
+      const statut = k === premier ? "first" : maitre >= 0 && rapportDesFois(state, capitaleDe(state, t, maitre), maitre, k) === "persecution" ? "hidden" : "tolerated";
+      return [rang(k), Math.max(1, Math.round(part(k) * 10)), STATUTS_DE_FOI.indexOf(statut)];
+    });
+    return [[siteId, ici] as [string, typeof ici]];
+  });
+  const creeds = [...rangs.keys()].map((k): [string, string, string | null, number[]] => [r.ids[k], r.noms[k], r.racine[k] === k ? null : r.noms[r.racine[k]], r.ecarts[k]]);
+  return { creeds, faiths };
 }
