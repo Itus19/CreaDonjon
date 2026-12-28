@@ -1,0 +1,35 @@
+# ☐ V4-247 — Les sorts du Manuel jouables, en solo comme à la table · `L` · sans modèle IA · Modèle conseillé : Opus
+
+Thème : [05-toutes-les-regles-jouables](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
+
+**Objectif.** C'est la suite de V4-197, demandée le 28 décembre 2026 dans le fil des sous-classes. Les 36 sous-classes du Manuel des joueurs 2024 sont jouables à 100 % dans « DnD 2024 ». Les sorts du Manuel importés avec elles (V4-53) n'ont souvent que leur fiche : description, incantation et table. Une fois le ticket fait, chacun se lance et se résout par le moteur, en solo comme à la table, et le relevé de la variante le dit.
+
+**État mesuré le 28 décembre** (`scripts/couverture-srd.ts --ruleset=<DnD 2024>`, rapport hors de Git) : **54 sorts personnels**. 10 sont jouables (les convocations surtout, Coup de tonnerre, Piqûre mentale), 1 est partiel (Convocation d'aberration : l'esprit qui empêche de regagner des PV) et **43 ne sont pas évalués**. Parmi ces 43, 26 sont des niveaux 0 à 3 (les châtiments, les sorts mineurs, les auras de paladin, la Flèche de foudre…) et 17 des niveaux 4 à 8.
+
+**À faire.**
+- **Lire d'abord** : le skill `saisir-regles`, `specs/ruleset-personnel.md` §1 et §3, le catalogue de briques (V4-54), et les tickets des sorts du SRD (V4-120, V4-194, V4-195), qui disent ce que l'exécuteur joue déjà.
+- **Par lots de niveau**, une PR chacun : d'abord les niveaux 0 à 3 (les plus fréquents), puis 4 et 5, puis 6 à 8. Pour chaque sort, une brique existante d'abord, posée dans un fichier de mécanique hors de Git (`mecanique-sorts-mdj-2024.json`, à côté de celui des sous-classes, même format : `activation`, `effects`, `scaling`, `coverage` par clé). Une brique générique nouvelle seulement si aucune ne suffit, dans `src/core`, tests d'abord sur données inventées.
+- **L'import par sous-ensemble.** Un dossier temporaire ne porte que les fiches des sorts du lot et le fichier de mécanique, jamais tout `regles-personnelles/` : une fiche réimportée sans sa mécanique perdrait ses blocs.
+- **Les limites**, comblées avant chaque fusion (règle de l'auteur du 27 décembre). Une interface neuve à la table suit la grammaire des mécaniques ; une esquisse seulement si aucune forme ne convient.
+- **Mesure de fin de chaque lot** : le relevé de la variante, copié dans `regles-personnelles/`.
+
+**Critères d'acceptation**
+- [ ] Le relevé de la variante donne les 54 sorts du Manuel jouables, ou nomme chaque morceau sorti en ticket.
+- [ ] En solo, un personnage lance un sort de chaque lot par la phrase, et le moteur le résout (dés du serveur).
+- [ ] À la table, chaque sort se lance depuis la fiche, avec les gestes de la grammaire.
+- [ ] Aucun contenu de règles hors SRD n'entre dans Git.
+- [ ] Tests du noyau d'abord ; `npm run typecheck && npm run lint && npm run test` passent.
+
+**Sous-tâches Haiku** : relancer le relevé de la variante après chaque lot et rendre le compte par niveau ; vérifier que `git status` ne montre aucun fichier de `data/personnel/`.
+
+## Ce qui a été fait
+
+### Lot 1a — les sorts 0 à 3 qui tiennent dans les briques existantes (28 décembre)
+
+- **L'import d'un sort personnel** (`appliquerMecanique`, `personalRulesImport.ts`) pose aussi, depuis le fichier de mécanique : `effects` (la charge entière, forme 2, comme `payload` de `spell-effects-2024.json`), `scaling` (la table, par l'emplacement ou, pour un sort mineur, par le niveau du personnage) et `area` (la zone, fusionnée dans `spell_casting`). Une zone sur une fiche sans incantation est refusée. Tests d'abord, sur un sort inventé.
+- **13 sorts saisis** (fichier `mecanique-sorts-mdj-2024.json`, hors de Git ; générateur dans `regles-personnelles/filtres-v4247/`) :
+  - sorts de dégâts par l'exécuteur : Mot de radiance (émanation choisie), Hérissement (cône choisi), Fouet épineux (attraction de 3 m, taille G au plus), Tentacules de Hadar (sans Réaction jusqu'au début du prochain tour) ;
+  - État cadavérique (Aveuglée, Neutralisée, Vitesse 0, Résistances sauf psychiques, immunité à Empoisonné) ; Arme élémentaire (comme Arme magique, cinq variantes de type, paliers +1/+2/+3) ;
+  - les châtiments de courroux, de tonnerre et de cécité, proposés dans la fenêtre des dégâts comme Châtiment de fournaise ;
+  - Voracité de Hadar et Nuée de dagues, zones posées sur un objet de sort (Nuée : déplacée de 9 m par tour) ;
+  - Aura du croisé (zone d'aura qui ajoute 1d4 radiants aux armes des alliés) et Aura de vitalité (un soin de 2d6 une fois par tour, accordé par un jeton).
