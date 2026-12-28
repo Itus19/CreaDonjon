@@ -384,6 +384,11 @@ export type EffectNode =
   /** V3.1-182 — regagner des utilisations d'une ressource (recharge sur événement) ; `all` : toutes. */
   /** V4-109 (A13) : `up_to`, regagner jusqu'à en avoir au moins ce nombre (Inspiration supérieure : deux). */
   | { action: "restore_resource"; who: string; key: string; amount?: FormulaNode; all?: boolean; up_to?: FormulaNode }
+  /**
+   * V4-197 (Égide arcanique) : remplir le réservoir `key` du porteur (`reservoir.ts`) : `set` le pose à `amount`, `add`
+   * l'augmente, jamais au-delà de `max` (formules lues avec les nombres de la source). Le service l'écrit.
+   */
+  | { action: "fill_reservoir"; who: string; key: string; mode: "set" | "add"; amount: FormulaNode; max: FormulaNode }
   | { action: "roll"; label: string; formula: FormulaNode }
   /**
    * V4-114 (brique G4) — la table tirée : le serveur lance `die`, et les
@@ -513,6 +518,13 @@ export type ResolvedEffect =
       who: string;
       amount: number;
       damage_type?: string;
+      /**
+       * V4-197 (Égide projetée) : un réservoir d'un autre acteur (`who`, sa clé de ressource `key`) prend ces dégâts à la
+       * place de la cible, après ses défenses à elle ; le reste passe.
+       */
+      absorbed_by?: { who: string; key: string };
+      /** V4-197 (Résistance aux sorts) : des dégâts d'un sort ; une défense `spell` (la Résistance aux dégâts des sorts) les réduit. */
+      from_spell?: true;
       /** V3.1-105 : un coup critique — deux échecs pour un PJ déjà à 0 PV. */
       critical?: boolean;
       /** V4-133 (Défenses surmontées) : les types de dégâts dont la Résistance de la cible ne joue pas. */
@@ -553,6 +565,7 @@ export type ResolvedEffect =
    */
   | { action: "summon"; who: string; creature: string; count: number; caster_numbers: Record<string, number>; variant?: string; /** V4-122 */ replaces?: boolean; /** V4-197 */ object_move?: { placement_m: number; per_turn_m: number } }
   | { action: "restore_resource"; who: string; key: string; amount?: number; all?: boolean; up_to?: number }
+  | { action: "fill_reservoir"; who: string; key: string; mode: "set" | "add"; amount: number; max: number }
   | { action: "roll"; label: string; value: number }
   /** V4-114 (G4) : le dé lancé et l'entrée qu'il désigne (`null` : aucune, table mal formée). */
   | {
@@ -772,6 +785,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
     z
       .object({ action: z.literal("restore_resource"), who: z.string().min(1), key: z.string().min(1), amount: zFormulaNode.optional(), all: z.boolean().optional(), up_to: zFormulaNode.optional() })
       .refine((e) => [e.all === true, e.amount !== undefined, e.up_to !== undefined].filter(Boolean).length === 1, { message: "Regagner : un nombre, « tout » ou « jusqu'à en avoir », et seulement l'un des trois." }),
+    z.object({ action: z.literal("fill_reservoir"), who: z.string().min(1), key: z.string().regex(/^[a-z0-9-]{1,60}$/), mode: z.enum(["set", "add"]), amount: zFormulaNode, max: zFormulaNode }),
     z.object({ action: z.literal("roll"), label: z.string().min(1), formula: zFormulaNode }),
     z
       .object({ action: z.literal("reveal"), who: z.string().min(1), what: z.enum(REVEAL_EFFECT_KINDS), range_m: z.number().positive().max(1500), creature_types: z.array(z.string().min(1).max(40)).min(1).max(14).optional() })
@@ -1302,6 +1316,11 @@ function resolveEffect(
           : effect.up_to
             ? { action: "restore_resource", who: effect.who, key: effect.key, up_to: Math.max(0, Math.trunc(evalNumber(effect.up_to, ctx, fired, rng))) }
             : { action: "restore_resource", who: effect.who, key: effect.key, amount: Math.max(0, evalNumber(effect.amount ?? { op: "num", value: 0 }, ctx, fired, rng)) },
+        branch: [],
+      };
+    case "fill_reservoir":
+      return {
+        resolved: { action: "fill_reservoir", who: effect.who, key: effect.key, mode: effect.mode, amount: Math.max(0, Math.trunc(evalNumber(effect.amount, ctx, fired, rng))), max: Math.max(0, Math.trunc(evalNumber(effect.max, ctx, fired, rng))) },
         branch: [],
       };
     case "roll":
