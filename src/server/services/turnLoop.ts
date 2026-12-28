@@ -166,7 +166,7 @@ import { gesteSurLaTerreSolo, signeDeLaTerre } from "@/src/server/services/terre
 import { rangerLaRecolte, tenterUneRecolte, type RecolteDuTour } from "@/src/server/services/recolte";
 import { humeurDeLaBande, partExigee, PART_FR, premierGeste } from "@/src/core/voyage/brigands";
 import type { RegimeValues } from "@/src/core/worldgen/regime";
-import { setScene } from "@/src/server/services/soloScene";
+import { loadSceneView, setScene } from "@/src/server/services/soloScene";
 import { volsDuTour } from "@/src/server/services/pickpocket";
 import { nombreDeTemoins, releverLesCoups } from "@/src/server/services/hautsFaits";
 import { esquissesIci, presentsIci } from "@/src/core/rules/scenePresence";
@@ -610,6 +610,16 @@ export async function playResumedSoloTurn(
   return finishEncashedTurn(supabase, params, outcome, params.reactors, params.faits ?? []);
 }
 
+/** V4-88 : la scène telle que l'écran la montre. Best-effort : le tour est joué, une relecture manquée ne le perd pas. */
+async function sceneRelue(supabase: TypedClient, p: { campaignId: string; worldId: string }) {
+  try {
+    return await loadSceneView(supabase, p);
+  } catch (erreur) {
+    console.error("Relecture de la scène après le jet impossible", erreur);
+    return null;
+  }
+}
+
 async function finishEncashedTurn(
   supabase: TypedClient,
   params: { entityId: string; campaignId: string; callerId: string; locale: Locale },
@@ -639,7 +649,10 @@ async function finishEncashedTurn(
   // V4-172 : les techniques du moine, une fois les dégâts écrits (le coup a porté).
   const faitsDuMoine = outcome.moine && outcome.ctx ? await jouerTechniquesDuMoine(supabase, { ctx: outcome.ctx, pending: outcome.moine, campaignId: params.campaignId, callerId: params.callerId, locale: params.locale }) : [];
   const ajouts = [...faitsDeLaFenetre, ...faitsDesFrappes, ...faitsDuMoine];
-  const joue = ajouts.length > 0 ? { ...lu, changes: [...lu.changes, ...ajouts] } : lu;
+  // V4-88 : la personne du marché noir trouvée au dé se voit parmi les présents, même sans récit.
+  const worldId = outcome.record.detail.marche_noir === true ? outcome.ctx?.worldId : undefined;
+  const scene = worldId ? await sceneRelue(supabase, { campaignId: params.campaignId, worldId }) : null;
+  const joue = { ...lu, changes: [...lu.changes, ...ajouts], ...(scene ? { scene } : {}) };
   const pnjParams = { campaignId: params.campaignId, callerId: params.callerId, pcEntityId: params.entityId, locale: params.locale };
   if (intent.kind === "initiative") {
     // V4-191 (esquisse S-B) : Vigilant peut d'abord échanger son rang ; les plus rapides attendent sa réponse.

@@ -87,12 +87,6 @@ export interface ParamsApresTour {
   marque?: (etape: string) => void;
 }
 
-/** V4-88 : ce que le jet de ce tour a donné, quand il cherchait le marché noir. */
-function issueDuJet(detail: Record<string, unknown>): IssueDeLaRecherche {
-  if (detail.marche_noir !== true) return null;
-  return (detail.check as { verdict?: unknown } | undefined)?.verdict === "success" ? "reussie" : "ratee";
-}
-
 interface SortieChaine {
   facts: string[];
   /** La colonne Quêtes ou le Wiki a changé : la scène dans la réponse fait relire l'écran (docs/CABLAGE.md C5). */
@@ -254,9 +248,9 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
     } catch (erreur) {
       console.error("Marché des connaisseurs impossible à suivre", erreur);
     }
-    // V4-88 — le marché noir : le jet de ce tour l'a trouvé ou non, ou le personnage retourne voir quelqu'un.
+    // V4-88 — le marché noir : trouvé sans dé, ou le personnage retourne voir quelqu'un.
     try {
-      const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? issueDuJet(result.record.detail) });
+      const noir = await marcheNoirApresTour(supabase, { worldId: world.id, campaignId, callerId, entityId, locale, text: p.text, recherche: p.marcheNoir ?? null });
       return { facts: [...sortie.facts, ...noir.facts], sceneARelire: sortie.sceneARelire || noir.sceneARelire };
     } catch (erreur) {
       console.error("Marché noir impossible à suivre", erreur);

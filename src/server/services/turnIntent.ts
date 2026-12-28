@@ -91,6 +91,7 @@ import { getSceneState } from "@/src/server/repos/sceneStates";
 import { DEMANDES, noterInfluenceRatee, type Demande } from "@/src/core/rules/influence";
 import { cibleDuTestSolo } from "@/src/server/services/rodeurSolo";
 import { marquesDeLaCibleSolo, secondeProie } from "@/src/server/services/rodeurEnCombat";
+import { marcheNoirApresTour } from "@/src/server/services/marcheNoir";
 import { apresUnAchatRare, apresUneVenteRare, objetsRaresDIci, retenirLEstimation } from "@/src/server/services/connaisseurs";
 import { engagerIci, servicesDuLieu } from "@/src/server/services/servicesDuLieu";
 import { compterUnLancer, usagesRestants } from "@/src/core/rules/sortsPayants";
@@ -2641,11 +2642,22 @@ async function finishResolution(
   }
 
   // V4-86 : un marchandage : la marge fixe les prix du jour ici. La scène d'avant part au journal, pour « Annuler ce tour ».
-  const sceneAvantMarchandage = pending.marchandage || pending.estimation ? await getSceneState(supabase, params.campaignId) : null;
+  const sceneAvantMarchandage = pending.marchandage || pending.estimation || pending.marche_noir ? await getSceneState(supabase, params.campaignId) : null;
   const marchandage = pending.marchandage && pending.dc !== null ? await marchander(supabase, { campaignId: params.campaignId, callerId: params.callerId, phrase: pending.player_action_text ?? "", marge: total - pending.dc }) : null;
 
   // V4-102 : ce que vaut un objet : su ou non, une fois pour toutes.
   const estimation = pending.estimation && verdict !== null ? await retenirLEstimation(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, objet: pending.estimation.objet, sait: verdict === "success", ctx, locale: params.locale }) : null;
+
+  // V4-88 : la recherche du marché noir : la personne qui le tient entre dans la scène, ou l'essai du jour est passé.
+  // Best-effort : le dé est tombé, une page qui ne naît pas ne perd pas le tour.
+  let marcheNoir: string[] = [];
+  if (pending.marche_noir && verdict !== null && ctx) {
+    try {
+      marcheNoir = (await marcheNoirApresTour(supabase, { worldId: ctx.worldId, campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, locale: params.locale, text: pending.player_action_text ?? "", recherche: verdict === "success" ? "reussie" : "ratee" })).facts;
+    } catch (erreur) {
+      console.error("Marché noir impossible à chercher", erreur);
+    }
+  }
 
   // V4-125 : en combat, la Discrétion est l'action Se cacher (Caché, cherché par les PNJ à leur tour).
   const cache = pending.kind === "skill_check" && pending.action_id === "stealth" ? await seCacherEnCombatSolo(supabase, { campaignId: params.campaignId, entityId: params.entityId, callerId: params.callerId, total, capacites: ctx?.sheet.worldCapabilities, taille: ctx?.sheet.size.value }) : null;
@@ -2660,6 +2672,7 @@ async function finishResolution(
     ...(cache ? [cache] : []),
     ...(marchandage ? [marchandage] : []),
     ...(estimation ? [estimation] : []),
+    ...marcheNoir,
   ];
   const intent = {
     text: pending.player_action_text,
@@ -2673,8 +2686,8 @@ async function finishResolution(
     intent,
     facts,
     check: { what: pending.what, expression, total, dc: pending.dc, verdict, trace, ...(pending.dc_detail ? { dc_detail: pending.dc_detail } : {}) },
-    // V4-88 : les suites du tour trouvent, ou non, la personne qui tient le marché noir (`apresTour.ts`).
-    ...(pending.marche_noir ? { marche_noir: true } : {}),
+    // V4-88 : une personne est entrée dans la scène : le tour la rend à l'écran (`turnLoop.ts`).
+    ...(marcheNoir.length > 0 ? { marche_noir: true } : {}),
     origin,
   };
   const eventId = await journalTurn(supabase, { campaignId: params.campaignId, callerId: params.callerId, entityId: params.entityId, kind: "roll", payload, ...(tranche?.runtimeAvant !== undefined ? { runtimeBefore: tranche.runtimeAvant } : {}), ...(sceneAvantMarchandage ? { sceneBefore: sceneAvantMarchandage } : {}) });
