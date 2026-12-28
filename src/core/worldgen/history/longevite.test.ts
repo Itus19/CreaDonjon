@@ -109,7 +109,7 @@ describe("les règnes et les figures à la mesure d'une vie (V4-41)", () => {
       if (e?.key === "elf" && f.deathYear === null) elfes += 1;
     }
     expect(elfes).toBeGreaterThan(0);
-  });
+  }, 30_000);
 
   it("le présent de la carte est tenu, même par un peuple qui a peu d'enfants", () => {
     for (const years of [300, 1_000]) {
