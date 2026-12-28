@@ -65,6 +65,18 @@ export function lesPlusProches(porteur: CombatParticipantRow, lignes: readonly C
   return dansLaPortee.filter((x) => x.d <= min + 0.01).map((x) => x.id);
 }
 
+/**
+ * V4-247 (Couronne du dément) : celles au contact que la source désigne au porteur, choisies par le moteur pour elle
+ * (règle 8) : le camp opposé au sien, jamais elle-même. Sans source en combat, personne : le porteur agit à sa guise.
+ */
+export function lesDesignables(aPortee: readonly string[], source: CombatParticipantRow | null, lignes: readonly CombatParticipantRow[]): string[] {
+  if (!source) return [];
+  return aPortee.filter((id) => {
+    const l = lignes.find((x) => x.id === id);
+    return l !== undefined && l.id !== source.id && l.is_ally !== source.is_ally;
+  });
+}
+
 /** La source d'une conduite (sa ligne), portée par son entité ou par sa ligne. */
 export function sourceDe(e: Pick<ActiveDurableEffect, "source">, lignes: readonly CombatParticipantRow[]): CombatParticipantRow | null {
   return lignes.find((l) => l.entity_id === e.source || `participant:${l.id}` === e.source) ?? null;
@@ -100,7 +112,8 @@ export async function tirerLaConduiteALaBascule(
   const faits: string[] = [];
   for (const e of effets) {
     const fureur = e.conduct?.order === "berserk";
-    if (!e.conduct || (!e.conduct.table && !fureur) || e.tirage?.stamp === stamp) continue;
+    const designee = e.conduct?.order === "attack_chosen";
+    if (!e.conduct || (!e.conduct.table && !fureur && !designee) || e.tirage?.stamp === stamp) continue;
     const plusProches = fureur ? lesPlusProches(p.entrant, p.lignes) : [];
     // V4-95 : personne à 18 m au début de son tour, la fureur retombe.
     if (fureur && plusProches.length === 0) {
@@ -108,7 +121,9 @@ export async function tirerLaConduiteALaBascule(
       faits.push(`${p.entrant.label} : personne à portée, ${e.label.toLowerCase()} retombe.`);
       continue;
     }
-    const tirage = tirerALaBascule(e.conduct, stamp, serverRng, { aPortee: aSonContact(p.entrant, p.lignes), plusProches });
+    const aPortee = aSonContact(p.entrant, p.lignes);
+    const choisies = designee ? lesDesignables(aPortee, sourceDe(e, p.lignes), p.lignes) : [];
+    const tirage = tirerALaBascule(e.conduct, stamp, serverRng, { aPortee, plusProches, choisies });
     if (!tirage) continue;
     const row = effectToRow({ ...e, tirage }, e.ruleKey ?? "");
     await updateFeatureEffect(supabase, e.instanceId, { payload: row.payload as unknown as Json });

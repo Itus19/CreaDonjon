@@ -9,6 +9,9 @@ import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import { ciblesQuiSeSouviennent } from "./spellCast";
 import { attaquesOuvertesParLeBonus, budgetForTurn } from "./turnBudget";
+import { bandeauDeConduite, conduiteDuTour, faitDeConduite, tirerALaBascule } from "./conduite";
+import { effectFromRow, effectToRow, expireEffects, instantiateDurableEffect } from "./durableEffects";
+import type { DurableEffect } from "../schemas/rule-blocks/effectVocabulary";
 import type { FormulaNode } from "../formula/ast";
 import { zRollsBrick } from "../schemas/rule-blocks/effectVocabulary";
 import { zActivationBlockData } from "../schemas/rule-blocks/playable";
@@ -172,5 +175,34 @@ describe("V4-247 — une zone aux tirs comptés (Cordon de flèches)", () => {
     const coup = figee.hits![0]!;
     expect(coupArme({ zone: figee }, coup)).toBe(true);
     expect(coupArme({ zone: { ...figee, ammo: 0 } }, coup)).toBe(false);
+  });
+});
+
+describe("V4-247 — l'attaque imposée sur une créature choisie par la source (Couronne du dément)", () => {
+  const des = (...faces: number[]) => {
+    let i = 0;
+    return { nextInt: (max: number) => Math.min(max - 1, (faces[i++] ?? 1) - 1) };
+  };
+  it("frappe une créature que la source choisit, parmi celles au contact ; sans choix possible, agit librement", () => {
+    const c = conduiteDuTour({ order: "attack_chosen" }, des(2), { aPortee: ["pj", "bandit-2", "bandit-3"], choisies: ["bandit-2", "bandit-3"] });
+    expect(c.geste).toEqual({ kind: "attack_random", targetId: "bandit-3" });
+    expect(conduiteDuTour({ order: "attack_chosen" }, des(1), { aPortee: ["pj"], choisies: [] }).geste).toEqual({ kind: "free" });
+    expect(faitDeConduite({ nom: "Bandit 1", sourceNom: "Mira", conduite: c, libelle: "Couronne du dément", cibleNom: "Bandit 3" })).toBe("Bandit 1, sous Couronne du dément, attaque Bandit 3, que Mira lui désigne.");
+    expect(bandeauDeConduite({ libelle: "Couronne du dément", conduite: c, sourceNom: "le mage", cibleNom: "Bran" }).consigne).toBe("Avant de bouger, tu attaques au corps à corps Bran, que le mage te désigne.");
+  });
+  it("se tire à chaque tour du porteur, comme la fureur", () => {
+    expect(tirerALaBascule({ order: "attack_chosen" }, "3:1", des(1), { aPortee: ["a"], choisies: ["a"] })?.geste).toEqual({ kind: "attack_random", targetId: "a" });
+  });
+  it("tombe quand l'effet de la source qui le tient prend fin (`ends_with_source`), même posé deux fois", () => {
+    const base: DurableEffect = { id: "tenue", label: { fr: "Tenue" }, conditions: [], modifiers: [], duration: { unit: "until_turn_end", whose: "bearer", which: "next" }, concentration: false, ends_on: [{ event: "dismissed" }], token: null };
+    const couronne: DurableEffect = { ...base, id: "couronne", label: { fr: "Couronne" }, duration: { unit: "minute", amount: 1 }, conditions: ["charmed"], ends_with_source: "tenue" };
+    const c = instantiateDurableEffect(couronne, { bearer: "participant:g", source: "pj", activationId: "a", round: 1, currentTurn: "pj" });
+    expect(effectFromRow({ ...effectToRow(c, "couronne-du-dement"), id: "x" } as never, "participant:g")?.finitAvecLaSource).toBe("tenue");
+    const t1 = instantiateDurableEffect(base, { bearer: "pj", source: "pj", activationId: "a", round: 1, currentTurn: "pj" });
+    const autre = instantiateDurableEffect(base, { bearer: "pnj", source: "pnj", activationId: "a", round: 1, currentTurn: "pj" });
+    const r = expireEffects([t1, c, autre], { kind: "dismissed", by: "pj", effectInstanceId: t1.instanceId });
+    expect(r.expired.map((x) => x.effect.effectId)).toEqual(["tenue", "couronne"]);
+    const t2 = { ...t1, instanceId: "t2" };
+    expect(expireEffects([t1, t2, c], { kind: "dismissed", by: "pj", effectInstanceId: t1.instanceId }).kept.map((x) => x.effectId)).toEqual(["tenue", "couronne"]);
   });
 });

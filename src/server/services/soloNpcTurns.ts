@@ -5900,7 +5900,15 @@ async function jouerTourDesPnjSansSelles(
         await deleteFeatureEffect(supabase, imposee.instanceId);
         faits.push(`${pnj.label} : personne à portée, ${imposee.label.toLowerCase()} retombe.`);
       }
-      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}) });
+      // V4-247 (Couronne du dément) : la source désigne une créature au contact, du camp opposé au sien ; le moteur choisit pour elle.
+      const choisies =
+        imposee.conduct.order === "attack_chosen" && source
+          ? aPortee.filter((id) => {
+              const l = lignes.find((x) => x.id === id);
+              return l !== undefined && l.id !== source.id && campDe(l) !== campDe(source);
+            })
+          : undefined;
+      const conduite = conduiteDuTour(imposee.conduct, serverRng, { aPortee, ...(plusProches ? { plusProches } : {}), ...(choisies ? { choisies } : {}) });
       const g = conduite.geste;
       const visee = (g.kind === "attack_random" || g.kind === "berserk") && g.targetId ? (lignes.find((l) => l.id === g.targetId) ?? null) : null;
       const fait = faitDeConduite({ nom: pnj.label, sourceNom: source?.label ?? "sa source", conduite, libelle: imposee.label, cibleNom: visee?.label ?? null });
