@@ -2,6 +2,7 @@ import { actionDeFiche } from "@/src/core/rules/actionDeCreature";
 import { emplacementGardePour } from "@/src/core/rules/briseurDeSorts";
 import "server-only";
 import { represaillesDesEffets } from "@/src/core/rules/represailles";
+import { ciblesQuiSeSouviennent } from "@/src/core/rules/spellCast";
 import { elanDeLaLigne } from "@/src/core/rules/dernierPas";
 import { chargeDuTexte, renverseeParLaCharge } from "@/src/core/rules/compagnonPrimitif";
 import { trancherLesDesarmements } from "@/src/server/services/desarmementALaTable";
@@ -3159,6 +3160,21 @@ export async function resolveTargetedRoll(
         fait(`${actorName} lance ${spellName} sur ${target.label} : cible combattue, sauvegarde réussie d'office.` + (reussite.damage > 0 ? ` Dégâts : ${reussite.damage}.` : ""));
         pendingSave = null;
         amount = reussite.damage;
+      }
+      // V4-247 (Amis) : la cible qui porte encore le souvenir du sort, posé par ce personnage, réussit d'office.
+      // Coût (QUOTAS) : une lecture des effets de la cible, seulement pour un sort qui le demande.
+      const souvenu = mechanics.save.successIfBears;
+      if (pendingSave && souvenu) {
+        const siens = (await listFeatureEffectsForBearers(supabase, { campaignId: params.campaignId, entityIds: target.entity_id ? [target.entity_id] : [], participantIds: [target.id] })).flatMap((r) => {
+          const e = effectFromRow(r, target.id);
+          return e ? [{ bearer: target.id, effectId: e.effectId, source: e.source }] : [];
+        });
+        if (ciblesQuiSeSouviennent(siens, { effectId: souvenu, lanceur: ctx.entityId, cibles: [target.id] }).has(target.id)) {
+          effects.push(...effectsForSaveOutcome(pendingSave.effect, true, targetKey));
+          fait(`${actorName} lance ${spellName} sur ${target.label} : la cible se souvient du sort, sauvegarde réussie d'office.`);
+          amount = pendingSave.effect.on_success.damage;
+          pendingSave = null;
+        }
       }
       if (pendingSave) {
         // V3.1-207 : une sauvegarde qui échoue d'office (Mante de majesté : charmée par la lanceuse, contre son injonction).
