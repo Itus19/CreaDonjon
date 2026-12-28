@@ -139,7 +139,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `calendrier-reel` | Calendrier réel | components/shell/scheduling/ | 8 |
 | `journal` | Journal historique | components/shell/GmJournalPanel.tsx · components/shell/journal/ · DeletedEntitiesPanel.tsx | 7 |
 
-## Solo.dc.html (170 Ko, 26 sections)
+## Solo.dc.html (175 Ko, 27 sections)
 
 | Identifiant | Titre | Composant | Ko |
 |---|---|---|---|
@@ -156,6 +156,7 @@ Généré par `node scripts/catalogue/sommaire.mjs` (V3.2-153) : **ne pas édite
 | `rail-de-jeu` | Rail de jeu et volet de consultation | PlayerShell.tsx · RailJeu.tsx · SoloShell.tsx · VoletLecture.tsx · ADR 0120 · V3.2-55 à 57 | 2 |
 | `volet-combat` | Le combat dans le rail | RailJeu.tsx · VoletCombat.tsx · SoloShell.tsx · Fil.tsx · src/core/rules/combatSoloVue.ts · derouleCombat.ts · ADR 0120 §3 · V3.2-67, 68 | 5 |
 | `volet-reputation` | Ta réputation | RailJeu.tsx · VoletReputation.tsx · ColonneMonde.tsx · V3.2-169 | 2 |
+| `conversation` | Parler à un présent : la liste des sujets | SujetsDeConversation.tsx · SoloScreen.tsx · VoletPersonne.tsx, ColonneMonde.tsx (« Parler ») · PastilleJet.tsx (hésitation) · ADR 0183 · V4-230 (esquisse A) | 4 |
 | `volet-personne` | Volet d'une personne | VoletPersonne.tsx · EnversToi.tsx · src/core/psyche/enversToi.ts · ADR 0120 · V3.2-60, 61 | 6 |
 | `ecran-de-fin` | Écran de fin de partie | EcranDeFin.tsx · StatsJoueur.tsx (Histogramme) · ADR 0124, 0130 · V3.2-78 | 4 |
 | `reglage-recit` | Réglage « Récit » | components/shell/RecitPanel.tsx · Gestion de campagne · V3.2-5 | 3 |

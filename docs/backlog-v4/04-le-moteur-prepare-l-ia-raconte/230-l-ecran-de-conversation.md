@@ -1,4 +1,4 @@
-# ☐ V4-230 — L'écran de conversation : choisir un sujet, lire la réponse · `M` · sans modèle IA · Modèle conseillé : Sonnet
+# ☑ V4-230 — L'écran de conversation : choisir un sujet, lire la réponse · `M` · sans modèle IA · Modèle conseillé : Sonnet
 
 Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,12 +16,21 @@ Thème : [04-le-moteur-prepare-l-ia-raconte](00-contexte.md) · Index : [BACKLOG
 **Sous-tâches Haiku** : libellés dans `messages/`, planche du catalogue.
 
 **Critères d'acceptation**
-- [ ] Parler à un présent, choisir trois sujets et prendre congé, au clavier comme à la souris.
-- [ ] La barre de saisie reste utilisable pendant la conversation : une phrase tapée et un sujet choisi mènent au même échange.
-- [ ] Un sujet neuf se distingue d'un sujet déjà traité.
-- [ ] Ce que la réponse a fait découvrir apparaît dans le wiki du personnage sans recharger la page.
-- [ ] Au cran `aucun`, toute la conversation se joue sans appel d'IA (test).
+- [x] Parler à un présent, choisir trois sujets et prendre congé, au clavier comme à la souris.
+- [x] La barre de saisie reste utilisable pendant la conversation : une phrase tapée et un sujet choisi mènent au même échange.
+- [x] Un sujet neuf se distingue d'un sujet déjà traité.
+- [x] Ce que la réponse a fait découvrir apparaît dans le wiki du personnage sans recharger la page.
+- [x] Au cran `aucun`, toute la conversation se joue sans appel d'IA (test).
 
 **Dépend de.** V4-228, V4-229.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, aucune migration).
+- **Esquisses** : trois places pour la liste ; le fil a retenu la A, au-dessus de la barre de saisie (autonomie donnée par l'auteur le 27 décembre).
+- **La liste** : `components/solo/SujetsDeConversation.tsx`. Un point d'accent sur un sujet neuf, un sujet abordé estompé, « Noté au wiki : … », la personne qui prend congé. Échap ferme, le focus revient à la saisie.
+- **Aborder quelqu'un** : « Parler » dans le volet de la personne ; sur téléphone et sans volet, dans la liste des présents. Le geste ramène au Jeu.
+- **Un seul chemin** : un sujet choisi part par la barre comme une phrase tapée. Aucune route nouvelle : `POST /api/solo/tour` portait déjà `sujet`.
+- **La liste arrive avec le tour** (`conversation`, calculée par `suiteDeLaConversation`), sans jet comme après un jet, lancé du fil, de l'outil de dés ou de la fiche.
+- **Une phrase non reconnue** n'est plus une erreur rouge : la liste s'ouvre et la phrase reste au champ.
+- **L'hésitation** se lit dans le fil avec sa demande de jet ; « Ne pas insister » remplace « Sans jet », et « Changer » ne propose que les compétences d'Influence.
+- **Le wiki** se relit quand la réponse y ajoute quelque chose.
+- **Essayé** dans un navigateur, au clavier, à la souris et en largeur de téléphone, avec des réponses de serveur écrites à la main ; pas encore contre une vraie partie.

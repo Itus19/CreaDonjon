@@ -376,6 +376,23 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 
 **Ce qui se rapporte.** Un trait ou un secret écrit sur sa propre fiche à la troisième personne ne se met pas dans sa bouche : « Bran se confie : « Que cela reste entre nous. » Ce que le personnage en retient : … ».
 
+### B4.13 L'écran (V4-230)
+
+**Où.** La liste des sujets s'ouvre au-dessus de la barre de saisie : la réplique, les sujets et la phrase tapée se lisent au même endroit, volet fermé ou sur téléphone.
+
+**Comment elle s'ouvre.** « Parler » sur une personne présente, ou une phrase dont le sujet n'est pas reconnu. Dans les deux cas aucun tour ne passe. Elle suit ensuite chaque échange, et se retire pendant un jet demandé, un combat, ou quand la personne n'est plus là.
+
+| Ce qui se passe | Ce que l'écran montre |
+|---|---|
+| sujet neuf | un point d'accent |
+| sujet abordé | estompé ; le choisir encore insiste |
+| la personne hésite | sa réplique dans le fil, la demande de jet, « Ne pas insister » |
+| la réponse apprend quelque chose | « Noté au wiki : », avec un lien par page |
+| un mensonge | la même chose qu'une vérité ; « Quelque chose sonne faux. » s'il est décelé, dans la réplique |
+| la patience s'épuise | « Bran a pris congé », plus aucun sujet |
+
+**Prendre congé** ferme la liste sans jouer de tour. La personne reste celle à qui une phrase sans nom s'adresse, tant que la conversation dure (§B4.6).
+
 ---
 
 ## B5. La consigne de la conteuse
