@@ -13,6 +13,7 @@ import { computeSortKey, dateFromSortKey, yearLength } from "../calendar/sortKey
 import type { CalendarConfig, GameDate } from "../calendar/types";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
+import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
@@ -461,6 +462,13 @@ export interface SceneState {
   intrigueWeeks?: Record<string, number>;
   /** V3.2-35 — la dernière semaine dont les rumeurs des autres villes ont été passées au crible (`cityWeeks.ts`). */
   rumourWeek?: number;
+  /**
+   * V4-222 — le tamis du présent (`tamisDuPresent.ts`) : les faits simulés qui
+   * attendent d'arriver au personnage, et les vingt derniers fils montrés. Les
+   * affaires secrètes y sont : jamais envoyé au client. Facultative et sans
+   * changer `__v`.
+   */
+  fils?: FilsDeLaScene;
   /** V3.2-38 — les villes dont le personnage connaît déjà de nom les personnalités publiques. */
   publicFiguresCities?: string[];
   /**
@@ -858,6 +866,7 @@ export const zSceneState = z.object({
   vigilant: z.object({ combatId: z.string().min(1) }).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
+  fils: zFilsDeLaScene.optional(),
   publicFiguresCities: z.array(z.string().min(1)).max(200).optional(),
   redThread: zStoredRedThread.optional(),
   life: zSceneLife.optional(),

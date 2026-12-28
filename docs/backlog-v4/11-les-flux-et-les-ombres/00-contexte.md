@@ -17,7 +17,7 @@ L'état des lieux complet, ce qui existe, ce qui est prévu et ce qui manque : [
 4. **Ni servitude ni traite** : V4-50 nomme la servitude parmi les violences, sans la faire circuler (V4-219).
 5. **Ce que fait le personnage ne revient pas dans la simulation** : le pas annuel repart de l'instantané comme si la partie n'avait rien changé (V4-220).
 6. **Les gens n'ont pas de condition matérielle** : la psyché dit ce qu'une personne veut, rien ne dit ce dont elle manque (V4-221).
-7. **Rien ne choisit, parmi les faits simulés, ceux qui viennent au-devant du personnage** (V4-222).
+7. **Rien ne choisissait, parmi les faits simulés, ceux qui viennent au-devant du personnage** : fait par V4-222 (`src/core/rules/tamisDuPresent.ts`). Une couche nouvelle lui donne ses faits au format `FaitProche`.
 8. **Rien ne vérifie que toutes les couches ensemble restent cohérentes** (V4-223).
 
 ## Les règles qui tiennent
@@ -47,7 +47,7 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 | [V4-219](219-la-servitude-et-la-traite.md) | ☐ | Opus | sans | La servitude et la traite : qui est asservi, d'où viennent les captifs, où on les vend |
 | [V4-220](220-ce-qui-se-passe-en-jeu-revient-dans-la-simulation.md) | ☐ | Opus | sans | Ce qui se passe en jeu revient dans la simulation du monde |
 | [V4-221](221-la-condition-materielle-des-gens.md) | ☐ | Opus | sans | La condition matérielle des gens : aisance, dette, faim, et ce qu'elle les pousse à faire |
-| [V4-222](222-le-tamis-du-present.md) | ☐ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage |
+| [V4-222](222-le-tamis-du-present.md) | ☑ | Opus | sans | Le tamis du présent : les histoires qui émergent viennent au-devant du personnage |
 | [V4-223](223-le-banc-de-coherence.md) | ☑ | Opus | sans | Le banc de cohérence : toutes les couches ensemble, sur vingt graines, et la chaîne des causes |
 | [V4-231](231-des-causes-pour-les-faits-politiques.md) | ☐ | Opus | sans | Une cause pour chaque fait politique : naissances et chutes d'États, soulèvements, capitales, religions |
 | [V4-232](232-regler-l-histoire-sur-le-banc.md) | ☐ | Opus | sans | Régler l'histoire sur le banc de cohérence : les écarts du premier passage |

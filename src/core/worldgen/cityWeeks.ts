@@ -140,6 +140,9 @@ export interface Rumeur {
   /** La semaine où elle arrive ici. */
   week: number;
   phrase: string;
+  /** V4-222 : la sorte d'événement et la distance, pour que le tamis du présent la pèse. */
+  genre: string;
+  sauts: number | null;
   /** V3.2-195 : l'événement de l'histoire dont elle parle (son identifiant), pour une rumeur née du présent de l'histoire. */
   source?: string;
 }
@@ -187,7 +190,7 @@ export function rumeursDeLHistoire(params: { sources: readonly SourceDeRumeur[];
       const d = sauts ?? Number.MAX_SAFE_INTEGER;
       const deja = meilleure.get(source);
       if (deja && deja.sauts <= d) continue;
-      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, source } });
+      meilleure.set(source, { sauts: d, rumeur: { id: `rumeur-${source}`, cityId: src.cityId, week: params.toWeek, phrase, genre, sauts, source } });
     }
   }
   return [...meilleure.values()].map((m) => m.rumeur);
@@ -215,7 +218,7 @@ export function rumeursDue(params: { sources: readonly SourceDeRumeur[]; hereId:
       if (w < 0) continue;
       for (const ev of eventsOfWeek(city, regimeAt(base, w), w)) {
         if (ev.visibility === "hidden" || !voyageJusqua(ev.key, sauts)) continue;
-        out.push({ id: `rumeur-${ev.id}`, cityId: src.cityId, week: arrivee, phrase: phraseDeRumeur(src.name, ev.key) });
+        out.push({ id: `rumeur-${ev.id}`, cityId: src.cityId, week: arrivee, phrase: phraseDeRumeur(src.name, ev.key), genre: ev.key, sauts });
       }
     }
   }

@@ -4,8 +4,8 @@ import { z } from "zod";
 import type { Database } from "@/src/types/database";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import type { Destiny, IntrigueDensity } from "@/src/core/intrigues/settings";
-import type { NouvelleDeLaVille } from "@/src/core/threats/contact";
-import { demandeurPresent, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche, rumeurDeLaMenace } from "@/src/core/threats/contact";
+import type { FaitProche } from "@/src/core/rules/tamisDuPresent";
+import { demandeDeLaMenace, demandeurPresent, faitDeLaMenace, nomDeLaMenace, primeOfferte, queteDeLaPrime, queteDUnIndice, queteDUnProche } from "@/src/core/threats/contact";
 import { genresPossibles } from "@/src/core/threats/creatures";
 import { causesDeMenace, detruireLaSource, THREAT_KINDS, tuerSesCreatures, type EntreeDesMenaces, type InstantaneDesMenaces, type MenaceDuRattrapage, type ThreatEvent, type ThreatKind, type ThreatState, type ThreatStep } from "@/src/core/threats/threats";
 import type { SceneState } from "@/src/core/rules/scene";
@@ -189,12 +189,18 @@ async function ecrireSaFin(supabase: TypedClient, p: { worldId: string; callerId
   await ecrireDansLaFrise(supabase, { worldId: p.worldId, callerId: p.callerId, title: `${nomDeLaMenace(p.state, p.cityName)} : ${fin}`, summary: `Sa source : ${p.state.source.name}.`, date: p.date, releve: p.releve });
 }
 
-/** Ce qu'on raconte en ville des menaces : ce qui s'est vu cette semaine ou la précédente, et la dernière aggravation de chacune. */
-export function nouvellesDesMenaces(changees: readonly MenaceDuRattrapage[], toWeek: number): NouvelleDeLaVille[] {
-  return changees.flatMap((m) => {
+/**
+ * Ce que les menaces de la ville donnent au tamis du présent (V4-222) : ce qui
+ * s'en est vu cette semaine ou la précédente, la dernière aggravation de
+ * chacune, et le proche d'une victime qui cherche de l'aide.
+ */
+export function faitsDesMenaces(changees: readonly MenaceDuRattrapage[], lues: readonly MenaceLue[], p: { villeId: string; jour: number; toWeek: number; destiny: Destiny }): FaitProche[] {
+  const nouvelles = changees.flatMap((m) => {
     const aggravation = [...m.events].reverse().find((e) => e.kind === "stage_started");
-    return m.events.filter((e) => e.week >= toWeek - 1 || e === aggravation).flatMap((e) => rumeurDeLaMenace(m.state, e) ?? []);
+    return m.events.filter((e) => e.week >= p.toWeek - 1 || e === aggravation).flatMap((e) => faitDeLaMenace(m.state, e, { villeId: p.villeId, jour: Math.min(p.jour, e.week * 7) }) ?? []);
   });
+  const enCours = [...lues.map((m, index) => changees.find((c) => c.index === index)?.state ?? m.state), ...changees.filter((c) => c.index === null).map((c) => c.state)];
+  return [...nouvelles, ...enCours.filter((s) => s.siteId === p.villeId).flatMap((s) => demandeDeLaMenace(s, p) ?? [])];
 }
 
 // ——— Un pas pendant un tour : la source détruite, les créatures tuées ———

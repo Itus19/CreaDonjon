@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clueSegment } from "./clues";
-import { estDejouee, helpSeeker, intrigueSecrets, intrigueSeedOfSegment, intrigueServie, meneursDe, peutServir, questFromClue, questFromHelp } from "./contact";
+import { faitDeLIntrigue, estDejouee, helpSeeker, intrigueSecrets, intrigueSeedOfSegment, intrigueServie, meneursDe, peutServir, questFromClue, questFromHelp } from "./contact";
+import type { Wrong } from "./wrongs";
 import { INTRIGUE_TEMPLATES } from "./gabarits";
 import type { IntrigueState } from "./progress";
 
@@ -110,6 +111,24 @@ describe("helpSeeker", () => {
     expect(helpSeeker([state({ questBlockId: "q" })], presents, "heroic", "pj")).toBeNull();
     expect(helpSeeker([state({ status: "succeeded" })], presents, "heroic", "pj")).toBeNull();
     expect(helpSeeker([state()], presents, "heroic", "victime")).toBeNull();
+  });
+
+  it("vue du tamis du présent (V4-222) : un secret sans phrase, que seule la victime peut amener, relié à ce qui l'a causé", () => {
+    const ici = { villeId: "ville", jour: 50, destiny: "notable" as const, playerId: "pj" };
+    const chaine = [
+      { id: "t2", authorId: "mechant", cause: { kind: "intrigue", id: "i1", wrongId: "t1" } },
+      { id: "t1", authorId: "autre", cause: { kind: "city_event", id: "ev-7" } },
+    ] as unknown as Wrong[];
+    const fait = faitDeLIntrigue(state({ wrongId: "t2" }), chaine, ici)!;
+    expect(fait).toMatchObject({ id: "intrigue:9", cache: true, aide: ["victime"], affaire: 9, causes: ["tort:t2", "i1", "tort:t1", "ev-7"] });
+    expect(fait.phrase).toBeUndefined();
+    expect(fait.deLui).toBeUndefined();
+    expect(JSON.stringify(fait)).not.toContain("mechant");
+    // Une suite de ce qu'il a fait lui revient ; une affaire dont il tient un rôle a son propre chemin.
+    expect(faitDeLIntrigue(state(), [{ ...chaine[0]!, authorId: "pj" }], ici)).toMatchObject({ deLui: true });
+    expect(faitDeLIntrigue(state({ roles: { [helpRole.key]: "victime", [instigator.key]: "pj" } }), [], ici)).toBeNull();
+    expect(faitDeLIntrigue(state({ questBlockId: "q" }), [], ici)).toBeNull();
+    expect(faitDeLIntrigue(state(), [], { ...ici, destiny: "anonymous" })).toBeNull();
   });
 
   it("l'offre est confiée par le PNJ, enjeu sérieux, et ne nomme que lui", () => {

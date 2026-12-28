@@ -1675,6 +1675,8 @@ scene_states
 
 **`state` n'est pas éclaté en colonnes.** Aucune requête ne filtre sur l'heure de jeu ni sur l'éclairage, et les éclater imposerait une migration à chaque champ ajouté au moteur. La forme est garantie par Zod à la lecture comme à l'écriture — une colonne `jsonb` ne garantit rien par elle-même.
 
+**Le tamis du présent (V4-222).** `state.fils` (facultatif, `zFilsDeLaScene`) : `faits`, les faits simulés qui attendent d'arriver au personnage (vingt-quatre au plus, secrets compris : une affaire sans `phrase` ne se dit jamais), et `montres`, les vingt derniers fils montrés (`id`, `forme`, `jour`, `genre`, `lieu`). Jamais envoyé à l'écran.
+
 **RLS** alignée sur la campagne, sans règle parallèle : `app.is_world_member(app.campaign_world_id(...))` en lecture, `app.is_world_admin(...)` en écriture — le même idiome que `campaign_characters` et `campaign_members`.
 
 **Tenue par le moteur, jamais par un modèle.** L'heure avance parce que le code la fait avancer (repos, voyage, action longue). Un modèle *reçoit* cet état ; il ne le modifie que par une proposition passée par `ai_proposals` (§16). C'est le trou n° 1 de l'ADR 0009, où les PNJ « présents » restaient une liste figée toute la session.
