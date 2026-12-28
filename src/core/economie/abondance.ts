@@ -1,6 +1,5 @@
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import { villeDuResume } from "../schemas/blocks/historySummary";
-import { kmDuJour } from "../voyage/vitesse";
 import { ouvertureDuLien } from "../worldgen/history/sim/economie";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld, WorldSite } from "../worldgen/world";
@@ -15,7 +14,7 @@ import {
 } from "./familles";
 import { denreesAlterees } from "./alterees";
 import { denreeAlteree } from "./denreesAlterees";
-import { GRANDE_VILLE, lieuDe, productionDe, type Lieu } from "./production";
+import { BESOIN, CRAN_KM, FACTEUR_MER, GRANDE_VILLE, PORTEE_DES_DROGUES, lieuDe, productionDe, type Lieu } from "./production";
 
 /**
  * V4-84 (specs/economie-des-denrees.md §4) — l'abondance de chaque famille de
@@ -39,16 +38,11 @@ import { GRANDE_VILLE, lieuDe, productionDe, type Lieu } from "./production";
  * la richesse qui passe, mais si une denrée arrive encore au marché.
  */
 
-/** Un cran par cinq jours de marche au rythme normal (SRD : 24 milles par jour). */
-export const CRAN_KM = 5 * kmDuJour("normal", "pied");
-/** La mer porte loin et pour pas cher ; le sentier moins bien que la route. */
-const FACTEUR_MER = 0.5;
+export { CRAN_KM };
+/** Le sentier porte moins bien que la route. */
 const FACTEUR_SENTIER = 1.5;
-/** Une drogue se transporte bien : elle s'amenuise deux fois moins vite (spec §3.3). */
-const PORTEE: Partial<Record<FamilleDeDenree, number>> = { drugs: 2 };
+const PORTEE: Partial<Record<FamilleDeDenree, number>> = { drugs: PORTEE_DES_DROGUES };
 
-/** Le besoin ordinaire d'une ville, en crans de la table de production. */
-const BESOIN = 2;
 /** Ce qu'une grande ville mange plus que sa campagne : la nourriture et le bois. */
 const MANGE_PLUS: ReadonlySet<FamilleDeDenree> = new Set([...FAMILLES_NOURRICIERES, "timber"]);
 /** Ce qu'une ville riche cherche plus, et qu'une ville modeste n'achète guère. */

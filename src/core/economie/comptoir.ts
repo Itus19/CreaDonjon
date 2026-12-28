@@ -97,15 +97,17 @@ export function reventeIci(p: {
   if (objet.lot) {
     const denree = denreeEnGros(objet.lot);
     const cours = denree && p.ouvert && p.commerce && p.siteId ? coursDe(p.commerce, p.siteId, denree) : null;
-    if (!cours || !lieu) return { resaleCp: null };
+    // V4-217 : personne n'achète au grand jour ce que la loi interdit.
+    if (!cours || cours.interdite || !lieu) return { resaleCp: null };
     const cle = `${PREFIXE_DE_LOT}${objet.lot}`;
-    // V4-48 : une monnaie affaiblie gonfle les étiquettes, pas ce qu'on reçoit en bonnes pièces.
-    const reprise = { valeurCp: Math.round(priceCp(cours.prix) / (cours.monnaie ?? 1)), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
+    // V4-48 : une monnaie affaiblie gonfle les étiquettes, pas ce qu'on reçoit en bonnes pièces ; V4-217 : une taxe non plus.
+    const reprise = { valeurCp: Math.round(priceCp(cours.prix) / (cours.monnaie ?? 1) / (cours.loi ?? 1)), reprise: REPRISE_EN_GROS * facteur, dejaVendues: deja(cle), pas: lassitudeParVente(population) };
     return { resaleCp: prixDeVente(reprise, 1), reprise, vente: { lieu, cle } };
   }
   if (objet.prixCp === null) return { resaleCp: null };
   const famille = objet.famille ?? (objet.ruleKey ? familleDeLObjet(objet.ruleKey) : null);
   const ici = famille && p.commerce && p.siteId ? p.commerce.marche(p.siteId)?.[famille] : undefined;
+  if (ici?.interdite) return { resaleCp: null };
   const cote = ici ? facteurEnBonneMonnaie(ici) : 1;
   const cle = famille ? `famille:${famille}` : null;
   const reprise = {
