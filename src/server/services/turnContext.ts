@@ -3,7 +3,7 @@ import { ABSENTS_MAX, absentsDeLaVille, rattachesALaVille, type Absent } from "@
 import { prochesDontParler } from "@/src/server/services/famillesDeLaScene";
 import { notablesOfCity } from "@/src/core/intrigues/notables";
 import { listTrueNamesForEntities } from "@/src/server/repos/entityTrueNames";
-import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDeLaTerre, secretDuTrone, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence } from "@/src/core/rules/sceneLife";
+import { amitieDansLaScene, nouvellesNonDites, phraseDeNouvelle, secretDeLaLoi, secretDeLaTerre, secretDuTrone, secretDeLaCondition, secretDesNouvelles, secretDesTemoins, secretDesMoeurs, secretDesTraces, secretDeLaViolence } from "@/src/core/rules/sceneLife";
 import { listBlockVisibilityForEntities, listBlocksByTypeForEntities, listBlocksByTypesForEntities } from "@/src/server/repos/blocks";
 import { listNotablePagesForCity, listPartOfRelationsForWorld, listPlaceLinksForWorld } from "@/src/server/repos/relations";
 import { lieuxVoisins } from "@/src/core/rules/moveTargets";
@@ -48,6 +48,9 @@ import { phrasesDesGages } from "@/src/core/rules/gages";
 import { CURRENCY_LABELS_FR, formatCpFr, formatTableEntryPrice } from "@/src/i18n/fr";
 import { listBlocksForEntity, listBlocksOfTypeForWorld } from "@/src/server/repos/blocks";
 import { intrigueSecrets, touchedIntrigues } from "@/src/core/intrigues/contact";
+import { manqueDesIntrigues } from "@/src/core/intrigues/manque";
+import { aisanceApparente } from "@/src/core/worldgen/condition";
+import { BLOCS_DE_CONDITION, fichesDeCondition } from "@/src/server/services/conditionDesGens";
 import { zIntrigueBlockData } from "@/src/core/schemas/blocks/intrigue";
 import type { IntrigueState } from "@/src/core/intrigues/progress";
 import { listEntitiesByIds, listEntitiesByKinds } from "@/src/server/repos/entities";
@@ -265,9 +268,9 @@ async function resolvePresentNpcs(
     /** V4-35 — la scène, pour l'accueil que sa ville fait à qui on ne connaît pas. */
     scene: SceneState | null;
   }
-): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null> }> {
+): Promise<{ npcs: TurnContextNpc[]; secrets: { name: string; text: string }[]; trueNames: { entityId: string; trueName: string }[]; ages: ReadonlyMap<string, number | null>; blocsDeCondition: { entity_id: string; block_type: string; data: unknown }[] }> {
   const others = params.present.filter((p) => p.entityId !== params.playerEntityId);
-  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map() };
+  if (others.length === 0) return { npcs: [], secrets: [], trueNames: [], ages: new Map(), blocsDeCondition: [] };
   const lecteurs = lecteursDuTour(params.viewer, params.campaignId);
 
   // V3.1-193 : les blocs `character` des présents, en UNE requête avec le reste (client du joueur : la RLS ne rend que ce qu'il peut voir).
@@ -283,11 +286,11 @@ async function resolvePresentNpcs(
       others.map((p) => p.entityId),
       "character"
     ),
-    // V3.2-100 : et leur bloc `personality`, dans la même lecture.
+    // V3.2-100 : et leur bloc `personality`, dans la même lecture. V4-221 : et leurs convictions et leur métier, pour leur condition matérielle.
     listBlocksByTypesForEntities(
       supabase,
       others.map((p) => p.entityId),
-      ["text", "personality", "inventory"]
+      ["text", "inventory", ...BLOCS_DE_CONDITION]
     ),
     lecteurs.joueur !== lecteurs.mj ? listTrueNamesForEntities(supabase, others.map((p) => p.entityId)) : Promise.resolve([]),
     listAttitudesTowardTarget(supabase, { campaignId: params.campaignId, sourceEntityIds: others.map((p) => p.entityId), targetEntityId: params.playerEntityId }),
@@ -380,7 +383,7 @@ async function resolvePresentNpcs(
       .join(" ");
     return text ? [{ name: n.name, text }] : [];
   });
-  return { npcs, secrets, trueNames, ages: ageById };
+  return { npcs, secrets, trueNames, ages: ageById, blocsDeCondition: textBlocks.filter((b) => BLOCS_DE_CONDITION.includes(b.block_type)) };
 }
 
 /**
@@ -994,7 +997,7 @@ export async function buildSoloTurnContext(
     scene ? listEntitiesByIds(supabase, [scene.locationId]).then((rows) => rows[0] ?? null) : Promise.resolve(null),
     scene
       ? resolvePresentNpcs(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, viewer: params.viewer, present: presentsIci(scene), today, scenesIntimes, scene })
-      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>() }),
+      : Promise.resolve({ npcs: [], secrets: [], trueNames: [], ages: new Map<string, number | null>(), blocsDeCondition: [] }),
     resolveAllQuests(supabase, params.worldId, params.viewer),
     resolveRecentHistory(supabase, params.sessionId, params.fromEventId ?? null),
     resolvePlayer(supabase, {
@@ -1053,7 +1056,15 @@ export async function buildSoloTurnContext(
   const temoins = secretDesTemoins(scene, annee, pnjDIci);
   // V4-50 : le moteur a les mêmes faits quels que soient les réglages ; ils disent seulement jusqu'où on les montre.
   const violence = scene?.life ? secretDeLaViolence(scene, annee, await recit(), pnjDIci) : [];
-  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...secretDeLaTerre(scene), ...secretDuTrone(scene), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
+  // V4-221 : les présents que le manque tient le plus ; ils jugent le personnage à sa mise (train de vie vécu), jamais à sa bourse.
+  const manque = scene?.life
+    ? secretDeLaCondition(
+        scene,
+        fichesDeCondition(realNpcs.map((n) => ({ entityId: n.id, age: presents.ages.get(n.id) ?? null })), presents.blocsDeCondition, manqueDesIntrigues(intrigueStates)).map((f) => ({ ...f, name: realNpcs.find((n) => n.id === f.entityId)?.name ?? "" })),
+        aisanceApparente(scene.trainDeVie?.[params.playerEntityId]?.vecu ?? null),
+      )
+    : [];
+  const secrets = [...(locationPage.secret && locationEntity ? [{ name: locationEntity.name, text: locationPage.secret }] : []), ...presents.secrets, ...secretsDesEsquisses, ...savoirs, ...budgets, ...intrigues, ...retour, ...secretDesMoeurs(scene), ...coutumes, ...manque, ...secretDeLaTerre(scene), ...secretDuTrone(scene), ...secretDeLaLoi(scene), ...secretDesNouvelles(scene), ...violence, ...temoins];
   const npcs = [...realNpcs, ...(scene ? sketchesAsNpcs(scene) : [])];
   const addressedNpcId = npcAddressedBy(params.playerAction, npcs);
   const addressedIsQuestion = estQuestionDirecte(params.playerAction);

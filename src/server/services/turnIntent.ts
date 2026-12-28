@@ -1763,7 +1763,7 @@ export async function proposeIntentRequest(
   // test, sinon le DD de la règle (15 ou son Intelligence) et l'avantage de son attitude. Un DD saisi à la main l'emporte.
   const influence =
     !cacheEnCombat && choice.kind === "skill_check" && choice.dc === null && target?.source === "scene" && target.id.startsWith("entity:")
-      ? await influenceALaPose(supabase, { campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
+      ? await influenceALaPose(supabase, { worldId: params.world.id, campaignId: params.campaignId, pcEntityId: params.entityId, npcId: target.id.slice("entity:".length), skill: choice.actionId, text: params.text, qui: ctx.entityName, cible: target.label, ...(ctx.languages ? { langues: ctx.languages } : {}) })
       : null;
   if (influence?.kind === "sans_test") return { kind: "sans_test", fait: influence.fait };
   if (influence?.kind === "refus") return { kind: "refus", fait: influence.fait };

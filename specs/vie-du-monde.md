@@ -123,6 +123,8 @@ Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi,
 
 Les pôles du bloc `personality` modulent les probabilités, sans changer l'archétype : un extraverti reste plus longtemps à la taverne, un prudent rentre avant la nuit, un curieux passe au marché. Une aspiration peut ajouter un créneau (celle qui « cherche un mari pour sa fille » va au temple le jour de la fête). L'effet est borné, pour qu'un archétype reste reconnaissable.
 
+Le manque la teinte aussi (V4-221, §16.6) : un habitué sans travail traîne dans la rue, un affamé est à la soupe du temple à midi.
+
 ### 4.4 L'archétype sur la fiche, et celui d'un PNJ écrit à la main
 
 L'archétype de vie **remplace** l'archétype visuel actuel du bloc `personality` (`src/core/psyche/archetype.ts`, deux pôles dominants : « Curieux et impulsif »), qui n'apportait rien de plus (décision 3). Il garde sa place sur la fiche et sa structure (un nom, une couleur de jeton), mais désigne désormais un vrai profil, avec sa routine. Le nom reste « archétype ».
@@ -429,6 +431,17 @@ Son aisance se lit de sa bourse et de son train de vie (V4-97). Les PNJ la jugen
 ### 16.5 Visibilité
 
 La condition d'une personne suit les découvertes (règles 5 et 6) : l'aisance se voit, la dette et la dépendance sont des secrets qu'on découvre (indices, V3.2-81, rumeurs, aveux). L'IA ne reçoit que ce que le personnage sait, plus la part réservée au MJ dans le cadre de l'ADR 0117.
+
+### 16.6 Ce que le code a fixé (V4-221, 28 décembre 2026)
+
+- **Le rang est fixe, la ville le décale.** Le tirage ne lit que la graine et l'archétype ; richesse et famine de la ville font monter ou descendre d'un cran ou deux, sauf pour les 40 % de gens qu'elles épargnent. La date de découverte ne compte donc pas. Une fiche du wiki sans graine en a une, tirée de la ville et de son identifiant.
+- **Rien ne se garde ici** : qui a été ruiné (état `ruined`) ou pris parce qu'il n'avait plus rien (rôle `in_need`) se relit des intrigues (`intrigues/manque.ts`).
+- **« Dans le besoin »** veut dire une pression de 50 au moins (`DANS_LE_BESOIN`).
+- **L'offre d'argent** se reconnaît par un lexique fermé dans la phrase du joueur. Le bonus abaisse le DD. Une ligne rouge écrite sur la fiche se lit par mots-clés, pente par pente ; l'IA n'en juge pas.
+- **Les vols** ont pour auteur un présent dont la pente cède, ou un malfrat ; à défaut, quelqu'un de passage.
+- **Au récit**, deux présents au plus par tour. Une personne asservie n'y est pas : son statut se dit déjà.
+- **Le personnage** est jugé au train de vie qu'il a vécu ; sans train de vie connu, il passe pour quelqu'un d'ordinaire. Ses vêtements et sa monture ne comptent pas encore.
+- **En attente** : dépendance (V4-218), bandes (V4-216), classes (V4-39).
 
 ## 17. Le tamis du présent (Fable, 21 décembre, V4-213)
 

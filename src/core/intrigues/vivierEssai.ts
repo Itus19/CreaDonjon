@@ -108,6 +108,8 @@ export const VIVIER_DES_GABARITS: CastPool = {
     p("servante_nele", "personnel_de_lieu", "faith"),
     p("spolie_garin", "artisan", "ability"),
     p("oblige_wim", "garde", "duty"),
+    // V4-221 : la seule personne d'Hornver dans le besoin.
+    p("demunie_rena", "journalier", "comfort", { pression: 75 }),
   ],
   relations: [
     ...relations,

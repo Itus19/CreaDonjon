@@ -1,5 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import type { PersonalityPoleKey, WorldviewPoleKey } from "../psyche/keys";
+import { DANS_LE_BESOIN } from "../worldgen/condition";
 import type { Motive } from "../psyche/motives";
 import type { RelationType } from "../relations/inverses";
 import { deriveSeed } from "../worldgen/seed";
@@ -41,6 +42,8 @@ export interface CastPerson {
   houseId?: string;
   houseRank?: number;
   age?: number;
+  /** V4-221 — Ce que le manque pèse sur elle, de 0 à 100 (`worldgen/condition.ts`). Absent : inconnu, donc personne dans le besoin. */
+  pression?: number;
 }
 
 /** Une relation du wiki, dans son sens stocké (SCHEMA.md §8). */
@@ -195,6 +198,8 @@ function meets(
       const porteur = cast.get(condition.bearer);
       return porteur ? (pool.torts ?? []).some((t) => t.authorId === person.id && t.knownBy.includes(porteur.id) && t.porteurs.includes(porteur.id)) : false;
     }
+    case "in_need":
+      return (person.pression ?? 0) >= DANS_LE_BESOIN;
     case "kin": {
       const other = cast.get(condition.to);
       return other ? condition.degrees.some((d) => estParente(person, d, other, index)) : false;
