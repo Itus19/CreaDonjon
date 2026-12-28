@@ -233,7 +233,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14) et les réponses aux crises (§15), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§20), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -766,3 +766,54 @@ Chaque fait est au journal (`succession:<année>:<État>:<issue>`) avec la fin d
 ### 19.5 Mesures (Anteau, 2 000 ans)
 
 855 règnes, 99 crises, 54 régences, 86 mariages, 17 partages et 7 unions ; l'histoire complète prend 3 à 3,5 s. Le banc de cohérence (§12.8) passe de 21 à 19 écarts : les villes changent maintenant de maître assez souvent.
+
+## 20. La violence des sociétés (V4-50, 28 décembre)
+
+La violence d'une société a des formes, des causes et des suites. Le moteur en fait des faits ; ce que le récit en montre dépend des réglages de la partie. Code : `src/core/worldgen/violence.ts` (les marques), `violenceEnVille.ts` (le présent d'une ville), `history/sim/violences.ts` (la couche).
+
+### 20.1 Cinq formes
+
+| Forme | Ce qu'elle recouvre | Ce qui la fait monter | Ce qui la fait baisser |
+|---|---|---|---|
+| Privée | rixes, duels, vengeances de familles, coups dans les foyers | misère, faim, cohésion perdue, foule, goût des armes, un vieux sac | entraide, prospérité |
+| Du crime | bandes, brigandage, enlèvements | criminalité, misère, faim, guerre et ses soldats perdus, vie de pillage | garde présente, prospérité |
+| Du pouvoir | arrestations, supplices, purges, persécution | emprise, pouvoir sans partage, lois contre une minorité, tribunal de la foi, corruption | liberté, charte, conseil |
+| La servitude | servitude pour dettes, travail forcé, captifs | servitude pour dettes, persécution, guerre | charte, remise des dettes |
+| De guerre | batailles, sacs, massacres, fuites | guerre en cours, sac de moins de trente ans, réfugiés, serment de revanche | la paix |
+
+`violenceDeLaVille` rend pour chaque forme un niveau (0 à 1, jamais montré), ses deux causes les plus lourdes en mots, et ce que la ville en fait : on l'**admet**, la loi la **punit** (V4-47), ou tout le monde sait et se **tait**. Rien n'est stocké (règle 16). Le commerce d'êtres humains et ses routes attendent V4-219 : ici, seule compte la place de la servitude dans une ville.
+
+### 20.2 Dans la simulation : trois drames, toujours avec leur cause
+
+La couche `violences` passe après les réponses aux crises. Chacun de ses faits (`violence:<année>:<ville>:<forme>`) cite un événement d'une autre couche.
+
+| Drame | Quand | Chance | Ce qu'il fait |
+|---|---|---|---|
+| Sac | une ville est prise au siège | 0,3 × le goût des armes du vainqueur (jusqu'à ×1,7), ses rancunes (jusqu'à ×2,5), des murailles qui ont tenu (×1,4), un peuple étranger (×1,3), 0,85 au plus | 4 à 16 % de morts, 5 à 15 % de gens en fuite, la moitié de la richesse perdue ; une rancune de 2 pour l'État vaincu |
+| Massacre | une famine, une épidémie, une sécheresse, des sauterelles ou un incendie touche une ville où une minorité est déjà persécutée ou accusée (§15) | 0,2 ou 0,07, plus dans une ville fermée ; une fois par génération | 5 à 25 % de morts dans la minorité la plus nombreuse ; la moitié des minorités part |
+| Purge | un soulèvement, une sécession ou une crise de succession, sous un pouvoir sans partage ou dans une société d'autorité | 0,35 ou 0,12 ; une fois par génération | quelques morts pour mille dans la capitale |
+
+Un sac s'écrit l'année du siège. L'identifiant de sa guerre ne se fixe qu'à la paix : `relierLesCauses` corrige le lien si un allié est tombé entre-temps. Même une rancune tenace ne rouvre pas une guerre l'année où l'on signe la paix.
+
+### 20.3 Des marques qui durent
+
+Chaque drame laisse une marque sur la ville : année, forme, force, qui l'a fait, le peuple visé. Elle perd 4 millièmes de force par an, moins vite chez un peuple qui vit longtemps (§18), et s'oublie sous 0,2 : un sac se lit encore un siècle plus tard. Quatre marques au plus. Une ville marquée se ferme un peu aux étrangers.
+
+Le résumé garde les marques (`present.scars`), la page d'une ville aussi (`history_present.scars`). La frise les écrit au genre « traumatisme », toujours sobrement ; elles entrent dans la section « Histoire », dans ce que les témoins ont vu (§18.4) et dans les légendes. Les gens en fuite comptent parmi les réfugiés de la ville qui les reçoit.
+
+### 20.4 En partie
+
+- **La ville** : le récit reçoit, réservé au MJ, les formes marquées, leurs causes et ce que la ville en fait. Le bloc « Ville » les dit au MJ sur une ligne « Violence ».
+- **Les gens** : une personne calculée peut porter sa part (`passeViolent`) : orpheline, veuve, estropiée, captive revenue, témoin, soldat, bourreau, dénonciatrice… Ce passé vient d'une marque de la ville qu'elle a l'âge d'avoir vécue, ou des formes où la ville baigne ; il est le même à chaque visite, et se donne au récit comme un secret, deux personnes par tour au plus. Une fiche écrite à la main n'en reçoit jamais : le wiki l'emporte.
+- **Les événements** : six types de plus au catalogue de la vie en ville (duel, coups dans un foyer, châtiment public, travail forcé, vendetta, enlèvement), et une fréquence des événements violents réglée par l'histoire de la ville (`facteurDeViolence`), en plus de son régime.
+- **Les suites** : ce que le personnage commet suit la loi du lieu et sa réputation (`specs/vie-du-monde.md` §18).
+
+### 20.5 Sobre ou montré
+
+Chaque fait existe en trois couches : la phrase sobre, toujours dite ; ce que montre la « violence crue » ; ce que nomment les « thèmes durs ». Réglages coupés, le moteur a les mêmes faits et n'en donne que la première.
+
+Les violences sexuelles n'existent que dans la troisième couche : un fait du passé, dit en un mot, avec la consigne de ne jamais le mettre en scène, quel que soit le ton. Aucune ne vise un enfant : qui était enfant au moment d'un drame y a perdu les siens, l'a vu ou a fui, rien d'autre.
+
+### 20.6 Mesures (Anteau, 2 000 ans)
+
+968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).

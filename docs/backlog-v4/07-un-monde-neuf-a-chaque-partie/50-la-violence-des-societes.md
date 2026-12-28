@@ -1,4 +1,4 @@
-# ☐ V4-50 — La violence des sociétés : celle qu'on admet, celle qu'on punit, celle qu'on tait · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
+# ☑ V4-50 — La violence des sociétés : celle qu'on admet, celle qu'on punit, celle qu'on tait · `L` · sans modèle IA · Modèle conseillé : Opus (lignes directrices : Fable)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,11 +16,16 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Une guerre fait baisser la population des villes touchées et laisse des traces lisibles un siècle plus tard (test).
-- [ ] Deux villes, l'une misérable sous un régime dur, l'autre prospère et stable, n'ont pas le même niveau de violence (test).
-- [ ] Chaque fait de violence cite sa cause dans une autre couche (test).
-- [ ] Le même fait est dit sobrement réglages coupés, et montré réglages allumés (test sur ce que le moteur donne à raconter).
+- [x] Une guerre fait baisser la population des villes touchées et laisse des traces lisibles un siècle plus tard (test).
+- [x] Deux villes, l'une misérable sous un régime dur, l'autre prospère et stable, n'ont pas le même niveau de violence (test).
+- [x] Chaque fait de violence cite sa cause dans une autre couche (test).
+- [x] Le même fait est dit sobrement réglages coupés, et montré réglages allumés (test sur ce que le moteur donne à raconter).
 
 **Dépend de.** V4-35 ; se lie à V4-36, V4-45 et V4-47.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, spec `specs/histoire-du-monde.md` §20).
+- Une couche de plus dans l'histoire : le sac d'une ville prise, le massacre d'une minorité déjà désignée, la purge d'un pouvoir qui a tremblé. Chacun cite sa cause, fait des morts et des gens en fuite, et laisse une marque qui se lit un siècle plus tard.
+- Au présent, chaque ville a son niveau de violence, par forme, avec ses causes et ce qu'elle en fait (admis, puni ou tu). Six événements de plus dans la vie des villes.
+- Des gens croisés portent leur part de ce passé, en secret du MJ.
+- Le même fait se dit sobrement ou sans détour, selon « violence crue » et « thèmes durs ». Les violences sexuelles se nomment au passé, jamais en scène, jamais pour un enfant.
+- Le commerce d'êtres humains reste à V4-219. Aucune migration.
