@@ -239,6 +239,14 @@ describe("V3.2-94 — la carte d'une offre de quête", () => {
     expect(apres.find((i) => i.kind === "quest_offer")).toMatchObject({ etat: "acceptee" });
     expect(apres.at(-1)).toMatchObject({ kind: "turn_summary", changes: ["Quête acceptée : L'anneau perdu"] });
   });
+  it("V4-24 : posée avant le récit, elle se lit après lui ; sans récit, à la fin de son tour", () => {
+    const tour = [row({ id: "a", seq: 1, payload: { intent: { text: "je parle à Mira" } } }), row({ id: "o", seq: 2, kind: "world_update", actor: "system", payload: offre })];
+    const recit = row({ id: "n", seq: 3, kind: "narration", actor: "ai", payload: { from_event: "a", text: "Mira se penche." } });
+    const suivant = row({ id: "b", seq: 4, payload: { intent: { text: "je sors" } } });
+    expect(withTurnSummaries([...tour, recit, suivant], null).map((i) => i.kind)).toEqual(["player_action", "narration", "quest_offer", "turn_summary", "player_action", "turn_summary"]);
+    expect(withTurnSummaries([...tour, suivant], null).map((i) => i.kind)).toEqual(["player_action", "quest_offer", "turn_summary", "player_action", "turn_summary"]);
+    expect(withTurnSummaries([...tour, recit], null, false).map((i) => i.kind)).toEqual(["player_action", "narration", "quest_offer"]);
+  });
 });
 
 describe("V3.2-68 — la carte « Ordre d'initiative »", () => {

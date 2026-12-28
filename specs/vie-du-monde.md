@@ -220,7 +220,22 @@ Il passe par les règles (décision 12) : un vol à la tire oppose l'Escamotage 
 
 **Le rattrapage** se borne : au-delà d'un an d'absence, on tire par mois. On garde, pour chaque ville, la date de la dernière semaine tirée.
 
-**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance. C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+**Les nouvelles voyagent** : un événement `week` d'une grande portée (une émeute dans la capitale) peut arriver comme rumeur dans une autre ville, avec un délai selon la distance (§8.1). C'est le seul cas où l'on tire une ville sans y être, et seulement ses événements `week` déjà dus.
+
+### 8.1 Les nouvelles voyagent à la vitesse des routes (V4-46)
+
+Code : `src/core/worldgen/nouvelles.ts` (les règles), `src/server/services/nouvelles.ts` (le jeu).
+
+**Le délai.** Une journée pour partir, puis le temps d'un cheval au pas normal ou d'un voilier, par le réseau des voyages (ADR 0139, mêmes vitesses). L'hiver ralentit les routes (× 1,25), les sentiers (× 1,5) et la mer (× 2). Un tronçon qui touche une ville en épidémie prend deux fois plus de temps, une ville d'un État en guerre une fois et demie. Une ville que rien ne relie n'apprend rien. Hors d'une carte, le délai suit l'arbre des lieux, comme avant.
+
+- La scène garde les délais vers la ville où l'on est (`delaisDeNouvelles`), relus en changeant de ville et une fois par mois : aucun tour n'en paie la lecture.
+- La réputation du personnage suit les mêmes routes (`reputation.md` §3).
+
+**La déformation.** Plus une nouvelle vient de loin, plus elle risque d'arriver exagérée, minimisée, ou attribuée à la mauvaise ville (de 14 % à une étape à 60 % au plus). Une à trois semaines plus tard, une suivante la contredit.
+
+**Ce que l'on ignore ici.** La scène garde les douze dernières nouvelles que le personnage a vues ou entendues (`nouvellesSues`). Tant que la route n'a pas apporté l'une d'elles, le récit sait, parmi les secrets, que personne ici ne peut en parler.
+
+**L'annoncer.** Le personnage qui arrive avant la nouvelle peut la dire (« j'annonce que la fièvre court à Clairval »). Le moteur la reconnaît parmi ce qu'il sait vraiment ; il faut quelqu'un pour l'entendre. La ville la sait alors, les présents s'en souviennent, et le service rendu devient un haut fait : notable pour une alerte (épidémie, disette, émeute, réfugiés), mineur sinon. Quand la route l'apporte ensuite, elle confirme ce que le personnage avait dit. « Annuler ce tour » défait le tout.
 
 ## 9. Ce que voient le joueur et l'IA
 
@@ -477,4 +492,53 @@ Le personnage peut ignorer un fil (`docs/CAP.md`). Le fil continue sans lui, par
 
 ### 17.6 Ce qui se garde
 
-Seulement la mémoire courte du tamis : les vingt derniers fils montrés (identifiant, forme, jour), dans l'état de la scène. Les fils eux-mêmes se recalculent.
+La mémoire courte du tamis, les vingt derniers fils montrés (identifiant, forme, jour), et les faits que le dernier passage de la semaine a laissés (vingt-quatre au plus, vingt-huit jours au plus), dans l'état de la scène : les relire à chaque tour coûterait des chargements. Les fils eux-mêmes se recalculent.
+
+### 17.7 Ce que V4-222 a fixé (28 décembre 2026)
+
+- **La note** s'ajoute deux garde-fous : jamais deux jours de suite sous la même forme, quelle que soit la note ; deux points de moins par passage resté sans suite, qu'un fait nouveau efface.
+- **Le lien** vaut 1 pour une personne connue, une suite de ses actes ou une affaire dont il a accepté la quête ; 0,5 pour une ville déjà visitée.
+- **Les liens entre villes** : deux villes d'une même région sont à deux sauts dans l'arbre des lieux, ce qui compte pour un lien.
+- **Un secret n'a pas de phrase** : il n'arrive que par une demande d'aide, d'une personne présente qui ne se méfie pas du personnage. À la destinée anonyme, personne ne demande rien.
+- **Les nouvelles qui voyagent** (§8.1) attendent dans la même réserve : le personnage ne peut en porter une ailleurs qu'une fois qu'elle lui a été dite. Quand la correction arrive avant que la version déformée ait été dite, c'est la nouvelle juste qui la remplace.
+- **Le code** : `src/core/rules/tamisDuPresent.ts` (les poids : `POIDS_DU_TAMIS`), appelé par `src/server/services/quetesDuTour.ts`. Une couche nouvelle donne ses faits au format `FaitProche` dans `faireVivreLesIntrigues`.
+
+---
+
+## 18. La loi et le crime (Opus, 28 décembre, V4-47)
+
+### 18.1 La loi d'une ville
+
+Sept délits : meurtre, coups et blessures, vol, escroquerie, sacrilège, magie en pleine rue, évasion. Cinq peines, de la plus légère à la plus lourde : toléré, amende, geôle, bannissement, mort. La loi se calcule (`src/core/worldgen/loi.ts`), elle n'est jamais stockée.
+
+| Ce qui pèse | Effet |
+|---|---|
+| Les mœurs (V4-35) | L'autorité durcit presque tout ; la piété punit le sacrilège et craint la magie ; la nouveauté tolère la magie ; une ville belliqueuse passe sur une rixe ; l'entraide ne pardonne ni le vol ni l'escroquerie |
+| Les traces des crises (V4-36) | Un pouvoir sans partage durcit tout, une charte et un conseil adoucissent ; un tribunal de la foi vise le sacrilège et la magie |
+| L'emprise, à l'équilibre | Un peu plus de rigueur partout : les peines ne changent pas d'une semaine à l'autre |
+| Le régime du jour | Le zèle de la garde et sa corruption, qui bougent, eux, avec les événements |
+| La taille et l'accueil | Sous 400 habitants, pas de geôle : on chasse ; une ville fermée aux étrangers chasse aussi |
+| La graine de la ville | Un petit écart par délit : deux voisines n'ont pas tout à fait les mêmes usages |
+
+Aucune ville ne tolère un meurtre, ni ne laisse un vol ou une escroquerie impunis. Le rang protège : qui vit richement dans une ville corrompue, la noblesse dans une ville autoritaire (le train de vie du personnage, V4-97), personne là où il y a une charte ou un conseil ; jamais pour un meurtre.
+
+Sur Anteau, le vol vaut une amende dans deux villes sur cinq, la geôle ou le bannissement dans les autres ; le meurtre vaut la mort dans deux villes sur trois.
+
+### 18.2 En partie
+
+Un haut fait vu (V3.2-166) qui est un délit d'ici amène la garde, ou non : la chance suit le zèle, le nombre de témoins (quatre comptent) et la gravité. Le serveur lance le dé, le moteur décide (règle 8). Se défendre contre un agresseur n'est pas un délit.
+
+La garde se présente au tour où le combat est fini, dit ce qu'elle exige et attend. Le personnage répond en mots :
+
+| Réponse | Suite |
+|---|---|
+| Payer | L'amende quitte la bourse, l'affaire est close ; bourse trop maigre : le cachot |
+| Soudoyer | La moitié de l'amende, si la garde est corrompue ; sinon le cas s'aggrave d'un cran |
+| Se rendre | Le cachot pour une durée fixée, le bannissement, ou la cellule avant l'exécution |
+| Partir, refuser, fuir, attaquer | La ville le recherche ; un bannissement, lui, est obéi |
+
+Rien d'autre n'est tranché : parlementer se raconte, la garde attend. La captivité se raconte avec des jets ordinaires (décision de l'auteur, 28 novembre) ; le moteur ne garde que la fin de la peine. Une personne recherchée, ou bannie et restée ou revenue, peut être reconnue une fois par jour passé en ville. Les démêlés sont gardés par ville dans la scène (`justice`, facultatif) : « Annuler ce tour » les défait.
+
+### 18.3 Qui sait quoi
+
+Le récit reçoit la loi d'ici et l'affaire en cours dans la partie réservée au MJ. Le MJ lit les peines et la garde dans le bloc « Ville ». La personne qui joue ne voit, sur la page de la ville, que les lois apprises : en la demandant (« quelles sont les lois ici ? »), ou quand la garde l'applique. Chacune est une facette de la ville, `law:<délit>` (`entity_facet_discoveries`, sans migration) ; les peines sont calculées côté serveur, et seuls les délits appris partent vers l'écran (règle 5).

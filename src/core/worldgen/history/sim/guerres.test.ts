@@ -132,6 +132,30 @@ describe("les guerres jouées (graines fixes)", () => {
     expect(annees).toBeGreaterThan(50);
   });
 
+  it("V4-42 : deux guerres nées la même année entre les mêmes États : la paix de l'une ne referme pas la période de l'autre", () => {
+    let seules = 0;
+    for (const seed of GRAINES) {
+      let jumelle: WorldSimState["guerres"]["enCours"][number] | null = null;
+      runSimulation({ ...MONDE_ESSAI, seed }, {
+        years: 600,
+        onYear: (state, year) => {
+          const { enCours } = state.guerres;
+          if (jumelle && !enCours.includes(jumelle)) jumelle = null;
+          const sienne = jumelle;
+          if (sienne && !enCours.some((w) => w !== sienne && w.debut === sienne.debut)) {
+            seules += 1;
+            for (const cle of sienne.cles) expect(state.busy.get(cle)?.at(-1)).toEqual([sienne.debut, year + 1]);
+          }
+          const w = enCours.find((x) => !x.imposee && x.debut === year);
+          if (jumelle || !w) return;
+          jumelle = structuredClone(w);
+          enCours.unshift(jumelle);
+        },
+      });
+    }
+    expect(seules).toBeGreaterThan(0);
+  });
+
   it("une guerre perdue peut coûter des villes : la mémoire de la ville garde son nouveau maître à la date du siège", () => {
     let prises = 0;
     for (const seed of GRAINES) {

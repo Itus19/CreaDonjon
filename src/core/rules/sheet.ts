@@ -31,6 +31,7 @@ import { rollDice } from "../dice/roll";
 import { computeSpellSlots } from "./spellSlots";
 import type { Rng } from "../dice/rng";
 import type { ActivationBlockData, RuleResource } from "../schemas/rule-blocks/playable";
+import type { RollOption } from "../schemas/rule-blocks/rollOptions";
 import type { ArmeDAptitude, ForcedSaveFailuresBlockData } from "../schemas/rule-blocks/blocks";
 import { evaluate } from "../formula/evaluate";
 import type { FormulaNode } from "../formula/ast";
@@ -222,6 +223,14 @@ export interface ResolvedFeature {
   weapons?: ArmeDAptitude[];
   /** V4-167 : l'option retenue d'un choix à options (Fureur élémentaire : `primal-strike`), lue par `has_feature` en `<clé>=<option>`. */
   option?: string;
+  /** V4-211 (brique A14) : ce que la règle propose de cocher au moment d'un jet (bloc `roll_options`). */
+  rollOptions?: RollOption[];
+  /**
+   * V4-211 : la clé sous laquelle ses choix sont stockés, quand ce n'est pas la sienne. Une aptitude de sous-classe
+   * garde `<sous-classe>.<identifiant du nom>` (`hunter.hunter-s-prey`), alors que les règles la citent par sa
+   * fiche (`hunter-hunters-prey`) : `clesDesAptitudes` et `choixParRegle` font le pont.
+   */
+  choicePrefix?: string;
 }
 
 /**
@@ -229,8 +238,30 @@ export interface ResolvedFeature {
  * règle, et pour un choix à options, `<clé>=<option>` (« la Fureur élémentaire,
  * avec Attaques primitives » : `choice:druid-elemental-fury.fury=primal-strike`).
  */
-export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option">[]): string[] {
-  return features.flatMap((f) => (f.option ? [f.key, `${f.key}=${f.option}`] : [f.key]));
+export function clesDesAptitudes(features: readonly Pick<ResolvedFeature, "key" | "option" | "choicePrefix">[]): string[] {
+  const prefixes = features.filter((f) => f.choicePrefix !== undefined);
+  return features.flatMap((f) => {
+    if (!f.option) return [f.key];
+    const cle = `${f.key}=${f.option}`;
+    // V4-211 : le choix d'une aptitude de sous-classe se cite aussi par la clé de sa fiche.
+    const regle = prefixes.find((r) => f.key.startsWith(`choice:${r.choicePrefix}.`));
+    return regle ? [f.key, cle, `choice:${regle.key}${cle.slice(`choice:${regle.choicePrefix}`.length)}`] : [f.key, cle];
+  });
+}
+
+/**
+ * V4-211 — les réponses du personnage, citées aussi par la clé de la fiche qui les demande
+ * (`land-circle-of-the-land-spells.land`) quand elles sont stockées sous celle de la sous-classe.
+ */
+export function choixParRegle(choices: CharacterBuild["choices"], features: readonly Pick<ResolvedFeature, "key" | "choicePrefix">[]): CharacterBuild["choices"] {
+  const alias = features.flatMap((f) =>
+    f.choicePrefix === undefined
+      ? []
+      : Object.entries(choices ?? {})
+          .filter(([cle]) => cle.startsWith(`${f.choicePrefix}.`))
+          .map(([cle, valeur]) => [`${f.key}${cle.slice(f.choicePrefix!.length)}`, valeur] as const)
+  );
+  return alias.length === 0 ? choices : { ...Object.fromEntries(alias), ...choices };
 }
 
 /** Un sort accordé par une aptitude, sur la fiche calculée (V3.1-116). DD et attaque se calculent avec SA caractéristique, pas celle de la classe. */
@@ -273,6 +304,8 @@ export interface SheetResource {
   recharge_amount?: RuleResource["recharge_amount"];
   /** V4-111 (brique A5) : le jet de la dernière charge (l'objet détruit ou devenu ordinaire). */
   last_charge?: RuleResource["last_charge"];
+  /** V4-197 (Présage) : le dé tiré et noté à chaque Repos long. */
+  rest_value?: RuleResource["rest_value"];
   /** Clé de la fiche (ou de l'objet) qui la déclare. */
   source: string;
 }
@@ -522,6 +555,11 @@ export interface DerivedSheet {
   damageDefenses: DamageDefenses;
   /** V4-195 : les dégâts réduits d'un dé (Résistance), par type. */
   damageReduction: ReductionDeDegats[];
+  /**
+   * V4-247 (Armure d'Agathys ; cible `retaliation.melee.<type>`) : les dégâts que subit qui le touche d'une attaque au
+   * corps à corps, tant qu'il lui reste des PV temporaires ; montant figé à la pose (l'emplacement).
+   */
+  retaliation: { type: string; amount: number; label: string }[];
   /** V3.1-180 (ADR 0078) : la lumière que le personnage émet (`light.bright`, `light.dim`, en mètres) ; `null` s'il n'en émet pas. */
   light: { bright: number; dim: number } | null;
   /** V3.1-180 (M15) : les étiquettes qui ne peuvent pas le viser (`untargetable.divination`). */
@@ -651,6 +689,11 @@ export interface DerivedSheet {
    * chaque tour, tant que le personnage se concentre sur l'un de ces sorts (ceux qu'accorde l'aptitude qui porte la cible).
    */
   bonusAttackWhileConcentrating?: string[];
+  /**
+   * V4-247 (Vif carquois, cible `bonus_attack.ranged`) : l'action Bonus paie ce nombre d'attaques d'une arme à
+   * distance, l'action épuisée, tant que l'effet dure (il tient par la Concentration du sort).
+   */
+  rangedBonusAttacks?: number;
 }
 
 export interface DamageDefenses {
@@ -1084,6 +1127,7 @@ export function characterSheet(
 
   // V3.1-168 (ADR 0077) : les retouches des aptitudes (Aura étendue) s'appliquent avant tout calcul.
   const features = applyPatches(build.featureKeys.map((k) => ruleset.features[k]).filter((f): f is ResolvedFeature => f != null));
+  const choix = choixParRegle(build.choices, features);
   // V3.1-168 : ce que l'équipement permet (`when`) — la catégorie d'armure portée, un bouclier.
   const armurePortee = equipment.find((e) => e.equipped && e.armorCategory !== undefined && e.armorCategory !== "Shield")?.armorCategory;
   const categorie = armurePortee ? (armurePortee.toLowerCase() as "light" | "medium" | "heavy") : "none";
@@ -1111,7 +1155,7 @@ export function characterSheet(
     ...features.flatMap((f) => f.modifiers),
     ...activeEffects.flatMap((e) => e.modifiers),
     ...equipment.filter(objetActif).flatMap((e) => e.modifiers),
-  ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, build.choices) ?? m.target] : []));
+  ].flatMap((m) => (m.op === "proficiency" ? [resolveChoiceTarget(m.target, choix) ?? m.target] : []));
   // Connues seulement si le ruleset a lu des maîtrises de classe : une classe maison sans liste ne pénalise personne.
   const formationsConnues = build.classes.length > 0 && (ruleset.proficiencyKeys?.length ?? 0) > 0;
   const formationsDArmure = armorTrainingsOf([...clesDeMaitrise, ...(ruleset.proficiencyKeys ?? [])]);
@@ -1137,7 +1181,7 @@ export function characterSheet(
     }),
   ].filter((b) => equipementPermet(b.m.when)).flatMap((b) => {
     // V4-118 (H2) : un joker de choix donne une cible par réponse.
-    return resolveChoiceTargets(b.m.target, build.choices).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
+    return resolveChoiceTargets(b.m.target, choix).map((target) => (target === b.m.target ? b : { ...b, m: { ...b.m, target } }));
   });
   // V4-173 : une condition `has_feature` se fige ici, avec les règles du personnage (Tueur implacable).
   const aptitudesDuPerso = clesDesAptitudes(features);
@@ -1405,6 +1449,9 @@ export function characterSheet(
   const damageReduction: ReductionDeDegats[] = allModifiers
     .filter((m) => m.target.startsWith("damage_reduction.") && m.op === "add" && m.dice)
     .flatMap((m) => m.dice!.filter((d) => !d.soustrait).map((d) => ({ type: m.target.slice("damage_reduction.".length), count: d.count, faces: d.faces, label: m.label })));
+  const retaliation = allModifiers
+    .filter((m) => m.target.startsWith("retaliation.melee.") && m.op === "add" && (m.value ?? 0) > 0)
+    .map((m) => ({ type: m.target.slice("retaliation.melee.".length), amount: m.value!, label: m.label }));
   // V3.1-180 (ADR 0078) : la lumière émise ; les cibles et sorts qui ne peuvent pas le viser.
   const rayon = (cible: string) => (allModifiers.some((m) => m.target === cible) ? resolveTargetStack(cible, allModifiers, 0, null).value : 0);
   const light = rayon("light.bright") > 0 || rayon("light.dim") > 0 ? { bright: rayon("light.bright"), dim: rayon("light.dim") } : null;
@@ -1497,6 +1544,7 @@ export function characterSheet(
     ...new Set(features.filter((f) => f.modifiers.some((m) => m.target === "bonus_attack.while_concentrating" && (m.value ?? 0) > 0)).flatMap((f) => (f.spells ?? []).map((sp) => sp.key))),
   ];
   const agileStrikes = drapeau("unarmed_strike.after_bardic_inspiration");
+  const rangedBonusAttacks = Math.max(0, ...allModifiers.filter((m) => m.target === "bonus_attack.ranged" && m.op === "add").map((m) => m.value ?? 0));
   // V4-195 (Crosse des druides) : le plus grand dé posé ; son nombre de dés (2d6 au niveau 17), 1 par défaut.
   const facesDeSort = allModifiers.filter((m) => m.target === "spell_weapon.die" && (m.value ?? 0) > 0 && (m.op === "set" || m.op === "max"));
   const armeDeSort = facesDeSort.length > 0
@@ -1600,7 +1648,7 @@ export function characterSheet(
   return {
     ...(effetsArmureForce?.sansFormation && armureEquipee ? { armureSansFormation: { label: armureEquipee.label } } : {}),
     abilities, proficiencyBonus, ac, savingThrows, abilityChecks, skills, passives, initiative, hitPoints, speed, features, spellcasting, grantedSpells, ...(sortsATenir.length > 0 ? { sortsATenir } : {}), resources, warnings, encumbrance,
-    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, light, untargetable, immuneSpells,
+    senses, size, speeds, grantedProficiencies, toolProficiencies, rollModifiers, situationalModifiers, attacksPerAction, pactAttacksPerAction, ...(echecGestuel > 0 ? { spellFailureSomatic: echecGestuel } : {}), ...(actionEnPlusLimitee ? { actionEnPlusLimitee: true as const } : {}), bonusActionOptions, damageDefenses, damageReduction, retaliation, light, untargetable, immuneSpells,
     evasion, evasionAbilities, columns: colonnesAtteintes(build, ruleset), initiativeSwap, halfDamageOnSpellMiss, ...(tripSecondTarget ? { tripSecondTarget: true as const } : {}), ...(ignoredCover.length > 0 ? { ignoredCover } : {}),
     ...(opportuniteVitesseZero || opportuniteDemiDeplacement ? { opportunityHit: { speedZero: opportuniteVitesseZero, moveHalf: opportuniteDemiDeplacement } } : {}),
     ...(hover ? { hover: true as const } : {}), ...(doubleTirageDeTable ? { doubleTirageDeTable: true as const } : {}), ...(evasionParLeDeplacement ? { evasionParLeDeplacement: true as const } : {}), ...(unseenByDarkvision ? { unseenByDarkvision: true as const } : {}), ...(Object.keys(teleportCompanions).length > 0 ? { teleportCompanions } : {}), ...(compagnon ? { compagnon } : {}), ...(bottesEnPlus.length > 0 ? { bottesEnPlus } : {}), ...(allongeASonTour > 0 ? { allongeASonTour } : {}), ...(allongeAMainsNues > 0 ? { allongeAMainsNues } : {}), ...(Object.keys(planchersDuD20).length > 0 ? { planchersDuD20 } : {}), elusive, secondTurnOffset, cover, jump, attunementSlots, cantripRangeBonusM, dangerSense, concentrationAdvantage, concentrationKept, opportunityDisadvantage, shortRestExhaustion, indomitableMight, conditionImmunities, armorWorn: categorie, worldCapabilities, healing,
@@ -1613,6 +1661,7 @@ export function characterSheet(
     ...(frDeForme.length > 0 ? { wildShapeCrMax: Math.max(...frDeForme) } : {}),
     ...(bonusAttackAfterSpell ? { bonusAttackAfterSpell: true as const } : {}),
     ...(sortsDeConcentrationArmee.length > 0 ? { bonusAttackWhileConcentrating: sortsDeConcentrationArmee } : {}),
+    ...(rangedBonusAttacks > 0 ? { rangedBonusAttacks } : {}),
     ...(agileStrikes ? { agileStrikes: true as const } : {}),
     ...(empoweredStrikes ? { empoweredStrikes } : {}),
     prerequisiteFacts,
@@ -1730,6 +1779,7 @@ function computeResources(p: {
           ...(r.regain ? { regain: r.regain } : {}),
           ...(r.recharge_amount ? { recharge_amount: r.recharge_amount } : {}),
           ...(r.last_charge ? { last_charge: r.last_charge } : {}),
+          ...(r.rest_value ? { rest_value: r.rest_value } : {}),
           source: src.key,
         });
       else if (max === existing.max) {

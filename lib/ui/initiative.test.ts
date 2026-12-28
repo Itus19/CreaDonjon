@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import {
-  interventionDivineProposee,
-  connaitLeCoupAuBut,
   aurasADire,
   actionsDeMonstre,
-  choixDuBarbare,
-  choixDuMoine,
-  choixDuMagicien,
   sortsSansEmplacement,
   lancablesDeMonstre,
   ciblesCocheesDOffice,
@@ -490,25 +485,6 @@ describe("V3.1-184 : forme portée et créature invoquée", () => {
   });
 });
 
-describe("choixDuMagicien (V4-129)", () => {
-  const evocateur = (level: number) => [{ class: { kind: "rule", key: "wizard" }, level, subclass: { kind: "rule", key: "evoker" } }];
-  it("Surcharge au niveau 14, pour un sort de niveau 1 à 5 qui inflige des dégâts", () => {
-    expect(choixDuMagicien({ classes: evocateur(14), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(true);
-    expect(choixDuMagicien({ classes: evocateur(13), genre: "spell_save", niveau: 3, ecole: "Evocation" }).surcharge).toBe(false);
-    expect(choixDuMagicien({ classes: evocateur(20), genre: "spell_save", niveau: 6, ecole: "Evocation" }).surcharge).toBe(false);
-    expect(choixDuMagicien({ classes: evocateur(20), genre: "heal", niveau: 1, ecole: "Evocation" }).surcharge).toBe(false);
-  });
-  it("épargne au niveau 6, pour une évocation à sauvegarde", () => {
-    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Evocation" }).epargne).toBe(true);
-    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_attack", niveau: 1, ecole: "Evocation" }).epargne).toBe(false);
-    expect(choixDuMagicien({ classes: evocateur(6), genre: "spell_save", niveau: 3, ecole: "Conjuration" }).epargne).toBe(false);
-  });
-  it("rien pour un magicien d'une autre sous-classe", () => {
-    const autre = [{ class: { kind: "rule", key: "wizard" }, level: 20, subclass: { kind: "rule", key: "abjurer" } }];
-    expect(choixDuMagicien({ classes: autre, genre: "spell_save", niveau: 3, ecole: "Evocation" })).toEqual({ surcharge: false, epargne: false });
-  });
-});
-
 describe("sortsSansEmplacement (V4-129)", () => {
   it("la Maîtrise des sorts à volonté, les Sorts de prédilection une fois par repos", () => {
     const m = sortsSansEmplacement({ "wizard-spell-mastery.level-1": ["magic-missile"], "wizard-spell-mastery.level-2": ["misty-step"], "wizard-signature-spells.spells": ["counterspell", "fireball"], "wizard.l1.c1": ["arcana"] });
@@ -569,54 +545,5 @@ describe("ciblesCocheesDOffice (V4-127)", () => {
   it("lit la zone d'un sort dans sa fiche de règle", () => {
     expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 3, area: sphere } }])).toEqual(sphere);
     expect(zoneDuSort([{ blockType: "spell_casting", data: { level: 1 } }])).toBeNull();
-  });
-});
-
-describe("choixDuBarbare (V4-130)", () => {
-  const barbare = (level: number) => [{ class: { kind: "rule", key: "barbarian" }, level }];
-  it("Témérité au niveau 2, Coup brutal au 9 (deux effets), quatre effets au 13, deux à la fois au 17", () => {
-    expect(choixDuBarbare({ classes: barbare(1) })).toEqual({ temerite: false, coupBrutal: false, effets: [], maxEffets: 0 });
-    expect(choixDuBarbare({ classes: barbare(2) })).toMatchObject({ temerite: true, coupBrutal: false });
-    expect(choixDuBarbare({ classes: barbare(9) })).toEqual({ temerite: true, coupBrutal: true, effets: ["forceful", "hamstring"], maxEffets: 1 });
-    expect(choixDuBarbare({ classes: barbare(13) }).effets).toEqual(["forceful", "hamstring", "staggering", "sundering"]);
-    expect(choixDuBarbare({ classes: barbare(17) }).maxEffets).toBe(2);
-  });
-  it("sans niveau de barbare : rien", () => {
-    expect(choixDuBarbare({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 20 }] }).temerite).toBe(false);
-  });
-});
-
-describe("interventionDivineProposee (V4-171, esquisse 2A)", () => {
-  const clerc = (level: number) => [{ class: { kind: "rule", key: "cleric" }, level }];
-  it("du 1er au 5e niveau dès Clerc 10, Souhait au 20", () => {
-    expect(interventionDivineProposee({ classes: clerc(9), spellKey: "cure-wounds", niveau: 1 })).toBe(false);
-    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "cure-wounds", niveau: 1 })).toBe(true);
-    expect(interventionDivineProposee({ classes: clerc(10), spellKey: "sacred-flame", niveau: 0 })).toBe(false);
-    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "heal", niveau: 6 })).toBe(false);
-    expect(interventionDivineProposee({ classes: clerc(19), spellKey: "wish", niveau: 9 })).toBe(false);
-    expect(interventionDivineProposee({ classes: clerc(20), spellKey: "wish", niveau: 9 })).toBe(true);
-  });
-});
-
-describe("choixDuMoine (V4-172, esquisse 1A)", () => {
-  const moine = (level: number, paume = false) => ({ classes: [{ class: { kind: "rule", key: "monk" }, level, subclass: paume ? { kind: "rule", key: "warrior-of-the-open-hand" } : null }] });
-
-  it("ouvre mains nues, Déluge, Frappe étourdissante, Paume et Paume vibratoire à leurs niveaux", () => {
-    expect(choixDuMoine(moine(1))).toEqual({ mainsNues: true, deluge: false, etourdir: false, paume: false, vibratoire: false });
-    expect(choixDuMoine(moine(5, true))).toEqual({ mainsNues: true, deluge: true, etourdir: true, paume: true, vibratoire: false });
-    expect(choixDuMoine(moine(17, true)).vibratoire).toBe(true);
-    expect(choixDuMoine(moine(17)).vibratoire).toBe(false);
-  });
-
-  it("rien sans niveau de moine", () => {
-    expect(choixDuMoine({ classes: [{ class: { kind: "rule", key: "fighter" }, level: 5 }] }).mainsNues).toBe(false);
-  });
-});
-
-describe("connaitLeCoupAuBut (V4-195)", () => {
-  it("offre la pastille quand le sort est dans les sorts connus", () => {
-    expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "true-strike" } }] })).toBe(true);
-    expect(connaitLeCoupAuBut({ known: [{ ref: { kind: "rule", key: "fire-bolt" } }] })).toBe(false);
-    expect(connaitLeCoupAuBut(undefined)).toBe(false);
   });
 });

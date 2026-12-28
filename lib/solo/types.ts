@@ -240,6 +240,8 @@ export interface QuestColumnObjective {
   id: string;
   text: string;
   done: boolean;
+  /** V4-24 — le moteur ne sait pas la vérifier : la personne qui joue la coche elle-même. */
+  aLaMain: boolean;
 }
 
 export interface QuestColumnEntry {

@@ -231,6 +231,7 @@ const MARQUES_DE_MONSTRE: Readonly<Record<string, string>> = {
   affaibli_par_souffle: "Affaibli par un souffle",
   entrave_par_prise: "Entravé par la prise",
   sur_le_plan_ethere: "Sur le Plan Éthéré",
+  dans_un_demi_plan: "Bannie dans un demi-plan",
   forme_gazeuse: "Forme gazeuse",
   arbre_anime: "Arbre animé",
   spectre_leve: "Esprit levé en spectre",

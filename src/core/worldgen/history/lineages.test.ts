@@ -1,3 +1,5 @@
+import type { HistoryEvent } from "./simulate";
+import type { LoiDeSuccession } from "../succession";
 import { describe, expect, it } from "vitest";
 import { simulateHistory } from "./simulate";
 import { rulingHouse, simulateLineages, warLosers } from "./lineages";
@@ -17,7 +19,20 @@ describe("simulateLineages — V3.2-146", () => {
     const a = simulateHistory(MONDE_ESSAI, { years: 300 });
     const b = simulateHistory(MONDE_ESSAI, { years: 300 });
     expect(a.lineages).toEqual(b.lineages);
-    expect(simulateLineages(MONDE_ESSAI, a)).toEqual(a.lineages);
+    // Les lignées se tirent après la simulation et n'y touchent pas ; sans les trônes (V4-44), chaque royaume suit l'aînesse.
+    const avant = structuredClone(a.events);
+    expect(simulateLineages(MONDE_ESSAI, a)).toEqual(simulateLineages(MONDE_ESSAI, a));
+    expect(a.events).toEqual(avant);
+  });
+
+  it("V4-44 : la loi décide comment une maison en remplace une autre, et une crise appelle l'usurpation", () => {
+    const morts = Array.from({ length: 60 }, (_, i) => 700 + 5 * i).flatMap((year) => MONDE_ESSAI.states.map((s) => ({ kind: "ruler_death" as const, year, stateId: s.id, rulerOrdinal: (year - 695) / 5 })));
+    const debuts = MONDE_ESSAI.states.map((s) => ({ kind: "founding" as const, year: 690, siteId: "x", stateId: s.id, isStateFounding: true }));
+    const compte = (loi: LoiDeSuccession, crise: boolean, genre: "accession" | "usurpation") =>
+      simulateLineages(MONDE_ESSAI, { presentYear: 1000, events: [...debuts, ...morts] as HistoryEvent[] }, undefined, undefined, { loi: () => loi, crise: () => crise }).events.filter((e) => e.kind === genre).length;
+    expect(compte("primogeniture", false, "accession")).toBe(0);
+    expect(compte("election", false, "accession")).toBeGreaterThan(2 * compte("designation", false, "accession"));
+    expect(compte("primogeniture", true, "usurpation")).toBeGreaterThan(1.5 * compte("primogeniture", false, "usurpation"));
   });
 
   it("chaque règne a un souverain nommé, d'une maison de l'État, et un seul règne dure au présent par État", () => {

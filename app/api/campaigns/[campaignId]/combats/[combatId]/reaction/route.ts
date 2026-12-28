@@ -3,6 +3,7 @@ import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { reactionTableSchema } from "@/lib/combats/schemas";
+import { optionsAuJetALaTable } from "@/src/server/services/optionsAuJet";
 import { repondreReactionALaTable } from "@/src/server/services/reactionsTable";
 import type { Locale } from "@/src/i18n/request";
 
@@ -39,11 +40,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: "Non authentifié." }, { status: 401 });
   }
 
+  const locale = (await getLocale()) as Locale;
   const result = await repondreReactionALaTable(supabase, {
     ...parsedParams.data,
     ...parsed.data,
     userId: user.id,
-    locale: (await getLocale()) as Locale,
+    locale,
+    // V4-211 : un sort suspendu pour Contresort repart (réponse du MJ) avec ses options au jet.
+    jouerLesOptions: optionsAuJetALaTable(supabase, { campaignId: parsedParams.data.campaignId, callerId: user.id, callerIsGm: true, locale }),
   });
   if (!result.ok) {
     const { status, error } = MESSAGES[result.reason];

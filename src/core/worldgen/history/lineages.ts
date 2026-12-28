@@ -1,8 +1,12 @@
 import { SeededRng } from "../../dice/rng";
-import { composeFragmentName } from "../../generators/nameFragments";
+import { languesDuMonde, type Langue } from "../langue";
 import { deriveSeed } from "../seed";
+import type { LoiDeSuccession } from "../succession";
 import { stateNeighbors, type AbstractWorld } from "../world";
+import { givenName, houseName } from "./noms";
 import type { HistoryEvent } from "./simulate";
+
+export { givenName, houseName };
 
 /**
  * V3.2-146 — Les couches 2 et 3 de l'histoire du monde
@@ -55,6 +59,8 @@ export type LineageEvent =
       /** La guerre perdue juste avant, si c'est elle qui a coûté le trône (couche 3). */
       afterWarYear: number | null;
     }
+  /** V4-44 — une autre maison monte sur le trône selon la loi, sans le prendre : elle est élue, ou désignée. */
+  | { kind: "accession"; year: number; stateId: string; houseId: string; fromHouseId: string; law: LoiDeSuccession }
   | { kind: "exile"; year: number; houseId: string; fromStateId: string; siteId: string };
 
 export interface Lineages {
@@ -67,26 +73,21 @@ export interface Lineages {
 const USURPATION_ODDS = 7;
 /** Après une défaite, une sur tant. */
 const USURPATION_ODDS_AFTER_DEFEAT = 2;
+/** V4-44 : après une crise de succession, une sur tant. */
+const USURPATION_ODDS_AFTER_CRISIS = 3;
+/** V4-44 : la chance qu'une élection, ou une désignation, porte une autre maison ; elle revient une fois sur deux à une maison qui a déjà régné. */
+export const AUTRE_MAISON: Partial<Record<LoiDeSuccession, number>> = { election: 0.5, designation: 0.2 };
+
+/** Ce que la simulation dit de chaque trône : sa loi à chaque époque, et l'année de ses crises. */
+export interface TronesDeLHistoire {
+  loi(stateId: string, year: number): LoiDeSuccession;
+  crise(stateId: string, year: number): boolean;
+}
+
 /** Une défaite compte pour la succession qui la suit de près. */
 const DEFEAT_WINDOW = 3;
 
-const GIVEN_START = ["Al", "Ber", "Cor", "Dar", "El", "Fal", "Gar", "Hal", "Is", "Jor", "Kel", "Lor", "Mar", "Nor", "Or", "Per", "Ros", "Sel", "Tor", "Ul", "Val", "Wen", "Yr", "Zan"];
-const GIVEN_MID = ["a", "e", "i", "o", "an", "el", "is"];
-const GIVEN_END = ["dric", "wen", "mund", "ric", "ane", "ys", "orn", "ith", "ald", "eth", "ance", "ion", "ra", "ine", "ard", "o"];
-const HOUSE_START = ["Ors", "Var", "Bel", "Cal", "Dren", "Esc", "Fen", "Gal", "Hav", "Ir", "Lys", "Mor", "Nev", "Os", "Pell", "Quen", "Rav", "Sol", "Tar", "Vel"];
-const HOUSE_END = ["el", "n", "ec", "ard", "mont", "ier", "ane", "ot", "in", "as", "eux", "ac"];
-
 const pick = <T>(rng: SeededRng, items: readonly T[]): T => items[rng.nextInt(items.length)]!;
-
-/** Un prénom de souverain ; exporté pour les règnes d'après le présent (`apres.ts`, V3.2-158). */
-export function givenName(rng: SeededRng): string {
-  return composeFragmentName(pick(rng, GIVEN_START), rng.nextInt(4) === 0 ? pick(rng, GIVEN_MID) : null, pick(rng, GIVEN_END));
-}
-
-/** Un nom de maison ; mêmes tirages que la naissance d'une maison, exporté pour `apres.ts` (V3.2-158). */
-export function houseName(rng: SeededRng): string {
-  return composeFragmentName(pick(rng, HOUSE_START), null, pick(rng, HOUSE_END));
-}
 
 /** L'identifiant d'une maison d'après son nom : « Orsel » donne `orsel`. */
 export function houseIdOf(name: string): string {
@@ -98,7 +99,7 @@ export function warLosers(peace: Extract<HistoryEvent, { kind: "war_end" }>): st
   return peace.winner === "attackers" ? peace.defenders : peace.winner === "defenders" ? peace.attackers : [];
 }
 
-export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }): Lineages {
+export function simulateLineages(world: AbstractWorld, chronicle: { presentYear: number; events: readonly HistoryEvent[] }, langues: ReadonlyMap<string, Langue> = languesDuMonde(world), finsDeRegne: ReadonlyMap<string, readonly number[]> = new Map(), trones?: TronesDeLHistoire, naissances?: ReadonlyMap<string, number>): Lineages {
   const rng = new SeededRng(deriveSeed(world.seed, "history", 2));
   const houses: House[] = [];
   const rulers: Ruler[] = [];
@@ -106,8 +107,9 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   const takenNames = new Set<string>();
   const neighbors = stateNeighbors(world);
 
+  const langueDe = new Map(world.states.map((s) => [s.id, s.cultureId === null ? undefined : langues.get(s.cultureId)]));
   const newHouse = (stateId: string, year: number): House => {
-    let name = houseName(rng);
+    let name = houseName(rng, langueDe.get(stateId));
     for (let n = 2; takenNames.has(name.toLowerCase()); n++) name = `${name.replace(/ \d+$/, "")} ${n}`;
     takenNames.add(name.toLowerCase());
     const house = { id: houseIdOf(name), name, stateId, foundedYear: year };
@@ -130,27 +132,39 @@ export function simulateLineages(world: AbstractWorld, chronicle: { presentYear:
   for (const state of [...world.states].sort((a, b) => a.id.localeCompare(b.id))) {
     const founded = foundings.get(state.id);
     if (founded === undefined) continue;
+    // Un royaume né en cours de route : sa première maison commence avec lui, pas avec la ville.
+    const debut = Math.max(founded, naissances?.get(state.id) ?? founded);
     const deaths = chronicle.events
       .filter((e): e is Extract<HistoryEvent, { kind: "ruler_death" }> => e.kind === "ruler_death" && e.stateId === state.id)
       .sort((a, b) => a.rulerOrdinal - b.rulerOrdinal);
-    let house = newHouse(state.id, founded);
-    let start = founded;
+    let house = newHouse(state.id, debut);
+    let start = debut;
     // Un règne par fin de règne gardée, puis celui qui dure au présent.
     const reigns = [...deaths.map((d) => ({ ordinal: d.rulerOrdinal, end: d.year as number | null })), { ordinal: (deaths.at(-1)?.rulerOrdinal ?? 0) + 1, end: null }];
     for (const [i, reign] of reigns.entries()) {
+      // V4-41 : le tamis n'a pas gardé toutes les fins de règne. Ce règne-ci commence à la dernière qui a eu lieu avant sa fin :
+      // personne ne règne plus longtemps qu'il ne vit.
+      for (const fin of finsDeRegne.get(state.id) ?? []) if (fin > start && (reign.end === null || fin < reign.end)) start = fin;
       if (i > 0) {
         const defeat = paix
           .filter((w) => w.year <= start && w.year >= start - DEFEAT_WINDOW && warLosers(w).includes(state.id))
           .sort((a, b) => b.year - a.year)[0];
-        if (rng.nextInt(defeat ? USURPATION_ODDS_AFTER_DEFEAT : USURPATION_ODDS) === 0) {
+        const loi = trones?.loi(state.id, start) ?? "primogeniture";
+        const chances = defeat ? USURPATION_ODDS_AFTER_DEFEAT : trones?.crise(state.id, start) ? USURPATION_ODDS_AFTER_CRISIS : USURPATION_ODDS;
+        if (rng.nextInt(chances) === 0) {
           const deposed = house;
           house = newHouse(state.id, start);
           events.push({ kind: "usurpation", year: start, stateId: state.id, usurperHouseId: house.id, deposedHouseId: deposed.id, afterWarYear: defeat?.year ?? null });
           const site = exileSite(state.id);
           if (site) events.push({ kind: "exile", year: start, houseId: deposed.id, fromStateId: state.id, siteId: site });
+        } else if (rng.nextInt(1_000) < 1_000 * (AUTRE_MAISON[loi] ?? 0)) {
+          const avant = house;
+          const connues = houses.filter((h) => h.stateId === state.id && h.id !== avant.id);
+          house = connues.length > 0 && rng.nextInt(2) === 0 ? pick(rng, connues) : newHouse(state.id, start);
+          events.push({ kind: "accession", year: start, stateId: state.id, houseId: house.id, fromHouseId: avant.id, law: loi });
         }
       }
-      rulers.push({ name: `${givenName(rng)} ${house.name}`, houseId: house.id, stateId: state.id, ordinal: reign.ordinal, startYear: start, endYear: reign.end });
+      rulers.push({ name: `${givenName(rng, langueDe.get(state.id))} ${house.name}`, houseId: house.id, stateId: state.id, ordinal: reign.ordinal, startYear: start, endYear: reign.end });
       if (reign.end !== null) start = reign.end;
     }
   }

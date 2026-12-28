@@ -92,7 +92,7 @@ vi.mock("@/src/server/services/psyche", async (orig) => ({ ...(await orig<object
 vi.mock("@/src/server/repos/psyche", async (orig) => ({ ...(await orig<object>()), getAttitude: async () => null, upsertAttitude: async () => undefined }));
 vi.mock("@/src/server/services/timeline", async (orig) => ({ ...(await orig<object>()), addTimelineEvent: async () => ({ ok: true }) }));
 vi.mock("@/src/server/services/permissions", async (orig) => ({ ...(await orig<object>()), isWorldAdmin: async () => true }));
-vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderForCampaign: async () => null }));
+vi.mock("@/src/server/ai/resolveProvider", async (orig) => ({ ...(await orig<object>()), resolveProviderAnnexe: async () => null }));
 vi.mock("@/src/server/services/tableSettings", async (orig) => {
   const { DEFAULT_TABLE_SETTINGS } = await import("@/src/core/campaigns/tableSettings");
   return { ...(await orig<object>()), readTableSettings: async () => ({ ...DEFAULT_TABLE_SETTINGS, world_seed: 12, solo_intrigue_density: "turbulent" }) };
@@ -149,7 +149,7 @@ vi.mock("@/src/server/services/soloQuests", async (orig) => ({
 
 const { faireVivreLesIntrigues, defaireEffetsDIntrigue } = await import("./intrigues");
 const { defendreLaSource } = await import("./rencontresDeMenace");
-const { apresLeCombatDeLaMenace, demanderDeLAideContreUneMenace, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
+const { apresLeCombatDeLaMenace, demanderDeLAideContreUneMenace, lireLaPrime, detruireMenaceDeQuete, menacesSurLesRoutes } = await import("./menaces");
 const supabase = {} as SupabaseClient<Database>;
 const OSTRAL = "ville-ostral";
 const ruine = ["vieille-tour", "Vieille-Tour", ["v-ostral", 12], 40, 200, null, null];
@@ -270,9 +270,11 @@ describe("les menaces au serveur — V4-240", () => {
 
   it("la prime de la ville ouvre une seule quête, et la quête réussie détruit la source", async () => {
     poser({ responses: [{ week: 3, stage: 1, response: "bounty", helped: false }] });
-    const demande = () => demanderDeLAideContreUneMenace(supabase, { ...offre, menaces: [etat()], presents: [], cityId: OSTRAL });
-    expect(await demande()).toBe(true);
-    expect(await demande()).toBe(false);
+    const demande = () => lireLaPrime(supabase, { ...offre, menaces: [etat()], cityId: OSTRAL });
+    expect(await demande()).toMatchObject({ donneur: null });
+    expect(await demande()).toBeNull();
+    // Le proche d'une victime n'a plus de quête à confier non plus : une menace n'en porte qu'une.
+    expect(await demanderDeLAideContreUneMenace(supabase, { ...offre, menaces: [{ ...etat(), petitionerId: "proche" }], presents: [{ id: "proche", name: "Odile" }] })).toBeNull();
     expect(jeu.offres).toHaveLength(1);
     expect(jeu.offres[0]!.offre.kind).toBe("annonce");
     monde.scene = alaSemaine(10, {});

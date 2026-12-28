@@ -9,6 +9,7 @@ import type { CombatParticipantRow } from "@/src/server/repos/combats";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { readCombatEffectsForEngine } from "@/src/server/services/engineSigning";
+import { etatsDeLaLanceuseCeTour } from "@/src/server/services/etatsAuLancer";
 
 type TypedClient = SupabaseClient<Database>;
 type Issue = "fail" | "disadvantage";
@@ -21,10 +22,16 @@ type Issue = "fail" | "disadvantage";
  */
 export function issuesImposeesParLesZones(
   supabase: TypedClient,
-  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; locale?: Locale },
+  p: { campaignId: string; combatId: string; lignes: readonly CombatParticipantRow[]; pcEntityIds: ReadonlySet<string>; callerIsGm: boolean; locale?: Locale; /** V4-197 : le solo, au tour des PNJ. */ horsDuTourDeLaLanceuse?: boolean },
 ): (du: CoupDue, cible: CombatParticipantRow) => Promise<Issue | null> {
   const fiches = new Map<string, Promise<CharacterActionContext | null>>();
   let effets: Promise<Awaited<ReturnType<typeof readCombatEffectsForEngine>>> | null = null;
+  // V4-197 (Embuscade magique) : à la table, un coup pendant le tour où la lanceuse a lancé ce sort garde ses états du lancer.
+  // En solo, les zones ne frappent ici qu'au tour des PNJ : rien n'est relu.
+  const casterConditionsDe = (source: string, regles: Parameters<typeof etatsDeLaLanceuseCeTour>[1]["regles"], spellKey: string, actuels: string[]) =>
+    p.horsDuTourDeLaLanceuse || spellKey === ""
+      ? Promise.resolve(actuels)
+      : etatsDeLaLanceuseCeTour(supabase, { campaignId: p.campaignId, entityId: source, callerIsGm: p.callerIsGm, regles, spellKey, casterConditions: actuels, tour: "table" });
   const etats = (row: CombatParticipantRow | undefined) => (Array.isArray(row?.conditions) ? row.conditions.filter((c): c is string => typeof c === "string") : []);
   return async (du, cible) => {
     const source = du.zone.source;
@@ -47,7 +54,7 @@ export function issuesImposeesParLesZones(
       casterId: source,
       targetConditions: conditionsWithSource(etats(cible), surCible),
       targetEffects: effetsAvecSource(surCible),
-      casterConditions: etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key)),
+      casterConditions: await casterConditionsDe(source, regles, du.zone.ruleKey ?? "", etatsDeLaLanceuse(conditionsWithSource(etats(lanceuse), surLanceuse).map((c) => c.key))),
       casterEffects: ctx.activeEffects.map((e) => e.effectId),
       withinAurasOf: dansLAura.get(cible.id) ?? [],
       spellDamageTypes: du.coup.damage ? [du.coup.damage.damage_type] : [],

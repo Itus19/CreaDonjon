@@ -18,6 +18,7 @@ import {
   sournoiseSansLesDes,
   verifierFrappes,
   STEADY_AIM_MARKER,
+  prochesDeLaMainDuMage,
 } from "./roublard";
 import { runTriggers, type EffectNode, type TriggerActorState } from "./triggers";
 import { advantageFromMarkers, expiredMasteryMarkers, vitesseRalentie } from "./weaponMastery";
@@ -216,5 +217,17 @@ describe("V4-125 — la Frappe malicieuse dans la fenêtre de l'Attaque sournois
     expect(frappesValides(["stealth-attack"], vue)).toBeNull();
     expect(frappesValides(["poison", "trip", "withdraw"], vue)).toBeNull();
     expect(frappesValides([], vue)).toEqual([]);
+  });
+});
+
+describe("V4-197 — Omniprésence : la seconde cible à 1,50 m de la main du mage", () => {
+  const ligne = (id: string, x: number | null, y: number | null) => ({ id, pos_x: x, pos_y: y });
+  it("sans main du mage, aucune ; sans place, toutes", () => {
+    expect(prochesDeLaMainDuMage([ligne("a", 0, 0)], null)).toEqual([]);
+    expect(prochesDeLaMainDuMage([ligne("a", 0, 0)], { pos_x: null, pos_y: null }).map((l) => l.id)).toEqual(["a"]);
+  });
+  it("seulement celles que la main touche presque", () => {
+    const lignes = [ligne("pres", 1.5, 0), ligne("loin", 4.5, 0), ligne("sans-place", null, null)];
+    expect(prochesDeLaMainDuMage(lignes, { pos_x: 0, pos_y: 0 }).map((l) => l.id)).toEqual(["pres", "sans-place"]);
   });
 });
