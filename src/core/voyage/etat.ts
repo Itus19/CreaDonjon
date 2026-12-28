@@ -1,6 +1,7 @@
 import { z } from "zod";
 // Les genres de `WORLD_LINK_KINDS` (worldgen/world.ts), recopiés pour ne pas tirer le monde dans la scène.
 const WORLD_LINK_KINDS = ["road", "trail", "sea"] as const;
+import { CRANS_DU_TRAFIC } from "../worldgen/history/sim/crans";
 import { PACES, TRAVEL_TERRAINS } from "./terrain";
 
 /**
@@ -33,6 +34,12 @@ export const zTronconDeVoyage = z.object({
     .optional(),
   /** La page de la route, une fois née (V3.2-225). */
   roadEntityId: z.string().min(1).optional(),
+  /**
+   * V4-214 — le passage et la garde de la route, relus de l'histoire au
+   * départ et figés pour le trajet, comme le régime. Absent : un monde sans
+   * histoire gardée, où le genre du lien et le régime suffisent.
+   */
+  trafic: z.object({ cran: z.enum(CRANS_DU_TRAFIC), garde: z.number().min(0).max(1) }).optional(),
 });
 export type TronconDeVoyage = z.infer<typeof zTronconDeVoyage>;
 
@@ -71,8 +78,10 @@ export const zVoyage = z.object({
     .optional(),
   /** V4-240 — les menaces qui rôdent sur ce trajet, relues à chaque tour de route ; la nuit au campement les relit d'ici. */
   menaces: z.array(zMenaceSurLeTrajet).max(20).optional(),
+  /** V4-214 — le relais où l'on s'est arrêté, jusqu'à ce qu'on reprenne la route. */
+  relais: z.object({ entityId: z.string().min(1), nom: z.string().min(1).max(120), km: z.number().nonnegative() }).optional(),
   /** Pourquoi la route s'est arrêtée au dernier tour. */
-  arret: z.enum(["soir", "nuit", "imprevu", "depart"]).nullable(),
+  arret: z.enum(["soir", "nuit", "imprevu", "relais", "depart"]).nullable(),
 });
 export type Voyage = z.infer<typeof zVoyage>;
 

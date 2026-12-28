@@ -6,7 +6,7 @@ import { tirage } from "./couches";
 import type { TravailEconomie } from "./economie";
 import type { WorldSimState } from "./etat";
 import { eventId, type Cause } from "./journal";
-import { gardeDeLEtat, misere } from "./mesures";
+import { gardeDeLEtat, misere } from "./garde";
 import type { MondeSim } from "./monde";
 import { voisinages, type TravailPolitique } from "./politique";
 

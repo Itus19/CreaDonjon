@@ -11,7 +11,7 @@ L'état des lieux complet, ce qui existe, ce qui est prévu et ce qui manque : [
 
 ## Ce qui manque, et que ce thème ajoute
 
-1. Le volume des liens est recalculé puis oublié : **le présent ne sait pas qu'une route est fréquentée** (V4-214, V4-215).
+1. **Le présent ne savait pas qu'une route est fréquentée** : fait par V4-214 (`sim/mesures.ts`, `sim/routes.ts`). Une couche nouvelle lit `misere`, `garde` et `traficDuLien` sans les recopier. Reste ce qui passe selon la saison (V4-215).
 2. **Aucun groupe ne vit de la route** : les brigands sont un tirage du régime, pas une bande née d'une cause qui dure et qu'on peut détruire (V4-216).
 3. **Ni drogue ni dépendance** (V4-217, V4-218).
 4. **Ni servitude ni traite** : V4-50 nomme la servitude parmi les violences, sans la faire circuler (V4-219).
@@ -39,7 +39,7 @@ V4-213 (conception, Fable), puis V4-223 (le banc de cohérence, qui sert à rég
 | Ticket | État | Claude | IA du jeu | Titre |
 |---|---|---|---|---|
 | [V4-213](213-concevoir-les-flux-et-les-ombres.md) | ☑ | Fable | sans | Concevoir les flux, les trafics et le retour du jeu dans la simulation : note, ADR et lignes directrices |
-| [V4-214](214-le-trafic-des-routes-dure-au-present.md) | ☐ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route |
+| [V4-214](214-le-trafic-des-routes-dure-au-present.md) | ☑ | Opus | sans | Le trafic des routes vient de l'histoire et se sent sur la route |
 | [V4-215](215-les-gens-qui-passent.md) | ☐ | Opus | sans | Les gens qui passent : foires, pèlerinages, saisonniers et réfugiés sur les routes |
 | [V4-216](216-les-bandes-et-les-compagnies.md) | ☐ | Opus | sans | Les bandes et les compagnies : des groupes qui naissent d'une cause et vivent de la route |
 | [V4-217](217-les-drogues-et-leur-commerce.md) | ☐ | Opus | sans | Les drogues et les commerces du vice : substances, culture, commerce et poids sur une société |
