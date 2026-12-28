@@ -117,5 +117,7 @@ export const VIE_DITE_FR: Readonly<Record<string, string>> = {
   messager: "Je porte les messages des autres.",
   pelerin: "Je marche vers un lieu saint.",
   malfrat: "Je me débrouille.",
+  // V4-217 : jamais ce qu'il vend.
+  revendeur: "Je rends service aux gens.",
   noble: "Je vis de mes terres et de mon nom.",
 };

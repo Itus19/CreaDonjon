@@ -125,5 +125,6 @@ describe("ce qu'une personne dit de sa vie", () => {
   it("a une phrase pour chaque façon de vivre, et personne n'avoue ses rapines", () => {
     expect(Object.keys(VIE_DITE_FR).sort()).toEqual(ARCHETYPES_DE_DEPART.map((a) => a.key).sort());
     expect(VIE_DITE_FR.malfrat).not.toMatch(/malfrat|vol/i);
+    expect(VIE_DITE_FR.revendeur).not.toMatch(/vend|drogue|dose/i);
   });
 });
