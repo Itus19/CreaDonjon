@@ -1460,6 +1460,7 @@
         "indication": "Hint for the narrator",
         "depense": "Spends {montant} {cle}",
         "inspiration": "Grants Heroic Inspiration",
+        "donneObjet": "Conjures the item “{objet}”",
         "lancerSort": "Casts the spell “{sort}”",
         "forme": "Takes the shape “{forme}”",
         "modeForme": {"overlay": "physical scores of the shape", "replace": "all scores of the shape"},

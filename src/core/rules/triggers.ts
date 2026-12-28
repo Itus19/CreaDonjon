@@ -334,6 +334,8 @@ export type EffectNode =
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: FormulaNode; /** V3.1-165 (ADR 0076) : une action qui ne paie pas l'action Magie (Sursaut d'action). */ not_magic?: boolean }
   /** ADR 0050 — accorde une Inspiration heroique, dans la limite du maximum (« Ingenieux », V3.1-5). */
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   /**
    * ADR 0060 §3 — pose un effet qui DURE, décrit par son identifiant dans le
    * bloc `activation` de la même fiche (`durable_effects`). L'évaluateur ne
@@ -567,6 +569,8 @@ export type ResolvedEffect =
   | { action: "teleport"; who: string; range_m: number; to?: TeleportTarget; swap_with?: string; companions?: number; companions_within_m?: number; to_lighting?: ("bright" | "dim" | "dark")[] }
   | { action: "grant_budget"; who: string; kind: BudgetKind; amount: number; not_magic?: boolean }
   | { action: "grant_inspiration"; who: string }
+  /** V4-247 (Chaudron bouillonnant de Tasha) : un objet de règle (sa clé) qui apparaît dans le sac de `who`, marqué comme venu de la règle. */
+  | { action: "give_item"; who: string; item: string }
   | { action: "apply_effect"; who: string; effect: string }
   | { action: "cast_spell"; who: string; spell: string; free: boolean; no_concentration?: true; max_rounds?: number }
   | { action: "transform"; who: string; form: string; mode: "overlay" | "replace" }
@@ -772,6 +776,7 @@ export const zEffect: z.ZodType<EffectNode> = z.lazy(() =>
       not_magic: z.boolean().optional(),
     }),
     z.object({ action: z.literal("grant_inspiration"), who: z.string().min(1) }),
+    z.object({ action: z.literal("give_item"), who: z.string().min(1), item: z.string().min(1).max(80) }),
     z.object({ action: z.literal("apply_effect"), who: z.string().min(1), effect: z.string().min(1), unwilling_save: z.object({ ability: z.string().min(1), dc: zFormulaNode }).optional() }),
     z.object({
       action: z.literal("cast_spell"),
@@ -1310,6 +1315,8 @@ function resolveEffect(
       };
     case "grant_inspiration":
       return { resolved: { action: "grant_inspiration", who: effect.who }, branch: [] };
+    case "give_item":
+      return { resolved: { action: "give_item", who: effect.who, item: effect.item }, branch: [] };
     case "summon":
       return {
         resolved: {
