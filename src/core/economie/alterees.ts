@@ -1,6 +1,6 @@
 import { SeededRng } from "../dice/rng";
 import { alteration } from "../nature/tableDesAlterations";
-import { sourcesFortes, type MondeMarque } from "../nature/empreinte";
+import { sourcesFortes, type MondeMarque } from "../nature/sourcesMagiques";
 import type { Teinte } from "../nature/teintes";
 import { deriveSeed } from "../worldgen/seed";
 import type { AbstractWorld } from "../worldgen/world";

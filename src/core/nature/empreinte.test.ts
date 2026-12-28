@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { WorldSite } from "../worldgen/world";
 import { MONDE_ESSAI } from "../worldgen/history/mondeEssai";
-import { empreinteMagique, faitsMagiques, sourcesNaturelles, type FaitMagique, type MondeMarque } from "./empreinte";
+import { empreinteMagique, faitsMagiques, type FaitMagique } from "./empreinte";
+import { sourcesNaturelles, type MondeMarque } from "./sourcesMagiques";
 import { TEINTES } from "./teintes";
 
 /** Une chaîne de villes à 60 km l'une de l'autre, sur des terres variées. */
