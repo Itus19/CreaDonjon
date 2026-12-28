@@ -108,6 +108,11 @@ export const zEffectTargets = z
     must_see: z.boolean().optional(),
     /** V4-195 (Souffle du dragon) : une créature (« vous touchez une créature consentante »), soi-même quand personne n'est visé, en combat aussi. */
     self_if_none: z.literal(true).optional(),
+    /**
+     * V4-197 (Bouffée de Sorcellerie sauvage : « une créature au hasard à 18 m ») : en combat, le moteur tire la cible
+     * parmi les créatures debout à portée, le lanceur compris (`cibleAuHasard`) ; celles que nomme la demande sont ignorées.
+     */
+    random: z.literal(true).optional(),
     /** V3.1-168 (ADR 0077) : avec `kind: "area"`, la zone que pose le joueur sur le plan ; le moteur calcule qui est dedans. */
     area: zEffectArea.optional(),
     /**

@@ -11,7 +11,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/src/types/database";
 import type { Locale } from "@/src/i18n/request";
 import { CREDO, frappesDuDeluge, frappesRestantes, frapperDuDeluge, ouvrirLeDeluge, ONCE_DELUGE } from "@/src/core/rules/moine";
-import { activationSansRessource, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
+import { activationSansRessource, cibleAuHasard, viseSoiFauteDeCible, onceAJouer, onceApresLaRegle, planActivation, requirementMet, type ActivationRefusal } from "@/src/core/rules/activation";
 import { saveRuleOutcome } from "@/src/core/rules/forcedSaveFailure";
 import { aurasDeLaLanceusePourSauvegardes } from "@/src/server/services/combatAuras";
 import { aDesDegatsEpargnes } from "@/src/core/rules/effectList";
@@ -55,6 +55,7 @@ import { readSpellMechanics, resolveCharacterActionContext } from "@/src/server/
 import { resolveEntryBlocksInRuleset } from "@/src/server/services/rules";
 import { getCampaign } from "@/src/server/services/campaigns";
 import { applyRuntimeStateChange, getEntityRuntimeState } from "@/src/server/services/runtimeState";
+import { choixEnAttente, tableNommee, type ChoixDeTable } from "@/src/core/rules/tirageAuChoix";
 import { beteDuPartage } from "@/src/core/rules/compagnonPrimitif";
 import { getOrOpenSessionForCampaign } from "@/src/server/services/sessions";
 import { breakConcentration, setConcentration } from "@/src/server/services/concentration";
@@ -185,6 +186,8 @@ export interface ActivateFeatureSuccess {
   overBudget: boolean;
   /** V4-195 (Lenteur) : le sort a échoué sur le d100 ; une réaction jouée par sa fenêtre est perdue, ses opérations ne jouent pas. */
   sortEchoue?: true;
+  /** V4-197 (Chaos maîtrisé) : deux dés tirés, l'un à garder (`tirageGarde`) ; rien de la table ne s'est appliqué. */
+  tirageAuChoix?: ChoixDeTable;
   /**
    * V3.1-131 : le résultat par cible, pour la carte de l'onglet Actions. Une
    * joueuse n'en reçoit que le verdict (ADR 0070 : les chiffres d'un monstre
@@ -310,6 +313,11 @@ export async function activateFeature(
      * pas un personnage joueur porte ses effets sur sa ligne) ; ses effets se lisent avec ceux de l'entité.
      */
     ligneDuPorteur?: string;
+    /**
+     * V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage en attente (`table_choice`). Seule la table se rejoue,
+     * avec ce dé, sans coût ni limite ; une face que le serveur n'a pas tirée est refusée. L'appelant passe `skipBudget`.
+     */
+    tirageGarde?: number;
   }
 ): Promise<ActivateFeatureSuccess | { ok: false; reason: ActivateFeatureFailure; detail?: string }> {
   const ctx = await resolveCharacterActionContext(supabase, params.entityId, params.campaignId, params.locale);
@@ -415,6 +423,23 @@ export async function activateFeature(
     if (hote && !requirementMet(hote, { actors: { [params.entityId]: soi } }, params.entityId, serverRng)) return { ok: false, reason: "requires_not_met" };
     activation = { ...found, cost: applyCastOption(found.cost, option) };
     block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
+  }
+  // V4-197 (Chaos maîtrisé) : le dé gardé rejoue la seule table en attente, sans rien payer une seconde fois.
+  let tablesGardees: Record<string, number> | undefined;
+  if (params.tirageGarde !== undefined) {
+    const enAttente = (await getEntityRuntimeState(supabase, params.entityId, params.campaignId)).table_choice;
+    if (!enAttente || enAttente.rule_key !== params.ruleKey || enAttente.activation_id !== found.id || !enAttente.tirages.some((t) => t.valeur === params.tirageGarde)) {
+      return { ok: false, reason: "requires_not_met", detail: "tirage_inconnu" };
+    }
+    const table = tableNommee(found.effects, enAttente.label);
+    if (!table) return { ok: false, reason: "unknown_activation" };
+    const rejouee = { ...activation, effects: [table], variants: null, cost: { action: "none" as const, resources: [] } };
+    delete rejouee.limit;
+    delete rejouee.requires;
+    delete rejouee.trigger;
+    activation = rejouee;
+    block = { ...block, activations: block.activations.map((a) => (a.id === found.id ? activation : a)) };
+    tablesGardees = { [enAttente.label]: params.tirageGarde };
   }
   // V4-197 (Linceul d'ombre : Déluge ombreux) : un effet qui dure sur le personnage rend cette activation sans ressource.
   if (activation.cost.resources.length > 0 && activationSansRessource(ctx.activeEffects, params.ruleKey, activation.id)) {
@@ -537,6 +562,14 @@ export async function activateFeature(
   const replique = params.spell && lanceur ? reglesDOrigine(ctx.activeEffects).map((cle) => objetDeSortDe(participants, lanceur.id, cle)).find((o) => o && posDe(o)) ?? null : null;
   const avertissements: string[] = [];
   let cibles: string[] = [...params.targetParticipantIds];
+  // V4-197 (Bouffée de Sorcellerie sauvage) : « une créature au hasard » — en combat, le serveur la tire parmi les
+  // créatures debout à portée, le lanceur compris ; hors combat, personne d'autre n'est là : la règle vise le lanceur.
+  if (activation.targets.random && combatId !== null) {
+    const candidates = participants.filter((p) => !estObjetDeSort(p) && (p.hp_current ?? 1) > 0 && (portee === undefined || rangeCheck(posDe(origine), posDe(p), portee) !== "out_of_range"));
+    const tiree = cibleAuHasard(candidates, serverRng);
+    cibles = tiree ? [tiree.id] : [];
+    if (tiree) avertissements.push(`Le hasard désigne ${tiree.label}.`);
+  }
   if (deZone && activation.targets.area) {
     const zoneDepuis = (depuis: CombatParticipantRow | undefined) =>
       areaTargets({
@@ -768,7 +801,7 @@ export async function activateFeature(
       ...(ligneDeLActeur && p.id !== ligneDeLActeur.id && p.is_ally !== ligneDeLActeur.is_ally ? { unwilling: true } : {}),
     };
   }
-  const sceneCtx: TriggerContext = { actors };
+  const sceneCtx: TriggerContext = { actors, ...(tablesGardees ? { tableChoices: tablesGardees } : {}) };
   let epargnees: string[] | undefined;
   if (params.sparedParticipantIds) {
     const inconnue = params.sparedParticipantIds.find((id) => !participants.some((x) => x.id === id));
@@ -840,6 +873,23 @@ export async function activateFeature(
     ),
   });
   if (!plan.ok) return { ok: false, reason: plan.reason, ...(plan.detail ? { detail: plan.detail } : {}) };
+  // V4-197 (Chaos maîtrisé) : deux dés tirés, l'un à garder : l'attente s'écrit sur le personnage ; le dé gardé l'efface.
+  const choixDeTable = choixEnAttente(plan.plan.effects);
+  const phrasesDuChoix: string[] = [];
+  if (choixDeTable || tablesGardees) {
+    await applyRuntimeStateChange(supabase, {
+      entityId: params.entityId,
+      campaignId: params.campaignId,
+      patch: { table_choice: choixDeTable ? { rule_key: params.ruleKey, activation_id: found.id, label: choixDeTable.label, tirages: choixDeTable.tirages } : null },
+      note: choixDeTable ? `${choixDeTable.label} : deux tirages, l'un à garder` : `${Object.keys(tablesGardees ?? {})[0] ?? params.ruleKey} : tirage gardé`,
+      actor: params.callerIsGm ? "gm" : "player",
+      actorUserId: params.callerId,
+    });
+    if (choixDeTable) {
+      const [a, b] = choixDeTable.tirages;
+      phrasesDuChoix.push(`${choixDeTable.label} : deux tirages, ${a.valeur} (${a.entree ?? "rien"}) ou ${b.valeur} (${b.entree ?? "rien"}) ; un seul est gardé.`);
+    }
+  }
   // V4-197 (esquisse A) : le jet seul — le total (gardé pour ce tour : le relire ne relance pas), rien de dépensé.
   if (tirageSeul) {
     const parCible = (id: string) => plan.plan.effects.reduce((t, e) => t + ((e.action === "temp_hp" || e.action === "heal") && e.who === `participant:${id}` ? e.amount : 0), 0);
@@ -1519,7 +1569,10 @@ export async function activateFeature(
   const lances: string[] = [];
   if (!params.spell?.free) {
     for (const e of plan.plan.effects) {
-      if (e.action !== "cast_spell" || e.who !== params.entityId) continue;
+      // V4-197 (Bouffée : Vol sur une créature au hasard) : un sort lancé sur une cible de la liste la vise.
+      if (e.action !== "cast_spell") continue;
+      const surLaLigne = e.who.startsWith("participant:") ? e.who.slice("participant:".length) : null;
+      if (e.who !== params.entityId && surLaLigne === null) continue;
       const blocs = await resolveEntryBlocksInRuleset(supabase, ctx.rulesetId, e.spell);
       const sort = zActivationBlockData.safeParse(blocs?.blocksByType.get("activation"));
       const premiere = sort.success ? sort.data.activations[0] : undefined;
@@ -1532,7 +1585,7 @@ export async function activateFeature(
         ruleKey: e.spell,
         activationId: premiere.id,
         variantId: null,
-        targetParticipantIds: [],
+        targetParticipantIds: surLaLigne !== null ? [surLaLigne] : [],
         skipBudget: true,
         spell: { slotLevel: premiere.cost.slot?.level ?? 0, free: e.free, ...(e.no_concentration ? { sansConcentration: true as const } : {}), ...(e.max_rounds !== undefined ? { maxRounds: e.max_rounds } : {}) },
       });
@@ -1649,7 +1702,8 @@ export async function activateFeature(
   return {
     ok: true,
     targets,
-    changes: [...avertissements, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
+    ...(choixDeTable ? { tirageAuChoix: choixDeTable } : {}),
+    changes: [...avertissements, ...phrasesDuChoix, ...phrasesDuLien, ...(jetDObjet ? [phraseDUtilisation(jetDObjet)] : []), ...revelations, ...illusionsPosees, ...glyphes, ...(souvenir ? [souvenir.fait] : []), ...(pactePatch.pact_slots_used !== undefined ? [`${pacteRendus} emplacement(s) de pacte rendu(s).`] : []), ...emplacementsRendus.map((r) => (r.rendus > 0 ? `Emplacement de niveau ${r.niveau} rendu.` : `Aucun emplacement de niveau ${r.niveau} dépensé : rien à rendre.`)), ...outcome.changes, ...phrasesTeleport, ...phrasesTransferts, ...phrasesDissipees, ...phrasesFormes, ...phrasesPartage, ...lances, ...derniereCharge, ...(budget?.interdit ? [`Interdit par son état (${budget.interdit}) : le MJ tranche.`] : budget?.over ? ["Budget du tour dépassé : le MJ tranche."] : [])],
     applied: plan.plan.applied.map((a) => ({ bearer: a.bearer, label: a.label })),
     // Après un regain (Rage persistante), les compteurs écrits, pas ceux du plan.
     used: usesApres,
