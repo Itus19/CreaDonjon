@@ -330,11 +330,27 @@ Plus tard, V4-22 peut faire répéter à Bran, devant Corvin, qu'un étranger a 
 
 ### B4.10 Critères
 
-- [ ] Aucun sujet sur une entité que le personnage ne connaît pas de nom.
-- [ ] La liste et la phrase tapée donnent le même échange, sans appel d'IA.
-- [ ] La charge envoyée au client ne porte ni couche, ni issue, ni attitude ressentie, ni rien de ce qui a été tu.
-- [ ] Une réplique fausse et une réplique vraie ont la même forme.
-- [ ] La même conversation rejouée donne les mêmes réponses.
+- [x] Aucun sujet sur une entité que le personnage ne connaît pas de nom.
+- [x] La liste et la phrase tapée donnent le même échange, sans appel d'IA.
+- [x] La charge envoyée au client ne porte ni couche, ni issue, ni attitude ressentie, ni rien de ce qui a été tu.
+- [x] Une réplique fausse et une réplique vraie ont la même forme.
+- [x] La même conversation rejouée donne les mêmes réponses.
+
+### B4.11 Ce que le code a précisé (V4-228)
+
+- **Les étapes d'un sujet.** Une couche peut porter plusieurs choses à dire (trois nouvelles, trois proches). Chacune est une **étape**, à un rang fixe ; insister demande la première étape pas encore dite. La mémoire du PNJ les garde sous `asked:<clé>-<rang + 1>`. La réponse n'est donc jamais décalée quand le monde change.
+- **Une étape refusée n'est pas dite** : la redemander repose la même question. Dite une fois à cette personne, elle ne se redit pas.
+- **« Ta famille »** (`kin`, repris de V4-238) s'ajoute aux sujets fixes quand la personne a des proches : un premier proche en ouverte, les suivants en réservée. Un proche seulement calculé reçoit sa page par le témoignage.
+- **Une relation réservée au MJ est gardée**, et la dire peut trahir (servir quelqu'un en secret).
+- **Quelque chose à protéger** ne concerne que qui mène une intrigue (instigateur, complice) et ses proches, pour les étapes qui touchent à cette intrigue ou à ses autres rôles. Un témoin ou une victime n'a rien à protéger.
+- **Une ignorance feinte renvoie vers quelqu'un comme une vraie** : sinon l'absence de renvoi dénoncerait le mensonge.
+- **Une personne sans page** (une esquisse) n'a que des étapes ouvertes, et ne garde pas de mémoire ; « Qui es-tu » lui donne son nom et sa page.
+- **Un métier que sa fiche n'écrit pas** se dit par sa façon de vivre, en une phrase ; une personne malhonnête ne l'avoue pas.
+- **« Les nouvelles »** sont celles de la vie du monde, puis une légende de la ville (dix minutes).
+- **Plusieurs présents et personne de nommé** : la phrase se joue comme un tour ordinaire, le moteur ne choisit pas à la place de la personne qui joue.
+- **Une question sans sujet connu** (« je demande à Bran s'il a peur du noir ») va au récit quand un modèle est joignable ; sans modèle, la liste s'affiche. Un sujet nommé que le personnage ne connaît pas (« des nouvelles de la guilde », « au sujet du trésor ») et « je parle à Bran » montrent toujours la liste.
+- **Demander où est un habitant sans nom** (« le garde ») garde le chemin de V4-22.
+- **« Du travail » et « Le commerce » sans rien à offrir** ne sont pas des sujets : la phrase se joue comme un tour ordinaire.
 
 ---
 

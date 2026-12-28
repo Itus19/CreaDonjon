@@ -79,7 +79,7 @@ Même format que la V3.2 : ce fichier est l'index, chaque ticket a son fichier (
 | [V4-225](backlog-v4/04-le-moteur-prepare-l-ia-raconte/225-jouer-sans-recit.md) | ☑ | Sonnet | sans | Jouer sans récit : un quatrième cran, les faits du moteur seuls | — |
 | [V4-226](backlog-v4/04-le-moteur-prepare-l-ia-raconte/226-le-moteur-dit-la-scene.md) | ☑ | Opus | sans | Le moteur dit la scène : des gabarits variés à la place du journal brut (lignes directrices : Fable) | — |
 | [V4-227](backlog-v4/04-le-moteur-prepare-l-ia-raconte/227-concevoir-la-conversation-par-sujets.md) | ☑ | Fable | sans | Concevoir la conversation par sujets : ADR et spécification | — |
-| [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |
+| [V4-228](backlog-v4/04-le-moteur-prepare-l-ia-raconte/228-le-moteur-dresse-les-sujets-et-decide.md) | ☑ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) | — |
 | [V4-229](backlog-v4/04-le-moteur-prepare-l-ia-raconte/229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) | — |
 | [V4-230](backlog-v4/04-le-moteur-prepare-l-ia-raconte/230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse | — |
 | [V4-242](backlog-v4/04-le-moteur-prepare-l-ia-raconte/242-les-suites-d-un-jet-encaisse.md) | ☑ | Opus | sans | Les suites du tour se jouent aussi après un jet | — |
