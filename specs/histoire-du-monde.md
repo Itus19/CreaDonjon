@@ -1206,11 +1206,27 @@ La répartition d'une ville est la somme de celles de ses lignées, au prorata. 
 - **Une personne tire ses traits dans la ville où elle a sa place** (`located_in`, sinon `works_at`), pas dans celle où on la rencontre.
 - **Un monde déjà créé** n'a pas de lignées : il garde les répartitions de V4-31, d'après les peuples de ses villes. Si des années y passent, la simulation les fait partir des peuples du jour.
 
-### 30.5 Hors champ
+### 30.5 L'air de famille (V4-33, 28 décembre)
 
-Ni sélection, ni mutation, ni généalogie. Les enfants de parents connus sont V4-33, ceux de deux espèces V4-34.
+Une personne dont un parent est connu tire chacun des cinq traits ainsi, avec les mêmes poids pour tous :
 
-### 30.6 Mesures et budget
+| Part | D'où vient le trait |
+|---|---|
+| 80 % | d'un des deux parents, tiré à pile ou face |
+| 12 % | d'une valeur voisine de la sienne (bruns et noisette, clair et hâlé) |
+| 8 % | de la répartition du lieu : un aïeul qui ressort |
+
+Un parent inconnu compte comme le lieu. Ni dominance, ni gène caché. L'âge ne se transmet pas : un parent aux cheveux blancs donne ceux de sa jeunesse.
+
+- **Les parents** sont les liens `parent_of` du wiki, sur toute l'ascendance écrite. Leur page l'emporte (l'encadré « Traits physiques », puis une couleur que leurs textes nomment) ; le reste est le tirage qu'ils auront le jour où on les rencontrera. Le portrait écrit par l'IA n'est jamais relu (ADR 0148).
+- **Une maison de l'histoire** est une lignée à graine fixe (`traitsDeLaMaison`), une génération tous les 28 ans, où l'on se marie entre cousins et cousines. Une figure de cette maison naît du membre de sa génération.
+- **La ressemblance se dit** (« les yeux d'Anselma ») si la filiation est visible, le parent rencontré, et le trait écrit des deux côtés.
+
+### 30.6 Hors champ
+
+Ni sélection, ni mutation. Les enfants de deux espèces sont V4-34.
+
+### 30.7 Mesures et budget
 
 Anteau, 2 000 ans, 681 villes, le 28 décembre. L'écart va de 0 (les mêmes gens) à 1 (aucun trait commun) :
 

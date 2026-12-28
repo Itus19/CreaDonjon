@@ -231,3 +231,7 @@ Sur les sorts de domaine des niveaux 0 à 3 (Charme-personne, Déguisement, Invi
 
 - **Apaisement des émotions** : les deux options du sort sont des variantes, « Immunité contre Charmé et Effrayé » et « Indifférence ». L'indifférence pose `calm-emotions-indifferent` : la créature n'attaque pas (`no_attack`), son attitude Hostile se lit Indifférente quand le personnage l'influence en solo (`attitudeApaisee`, `influenceALaPose`), et l'effet prend fin si le camp du lanceur la blesse. Le moteur choisit pour « créatures de votre choix » le lanceur et ses alliés. L'entrée de couverture part.
 - **Esprits gardiens** : la zone ne se compte plus comme un terrain difficile mais comme une Vitesse réduite de moitié (`scene.half_speed`), qui s'ajoute au terrain difficile : un mètre de terrain difficile y coûte quatre (`coutDuPas`, `facteurDesZonesEn`). L'entrée de couverture part.
+
+## Fait, trente-quatrième lot : Tempête de neige éteint les flammes (28 décembre)
+
+- **Tempête de neige** : la zone porte `scene.douses_flames`. Au début de son tour, une créature qui s'y trouve perd l'effet En feu (feu grégeois) avant qu'il ne brûle, et sa flamme nue allumée s'éteint (torche, bougie, lampe : `open_flame`). C'est joué à la table et en solo, pour les PNJ comme pour le personnage posé sur le plan (`feuxEteintsParLesZones`). Les lanternes, qui ne sont pas des flammes nues, restent allumées. L'entrée de couverture part.
