@@ -4,7 +4,7 @@ import { planActivation } from "./activation";
 import { profilDEtats } from "./etats";
 import { represaillesDesEffets } from "./represailles";
 import { desDeVieApresDepense } from "./pacteDeLaLame";
-import { repousseeParLaZone } from "./zones";
+import { repousseeParLaZone, resoudreCoup } from "./zones";
 import { filtreDeCible } from "./targetRestriction";
 import { bonusDeConcentrationDesEffets } from "./concentration";
 import type { FormulaNode } from "../formula/ast";
@@ -126,5 +126,13 @@ describe("V4-247 — ce que les effets d'un PNJ ajoutent à son jet de Concentra
     // Le d6 tombe sur 4 (nextInt rend 3).
     expect(bonusDeConcentrationDesEffets(effets, { nextInt: () => 3 })).toBe(-5);
     expect(bonusDeConcentrationDesEffets([], { nextInt: () => 3 })).toBe(0);
+  });
+});
+
+describe("V4-247 — un coup de zone à deux types de dégâts sous une sauvegarde (Tempête radieuse)", () => {
+  const coup = { when: ["turn_end" as const], save: { ability: "con" as const, dc: 15, half_on_success: true }, damage: { amount: { op: "num" as const, value: 10 }, damage_type: "radiant" }, also_damage: { amount: { op: "num" as const, value: 7 }, damage_type: "thunder" } };
+  it("ratée, les deux entiers ; réussie, la moitié de chacun", () => {
+    expect(resoudreCoup(coup, 3, { nextInt: () => 0 })).toMatchObject({ degats: { amount: 10, damage_type: "radiant" }, degatsEnPlus: { amount: 7, damage_type: "thunder" } });
+    expect(resoudreCoup(coup, 20, { nextInt: () => 0 })).toMatchObject({ degats: { amount: 5 }, degatsEnPlus: { amount: 3 } });
   });
 });

@@ -75,3 +75,8 @@ Quatre briques génériques, tests d'abord sur données inventées (`sortsDuManu
 
 - **Le jet de Concentration d'un PNJ lit ses effets** : les modificateurs `add` de `save`, `save.con` et `save.concentration` de ses effets qui durent (le −1d6 de Perturbations synaptiques, le −1d4 d'Imprécation), dés du serveur (`bonusDeConcentrationDesEffets`, `concentration.ts` ; `concentrationDesPnj.ts`, une lecture de plus quand un PNJ concentré est touché).
 - **En solo, la fin du round lit aussi les zones portées par une créature** (une émanation comme la Présence royale), plus seulement celles d'un objet de sort : leurs coups de fin de tour, et la poussée, sont joués (`zonesAuMomentEnSolo`, `zonesPortees` ; une lecture des effets du combat par fin de round).
+
+### Lot 5 — deux types de dégâts sous une sauvegarde de zone (28 décembre)
+
+- Un coup de zone porte `also_damage` : d'autres dégâts, d'un autre type, sous la même sauvegarde, moitié sur la même réussite (`resoudreCoup`, `degatsEnPlus` ; joués à la table, en solo par `zonesALaTable`, et au début du tour d'un PNJ en solo). La Tempête radieuse de Jallarzi ne fait plus qu'une sauvegarde pour ses radiants et son tonnerre.
+- **Limites qui restent** (chacune une brique) : le souvenir de 24 heures d'Amis ; la laisse de Duel forcé et ses deux fins ; la réussite sans dégâts du Cercle de pouvoir (`degatsAvecDerobade` ne connaît que l'Esquive totale) ; la créature bannie qui quitte le plan.

@@ -294,6 +294,8 @@ export const zZoneHit = z
     when: z.array(z.enum(ZONE_MOMENTS)).min(1),
     save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: zFormulaNode, half_on_success: z.boolean().optional() }).optional(),
     damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
+    /** V4-247 (Tempête radieuse) : d'autres dégâts, d'un autre type, sous la même sauvegarde (moitié sur la même réussite). */
+    also_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1).max(30) }).optional(),
     conditions: z.array(z.string().min(1)).optional(),
     /** V4-195 (Tempête de neige) : raté (ou sans sauvegarde), la créature frappée perd sa Concentration. */
     breaks_concentration: z.boolean().optional(),

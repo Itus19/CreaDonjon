@@ -28,6 +28,8 @@ export interface CoupFige {
   when: (typeof ZONE_MOMENTS)[number][];
   save?: { ability: "str" | "dex" | "con" | "int" | "wis" | "cha"; dc: number; half_on_success?: boolean };
   damage?: { amount: FormulaNode; damage_type: string };
+  /** V4-247 (Tempête radieuse) : d'autres dégâts du même coup, d'un autre type, sous la même sauvegarde. */
+  also_damage?: { amount: FormulaNode; damage_type: string };
   /** V4-193 : frappe par tranche de tant de mètres parcourus dans la zone (Croissance d'épines). */
   per_metres?: number;
   conditions?: string[];
@@ -149,6 +151,7 @@ export const zZoneFigee = z.object({
         when: z.array(z.enum(ZONE_MOMENTS)).min(1),
         save: z.object({ ability: z.enum(["str", "dex", "con", "int", "wis", "cha"]), dc: z.number().int(), half_on_success: z.boolean().optional() }).optional(),
         damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
+        also_damage: z.object({ amount: zFormulaNode, damage_type: z.string().min(1) }).optional(),
         conditions: z.array(z.string().min(1)).optional(),
         /** V4-195 (Tempête de neige). */
         breaks_concentration: z.boolean().optional(),
@@ -276,6 +279,7 @@ export function figerZone(
             when: [...h.when],
             ...(h.save ? { save: { ability: h.save.ability, dc: evaluate(h.save.dc, refs, SANS_DE, "roll").value, ...(h.save.half_on_success ? { half_on_success: true } : {}) } } : {}),
             ...(h.damage ? { damage: { amount: substituteRefs(h.damage.amount, refs), damage_type: h.damage.damage_type } } : {}),
+            ...(h.also_damage ? { also_damage: { amount: substituteRefs(h.also_damage.amount, refs), damage_type: h.also_damage.damage_type } } : {}),
             ...(h.conditions && h.conditions.length > 0 ? { conditions: [...h.conditions] } : {}),
             ...(h.while_inside ? { while_inside: true } : {}),
             ...(h.breaks_concentration ? { breaks_concentration: true } : {}),
@@ -1496,6 +1500,8 @@ export interface IssueDuCoup {
   sauvegarde: number | null;
   reussie: boolean;
   degats: { amount: number; damage_type: string } | null;
+  /** V4-247 (Tempête radieuse) : les dégâts d'un autre type du même coup (`also_damage`), moitié sur la même réussite. */
+  degatsEnPlus?: { amount: number; damage_type: string };
   /** Les états posés (sur un échec, ou sans sauvegarde). */
   conditions: string[];
   /** V4-195 (Tempête de neige) : la créature frappée perd sa Concentration ; absent : rien. */
@@ -1516,7 +1522,12 @@ export function resoudreCoup(coup: CoupFige, totalDeSauvegarde: number | null, r
     const brut = Math.max(0, evaluate(coup.damage.amount, {}, rng, "roll").value);
     degats = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.damage.damage_type };
   }
-  return { sauvegarde, reussie, degats, conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
+  let degatsEnPlus: IssueDuCoup["degatsEnPlus"];
+  if (coup.also_damage && (!reussie || coup.save?.half_on_success)) {
+    const brut = Math.max(0, evaluate(coup.also_damage.amount, {}, rng, "roll").value);
+    degatsEnPlus = { amount: reussie ? Math.floor(brut / 2) : brut, damage_type: coup.also_damage.damage_type };
+  }
+  return { sauvegarde, reussie, degats, ...(degatsEnPlus ? { degatsEnPlus } : {}), conditions: reussie ? [] : [...(coup.conditions ?? [])], ...(coup.breaks_concentration && !reussie ? { rompConcentration: true as const } : {}) };
 }
 
 // --- l'effet de chaque tour ---
