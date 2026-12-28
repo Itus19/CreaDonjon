@@ -6,7 +6,7 @@ import { ragContextPart } from "../rag/chunks";
 import { CRANS_DU_RECIT, jetonsEstimes, type SectionDuCran } from "./cransDuRecit";
 import { PERSONNE, sectionsMatures } from "./narrationPrompt";
 import { UNTRUSTED_DATA_PREAMBLE, fenceDataOnly } from "./promptSafety";
-import { LIGHTING_LABELS, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
+import { LIGHTING_LABELS, NATURE_INSTRUCTION, PC_INTIMACY_INSTRUCTION, WIKI_PASSAGES_MAX_CHARS, ZONE_LABELS, type TurnContextInput, type TurnContextNpc } from "./turnContext";
 
 /**
  * V4-17 (ADR 0148) — L'IA conteuse : elle écrit le récit en texte simple, et
@@ -130,6 +130,10 @@ export function contexteConteuse(input: TurnContextInput, cran: CranConte): stri
     ajouter(detail && joueur.intimacy && PC_INTIMACY_INSTRUCTION);
     ajouter(entre("la-rue") && joueur.standing && `${fenceDataOnly("la-rue", joueur.standing)}\nLa-rue dit comment les passants réagissent au personnage : montre-le de temps en temps, par un détail.`, 5);
   }
+
+  // V4-81 : le même endroit, le même jour, donne les mêmes détails.
+  const nature = (input.nature ?? []).slice(0, reglage.nature);
+  ajouter(nature.length > 0 && `${liste("nature-alentour", nature)}\n${NATURE_INSTRUCTION}`, 4);
 
   // 2. Ce qui change au fil de la scène.
   const presents = presentsGardes(input.npcs, input.addressedNpcId, reglage.presents);

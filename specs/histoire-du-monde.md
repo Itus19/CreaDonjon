@@ -94,7 +94,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 | Séisme | relief marqué ou volcan proche | morts, murailles abattues, richesse perdue |
 | Éruption | volcan de la carte | ville proche ruinée ou désertée ; hiver volcanique (§5.1) |
 | Incendie | grande ville, été sec | richesse perdue, rarement des morts |
-| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 40 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
+| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 25 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
 | Sauterelles, sécheresse | biomes chauds et secs | récolte détruite |
 | Tempête, raz-de-marée | ville côtière | morts, port endommagé |
 
@@ -117,7 +117,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 ### 5.6 La politique et la guerre
 
 - **La stabilité** d'un État monte avec la paix, la prospérité, une succession sans heurt, l'unité de peuple ; elle baisse avec la famine, la défaite, l'épidémie, le trésor vide, les villes d'un autre peuple, l'éloignement de la capitale.
-- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte). Une alliance entraîne l'allié.
+- **La guerre éclate** entre États voisins quand elle paraît rentable ou nécessaire : rapport de force favorable, rancune (ville perdue, défaite récente), disette chez l'un et grenier chez l'autre, relations hostiles, expansionnisme de l'État (lu dans la carte), convoitise d'une denrée altérée que le voisin tient et que l'attaquant n'a pas (cause `convoitise`, avec la ville, V4-103). Une alliance entraîne l'allié.
 - **La guerre se joue année par année** : chaque camp lève une armée selon sa population et son trésor ; les pertes, la lassitude et le pillage des villes frontalières s'accumulent ; un siège peut prendre une ville. La paix se signe quand un camp s'épuise.
 - **La paix a des effets** : villes cédées (frontières qui bougent), tribut, vassalité, rancune durable chez le perdant. La défaite rend l'usurpation plus probable (couche 3 existante).
 - **Les révoltes et sécessions** : une région lointaine, d'un autre peuple, dans un État instable, peut se soulever. Une révolte réussie fonde un nouvel État (nom tiré du peuple de la région).
@@ -131,6 +131,8 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 Au-delà des souverains (option c, V3.2-200), le moteur fait naître des **figures** quand un événement en appelle une : le général qui gagne ou perd une bataille décisive, le chef d'une révolte, le fondateur d'une ville ou d'un État, le héros ou le saint d'une catastrophe, le meneur d'une migration. Une figure a un nom (tiré de son peuple), une maison quand elle en a une, ses dates, les événements où elle paraît ; on ne simule jamais sa vie au jour le jour (méthode de Dwarf Fortress : des figures historiques, pas des individus simulés). Le tamis garde les plus marquantes.
 
 ### 5.8 Plus tard : religions, légendes, artefacts (couche 4)
+
+Les schismes de cette première version sont remplacés par la vie des courants (§25, V4-52).
 
 Les religions d'Azgaar se répandent avec les peuples et les conquêtes, se divisent (schismes) ; les faits les plus marquants deviennent des légendes, certains objets des artefacts. Un ticket à part (V3.2-199), après les autres.
 
@@ -233,7 +235,7 @@ Ces règles valent pour toutes les couches (V3.2-187 à 201). Chaque ticket port
 
 ### 12.1 L'ordre des couches
 
-`climat → catastrophes → recoltes → population → economie → politique → regnes`, puis les guerres, les religions et les mœurs (§14), puis la convergence (§6) qui corrige en fin d'année. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
+`climat → terres (§17) → catastrophes → recoltes → population → nature → economie → politique → regnes`, puis les guerres, les religions, les mœurs (§14), les réponses aux crises (§15) et les violences (§24), les courants religieux (§25), puis la convergence (§6) qui corrige en fin d'année. La nature (gibier, prédateurs) est décrite dans `specs/faune-et-flore.md` §6. Les catastrophes passent **avant** les récoltes (et non après, comme le laissait croire l'ordre des §5.2 et §5.3) : une nuée de sauterelles ou une crue doit pouvoir abîmer la récolte de l'année. Chaque couche lit ce que les précédentes ont écrit la même année, et ce que les suivantes ont écrit l'année d'avant. Aucune couche n'appelle une autre couche : elles ne se parlent que par l'état.
 
 ### 12.2 L'état
 
@@ -268,6 +270,7 @@ La **capacité** d'une ville de la carte est `1,15 × sa population de la carte`
 
 - Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
 - Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- *Fait (V4-231)* : les faits politiques aussi. Une sécession, un soulèvement ou un effondrement porte `instabilite` (le facteur le plus lourd, et depuis quand) ; une source qui s'écrit plus tard que son effet (une famine, une guerre s'écrivent à leur fin) est reliée après la simulation, par `relierLesCauses`.
 - On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
 - Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
 
@@ -289,7 +292,7 @@ Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`,
 
 ### 12.8 Les cibles de réglage
 
-Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+Les constantes se règlent au banc de cohérence, sur **dix graines d'Anteau** agrégées, jusqu'à tenir ces fourchettes. Le monde d'essai (cinq villes, deux États) ne juge plus que les règles strictes et la dernière ligne (V4-232). Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
 
 | Mesure | 300 ans | 2 000 ans |
 |---|---|---|
@@ -310,15 +313,21 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 *Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
 
+*Fait (V4-232)* : toutes les lignes à 2 000 ans tiennent. La colonne à 300 ans se lit au banc mais ne règle rien. Une guerre qui dure réserve l'année suivante dans la table des périodes : les couches qui passent avant celle des guerres (§12.5) la voient.
+
 ### 12.9 Le budget
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+
+Le budget se mesure sur le code compilé : `npm run apercu:budget -- anteau.json 1 2000 1` (sous `tsx`, le banc se ralentit lui-même de plus de moitié).
+
+V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
 
 Tant que le tamis de V3.2-193 n'existe pas, le plafond de `simulateHistory` garde par importance : un genre nouveau et fréquent en chasse d'autres. Sur Anteau à 300 ans, le brouillon de V3.2-187 ne laissait que 9 fondations sur 681 dans la chronique. Règle provisoire : **chaque famille** (climat et récoltes ; catastrophes ; population ; économie ; politique et guerres ; fondations ; règnes) a droit à une part égale du plafond, remplie par importance ; les places qu'une famille n'utilise pas vont aux autres. V3.2-193 remplace cette règle par la couverture par siècle.
 
-*Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise.
+*Fait (V3.2-193)* : le tamis (`sim/tamis.ts`) remplace ce plafond. Il garde la règle des parts égales à l'intérieur de chaque siècle, puis plafonne chaque famille à 30 % de la frise. V4-36 ajoute une famille, `societe`, pour les réponses aux crises (§15).
 
 ## 13. Les flux et les ombres (Fable, 21 décembre)
 
@@ -381,6 +390,17 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Au présent** : `bandeDuLien(instantané, lien)` rend la bande qui tient ce lien. Une rencontre de brigands sur ce lien **est** cette bande : sa graine donne le même chef, le même repaire et la même humeur (`humeurDeLaBande`) à chaque fois. Sans bande sur le lien, les brigands restent le tirage d'aujourd'hui, à 0,3 fois son taux : des rôdeurs sans nom. Les pertes que le personnage inflige reviennent par le §13.8.
 
 ### 13.5 Les drogues et les commerces du vice dans une société (V4-217)
+
+**Tel que codé** (V4-217, 28 décembre 2026, `src/core/worldgen/history/sim/vice.ts` ; à relire par Fable). Le code s'écarte des formules ci-dessous là où le réglage l'a demandé, et ce paragraphe l'emporte :
+
+- La cible des consommateurs est `0,01 + 0,04 × misere + 0,02 si guerre depuis moins de dix ans + 2 × abondance × misere²`, multipliée par `1 − 0,5 × garde` sous un interdit, moins 0,03 pendant des soins. Avec la somme d'origine, toutes les villes d'Anteau se ressemblaient (de 5 à 13 %) et aucune ne passait 15 % : la drogue prend désormais là où elle arrive **et** où la vie est dure. La guerre pèse peu, parce qu'un État d'Anteau en a presque toujours une de moins de dix ans. Le réglage d'origine (`0,5 × abondance × misere³`) a été relevé quand les guerres rouvertes sans fin ont disparu (§25) : les villes étaient moins misérables, et la drogue ne prenait plus que dans une ville sur deux cents. Le plafond de 0,4 se pose avant l'interdit et les soins, pour qu'ils se voient même là où tout le monde consomme.
+- L'abondance (0 à 1) est celle du présent (`specs/economie-des-denrees.md` §4) sans les guerres : le surplus de la terre, ou celui des voisines moins la route ; la part venue suit l'ouverture des liens de l'année.
+- La couche passe tous les cinq ans, un cinquième des États chaque année.
+- La crise est celle d'un État : elle commence quand trois de ses villes sur dix sont au-dessus de 0,15 depuis cinq ans, finit quand moins de trois sur dix passent 0,12, et s'écrit à sa fin (`drug_crisis`). L'État répond au début, puis tous les dix ans, jamais deux fois de suite pareil (`vice_policy`). Un État qui s'endette peut aussi taxer ou prendre en régie un commerce, une fois en quarante ans.
+- Le statut de départ se tire d'après les mœurs de la capitale ; une ville libre laisse tout libre. Un interdit coûte au trésor `0,1 × part`.
+- **Mesuré** sur Anteau (six graines, 2 000 ans) : médiane 3,8 %, 2,9 % des villes au-dessus de 15 %, 0,7 crise par siècle pour vingt États. Temps : 2,5 % de l'histoire, 90 ms sur une machine où toute l'histoire en prend 3 400 au lieu des 1 500 prévues, donc une quarantaine à l'échelle du budget, pour 30 prévues.
+- **Au présent, les lieux** (`src/core/worldgen/lieuxDuVice.ts`) : fumerie, tripot, maison close et fosse de combat sont quatre types de lieu. Une ville en a `population × part × poids du commerce / 120`, au plus un dans un bourg, trois dans une ville, cinq dans une capitale, et 30 % de moins sous un interdit ; tout se retire de la graine, rien n'est gardé. La page d'un lieu naît quand le personnage en apprend le chemin (« je cherche un tripot ») : n'importe qui indique un lieu ouvert, et dans la rue on le trouve seul ; un lieu interdit, seulement une personne du milieu (revendeur·euse, malfrat, qui joue, qui consomme), et la marche dans les rues ne le remarque pas. Un lieu écrit au wiki passe d'abord.
+- **Au présent, les gens** (`occupants.ts`, `avecLeVice`) : dans une auberge, une taverne ou un marché, un malfrat habitué revend avec une chance de 8 × la part de consommateurs, un autre habitué avec la moitié de cette part ; chaque adulte consomme avec la part de la ville pour chance, et cela se voit (« le regard vitreux »). À la fumerie, tout le monde consomme, sauf le personnel et qui revend. Ces tirages sont à part : les gens d'une ville sans histoire ne changent pas. Dans les quatre lieux, il n'y a que des adultes. Une intrigue qui cherche un malfrat accepte un·e revendeur·euse.
 
 - **Quatre commerces de l'ombre**, liste fermée : `drugs`, `gambling` (tripots), `brothels` (maisons closes), `pits` (combats). Chaque État garde un **statut légal** pour chacun, d'une liste fermée de cinq : libre, taxé, encadré, tenu par l'État, interdit (`specs/economie-des-denrees.md` §6.2). Le statut de départ vient des mœurs (V4-35) et de la religion ; il ne change que par une réponse à une crise (V4-36), avec sa cause au journal.
 - **Deux parts par ville**, gardées : `consommateurs[i]` (la part de la population qui consomme une drogue à dépendance moyenne ou sévère) et `vice[i]` (le poids des trois autres commerces). Elles suivent une cible, lentement : `part ← part + (cible − part) / 10`.
@@ -505,7 +525,7 @@ La couche passe tous les cinq ans, cinq années d'un coup.
 - **Migrations** : une ville fermée attire deux fois moins, une ville ouverte moitié plus.
 - **Guerres** : ×0,6 à ×1,4, selon le goût de la force de la capitale.
 
-Les réponses aux crises (V4-36) liront les mêmes valeurs.
+Les réponses aux crises (§15) lisent les mêmes valeurs.
 
 ### 14.5 Ce que les mœurs changent dans le jeu
 
@@ -527,3 +547,508 @@ Anteau, 2 000 ans, 681 villes, le 27 décembre. L'écart va de 0 (les mêmes mœ
 | d'États différents | 0,14 à 0,16 |
 
 Le banc de cohérence vérifie que des villes reliées restent sous 70 % de l'écart entre États (`moeurs_des_villes_reliees` : 36 % sur Anteau). Budget de la couche : 150 ms ; mesure : 110 ms. L'histoire entière passe de 1,62 s à 1,81 s sur la même machine.
+
+## 15. Les réponses aux crises (V4-36, 27 décembre)
+
+Une crise n'a pas un effet : elle ouvre un éventail de réponses, et la société qui la traverse en choisit une. Ce qu'elle choisit reste : une loi, une coutume, un savoir. Code : `src/core/worldgen/reponses.ts` (le catalogue, que des données), `sim/reponses.ts` (la couche).
+
+### 15.1 Les crises et leurs réponses
+
+La couche ne tire aucune crise. Elle lit dans le journal de l'année celles que les autres couches y ont écrites. « Subir », c'est-à-dire ne rien changer, est toujours possible.
+
+| Crise | Ce que la société peut en garder |
+|---|---|
+| Épidémie | culte de pénitence · chasse aux coupables · foi perdue · quarantaine · caisse de secours · école de médecine · parents au loin · portes closes aux étrangers · prime aux naissances |
+| Famine (un quart de manque au moins) | loi sur les naissances · greniers publics · rotation des cultures · abandon des plus faibles · chair des morts · culte de pénitence · parents au loin · vie de pillage |
+| Sécheresse (trois ans au moins) | canaux et citernes · partage des eaux · sacrifices pour la pluie · culte de pénitence · parents au loin · vie de pillage |
+| Défaite | serment de revanche · armée de métier · art des remparts · pouvoir sans partage · conseil de la ville · jour du souvenir · prime aux naissances |
+| Conquête | usages du vainqueur · résistance cachée · parents au loin · culte nouveau · jour du souvenir |
+| Ruine du commerce | métiers nouveaux · remise des dettes · servitude pour dettes · vie de pillage · portes closes aux étrangers · parents au loin |
+| Schisme | paix des cultes · tribunal de la foi · foi perdue · lois contre une minorité · culte nouveau |
+| Révolte ou sécession | charte de franchises · pouvoir sans partage · lois contre une minorité · conseil de la ville · armée de métier · chasse aux coupables · parents au loin |
+| Catastrophe naturelle (3 % de morts au moins, une éruption, des sauterelles, ou un grand incendie) | art de bâtir solide · caisse de secours · culte de pénitence · jour du souvenir · chasse aux coupables · parents au loin |
+
+Chaque ville répond pour elle-même, sauf à la défaite, à la ruine du commerce et à la révolte : l'État y répond par sa capitale, et une loi s'étend aussitôt à six de ses villes sur dix.
+
+### 15.2 Le choix
+
+Un tirage pondéré, à la graine de la couche. Le poids d'une réponse est sa base, multipliée selon :
+
+- les **mœurs** de la ville (§14), sur les axes que la réponse touche ;
+- sa **richesse**, et la **stabilité** de son État ;
+- ses **traces** : certaines doublent la chance d'une réponse voisine (un savoir en amène un autre) ;
+- ce qu'elle a **déjà vécu** : à chaque crise du même genre, elle subit un peu moins, s'organise et invente un peu plus.
+
+Aucun facteur ne descend sous 0,1 : une ville pieuse peut fonder une école de médecine, c'est seulement plus rare. Une ville ne répond qu'une fois par génération (trente ans) au même genre de crise.
+
+### 15.3 La trace
+
+Une trace est gardée sur la ville : son rang au catalogue, sa force (0 à 1), l'année, la crise d'origine, et si elle vient d'ailleurs. Une ville en garde huit au plus. L'ordre du catalogue est celui des données gardées : on ajoute à la fin, on ne retire jamais.
+
+- Elle **s'use** de 0,5 % par an, deux fois plus vite dans une ville tombée sous la moitié de sa grandeur, et s'oublie sous 0,2 : cent soixante ans si rien ne la ravive. La même réponse à une crise suivante la remet à neuf.
+- Certaines **s'excluent** : une charte chasse le pouvoir sans partage, la foi perdue chasse les cultes.
+- Elle **pousse les mœurs** de la ville dans son sens, d'un cinquième d'axe par siècle au plus.
+- Elle **voyage**, tous les cinq ans : vers les voisines reliées, selon la distance, le commerce, l'ouverture des gens et leur goût pour elle ; de la capitale vers ses villes, pour une loi ; avec les colons d'une fondation et les réfugiés d'un exode. Une trace intime (parents au loin, abandon, chair des morts, résistance cachée, usages du vainqueur) ne se transmet pas.
+- Une ville désertée perd les siennes.
+
+### 15.4 Ce que les traces changent dans l'histoire
+
+Chaque trace porte des facteurs, au prorata de sa force, que les autres couches lisent par `effetDe` : contagion, malades qui meurent, morts de faim, perte d'une année sèche, récolte, naissances, richesse, accueil des migrants, morts d'une catastrophe, guerres déclarées, sièges, révoltes ; et un terme de stabilité, nommé `traces` parmi les causes. Trois réponses agissent aussi sur le moment : l'exil emporte 8 % des gens, une persécution chasse la moitié des minorités, et prendre les usages du vainqueur rapproche des mœurs de sa capitale.
+
+Une boucle à connaître : la quarantaine réduit de moitié l'étendue d'une épidémie, mais il en éclate davantage, parce que les villes épargnées ne sont pas immunisées. Le compte des vivants reste meilleur.
+
+### 15.5 Ce que les traces deviennent dans le jeu
+
+- **La frise** reçoit une entrée par réponse (genre `society`, famille politique, signe « ¶ »), avec sa crise pour cause. La première d'un monde est un événement majeur ; une réponse que cinq villes prennent ensemble est notable ; les autres sont des détails.
+- **Le résumé** garde les traces des villes qui vivent (`present.traces`, facultatif) et le bloc Ville reçoit les siennes (`history_present.traces`). Le MJ les y lit, une ligne par trace avec son origine : « Quarantaine · an 812, après une épidémie » (esquisse B).
+- **La section « Histoire »** d'une ville les cite ; celle d'un État cite ses lois, tenues par sa capitale.
+- **Le régime** d'une ville les ressent par ses mœurs et par la stabilité, sans terme de plus.
+- **Le récit** reçoit quatre usages au plus, réservés au MJ (ADR 0117). Les traces dures (chair des morts, sacrifices, abandon, persécution, servitude pour dettes) n'y vont que si la partie a permis les thèmes durs.
+- Un monde plus ancien repart sans trace et répond à ses prochaines crises.
+
+### 15.6 Mesures et budget
+
+Anteau, 2 000 ans, 681 villes, le 27 décembre : environ 7 400 réponses, trois traces par ville au présent, et deux capitales prises au hasard ne partagent pas neuf traces sur dix. Le banc de cohérence le vérifie (`capitales_aux_traces_differentes`, 50 % au moins).
+
+Les autres mesures du banc bougent vers leurs cibles : temps passé en guerre de 12 à 25 % (cible 15 à 30), villes ayant changé de maître de 56 à 61 % (60 à 90), famines longues de 52 à 49 % (30 à 50).
+
+| | Avant | Après |
+|---|---|---|
+| Couche des réponses | | 0,37 s |
+| Histoire entière | 1,85 s | 3,0 s |
+| Instantané compressé | 94 ko | 116 ko |
+
+La couche dépasse le budget de 150 ms du §12.9, et le total s'en éloigne : une part vient des guerres, deux fois plus nombreuses. V4-233 reprend ce budget pour toutes les couches.
+
+## 16. Les langues de nommage (V4-37, 27 décembre)
+
+Chaque peuple a ses sons : ses villes, ses gens et ses maisons se reconnaissent à l'oreille. Code : `src/core/worldgen/langue.ts`, `history/renommages.ts`.
+
+### 16.1 D'où vient une langue
+
+Trois sources ont été comparées :
+
+| Source | Pour | Contre |
+|---|---|---|
+| Les bases de noms d'Azgaar, ou des listes de Wikidata | des noms attestés | ce sont des noms de villes réelles, pas de personnes ; elles n'existent plus sans import (V4-38) |
+| Une génération pure | aucune donnée, aucune licence | les gens ne sonnent pas comme les villes de la carte |
+| **Apprendre des villes du monde** (retenue), avec la génération pure en secours | les gens sonnent comme leurs villes ; marche avec toute carte, aucune donnée ajoutée | il faut assez de villes |
+
+La règle, dans l'ordre : au moins dix villes de deux syllabes ou plus, la langue s'en apprend ; sinon, un peuple parent (`parentId`, lu des origines d'Azgaar) lui donne la sienne, à deux glissements de consonnes, une voyelle et quelques terminaisons près ; sinon, elle se tire d'une palette de sons, et les palettes tournent avant de se répéter. `NOTICE.md` ne change pas.
+
+### 16.2 Ce qu'est une langue
+
+Six petites listes : débuts de syllabe, voyelles, fins de syllabe, et des terminaisons pour les lieux, les personnes et les maisons. À l'apprentissage, on garde les sons fréquents chez ce peuple **et** plus fréquents chez lui qu'ailleurs. Un son qu'une bouche française ne dit pas sans buter est rogné. Un nom a deux ou trois syllabes ; il ne bégaie pas, n'aligne pas quatre consonnes, et les terminaisons sont épicènes, comme les prénoms d'avant.
+
+### 16.3 Qui s'en sert
+
+- Les règnes, les maisons et les figures de l'histoire, avant et après le présent.
+- Le tirage de secours d'une personne croisée ou d'un enfant né en jeu : la langue du peuple le plus nombreux de la ville où l'on est (`history_present.tongue`). Les tables de noms du monde, quand le MJ en a, l'emportent toujours.
+- Un nom déjà donné ne change pas. Un monde plus ancien garde les siens ; ses règnes suivants prennent la langue de leur État.
+- Les religions gardent les noms de la carte : aucun dieu n'est nommé aujourd'hui. Un courant né dans l'histoire (§25) prend le nom de sa ville.
+
+### 16.4 Les villes qui changent de nom
+
+Le nom de la carte est celui du présent. Après la simulation, on remonte donc le temps : une ville prise par un État d'un autre peuple a pu porter avant un nom dans la langue de son ancien maître. C'est toujours le cas si elle a pris les usages du vainqueur (§15) ; sinon, une fois sur six, si elle a été tenue cinquante ans. Deux noms perdus au plus par ville. La section « Histoire » de la page le dit ; la frise aussi, quand le tamis garde le fait, ce qui est rare. Sur Anteau à 2 000 ans, 90 changements de nom.
+
+Après le présent, une ville prise garde son nom : sa page le porte, et les gens de la table le connaissent.
+
+### 16.5 Mesures
+
+Un trieur qui a entendu cent noms de chaque peuple range ensuite plus de neuf noms sur dix du bon côté (test). Les langues pèsent 4 ko dans le résumé d'Anteau.
+
+## 17. Le milieu de vie (V4-40, 27 décembre)
+
+La terre explique la taille, la richesse et les mœurs des villes, et elle s'use. Code : `src/core/worldgen/milieu.ts` (ce qu'un lieu apporte), `history/sim/terres.ts` (la couche `terres`, entre le climat et les catastrophes).
+
+### 17.1 Ce qu'un lieu apporte
+
+- **Une fertilité**, de 0,03 à 1,3 : le sol du biome, la chaleur, l'eau et le relief. Un fleuve arrose une terre sèche.
+- **Un accès** : la côte, le fleuve, le nombre et la longueur des routes. Son contraire est l'isolement.
+- **Des ressources** : métal, sel, bois, pierre, métaux précieux et gemmes. L'export d'Azgaar les donne quand il a des gisements (dans la cellule de la ville ou à deux cellules près) ; sinon elles se tirent à graine fixe d'après le relief et le biome.
+
+### 17.2 La terre explique le passé, la carte tient le présent
+
+La carte dit combien il y a de grandes et de petites villes ; la terre dit lesquelles, dans le passé. On range donc les capacités de la carte de la plus grande à la plus petite, et on les donne aux villes de la meilleure terre à la moins bonne, avec une part de hasard (35 %) : un site moyen l'emporte parfois. Le monde nourrit ainsi autant de gens hier qu'aujourd'hui.
+
+De la moitié de l'histoire au début de la convergence (§6), chaque ville glisse en ligne droite vers la capacité de la carte, et sa population avec elle. L'écart de départ est borné pour que ce glissement reste lent. Le glissement est linéaire et non géométrique : le second vidait le monde à mi-chemin.
+
+### 17.3 La terre s'use
+
+- Une ville qui vit aux limites de sa terre l'use, plus vite sur une pente, un sol sec ou irrigué. Une terre morte nourrit 55 % de moins.
+- Au-delà de 40 % d'usure, elle peut **céder** (`land_ruined`), deux fois plus souvent pendant une sécheresse, qui en est alors la cause écrite. Cinq natures, selon le lieu : épuisement, ravinement, sel, poussière, déboisement. Des collines nues rendent les crues plus fréquentes.
+- Elle se remet en quelques siècles si on lui en demande moins ; les bois, plus lentement.
+- Au présent, la population de la carte compte déjà l'usure : la ville reste comme la carte la veut, et sa terre à bout se lit sur sa page.
+
+### 17.4 Ce que les autres couches en font
+
+- **Récoltes** : une famine où la terre pèse plus que le temps a pour cause `terre`, et renvoie au fait `land_ruined`.
+- **Économie** : la production suit l'accès, le climat et les ressources.
+- **Réponses (§15)** : une terre qui cède est une crise. Trois traces de plus : la jachère obligatoire, les terrasses, les bois gardés ; une terre pauvre pousse aussi à partir, à piller ou à changer de métiers.
+- **Mœurs (§14)** : une ville isolée diverge jusqu'à moitié plus vite.
+- **Guerres** : un État qui manque de métal, de sel ou de métaux précieux s'en prend 20 % plus souvent à un voisin qui en a (cause `ressource`). Deux États dont un tiers occupe toute la frontière ne se déclarent plus la guerre.
+
+### 17.5 De près
+
+Les métiers d'une ville importée suivent sa terre (mines, salines, coupes, pêche) ; ses habitués les portent ; ses ressources se vendent sur place. La page de la ville dit ses ressources, que le MJ peut cocher, et sa terre à bout. Le récit reçoit ce que cela change à la vie des gens, comme un secret du lieu.
+
+### 17.6 Mesures (Anteau, 2 000 ans)
+
+188 terres cèdent, dont 127 forêts ; 157 villes ont une terre à bout au présent ; 299 famines viennent surtout de la terre. À l'an 1 000, fertilité et taille des villes sont liées à 0,7. La couche prend 135 ms ; la simulation entière reste à 3 s, comme avant.
+
+Deux mesures du banc de cohérence sortent un peu de leur cible, et vont à V4-232 : les villes ayant changé de maître (56 % pour 60 à 90) et les famines longues (50,1 % pour 30 à 50).
+
+## 18. La monnaie et la dette (V4-48, 27 décembre)
+
+La couche `monnaie` (`sim/monnaie.ts`) passe après l'économie et avant la politique. Elle ne tire **aucun dé** : chaque crise découle du trésor (§5.5), que vident les guerres, les tributs, les famines et les épidémies.
+
+### 18.1 L'enchaînement
+
+1. **La dette** (`debt`). Le trésor passe sous zéro : une ville marchande prête, celle qui commerce le plus parmi les villes de l'État (trois fois leur poids) et celles d'ailleurs reliées aux siennes, sauf ennemies. Personne ne prête à un État déjà enfoncé (sous −0,5 année de recette), ni à celui qui vient de faire défaut. La cause : le tribut, la guerre, le fléau, sinon le commerce.
+2. **L'altération** (`debasement`). Sous −0,5, l'État met moins de métal dans ses pièces : 0,04 par an, jusqu'à la moitié. Il y gagne un dixième de recette par an. Les prix rejoignent `1 / titre` d'un quart de l'écart par an, donc jusqu'au double. La bonne monnaie revient une fois une demi-année de recette d'avance.
+3. **La fin de la dette**, à −1,5 après cinq ans au moins :
+   - la créancière est une ville de l'État qui pèse au moins la moitié de la capitale, et aucune des deux n'est occupée : elle **prend le pouvoir** (`capital_moved`, `byLender`) ;
+   - sinon, la **banqueroute** (`bankruptcy`) : la créancière perd trois dixièmes de sa richesse, la stabilité baisse de 0,1, les relations avec l'État de la créancière de 0,3.
+   - Dans les deux cas la dette est effacée, et plus personne ne prête pendant trente ans.
+4. **La révolte de l'impôt** (`tax_revolt`). Des prix à 1,4 fois l'ordinaire, un trésor vide et une stabilité sous 0,6 soulèvent la plus grande ville hors de la capitale, une fois en quarante ans au plus. L'État cède en partie : il remet du métal dans ses pièces.
+
+Une monnaie affaiblie appauvrit aussi les villes qui s'en servent (2 % par an quand les prix ont doublé). Une crise (`economic_era`) sans guerre ni fléau pendant ce temps a l'altération pour cause. La stabilité lisait déjà la dette ; sa cause remonte maintenant à l'emprunt.
+
+Les institutions qui prêtent (temples, guildes) attendent V4-39 : elles s'ajouteront aux villes dans `chercherPreteuse`.
+
+### 18.2 En jeu
+
+- Le résumé garde les monnaies affaiblies (`present.money` : l'État, le niveau des prix, l'événement d'origine). `presentDe` le rend par ville.
+- **Les prix** (`src/core/economie/prix.ts`) : le facteur de chaque famille est multiplié par ce niveau, par-dessus la rareté et hors de sa fourchette. Le prix de base des règles ne change pas. Quand la rareté n'y est pour rien, la raison donnée est la monnaie.
+- **La revente** se compte en bonne monnaie : une dévaluation ne fait pas la fortune de qui change de ville.
+- Un monde plus ancien repart d'une bonne monnaie à sa prochaine année simulée. Aucune migration.
+
+### 18.3 Mesures (Anteau, 2 000 ans)
+
+Sur la graine de la carte : 169 dettes, 89 altérations, 63 banqueroutes, 15 créancières au pouvoir, 89 révoltes de l'impôt, et 2 États sur 9 avec une monnaie affaiblie au présent. Le banc (dix graines d'Anteau, vingt du monde d'essai) garde toutes ses fourchettes du §12.8. La couche coûte 36 à 50 ms pour 2 000 ans, sous les 150 ms de la §12.9 (`temps_monnaie`).
+
+## 19. Les lieux d'aventure (V4-43, 27 décembre)
+
+Un lieu d'aventure est ce qu'un fait de l'histoire a vidé. Le calcul (`history/lieuxAventure.ts`) passe après la simulation, comme les légendes et les artefacts : il ne change pas l'histoire et ne coûte rien au pas annuel.
+
+### 19.1 D'où ils viennent
+
+Un ou deux lieux par région, chacun né d'un fait **gardé dans la frise**. Le genre se tire d'abord, le fait ensuite : une région pleine d'épidémies garde une chance d'avoir son temple.
+
+| Genre | Fait |
+|---|---|
+| Ville morte | `ruin` (elle garde son nom, son emplacement et sa page de ruine) |
+| Tombeau | `state_fall`, près de la dernière capitale |
+| Forteresse | `town_taken`, `war_end` |
+| Lazaret | `epidemic` |
+| Mine | une crise (`economic_era`), près d'une ville à 500 m d'altitude ou plus |
+| Temple | `state_religion`, `schism` |
+| Village | famine, sécheresse, crue, séisme, tempête, sauterelles, éruption, incendie, exode, gibier décimé, hiver des loups |
+| Camp | `uprising`, `tax_revolt` |
+
+Une région sans fait local prend une guerre de son État, sinon un âge du climat. Le lieu est à 3 à 18 km d'une ville de la carte (la distance de la ruine pour une ville morte).
+
+Le résumé garde sept valeurs par lieu (`history.places`). Un monde créé avant ce ticket n'en a pas.
+
+### 19.2 Ce qu'ils contiennent
+
+`contenuDuLieu` le redéduit à graine fixe, sans rien stocker : le peuple qui l'a bâti et la langue des inscriptions, ce qui y est resté, ce qui s'y est installé, ses pièces, son piège. Les artefacts y ont leur place : la couronne dans le tombeau de son royaume, la relique ou l'épée d'une figure là où son fait s'est joué.
+
+**Aucun chiffre n'est écrit ici** (règle 8). Un objet laissé est une fiche d'équipement du SRD, avec son prix ; un piège, une fiche du SRD à la tranche du niveau de qui entre ; les occupants, des fiches du ruleset au budget de rencontre, jamais au-dessus du niveau du personnage.
+
+### 19.3 En jeu
+
+1. **On en entend parler.** À l'auberge, à la taverne ou au marché, certains jours, ou en demandant (« y a-t-il des ruines par ici ? », « que sais-tu du Tombeau royal ? »). La page naît alors, avec « Ce qu'on en dit ». Le nom et la distance sont vrais ; le reste l'est une fois sur trois. Quand le fait a sa légende (§5.8), la rumeur la suit : la date décalée, les morts grossis, un dieu pour cause. La vérité est dans la section « Histoire », réservée au MJ : le récit la connaît et ne la dit pas (ADR 0117).
+2. **On y va par la route** (`carteAvecLesLieux`) : un lieu connu est une étape au bout d'un sentier, avec ses heures de marche et ses imprévus. On en repart de même.
+3. **On y entre.** La première fois naissent ce qu'on y voit, les pièces (leur plan se tire à la demande, avec quatre gabarits de ruine sans feu ni lumière), ce qui y est caché et le piège. Ce qui occupe le lieu attaque.
+4. **On fouille, puis on prend** (« je prends le livre », « j'emporte tout ») : seul ce qui a été trouvé entre dans le sac. « Annuler ce tour » le remet à sa place.
+
+Les repaires des puissances attendent V4-42 ; la langue de nommage d'un peuple (V4-37) nommera ces lieux quand elle sera fusionnée.
+
+### 19.4 Mesures (Anteau)
+
+Les 149 régions habitées ont toutes un ou deux lieux, à 200, 500, 1 000 et 2 000 ans (189 à 203 lieux), tous avec leur cause dans la frise. Le résumé grossit d'environ 15 ko.
+
+## 20. La mémoire et le mensonge (V4-45, 28 décembre)
+
+La frise dit ce qui s'est passé ; personne ne la lit que le MJ. Ce qu'on entend en jeu est une **version**, celle d'un peuple. Le calcul passe après la simulation et ne change pas l'histoire.
+
+### 20.1 Ce qui se garde
+
+Le résumé (`history/memoire.ts`) garde deux choses, à l'exclusion de toute version :
+
+- **les faits à deux camps** (`accounts`) : au plus 80 paix, 50 sièges et 20 schismes. Ceux dont une légende est née et les derniers de chaque État passent d'abord. Une guerre compte les morts de ses deux chefs (`war_end.deaths`), dits aussi dans la frise ;
+- **les noms effacés** (`erased`), un par État au plus : une maison chassée du trône, un culte que l'État a quitté (six fois sur dix). **Un nom dont plus rien ne se souviendrait n'est pas effacé** : il faut une ville d'un autre État qui a accueilli l'exil ou garde le culte, ou un temple oublié (§19).
+
+### 20.2 Les versions
+
+`versionDe` les redéduit à graine fixe (`history/recits.ts`). Deux personnes du même camp disent la même chose.
+
+| | Ce que dit chaque camp |
+|---|---|
+| Qui a commencé | Toujours l'autre |
+| Qui a gagné | Le vainqueur le dit ; le vaincu parle de trahison, ou d'une victoire à lui ; après une paix blanche, c'est l'autre qui a demandé la paix |
+| Les morts | Qui gagne diminue les siens et grossit ceux d'en face ; qui perd fait l'inverse. Une légende grossit encore (§5.8) |
+| Une ville prise | Reprise « de droit », ou volée et pillée |
+| Un schisme | La vraie foi sauvée, ou des égarés |
+
+Une personne garde la version de **son peuple** quand il n'est que d'un côté ; sinon celle de l'État qui tenait la ville **à l'époque** ; sinon celle de son État. Loin des deux camps, on ne tranche pas. Une légende sans deux camps change de dieu avec la ville qui la raconte.
+
+Un nom effacé se tait chez qui l'a effacé (« on a martelé son nom sur les pierres »), jusque dans le titre de sa page, et se dit là où l'on s'en souvient.
+
+### 20.3 Qui raconte, et comment
+
+Nul ne raconte sans raison (`porteurDe`). Ce qui touche la ville, sa région ou son État, chacun peut le savoir : à la veillée, en chanson à l'auberge, ou par les livres d'un temple ou d'une famille noble. Ce qui est arrivé ailleurs ne se raconte que par qui voyage, qui prie (la foi, les fléaux) ou qui monte la garde (la guerre). Une ville épargnée par l'histoire se raconte ce qui est arrivé à la plus proche, le long des routes.
+
+`choisirUnRecit` prend d'abord ce que la phrase nomme, puis le sujet demandé, puis une version jamais entendue, une histoire d'ici, et une piste vers un lieu ou un objet.
+
+### 20.4 En jeu
+
+1. **On demande** (« connais-tu une vieille légende ? », « parle-moi de la guerre ») à une personne ou à la cantonade ; ou l'on arrive un soir à l'auberge, et l'on chante. L'IA reçoit la version en fait établi, et n'y ajoute rien (ADR 0148).
+2. **Le wiki** ouvre une page pour le fait, avec les seules versions entendues : « Selon Bran (Romnyvania) : … ». La vérité y est, dans un bloc réservé au MJ.
+3. **On suit la piste** : le lieu où mène le récit se fait connaître (§19).
+4. **On tranche** : les traces sur place, dans un lieu né du même fait, disent ce qui s'est passé. La page les ajoute à la suite, sans effacer les autres.
+
+---
+
+## 21. Les artefacts jouables (V4-51, 28 décembre)
+
+Un artefact de l'histoire s'équipe et sert. Deux valeurs le décrivent, et l'une ne dit rien de l'autre : **ce qu'il est** (sa puissance) et **ce qu'on en dit** (sa renommée). Tout est dans `history/artefacts.ts` et `history/natureDesArtefacts.ts` ; rien n'est stocké, tout se redéduit du résumé à graine fixe.
+
+### 21.1 Combien, et de quels faits
+
+Le nombre suit la durée et la taille de l'histoire (`nombreDArtefacts`), 126 au plus et moins de 16 ko dans le résumé. Les genres prennent chacun leur tour, pour qu'aucun ne chasse les autres.
+
+| Genre | Né de |
+|---|---|
+| Épée | Une victoire |
+| Armure | La défaite qui a coûté sa capitale à un État |
+| Relique, livre | Une figure d'un fléau ; un livre si elle pratiquait la magie |
+| Couronne | Un royaume tombé |
+| Instrument, bâton | Une figure de révolte ; un bâton si elle pratiquait la magie |
+| Sceau | Une fondation |
+| Bâton | Une figure qui a mené un exode |
+
+### 21.2 Ce qu'il est, ce qu'on en dit
+
+- **La puissance** va de rien à légendaire. Une figure qui pratiquait la magie laisse presque toujours un objet magique, et plus fort ; un fait majeur et mille ans d'âge aident un peu. **Beaucoup n'ont aucune magie.** Qui pratiquait la magie se tire d'après le rôle (`pratiquaitLaMagie`) : V4-42 remplacera ce seul endroit.
+- **Le but** (vaincre, protéger, régner, guérir, sceller) vient du genre, avec une part de hasard. Il oriente le choix de la fiche.
+- **La renommée** va d'oublié à connu de tous : les légendes (§5.8), les récits gardés (§20.1), l'importance de la figure. Une maison effacée emporte ses objets dans l'oubli.
+
+Seul un artefact qui porte une vraie magie marque la terre (V4-99) ou maudit un lieu (V4-240).
+
+### 21.3 De l'origine aux propriétés
+
+La table `PROPRIETES` donne, par genre, des **clés de fiches** d'objets magiques du SRD et les buts qu'elles servent ; aucun chiffre. La rareté se lit sur la fiche **du ruleset de la partie**. Le moteur prend une fiche de la rareté voulue, qui sert le but si possible ; à défaut une plus modeste, jamais une plus forte ; sans aucune, l'objet est ordinaire.
+
+### 21.4 En jeu
+
+1. **On le trouve** dans un lieu d'aventure (§19) et on le prend. Il entre dans le sac sous son nom, avec l'apparence d'un objet ordinaire (« Épée de Marn (Épée longue) »), marqué non identifié, **qu'il soit magique ou non**. Son identité est rangée à part (V4-95).
+2. **Sa page** naît, avec « Ce qu'on en dit », vrai ou faux. Ce qu'il est, sa renommée et qui le veut sont dans l'infobox réservée au MJ.
+3. **Sa nature se découvre** comme pour tout objet : une heure d'étude, le sort Identification, ou en s'en servant. La page l'écrit alors, à la suite de la rumeur.
+
+### 21.5 Qui le veut
+
+`pretendantsDe`, d'après la renommée et jamais la puissance : personne pour un objet oublié, trois au plus. Dans l'ordre : la maison de la figure (pour une couronne, celle d'une figure du royaume tombé), le clergé pour ce qui guérit ou scelle, l'État, une personne qui collectionne dans une grande ville.
+
+### 21.6 La convoitise
+
+Le personnage qui porte **au vu de tous** un artefact connu de tout un pays, dans une ville où un prétendant a des gens, y laisse un tort (`intrigues/convoitise.ts`) : une dépossession, dont il est l'auteur, une fois par objet et par prétendant dans chaque ville. Les suites ordinaires (`intrigues.md` §13) font le reste : on se plaint, on demande réparation, on fait chanter, on se venge, et les attitudes suivent. Un objet caché ne se remarque pas.
+
+## 22. La longévité des espèces (V4-41, 27 décembre)
+
+Tous les peuples ne vivent pas le même temps, et cela change leurs naissances, leur mémoire et leurs règnes. Code : `src/core/worldgen/longevite.ts` (les rythmes), `history/sim/longevite.ts` (la simulation), `history/memoire.ts` (les témoins).
+
+### 22.1 D'où viennent les âges
+
+- La longévité se lit sur la **fiche de l'espèce** (bloc `species_traits`, `lifespan`), jamais dans une table du code : `services/longevites.ts`. Pour « jusqu'à » ou un intervalle, on garde le plus grand âge dit.
+- L'âge adulte est `adult_age` si la fiche le donne, sinon un cinquième de la vie (18 ans pour 90).
+- Un lignage prend l'âge de son espèce ; une fiche muette, celui de la fiche officielle de même clé.
+- La vie de référence est de 90 ans. **Un peuple sans espèce, ou d'une espèce de 90 ans, vit exactement comme avant ce ticket.**
+
+### 22.2 L'espèce d'un peuple
+
+- Une carte d'Azgaar ne dit pas l'espèce de ses peuples. L'écran « Nouvelle partie » la propose d'après leur langue (« Elven », « Dwarven »…), sinon Humain ; on la change peuple par peuple, on la tire au sort, ou on remet tout le monde humain.
+- Au tirage, un peu plus d'un tiers des peuples restent humains, et un peuple issu d'un autre garde son espèce.
+- L'import depuis l'accueil n'applique que ce que dit la langue.
+- L'espèce est copiée dans le monde à sa création (`cultures[].species`) : l'histoire ne change pas si la fiche change ensuite.
+
+### 22.3 Ce que cela change dans l'histoire
+
+Soit *f* la longévité divisée par 90.
+
+| Quoi | Règle | À 750 ans de vie |
+|---|---|---|
+| Naissances d'une ville, et part d'un peuple dans une ville mêlée | × *f* puissance −0,7, entre 0,2 et 1,2 | cinq fois moins |
+| Dérive des mœurs, oubli des rancunes, usure des relations | × *f* puissance −0,6, entre 0,25 et 1,2 | quatre fois moins vite |
+| Durée d'un règne | × *f*, jamais plus que de l'âge adulte à la fin de la vie | de l'ordre de deux siècles |
+| Âge des figures | × *f*, jamais enfant au moment d'agir | vit encore des siècles après |
+| Légendes d'une ville | d'autant moins déformées qu'on y oublie lentement | presque fidèles |
+
+Le présent de la carte reste tenu (§6), même pour un peuple qui a peu d'enfants. Après le présent, les successions suivent la même mesure (`apres.ts`), et les PNJ du wiki vieillissent selon la fiche de leur espèce (`annees.ts`).
+
+### 22.4 Les témoins
+
+- La page d'une ville garde au plus douze faits de son histoire (maîtres, fléaux, refondation, ancien nom), aussi loin que vit l'espèce la plus âgée de ses habitants (`history_present.memory`, avec `species`).
+- En partie, le moteur compare chaque fait à l'âge des présents **qui vivent ici** : le personnel et les habitués calculés, et les PNJ du wiki qui y travaillent. Une personne se souvient de ce qu'elle a vu à partir de 8 ans. Qui est de passage n'est témoin de rien.
+- Le récit reçoit au plus deux témoins et trois faits chacun, parmi les secrets du lieu, avec la consigne d'en parler comme d'un souvenir.
+- Une personne calculée a un âge fixe, tiré dans sa tranche à la mesure de son espèce, et son espèce se lit sur son étiquette : « aubergiste, âgé·e (elfe) ».
+
+### 22.5 Mesures (Anteau, 2 000 ans, espèces tirées au sort)
+
+Le temps de calcul ne bouge pas. 50 villes sur 74 ont une mémoire (34 sans espèces), avec 2,8 faits en moyenne au lieu de 0,6.
+
+## 23. Les règles de succession (V4-44, 27 décembre)
+
+Chaque royaume a sa façon de choisir qui règne, et c'est elle qui fabrique les crises. Code : `src/core/worldgen/succession.ts` (les lois et leurs phrases), `history/sim/successions.ts` (la simulation), `history/sim/trones.ts` (l'état des trônes), `history/lineages.ts` (les maisons).
+
+### 23.1 Les lois
+
+Tirées une fois, à graine fixe, d'après les mœurs de la capitale (§14). Aucune société n'est condamnée à une seule loi.
+
+| Loi | Ce qui la rend probable | Ce qu'elle risque |
+|---|---|---|
+| L'aînesse | la tradition, l'ordre | peu de crises, mais un trône parfois vide ou un enfant sur le trône |
+| Le partage entre héritiers | l'entraide, la tradition | le royaume éclate |
+| L'élection | la liberté | un vote contesté ; le trône change souvent de maison |
+| La désignation | l'autorité, la force | un choix contesté |
+
+Qui peut régner : tout le monde, les hommes seuls ou les femmes seules (à égalité). Une société fermée réserve plus souvent le trône, et reste alors plus souvent sans héritier.
+
+### 23.2 Ce qui arrive à la fin d'un règne
+
+| Fait | Quand | Effet |
+|---|---|---|
+| Régence | qui hérite est encore enfant (3 à 13 ans) | la stabilité visée baisse de 0,06 |
+| Crise | personne n'hérite, plusieurs prétendent, le vote ou le choix est contesté ; plus souvent dans un royaume fragile | la stabilité tombe de 0,15, et sa cible de 0,3 pendant 1 à 6 ans ; une crise sur quatre change la loi |
+| Partage | au moins six villes, loi du partage | une couronne neuve prend les villes les plus proches de son siège, avec la même loi |
+| Union | trône vide, et un mariage de moins de 80 ans avec le voisin | un royaume se fond dans l'autre ; un État de la carte garde sa couronne, sous celle du voisin |
+| Mariage | succession calme, voisin ami | les relations montent, et chacun gagne un droit sur le trône de l'autre |
+
+Chaque fait est au journal (`succession:<année>:<État>:<issue>`) avec la fin de règne qui l'a causé ; une crise dit aussi sa raison. Dans la fenêtre de convergence (§6), ni partage ni union : la carte reprend la main.
+
+### 23.3 Les maisons
+
+- Une usurpation arrive une fois sur trois juste après une crise.
+- Une élection porte une autre maison une fois sur deux, une désignation une fois sur cinq : une maison qui a déjà régné, ou une maison neuve. Personne n'est renversé, donc aucune rancune n'en naît.
+- Après le présent, les règnes finissent aux dates que la simulation a jouées et suivent la même loi (`apres.ts`). Un monde sans simulation gardée tire ses règnes comme avant.
+
+### 23.4 Ce que le jeu en montre
+
+- Le résumé garde les trônes du présent (`present.thrones`), et la page d'une ville celui dont elle dépend (`history_present.throne`) : une ligne « Trône » dans le bloc « Ville ».
+- La section « Histoire » d'un État dit sa loi et le trouble en cours.
+- Le récit le reçoit parmi les secrets du lieu ; une régence ou une crise voisine arrive en rumeur, avec sa source.
+- Les traits des enfants (qui ressemble à qui) attendent les traits hérités de V4-33.
+
+### 23.5 Mesures (Anteau, 2 000 ans)
+
+855 règnes, 99 crises, 54 régences, 86 mariages, 17 partages et 7 unions ; l'histoire complète prend 3 à 3,5 s. Le banc de cohérence (§12.8) passe de 21 à 19 écarts : les villes changent maintenant de maître assez souvent.
+
+## 24. La violence des sociétés (V4-50, 28 décembre)
+
+La violence d'une société a des formes, des causes et des suites. Le moteur en fait des faits ; ce que le récit en montre dépend des réglages de la partie. Code : `src/core/worldgen/violence.ts` (les marques), `violenceEnVille.ts` (le présent d'une ville), `history/sim/violences.ts` (la couche).
+
+### 24.1 Cinq formes
+
+| Forme | Ce qu'elle recouvre | Ce qui la fait monter | Ce qui la fait baisser |
+|---|---|---|---|
+| Privée | rixes, duels, vengeances de familles, coups dans les foyers | misère, faim, cohésion perdue, foule, goût des armes, un vieux sac | entraide, prospérité |
+| Du crime | bandes, brigandage, enlèvements | criminalité, misère, faim, guerre et ses soldats perdus, vie de pillage | garde présente, prospérité |
+| Du pouvoir | arrestations, supplices, purges, persécution | emprise, pouvoir sans partage, lois contre une minorité, tribunal de la foi, corruption | liberté, charte, conseil |
+| La servitude | servitude pour dettes, travail forcé, captifs | servitude pour dettes, persécution, guerre | charte, remise des dettes |
+| De guerre | batailles, sacs, massacres, fuites | guerre en cours, sac de moins de trente ans, réfugiés, serment de revanche | la paix |
+
+`violenceDeLaVille` rend pour chaque forme un niveau (0 à 1, jamais montré), ses deux causes les plus lourdes en mots, et ce que la ville en fait : on l'**admet**, la loi la **punit** (V4-47), ou tout le monde sait et se **tait**. Rien n'est stocké (règle 16). Le commerce d'êtres humains et ses routes attendent V4-219 : ici, seule compte la place de la servitude dans une ville.
+
+### 24.2 Dans la simulation : trois drames, toujours avec leur cause
+
+La couche `violences` passe après les réponses aux crises. Chacun de ses faits (`violence:<année>:<ville>:<forme>`) cite un événement d'une autre couche.
+
+| Drame | Quand | Chance | Ce qu'il fait |
+|---|---|---|---|
+| Sac | une ville est prise au siège | 0,3 × le goût des armes du vainqueur (jusqu'à ×1,7), ses rancunes (jusqu'à ×2,5), des murailles qui ont tenu (×1,4), un peuple étranger (×1,3), 0,85 au plus | 4 à 16 % de morts, 5 à 15 % de gens en fuite, la moitié de la richesse perdue ; une rancune de 2 pour l'État vaincu |
+| Massacre | une famine, une épidémie, une sécheresse, des sauterelles ou un incendie touche une ville où une minorité est déjà persécutée ou accusée (§15) | 0,2 ou 0,07, plus dans une ville fermée ; une fois par génération | 5 à 25 % de morts dans la minorité la plus nombreuse ; la moitié des minorités part |
+| Purge | un soulèvement, une sécession ou une crise de succession, sous un pouvoir sans partage ou dans une société d'autorité | 0,35 ou 0,12 ; une fois par génération | quelques morts pour mille dans la capitale |
+
+Un sac s'écrit l'année du siège. L'identifiant de sa guerre ne se fixe qu'à la paix : `relierLesCauses` corrige le lien si un allié est tombé entre-temps. Même une rancune tenace ne rouvre pas une guerre l'année où l'on signe la paix.
+
+### 24.3 Des marques qui durent
+
+Chaque drame laisse une marque sur la ville : année, forme, force, qui l'a fait, le peuple visé. Elle perd 4 millièmes de force par an, moins vite chez un peuple qui vit longtemps (§22), et s'oublie sous 0,2 : un sac se lit encore un siècle plus tard. Quatre marques au plus. Une ville marquée se ferme un peu aux étrangers.
+
+Le résumé garde les marques (`present.scars`), la page d'une ville aussi (`history_present.scars`). La frise les écrit au genre « traumatisme », toujours sobrement ; elles entrent dans la section « Histoire », dans ce que les témoins ont vu (§22.4) et dans les légendes. Les gens en fuite comptent parmi les réfugiés de la ville qui les reçoit.
+
+### 24.4 En partie
+
+- **La ville** : le récit reçoit, réservé au MJ, les formes marquées, leurs causes et ce que la ville en fait. Le bloc « Ville » les dit au MJ sur une ligne « Violence ».
+- **Les gens** : une personne calculée peut porter sa part (`passeViolent`) : orpheline, veuve, estropiée, captive revenue, témoin, soldat, bourreau, dénonciatrice… Ce passé vient d'une marque de la ville qu'elle a l'âge d'avoir vécue, ou des formes où la ville baigne ; il est le même à chaque visite, et se donne au récit comme un secret, deux personnes par tour au plus. Une fiche écrite à la main n'en reçoit jamais : le wiki l'emporte.
+- **Les événements** : six types de plus au catalogue de la vie en ville (duel, coups dans un foyer, châtiment public, travail forcé, vendetta, enlèvement), et une fréquence des événements violents réglée par l'histoire de la ville (`facteurDeViolence`), en plus de son régime.
+- **Les suites** : ce que le personnage commet suit la loi du lieu et sa réputation (`specs/vie-du-monde.md` §18).
+
+### 24.5 Sobre ou montré
+
+Chaque fait existe en trois couches : la phrase sobre, toujours dite ; ce que montre la « violence crue » ; ce que nomment les « thèmes durs ». Réglages coupés, le moteur a les mêmes faits et n'en donne que la première.
+
+Les violences sexuelles n'existent que dans la troisième couche : un fait du passé, dit en un mot, avec la consigne de ne jamais le mettre en scène, quel que soit le ton. Aucune ne vise un enfant : qui était enfant au moment d'un drame y a perdu les siens, l'a vu ou a fui, rien d'autre.
+
+### 24.6 Mesures (Anteau, 2 000 ans)
+
+968 guerres et 515 villes prises donnent 211 sacs, 63 massacres et 20 purges ; 15 villes sur 681 portent encore une marque au présent. La couche prend moins de 0,1 s. Les morts d'une ville comptent dans sa population : ses pertes restent dans les bornes du banc (§12.8).
+
+## 25. Les courants religieux (V4-52, 28 décembre)
+
+Une religion est une **famille de courants** qui naissent, vivent côte à côte et durent jusqu'au présent. Code : `src/core/worldgen/courants.ts` (les données et les phrases), `history/sim/religions.ts` (la vie des courants).
+
+### 25.1 Un arbre
+
+Chaque courant a une mère ; sa famille est la religion au bout de la chaîne (`racine`). Une ville a des parts de courants. Sa famille première est celle qui réunit le plus de fidèles, son courant premier le plus suivi de cette famille.
+
+**La carte donne la famille d'une ville, jamais ses courants.** Dans la fenêtre de convergence (§12.5), la famille de la carte remonte à 60 % de la ville au moins, et ses courants gardent leurs proportions : aucun ne disparaît pour rejoindre le présent.
+
+### 25.2 Ce qui fait naître un courant
+
+La couche `courants` passe en fin d'année : elle lit ce que toutes les autres ont écrit. On répond à un schisme (§15) l'année suivante.
+
+| Motif | Fait d'une autre couche | Chance | Qui suit |
+|---|---|---|---|
+| guerre | deux États de même courant en guerre depuis cinq ans | 0,06 par an | un des deux royaumes |
+| chute | un État tombe | 0,3 | ses villes |
+| pouvoir | un État naît, une succession se dispute | 0,05 | le royaume : il veut son propre clergé |
+| peuple | une ville passe sous un maître d'un autre peuple | 0,12 | elle, et ses voisines du même peuple |
+| crise | une réponse qui remue la foi (culte de pénitence, culte nouveau, tribunal, foi perdue, sacrifices) | 0,03 | la moitié des fidèles des villes touchées |
+| exode | des gens arrivent en ville | 0,012 | la moitié des fidèles de leurs villes d'accueil |
+| mœurs | deux cours de même courant s'écartent de 15 % ou plus (§14) | 0,004 par an | le royaume qui s'éloigne |
+
+**Plus une foi est grande, plus elle se divise** (`chanceDeDivision`) : la chance monte avec sa part des fidèles, ses États et ses peuples (×4 au plus), et tombe à zéro quand la famille compte déjà trop de courants pour sa taille. Au plus 48 naissances par histoire, réparties sur les siècles.
+
+Un courant né d'une crise, d'un exode ou des mœurs a une figure (« prophète », `figures.ts`) : quelqu'un a prêché.
+
+### 25.3 Ce qui le distingue
+
+Deux ou trois écarts avec sa mère, tirés d'une liste fermée de dix-neuf (`ECARTS`) : le rite, le clergé, le trône, la richesse, les armes, les étrangers, la magie, la langue des prières, le jeûne, le mariage des prêtres. Le motif et les mœurs du lieu pèsent sur le tirage ; deux écarts contraires ne vont jamais ensemble. Chacun pousse lentement les mœurs des villes où son courant est le premier. La liste ne s'allonge que par la fin : les données gardées la citent par rang.
+
+### 25.4 Les rapports entre fois
+
+Ce qu'un trône fait d'une autre foi (`rapportDesFois`) vient des mœurs de sa cour, de la parenté des deux courants, de leurs écarts contraires et de sa loi (paix des cultes, tribunal de la foi, lois d'exception).
+
+| Rapport | Glissement vers la foi du trône | Elle s'arrête à |
+|---|---|---|
+| entente | ×0,3 | 60 % de la ville |
+| mépris | ×1 | 85 % |
+| persécution | ×3 | 97 % |
+
+Un peuple qui n'est pas celui de la cour garde mieux ses prières : ×0,4, et 65 % au plus sans persécution. Une foi persécutée par le voisin est une cause de guerre (`foi`). Un courant jeune gagne pendant deux siècles sur les siens, jamais sur une autre foi. Une religion organisée convertit d'autant moins qu'elle est déjà grande ou divisée : c'est le frein à la boule de neige.
+
+Tous les vingt-cinq ans, un courant peut **s'éteindre** (moins de 0,03 % des fidèles), **rentrer dans sa mère** (vieux, petit, sans trône et sans rien qui les oppose) ou **devenir une religion à part** (trois siècles, un trône, un quart de sa famille).
+
+**Des guerres qui ne se rouvrent plus sans fin.** Depuis la dette (§18), un État au trésor sous −1 déclarait la guerre, puis demandait aussitôt la paix, chaque année. Il n'en déclare plus, et même une rancune tenace laisse passer cinq ans après une paix. Sur Anteau, les guerres reprises dans les trois ans passent de 1 408 à 1.
+
+### 25.5 En jeu
+
+- **La ville** : le résumé garde les courants vivants et ce que chaque ville pratique (`present.creeds`, `present.faiths`, quatre par ville). Le bloc « Ville » les dit au MJ, ligne « Foi » : le plus suivi, les admis, ceux qu'on pratique en cachette.
+- **Les gens** : une personne calculée a sa foi (`foiDeLaPersonne`), la même à chaque visite. Le récit reçoit, réservé au MJ, les courants de la ville et la foi de trois présents au plus, quand elle n'est pas celle de tout le monde ; une foi persécutée ne se dit jamais d'elle-même. Une fiche écrite à la main n'en reçoit pas.
+- **La frise** : le genre « Religion » (`faith`, signe « ∴ », violet), dans sa propre famille « croyances ».
+
+### 25.6 Bornes et mesures
+
+À 2 000 ans, **deux familles réunies ne dépassent pas 60 % des fidèles**, et une famille au moins compte trois courants vivants : le test le vérifie sur dix graines. Sur dix histoires d'Anteau : 22 à 39 % pour les deux premières, 29 à 39 courants vivants sur 40 à 48 nés, 17 à 92 guerres au nom de la foi. La couche `courants` prend 0,2 à 0,4 s ; le budget d'ensemble est l'affaire de V4-233.

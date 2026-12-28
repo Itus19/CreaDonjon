@@ -2,6 +2,8 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/src/types/database";
 import { zActivationBlockData, type ActivationBlockData } from "@/src/core/schemas/rule-blocks/playable";
+import { zSpellCastingBlockData } from "@/src/core/schemas/rule-blocks";
+import { avecLaPorteeDeLEcole, bonusDePorteeDeLEcole } from "@/src/core/rules/porteeDeLEcole";
 import type { CharacterActionContext } from "@/src/server/services/characterActions";
 import { resolveEntryBlocksInRulesetBatch } from "@/src/server/services/rules";
 
@@ -22,7 +24,10 @@ export async function loadSpellActivations(supabase: TypedClient, ctx: Pick<Char
   const out: Record<string, ActivationBlockData> = {};
   for (const cle of cles) {
     const lu = zActivationBlockData.safeParse(blocs.get(cle)?.blocksByType.get("activation"));
-    if (lu.success) out[cle] = lu.data;
+    if (!lu.success) continue;
+    // V4-197 (Illusions améliorées) : la portée que l'école du sort allonge, recalculée à chaque lecture.
+    const ecole = zSpellCastingBlockData.safeParse(blocs.get(cle)?.blocksByType.get("spell_casting")).data?.school ?? null;
+    out[cle] = avecLaPorteeDeLEcole(lu.data, bonusDePorteeDeLEcole(ctx.sheet.features, ecole, cle));
   }
   return out;
 }

@@ -100,17 +100,17 @@ function nombre(node: FormulaNode, refs: Readonly<Record<string, number>>, rng: 
   }
 }
 
-function conditionRemplie(node: ConditionNode, ctx: TriggerContext, actorId: string, rng: Rng): boolean {
+function conditionRemplie(node: ConditionNode, ctx: TriggerContext, actorId: string, rng: Rng, cibles: readonly string[] = []): boolean {
   // `requires` se lit avec les nombres de celui qui active (« niveau 3 ou plus »).
   const refs = ctx.actors[actorId]?.numbers ?? {};
   const n = (f: FormulaNode) => nombre(f, refs, rng);
   switch (node.op) {
     case "and":
-      return node.args.every((a) => conditionRemplie(a, ctx, actorId, rng));
+      return node.args.every((a) => conditionRemplie(a, ctx, actorId, rng, cibles));
     case "or":
-      return node.args.some((a) => conditionRemplie(a, ctx, actorId, rng));
+      return node.args.some((a) => conditionRemplie(a, ctx, actorId, rng, cibles));
     case "not":
-      return !conditionRemplie(node.args[0], ctx, actorId, rng);
+      return !conditionRemplie(node.args[0], ctx, actorId, rng, cibles);
     case "eq":
       return n(node.args[0]) === n(node.args[1]);
     case "gte":
@@ -123,6 +123,11 @@ function conditionRemplie(node: ConditionNode, ctx: TriggerContext, actorId: str
       return ctx.actors[node.who === "self" ? actorId : node.who]?.features.includes(node.key) ?? false;
     // V4-107 (B5) : une marque se lit sur l'acteur nommé (« self » : celui qui active).
     case "bears_effect": {
+      // V4-247 (Trait ensorcelé) : `target`, chacune des cibles visées (au moins une) porte la marque.
+      if (node.who === "target") {
+        const from = node.from === "self" ? actorId : node.from;
+        return cibles.length > 0 && cibles.every((c) => ctx.actors[c] !== undefined && portEffet(ctx.actors[c]!, node.key, from));
+      }
       const porteur = ctx.actors[node.who === "self" ? actorId : node.who];
       return porteur !== undefined && portEffet(porteur, node.key, node.from === "self" ? actorId : node.from);
     }
@@ -240,7 +245,7 @@ export function planActivation(p: {
     const ctxEffets: TriggerContext = refs === actor.numbers ? p.ctx : { ...p.ctx, actors: { ...p.ctx.actors, [p.actorId]: { ...actor, numbers: refs } } };
 
     // V4-111 (brique A5) : la condition lit les mêmes nombres que le coût (« jusqu'à 3 charges » : `slot.level` au plus 3).
-    if (activation.requires && !conditionRemplie(activation.requires, ctxEffets, p.actorId, p.rng)) throw new Refus("requires_not_met");
+    if (activation.requires && !conditionRemplie(activation.requires, ctxEffets, p.actorId, p.rng, p.targetIds)) throw new Refus("requires_not_met");
 
     // Ressources : tout ou rien, AVANT le moindre dé.
     const spend = cost.resources.map((r) => ({ key: r.key, amount: nombre(r.amount, refs, p.rng) }));
@@ -296,6 +301,7 @@ export function planActivation(p: {
 
     // Effets : V4-61 (ADR 0152), la seule exécution d'une liste d'effets — une résolution par cible, les effets qui durent ancrés.
     const run = runEffectList({
+      parUnSort: cost.slot !== undefined && !cost.slot.pact,
       effects,
       durableEffects: p.block.durable_effects,
       actorId: p.actorId,
@@ -389,6 +395,15 @@ export function onceAJouer(ruleKey: string, features: readonly { activation?: { 
  * vise une créature ou un allié s'applique à soi (Imposition des mains) ; avec `self_if_none` (Souffle du dragon),
  * en combat aussi. Viser un adversaire n'y tombe jamais.
  */
+/**
+ * V4-197 (Bouffée de Sorcellerie sauvage) : la cible « au hasard », un tirage du serveur parmi les candidates
+ * (déjà filtrées : à portée, debout) ; `null` quand il n'y en a aucune.
+ */
+export function cibleAuHasard<T>(candidates: readonly T[], rng: Rng): T | null {
+  if (candidates.length === 0) return null;
+  return candidates[rng.nextInt(candidates.length)] ?? null;
+}
+
 export function viseSoiFauteDeCible(targets: { kind: string; self_if_none?: true }, nombreDeCibles: number, enCombat: boolean): boolean {
   if (nombreDeCibles > 0 || (targets.kind !== "creature" && targets.kind !== "ally")) return false;
   return !enCombat || targets.self_if_none === true;

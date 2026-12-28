@@ -1,3 +1,4 @@
+import type { ChoixDeTable } from "@/src/core/rules/tirageAuChoix";
 import { posterActionFiche } from "@/lib/ui/ficheDesApi";
 import type { EtatPageDesNoms, LienDePerception } from "@/lib/ui/pacteDeLaChaine";
 import type { AnnonceDeDeplacement } from "@/src/core/rules/annonceDeDeplacement";
@@ -37,7 +38,12 @@ export interface DemandeActivation {
   partage?: { parts?: Record<string, number> };
   /** V4-197 (Arme occulte) : la ligne du sac à lier ou à convoquer, et l'arme liée à laquelle on renonce ; le serveur revérifie le sac. */
   objetDuSac?: string;
+  /** V4-197 (Égide arcanique) : l'emplacement qu'une aptitude dépense, et la suite d'un sort (le niveau de son emplacement). */
+  emplacement?: number;
+  apresUnSort?: { niveau: number };
   renonce?: string;
+  /** V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage, l'un des deux que le serveur a lancés. */
+  tirageGarde?: number;
 }
 
 export interface ReponseActivation {
@@ -50,6 +56,8 @@ export interface ReponseActivation {
   overBudget?: boolean;
   /** V4-147 : ce que l'activation a fait bouger ; la table l'annonce, rien ne bouge d'office. */
   annonces?: AnnonceDeDeplacement[];
+  /** V4-197 (Chaos maîtrisé) : deux dés tirés, l'un à garder ; rien de la table ne s'est appliqué. */
+  tirageAuChoix?: ChoixDeTable;
   /** V4-197 (esquisse A) : le total tiré, à répartir ; rien n'est encore dépensé. */
   partage?: { total: number; parts: Record<string, number> };
   /** V4-118 (H4) : une réserve de dégâts lancée, à répartir avant « Infliger » ; ses dégâts ne sont pas encore appliqués. */

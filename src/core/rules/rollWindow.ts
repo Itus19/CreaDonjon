@@ -60,6 +60,8 @@ export interface PendingRoll {
     ajouts?: { damageType: string; amount: number }[];
     /** V4-197 (Frappes élémentaires) : la somme convertie dans ce type (`convert_damage`) ; les dégâts sans type ajoutés ensuite y vont. */
     converti?: string;
+    /** V4-197 (Égide projetée) : le réservoir d'un acteur qui prend ces dégâts à la place de la cible (`reservoir_takes`). */
+    prisPar?: { who: string; key: string };
   } | null;
   /** V3.1-207 : les bonus de sauvegarde de l'auteur du jet, quand une réaction lui en impose une (`attacker_save`). Absent : +0. */
   rollerSaves?: Partial<Record<"str" | "dex" | "con" | "int" | "wis" | "cha", number>>;
@@ -272,6 +274,8 @@ function subjectMatches(trigger: RollTrigger, roll: PendingRoll, actorId: string
       return mine !== undefined && theirs !== undefined && mine !== theirs;
     case "any":
       return true;
+    case "other":
+      return roll.roller !== actorId;
   }
 }
 
@@ -545,6 +549,22 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
           break;
         }
+        case "grant_advantage": {
+          // V4-197 (Marée du chaos) : un second d20, le plus haut gardé. Au Désavantage, un d20 neuf compte seul.
+          if (roll.natural === null || roll.advantage === "advantage") break;
+          if (roll.advantage === "disadvantage") {
+            const seul = rollDie(20, rng);
+            const simple: PendingRoll = { ...roll, total: roll.total - roll.natural + seul, natural: seul };
+            delete simple.advantage;
+            roll = simple;
+            steps.push({ actorId: a.actorId, op: op.op, value: seul, dice: [seul] });
+            break;
+          }
+          const d = rollDie(20, rng);
+          roll = d > roll.natural ? { ...roll, total: roll.total - roll.natural + d, natural: d, advantage: "advantage" } : { ...roll, advantage: "advantage" };
+          steps.push({ actorId: a.actorId, op: op.op, value: roll.natural ?? d, dice: [d] });
+          break;
+        }
         case "straight": {
           // V4-197 (Équilibre restauré) : l'Avantage ou le Désavantage tombe ; un d20 neuf vaut exactement un jet simple.
           if (roll.natural === null || (roll.advantage !== "advantage" && roll.advantage !== "disadvantage")) break;
@@ -559,6 +579,15 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           if (roll.natural === null) break;
           roll = { ...roll, total: roll.total - roll.natural + op.value, natural: op.value };
           steps.push({ actorId: a.actorId, op: op.op, value: op.value, dice: [] });
+          break;
+        }
+        case "replace_natural": {
+          // V4-197 (Présage) : le d20 remplacé par le dé noté (entre 1 et 20) ; un dé absent (0) ne change rien.
+          if (roll.natural === null) break;
+          const value = Math.trunc(evaluate(op.value, a.numbers, rng, "roll").value);
+          if (value < 1 || value > 20) break;
+          roll = { ...roll, total: roll.total - roll.natural + value, natural: value };
+          steps.push({ actorId: a.actorId, op: op.op, value, dice: [] });
           break;
         }
         case "floor_natural": {
@@ -635,6 +664,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
+        case "force_miss": {
+          // V4-197 (Calque illusoire) : l'attaque rate d'office ; `outcomeOf` lit `forcedMiss` avant tout, critique compris.
+          if (roll.kind !== "attack") break;
+          roll = { ...roll, forcedMiss: true, forcedHit: false };
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
         // V4-197 : l'attaque en retour ne change pas le jet ; le service la joue après (`attaquesEnRetour`).
         case "weapon_attack":
           break;
@@ -643,6 +679,13 @@ export function applyRollOperations(start: PendingRoll, applications: readonly R
           if (!roll.damage) break;
           const ajouts = ajouterAuType(roll.damage.ajouts ?? [], op.damage_type, roll.damage.base);
           roll = withDamageTotal({ ...roll, damageType: op.damage_type, damage: { ...roll.damage, base: 0, ajouts, converti: op.damage_type } });
+          steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
+          break;
+        }
+        case "reservoir_takes": {
+          // V4-197 (Égide projetée) : rien ne change au jet ; l'application des dégâts lit le réservoir, après les défenses.
+          if (!roll.damage) break;
+          roll = { ...roll, damage: { ...roll.damage, prisPar: { who: a.actorId, key: `reservoir:${op.key}` } } };
           steps.push({ actorId: a.actorId, op: op.op, value: 0, dice: [] });
           break;
         }
@@ -705,7 +748,7 @@ function attempt<T>(f: () => T): T | Error {
   }
 }
 
-const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "straight", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
+const RANDOM_OPS: ReadonlySet<RollOperation["op"]> = new Set(["add_die", "reroll", "impose_disadvantage", "straight", "grant_advantage", "add_damage", "attacker_save", "target_save", "reroll_weapon_dice"]);
 
 /**
  * La réaction changerait-elle l'issue ? Seulement quand rien n'est laissé au

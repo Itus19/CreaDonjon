@@ -182,7 +182,7 @@ export default function InitiativeTracker({
   /** V4-109 (esquisse A) : les réactions offertes ce tour (Représailles), sous la ligne de qui peut réagir. */
   const reactions = combat ? reactionsDuCombat(participants, combat) : [];
   /** V4-191 : les lignes à qui Vigilant parle (offre ou demande reçue), tant que la fenêtre de l'échange est ouverte. */
-  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter(aVigilant) : [];
+  const lignesVigilant = combat && fenetreVigilantOuverte(combat) ? participants.filter((p) => aVigilant(p, participants)) : [];
   const vigilantUI = (p: CombatParticipantRow, nommer = false) =>
     combat ? <VigilantMj key={`vigilant:${p.id}`} campaignId={campaignId} combatId={combat.id} ligne={p} lignes={participants} onFait={relireApresOffre} nommer={nommer} /> : null;
   const relireApresOffre = () => {
@@ -617,7 +617,7 @@ export default function InitiativeTracker({
     return reponse.movement;
   }
 
-  /** V4-161 : « Terminé » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
+  /** V4-161 : « Valider » après la peinture : un seul PUT pour toutes les cases, puis le combat se relit. Un refus lève, le plan le montre. */
   async function enregistrerObstacles(obstacles: readonly Obstacle[]) {
     if (!combat) return;
     await api.ecrireObstaclesDuPlan(campaignId, combat.id, obstacles, t("plan.erreurObstacles"));

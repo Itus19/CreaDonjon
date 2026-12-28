@@ -83,10 +83,15 @@ export function bindActors<T>(value: T, roles: Readonly<Record<string, string>>)
  * Un type inconnu ne retire rien : la table tranche (V4-107).
  */
 export function sansDegatsEpargnes(effects: readonly EffectNode[], profil: TargetProfile | undefined): EffectNode[] {
-  if (!profil || profil.creatureType === null) return [...effects];
   const garde = (liste: readonly EffectNode[]): EffectNode[] =>
     liste.flatMap((e): EffectNode[] => {
-      if (e.action === "deal_damage") return e.except_creature_types && !filtreDeCible({ exclude_creature_types: e.except_creature_types }, profil).ok ? [] : [e];
+      if (e.action === "deal_damage") {
+        if (e.except_creature_types && profil && !filtreDeCible({ exclude_creature_types: e.except_creature_types }, profil).ok) return [];
+        if (e.amount_if_wounded === undefined) return [e];
+        // V4-247 (Glas) : le second montant sur une cible blessée ; PV inconnus, le premier.
+        const { amount_if_wounded: siBlessee, ...reste } = e;
+        return [profil?.hp && profil.hp.current < profil.hp.max ? { ...reste, amount: siBlessee } : reste];
+      }
       if (e.action === "saving_throw") return [{ ...e, ...(e.on_fail ? { on_fail: garde(e.on_fail) } : {}), ...(e.on_pass ? { on_pass: garde(e.on_pass) } : {}) }];
       if (e.action === "attack") return [{ ...e, ...(e.on_hit ? { on_hit: garde(e.on_hit) } : {}), ...(e.on_miss ? { on_miss: garde(e.on_miss) } : {}) }];
       if (e.action === "hp_threshold") return [{ ...e, ...(e.on_under ? { on_under: garde(e.on_under) } : {}), ...(e.on_over ? { on_over: garde(e.on_over) } : {}) }];
@@ -97,7 +102,7 @@ export function sansDegatsEpargnes(effects: readonly EffectNode[], profil: Targe
 
 /** V4-191 — la liste porte-t-elle des dégâts qui épargnent un type ? L'appelant lit alors le profil des cibles. */
 export function aDesDegatsEpargnes(effects: readonly EffectNode[]): boolean {
-  return effects.some((e) => (e.action === "deal_damage" && e.except_creature_types !== undefined) || effectBranches(e).some(aDesDegatsEpargnes));
+  return effects.some((e) => (e.action === "deal_damage" && (e.except_creature_types !== undefined || e.amount_if_wounded !== undefined)) || effectBranches(e).some(aDesDegatsEpargnes));
 }
 
 class Refus extends Error {
@@ -163,6 +168,8 @@ export function runEffectList(p: {
   partage?: { total?: number; parts?: Readonly<Record<string, number>> };
   /** V4-118 (H4) : comment répartir une réserve de dégâts (parts choisies, une cible d'abord, à parts égales). Absente : la répartition par défaut. */
   repartition?: Repartition;
+  /** V4-197 (Résistance aux sorts) : la liste est celle d'un sort ; ses dégâts le disent (`from_spell`). */
+  parUnSort?: boolean;
 }): EffectListResult {
   try {
     const refs = p.ctx.actors[p.actorId]?.numbers ?? {};
@@ -225,7 +232,8 @@ export function runEffectList(p: {
             });
       // V4-195 (Couteau de glace) : une liste qui explose (`splash_m`) vise d'abord sa cible ; les cibles suivantes sont ses
       // voisines, qui ne font que la sauvegarde de l'explosion (ni l'attaque ni ce qu'elle impose).
-      const pourCible = k > 0 && aDesEclats ? puisee.filter(estUnEclat) : puisee;
+      // V4-247 (Flèche de foudre) : une explosion `splash_skips_target` épargne la cible elle-même.
+      const pourCible = k > 0 && aDesEclats ? puisee.filter(estUnEclat) : puisee.filter((e) => !(estUnEclat(e) && e.action === "saving_throw" && e.splash_skips_target));
       const lies = bindActors(sansDegatsEpargnes(pourCible, p.profiles?.[cible]), { self: p.actorId, target: cible });
       const avant = effects.length;
       try {
@@ -233,6 +241,9 @@ export function runEffectList(p: {
       } catch (err) {
         throw new Refus("invalid_formula", err instanceof Error ? err.message : String(err));
       }
+      // V4-197 (Bouffée : drain nécrotique) : qui agit regagne autant de PV que les dégâts d'un drain.
+      const draine = effects.slice(avant).reduce((s, e) => s + (e.action === "deal_damage" && e.drain ? Math.max(0, e.amount) : 0), 0);
+      if (draine > 0) effects.push({ action: "heal", who: p.actorId, amount: draine });
       if (reserves.size > 0) {
         const recu = effects.slice(avant).reduce((s, e) => s + (e.action === "heal" && e.who === cible ? e.amount : 0), 0);
         // Une seule réserve par liste en pratique (Survivance) ; s'il y en a plusieurs, chacune perd ce que la cible a reçu.
@@ -297,6 +308,10 @@ export function runEffectList(p: {
       );
     }
     const totalPartage = [...partagesTotaux.values()][0];
+    if (p.parUnSort) for (let i = 0; i < effects.length; i++) {
+      const e = effects[i]!;
+      if (e.action === "deal_damage") effects[i] = { ...e, from_spell: true };
+    }
     return { ok: true, effects, applied, ...(reserve ? { reserve } : {}), ...(totalPartage !== undefined ? { totalPartage } : {}) };
   } catch (err) {
     if (err instanceof Refus) return { ok: false, reason: err.reason, detail: err.detail };
@@ -376,6 +391,8 @@ function estMontant(e: EffectNode): e is Montant {
 /** Les montants de la liste, dans l'ordre de lecture (l'échec avant la réussite) ; jamais sous une attaque, qui se lance par cible. */
 function montants(effects: readonly EffectNode[], out: Montant[] = []): Montant[] {
   for (const e of effects) {
+    // V4-247 (Glas) : un montant qui dépend de la cible (blessée ou non) se lance par cible, jamais figé d'avance.
+    if (e.action === "deal_damage" && e.amount_if_wounded !== undefined) continue;
     if (estMontant(e)) out.push(e);
     else if (e.action === "saving_throw") {
       montants(e.on_fail ?? [], out);

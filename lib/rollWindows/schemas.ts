@@ -15,6 +15,8 @@ export const rollWindowActionSchema = z.discriminatedUnion("action", [
     strikes: z.array(z.enum(CUNNING_STRIKES)).max(2).optional(),
     /** V4-197 (Omniprésence) : la seconde cible du Croc-en-jambe, une ligne du combat offerte par la fenêtre. */
     second_target: z.string().uuid().optional(),
+    /** V4-197 (Échappatoire brumeuse) : l'option qui suit la téléportation (`<règle>#<activation>`), offerte par la fenêtre. */
+    after: z.string().min(1).max(200).optional(),
   }),
   z.object({ action: z.literal("continue") }),
   z.object({ action: z.literal("resume") }),

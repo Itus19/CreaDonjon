@@ -1,9 +1,13 @@
+import { phraseDuTrone, phraseDuTrouble } from "../succession";
 import type { HistorySummary } from "../../schemas/blocks/historySummary";
 import { etatDuResume, villeDuResume } from "../../schemas/blocks/historySummary";
 import type { TextBlockData } from "../../schemas/blocks/text";
 import type { TimelineEntry } from "../../schemas/blocks/timeline";
 import { phraseDesMoeurs } from "../moeurs";
+import { origineDeLaTrace, TRACES } from "../reponses";
 import type { AbstractWorld } from "../world";
+import { marqueEnMots } from "../violenceEnVille";
+import { marquesDuResume, tracesDuResume, troneDuResume } from "./present";
 
 /**
  * V3.2-194 (spec §7.3, lignes directrices) — la section « Histoire » d'une
@@ -33,12 +37,14 @@ const FLEAUX: Record<string, string> = {
   fire: "Incendie",
   locusts: "Sauterelles",
   eruption: "Éruption",
+  land_ruined: "Terres à bout",
 };
 
 const CHUTES: Record<string, string> = {
   conquete: "Chute : ses dernières villes sont conquises.",
   effondrement: "Chute : le royaume se défait.",
   annexion: "Chute : il est rattaché à son suzerain.",
+  union: "Fin : sa couronne rejoint celle d'une maison alliée.",
   reglement: "Chute : ses villes se partagent entre ses voisins.",
 };
 
@@ -102,8 +108,14 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       }
       if (v.ruinedYear !== null) lignes.push({ year: v.ruinedYear, text: "La ville est désertée." });
       if (v.refoundedYear !== null) lignes.push({ year: v.refoundedYear, text: "La ville est refondée." });
+      // V4-37 : ses noms d'avant, dans la langue de qui la tenait.
+      for (const [site, annee, nom] of resume.oldNames ?? []) if (site === v.siteId && !annees.has(annee)) lignes.push({ year: annee, text: `Jusque-là, la ville s'appelait ${nom}.` });
+      // V4-50 : les violences qui l'ont marquée, sobrement, si la frise ne les dit pas déjà.
+      for (const m of marquesDuResume(resume, v.siteId)) if (!annees.has(m.year)) lignes.push({ year: m.year, text: `${marqueEnMots(m)}.` });
       const moeurs = moeursDeLaVille(resume, v.siteId, v.peoples);
       if (moeurs) lignes.push({ year: resume.presentYear, text: moeurs });
+      // V4-36 : ce qu'elle garde de ses crises.
+      for (const x of tracesDuResume(resume, v.siteId) ?? []) lignes.push({ year: resume.presentYear, text: `${TRACES[x.key].nom} (${origineDeLaTrace(x)}).` });
     }
   } else {
     const e = resume.states.map(etatDuResume).find((s) => s.stateId === sujet.stateId);
@@ -120,6 +132,12 @@ export function histoireDe(sujet: SujetHistoire, resume: HistorySummary, frise: 
       const mores = resume.present?.mores?.towns.find((t) => t[0] === siege)?.[1];
       const phrase = mores ? phraseDesMoeurs(mores) : null;
       if (siege !== undefined && phrase) lignes.push({ year: resume.presentYear, text: `Sa capitale, ${ville(siege)}, est ${phrase}.` });
+      // V4-44 : comment on y monte sur le trône, et ce qui s'y passe.
+      const trone = e.endYear === null ? troneDuResume(resume, e.stateId) : null;
+      if (trone) lignes.push({ year: resume.presentYear, text: [phraseDuTrone(trone), phraseDuTrouble(trone)].filter((x) => x !== null).join(" ") });
+      // V4-36 : ses lois, celles que sa capitale tient.
+      const lois = siege === undefined ? [] : (tracesDuResume(resume, siege) ?? []).filter((x) => TRACES[x.key].loi);
+      if (lois.length > 0) lignes.push({ year: resume.presentYear, text: `Ses lois : ${lois.map((x) => `${TRACES[x.key].nom.toLowerCase()} (${origineDeLaTrace(x)})`).join(", ")}.` });
     }
   }
 

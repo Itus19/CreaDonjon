@@ -97,6 +97,7 @@ const CE_QU_IL_A_FAIT: Readonly<Partial<Record<WrongKind, (victime: string) => s
   injury: (v) => `les coups portés à ${v}`,
   theft: (v) => `ce qui a été pris à ${v}`,
   betrayal: (v) => `la trahison de ${v}`,
+  dispossession: (v) => `ce qui revenait à ${v}`,
   humiliation: (v) => `l'affront fait à ${v}`,
 };
 
