@@ -69,3 +69,14 @@ describe("clearedSpellSlots", () => {
     expect(clearedSpellSlots({})).toEqual({});
   });
 });
+
+describe("V4-197 (Résilience céleste) — des PV temporaires au repos", () => {
+  it("le plus grand des deux reste : jamais cumulés", () => {
+    const gagne = applyRestEffects(rested({ hp: { current: 20, temp: 3 } }), [{ action: "temp_hp", who: "self", amount: 12 }], OPTS);
+    expect(gagne.state.hp.temp).toBe(12);
+    expect(gagne.applied).toEqual(["PV temporaires : 3 → 12"]);
+    const garde = applyRestEffects(rested({ hp: { current: 20, temp: 15 } }), [{ action: "temp_hp", who: "self", amount: 12 }], OPTS);
+    expect(garde.state.hp.temp).toBe(15);
+    expect(garde.ignored).toHaveLength(1);
+  });
+});

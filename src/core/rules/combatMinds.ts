@@ -29,6 +29,8 @@ export interface EspritDeCombat {
   testes: string[];
   /** Très dur (dureté forte) ou haineux envers l'adversaire : il achève qui est à terre. Absent : non. */
   impitoyable?: boolean;
+  /** V4-78 : un gibier surpris au bout d'une traque ; il ne se bat pas, il détale dès son tour. */
+  proie?: boolean;
 }
 
 export interface PsycheAuCombat {

@@ -3,6 +3,7 @@ import type { AbstractWorld } from "../world";
 import { MONDE_ESSAI } from "./mondeEssai";
 import { simulateHistory } from "./simulate";
 import { rattraper } from "./rattrapage";
+import { avecLaNatureDe, natureDuPresent } from "./present";
 import { mondeDeLaPartieDe } from "./absence";
 import { avancerDUnAn } from "./sim/pas";
 import { depuisInstantane, versInstantane, type SimSnapshot } from "./sim/instantane";
@@ -111,5 +112,28 @@ describe("rattraper (V3.2-201) : une ville à la saison", () => {
       expect(Math.abs(avec.state.population.pop[i]! - sans.state.population.pop[i]!) / sans.state.population.pop[i]!).toBeLessThan(0.02);
     }
     expect(vu).toBe(true);
+  });
+
+  it("V4-79 : à l'automne d'une famine, le gibier du pays baisse, et le résumé du monde le retient ; le pas annuel ne le refait pas", () => {
+    const base = depuisInstantane(present);
+    const i = base.sites.findIndex((s) => s.id === "v-berton");
+    base.nature!.gibier[i] = 1;
+    base.recoltes.stock[i] = 0;
+    base.population.pop[i] *= 3;
+    const instantane = versInstantane(base);
+    const ete = rattraper({ instantane, world: MONDE_ESSAI, siteId: "v-berton", jusqua: { annee: AN, saison: 2 }, graineDePartie: 1 });
+    expect(depuisInstantane(ete.instantane).nature!.gibier[i]).toBe(1);
+    const hiver = rattraper({ instantane, world: MONDE_ESSAI, siteId: "v-berton", jusqua: { annee: AN, saison: 3 }, graineDePartie: 1 });
+    expect(hiver.changements.famine).toBe("commence");
+    const g = depuisInstantane(hiver.instantane).nature!.gibier[i]!;
+    expect(g).toBeLessThan(0.7);
+    expect(hiver.changements.nature![0]).toBe(Math.round(g * 10));
+    const suivant = avancerDUnAn(depuisInstantane(hiver.instantane), mondeDeLaPartieDe(MONDE_ESSAI, 1), AN).state;
+    expect(suivant.nature!.gibier[i]).toBe(g);
+
+    const resume = simulateHistory(MONDE_ESSAI, { years: 300 }).summary!;
+    const apres = avecLaNatureDe(resume, "v-berton", hiver.changements.nature);
+    expect(natureDuPresent(apres, "v-berton")).toEqual({ gibier: hiver.changements.nature![0] / 10, predateurs: hiver.changements.nature![1] / 10 });
+    expect(natureDuPresent(avecLaNatureDe(apres, "v-berton", null), "v-berton")).toBeNull();
   });
 });

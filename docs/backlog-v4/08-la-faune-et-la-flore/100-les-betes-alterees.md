@@ -1,4 +1,4 @@
-# ☐ V4-100 — Les bêtes altérées par la magie · `M` · sans modèle IA · Modèle conseillé : Opus
+# ☑ V4-100 — Les bêtes altérées par la magie · `M` · sans modèle IA · Modèle conseillé : Opus
 
 Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -14,10 +14,19 @@ Thème : [08-la-faune-et-la-flore](00-contexte.md) · Index : [BACKLOG_V4.md](..
 **Sous-tâches Haiku** : vérifier que chaque clé de la table existe dans le SRD.
 
 **Critères d'acceptation**
-- [ ] Sur mille rencontres de bêtes, la part des formes altérées croît avec l'empreinte (test, à graine fixe).
-- [ ] Sous une teinte `cold`, un loup altéré est un `winter-wolf` (test).
-- [ ] Chaque forme altérée est une fiche du SRD (test).
+- [x] Sur mille rencontres de bêtes, la part des formes altérées croît avec l'empreinte (test, à graine fixe).
+- [x] Sous une teinte `cold`, un loup altéré est un `winter-wolf` (test).
+- [x] Chaque forme altérée est une fiche du SRD (test).
 
 **Dépend de.** V4-78, V4-98.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026, sans migration).
+- **La table** : `data/nature/betes-alterees.json`, vingt-trois lignes, vingt-neuf formes, toutes au SRD (un test le vérifie). `src/core/nature/betesAlterees.ts` tire la part altérée d'après l'empreinte ; le budget de rencontre filtre d'abord.
+- **En jeu** : la route, le campement et la traque. La traque s'est ajoutée au ticket : sans elle, le sanglier géant se pistait partout aussi souvent que le sanglier.
+- **Le signe** dans les faits du tour, d'après la teinte.
+- **Le butin** : un champ facultatif `remains` sur l'objet du sac. Il se vend aux connaisseurs (goût « restes de bêtes » de V4-102), et tient lieu de matières dans un ouvrage quand la phrase le nomme.
+- **Écran** : une ligne grise au sac, dans la forme de celle des plantes ; rien de neuf à esquisser.
+
+**Choix maison** : les parts (5, 15, 35, 65 %), la valeur d'un reste (5 pa par point d'expérience), le DD 13 pour l'estimer. Règles dans la spec, §3.8.
+
+**Laissé à d'autres.** Les traits tirés (une résistance, un souffle), comme le ticket le dit.

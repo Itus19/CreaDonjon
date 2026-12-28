@@ -1,4 +1,4 @@
-# ☐ V4-38 — Générer la carte du monde sans passer par un import : étude et choix · `M` · sans modèle IA · Modèle conseillé : Opus (étude, sans code livré)
+# ☑ V4-38 — Générer la carte du monde sans passer par un import : étude et choix · `M` · sans modèle IA · Modèle conseillé : Opus (étude, sans code livré)
 
 Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_V4.md](../../BACKLOG_V4.md)
 
@@ -16,9 +16,13 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 **Sous-tâches Haiku** : rien.
 
 **Critères d'acceptation**
-- [ ] Les trois voies chiffrées, avec leurs limites.
-- [ ] Une recommandation soumise à l'auteur, et les tickets de la voie choisie.
+- [x] Les trois voies chiffrées, avec leurs limites.
+- [x] Une recommandation soumise à l'auteur, et les tickets de la voie choisie.
 
 **Dépend de.** Rien.
 
-**Ce qui a été fait** (à remplir à la clôture).
+**Ce qui a été fait** (28 décembre 2026).
+- **L'étude** : [docs/audit/2026-12-28-generer-la-carte.md](../../audit/2026-12-28-generer-la-carte.md), les trois voies chiffrées, avec un essai réel de la première.
+- **Recommandation** : embarquer le générateur d'Azgaar dans un cadre isolé. Une carte complète en 3 s, sans réseau, que l'import lit déjà.
+- **Les tickets de cette voie** : V4-244 à 246, à ne commencer qu'après le choix de l'auteur (c'est une dépendance).
+- **Trouvé en route** : l'import refusait les cartes d'Azgaar 1.164, corrigé par V4-243.
