@@ -152,6 +152,15 @@ describe("contexteConteuse", () => {
   });
 });
 
+describe("les traits physiques des présents (V4-31)", () => {
+  it("partent à tous les crans, en quelques mots", () => {
+    for (const cran of CRANS) {
+      const contexte = contexteConteuse(tour({ npcs: [{ ...bram, traits: "cheveux roux, yeux gris" }] }), cran);
+      expect(contexte).toContain("[physique : cheveux roux, yeux gris]");
+    }
+  });
+});
+
 describe("nettoyerRecit", () => {
   it("rend le récit tel quel, sans ses emballages", () => {
     expect(nettoyerRecit("  Bram hoche la tête.  ")).toBe("Bram hoche la tête.");

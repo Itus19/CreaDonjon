@@ -69,8 +69,9 @@ function couper(texte: string, max: number): string {
 function lignePresent(npc: TurnContextNpc, detaille: boolean): string {
   const tete = [ZONE_LABELS[npc.zone], npc.attitudeLabel, npc.note, npc.pronouns ? `pronoms : ${npc.pronouns}` : null].filter(Boolean).join(", ");
   const qui = npc.description ? ` — ${detaille ? npc.description : couper(npc.description, DESCRIPTION_COURTE)}` : "";
+  const traits = npc.traits ? ` [physique : ${npc.traits}]` : "";
   const plus = detaille ? `${npc.temperament ? ` (${npc.temperament})` : ""}${npc.noticed ? ` [déjà remarqué : ${npc.noticed}]` : ""}` : "";
-  return `- ${npc.name} — ${tete}${qui}${plus}`;
+  return `- ${npc.name} — ${tete}${qui}${traits}${plus}`;
 }
 
 const RANG_DE_ZONE: Record<TurnContextNpc["zone"], number> = { engaged: 0, near: 1, far: 2 };

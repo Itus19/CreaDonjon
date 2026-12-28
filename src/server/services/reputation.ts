@@ -140,7 +140,7 @@ export async function entendreParlerDuPersonnage(
       if (lu.success) personnalites.set(b.entity_id, lu.data);
     } else if (b.block_type === "infobox") {
       const lu = zInfoboxBlockData.safeParse(b.data);
-      if (lu.success) infoboxes.set(b.entity_id, lu.data.entries);
+      if (lu.success) infoboxes.set(b.entity_id, [...(infoboxes.get(b.entity_id) ?? []), ...lu.data.entries]);
     } else {
       const lu = zWorldviewBlockData.safeParse(b.data);
       if (lu.success) convictions.set(b.entity_id, Object.fromEntries(lu.data.poles.map((x) => [x.key, x.value])));
