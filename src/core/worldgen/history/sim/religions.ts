@@ -1,9 +1,9 @@
 import type { AbstractWorld } from "../../world";
 import type { HistoryEvent } from "../simulate";
 import { tirage } from "./couches";
-import type { Cause } from "./journal";
+import { eventId, type Cause } from "./journal";
 import type { MondeSim } from "./monde";
-import type { WorldSimState } from "./etat";
+import { guerresDUneAnnee, type StateSim, type WorldSimState } from "./etat";
 
 /**
  * V3.2-199 (spec §5.8, lignes directrices de Fable) — la couche des
@@ -215,7 +215,7 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
     if (k === avant) continue;
     r.religionDEtat[e] = k;
     if (avant !== -1 && k !== -1) {
-      emit({ kind: "state_religion", year, stateId: s.id, religionId: r.ids[k], religionName: r.noms[k], fromReligionId: r.ids[avant], fromReligionName: r.noms[avant] });
+      emit({ kind: "state_religion", year, stateId: s.id, religionId: r.ids[k], religionName: r.noms[k], fromReligionId: r.ids[avant], fromReligionName: r.noms[avant] }, causeDeLaConversion(state, s, k, t.carte[cap], year, t));
     }
   }
 
@@ -264,29 +264,39 @@ export function stepReligions(state: WorldSimState, year: number, graine: number
   if (derniere) for (let b = 0; b < r.ids.length; b++) if (r.parent[b] >= 0 && r.mort[b] === null) r.mort[b] = year;
 }
 
+/** V4-231 — pourquoi la religion d'un État change : sa cour a changé de ville, le présent de la carte revient, ou une foi venue d'ailleurs. */
+function causeDeLaConversion(state: WorldSimState, s: StateSim, k: number, carte: number, year: number, t: TravailReligions): Cause {
+  const r = state.religions!;
+  // La religion d'État se lit une fois l'an : un déplacement de la convergence, écrit après elle, se voit l'année suivante.
+  const cour = s.capitales.length > 1 ? s.capitales[s.capitales.length - 1][0] : -Infinity;
+  if (cour >= year - 1) return { kind: "cour_deplacee", because: [eventId("capital_moved", cour, s.id)] };
+  if (year > t.convergence && k === carte) return { kind: "limite", because: [] };
+  const ne = r.naissance[k];
+  return { kind: "conversion", because: ne === null ? [] : [eventId("schism", ne, r.ids[k])] };
+}
+
 function schismes(state: WorldSimState, year: number, graine: number, monde: MondeSim, t: TravailReligions, emit: Emit): void {
   const r = state.religions!;
-  const indiceEtat = new Map(state.states.map((s, e) => [s.id, e]));
-  const candidats: Array<{ religion: number; camp: number; chance: number; cle: number }> = [];
+  const candidats: Array<{ religion: number; camp: number; chance: number; cle: number; cause: Cause }> = [];
   // Les guerres longues : chaque paire d'États en guerre depuis plus de cinq ans, de même religion d'État.
-  for (const [paire, periodes] of state.busy) {
-    const p = periodes[periodes.length - 1];
+  for (const paire of guerresDUneAnnee(state, year).enCours) {
+    const p = state.busy.get(paire)?.at(-1);
     if (!p || p[1] < year || year - p[0] < GUERRE_DU_SCHISME) continue;
-    const [a, b] = paire.split("|").map((id) => indiceEtat.get(id) ?? -1);
+    const [a, b] = paire.split("|").map((id) => state.states.findIndex((s) => s.id === id));
     if (a < 0 || b < 0) continue;
     // La clé du tirage vient de la paire, pas de l'ordre de la table : même guerre, même tirage.
     const cle = Math.min(a, b) * 4096 + Math.max(a, b);
     const k = r.religionDEtat[a];
     if (k < 0 || k !== r.religionDEtat[b]) continue;
     // La branche nouvelle prend le camp le plus petit, tiré au sort à égalité.
-    candidats.push({ religion: k, camp: tirage(graine, cle, 1) < 0.5 ? a : b, chance: t.schismeGuerre, cle });
+    candidats.push({ religion: k, camp: tirage(graine, cle, 1) < 0.5 ? a : b, chance: t.schismeGuerre, cle, cause: { kind: "guerre", because: [] } });
   }
   // Les États qui s'effondrent cette année.
   for (let e = 0; e < state.states.length; e++) {
     const s = state.states[e];
     if (s.mort !== year) continue;
     const k = r.religionDEtat[e];
-    if (k >= 0) candidats.push({ religion: k, camp: e, chance: t.schismeEffondrement, cle: 100_000_000 + e });
+    if (k >= 0) candidats.push({ religion: k, camp: e, chance: t.schismeEffondrement, cle: 100_000_000 + e, cause: { kind: "chute", because: [eventId("state_fall", year, s.id)] } });
   }
   candidats.sort((x, y) => x.cle - y.cle);
   for (const c of candidats) {
@@ -315,6 +325,6 @@ function schismes(state: WorldSimState, year: number, graine: number, monde: Mon
       villes.push(monde.siteIds[i]);
     }
     if (c.camp < r.religionDEtat.length) r.religionDEtat[c.camp] = b;
-    emit({ kind: "schism", year, religionId: id, name: r.noms[b], parentId: r.ids[c.religion], parentName: r.noms[c.religion], stateId: etat.id, siteIds: villes.slice(0, 20) });
+    emit({ kind: "schism", year, religionId: id, name: r.noms[b], parentId: r.ids[c.religion], parentName: r.noms[c.religion], stateId: etat.id, siteIds: villes.slice(0, 20) }, c.cause);
   }
 }

@@ -5,12 +5,14 @@ import type { CalendarConfig } from "@/src/core/calendar/types";
 import { SeededRng } from "@/src/core/dice/rng";
 import { DD_DE_L_ALTERATION, alteration } from "@/src/core/nature/alterations";
 import { sertTelleQuelle, type CleDAlteration } from "@/src/core/nature/clesDAlteration";
+import { matiereDesRestes } from "@/src/core/nature/betesAlterees";
 import { normaliser } from "@/src/core/nature/lexique";
 import { MATIERES_D_UNE_PORTION_CP, REGLES_DES_PLANTES, poisonDeLAlteration } from "@/src/core/nature/reglesDesPlantes";
 import { alterationCachee, connaitLesPlantes, estUnPiedDuSac, gesteSurUnePlante, retirerDuSac, revelerLAlteration, type SacEtSecrets, type SecretsDuSac } from "@/src/core/nature/sac";
 import { connaitLaMagie } from "@/src/core/nature/terreMarquee";
 import { consequenceVide } from "@/src/core/rules/afflictions";
 import { runEffectList } from "@/src/core/rules/effectList";
+import { trouverParLeNom } from "@/src/core/rules/fabrication";
 import { ligneNommeeDansLaPhrase } from "@/src/core/rules/identification";
 import type { SceneState } from "@/src/core/rules/scene";
 import type { InventoryBlockData, InventoryItem } from "@/src/core/schemas/blocks/inventory";
@@ -210,6 +212,20 @@ export function piedPourLOuvrage(supabase: TypedClient, p: QuiAgit & { texte: st
     payer: () =>
       changerLeSac(supabase, p, (sac, secrets) =>
         sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [`Une portion de « ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
+      ),
+  };
+}
+
+/** V4-100 — le reste d'une bête altérée que la phrase nomme : une matière d'ouvrage, jamais prise d'office. */
+export function resteDeBetePourLOuvrage(supabase: TypedClient, p: QuiAgit & { texte: string; inventaire: InventoryBlockData; outils: readonly string[]; magique: boolean; coutCp: number }): { valeurCp: number; payer: () => Promise<string[] | null> } | null {
+  const ligne = trouverParLeNom(p.texte, p.inventaire.items.flatMap((i) => (i.remains && i.qty > 0 ? [{ i, noms: [labelDe(i)] }] : [])))?.i;
+  const valeurCp = ligne?.remains ? matiereDesRestes(ligne.remains, p) : null;
+  if (!ligne || valeurCp === null) return null;
+  return {
+    valeurCp,
+    payer: () =>
+      changerLeSac(supabase, p, (sac, secrets) =>
+        sac.inv.items.some((i) => i.id === ligne.id) ? { sac: retirerDuSac(sac, ligne.id, 1, 0, secrets, nouvelId), rendu: [`« ${labelDe(ligne)} » entre dans l'ouvrage.`] } : null
       ),
   };
 }

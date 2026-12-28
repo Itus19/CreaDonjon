@@ -1,5 +1,5 @@
 import type { SettlementWealth } from "../../../schemas/blocks/settlement";
-import type { WorldSimState } from "./etat";
+import { guerresDUneAnnee, type WorldSimState } from "./etat";
 import type { Cause } from "./journal";
 import type { MondeSim } from "./monde";
 import type { HistoryEvent } from "../simulate";
@@ -18,9 +18,13 @@ const DISTANCE_COMMERCE = 80;
 const PART_DU_COMMERCE = 0.3;
 /** La richesse suit le revenu, lissée sur une dizaine d'années. */
 const LISSAGE_RICHESSE = 0.1;
-/** Le trésor : une année de recette par an, moins l'armée (0,6 en paix, 1,3 en guerre), moins 0,2 par crise ; borné à [−2, 10]. */
+/**
+ * Le trésor : une année de recette par an, moins l'armée (0,6 en paix, 1,15
+ * en guerre), moins 0,2 par crise ; borné à [−2, 10]. V4-232 : à
+ * 1,3, une guerre enfin vue par l'économie ruinait tous les royaumes par la dette.
+ */
 const ARMEE_PAIX = 0.6;
-const ARMEE_GUERRE = 1.3;
+const ARMEE_GUERRE = 1.15;
 const COUT_CRISE = 0.2;
 const TRESOR_MIN = -2;
 const TRESOR_MAX = 10;
@@ -156,17 +160,13 @@ function guerresDeLAnnee(state: WorldSimState, year: number, t: TravailEconomie)
   const S = state.states.length;
   t.guerre.fill(0);
   t.enGuerre.fill(0);
-  for (const [key, periodes] of state.busy) {
-    for (let k = 0; k < periodes.length; k++) {
-      if (year < periodes[k][0] || year > periodes[k][1]) continue;
-      const paire = t.paires.get(key);
-      if (paire === undefined || paire[0] < 0 || paire[1] < 0) break;
-      t.guerre[paire[0] * S + paire[1]] = 1;
-      t.guerre[paire[1] * S + paire[0]] = 1;
-      t.enGuerre[paire[0]] = 1;
-      t.enGuerre[paire[1]] = 1;
-      break;
-    }
+  for (const key of guerresDUneAnnee(state, year).enCours) {
+    const paire = t.paires.get(key);
+    if (paire === undefined || paire[0] < 0 || paire[1] < 0) continue;
+    t.guerre[paire[0] * S + paire[1]] = 1;
+    t.guerre[paire[1] * S + paire[0]] = 1;
+    t.enGuerre[paire[0]] = 1;
+    t.enGuerre[paire[1]] = 1;
   }
 }
 
@@ -269,8 +269,10 @@ export function stepEconomie(state: WorldSimState, year: number, monde: MondeSim
       eco.fondeeVue[i] = p.fondeeEn[i];
       eco.richesse[i] = revenu;
     }
-    eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * revenu) * (1 - perte[i]);
     const e = t.etat[i];
+    // V4-232 : un État en guerre dépense ses surplus à son armée ; ses villes ne s'enrichissent pas tant qu'elle dure.
+    const vise = e >= 0 && t.enGuerre[e] === 1 ? Math.min(revenu, eco.richesse[i]) : revenu;
+    eco.richesse[i] = ((1 - LISSAGE_RICHESSE) * eco.richesse[i] + LISSAGE_RICHESSE * vise) * (1 - perte[i]);
     if (e < 0) continue;
     t.pop[e] += p.pop[i];
     t.riche[e] += eco.richesse[i] * p.pop[i];

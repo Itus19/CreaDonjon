@@ -56,7 +56,7 @@ import { listRulesetEntries, listRulesetEntriesByKeys, listTranslationsForEntrie
 import { resolveEntryBlocksInRuleset, resolveEntryBlocksInRulesetBatch, walkRulesetChain, type ResolvedEntryBlocks } from "@/src/server/services/rules";
 import { readCurrencySystemForEntity } from "@/src/server/services/currencySystem";
 import { applyTrade } from "@/src/server/services/inventoryActions";
-import { piedPourLOuvrage } from "@/src/server/services/piedsAlteres";
+import { piedPourLOuvrage, resteDeBetePourLOuvrage } from "@/src/server/services/piedsAlteres";
 import { plantesPourLOuvrage } from "@/src/server/services/plantes";
 import { loadInventory, writeInventory } from "@/src/server/services/sacEcriture";
 import { resolveCharacterActionContext, type CharacterActionContext } from "@/src/server/services/characterActions";
@@ -373,7 +373,11 @@ export async function tourDeFabrication(
     // V4-99 : un pied altéré que la phrase nomme en tient lieu, et peut donner plus de doses.
     const pied = plan.matieresATrouver ? null : piedPourLOuvrage(supabase, { ...agit, texte: params.texte, inventaire, outils: plan.outils, coutCp: cout });
     const plantes = plan.matieresATrouver ? null : pied ?? await plantesPourLOuvrage(supabase, { ...agit, inventaire, outils: plan.outils, coutCp: cout });
-    const reste = cout - (plantes?.valeurCp ?? 0);
+    // V4-100 : le reste d'une bête altérée que la phrase nomme, même pour un objet magique dont les matières restent à trouver.
+    const reliquat = pied ? null : resteDeBetePourLOuvrage(supabase, { ...agit, texte: params.texte, inventaire, outils: plan.outils, magique: plan.matieresATrouver, coutCp: cout });
+    const apport = reliquat ?? plantes;
+    const deQuoi = reliquat ? "restes de bête" : "plantes du sac";
+    const reste = cout - (apport?.valeurCp ?? 0);
     if (plan.matieresATrouver) {
       const dispo = matieresDisponibles({ graine: params.campaignId, lieuId: scene.locationId, taille, cle: plan.cle, jour: scene.time.day, essais: inventaire.crafting?.checks ?? [] });
       if (!dispo.ok) {
@@ -384,16 +388,16 @@ export async function tourDeFabrication(
         return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${dispo.raison}.`] };
       }
     } else if (!taille && reste > 0) {
-      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${plantes && plantes.valeurCp > 0 ? `les plantes du sac en valent ${formatCpFr(plantes.valeurCp)} sur ${formatCpFr(cout)}, et ` : ""}aucun marchand ici.`] };
+      return { minutes: null, jours: 0, faits: [`Pas de matières pour ${plan.nom} : ${apport && apport.valeurCp > 0 ? `les ${deQuoi} en valent ${formatCpFr(apport.valeurCp)} sur ${formatCpFr(cout)}, et ` : ""}aucun marchand ici.`] };
     }
     const systeme = await readCurrencySystemForEntity(supabase, { entityId: ctx.entityId, campaignId: params.campaignId });
     const bourse = totalValueCp(inventaire.currency, systeme);
-    if (bourse < reste) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(reste)}${reste < cout ? " en plus des plantes du sac" : ""} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
-    if (plantes && plantes.valeurCp > 0) {
-      const tri = await plantes.payer();
-      if (!tri) return { minutes: null, jours: 0, faits: [`Les plantes du sac n'ont pas pu être prises pour ${plan.nom} : le sac a changé, recommence.`] };
+    if (bourse < reste) return { minutes: null, jours: 0, faits: [`Les matières de ${plan.nom} coûtent ${formatCpFr(reste)}${reste < cout ? ` en plus des ${deQuoi}` : ""} ; la bourse n'en a que ${formatCpFr(bourse)}.`] };
+    if (apport && apport.valeurCp > 0) {
+      const tri = await apport.payer();
+      if (!tri) return { minutes: null, jours: 0, faits: [`Impossible de prendre les ${deQuoi} pour ${plan.nom} : le sac a changé, recommence.`] };
       inventaire = (await loadInventory(supabase, ctx.entityId))?.data ?? inventaire;
-      faits.push(...tri, `Plantes du sac prises pour ${plan.nom} : elles valent ${formatCpFr(plantes.valeurCp)}.`);
+      faits.push(...tri, `${reliquat ? "Restes de bête employés" : "Plantes du sac prises"} pour ${plan.nom} : ${reliquat ? "ils" : "elles"} valent ${formatCpFr(apport.valeurCp)}.`);
     }
     if (reste > 0) {
       const paye = await applyTrade(supabase, { entityId: ctx.entityId, trade: { give: splitCp(reste).map((p) => ({ kind: "coins" as const, coin: p.coin, amount: p.amount })), receive: [] }, actorUserId: params.callerId, system: systeme });

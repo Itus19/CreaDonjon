@@ -3,6 +3,7 @@ import { deNom } from "../rules/conduite";
 import type { Creature } from "../voyage/rencontre";
 import { deriveSeed } from "../worldgen/seed";
 import { ANIMALS, type Animal, type AnimalRole, type ReserveFamily } from "./catalogue";
+import { choisirLeGroupe, estAlteree, formesDIci, ordinaireDe, signeDeLaBete, TERRE_ORDINAIRE, type TerreDesBetes } from "./betesAlterees";
 import { climatDeNature } from "./recolte";
 import type { PrelevementGarde } from "./memoire";
 import { NIVEAUX_DE_RESERVE, niveauxDeLaContree, pressionDeLaContree, type Contree, type DateDeNature, type NiveauDeReserve } from "./reserve";
@@ -32,6 +33,12 @@ export function familleDeLaBete(role: AnimalRole): ReserveFamily | null {
   return role === "big_game" || role === "small_game" || role === "fish" ? role : role === "predator" ? "predators" : null;
 }
 
+/** La famille où compter sa mort : une forme altérée qu'aucune réserve ne porte pèse sur l'espèce dont elle vient. */
+export function familleDeLEspece(a: Pick<Animal, "key" | "role">): ReserveFamily | null {
+  const ordinaire = ordinaireDe(a.key);
+  return familleDeLaBete(a.role) ?? (ordinaire ? familleDeLaBete(ordinaire.role) : null);
+}
+
 /** Vit-elle ici ? Le biome, le relief et le climat ; jamais une bête des terres perdues ni du fond de l'eau. */
 export function vitIci(a: Animal, c: PaysDesBetes): boolean {
   if (DANS_L_EAU.has(a.key) || !a.biomes.includes(c.biome)) return false;
@@ -41,13 +48,23 @@ export function vitIci(a: Animal, c: PaysDesBetes): boolean {
   return convient(a) && (!ici || convient(ici));
 }
 
-/** Les bêtes qui peuvent surgir sur la route : prédateurs, créatures sauvages, nuées et gibier qui charge. */
-export function betesDeLaRoute(c: PaysDesBetes): Creature[] {
-  return ANIMALS.flatMap((a): Creature[] => {
-    const cle = a.srd ?? a.modelSrd;
-    const surgit = a.role === "predator" || a.role === "monster" || QUI_CHARGENT_SUR_LA_ROUTE.has(a.key) || a.key === "swarm-of-insects";
-    return surgit && cle && a.xp !== undefined && vitIci(a, c) ? [{ key: cle, xp: a.xp, nom: a.name, espece: a.key }] : [];
-  });
+const creature = (a: Animal): Creature[] => {
+  const cle = a.srd ?? a.modelSrd;
+  return cle && a.xp !== undefined ? [{ key: cle, xp: a.xp, nom: a.name, espece: a.key }] : [];
+};
+
+/**
+ * Les bêtes qui peuvent surgir sur la route : prédateurs, créatures sauvages,
+ * nuées et gibier qui charge. V4-100 : les formes altérées portent ce qui les
+ * distingue ; une terre marquée en enhardit même de paisibles (un lézard géant).
+ */
+export function betesDeLaRoute(c: PaysDesBetes, terre: TerreDesBetes = TERRE_ORDINAIRE): Creature[] {
+  const surgitSurLaRoute = (a: Animal) => a.role === "predator" || a.role === "monster" || QUI_CHARGENT_SUR_LA_ROUTE.has(a.key) || a.key === "swarm-of-insects";
+  const signe = signeDeLaBete(terre.teinte);
+  return [
+    ...ANIMALS.filter((a) => !estAlteree(a.key) && surgitSurLaRoute(a) && vitIci(a, c)).flatMap(creature),
+    ...formesDIci(terre, (a) => vitIci(a, c)).filter((a) => terre.teinte !== null || surgitSurLaRoute(a)).flatMap(creature).map((x) => ({ ...x, alteree: signe })),
+  ];
 }
 
 const cran = (n: NiveauDeReserve) => NIVEAUX_DE_RESERVE.indexOf(n);
@@ -64,13 +81,13 @@ export function facteurDesBetes(niveaux: Readonly<Record<ReserveFamily, NiveauDe
 /** Ce que la route sait des bêtes d'ici : leur taux, et celles qui peuvent surgir. */
 export interface BetesDuPays {
   facteur: number;
-  rencontre: { betes: Creature[]; contree: string; joursParAn: number };
+  rencontre: { betes: Creature[]; terre: TerreDesBetes["niveau"]; contree: string; joursParAn: number };
 }
 
-export function betesDuPays(c: Contree, date: DateDeNature, prelevements: readonly PrelevementGarde[]): BetesDuPays {
+export function betesDuPays(c: Contree, date: DateDeNature, prelevements: readonly PrelevementGarde[], terre: TerreDesBetes = TERRE_ORDINAIRE): BetesDuPays {
   return {
     facteur: facteurDesBetes(niveauxDeLaContree(c, date, pressionDeLaContree(prelevements, c.id, date))),
-    rencontre: { betes: betesDeLaRoute(c), contree: c.id, joursParAn: date.joursParAn },
+    rencontre: { betes: betesDeLaRoute(c, terre), terre: terre.niveau, contree: c.id, joursParAn: date.joursParAn },
   };
 }
 
@@ -79,10 +96,12 @@ export function betesDuPays(c: Contree, date: DateDeNature, prelevements: readon
 const SANS_EMPREINTES = /snake|swarm|hawk|eagle|wasp|spider|bat$|scorpion|vulture/;
 
 /** Des traces sur le chemin : la bête d'ici qui les a laissées. `null` : aucune qui en laisse. */
-export function phraseDesTraces(c: PaysDesBetes, seed: number): string | null {
-  const betes = ANIMALS.filter((a) => (a.role === "predator" || a.role === "big_game") && !SANS_EMPREINTES.test(a.key) && vitIci(a, c));
-  if (betes.length === 0) return null;
+export function phraseDesTraces(c: PaysDesBetes, seed: number, terre: TerreDesBetes = TERRE_ORDINAIRE): string | null {
+  const laisse = (a: Animal) => !SANS_EMPREINTES.test(a.key);
   const rng = new SeededRng(deriveSeed(seed, "traces"));
+  const ordinaires = ANIMALS.filter((a) => (a.role === "predator" || a.role === "big_game") && !estAlteree(a.key) && laisse(a) && vitIci(a, c));
+  const betes = choisirLeGroupe(ordinaires, formesDIci(terre, (a) => vitIci(a, c)).filter(laisse), terre.niveau, rng);
+  if (betes.length === 0) return null;
   const a = betes[rng.nextInt(betes.length)]!;
   const nom = deNom(a.name.toLowerCase());
   return [`Des empreintes ${nom}, encore fraîches, croisent le chemin.`, `Des traces ${nom} suivent le chemin un moment, puis s'en écartent.`, `Dans la boue, au bord du chemin, des empreintes ${nom}.`][rng.nextInt(3)]!;

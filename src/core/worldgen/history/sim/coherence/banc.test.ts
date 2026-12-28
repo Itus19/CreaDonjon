@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONDE_ESSAI } from "../../mondeEssai";
+import { deriveSeed } from "../../../seed";
 import { evaluer, fourchetteDe, passer, VERIFICATIONS, type Verification } from ".";
 
 /**
@@ -21,6 +22,13 @@ describe("le banc de cohérence (V4-223)", () => {
 
   it("tient ses invariants sur une graine", () => {
     for (const v of toutes.filter((x) => x.invariant)) expect(evaluer(v, [passage]), v.cle).toMatchObject({ ecart: false });
+  });
+
+  it("V4-232 : tient ses règles strictes et le garde-fou du pire monde sur des siècles", () => {
+    const longs = Array.from({ length: 8 }, (_, k) => passer({ ...MONDE_ESSAI, seed: deriveSeed(MONDE_ESSAI.seed, "coherence", k) }, 2_000));
+    const strictes = toutes.filter((v) => v.agregat === "max" || fourchetteDe(v, 2_000).max === 0);
+    expect(strictes.map((v) => v.cle)).toEqual(expect.arrayContaining(["famine_pres_de_greniers_pleins", "guerre_sans_morts", "enrichie_en_guerre_perdue", "pire_chute_en_un_siecle"]));
+    for (const v of strictes) expect(evaluer(v, longs), v.cle).toMatchObject({ ecart: false });
   });
 
   it("agrège plusieurs mondes par Σ compte / Σ total, ou par le pire monde", () => {

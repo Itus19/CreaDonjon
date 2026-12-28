@@ -12,6 +12,7 @@ import { phraseDeChangement, phraseDepart, phraseProlongee, phrasesDuPas, phrase
 import { avancerLaRoute, ouvrirVoyage, villeAPortee, type EffetImprevu, type TronconDeVoyage, type Voyage } from "@/src/core/voyage/route";
 import { arreteLaRoute, avantageDuRythme, heuresPerdues, imprevuALHeure, menaceDuTroncon, typeImprevu, type ImprevuTire, type RoadDanger } from "@/src/core/voyage/imprevus";
 import type { CalendarConfig } from "@/src/core/calendar/types";
+import { empreinteDuJour } from "@/src/core/nature/empreinte";
 import { betesDuPays, phraseDesTraces, type BetesDuPays } from "@/src/core/nature/betes";
 import { contreeDuTroncon, siteDuTroncon } from "@/src/core/nature/pays";
 import { CALENDRIER_SANS_SAISONS, dateDeNature, type Contree } from "@/src/core/nature/reserve";
@@ -198,11 +199,12 @@ export async function preparerLaRoute(
   let arrete: ImprevuTire | null = null;
   // V4-78 : les bêtes suivent la contrée du tronçon et sa réserve ; un calcul par bout de tronçon, sans lecture.
   const parBout = new Map<string, { contree: Contree; betes: BetesDuPays } | null>();
+  const terreDe = (contree: Contree) => empreinteDuJour(carte.map, contree.id, scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS);
   const betesIci = (t: TronconDeVoyage, kmFaits: number) => {
     const cle = `${cleDeRoute(t)}|${siteDuTroncon(t, kmFaits)}`;
     if (!parBout.has(cle)) {
       const contree = contreeDuTroncon(sites, t, kmFaits, reglages === "not_found" ? 0 : reglages.world_seed, carte.map.history);
-      parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? []) } : null);
+      parBout.set(cle, contree ? { contree, betes: betesDuPays(contree, dateDeNature(scene.time.day, p.calendrier ?? CALENDRIER_SANS_SAISONS, contree.climat.latitude), scene.prelevements ?? [], terreDe(contree)) } : null);
     }
     return parBout.get(cle) ?? null;
   };
@@ -218,7 +220,7 @@ export async function preparerLaRoute(
     const type = typeImprevu(tire.key);
     if (!type) return null;
     if (tire.genre === "signe") {
-      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed) : null) ?? type.phrase);
+      faitsImprevus.push((pays ? phraseDesTraces(pays.contree, tire.seed, terreDe(pays.contree)) : null) ?? type.phrase);
       return null;
     }
     if (arreteLaRoute(tire.genre)) {

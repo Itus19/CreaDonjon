@@ -14,9 +14,12 @@ const BOUTON = "rounded-full border border-accent/50 bg-accent/10 px-2 py-0.5 te
  *
  * V4-99 (esquisse A) — un pied altéré par la magie : su, la pastille « altérée », ce qu'il fait en une phrase, et
  * « Employer » en jeu s'il sert tel quel ; pas su, la pastille pointillée « étrange » et son signe, sans rien de plus.
+ *
+ * V4-100 — ce qu'une bête altérée a laissé : de quoi c'est fait, et à qui ça se vend.
  */
 export default function PlanteDuSac({ item, onPhrase }: { item: InventoryItem; onPhrase?: (phrase: string) => void }) {
   const t = useTranslations("solo.nature");
+  if (item.remains) return <span className="text-xs text-ink-muted">{t(`restes.${item.remains.kind}`)}</span>;
   if (!item.wild) return null;
   const nom = "label" in item ? item.label : "";
   const { altered, sign } = item.wild;

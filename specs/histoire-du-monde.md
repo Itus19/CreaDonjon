@@ -94,7 +94,7 @@ Chaque catastrophe a sa fréquence de base, ses conditions et ses effets ; aucun
 | Séisme | relief marqué ou volcan proche | morts, murailles abattues, richesse perdue |
 | Éruption | volcan de la carte | ville proche ruinée ou désertée ; hiver volcanique (§5.1) |
 | Incendie | grande ville, été sec | richesse perdue, rarement des morts |
-| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 40 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
+| Épidémie | ville dense, reliée par des routes fréquentées | 10 à 25 % de morts ; **voyage par les routes** et les ports, d'année en année, et s'éteint |
 | Sauterelles, sécheresse | biomes chauds et secs | récolte détruite |
 | Tempête, raz-de-marée | ville côtière | morts, port endommagé |
 
@@ -268,6 +268,7 @@ La **capacité** d'une ville de la carte est `1,15 × sa population de la carte`
 
 - Chaque événement a un **identifiant stable** (`genre:année:sujet`, fonction `eventId` dans `sim/journal.ts`, reprise par la frise au lieu de ses identifiants à elle). Même monde, même graine : mêmes identifiants.
 - Chaque événement qui a une cause la porte, **structurée** : un genre (`secheresse`, `eruption`, `froid`, `disette`, `rancune`, `rapport_de_force`…), des chiffres, et `because` : les identifiants des événements dont il découle. C'est ce qui permettra d'écrire « famine, après trois ans de sécheresse » sans que l'IA invente rien (principe 2).
+- *Fait (V4-231)* : les faits politiques aussi. Une sécession, un soulèvement ou un effondrement porte `instabilite` (le facteur le plus lourd, et depuis quand) ; une source qui s'écrit plus tard que son effet (une famine, une guerre s'écrivent à leur fin) est reliée après la simulation, par `relierLesCauses`.
 - On agrège avant d'écrire : un fléau qui touche vingt villes d'une région est **un** événement qui les nomme, pas vingt.
 - Aucune prose dans le noyau au-delà du titre de frise ; les libellés des genres vivent dans `messages/` (V3.2-193).
 
@@ -289,7 +290,7 @@ Chaque couche locale expose donc des fonctions pures **par ville** (`recolteDe`,
 
 ### 12.8 Les cibles de réglage
 
-Les constantes se règlent à l'aperçu (`npm run apercu:histoire`), sur Anteau **et** sur le monde d'essai, jusqu'à tenir ces fourchettes sur dix graines. Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
+Les constantes se règlent au banc de cohérence, sur **dix graines d'Anteau** agrégées, jusqu'à tenir ces fourchettes. Le monde d'essai (cinq villes, deux États) ne juge plus que les règles strictes et la dernière ligne (V4-232). Chaque ticket ajoute ses colonnes à l'aperçu et un test large sur graines fixes.
 
 | Mesure | 300 ans | 2 000 ans |
 |---|---|---|
@@ -310,9 +311,13 @@ La dernière ligne est le garde-fou de la §10 : un monde ancien n'est pas un ch
 
 *Fait (V4-223)* : le banc de cohérence (`npm run apercu:coherence -- anteau.json`, `sim/coherence/`) mesure ces lignes, le budget de la §12.9 et les règles de cohérence entre couches sur Anteau et vingt graines du monde d'essai, avec un code de sortie non nul en cas d'écart. Ses écarts du 21 décembre sont repris par V4-231 à V4-233.
 
+*Fait (V4-232)* : toutes les lignes à 2 000 ans tiennent. La colonne à 300 ans se lit au banc mais ne règle rien. Une guerre qui dure réserve l'année suivante dans la table des périodes : les couches qui passent avant celle des guerres (§12.5) la voient.
+
 ### 12.9 Le budget
 
 Sur Anteau, 2 000 ans, portable ordinaire : chaque couche de V3.2-187 à 190 sous **150 ms**, la politique (191) et la convergence (192) sous **400 ms** ensemble, le tout sous **1,5 s** (la limite de la §9 reste 3 s). L'aperçu affiche le temps par couche. Un an de jeu (V3.2-196) : moins de 5 ms.
+
+V4-233 : une couche qui veut les guerres de l'année lit `guerresDUneAnnee` (`etat.ts`), jamais la table `busy` entière ; qui change une période en place appelle `oublierLesGuerresLues`.
 
 ### 12.10 Le plafond, en attendant le tamis
 
