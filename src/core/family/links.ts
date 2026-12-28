@@ -2,9 +2,13 @@ import { SeededRng } from "../dice/rng";
 import { PERSONALITY_POLE_KEYS } from "../psyche/keys";
 import { MOTIVES } from "../psyche/motives";
 import type { CastPerson, CastPool, CastRelation } from "../intrigues/casting";
+import { penchantsOf } from "../psyche/orientation";
+import type { SettlementBlockData } from "../schemas/blocks/settlement";
+import { graineDeLaCondition } from "../worldgen/condition";
+import { maturiteParDefaut, situationIntimeDe } from "../worldgen/intimeEnVille";
 import { deriveSeed } from "../worldgen/seed";
 import { AGE_ADULTE, ageALaSemaine, bornesDuLibelle, semaineDeNaissance } from "./ages";
-import { creerCalculFamilial, type Foyer, type KinLink, type RelationEcrite } from "./family";
+import { creerCalculFamilial, type ContexteFamilial, type Foyer, type KinLink, type RelationEcrite } from "./family";
 import { detailler, maisonsDeLaVille, membresDesMaisons, type Lignee, type MaisonDetaillee, type MaisonVoisine } from "./houses";
 
 /**
@@ -58,6 +62,17 @@ export interface EntreeDesLiens {
   lignees?: readonly Lignee[];
   connues?: ReadonlyMap<string, Lignee>;
   voisines?: readonly MaisonVoisine[];
+  /** V4-49 — la ville, dont les usages disent qui s'y marie ; sans elle, ou sans usages connus, une union simple. */
+  ville?: SettlementBlockData;
+}
+
+/** V4-49 — la même situation que celle du vivier et de la scène (`situationIntimeDe`) : le conjoint calculé existe quand elle dit « mariée ». */
+function situationsDeLaVille(ville: SettlementBlockData | undefined, archetypes: ReadonlyMap<string, string | null>): Pick<ContexteFamilial, "situation"> {
+  if (!ville?.history_present?.intimates) return {};
+  const adulte = maturiteParDefaut(ville);
+  return {
+    situation: (cle, age) => situationIntimeDe({ seed: graineDeLaCondition(ville, cle), age, adulte, archetype: archetypes.get(cle) ?? null, penchants: penchantsOf(cle, null, []) }, ville)?.etat ?? (age < adulte ? "single" : null),
+  };
 }
 
 export interface LiensDeFamille {
@@ -151,6 +166,7 @@ export function liensDeFamille(e: EntreeDesLiens): LiensDeFamille {
     nobles: new Set(nobles),
     ...(e.pages ? { pages: e.pages } : {}),
     ...(e.morts ? { morts: e.morts } : {}),
+    ...situationsDeLaVille(e.ville, new Map(e.ancres.map((a) => [cle(a.id), a.archetype ?? null]))),
   };
   // Les maisons d'abord : leurs alliances valent ensuite un conjoint écrit.
   const { maisons: houses, unions } = maisonsDeLaVille(creerCalculFamilial(e.graine, base), {
@@ -272,6 +288,8 @@ export function maisonVoisine(e: {
   /** Les relations écrites au wiki, et les notables de cette ville devenus pages. */
   relations?: readonly RelationEcrite[];
   pages?: ReadonlyMap<string, string>;
+  /** V4-49 — comme `EntreeDesLiens.ville`. */
+  ville?: SettlementBlockData;
 }): MaisonVoisine | null {
   const nobles = e.notables.people.filter((n) => n.archetype === "noble");
   const chef = [...nobles].sort((a, b) => a.id.localeCompare(b.id))[0];
@@ -287,6 +305,7 @@ export function maisonVoisine(e: {
     ages,
     relations: [...(e.relations ?? []), ...e.notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
     ...(e.pages ? { pages: e.pages } : {}),
+    ...situationsDeLaVille(e.ville, new Map(e.notables.people.map((n) => [n.id, n.archetype]))),
   });
   const chefId = sw(chef.id);
   return { id: `house:${e.cityId}:0`, chefId, cityId: e.cityId, stateId: e.stateId, foyer: calc.familleDe(chefId), chef };
@@ -356,6 +375,8 @@ export function prochesDesPresents(e: {
   /** Les relations calculées entre notables (`notablesOfCity`), avec leurs identifiants de notable. */
   relationsDesNotables: readonly RelationEcrite[];
   presents: readonly { id: string; nom: string }[];
+  /** V4-49 — comme `EntreeDesLiens.ville`. */
+  ville?: SettlementBlockData;
 }): Map<string, PersonneCalculee[]> {
   const sw = (id: string) => e.pages.get(id) ?? id;
   const presents = new Set(e.presents.map((p) => p.id));
@@ -375,6 +396,7 @@ export function prochesDesPresents(e: {
     relations: [...e.relations, ...e.relationsDesNotables.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
     dejaAuVivier: new Set(ancres.map((a) => a.id)),
     pages: e.pages,
+    ...(e.ville ? { ville: e.ville } : {}),
   });
   const out = new Map<string, PersonneCalculee[]>();
   for (const k of liens.people) if (k.ancreId && presents.has(k.ancreId)) out.set(k.ancreId, [...(out.get(k.ancreId) ?? []), k]);

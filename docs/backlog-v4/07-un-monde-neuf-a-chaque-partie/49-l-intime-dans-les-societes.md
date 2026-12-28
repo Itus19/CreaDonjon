@@ -29,4 +29,5 @@ Thème : [07-un-monde-neuf-a-chaque-partie](00-contexte.md) · Index : [BACKLOG_
 - Au passage, la vie d'un lieu lit maintenant le présent de l'histoire pour ses événements (`villeDEvenements`), ce que V4-50 prévoyait déjà.
 - Aucune migration. Une partie commencée avant n'a pas d'usages : elle ne change pas.
 - La loi des maisons closes (V4-217) l'emporte sur l'usage du travail du sexe.
-- Reste : le foyer calculé (V4-238) tire encore son conjoint sans lire les usages. Pas encore joué dans un navigateur ni avec un modèle.
+- Le foyer calculé (V4-238) suit la même situation : un conjoint quand elle dit « mariée », mort quand elle dit « veuve ».
+- Reste : pas encore joué dans un navigateur ni avec un modèle.

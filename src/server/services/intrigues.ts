@@ -535,6 +535,7 @@ function familleDeLaVille(p: {
     relations: [...p.wikiRelations.map((r) => ({ from: r.source, type: r.type, to: r.target })), ...p.notables.relations.map((r) => ({ from: sw(r.from), type: r.type, to: sw(r.to) }))],
     dejaAuVivier: new Set([...presents, ...habitants.map((h) => h.id)]),
     pages: p.materialized,
+    ville: p.settlement,
     lignees: p.rancunes.lignees,
     connues,
     ...(p.voisines ? { voisines: p.voisines } : {}),
@@ -592,7 +593,7 @@ async function maisonsVoisines(
   const pagesParVille = await Promise.all(retenues.map((v) => listNotablePagesForCity(supabase, p.worldId, v.cityId)));
   const relations = p.relations.map((r) => ({ from: r.source, type: r.type, to: r.target }));
   const voisines = retenues.flatMap((v, i) => {
-    const maison = maisonVoisine({ graine: p.gameSeed, cityId: v.cityId, population: v.settlement.population, stateId: v.stateId, notables: v.notables, relations, pages: pagesParVille[i]! });
+    const maison = maisonVoisine({ graine: p.gameSeed, cityId: v.cityId, population: v.settlement.population, stateId: v.stateId, notables: v.notables, relations, pages: pagesParVille[i]!, ville: v.settlement });
     return maison ? [maison] : [];
   });
   return { voisines, pages: new Map(pagesParVille.flatMap((m) => [...m])) };

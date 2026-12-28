@@ -7,6 +7,9 @@ import { porteursDuTort, tortsDesCrimesDeLaVille, type Wrong } from "../intrigue
 import type { IntrigueTemplate } from "../intrigues/template";
 import type { SettlementBlockData } from "../schemas/blocks/settlement";
 import { villeDEvenements } from "../worldgen/events";
+import { graineDeLaCondition } from "../worldgen/condition";
+import { situationIntimeDe } from "../worldgen/intimeEnVille";
+import { penchantsOf } from "../psyche/orientation";
 import { creerCalculFamilial } from "./family";
 import { heritierDe, maisonsDeLaVille } from "./houses";
 import { habitantsDesTorts, libelleDuProche, liensDeFamille, prochesDesPresents, type EntreeDesLiens } from "./links";
@@ -235,5 +238,29 @@ describe("V4-238 — les proches dont un présent peut parler", () => {
     expect(dits.length).toBeGreaterThan(0);
     expect(dits.map((k) => k.id).sort()).toEqual(vivier.people.filter((k) => k.ancreId === "page-0").map((k) => k.id).sort());
     for (const k of dits) expect(k.label).toMatch(/ de Mira Valois$/);
+  });
+});
+
+describe("les usages des unions (V4-49)", () => {
+  const present = { stability: null, famine: null, epidemic: null, refugees: 0, war: null, mores: [0, 0, 0, 0, 0, 0] as [number, number, number, number, number, number] };
+  const avec = (intimates: [number, number, number, number]): SettlementBlockData => ({ ...VILLE, history_present: { ...present, intimates } });
+  const ancres = Array.from({ length: 200 }, (_, i) => ({ id: `n${i}`, archetype: "artisan" }));
+  const maries = (ville?: SettlementBlockData) => {
+    const r = liensDeFamille(entreeDeLaVille({ ancres, relations: [], dejaAuVivier: new Set(), ages: new Map(ancres.map((a) => [a.id, 40])), ...(ville ? { ville } : {}) }));
+    return new Set(r.people.filter((p) => p.lien === "spouse" && p.ancreId).map((p) => p.ancreId!));
+  };
+
+  it("a un conjoint qui est mariée d'après les usages, et moins souvent là où les unions sont libres", () => {
+    const [stricte, libre] = [avec([-8, -8, -8, -8]), avec([9, 9, 8, 8])];
+    expect(maries(stricte).size).toBeGreaterThan(1.3 * maries(libre).size);
+    const enNoces = maries(libre);
+    for (const { id } of ancres) {
+      const s = situationIntimeDe({ seed: graineDeLaCondition(libre, id), age: 40, adulte: 18, archetype: "artisan", penchants: penchantsOf(id, null, []) }, libre)!;
+      if (s.etat !== "widowed") expect(enNoces.has(id), id).toBe(s.etat === "married");
+    }
+  });
+
+  it("sans usages connus, aucune famille ne change", () => {
+    expect(maries({ ...VILLE, history_present: present })).toEqual(maries());
   });
 });

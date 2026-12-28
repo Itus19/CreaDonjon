@@ -371,7 +371,7 @@ Le noyau vit dans `src/core/intrigues/personnage.ts` (le tort du haut fait, la r
 |---|---|
 | Les maisons régnantes du passé (`lineages.ts`), leurs usurpations et exils | Les familles de **toute** personne au présent, notables ou non |
 | Les règles de succession par peuple (V4-44) | Les querelles qui en naissent à hauteur de personne ; sans V4-44, l'aînesse |
-| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes. V4-49 est fait, mais le foyer calculé garde encore son union simple ; un conjoint devenu une page s'écrit au wiki, et V4-49 le suit : `situationIntimeDe` (`specs/histoire-du-monde.md` §26.4), le gabarit `secret_d_amour` et sa condition `hidden_love` |
+| Les usages du mariage et de l'intime, la situation tirée d'un PNJ (V4-49) | Rien : la famille les lit quand ils existent ; sans eux, une union simple entre adultes. V4-49 est fait : le foyer calculé suit `situationIntimeDe` (`specs/histoire-du-monde.md` §26.4), le gabarit `secret_d_amour` et sa condition `hidden_love` |
 | L'hérédité des traits (V4-33) | Rien : l'air de famille la suit quand elle est faite |
 | Le bloc de généalogie et les relations écrites à la main | Rien ne les contredit : le wiki l'emporte toujours |
 
