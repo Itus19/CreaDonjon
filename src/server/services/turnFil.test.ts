@@ -25,6 +25,11 @@ function row(overrides: Partial<SessionEventRow>): SessionEventRow {
 }
 
 describe("mapSessionEventToFilItem", () => {
+  it("V4-228 : le fil ne porte rien de ce qu'une personne a tu ni de l'issue décidée (règle 5)", () => {
+    const payload = { __v: 1, source: "presents", du_tour: "t", changes_text: ["Bran répond."], conversation: { cle: "self" }, conversation_mj: { issue: "ment", couche: "gardee", mensonge: { decele: false } } };
+    expect(JSON.stringify(mapSessionEventToFilItem(row({ kind: "rule_application", payload })))).not.toMatch(/conversation|ment"|gardee|mensonge/);
+  });
+
   it("narration écrite avant qu'on garde le nom : texte et réaction, nom et attitude à null", () => {
     const item = mapSessionEventToFilItem(
       row({ kind: "narration", payload: { __v: 1, text: "La porte grince.", npc_reaction: { npc_id: "pnj-1", text: "Qui va la ?" } } })

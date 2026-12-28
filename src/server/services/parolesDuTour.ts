@@ -106,7 +106,7 @@ async function temoignageDemande(supabase: TypedClient, p: ParamsDeLaParole, t: 
 }
 
 /** Sa routine (celle du notable qu'il est, sinon celle de sa fiche) et son agenda. */
-async function vieDeLAbsent(supabase: TypedClient, campaignId: string, scene: SceneState, absent: Absent): Promise<VieDeLAbsent> {
+export async function vieDeLAbsent(supabase: TypedClient, campaignId: string, scene: SceneState, absent: Absent): Promise<VieDeLAbsent> {
   const life = scene.life;
   const notable = life?.cityId && absent.notableId ? notablesOfCity(life.settlement, life.cityId).people.find((n) => n.id === absent.notableId) : undefined;
   const calcule = /:/.test(absent.id);
@@ -190,7 +190,7 @@ async function paroleTiree(supabase: TypedClient, p: ParamsDeLaParole, t: Tablee
  * Les légendes de la ville où l'on est : les lignes de sa section « Histoire »
  * (écrites depuis le résumé du monde) dont la simulation a fait une légende.
  */
-async function legendesDeLaVille(supabase: TypedClient, worldId: string, scene: SceneState): Promise<{ presentYear: number; legendes: LegendeDeLaVille[] }> {
+export async function legendesDeLaVille(supabase: TypedClient, worldId: string, scene: SceneState): Promise<{ presentYear: number; legendes: LegendeDeLaVille[] }> {
   const cityId = scene.life?.cityId;
   const rien = { presentYear: 0, legendes: [] };
   if (!cityId) return rien;

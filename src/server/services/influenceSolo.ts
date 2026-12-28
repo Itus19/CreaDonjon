@@ -45,7 +45,7 @@ export type InfluenceALaPose =
  */
 export async function influenceALaPose(
   supabase: TypedClient,
-  p: { campaignId: string; pcEntityId: string; npcId: string; skill: Skill; text: string; qui: string; cible: string; /** V4-183 : les langues du personnage (clés du SRD). */ langues?: readonly string[] },
+  p: { campaignId: string; pcEntityId: string; npcId: string; skill: Skill; text: string; qui: string; cible: string; /** V4-183 : les langues du personnage (clés du SRD). */ langues?: readonly string[]; /** V4-228 : elle hésite à répondre sur un sujet : la demande est connue, et le test dû. */ surUnSujet?: boolean },
 ): Promise<InfluenceALaPose | null> {
   const profil = await profilDuPnj(supabase, p.npcId);
   if (!estUneInfluence(p.skill, profil.type)) return null;
@@ -63,7 +63,7 @@ export async function influenceALaPose(
   }
   const attitude = attitudeDnd({ amitie: amitieDansLaScene(scene, p.npcId, typeof axe === "number" ? axe : null), camp });
   const esprit = scene?.combatMinds?.esprits[p.npcId];
-  const demande = lireDemande(p.text, DEMANDES_FR);
+  const demande = p.surUnSujet ? "renseigner" : lireDemande(p.text, DEMANDES_FR);
   // V4-183 : tromper ou persuader une créature qui ne comprend pas le personnage n'a pas lieu.
   if (influenceExigeDEtreCompris(p.skill) && comprendLaPersonne(profil.langues, p.langues ?? ["common"], NOMS_DES_LANGUES) === false) {
     return { kind: "refus", fait: `${p.cible} ne comprend pas ce que ${p.qui} lui dit : ni ${SKILL_LABELS_FR[p.skill]} ni prière n'y peuvent rien sans une langue commune.` };
@@ -75,7 +75,7 @@ export async function influenceALaPose(
     return { kind: "refus", fait: `${p.cible} a déjà repoussé cette demande de ${p.qui} (${SKILL_LABELS_FR[p.skill]}) : pas avant le jour ${h.day}, ${String(h.hour).padStart(2, "0")} h ${String(h.minute).padStart(2, "0")}, de la même manière.` };
   }
   const classe = classerDemande(demande, { attitude, combat: camp && esprit ? { but: esprit.but, etat: esprit.etat } : null });
-  if (classe.disposition !== "hesitante") return { kind: "sans_test", fait: faitSansTest({ qui: p.qui, cible: p.cible, disposition: classe.disposition, raison: classe.raison }) };
+  if (!p.surUnSujet && classe.disposition !== "hesitante") return { kind: "sans_test", fait: faitSansTest({ qui: p.qui, cible: p.cible, disposition: classe.disposition, raison: classe.raison }) };
   const test = testDInfluence({ intelligence: profil.intelligence, attitude });
   const pourquoi = test.avantage === "advantage" ? " : avantage" : test.avantage === "disadvantage" ? " : désavantage" : "";
   return { kind: "test", ...test, note: `pour influencer ${p.cible}, qui hésite (${ATTITUDE_FR[attitude]}${pourquoi})`, demande };

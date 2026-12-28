@@ -19,8 +19,10 @@ let admin: boolean;
 let blocs: { id: string; entity_id: string; block_type: string; data: unknown; version: number; display: unknown; visibility_level: string; visibility_scope_id: null }[];
 let attitudes: { source_entity_id: string; axes: unknown; shown_axes: unknown }[];
 let etats: { entity_id: string; state: unknown }[];
-let evenements: { payload: Record<string, unknown> }[];
+let evenements: { payload: Record<string, unknown>; gmDetails?: unknown }[];
 const ecritures = { scenes: [] as SceneState[], blocs: [] as { data: { speech?: unknown } }[], crees: [] as Record<string, unknown>[], facettes: [] as unknown[], objets: [] as string[], jets: [] as unknown[], meteos: [] as unknown[], tires: [] as unknown[], tablees: [] as { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }[] };
+const echanges: unknown[] = [];
+let repondu: () => unknown;
 let parole: { texte: string; annonce?: string } | null;
 
 vi.mock("@/src/server/services/permissions", () => ({ isWorldAdmin: async () => admin }));
@@ -31,6 +33,7 @@ vi.mock("@/src/server/repos/npcKnowledge", () => ({ listNpcKnowledge: async () =
 vi.mock("@/src/server/services/parolesDuTour", () => ({
   direLaParole: async (_s: unknown, _p: unknown, t: { presents: unknown[]; dejaAnnonces: ReadonlySet<string> }) => (ecritures.tablees.push(t), parole),
 }));
+vi.mock("@/src/server/services/conversation", () => ({ jouerLEchange: async (_s: unknown, _p: unknown, t: { echange: unknown }) => (echanges.push(t.echange), repondu()) }));
 vi.mock("@/src/server/services/turnContext", () => ({
   knownAsByTarget: async () => new Map([[ODON, "Le vieux buveur"]]),
   nommerLesNouvelles: async (_s: unknown, p: { news: { id: string; name: string | null; change: string }[] }) => p.news.map((n) => ({ nom: n.name ?? n.id, change: n.change })),
@@ -201,5 +204,36 @@ describe("presentsDuTour", () => {
     expect(await faitsDesPresents(supabase, "s", "tour-1")).toEqual(r.faits);
     await presentsDuTour(supabase, { ...base, eventId: "tour-2" });
     expect([...ecritures.tablees[1]!.dejaAnnonces]).toEqual(["odon|105|fanal"]);
+  });
+
+  describe("V4-228 — l'échange du tour", () => {
+    const echange = { npcId: ODON, cle: "self" as const, minutes: 1 };
+    beforeEach(() => {
+      echanges.length = 0;
+      blocs.push(bloc(ODON, "statblock", fiche("Humanoid")));
+      parole = { texte: "Une parole tirée au hasard." };
+      repondu = () => ({ texte: "Odon répond.", auJournal: { npc: ODON, cle: "self", sorte: "se_presenter", texte: "Odon répond." }, pourLeMj: { issue: "ment", couche: "gardee" }, sceneARelire: false });
+    });
+
+    it("tient lieu de la parole du tour ; le journal dit l'échange, et le reste va à part, au MJ seul", async () => {
+      const r = await presentsDuTour(supabase, { ...base, echange });
+      expect(echanges).toEqual([echange]);
+      expect(ecritures.tablees).toEqual([]);
+      expect(r.faits.at(-1)).toBe("Odon répond.");
+      const [e] = evenements;
+      expect(e!.payload.conversation).toMatchObject({ cle: "self", sorte: "se_presenter" });
+      expect(JSON.stringify(e!.payload)).not.toMatch(/gardee|"ment"/);
+      // Les deux se fusionnent à la lecture (`mergeGmDetails`) : jamais sous la même clé.
+      expect(e!.gmDetails).toEqual({ conversation_mj: { issue: "ment", couche: "gardee" } });
+    });
+
+    it("une panne laisse le tour joué, sans parole de remplacement", async () => {
+      vi.spyOn(console, "error").mockImplementationOnce(() => {});
+      repondu = () => {
+        throw new Error("base muette");
+      };
+      const r = await presentsDuTour(supabase, { ...base, echange });
+      expect(r.faits.join(" ")).not.toContain("Une parole");
+    });
   });
 });

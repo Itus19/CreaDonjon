@@ -297,7 +297,8 @@ export interface TurnOutcome {
  * nombre que le joueur annoncera (`POST /api/solo/tour/encaisser`).
  */
 export interface PendingTurnResponse {
-  pending: PendingRequest;
+  /** V4-228 : `null`, la demande tombe et aucun tour n'est joué (le personnage n'insiste pas). */
+  pending: PendingRequest | null;
 }
 
 /**

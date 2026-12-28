@@ -141,7 +141,7 @@ function sansSignesCaches<T extends { concealed?: unknown }>(segments: readonly 
  * `text` dans l'ordre d'affichage) : la même lecture que la description du
  * lieu (`resolveLocationPage`). Un secret de MJ n'y entre jamais (règle 11).
  */
-function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
+export function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
   const out = new Map<string, string>();
   for (const bloc of filtrerBlocsVisibles(blocks, viewer).sort((a, b) => a.display_order - b.display_order)) {
     if (out.has(bloc.entity_id)) continue;
@@ -178,7 +178,7 @@ export function lecteursDuTour(viewer: Viewer, campaignId: string): { joueur: Vi
 }
 
 /** Les secrets du MJ par entité : ce que `mj` lit et que `joueur` ne lit pas. */
-function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
+export function secretsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, lecteurs: { joueur: Viewer; mj: Viewer }): Map<string, string> {
   const out = new Map<string, string>();
   if (lecteurs.joueur === lecteurs.mj) return out;
   const connus = paragraphsByEntity(blocks, lecteurs.joueur);

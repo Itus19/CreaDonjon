@@ -12,6 +12,7 @@ import { entendreParlerDuPersonnage } from "@/src/server/services/reputation";
 import { applyPcConcealment } from "@/src/server/services/pcConcealment";
 import { discoverWhoIsHere, loadSceneView } from "@/src/server/services/soloScene";
 import { abandonnerQueteParLaPhrase, constaterLesEchecs, negocierRecompense, repondreAOffreDeQuete } from "@/src/server/services/soloQuests";
+import { echangeDuDetail } from "@/src/core/rules/conversation";
 import { abandonDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { negoceApresTour } from "@/src/server/services/comptoir";
 import { piegesApresTour } from "@/src/server/services/piegesSolo";
@@ -282,9 +283,11 @@ export async function jouerApresTour(supabase: TypedClient, p: ParamsApresTour):
   // ── Phase 3 ─────────────────────────────────────────────────────────────────
   // V4-21 — en dernier dans les faits : ce que font les gens autour vient après ce que l'action produit.
   let gensARelire = false;
+  // V4-228 : le tour était un échange avec un présent, choisi dans la liste ou tapé.
+  const echange = echangeDuDetail(result.record.detail);
   if (!p.aTerre) {
     try {
-      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true });
+      const gens = await presentsDuTour(supabase, { worldId: world.id, campaignId, sessionId, eventId, playerEntityId: entityId, callerId, text: p.text, entre: aBouge, sansRecit: p.sansRecit === true, ...(echange ? { echange } : {}) });
       result.record.facts.push(...gens.faits);
       gensARelire = gens.sceneARelire;
     } catch (erreur) {
