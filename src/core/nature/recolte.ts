@@ -6,7 +6,10 @@ import { deriveSeed } from "../worldgen/seed";
 import { ANIMALS, PLANTS, type NATURE_CLIMATES, type NATURE_RELIEFS, type Period, type PlantUse, type RARITIES, type ReserveFamily } from "./catalogue";
 import type { CleDAlteration } from "./clesDAlteration";
 import type { Visee } from "./lexique";
+import { PORTION_KG } from "./portions";
 import { niveauxDeLaContree, periodeDe, type Contree, type DateDeNature, type NiveauDeReserve, type PeriodeDuLieu, type Pression } from "./reserve";
+
+export { portionEnKg, portionEnLivres } from "./portions";
 
 /**
  * V4-76 (specs/faune-et-flore.md §4.4, §5) — une heure à cueillir, chasser au
@@ -53,8 +56,12 @@ const PERIODE_VOISINE: Record<PeriodeDuLieu, readonly Period[]> = { spring: ["we
 
 export const seMange = (uses: readonly PlantUse[]) => uses.includes("edible") && !uses.includes("toxic");
 
-/** Toutes les espèces qu'on peut trouver là, ce jour-là, dans cette famille. */
-export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, famille: ReserveFamily): EspecePossible[] {
+/**
+ * Toutes les espèces qu'on peut trouver là, ce jour-là, dans cette famille.
+ * `chasse` (V4-80) : le gros gibier compte aussi, celui que des gens du métier
+ * rapportent ; seul, on le traque (V4-78).
+ */
+export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, famille: ReserveFamily, options: { chasse?: true } = {}): EspecePossible[] {
   const climat = climatDeNature(c.climat);
   // On ne pêche que là où il y a de l'eau : un poisson de rivière n'attend pas que la carte dessine le ruisseau.
   const reliefIci = (r: (typeof NATURE_RELIEFS)[number]) => c.relief.includes(r) || (famille === "fish" && r === "river");
@@ -69,7 +76,7 @@ export function especesPossibles(c: Contree, periode: PeriodeDuLieu | null, fami
       return [{ key: p.key, kind: "plant", family: famille, name: p.name, signs: w.signs, rarity: w.rarity, uses: w.uses, edible: seMange(w.uses), weight: POIDS[w.rarity] }];
     }),
     ...ANIMALS.flatMap((a): EspecePossible[] => {
-      if (a.role !== famille || (a.role !== "small_game" && a.role !== "fish") || !a.biomes.includes(c.biome) || !convient(a)) return [];
+      if (a.role !== famille || (a.role !== "small_game" && a.role !== "fish" && !(options.chasse && a.role === "big_game")) || !a.biomes.includes(c.biome) || !convient(a)) return [];
       const ici = a.restrictions?.[c.biome];
       if (ici && (!convient(ici) || !aLaPeriode(ici.periods, voulues))) return [];
       return [{ key: a.key, kind: "animal", family: famille, name: a.name, signs: "", rarity: "common", uses: a.meatKg !== 0 ? ["edible"] : [], edible: a.meatKg !== 0, weight: POIDS.common }];
@@ -141,12 +148,6 @@ export function meilleureFamille(c: Contree, date: DateDeNature, niveaux: Readon
 }
 
 // ——— Ce qu'on rapporte ———
-
-/** Ce que pèse une portion : un repas, une poignée d'herbes, un fagot. */
-const PORTION_KG: Record<ReserveFamily, number> = { small_game: 0.25, big_game: 0.25, predators: 0.25, fish: 0.25, fruits: 0.25, roots: 0.25, mushrooms: 0.25, herbs: 0.05, wood: 2 };
-export const portionEnKg = (f: ReserveFamily): number => PORTION_KG[f];
-const LIVRES_PAR_KG = 2.2046;
-export const portionEnLivres = (f: ReserveFamily): number => Math.round(PORTION_KG[f] * LIVRES_PAR_KG * 100) / 100;
 
 const RENDEMENT: Record<NiveauDeReserve, number> = { rien: 0, rare: 0.5, ordinaire: 1, abondant: 1.5, foisonnant: 2 };
 /** Le même coin le même jour : les bons endroits sont déjà passés, sans jamais tomber à rien. */
