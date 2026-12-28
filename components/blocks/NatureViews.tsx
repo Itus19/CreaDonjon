@@ -51,6 +51,16 @@ export function SpeciesView({ data, adresses }: { data: SpeciesBlockData; adress
           ))}
         </dl>
       )}
+      {data.altered && (
+        <div className="flex flex-col gap-0.5 border-l-2 border-accent/60 pl-2">
+          <p className="font-medium text-ink">
+            {t("varianteAlteree")} : {data.altered.name}
+          </p>
+          <p className="text-ink">{t(`alterations.${data.altered.property}`)}</p>
+          <p className="text-ink-soft">{`${data.altered.sign.charAt(0).toUpperCase()}${data.altered.sign.slice(1)}.`}</p>
+          <p className="text-xs text-ink-muted">{t("apprisLe", { date: data.altered.date ?? t("jour", { jour: data.altered.day }) })}</p>
+        </div>
+      )}
       {data.finds.length > 0 && (
         <table className="w-full">
           <thead>

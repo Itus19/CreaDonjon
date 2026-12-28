@@ -5,7 +5,7 @@ import { priceCp } from "../rules/priceList";
 import type { InventoryBlockData } from "../schemas/blocks/inventory";
 import { PLANTS, type PlantUse, type ReserveFamily } from "./catalogue";
 import { portionEnLivres, type Rarete } from "./recolte";
-import { vraiePlante, type SecretsDuSac } from "./sac";
+import { estUnPiedDuSac, vraiePlante, type SecretsDuSac } from "./sac";
 
 /**
  * V4-77 (ADR 0149 §6) — ce qu'une plante fait et vaut. Le catalogue ne dit que
@@ -46,6 +46,12 @@ export function valeurDeLEspece(species: string, family: ReserveFamily): number 
   return valeurDUnePortion({ family: w?.family ?? family, rarity: w?.rarity ?? "common", uses: w?.uses ?? ["edible"] });
 }
 
+/** V4-99 — un pied altéré qu'on sait nommer vaut dix fois une portion ordinaire : ce que la rareté vaut déjà entre espèces. */
+export function valeurDUnPied(species: string, family: ReserveFamily): number {
+  const w = PLANTS.find((p) => p.key === species)?.wild;
+  return valeurDUnePortion({ family: w?.family ?? family, rarity: "common", uses: w?.uses ?? ["edible"] }) * PAR_RARETE.rare * PAR_RARETE[w?.rarity ?? "common"];
+}
+
 /** La denrée dont elle suit le cours en ville. */
 export function denreeDeLaRecolte(species: string, family: ReserveFamily): FamilleDeDenree {
   const uses = PLANTS.find((p) => p.key === species)?.wild?.uses ?? ["edible"];
@@ -68,7 +74,7 @@ export function usagePourLOuvrage(outils: readonly string[]): PlantUse | null {
 export function matiereDuSac(inv: InventoryBlockData, usage: PlantUse, coutCp: number, secrets: SecretsDuSac): { valeurCp: number; prises: { itemId: string; species: string; portions: number }[] } {
   const lignes = inv.items
     .flatMap((i) => {
-      const species = i.wild?.known && i.wild.uses?.includes(usage) ? i.wild.species : undefined;
+      const species = i.wild?.known && !estUnPiedDuSac(i) && i.wild.uses?.includes(usage) ? i.wild.species : undefined;
       if (!species) return [];
       const portions = Math.floor(i.qty) - (vraiePlante(i, secrets)?.portions ?? 0);
       return portions > 0 ? [{ itemId: i.id, species, portions, unite: valeurDeLEspece(species, i.wild!.family) }] : [];
