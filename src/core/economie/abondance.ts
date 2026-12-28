@@ -9,14 +9,13 @@ import {
   FAMILLES_DE_DENREES,
   FAMILLES_NOURRICIERES,
   NIVEAUX_D_ABONDANCE,
-  corrigerDuRelief,
-  productionDuBiome,
-  reliefDe,
   type DenreeNommee,
   type FamilleDeDenree,
   type NiveauDAbondance,
-  type Relief,
 } from "./familles";
+import { denreesAlterees } from "./alterees";
+import { denreeAlteree } from "./denreesAlterees";
+import { GRANDE_VILLE, lieuDe, productionDe, type Lieu } from "./production";
 
 /**
  * V4-84 (specs/economie-des-denrees.md §4) — l'abondance de chaque famille de
@@ -50,8 +49,6 @@ const PORTEE: Partial<Record<FamilleDeDenree, number>> = { drugs: 2 };
 
 /** Le besoin ordinaire d'une ville, en crans de la table de production. */
 const BESOIN = 2;
-const GRANDE_VILLE = 20_000;
-const VILLE = 2_000;
 /** Ce qu'une grande ville mange plus que sa campagne : la nourriture et le bois. */
 const MANGE_PLUS: ReadonlySet<FamilleDeDenree> = new Set([...FAMILLES_NOURRICIERES, "timber"]);
 /** Ce qu'une ville riche cherche plus, et qu'une ville modeste n'achète guère. */
@@ -62,6 +59,8 @@ const FAMINE_CRAN = 1;
 /** Une denrée nommée : 3 dans sa zone, 4 là où elle a été tirée (sa réputation). */
 const NOMMEE_ZONE = 3;
 const NOMMEE_TIREE = 4;
+/** V4-103 — abondante dans sa ville, ordinaire à cinq jours de route, rare à dix, introuvable plus loin. */
+const BESOIN_D_UNE_ALTEREE = 3;
 
 /**
  * Le présent de l'histoire qui pèse sur le commerce. Tout est facultatif : un
@@ -114,45 +113,6 @@ export interface AbondanceDuMonde {
 export function niveauDuSolde(valeur: number): NiveauDAbondance {
   const rang = Math.min(2, Math.max(-2, Math.round(valeur)));
   return NIVEAUX_D_ABONDANCE[rang + 2];
-}
-
-interface Lieu {
-  site: WorldSite;
-  relief: Relief;
-  cotiere: boolean;
-  region: string;
-}
-
-function lieuDe(site: WorldSite): Lieu {
-  const climate = site.settlement.climate;
-  return {
-    site,
-    relief: reliefDe(climate?.elevation_m),
-    cotiere: climate?.coastal === true || site.settlement.townFeatures?.port === true,
-    region: site.regionId ?? site.id,
-  };
-}
-
-/** Ce que la campagne et les ateliers d'une ville produisent de chaque famille, de 0 à 4. */
-function productionDe(l: Lieu, biens: AbstractWorld["goodsByBiome"]): Record<FamilleDeDenree, number> {
-  const { site } = l;
-  const biome = site.settlement.biome;
-  const base = productionDuBiome(biome);
-  // Les biens de la carte affinent la table : là où la carte voit plus que la table, on prend la moyenne des
-  // deux. Jamais moins : les rendements par biome d'Azgaar ignorent les gisements et le relief (son fer n'est
-  // « que » dans les marais), un bien absent d'un biome n'y est donc pas forcément introuvable.
-  const duBiome = biens?.[biome];
-  for (const f of FAMILLES_DE_DENREES) {
-    const bien = duBiome?.[f];
-    if (bien !== undefined && bien > base[f]) base[f] = (base[f] + bien) / 2;
-  }
-  const p = corrigerDuRelief(base, { relief: l.relief, cotiere: l.cotiere, fleuve: site.river === true, desert: biome === "hot_desert" || biome === "cold_desert" });
-  // Une capitale fabrique ce qu'un hameau achète (denrees.md §2).
-  const pop = site.settlement.population;
-  const ateliers = pop >= GRANDE_VILLE ? 2 : pop >= VILLE ? 1 : 0;
-  p.craft = Math.min(4, p.craft + ateliers);
-  p.luxury = Math.min(4, p.luxury + ateliers);
-  return p;
 }
 
 function besoinDe(site: WorldSite, f: FamilleDeDenree): number {
@@ -370,6 +330,16 @@ export function calculerAbondance(world: AbstractWorld, options: OptionsAbondanc
       solde[i] = prod - d.besoin - (nourriture ? famine[i] : 0);
     }
     calculer(`n:${d.cle}`, PORTEE[d.famille] ?? 1);
+  }
+
+  // V4-103 : une denrée altérée ne vient que de sa terre ; partout ailleurs, ce que les routes en apportent.
+  const productrices = new Map<string, string[]>();
+  for (const a of denreesAlterees(world)) productrices.set(a.cle, [...(productrices.get(a.cle) ?? []), a.siteId]);
+  for (const [cle, siteIds] of productrices) {
+    tires.set(cle, [...siteIds].sort());
+    const nourriture = FAMILLES_NOURRICIERES.has(denreeAlteree(cle)!.famille);
+    for (let i = 0; i < n; i++) solde[i] = (siteIds.includes(lieux[i].site.id) ? NOMMEE_TIREE : 0) - BESOIN_D_UNE_ALTEREE - (nourriture ? famine[i] : 0);
+    calculer(`n:${cle}`, 1);
   }
 
   const lire = (cle: string, siteId: string): number => {

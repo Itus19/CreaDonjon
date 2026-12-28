@@ -128,6 +128,11 @@ export function sourcesNaturelles(monde: MondeMarque): SourceNaturelle[] {
   return sources;
 }
 
+/** V4-103 — les sources qui font à elles seules une terre à forte empreinte. */
+export function sourcesFortes(monde: MondeMarque): SourceNaturelle[] {
+  return sourcesNaturelles(monde).filter((s) => s.force >= SEUILS[0]![1]);
+}
+
 // ——— Les faits de l'histoire ———
 
 const TEINTES_D_ARTEFACT: Record<GenreDArtefact, readonly Teinte[]> = { epee: ["fire", "storm", "cold"], relique: ["life", "light"], couronne: ["mind", "shadow", "death"] };
