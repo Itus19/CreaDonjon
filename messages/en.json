@@ -2729,10 +2729,7 @@
       "description": "In sight: {noms}.",
       "descriptionSeul": "Nobody else in sight.",
       "descriptionAuSol": "On the ground: {objets}.",
-      "aideClavier": "Arrow keys move you one square.",
-      "rapprocher": "Zoom in",
-      "eloigner": "Zoom out",
-      "recentrer": "Recenter on the room"
+      "aideClavier": "Arrow keys move you one square."
     },
     "bandeMonde": {
       "presentsAria": "People present",
@@ -3732,6 +3729,9 @@
     }
   },
   "planCombat": {
+    "outil": {"zone": "Area", "mur": "Wall", "deplacer": "Move", "terrain": "Terrain", "pieges": "Traps"},
+    "peinture": {"terrain": {"pinceaux": "What you paint", "consigne": "Tap or drag over the squares; use two fingers or the wheel to zoom."}, "pieges": {"pinceaux": "The trap to paint", "consigne": "Tap a square to trap it, tap it again to clear it."}, "peintes": "{n, plural, one {1 square painted} other {# squares painted}}", "effacees": "{n, plural, one {1 cleared} other {# cleared}}", "rien": "Nothing changed yet."},
+    "pose": {"titre": "Placing on the plan", "annuler": "Cancel", "valider": "Confirm", "surLePlan": "Over to the plan: tap, then confirm.", "depuisSoi": "The area starts from your token.", "ajuster": "Tap elsewhere to adjust, or confirm.", "ajusterFin": "Tap elsewhere to move the end, or confirm.", "ajusterBord": "Tap elsewhere to change the radius, or confirm.", "ajusterMurQuiPousse": "Tap a caught creature to change the side it is pushed to, or confirm.", "coudesComplets": "{nom}: its full length is drawn. Confirm, or cancel to start over.", "arrivee": "Tap where you arrive, {m, number} m away at most.", "saut": "Tap where {nom} lands.", "sauter": "Jump: {nom}", "pris": "{n, plural, =0 {Nobody is caught.} one {1 creature caught.} other {# creatures caught.}}", "libre": "Unoccupied and in range. The server checks that you can see it.", "refus": {"too_far": "Too far: outside the range circle.", "occupied": "Occupied: choose an unoccupied space.", "unseen": "You cannot see this point.", "no_position": "Your token is not on the map: the GM places it first."}},
     "auras": {
       "legende": "Auras on the map",
       "protection": "Aura of Protection · {nom} · {n} m"
@@ -3742,6 +3742,9 @@
     "murPoser": "Place: {nom}",
     "murRetourner": "⇄ Burning side",
     "murRetournerAide": "Flip the active side of {nom}",
+    "casesEtMetres": "{cases, plural, one {# square} other {# squares}} · {n, number} m",
+    "casesRestantes": "{n, plural, =0 {No movement left} one {# square left} other {# squares left}}",
+    "casesAuDela": "{n, plural, one {# square too many} other {# squares too many}}",
     "panCarte": "{nom} · AC {ca} · HP {restants}/{pv}",
     "panTombe": "{nom} cannot be broken; a spell that undoes it at once (Disintegrate) can target it.",
     "attaquerCePan": "Attack this section",
@@ -3758,19 +3761,14 @@
     "viserLaCouche": "Target the {c} layer",
     "defaireLaCouche": "Undo the {c} layer",
     "panFaireTomber": "Bring down section {n}",
-    "pousseeConsigne": "{nom}: {n, plural, one {one creature is caught inside} other {# creatures are caught inside}}. Tap a creature to change the side it is pushed to.",
-    "pousseeValider": "Confirm the wall",
-    "murAnnuler": "Cancel placing the wall",
     "ventDiriger": "Aim: {nom}",
     "ventTourner": "Turn the wind (Bonus Action): {nom}",
-    "ventAnnuler": "Cancel",
     "ventConsigne": "{nom}: tap the map where the wind blows.",
     "ventConsigneTourner": "{nom}: tap the map where the wind now blows (Bonus Action).",
     "lanterneTourner": "Turn the lantern: {nom}",
     "lanterneConsigne": "{nom}: tap the map where the bullseye lantern should shine.",
     "murErreur": "The wall could not be placed.",
     "murCoudes": "{nom}: {n, plural, =0 {} one {# bend placed, } other {# bends placed, }}{reste} m left. Touch the plan for another bend.",
-    "murTerminer": "Finish the wall",
     "murEtape": { "debut": "Touch the plan where {nom} starts.", "fin": "Touch the plan where {nom} ends (its length stops at the spell's maximum).", "centre": "Touch the plan at the centre of {nom}.", "bord": "Touch the plan on the edge of {nom} (its radius stops at the spell's maximum)." },
     "cache": "hidden",
     "invisible": "invisible",
@@ -3788,11 +3786,8 @@
     "erreurDeplacement": "The move could not be saved.",
     "reserveTitre": "To place",
     "poserAuCentre": "Place {nom} at the centre of the plan",
-    "etapesTitre": "What you are placing",
     "poser": { "point": "Place the point", "aim": "Place the direction" },
     "etape": { "point": "Touch the plan to place the area's point.", "aim": "Touch the plan to place the direction." },
-    "zonePosee": "Area placed. Touch \"Place the point\" or \"Place the direction\" to redo it.",
-    "zoneDepuisSoi": "It starts from your token.",
     "manque": {
       "no_position": "Place your token on the plan first.",
       "no_point": "Place the area's point.",
@@ -3800,23 +3795,11 @@
       "out_of_range": "That point is out of range."
     },
     "dedansTitre": "In the area ({n})",
-    "personneDedans": "Nobody is in the area.",
     "garderCible": "Keep {nom} in the area",
     "garderUneCible": "Keep at least one target, or cancel.",
-    "validerZone": "Confirm the area",
     "depuis": "From:",
     "depuisMoi": "me",
-    "annulerZone": "Cancel",
-    "pieges": {
-      "ouvrir": "Traps",
-      "barre": "Paint a trap's squares",
-      "consigne": "Click squares to add or remove",
-      "lequel": "Trap to paint"
-    },
     "obstacles": {
-      "ouvrir": "Obstacles and cover",
-      "barre": "Paint obstacles",
-      "consigne": "Click cells to place",
       "outil": {
         "wall": "Wall · blocks, total cover",
         "troisQuarts": "Three-quarters cover · +5",
@@ -3829,10 +3812,7 @@
         "haut": "High obstacle · can't be jumped",
         "gomme": "Eraser"
       },
-      "termine": "Done",
-      "annuler": "Cancel",
       "legende": "Obstacles on the plan",
-      "aide": "Click or drag over squares; the wheel or two fingers zoom. Nothing is saved before “Done”.",
       "sorte": {
         "wall": "{n, plural, one {# wall cell} other {# wall cells}}",
         "three_quarters": "{n, plural, one {# three-quarters cover} other {# three-quarters covers}}",
@@ -4553,17 +4533,6 @@
         "jeton": "{n, plural, one {# use} other {# uses}} of the token"
       },
       "teleportation": {
-        "consigne": "Tap the map to choose where you arrive, up to {m} m (dashed circle).",
-        "touche": "No point chosen.",
-        "sansJeton": "Your token is not on the map: the GM places it first.",
-        "libre": "Unoccupied and in range. The server checks that you can see it.",
-        "refus": {
-          "too_far": "Too far: outside the range circle.",
-          "occupied": "Occupied: choose an unoccupied space.",
-          "unseen": "You cannot see this point."
-        },
-        "valider": "Teleport here",
-        "annuler": "Cancel",
         "choisir": "Choose arrival",
         "sansPlan": "Teleport without the map"
       }

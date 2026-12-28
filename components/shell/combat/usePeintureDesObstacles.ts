@@ -1,28 +1,35 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { lireObstacles, memesObstacles, peindreCase, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
+import { useTranslations } from "next-intl";
+import { OUTILS_DE_PEINTURE, lireObstacles, memesObstacles, peindreCase, type OutilDePeinture } from "@/lib/ui/obstaclesPlan";
+import { bilanDePeinture } from "@/lib/ui/plan/peinture";
 import type { Obstacle } from "@/src/core/rules/obstaclesDuCombat";
-import type { OutilDeLEcran } from "./plan/outilDuPlan";
+import type { PeintureDuPlan } from "./plan/outilDuPlan";
+
+const LIBELLE: Record<OutilDePeinture, string> = { wall: "wall", three_quarters: "troisQuarts", half: "moitie", difficult: "difficile", water: "eau", sheer: "paroi", void: "vide", low: "bas", high: "haut", erase: "gomme" };
 
 /**
  * V4-161 : la peinture des obstacles du MJ, partagée par l'écran de bataille et le plan du petit écran (mode Plan).
- * `brouillon` n'existe qu'en peinture ; quitter sans « Terminé » le jette, le plan redevient celui du serveur.
- * Rend les trois props de `PlanCombat` : `obstacles`, `onObstacles`, et `outil` pendant la peinture.
+ * `brouillon` n'existe qu'en peinture ; quitter sans « Valider » le jette, le plan redevient celui du serveur.
+ * Rend les trois props de `PlanCombat` : `obstacles`, `onTerrain`, et `outil` pendant la peinture (V4-210).
  */
-export function usePeintureDesObstacles(brutes: unknown, enregistrer: (obstacles: readonly Obstacle[]) => Promise<void>, erreurParDefaut: string): { obstacles: Obstacle[]; onObstacles: () => void; outil?: OutilDeLEcran } {
+export function usePeintureDesObstacles(brutes: unknown, enregistrer: (obstacles: readonly Obstacle[]) => Promise<void>, erreurParDefaut: string): { obstacles: Obstacle[]; onTerrain: () => void; outil?: PeintureDuPlan } {
+  const t = useTranslations("planCombat");
   const posees = useMemo(() => lireObstacles(brutes), [brutes]);
   const [brouillon, setBrouillon] = useState<Obstacle[] | null>(null);
-  const [outil, setOutil] = useState<OutilDePeinture>("wall");
+  const [pinceau, setPinceau] = useState<OutilDePeinture>("wall");
   const [occupe, setOccupe] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
 
-  async function terminer() {
+  function fermer() {
+    setBrouillon(null);
+    setErreur(null);
+  }
+
+  async function valider() {
     if (brouillon === null) return;
-    if (memesObstacles(brouillon, posees)) {
-      setBrouillon(null);
-      return;
-    }
+    if (memesObstacles(brouillon, posees)) return fermer();
     setOccupe(true);
     setErreur(null);
     try {
@@ -38,22 +45,24 @@ export function usePeintureDesObstacles(brutes: unknown, enregistrer: (obstacles
 
   return {
     obstacles: brouillon ?? posees,
-    onObstacles: () => {
+    onTerrain: () => {
       setErreur(null);
       setBrouillon([...posees]);
     },
     ...(brouillon !== null
       ? {
           outil: {
-            genre: "obstacles" as const,
-            outil,
-            onOutil: setOutil,
-            onPeindre: (c: number, r: number) => setBrouillon((b) => (b === null ? b : peindreCase(b, c, r, outil))),
-            onTermine: () => void terminer(),
-            onAnnuler: () => {
-              setBrouillon(null);
-              setErreur(null);
+            genre: "terrain" as const,
+            pinceaux: OUTILS_DE_PEINTURE.map((o) => ({ id: o, nom: t(`obstacles.outil.${LIBELLE[o]}`) })),
+            pinceauId: pinceau,
+            onPinceau: (id: string) => {
+              const choisi = OUTILS_DE_PEINTURE.find((o) => o === id);
+              if (choisi) setPinceau(choisi);
             },
+            onPeindre: (c: number, r: number) => setBrouillon((b) => (b === null ? b : peindreCase(b, c, r, pinceau))),
+            bilan: bilanDePeinture(posees, brouillon),
+            onValider: () => void valider(),
+            onAnnuler: fermer,
             occupe,
             erreur,
           },
