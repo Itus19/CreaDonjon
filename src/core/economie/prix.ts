@@ -5,8 +5,10 @@ import type { NiveauDeReserve } from "../nature/reserve";
 import type { HistorySummary } from "../schemas/blocks/historySummary";
 import type { PriceListOffer } from "../schemas/blocks/priceList";
 import { facteurDeFamine, presentDe } from "../worldgen/history/present";
+import { FACTEUR_DU_STATUT, INTERDIT, LIBRE, TENU, facteurDuMarcheNoir } from "../worldgen/vice";
 import type { AbstractWorld } from "../worldgen/world";
 import { calculerAbondance, presentDuCommerce } from "./abondance";
+import { denreeAlteree } from "./denreesAlterees";
 import { DENREES_NOMMEES, FAMILLES_DE_DENREES, FAMILLES_NOURRICIERES, type FamilleDeDenree, type NiveauDAbondance } from "./familles";
 import { familleDeLObjet } from "./objets";
 
@@ -46,7 +48,7 @@ const NET_BON_MARCHE = 0.5;
 const LOIN_KM = 100;
 
 /** Pourquoi un prix s'écarte nettement de l'ordinaire. Les phrases vivent dans `src/i18n/denreesFr.ts`. */
-export const RAISONS_DE_PRIX = ["famine", "guerre", "loin", "manque", "abonde", "monnaie"] as const;
+export const RAISONS_DE_PRIX = ["famine", "guerre", "loin", "manque", "abonde", "monnaie", "taxe", "regie", "interdit"] as const;
 export type RaisonDePrix = (typeof RAISONS_DE_PRIX)[number];
 
 export interface DenreeAuMarche {
@@ -56,11 +58,21 @@ export interface DenreeAuMarche {
   raison: RaisonDePrix | null;
   /** V4-48 — la part du facteur qui vient d'une monnaie affaiblie (plus de 1) ; absente avec une bonne monnaie. */
   monnaie?: number;
+  /** V4-217 — la part du facteur qui va à l'État (taxe, permis, régie), plus de 1 : qui vend ne la touche pas. */
+  loi?: number;
+  /**
+   * V4-217 — la loi de l'État l'interdit : absente de tout marché ouvert. Son
+   * `facteur` est alors celui du marché noir, à qui sait où demander.
+   */
+  interdite?: true;
 }
 
+/** V4-217 — la répression dans une ville dont on ne connaît pas l'État. */
+const REPRESSION_ORDINAIRE = 0.5;
+
 /** V4-48 — le facteur en bonne monnaie : ce que vaut vraiment une denrée, d'une ville à l'autre ou à la revente. */
-export function facteurEnBonneMonnaie(d: Pick<DenreeAuMarche, "facteur" | "monnaie">): number {
-  return d.facteur / (d.monnaie ?? 1);
+export function facteurEnBonneMonnaie(d: Pick<DenreeAuMarche, "facteur" | "monnaie" | "loi">): number {
+  return d.facteur / (d.monnaie ?? 1) / (d.loi ?? 1);
 }
 
 /** Le marché d'une ville : chaque famille, son niveau, son facteur et sa raison. */
@@ -70,7 +82,7 @@ export type Marche = Readonly<Record<FamilleDeDenree, DenreeAuMarche>>;
 export interface CommerceDuMonde {
   /** Le marché d'une ville, famille par famille ; `null` pour une ville inconnue. */
   marche(siteId: string): Marche | null;
-  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`) dans une ville ; `null` pour une ville inconnue. */
+  /** V4-86 : une denrée nommée (`DENREES_NOMMEES`, ou altérée, V4-103) dans une ville ; `null` pour une ville inconnue. */
   nommee(siteId: string, cle: string): DenreeAuMarche | null;
   /** V4-86 : la population d'une ville, qui dit combien son marché absorbe ; 0 pour une ville inconnue. */
   population(siteId: string): number;
@@ -88,6 +100,8 @@ export interface CommerceDuMonde {
  *
  * V4-48 : une monnaie affaiblie multiplie tous les prix de l'État par-dessus
  * la rareté, hors de la fourchette 0,5 à 3 (spec d'histoire §18).
+ *
+ * V4-217 : la loi de l'État multiplie de même le prix des drogues (spec §6.2).
  */
 export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | undefined): CommerceDuMonde {
   const present = presentDuCommerce(history);
@@ -103,16 +117,20 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
     const monnaie = presentIci?.monnaie?.prix ?? 1;
     const affamee = famine > 1;
     const rarete = Math.min(FACTEUR_MAX, Math.max(FACTEUR_MIN, FACTEUR_DU_NIVEAU[niveau], affamee ? famine : 0));
-    const facteur = rarete * monnaie;
+    // Sous un interdit, rien ne se vend au grand jour : le prix est celui du marché noir, selon la répression.
+    const statut = famille === "drugs" ? (presentIci?.vice?.statuts[0] ?? LIBRE) : LIBRE;
+    const loi = statut === INTERDIT ? facteurDuMarcheNoir(presentIci?.stabilite ?? REPRESSION_ORDINAIRE) : FACTEUR_DU_STATUT[statut];
+    const facteur = rarete * monnaie * loi;
     let raison: RaisonDePrix | null = null;
-    if (facteur >= NET_CHER) {
+    if (statut === INTERDIT) raison = "interdit";
+    else if (facteur >= NET_CHER) {
       if (affamee) raison = "famine";
       // Sans la monnaie, le prix ne s'écarterait pas : c'est elle la raison.
-      else if (rarete < NET_CHER) raison = "monnaie";
+      else if (rarete < NET_CHER) raison = loi >= monnaie ? (statut === TENU ? "regie" : "taxe") : "monnaie";
       else if (FACTEUR_DU_NIVEAU[niveauEnPaix] < rarete) raison = "guerre";
       else raison = km !== null && km >= LOIN_KM ? "loin" : "manque";
     } else if (facteur <= NET_BON_MARCHE) raison = "abonde";
-    return { niveau, facteur, raison, ...(monnaie > 1 ? { monnaie } : {}) };
+    return { niveau, facteur, raison, ...(monnaie > 1 ? { monnaie } : {}), ...(statut === INTERDIT ? { interdite: true as const } : loi > 1 ? { loi } : {}) };
   };
 
   return {
@@ -125,7 +143,9 @@ export function commerceDuMonde(world: AbstractWorld, history: HistorySummary | 
       return marche;
     },
     nommee: (siteId, cle) => {
-      const famille = DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
+      // V4-103 : une denrée altérée que ce monde ne produit pas n'y a pas de prix.
+      const alteree = abondance.lieuxTires(cle).length > 0 ? denreeAlteree(cle) : null;
+      const famille = alteree?.famille ?? DENREES_NOMMEES.find((d) => d.cle === cle)?.famille;
       if (!sites.has(siteId) || !famille) return null;
       return coter(siteId, famille, abondance.niveauNommee(siteId, cle), enPaix.niveauNommee(siteId, cle), abondance.origineNommee(siteId, cle)?.km ?? null);
     },
@@ -192,7 +212,7 @@ export function appliquerLeMarche(offres: readonly PriceListOffer[], marche: Mar
       offers.push(o);
       continue;
     }
-    const absente = cote.niveau === "penurie";
+    const absente = cote.niveau === "penurie" || cote.interdite === true;
     if (cote.raison) ecarts.set(famille, { famille, raison: cote.raison, absente });
     if (!absente) offers.push(cote.facteur === 1 ? o : { ...o, price: prixMultiplie(o.price, cote.facteur) });
   }

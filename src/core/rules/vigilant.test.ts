@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demandeVigilant, echangeVigilant, fenetreVigilantOuverte, offreVigilant, partenairesVigilant, sansVigilant, VIGILANT, type LigneVigilant } from "./vigilant";
+import { demandeVigilant, echangeVigilant, fenetreVigilantOuverte, offreAMontrer, offreVigilant, partenairesVigilant, sansVigilant, VIGILANT, type LigneVigilant } from "./vigilant";
 
 const ligne = (id: string, initiative: number | null, p: Partial<LigneVigilant> = {}): LigneVigilant => ({ id, label: id, initiative, isAlly: true, conditions: [], hidden: false, ...p });
 const ILSE = ligne("ilse", 6);
@@ -40,5 +40,15 @@ describe("V4-191 — l'échange d'Initiative de Vigilant", () => {
     const demande = demandeVigilant({}, "ilse");
     expect(demande).toEqual({ "vigilant:demande": "ilse" });
     expect(sansVigilant({ ...offert, ...demande })).toEqual({ autre: "1:0" });
+  });
+});
+
+describe("V4-166 — quand montrer l'offre", () => {
+  const l = (id: string, initiative: number | null, isAlly = true) => ({ id, label: id, initiative, isAlly, conditions: [], hidden: false });
+  it("après son propre jet, et seulement s'il y a avec qui échanger", () => {
+    expect(offreAMontrer([l("ilse", null), l("brann", 12)], "ilse")).toBe(false);
+    expect(offreAMontrer([l("ilse", 8), l("brann", null)], "ilse")).toBe(false);
+    expect(offreAMontrer([l("ilse", 8), l("ogre", 12, false)], "ilse")).toBe(false);
+    expect(offreAMontrer([l("ilse", 8), l("brann", 12)], "ilse")).toBe(true);
   });
 });

@@ -117,7 +117,7 @@ Un archétype est une donnée, pas du code. Il porte une routine en créneaux :
 
 ### 4.2 Une liste de départ
 
-Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
+Personnel de lieu (aubergiste, servante), artisan, journalier, marchand établi, garde (tours de garde sur trois jours), prêtre, pilier de bar, joueur, enfant, vieillard, voyageur, marchand ambulant, messager, pèlerin, malfrat (actif la nuit), revendeur (de drogues, V4-217), noble. Une quinzaine suffit à démarrer ; un monde peut en ajouter, comme les pôles de psyché (`specs/psyche-pnj.md` §8).
 
 ### 4.3 La psyché teinte la routine
 

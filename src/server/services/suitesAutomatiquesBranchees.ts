@@ -21,6 +21,7 @@ export function brancherLesSuitesAutomatiques(): void {
       locale: s.locale,
       skipBudget: true,
       enchainee: true,
+      ...(s.nombresDuJet ? { nombresDuJet: s.nombresDuJet } : {}),
     });
     if (!suite.ok && suite.reason !== "target_filtered") console.error("Suite automatique non jouée", s.ruleKey, s.activationId, suite.reason);
   });

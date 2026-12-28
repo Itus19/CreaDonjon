@@ -39,11 +39,23 @@ Les plantes cultivées du catalogue de la nature (`specs/faune-et-flore.md` §3.
 
 Une ville dont les champs, la forêt ou la mine touchent une terre à forte empreinte magique (`specs/faune-et-flore.md` §3.8) produit une **denrée nommée altérée** : un vin, un grain, un fer, un bois à part. Tirée à graine fixe par monde, une par ville au plus, peu de villes par monde. Elle suit les calculs d'une denrée nommée ; sa propriété vient de la même table que les plantes altérées, avec les chiffres des règles. Dans l'histoire, elle enrichit la ville et attire les convoitises : une cause de guerres, de monopoles (§6) et de contrebande.
 
+**Telles qu'elles sont codées (V4-103).** Règles de construction, à relire par la rédaction.
+
+- **Où** : les villes des sources naturelles d'empreinte **forte** seulement, là depuis toujours, pour que l'histoire et le présent lisent la même liste. Quatre sur cinq en ont une, si elles produisent déjà la famille (3 sur 4 ou plus). Zéro à cinq villes par monde.
+- **Quoi** : un catalogue fermé (`src/core/economie/denreesAlterees.ts`), six natures : vin, blé, herbes, bois, fer, laine. Pour le vin et le blé, la teinte de la terre choisit la propriété ; les matières gardent leur usage en mieux. Une nature que le monde n'a pas encore passe avant.
+- **L'abondance** : 1 chez elle, moins ce que la route en use : abondante sur place, ordinaire à cinq jours, rare à dix, introuvable plus loin, où les cours n'en parlent pas.
+- **Les prix (maison)** : 200 po le lot de vin ou de blé, soit dix portions ; 25 po la portion à l'auberge ; 50 po le lot de matière, ce qu'il remplace dans un ouvrage.
+- **S'en servir** : un lot s'ouvre en dix portions, et une portion a les effets d'un pied altéré de même propriété. Un lot de matière se nomme dans l'ouvrage, comme un pied.
+- **Dans l'histoire** : la ville qui en produit est plus productive (+ 0,5), donc plus riche. Un État qui n'en a pas déclare plus volontiers la guerre au voisin qui en tient une (× 1,8) ; si rien ne pèse plus lourd, c'est la cause au journal (`convoitise`, avec la ville).
+- **En jeu** : l'auberge de la ville en sert (une semaine sur deux là où elle est ordinaire) ; près d'un tiers des rumeurs de prix, à portée des nouvelles, disent d'où elle vient.
+- Le monopole et la contrebande sur ces denrées viennent avec V4-87 et V4-88.
+
 ### 3.3 La famille « drogues » (Fable, 21 décembre, V4-213)
 
 Demande de l'auteur du 20 décembre. La liste des substances est `docs/economie/substances.md` ; l'histoire et les prix n'en connaissent qu'une famille, `drugs`.
 
 - **Ce qui en est** : les substances que les sociétés règlent d'ordinaire, c'est-à-dire celles dont la dépendance est moyenne ou sévère, les plantes à visions et les substances magiques. Les **excitants ordinaires** (thé, café, kola, tabac, bière, vin, `substances.md` §5) restent dans `drink` et `luxury` : ils ont un degré de dépendance pour les règles, pas de famille à part. Chaque substance du catalogue porte sa famille, comme tout objet.
+- **Tel que codé** (V4-217) : le catalogue est `data/nature/substances.json` (nom, origine, prise, famille ; ni effet, ni prix, ni dépendance). Le chanvre et le haschisch sont de la famille `drugs`, parce que les sociétés les règlent. La table `DROGUES_DU_BIOME` donne la production, et un test la compare à la flore. L'opium est une denrée nommée qui suit le pavot. Deux lots en gros, prix maison à valider en jouant : le pain d'opium (5 livres, 60 po) et le ballot de feuilles à mâcher (10 livres, 20 po).
 - **La production** suit les biomes de chaque plante au catalogue de la nature (V4-74) : une ville produit des drogues si une plante de la famille pousse ou se cultive dans sa région. Les préparations (opium, poudre de coca, liqueur verte) demandent en plus un atelier : une ville de plus de 2 000 âmes, ou la fabrication du personnage (V4-89). Les substances magiques ne viennent que des terres à forte empreinte (`specs/faune-et-flore.md` §3.8) et suivent les denrées altérées (§3.2).
 - **L'abondance** se calcule comme pour toute famille (§4). Une drogue se transporte bien : elle s'amenuise deux fois moins vite avec la distance que le grain, d'où des **routes de la drogue** longues, lisibles sur la carte du trafic (`specs/histoire-du-monde.md` §13.2).
 - **Des denrées nommées** peuvent en être (« la résine de tel pays »), dans la limite de la liste courte du §3.1 : une ou deux par monde, tirées à graine fixe.
@@ -130,6 +142,7 @@ Décision de l'auteur du 20 décembre : les drogues, les tripots, les maisons cl
 | Tenu par l'État | × 1,5 | faible (0,25) | recette forte | Une régie, des comptoirs officiels ; vendre à côté est un crime |
 | Interdit | rien en vente libre | fort (1) ; prix × 1,5 à × 3 selon la répression | rien ; la répression coûte | Tout passe par le marché noir ; peine si l'on est pris (V4-47) |
 
+- **Tel que codé** (V4-217, `src/core/worldgen/vice.ts`, `src/core/economie/prix.ts`) : la loi multiplie le prix des drogues après la rareté et la monnaie. Ce que l'État prend (taxe, permis, régie) ne revient pas à qui vend. Sous un interdit, la denrée quitte tout marché ouvert, à l'achat comme à la vente ; son prix devient celui du marché noir, × 1,5 à × 3 selon la stabilité de l'État. Une ville a le statut de son État ; une ville sans État laisse tout libre. **Sous le manteau** (`src/core/economie/comptoir.ts`) : une fumerie, ou une personne présente qui revend, tient un comptoir de drogues, loi ou pas ; sous un interdit, on y achète et on y revend au prix du marché noir, avec la reprise ordinaire (80 %). La recherche d'un marché noir pour les autres biens, le risque et les peines sont à V4-88.
 - **Qui choisit quoi** : le statut de départ vient des mœurs (V4-35) et de la religion ; il change par une réponse à une crise (V4-36), jamais par un dé nu. Un État endetté taxe ou prend la régie ; un État pieux ou à forte emprise interdit ; un État marchand encadre.
 - **Ce que la simulation garde et calcule** : `specs/histoire-du-monde.md` §13.5 (les deux parts par ville, la crise de la drogue, la guerre pour un commerce).
 - **Bornes** : les maisons closes ne concernent que des adultes ; le récit suit les réglages de contenu de la partie (V4-49, V4-50).

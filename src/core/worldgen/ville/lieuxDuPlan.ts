@@ -37,6 +37,10 @@ const QUARTIERS_VOULUS: Record<OccupantPlaceType | "maison", readonly (readonly 
   workshop: [["craftsmen"], ["slum", "gate"]],
   barracks: [["military", "castle"], ["gate"]],
   hermitage: [["farm", "countryside"]],
+  smoking_den: [["slum", "gate"], ["craftsmen"]],
+  gambling_house: [["merchant", "gate"], ["slum", "craftsmen"]],
+  brothel: [["gate", "slum"], ["merchant"]],
+  fighting_pit: [["slum"], ["gate", "craftsmen"]],
   maison: [["craftsmen", "merchant", "patriciate", "slum", "gate"]],
 };
 

@@ -97,6 +97,8 @@ export const castSpellSchema = z.object({
   // meme motif que `weaponDamageSchema.critical` — l'appelant le sait deja,
   // jamais recalcule ici.
   critical: z.boolean().default(false),
+  // V4-197 (Sorts psychiques) : tous les dégâts du sort dans ce type ; le service vérifie qu'une aptitude le permet.
+  convertTo: z.string().regex(/^[a-z]{1,20}$/).optional(),
 });
 
 export const spellAttackSchema = z.object({
