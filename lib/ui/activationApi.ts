@@ -38,6 +38,9 @@ export interface DemandeActivation {
   partage?: { parts?: Record<string, number> };
   /** V4-197 (Arme occulte) : la ligne du sac à lier ou à convoquer, et l'arme liée à laquelle on renonce ; le serveur revérifie le sac. */
   objetDuSac?: string;
+  /** V4-197 (Égide arcanique) : l'emplacement qu'une aptitude dépense, et la suite d'un sort (le niveau de son emplacement). */
+  emplacement?: number;
+  apresUnSort?: { niveau: number };
   renonce?: string;
   /** V4-197 (Chaos maîtrisé) : le dé gardé d'un double tirage, l'un des deux que le serveur a lancés. */
   tirageGarde?: number;
