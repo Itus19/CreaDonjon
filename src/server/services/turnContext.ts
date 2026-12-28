@@ -19,6 +19,9 @@ import type { Viewer } from "@/src/core/visibility";
 import { listDiscoveredEntityIds } from "@/src/server/services/discoveries";
 import { rueDuPlanCourant, rueDuRecit, type RueDeLaScene } from "@/src/core/worldgen/ville/marcheEnVille";
 import { buildTurnContext, type TurnContextInput, type TurnContextNpc, type TurnContextPlayer, type TurnContextQuest, type TurnContextOfferableQuest } from "@/src/core/ai/turnContext";
+import { contexteConteuse } from "@/src/core/ai/conteuse";
+import { CRANS_DU_RECIT } from "@/src/core/ai/cransDuRecit";
+import type { CranConte } from "@/src/core/campaigns/recit";
 import { npcAddressedBy } from "@/src/core/ai/npcAddressed";
 import { listDiscoveriesForUser } from "@/src/server/repos/entityDiscoveries";
 import { searchWikiPassages } from "@/src/server/ai/wikiSearch";
@@ -33,7 +36,7 @@ import { listFacetDiscoveries } from "@/src/server/repos/entityFacetDiscoveries"
 import { getWorldDefaultRulesetId } from "@/src/server/repos/worlds";
 import { resolveRuleNames } from "@/src/server/services/referenceChips";
 import { zPriceListBlockData } from "@/src/core/schemas/blocks/priceList";
-import { ligneDuMarcheFr } from "@/src/i18n/denreesFr";
+import { ligneDuMarcheFr, lignesDeLaSaisonFr } from "@/src/i18n/denreesFr";
 import { lotsPourLeRecit } from "@/src/server/services/comptoir";
 import { carteDeLaScene } from "@/src/server/services/marche";
 import { CURRENCY_ORDER, type Currency } from "@/src/core/rules/currency";
@@ -671,7 +674,7 @@ async function resolveRecentHistory(
   supabase: TypedClient,
   sessionId: string,
   fromEventId: string | null
-): Promise<{ narrations: string[]; playerActions: string[]; npcOutcomes: string[] }> {
+): Promise<{ narrations: string[]; narrationsDAvant: string[]; playerActions: string[]; npcOutcomes: string[] }> {
   const [events, annulations, regles] = await Promise.all([
     listRecentEventsByKinds(supabase, sessionId, ["narration", "player_action", "roll"], RECENT_NARRATIONS_KEPT * 3 + RECENT_PLAYER_ACTIONS_KEPT * 3),
     listRecentEventsByKind(supabase, sessionId, "system", 50),
@@ -679,11 +682,15 @@ async function resolveRecentHistory(
   ]);
   const defaits = undoneEventIds(annulations.map((e) => ({ id: e.id, seq: e.seq, kind: e.kind, actor: e.actor, payload: (e.payload as Record<string, unknown> | null) ?? {} })));
   const vivants = events.filter((e) => !defaits.has(e.id));
-  const narrations = vivants
-    .filter((e) => e.kind === "narration")
-    .slice(0, RECENT_NARRATIONS_KEPT)
-    .map((e) => (e.payload as { text?: unknown } | null)?.text)
-    .filter((text): text is string => typeof text === "string");
+  const textes = (rows: typeof vivants) =>
+    rows
+      .slice(0, RECENT_NARRATIONS_KEPT)
+      .map((e) => (e.payload as { text?: unknown } | null)?.text)
+      .filter((text): text is string => typeof text === "string");
+  const recits = vivants.filter((e) => e.kind === "narration");
+  const narrations = textes(recits);
+  // V4-17 : sans les récits de CE tour (« raconter autrement ») : la conteuse enchaîne sur ce qui précède, pas sur elle-même.
+  const narrationsDAvant = textes(recits.filter((e) => fromEventId === null || (e.payload as { from_event?: unknown } | null)?.from_event !== fromEventId));
   const courant = fromEventId ? vivants.find((e) => e.id === fromEventId) : undefined;
   const playerActions = vivants
     .filter((e) => (e.kind === "player_action" || e.kind === "roll") && e.id !== fromEventId && (courant === undefined || e.seq < courant.seq))
@@ -700,7 +707,7 @@ async function resolveRecentHistory(
     .filter((p) => p?.source === NPC_CHECK_SOURCE && Array.isArray(p.changes_text))
     .flatMap((p) => (p!.changes_text as unknown[]).filter((t): t is string => typeof t === "string"))
     .reverse();
-  return { narrations, playerActions, npcOutcomes };
+  return { narrations, narrationsDAvant, playerActions, npcOutcomes };
 }
 
 /**
@@ -840,7 +847,7 @@ function purseText(currency: Currency | null): string {
  */
 async function resolveMoney(
   supabase: TypedClient,
-  params: { worldId: string; playerEntityId: string; scene: SceneState | null }
+  params: { worldId: string; campaignId: string; playerEntityId: string; scene: SceneState | null }
 ): Promise<Pick<TurnContextInput, "purse" | "priceList" | "tab">> {
   if (!params.scene) return {};
   const locationId = params.scene.locationId;
@@ -852,7 +859,7 @@ async function resolveMoney(
   if (inventory && !inventory.success) console.error("Inventaire illisible, bourse omise du contexte", params.playerEntityId, inventory.error.issues);
   if (priceList && !priceList.success) console.error("Carte du lieu illisible, omise du contexte", locationId, priceList.error.issues);
 
-  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, offers: priceList.data.offers, scene: params.scene }) : null;
+  const carte = priceList?.success ? await carteDeLaScene(supabase, { worldId: params.worldId, campaignId: params.campaignId, carte: priceList.data, scene: params.scene }) : null;
 
   // V4-86 : devant un comptoir, une ligne de plus : les denrées en gros qui sortent de l'ordinaire.
   const lots = await lotsPourLeRecit(supabase, { worldId: params.worldId, scene: params.scene });
@@ -860,7 +867,7 @@ async function resolveMoney(
   return {
     purse: purseText(inventory?.success ? inventory.data.currency : null),
     priceList: carte || lots.length > 0
-      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lots]
+      ? [...(carte?.offers ?? []).slice(0, MAX_PRICE_LIST_LINES).map((o) => `${o.label} : ${formatTableEntryPrice(o.price) ?? ""}`), ...(carte?.ecarts ?? []).map(ligneDuMarcheFr), ...lignesDeLaSaisonFr(carte?.nature), ...lots]
       : [],
     tab: tabAt(params.scene, locationId).map((line) => `« ${line.label} », ${formatCpFr(line.priceCp)}, ${line.creditor ? `due à ${line.creditor}` : "due au lieu"}`),
   };
@@ -962,6 +969,8 @@ export async function buildSoloTurnContext(
     hints: string[];
     /** V3.2-100 — les PV max du personnage, quand l'appelant a déjà calculé sa fiche. */
     playerHpMax?: number | null;
+    /** V4-17 — le cran de l'IA conteuse : `text` est alors son contexte court (`contexteConteuse`). Absent : l'ancien récit structuré. */
+    conteuse?: CranConte;
   }
 ): Promise<SoloTurnContext> {
   const scene = await getSceneState(supabase, params.campaignId);
@@ -994,7 +1003,7 @@ export async function buildSoloTurnContext(
       today,
       scenesIntimes,
     }),
-    resolveMoney(supabase, { worldId: params.worldId, playerEntityId: params.playerEntityId, scene }),
+    resolveMoney(supabase, { worldId: params.worldId, campaignId: params.campaignId, playerEntityId: params.playerEntityId, scene }),
     scene
       ? resolveLocationPage(supabase, scene.locationId, lecteursDuTour(params.viewer, params.campaignId))
       : Promise.resolve({ description: null, rooms: [] as Room[], secret: null, lignes: [] }),
@@ -1004,13 +1013,15 @@ export async function buildSoloTurnContext(
     weatherP,
   ]);
   // V3.2-261 (ADR 0143) : les passages du wiki liés à l'action, pour le joueur seul (règle 11), en parallèle du reste.
-  const wikiPassagesP = scene && params.viewer.kind === "user" ? passagesDuWikiPourLeTour(supabase, { ...params, userId: params.viewer.userId, locationName: locationEntity?.name ?? "", exclude: [scene.locationId, params.playerEntityId, ...presents.npcs.map((n) => n.id)] }) : Promise.resolve([] as string[]);
+  // V4-17 : seulement si le cran les montre ; sinon l'appel d'embedding, un second modèle à charger, n'a pas lieu.
+  const wikiVoulu = !params.conteuse || CRANS_DU_RECIT[params.conteuse].sections.has("wiki");
+  const wikiPassagesP = wikiVoulu && scene && params.viewer.kind === "user" ? passagesDuWikiPourLeTour(supabase, { ...params, userId: params.viewer.userId, locationName: locationEntity?.name ?? "", exclude: [scene.locationId, params.playerEntityId, ...presents.npcs.map((n) => n.id)] }) : Promise.resolve([] as string[]);
   // V3.2-155 : un lieu de la carte proche que l'action nomme naît depuis la carte au lieu d'être inventé.
   // V3.2-225 (ADR 0139) : il n'est plus un lieu où la narration emmène d'un pas ; on n'y va qu'en voyageant.
   if (scene && params.viewer.kind === "user") {
     await lieuxDeLaCarteNommes(supabase, { worldId: params.worldId, userId: params.viewer.userId, campaignId: params.campaignId, scene, playerAction: params.playerAction });
   }
-  const recentNarrations = history.narrations;
+  const recentNarrations = params.conteuse ? history.narrationsDAvant : history.narrations;
   const locationDescription = locationPage.description;
   // V3.2-19 : les pièces connues ici, celles du wiki puis les esquisses de la scène ; et celle où l'on est.
   const roomSketchesHere = (scene?.roomSketches ?? []).filter((r) => r.locationId === scene?.locationId);
@@ -1098,7 +1109,7 @@ export async function buildSoloTurnContext(
   };
 
   const knownEntityIds = [...(locationEntity ? [locationEntity.id] : []), ...realNpcs.map((n) => n.id)];
-  return { text: buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates), absents };
+  return { text: params.conteuse ? contexteConteuse(input, params.conteuse) : buildTurnContext(input), npcIds: npcs.map((n) => n.id), knownEntityIds, recentNarrations, addressedNpcId, addressedIsQuestion, npcs, trueNames: presents.trueNames, moveTargets, schedulePlaceIds: [...(locationEntity ? [locationEntity.id] : []), ...moveTargets.map((l) => l.id)], wikiRooms: locationPage.rooms, locationName: locationEntity?.name ?? null, playerName: player?.name ?? null, offerableQuestIds: aConfier.map((q) => q.id), questSteps, intrigueStates, menaceStates, cityId: pageDeLaVille, intrigueTokens: touchedIntrigues(intrigueStates), absents };
 }
 
 /**

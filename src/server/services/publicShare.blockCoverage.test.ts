@@ -129,6 +129,11 @@ const SELF_CONTAINED: readonly BlockType[] = [
   // threat (V4-240) : l'état d'une menace (sa source, ses victimes par identifiant).
   // Toujours réservé au MJ, et écarté de la réponse publique avant tout filtrage.
   "threat",
+  // species et place_finds (V4-76) : ce que le personnage a trouvé, et la page du lieu
+  // ou de l'espèce par identifiant. Écartés de la réponse publique avant tout filtrage :
+  // un lien de partage nommerait un lieu que la visibilité de sa propre page cache.
+  "species",
+  "place_finds",
   // known_prices (V4-86) : denrées, niveaux, prix et dates que le personnage a
   // appris. Aucun identifiant d'entité ni secret du monde : la visibilité du bloc suffit.
   "known_prices",

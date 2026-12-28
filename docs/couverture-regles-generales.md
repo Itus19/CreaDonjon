@@ -65,7 +65,7 @@ Le SRD 5.2.1 ne contient ni bastions ni activités de temps mort autres que la f
 | Armure : sans formation, Force minimale, désavantage en Discrétion, temps pour l'enfiler | Jouée | la fiche dérivée les lit (`effetsDeLArmure`) : vitesse réduite de 3 m, désavantage en Discrétion, sans formation désavantage à tout d20 de Force et de Dextérité et aucun sort, bouclier sans formation sans CA ; rien n'est stocké. Le temps d'enfiler : V4-185. L'armure de mithral lève Force minimale et Discrétion (`armureSansGeneDuMithral`) | V4-93, V4-185, V4-189 |
 | Outils : test avec un outil, maîtrise, avantage si la compétence est maîtrisée, DD de l'entrée « Utilisation » | Jouée | `outils.ts` : maîtrise de l'outil (fiche dérivée `toolProficiencies`) ajoute le bonus, avantage si la compétence l'est aussi ; les 36 outils et leurs DD d'utilisation dans `data/srd/actions-2024.json` ; solo : les outils de voleur jouent sur le jet, plus sur le DD ; table : menu « Utiliser… » | V4-90 |
 | Capacité de charge | Jouée | `encumbrance.ts` | — |
-| Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts` | V4-80 |
+| Nourriture, boisson, logement | Jouée | `priceList.ts`, `survival.ts`, `carteDuPays.ts` | — |
 | Faim et soif | Jouée | `survival.ts` (V3.2-106) | — |
 | Montures et véhicules en voyage | Jouée | `src/core/voyage` (ADR 0139) | — |
 | Train de vie (dépenses par jour) | Jouée | `trainDeVie.ts` : réglage de la partie, dû jour par jour, réglé toutes les sept nuits, la nuit d'auberge déduite, une bourse courte fait vivre au palier payable ; le palier vécu va au récit (V4-97) | — |

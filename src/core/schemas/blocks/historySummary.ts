@@ -121,6 +121,12 @@ export const zHistoryPresent = z.object({
   traces: z.array(z.tuple([zId, z.array(z.tuple([z.number().int().min(0).max(CLES_DE_TRACES.length - 1), zAnnee, z.number().int().min(0).max(CRISES.length - 1), z.union([z.literal(0), z.literal(1)])])).max(TRACES_MAX)])).max(5_000).optional(),
   /** V4-40 — les terres qui ont cédé et ne se sont pas remises : `[ville, rang dans NATURES_DE_RUINE, année]`. */
   land: z.array(z.tuple([zId, z.number().int().min(0).max(NATURES_DE_RUINE.length - 1), zAnnee])).max(5_000).optional(),
+  /**
+   * V4-79 (specs/faune-et-flore.md §6) — le gibier et les prédateurs autour
+   * d'une ville, `[ville, gibier, prédateurs]` en dixièmes (10 : l'ordinaire) ;
+   * une ville absente est à l'ordinaire. Absent d'un résumé écrit avant.
+   */
+  nature: z.array(z.tuple([zId, z.number().int().min(0).max(20), z.number().int().min(0).max(20)])).max(5_000).optional(),
 });
 export type HistoryPresent = z.infer<typeof zHistoryPresent>;
 

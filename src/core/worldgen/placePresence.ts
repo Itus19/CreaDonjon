@@ -1,4 +1,5 @@
 import { infoboxValueText, type InfoboxEntry } from "../schemas/blocks/infobox";
+import type { PriceListShop } from "../schemas/blocks/priceList";
 import type { SettlementBlockData, SettlementWealth, SettlementZone } from "../schemas/blocks/settlement";
 import { archetypeParCle } from "./archetypes";
 import type { Occupant, OccupantPlaceType } from "./occupants";
@@ -47,6 +48,18 @@ function placeTypeIn(text: string): OccupantPlaceType | null {
 export function placeTypeOf(name: string, entries: readonly InfoboxEntry[]): OccupantPlaceType | null {
   const typeEntry = entries.find((e) => normalize(e.label) === "type");
   return (typeEntry ? placeTypeIn(infoboxValueText(typeEntry.value)) : null) ?? placeTypeIn(name);
+}
+
+const MOTS_D_HERBORISTERIE = /\b(herborister\w*|herboristes?|apothicaire\w*|(etal|echoppe|marche|boutique) (aux|d|des|de) (herbes|simples))\b/;
+
+/** V4-80 — l'étal que tient un lieu, d'après son infobox puis son nom ; `null` : une table, ou un lieu qui n'en tient pas. */
+export function etalDuLieu(name: string, entries: readonly InfoboxEntry[]): PriceListShop | null {
+  const type = placeTypeOf(name, entries);
+  if (type === "inn" || type === "tavern") return null;
+  const entree = entries.find((e) => normalize(e.label) === "type");
+  const texte = normalize(`${entree ? infoboxValueText(entree.value) : ""} ${name}`).replace(/[^a-z]+/g, " ");
+  if (MOTS_D_HERBORISTERIE.test(texte)) return "herbalist";
+  return type === "market" ? "market" : null;
 }
 
 const ZONES: Record<string, SettlementZone> = { bourg: "bourg", village: "bourg", hameau: "bourg", ville: "ville", cite: "ville", capitale: "capitale" };

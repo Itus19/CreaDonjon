@@ -2,7 +2,7 @@
 
 **Statut :** liste rédigée par Fable le 9 décembre 2026 (V4-72), relue et validée par l'auteur le même jour. Retouche V4-74 : six plantes ont des périodes de plus (églantier, cochléaire, harmal, grande ciguë, lédon, ciguë aquatique) pour que chaque biome ait de quoi manger, se soigner et s'empoisonner à chaque saison. Format : `specs/faune-et-flore.md` §3.3. Ce document est la source de `data/nature/flore.json` (V4-74).
 
-- **200 plantes sauvages** et **37 plantes cultivées**, toutes des espèces réelles. Chaque identifiant Wikidata a été vérifié le 9 décembre 2026 par le nom latin (propriété « nom scientifique du taxon »).
+- **203 plantes sauvages** (200 à l'origine, trois champignons ajoutés le 27 décembre 2026 par V4-76, là où une réserve n'avait aucune espèce) et **37 plantes cultivées**, toutes des espèces réelles. Chaque identifiant Wikidata a été vérifié le 9 décembre 2026 par le nom latin (propriété « nom scientifique du taxon »).
 - Les noms sont les noms réels : en jeu, chaque monde tire son propre nom, et la page garde le rappel « Dans notre monde : … » (spec §3.7).
 - Les signes et les usages sont écrits pour le jeu, dans nos mots. Un usage ne porte aucun chiffre : les effets viennent des règles (V4-77).
 - Une plante est rangée sous son premier biome ; la colonne « Aussi dans » dit les autres. « Climat » restreint une plante aux contrées chaudes, tempérées ou froides quand le biome ne suffit pas (un marais peut être tropical ou glacé).
@@ -18,14 +18,14 @@
 | Désert froid | `cold_desert` | 16 |
 | Savane | `savanna` | 24 |
 | Prairie | `grassland` | 29 |
-| Forêt tropicale à saison sèche | `tropical_seasonal_forest` | 25 |
+| Forêt tropicale à saison sèche | `tropical_seasonal_forest` | 26 |
 | Forêt tempérée de feuillus | `temperate_deciduous_forest` | 41 |
-| Forêt tropicale humide | `tropical_rainforest` | 26 |
+| Forêt tropicale humide | `tropical_rainforest` | 28 |
 | Forêt humide tempérée | `temperate_rainforest` | 19 |
-| Taïga | `taiga` | 35 |
-| Toundra | `tundra` | 22 |
+| Taïga | `taiga` | 36 |
+| Toundra | `tundra` | 23 |
 | Glacier | `glacier` | 4 |
-| Marais et zones humides | `wetland` | 29 |
+| Marais et zones humides | `wetland` | 30 |
 
 `glacier` est presque nu, c'est voulu : on n'y trouve rien à manger. `marine` ne compte que les côtes ; le poisson et les coquillages sont dans la faune (V4-73).
 
@@ -220,6 +220,8 @@ On y trouve aussi : ortie, pissenlit, achillée millefeuille, plantain, milleper
 | Goyavier | *Psidium guajava* | Q166843 | fruits | forêt tropicale à saison sèche |  |  | saison des pluies | commune | fruit | comestible | petit arbre à l'écorce lisse qui pèle, fruits verts ou jaunes très parfumés |  |
 | Palmier à huile | *Elaeis guineensis* | Q165403 | fruits |  |  |  | toute l'année | commune | fruit, sève | comestible | palmier trapu, lourds régimes de fruits rouge-noir, huile rouge |  |
 | Noyer d'Amazonie | *Bertholletia excelsa* | Q81671 | fruits |  |  |  | saison des pluies | peu commune | noix | comestible | arbre immense, boules dures comme du bois pleines de noix à trois angles |  |
+| Pleurote rose | *Pleurotus djamor* | Q799214 | champignons | forêt tropicale à saison sèche |  |  | saison des pluies | commune | chapeau | comestible | éventails roses superposés sur un tronc couché, lames serrées, qui pâlissent en vieillissant |  |
+| Oreille des bois | *Auricularia cornea* | Q10422716 | champignons |  |  |  | toute l'année | commune | chapeau | comestible | oreilles brunes et élastiques collées aux branches mortes, veloutées au dos |  |
 
 On y trouve aussi : cocotier, mancenillier, fromager, bambou, jacquier, gingembre, poivrier, cannelier, taro sauvage.
 
@@ -265,6 +267,7 @@ On y trouve aussi : ortie, cèpe, girolle, digitale, if.
 | Amanite vireuse | *Amanita virosa* | Q472817 | champignons | forêt tempérée de feuillus |  |  | été, automne | rare | chapeau | toxique | champignon tout blanc, chapeau en cloche, pied pelucheux sorti d'un sac ; mortel | rosé des prés |
 | Aconit tue-loup | *Aconitum lycoctonum* | Q158040 | herbes |  |  |  | été | peu commune | racine | toxique | épis de fleurs jaune pâle en casque allongé |  |
 | Rhodiole | *Rhodiola rosea* | Q161665 | racines et pousses | toundra |  | montagne | été | rare | racine | médicinale | touffe charnue à fleurs jaunes sur les rochers, racine qui sent la rose ; redonne des forces |  |
+| Bolet rude | *Leccinum scabrum* | Q628977 | champignons | toundra, marais et zones humides |  |  | été, automne | commune | chapeau | comestible | chapeau brun-gris, pied élancé piqueté d'écailles noires, toujours près d'un bouleau |  |
 
 On y trouve aussi : caragana, achillée millefeuille, cèpe, girolle, amanite tue-mouches, fraise des bois, gyromitre, aconit napel, fougère à l'autruche, matsutake, usnée barbue, lichen des rennes, plaquebière, camarine noire, busserole, angélique, canneberge, sphaigne.
 

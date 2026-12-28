@@ -5,6 +5,7 @@ import { idOf } from "./journal";
 import { CLES_DE_TRACES, CRISES } from "../../reponses";
 import { moresAuRang } from "./moeurs";
 import { tracesDeLaVille } from "./reponses";
+import { natureAuRang } from "./nature";
 
 /**
  * V3.2-193 (spec §7.2, lignes directrices) — le résumé compact de l'histoire,
@@ -216,5 +217,14 @@ export function presentDeLaSimulation(sim: Pick<Simulation, "state" | "monde" | 
     return since === null ? [] : [[siteId, monde.nature[i], since] as [string, number, number]];
   });
 
-  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}) };
+  // V4-79 : le gibier et les prédateurs des pays qui s'écartent de l'ordinaire.
+  const nat = state.nature;
+  const nature: NonNullable<HistorySummary["present"]>["nature"] =
+    nat &&
+    monde.siteIds.flatMap((siteId, i) => {
+      const rang = state.sites[i].founded ? natureAuRang(nat, i) : null;
+      return rang === null ? [] : [[siteId, ...rang] as [string, number, number]];
+    });
+
+  return { towns, states, regions, wars, ...(mores ? { mores } : {}), ...(nature ? { nature } : {}), ...(traces ? { traces } : {}), ...(land && land.length > 0 ? { land } : {}) };
 }

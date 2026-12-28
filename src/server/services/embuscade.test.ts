@@ -82,6 +82,7 @@ const params = (perceptionPassive: number, attaque = true) => ({
   genre: "bete" as const,
   terrain: "forest" as const,
   danger: "normal" as const,
+  pays: { betes: [{ key: "wolf", xp: 50, nom: "Loup", espece: "wolf" }], contree: "s1", joursParAn: 365 },
   seed: 12,
   pcLevel: 1,
   perceptionPassive,
@@ -108,6 +109,13 @@ describe("faireSurgirLaRencontre (V3.2-227)", () => {
     expect(base.participants.slice(1).every((p) => !p.isAlly && p.initiative !== undefined)).toBe(true);
     expect(base.scene.activeCombatId).toBe("combat");
     expect(Object.values(base.scene.combatMinds?.esprits ?? {}).every((e) => e.but === "vaincre")).toBe(true);
+  });
+
+  it("V4-78 : la scène retient les bêtes et leur contrée ; hors de mesure, la bête passe son chemin", async () => {
+    const r = await faireSurgirLaRencontre(supabase, params(10));
+    expect(base.scene.betes).toEqual({ contree: "s1", joursParAn: 365, creatures: r.creatures.map((entityId) => ({ entityId, espece: "wolf" })) });
+    const ours = await faireSurgirLaRencontre(supabase, { ...params(10), pays: { betes: [{ key: "polar-bear", xp: 450, nom: "Ours polaire" }], contree: "s1", joursParAn: 365 } });
+    expect(ours).toEqual({ faits: ["La bête observe un moment, puis s'éloigne."], creatures: [], noms: [], combat: false });
   });
 
   it("une Perception passive très haute n'est jamais surprise", async () => {
