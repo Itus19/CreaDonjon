@@ -54,4 +54,4 @@ V4-20 passe avant V4-17 : sans lui, on ne peut plus se déplacer en rôle « con
 | [V4-228](228-le-moteur-dresse-les-sujets-et-decide.md) | ☐ | Opus | sans | Parler à un présent : le moteur dresse les sujets et décide de la réponse (lignes directrices : Fable) |
 | [V4-229](229-les-repliques-des-presents.md) | ☐ | Opus | sans | Les répliques des présents : des gabarits qui parlent comme la personne (lignes directrices : Fable) |
 | [V4-230](230-l-ecran-de-conversation.md) | ☐ | Sonnet | sans | L'écran de conversation : choisir un sujet, lire la réponse |
-| [V4-242](242-les-suites-d-un-jet-encaisse.md) | ☐ | Opus | sans | Les suites du tour se jouent aussi après un jet |
+| [V4-242](242-les-suites-d-un-jet-encaisse.md) | ☑ | Opus | sans | Les suites du tour se jouent aussi après un jet |

@@ -85,13 +85,14 @@ const signed = (n: number) => (n >= 0 ? `+${n}` : `−${Math.abs(n)}`);
 /**
  * La fiche qu'un jet regarde (V3.2-50, V3.2-109, V3.2-116) : celle de la cible
  * (`entity:<id>`, ou l'entité d'un participant de ce combat) ; sans cible, le
- * seul autre présent de la pièce, ou le lieu lui-même s'il n'y a personne.
+ * seul autre présent de la pièce, ou le lieu lui-même s'il n'y a personne ou
+ * si la phrase le nomme (« je fouille la pièce », V4-242).
  * V3.2-277 : partagée par la révélation et le DD fin d'une fouille, pour que
  * les deux regardent la même chose.
  */
 async function cibleDuJet(
   supabase: TypedClient,
-  params: { campaignId: string; actorEntityId: string; targetId: string | null }
+  params: { campaignId: string; actorEntityId: string; targetId: string | null; text?: string }
 ): Promise<{ entityId: string; lieuFouille: SceneState | null } | null> {
   // V3.2-126 : la scène, quand on fouille le lieu lui-même (ses indices ont une place dans la pièce).
   let lieuFouille: SceneState | null = null;
@@ -103,10 +104,12 @@ async function cibleDuJet(
   if (!entityId && !params.targetId) {
     const scene = await getSceneState(supabase, params.campaignId);
     const here = scene ? [...new Set(presentsIci(scene).map((p) => p.entityId))].filter((id) => id !== params.actorEntityId) : [];
-    if (here.length === 1) entityId = here[0]!;
+    // V4-242 : « je fouille toute la pièce » nomme le lieu, même si quelqu'un s'y trouve.
+    const nommeLaPiece = scene !== null && readSearchScope(params.text ?? "", motsDeLaPiece(scene)) === "room";
+    if (here.length === 1 && !nommeLaPiece) entityId = here[0]!;
     // V3.2-109 : personne d'autre dans la pièce, on fouille le lieu lui-même (les indices d'une intrigue y sont posés).
     // V3.2-116 : le lieu seul, jamais ceux qui le contiennent : un indice ne se dévoile qu'à portée des sens.
-    else if (here.length === 0 && scene?.locationId) {
+    else if ((here.length === 0 || nommeLaPiece) && scene?.locationId) {
       entityId = scene.locationId;
       lieuFouille = scene;
     }
@@ -222,7 +225,7 @@ export async function revealCluesFromCheck(
   if (!kind) return none;
   if (!(await isWorldAdmin(supabase, { worldId: params.world.id, userId: params.callerId }))) return none;
 
-  const cible = await cibleDuJet(supabase, { campaignId: params.campaignId, actorEntityId: params.actorEntityId, targetId: intent.target_id ?? null });
+  const cible = await cibleDuJet(supabase, { campaignId: params.campaignId, actorEntityId: params.actorEntityId, targetId: intent.target_id ?? null, text: params.text });
   if (!cible) return none;
   const { entityId, lieuFouille } = cible;
 

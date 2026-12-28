@@ -33,6 +33,19 @@ vi.mock("@/src/server/services/npcKnowledge", () => ({ observePcAtSight: () => e
 vi.mock("@/src/server/services/reputation", () => ({ entendreParlerDuPersonnage: () => etape("rumeurs", 0)() }));
 vi.mock("@/src/server/services/comptoir", () => ({ negoceApresTour: () => etape("commerce", { facts: ["on parle du sel"], sceneARelire: false })() }));
 vi.mock("@/src/server/services/presentsDuTour", () => ({ presentsDuTour: () => etape("gestes", { faits: ["Mabelle essuie une chope"], sceneARelire: true })() }));
+const { notees, piegesVus } = vi.hoisted(() => ({ notees: [] as string[][], piegesVus: [] as { aBouge: boolean; detail?: unknown }[] }));
+vi.mock("@/src/server/services/suitesAuJournal", () => ({
+  noterLesSuites: async (_s: unknown, p: { faits: string[] }) => {
+    if (echoue.has("journal")) throw new Error("échec simulé : journal");
+    notees.push([...p.faits]);
+  },
+}));
+vi.mock("@/src/server/services/piegesSolo", () => ({
+  piegesApresTour: async (_s: unknown, p: { aBouge: boolean; detail?: unknown }) => {
+    piegesVus.push(p);
+    return [];
+  },
+}));
 vi.mock("@/src/server/services/pcConcealment", () => ({ applyPcConcealment: () => etape("dissimulation", "caché")() }));
 vi.mock("@/src/server/services/soloScene", () => ({
   discoverWhoIsHere: () => etape("decouverte", 2)(),
@@ -63,7 +76,7 @@ function params(surcharge: Partial<ParamsApresTour> = {}): ParamsApresTour {
     eventId: "ev",
     reponseQuete: null,
     aTerre: false,
-    negociationAutomatique: false,
+    negociation: null,
     marchandage: null,
     indicesRemarques: [],
     ...surcharge,
@@ -75,6 +88,8 @@ const fin = (nom: string) => journal.indexOf(`fin ${nom}`);
 
 beforeEach(() => {
   journal.length = 0;
+  notees.length = 0;
+  piegesVus.length = 0;
   echoue = new Set();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -119,7 +134,7 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
   it("les quêtes d'intrigue s'ouvrent après les quêtes (même bloc), dans l'ordre réponse, négociation, abandon, échecs", async () => {
     await jouerApresTour(
       supabase,
-      params({ reponseQuete: { blockId: null, decision: "accept" }, negociationAutomatique: true, text: "j'abandonne la quête" })
+      params({ reponseQuete: { blockId: null, decision: "accept" }, negociation: { marge: 0 }, text: "j'abandonne la quête" })
     );
     // Avec une réponse à l'offre, l'abandon par la phrase n'a pas lieu (comme avant).
     expect(debut("negociation")).toBeGreaterThan(fin("reponse"));
@@ -146,7 +161,7 @@ describe("jouerApresTour — l'ordre des dépendances", () => {
 
 describe("jouerApresTour — le résultat du tour", () => {
   it("les faits s'ajoutent dans l'ordre d'avant : quêtes, indices, pistes, dissimulation, commerce, gestes", async () => {
-    const p = params({ negociationAutomatique: true });
+    const p = params({ negociation: { marge: 0 } });
     await jouerApresTour(supabase, p);
     expect(p.result.record.facts).toEqual(["fait du tour", "négocié", "échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel", "Mabelle essuie une chope"]);
   });
@@ -170,5 +185,21 @@ describe("jouerApresTour — le résultat du tour", () => {
     expect(p.result.record.facts).toContain("échec de quête");
     expect(p.result.record.facts).not.toContain("indice");
     expect(p.result.record.facts).not.toContain("caché");
+  });
+
+  it("V4-242 : les faits des suites sont gardés au journal, sans ceux du tour ni des présents, qui y sont déjà", async () => {
+    const p = params();
+    await jouerApresTour(supabase, p);
+    expect(notees).toEqual([["échec de quête", "indice", "quête d'intrigue", "caché", "on parle du sel"]]);
+    echoue = new Set(["journal"]);
+    const q = params();
+    await jouerApresTour(supabase, q);
+    expect(q.result.record.facts).toContain("indice");
+  });
+
+  it("V4-242 : entrer quelque part, tel que le moteur le dit depuis V4-20, fait jouer un piège au sol", async () => {
+    await jouerApresTour(supabase, params({ sceneARelire: true }));
+    await jouerApresTour(supabase, params());
+    expect(piegesVus.map((x) => x.aBouge)).toEqual([true, false]);
   });
 });

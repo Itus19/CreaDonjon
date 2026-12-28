@@ -516,7 +516,7 @@ function ficheEncoreJuste(kind: IntentChoice["kind"]): boolean {
  * d'une attaque qui a touche, que l'ecran doit maintenant montrer.
  */
 /** Ce qu'un encaissement rend : le tour joué, une fenêtre de réaction ouverte (V3.1-216), ou un refus. */
-export type EncashedTurn = (TurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
+export type EncashedTurn = (ServerTurnOutcome & { chained: PendingRequest | null }) | { window: string } | { error: ResolveIntentErrorReason };
 
 export async function playEncashedTurn(
   supabase: TypedClient,
@@ -600,7 +600,7 @@ async function finishEncashedTurn(
   reactors: readonly string[],
   /** V4-137 : les faits joués par la fenêtre de réaction, dits avec ceux du geste. */
   faitsDeLaFenetre: readonly string[] = []
-): Promise<TurnOutcome & { chained: PendingRequest | null }> {
+): Promise<ServerTurnOutcome & { chained: PendingRequest | null }> {
   const intent = outcome.record.detail.intent as { text: string; kind: PendingRequestKind };
   // Les degats chaines par une attaque qui a touche ne sont pas une action
   // a part : ils ne rouvrent pas le tour, ne depensent rien, ne font pas
