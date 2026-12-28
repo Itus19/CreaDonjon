@@ -22,6 +22,7 @@ vi.mock("@/src/server/services/worlds", () => ({ getCalendar: async () => DEFAUL
 vi.mock("@/src/server/services/tableSettings", () => ({ readGameSeed: async () => monde.graine }));
 vi.mock("@/src/server/repos/campaigns", () => ({ listPcEntityIdsForWorld: async () => ["defunt", "autre-pj"] }));
 vi.mock("@/src/server/repos/entities", () => ({
+  listEntitiesByIds: async () => [],
   listEntitiesByKinds: async (_s: unknown, worldId: string, kinds: string[]) => {
     ecrits.push(`lit:${worldId}:${kinds.join(",")}`);
     if (kinds.includes("world_timeline")) return monde.frise ? [{ id: "frise" }] : [];
@@ -29,11 +30,12 @@ vi.mock("@/src/server/repos/entities", () => ({
   },
 }));
 vi.mock("@/src/server/repos/blocks", () => ({
-  listBlocksByTypeForEntities: async (_s: unknown, ids: string[], type: string) =>
-    type === "settlement"
-      ? ids.filter((id) => id === "page-berton").map((id) => ({ id: "ville-berton", entity_id: id, version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: MONDE_ESSAI.sites.find((x) => x.id === "v-berton")!.settlement }))
-      : ids.filter((id) => ["vieux", "jeune", "jeune2"].includes(id)).map((id) => ({ id: `fiche-${id}`, entity_id: id, version: 1, display: {}, visibility_level: "public", visibility_scope_id: null, data: { age: id === "vieux" ? 400 : 20, ...(id === "jeune" ? { family_name: "Brandt" } : {}) } })),
-  listBlocksByTypesForEntities: async () => [
+  listBlocksByTypeForEntities: async (_s: unknown, ids: string[]) =>
+    ids.filter((id) => ["vieux", "jeune", "jeune2"].includes(id)).map((id) => ({ id: `fiche-${id}`, entity_id: id, version: 1, display: {}, visibility_level: "public", visibility_scope_id: null, data: { age: id === "vieux" ? 400 : 20, ...(id === "jeune" ? { family_name: "Brandt" } : {}) } })),
+  listBlocksByTypesForEntities: async (_s: unknown, ids: string[], types: string[]) =>
+    types.includes("settlement")
+      ? ids.filter((id) => id === "page-berton").map((id) => ({ id: "ville-berton", entity_id: id, block_type: "settlement", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: MONDE_ESSAI.sites.find((x) => x.id === "v-berton")!.settlement }))
+      : [
     { id: "gen", block_type: "generated_world", version: 1, display: {}, visibility_level: "gm", visibility_scope_id: null, data: { __v: 1, world: monde.world, places: [{ siteId: "v-berton", entity: { kind: "entity", id: "page-berton" } }], factions: [], ...(monde.simulation ? { simulation: monde.simulation } : {}) } },
     { id: "bloc-frise", block_type: "timeline", version: 3, display: {}, visibility_level: "public", visibility_scope_id: null, data: { __v: 1, entries: [
       { id: "history:house:orsel:s-grania", date: an(200), kind: "founding", title: houseTitle("Orsel"), summary: "", visibility: { level: "gm", scopeId: null } },
@@ -58,7 +60,12 @@ vi.mock("@/src/server/services/blocks", () => ({
 vi.mock("@/src/server/repos/relations", () => ({
   listFamilyRelationsForWorld: async () => [{ id: "r1", source_entity_id: "jeune", target_entity_id: "jeune2", relation_type: "married_to" }],
   listRelationsOfTypeFromSources: async () => [],
+  listRelationsOfTypesToTargets: async () => [],
+  listRelationsOfTypesFromSources: async () => [],
+  listNotablePostsOf: async () => [],
 }));
+vi.mock("@/src/server/repos/pcDeeds", () => ({ listPcDeedsSince: async () => [] }));
+vi.mock("@/src/server/services/afflictionsEnBase", () => ({ effetsDesPorteurs: async () => [] }));
 vi.mock("@/src/server/services/relations", () => ({
   addRelation: async (_s: unknown, p: { sourceEntityId: string; targetEntityId: string; relationType: string }) => {
     ecrits.push(`lien:${p.relationType}:${p.sourceEntityId}:${p.targetEntityId}`);

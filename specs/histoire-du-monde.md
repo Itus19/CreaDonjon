@@ -438,7 +438,7 @@ Une **bande** est un objet gardé : identifiant, genre (brigands, pirates, merce
 - **Une cour abolit aussi d'elle-même** quand ses mœurs tiennent à la liberté et à l'entraide, d'autant plus que l'idée lui est venue d'ailleurs. Un vainqueur endetté qui avait aboli rétablit la servitude huit fois sur cent (`servitude_restored`).
 - **Au présent**, `present.bondage` garde la loi de chaque État et les villes où des gens sont tenus ou vendus ; `history_present.bondage` du bloc Ville en reçoit la sienne. Le marché est `open`, `hidden` (la loi l'interdit ou ferme les yeux, et des captifs y passent) ou `none`.
 - **De près**, `statutDeLaPersonne` tire à graine fixe, chez les adultes seulement : tenu·e par quelqu'un (à la part de la ville), serf, affranchi·e, ancien·ne captif·ve, marchand·e de gens, maître. Qui tient un lieu n'est jamais tenu par personne. Le récit reçoit, au MJ seul, la loi du lieu et le statut de deux présents au plus.
-- **Ce qui attend d'autres tickets** : les raids viennent des villes qui vivent de pillage (trace `raiding`) en attendant les bandes (V4-216) ; V4-88 lira `market: "hidden"` ; V4-39 affinera la loi de départ par les classes ; le fait `captifs_liberes` se branche quand V4-220 est fusionné.
+- **Ce qui attend d'autres tickets** : les raids viennent des villes qui vivent de pillage (trace `raiding`) en attendant les bandes (V4-216) ; V4-88 lira `market: "hidden"` ; V4-39 affinera la loi de départ par les classes . Le fait `captifs_liberes` (V4-220) fait baisser la part de gens tenus.
 
 **La drogue et la servitude.** La servitude enrichit la ville, pas les gens qu'elle tient : pour la consommation de drogues (§13.5), la part asservie s'ajoute à la misère de la ville. Sans cela, le banc trouvait deux fois moins de villes droguées.
 
@@ -478,6 +478,14 @@ L'héritage devient **vivant** : à chaque pas annuel et à chaque rattrapage, p
 - **Ce qui compte** : un fait ne s'écrit qu'au-dessus d'un seuil (un notable et non un passant ; 1 % de la richesse annuelle de la ville ; 5 % de ses réserves ; un cumul de 10 points sur un agrégat dans l'année). Les faits de même genre et de même sujet dans la même année se cumulent en un seul : la liste reste courte (deux cents au plus, les plus légers tombent).
 - **Le passage** : au début du pas annuel, avant le climat, une étape `faits` applique les faits en attente, triés par identifiant, puis les retire dans la même écriture que l'instantané. Toutes les couches de l'année réagissent donc à l'état déjà changé. Le rattrapage d'une ville n'applique que ses faits locaux (réserves, richesse, captifs, fléau). Chaque fait appliqué entre au journal avec la cause `personnage` (ou `vie_du_monde` pour un choc de régime venu d'un événement de la ville), et `because` vers ce qu'il déclenche.
 - **Deux garanties**, chacune avec son test : sans fait en attente, le pas est le même qu'avant, au chiffre près ; les mêmes faits sur le même instantané donnent le même monde.
+
+**Ce que V4-220 a fixé en codant.**
+
+- **Une fois, par l'année.** Un fait porte son année et seul le pas de cette année l'applique : l'instantané connaît sa dernière année simulée, donc rien ne repasse, même quand la liste s'écrit ailleurs. Le rattrapage note la part déjà comptée (`rattrapage.faits`), le pas annuel ne fait que le reste.
+- **Le seuil se lit à l'application**, pas à l'écriture : dix ventes modestes finissent par peser.
+- **Trois sources** : la scène (argent, réserves, fléau), le bloc `regime` (`shocks`), et ce que la base garde déjà (`pc_deeds`, dates de mort).
+- **Un haut fait** entre dans la frise ; il n'est pas encore candidat aux légendes, qui ne se calculent qu'à la naissance du monde.
+- **Les bandes et les captifs** sont dans la liste, sans effet avant V4-216 et V4-219.
 
 ### 13.9 Cibles de réglage et budget
 

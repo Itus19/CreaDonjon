@@ -16,6 +16,7 @@ import { lieuEnResume, lieuxDAventureOf } from "./lieuxAventure";
 import { effacementsOf, faitsDesDeuxCamps } from "./memoire";
 import { idOf, toHistoryEvent } from "./sim/journal";
 import { mondeDuTamis, notesDeCause, PLAFOND_PAR_DEFAUT, sift } from "./sim/tamis";
+import type { GenreDeFait, RangDeNotable } from "./sim/faits";
 import { aLaFin, runSimulationParSiecles, type AvancementDuCalcul } from "./sim/pas";
 import { richessesDuPresent } from "./sim/economie";
 import { resumeDeLHistoire } from "./sim/resume";
@@ -194,6 +195,11 @@ export type HistoryEvent =
       reason: RaisonDeCrise | null;
       siteIds: string[];
     }
+  /**
+   * V4-220 (spec §13.8) — un fait de la partie que l'histoire a pris en compte
+   * (`sim/faits.ts`). Jamais dans une histoire d'avant le présent.
+   */
+  | { kind: "played_fact"; year: number; factId: string; fact: GenreDeFait; siteId: string | null; stateId: string | null; force: number; rank: RangDeNotable | null; title: string | null }
   /** V4-48 — le trésor d'un État passe sous zéro : une ville lui prête. */
   | { kind: "debt"; year: number; stateId: string; lenderSiteId: string }
   /** V4-48 — un État endetté commence à mettre moins de métal dans ses pièces : les prix vont monter. */
@@ -312,11 +318,12 @@ const KIND_ORDER: Record<HistoryEvent["kind"], number> = {
   power_rise: 42,
   power_end: 43,
   edict: 44,
-  servile_revolt: 45,
-  abolition: 46,
-  servitude_restored: 47,
-  institution_founded: 48,
-  institution_ended: 49,
+  played_fact: 45,
+  servile_revolt: 46,
+  abolition: 47,
+  servitude_restored: 48,
+  institution_founded: 49,
+  institution_ended: 50,
 };
 
 function presentClimate(series: readonly number[]): Chronicle["climate"] {

@@ -215,6 +215,15 @@ describe("contexteConteuse", () => {
   });
 });
 
+describe("les traits physiques des présents (V4-31)", () => {
+  it("partent à tous les crans, en quelques mots", () => {
+    for (const cran of CRANS) {
+      const contexte = contexteConteuse(tour({ npcs: [{ ...bram, traits: "cheveux roux, yeux gris" }] }), cran);
+      expect(contexte).toContain("[physique : cheveux roux, yeux gris]");
+    }
+  });
+});
+
 describe("contexteQuestionMj (V4-19)", () => {
   const question = { question: "Combien de PV me reste-t-il ?", derniersFaits: ["Perrin perd 3 PV."] };
 

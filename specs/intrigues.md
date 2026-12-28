@@ -576,7 +576,7 @@ Une alliance relie deux maisons de villes différentes : l'intrigue germe dans u
 
 ### 19.1 Le tamis du présent (V4-222)
 
-Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Tant que V4-222 n'est pas fait, le contact ordinaire du §6 suffit.
+Le tamis ne crée rien : il choisit. Les torts et les intrigues de suite lui arrivent comme des faits avec leur cause ; une chaîne est un fil tout fait, dont l'identifiant est celui de son tort le plus ancien, et « une suite de ses propres faits » y pèse le plus lourd (`specs/vie-du-monde.md` §17.2). Il **prend** : montrer au personnage les chaînes des autres (rumeur, demande d'aide, détail à raconter). Il **laisse** : les étapes d'une intrigue qui vise le personnage (§15.3), qui sont des événements de scène imposés par le moteur et ne passent pas par son débit. Fait le 28 décembre : `faitDeLIntrigue` et `faitDeLaMenace` lui donnent leurs faits.
 
 ### 19.2 Le retour du jeu dans la simulation (V4-220)
 

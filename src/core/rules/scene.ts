@@ -15,6 +15,8 @@ import type { CalendarConfig, GameDate } from "../calendar/types";
 import { NOUVELLES_SUES_MAX, zDelaisDeNouvelles, zNouvelleSue, type DelaisDeNouvelles, type NouvelleSue } from "../worldgen/nouvelles";
 import { seasonOfDate } from "../calendar/startDate";
 import { rafraichirLaVie, zSceneLife, type SceneLife } from "./sceneLife";
+import { zFaitsQuiPesent, type FaitQuiPese } from "../worldgen/history/sim/faits";
+import { zFilsDeLaScene, type FilsDeLaScene } from "./tamisDuPresent";
 import type { EspritDeCombat } from "./combatMinds";
 import type { Preparation } from "./actionPreparee";
 import { zSurvieEtat, type SurvieEtat } from "./survival";
@@ -491,6 +493,20 @@ export interface SceneState {
   intrigueWeeks?: Record<string, number>;
   /** V3.2-35 — la dernière semaine dont les rumeurs des autres villes ont été passées au crible (`cityWeeks.ts`). */
   rumourWeek?: number;
+  /**
+   * V4-222 — le tamis du présent (`tamisDuPresent.ts`) : les faits simulés qui
+   * attendent d'arriver au personnage, et les vingt derniers fils montrés. Les
+   * affaires secrètes y sont : jamais envoyé au client. Facultative et sans
+   * changer `__v`.
+   */
+  fils?: FilsDeLaScene;
+  /**
+   * V4-220 — ce qui s'est passé en jeu et que l'histoire du monde n'a pas
+   * encore vécu (greniers brûlés, argent déplacé, fléau porté). Le pas annuel
+   * et le rattrapage de la ville les lisent ; chacun sait par son année ce qui
+   * est déjà compté. Secret du MJ, jamais envoyé au client.
+   */
+  faitsQuiPesent?: FaitQuiPese[];
   /** V4-46 — le temps que les nouvelles mettent entre la ville où l'on est et les autres, par les routes de la carte (`nouvelles.ts`). Secret du MJ. */
   delaisDeNouvelles?: DelaisDeNouvelles;
   /** V4-46 — les nouvelles que le personnage a vues ou entendues, et celles qu'il a annoncées. */
@@ -901,6 +917,8 @@ export const zSceneState = z.object({
   vigilant: z.object({ combatId: z.string().min(1) }).optional(),
   intrigueWeeks: z.record(z.string(), z.number().int()).optional(),
   rumourWeek: z.number().int().optional(),
+  fils: zFilsDeLaScene.optional(),
+  faitsQuiPesent: zFaitsQuiPesent.optional(),
   delaisDeNouvelles: zDelaisDeNouvelles.optional(),
   nouvellesSues: z.array(zNouvelleSue).max(NOUVELLES_SUES_MAX).optional(),
   justice: zJustice.optional(),

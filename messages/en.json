@@ -6089,7 +6089,7 @@
       "conseilSansReponse": "Suggested for your machine: {cran}. The latest narrations did not come through.",
       "iaPropose": "The AI still suggests quests and rumours",
       "iaProposeAide": "Needs a powerful model. When off, the AI narrates in plain text, faster. This switch will go away once the engine can do it alone.",
-      "pasEncore": "Not yet at this level: a quest, a confidence, a rumour or a new person born from conversation, feelings that shift with your gestures, portraits of the people present.",
+      "pasEncore": "Not yet at this level: a quest, a confidence, a rumour or a new person born from conversation, or feelings that shift with your gestures.",
       "personne": "Who the narration addresses",
       "tu": "You (informal)",
       "vous": "You (formal)",

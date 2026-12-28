@@ -110,7 +110,8 @@ function lignePresent(npc: TurnContextNpc, forme: "complete" | "courte" | "redui
   const plus = [...tete, npc.note, npc.pronouns ? `pronoms : ${npc.pronouns}` : null].filter(Boolean).join(", ");
   const detaille = forme === "complete";
   const qui = npc.description ? ` — ${detaille ? npc.description : couperAuTexte(npc.description, DESCRIPTION_COURTE)}` : "";
-  return `- ${npc.name} — ${plus}${qui}${detaille && npc.temperament ? ` (${npc.temperament})` : ""}${detaille && npc.noticed ? ` [déjà remarqué : ${npc.noticed}]` : ""}`;
+  const traits = npc.traits ? ` [physique : ${npc.traits}]` : "";
+  return `- ${npc.name} — ${plus}${qui}${traits}${detaille && npc.temperament ? ` (${npc.temperament})` : ""}${detaille && npc.noticed ? ` [déjà remarqué : ${npc.noticed}]` : ""}`;
 }
 
 const RANG_DE_ZONE: Record<TurnContextNpc["zone"], number> = { engaged: 0, near: 1, far: 2 };

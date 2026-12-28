@@ -5,6 +5,7 @@ import { finishGuerres, stepGuerres, travailGuerres, type TravailGuerres } from 
 import { stepRevoltes, travailRevoltes, type TravailRevoltes } from "./revoltes";
 import { stepConvergence, travailConvergence, type TravailConvergence } from "./convergence";
 import type { HistoryEvent } from "../simulate";
+import { appliquerLesFaits, relierLesGreniers, sansEffet, type EffetsDesFaits, type FaitQuiPese } from "./faits";
 import { importanceOf, relierLesCauses, type Cause, type CartePourLesCauses, type ContexteImportance, type SimEvent } from "./journal";
 import { finishClimat, stepClimat } from "./climat";
 import { finishRecoltes, stepRecoltes, travailRecoltes, type TravailRecoltes } from "./recoltes";
@@ -101,12 +102,15 @@ interface Context {
   travailNature: TravailNature;
   avecEconomie: boolean;
   avecRecoltes: boolean;
+  /** V4-220 — les faits de la partie en attente ; vide pour une histoire d'avant le présent. */
+  faits: readonly FaitQuiPese[];
+  effets: EffetsDesFaits;
   emit: (event: HistoryEvent, cause?: Cause) => void;
 }
 
 type Step = (state: WorldSimState, year: number, ctx: Context) => void;
 
-const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit }) => {
+const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuerres, loiDeSuccession, emit, effets }) => {
   const trone: OutilsDuTrone = { graine: graineDeLAnnee(world.seed, "regnes", year), monde, politique: travailPolitique, guerres: travailGuerres, emit, ...(loiDeSuccession ? { loi: loiDeSuccession } : {}) };
   if (state.successions) assurerTaillePolitique(state, monde, travailPolitique);
   const rng = rngOf(world.seed, "regnes", year);
@@ -114,8 +118,10 @@ const regnes: Step = (state, year, { world, monde, travailPolitique, travailGuer
   for (let e = 0; e < state.states.length; e++) {
     const s = state.states[e];
     if (!s.founded) continue;
-    if (s.reignEnd === year) {
-      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal });
+    // V4-220 : un souverain mort en jeu finit son règne ici, par la même porte qu'une mort de l'histoire.
+    const tue = effets.souverains.get(e);
+    if (s.reignEnd === year || tue) {
+      emit({ kind: "ruler_death", year, stateId: s.id, rulerOrdinal: s.reignOrdinal }, tue);
       s.reignOrdinal += 1;
       s.reignEnd = null;
       // V4-44 : la loi du royaume dit qui hérite, et ce que cela coûte.
@@ -142,10 +148,11 @@ const guerres: Step = (state, year, { world, monde, travailPolitique, travailGue
 
 const climat: Step = (state, year, { world, monde, emit }) => stepClimat(state, year, rngOf(world.seed, "climat", year), monde, emit);
 
-const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit }) => {
+const recoltes: Step = (state, year, { world, monde, travail, travailEconomie, avecEconomie, emit, effets }) => {
   // V3.2-190 : avec l'économie, la nourriture ne voyage que par les liens ouverts, au prorata de leur volume.
   if (avecEconomie) calculerCommerce(state, year, monde, travailEconomie);
   stepRecoltes(state, year, graineDeLAnnee(world.seed, "recoltes", year), monde, travail, emit, avecEconomie ? travailEconomie : undefined);
+  relierLesGreniers(state, effets.greniers, monde);
 };
 
 const economie: Step = (state, year, { monde, travailEconomie, avecRecoltes, emit }) => stepEconomie(state, year, monde, travailEconomie, emit, avecRecoltes);
@@ -366,6 +373,8 @@ function contexte(world: AbstractWorld, monde: MondeSim, state: WorldSimState, j
     travailConvergence: travailConvergence(world, state),
     avecEconomie: actives.has("economie"),
     avecRecoltes: actives.has("recoltes"),
+    faits: [],
+    effets: sansEffet(),
     emit: (event, cause) => {
       const importance = importanceOf(event, contexteImportance);
       journal.push(cause === undefined ? { ...event, importance } : { ...event, importance, cause });
@@ -414,6 +423,9 @@ function unAn(state: WorldSimState, year: number, ctx: Context, actives: Readonl
   ctx.travailPuissances.debutDuJournal = ctx.journal.length;
   ctx.travailReligions.debutDuJournal = ctx.journal.length;
   ancres(year, ctx, startYear);
+  // V4-220 (spec §13.8) — les faits de la partie d'abord : toutes les couches de l'année réagissent à l'état déjà changé.
+  ctx.effets = appliquerLesFaits(state, year, ctx.faits, ctx.monde, ctx.emit);
+  ctx.travailCatastrophes.portes = ctx.effets.fleaux;
   for (const couche of COUCHES) {
     if (!actives.has(couche)) continue;
     if (chrono === undefined) {
@@ -437,17 +449,18 @@ const COUCHES_APRES: ReadonlySet<Couche> = new Set(COUCHES.filter((c) => c !== "
  * rendu avec les événements de l'année. Une absence de dix ans l'appelle dix
  * fois. Les tableaux de travail des couches se recalculent depuis l'état.
  */
-export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number): { state: WorldSimState; events: SimEvent[] } {
+export function avancerDUnAn(instantane: WorldSimState, world: AbstractWorld, year: number, faits: readonly FaitQuiPese[] = []): { state: WorldSimState; events: SimEvent[] } {
   if (year !== instantane.year) throw new RangeError(`L'instantané attend l'année ${instantane.year}, pas ${year}`);
-  return avancerDesAnnees(instantane, world, 1);
+  return avancerDesAnnees(instantane, world, 1, faits);
 }
 
 /**
  * Plusieurs années d'affilée (une absence) : le même pas, un contexte
  * construit une seule fois. La mise en route (copie de l'état, index du
- * monde, tableaux de travail) coûte bien plus qu'une année.
+ * monde, tableaux de travail) coûte bien plus qu'une année. V4-220 : `faits`, ce qui
+ * s'est passé en jeu ; chaque fait passe au pas de son année.
  */
-export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number): { state: WorldSimState; events: SimEvent[] } {
+export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld, nombre: number, faits: readonly FaitQuiPese[] = []): { state: WorldSimState; events: SimEvent[] } {
   if (!Number.isInteger(nombre) || nombre < 0) throw new RangeError("Le nombre d'années doit être un entier positif");
   const state = structuredClone(instantane);
   const events: SimEvent[] = [];
@@ -478,6 +491,7 @@ export function avancerDesAnnees(instantane: WorldSimState, world: AbstractWorld
   state.nature ??= natureInitiale(state, monde);
   const ctx = contexte(world, monde, state, events, COUCHES_APRES);
   sansConvergence(ctx);
+  ctx.faits = faits;
   // V4-42 : et la magie y a la place que ses mœurs lui donnent, sans puissance encore.
   state.puissances ??= puissancesInitiales(state, monde, ctx.travailPuissances);
   for (let k = 0; k < nombre; k++) unAn(state, state.year, ctx, COUCHES_APRES, state.startYear);

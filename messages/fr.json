@@ -6090,7 +6090,7 @@
       "conseilSansReponse": "Conseillé pour ta machine : {cran}. Les derniers récits n'ont pas abouti.",
       "iaPropose": "L'IA propose encore des quêtes et des rumeurs",
       "iaProposeAide": "Demande un modèle puissant. Coupé, l'IA conte en texte simple, plus vite. Cet interrupteur disparaîtra quand le moteur saura le faire seul.",
-      "pasEncore": "Pas encore à ce cran : une quête, une confidence, une rumeur ou une personne nouvelle qui naît de la conversation, un ressenti qui change selon tes gestes, le portrait des présents.",
+      "pasEncore": "Pas encore à ce cran : une quête, une confidence, une rumeur ou une personne nouvelle qui naît de la conversation, ou un ressenti qui change selon tes gestes.",
       "personne": "À qui parle le récit",
       "tu": "Tu",
       "vous": "Vous",

@@ -56,6 +56,9 @@ import { listRecentEventsByKind, listRecentEventsByKinds } from "@/src/server/re
 import { lireBudget } from "@/src/core/rules/questReward";
 import { filtrerBlocsVisibles } from "@/src/server/services/blocks";
 import { filterSegments, genericPlayerViewer, isAdminViewer } from "@/src/core/visibility";
+import { zInfoboxBlockData } from "@/src/core/schemas/blocks/infobox";
+import { TRAITS_LABEL, lireLesTraits, traitsEnMots } from "@/src/core/worldgen/traits";
+import { APPEARANCE_LABEL, blockLabel } from "@/src/core/ai/npcPortrait";
 import { zTextBlockData } from "@/src/core/schemas/blocks/text";
 import { concealedMarks } from "@/src/core/rules/concealedMarks";
 import { ceQueLaVilleDit } from "@/src/server/services/reputation";
@@ -158,6 +161,29 @@ function firstParagraphByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTy
     out.set(bloc.entity_id, paragraphe.length <= NPC_DESCRIPTION_MAX ? paragraphe : `${paragraphe.slice(0, NPC_DESCRIPTION_MAX - 1).trimEnd()}…`);
   }
   return out;
+}
+
+/** V4-31 — Les traits physiques rangés sur chaque page, en quelques mots, que CE viewer peut lire. */
+function traitsByEntity(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): Map<string, string> {
+  const out = new Map<string, string>();
+  for (const bloc of filtrerBlocsVisibles(blocks.filter((b) => b.block_type === "infobox" && blockLabel(b) === TRAITS_LABEL), viewer)) {
+    const lu = zInfoboxBlockData.safeParse(bloc.data);
+    const enMots = lu.success ? traitsEnMots(lireLesTraits(lu.data.entries).mots) : null;
+    if (enMots) out.set(bloc.entity_id, enMots);
+  }
+  return out;
+}
+
+/**
+ * V4-31 — Qui sont les présents, pour le récit : leurs traits en quelques mots,
+ * et le premier paragraphe de leur page. Le portrait « Apparence » est écrit
+ * pour la personne qui joue : dès que les traits existent, il ne part plus au
+ * modèle. Une page d'avant les traits garde le sien.
+ */
+export function quiSontLesPresents(blocks: Awaited<ReturnType<typeof listBlocksByTypesForEntities>>, viewer: Viewer): { traits: Map<string, string>; descriptions: Map<string, string> } {
+  const traits = traitsByEntity(blocks, viewer);
+  const textes = blocks.filter((b) => b.block_type === "text" && !(traits.has(b.entity_id) && blockLabel(b) === APPEARANCE_LABEL));
+  return { traits, descriptions: firstParagraphByEntity(textes, viewer) };
 }
 
 /** Tous les paragraphes que CE viewer peut lire, par entité, blocs `text` dans l'ordre d'affichage (ADR 0117). */
@@ -296,7 +322,7 @@ async function resolvePresentNpcs(
   const remarques = await remarquesDesPresents(supabase, { worldId: params.worldId, others, blocs: textBlocks, facettes });
   const attitudeById = new Map(attitudes.map((a) => [a.source_entity_id, { ressenti: axesDepuisJson(a.axes) ?? {}, facade: axesDepuisJson(a.shown_axes) }]));
   const textes = textBlocks.filter((b) => b.block_type === "text");
-  const descriptionById = firstParagraphByEntity(textes, lecteurs.joueur);
+  const { traits: traitsById, descriptions: descriptionById } = quiSontLesPresents(textBlocks, lecteurs.joueur);
   const secretById = secretsByEntity(textes, lecteurs);
   // V3.2-40 : la sexualité ne part au modèle que si le réglage « Récit » permet les scènes intimes et que le PNJ est adulte (âge connu).
   // Une lecture de la campagne, seulement quand un présent a l'intérêt « sexualité » (`docs/QUOTAS.md` Q1).
@@ -334,6 +360,7 @@ async function resolvePresentNpcs(
       zone: p.zone,
       ...(pronounsById.has(p.entityId) ? { pronouns: pronounsById.get(p.entityId) } : {}),
       ...(descriptionById.has(p.entityId) ? { description: descriptionById.get(p.entityId) } : {}),
+      ...(traitsById.has(p.entityId) ? { traits: traitsById.get(p.entityId) } : {}),
       ...(temperaments.connu.has(p.entityId) ? { temperament: temperaments.connu.get(p.entityId) } : {}),
       ...(remarques.has(p.entityId) ? { noticed: remarques.get(p.entityId) } : {}),
     });

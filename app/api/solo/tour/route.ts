@@ -1,4 +1,4 @@
-import { NextResponse, type NextRequest } from "next/server";
+import { NextResponse, after, type NextRequest } from "next/server";
 import { getLocale } from "next-intl/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
@@ -27,11 +27,11 @@ import type { Locale } from "@/src/i18n/request";
 // La narration n'est appelee QU'APRES que playTurn a rendu son resultat,
 // jamais avant (garde-fou de turnIntent.noAi.test.ts, desormais reecrit
 // pour verifier cet ORDRE plutot que l'absence totale de ces imports).
-import { roleDeLIa, resolveProviderForUser } from "@/src/server/ai/resolveProvider";
+import { resolveProviderForUser, roleDeLIa } from "@/src/server/ai/resolveProvider";
 import { narrateSoloTurn, raisonSansNarration, detailSansNarration } from "@/src/server/ai/soloNarration";
 import { jouerApresTour } from "@/src/server/services/apresTour";
 import { gesteDePiege } from "@/src/core/rules/pieges";
-import { ensureNpcAppearancesForPresents } from "@/src/server/services/npcAppearance";
+import { ensureNpcAppearance, preparerLesPresents } from "@/src/server/services/npcAppearance";
 import { aUneOffreEnAttente, ddPourNegocier } from "@/src/server/services/soloQuests";
 import { reponseDansLaPhrase } from "@/src/core/rules/soloQuests";
 import { ddPourMarchander } from "@/src/server/services/comptoir";
@@ -289,8 +289,10 @@ export async function POST(request: NextRequest) {
   // Le fournisseur du compte, résolu une seule fois pour le classement et la narration.
   // V4-225 : au cran « sans récit », il n'y a pas de fournisseur pour ce tour (ni classement, ni récit, ni portrait).
   const campaignId = parsed.data.campaignId;
+  const roleIa = campaignId ? await roleDeLIa(supabase, campaignId) : "complet";
+  const sansRecit = roleIa === "aucun";
   // V4-25 : quand l'IA ne fait que conter, elle ne classe rien non plus ; la barre a posé la question à la personne.
-  const { sansRecit, propose } = campaignId ? await roleDeLIa(supabase, campaignId) : { sansRecit: false, propose: false };
+  const propose = campaignId !== undefined && roleIa === "complet";
   let provider: AiProvider | null | undefined;
   const fournisseur = async () => {
     if (sansRecit) return null;
@@ -527,9 +529,27 @@ export async function POST(request: NextRequest) {
       result.sansNarrationDetail = detailSansNarration(erreur);
       return NextResponse.json(result, { status: 200 });
     }
-    if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const campagne = parsed.data.campaignId;
     const eventId = result.record.eventId;
+    // V4-31 (ADR 0148) : les présents sans traits physiques les reçoivent du moteur, avant le récit qui les montrera.
+    // Leur paragraphe « Apparence » s'écrit une fois, APRÈS la réponse : la personne ne l'attend pas.
+    let presents: Promise<{ portraitAFaire: string | null }> | null = null;
+    const presentsPrets = () =>
+      (presents ??= preparerLesPresents(supabase, { worldId: world.id, campaignId: campagne, actorEntityId: parsed.data.entityId, callerId: user.id }).catch((erreur: unknown) => {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Traits des présents impossibles", erreur);
+        return { portraitAFaire: null };
+      }));
+    after(async () => {
+      try {
+        const { portraitAFaire } = await presentsPrets();
+        if (portraitAFaire) await ensureNpcAppearance(supabase, provider, { world: { id: world.id, slug: world.slug }, campaignId: campagne, sessionEventId: eventId, entityId: portraitAFaire, callerId: user.id, locale });
+      } catch (erreur) {
+        // Ignoré volontairement : le tour est joué ; retenté au suivant.
+        console.error("Portrait d'un PNJ impossible", erreur);
+      }
+    });
+    if (!provider) return NextResponse.json({ ...result, sansNarration: sansRecit ? "sans_recit" : "aucun_fournisseur" }, { status: 200 });
     const fournisseurDuTour = provider;
 
     // V3.2-273 (ADR 0146) : le tour part MAINTENANT, en première ligne ; le récit
@@ -540,8 +560,8 @@ export async function POST(request: NextRequest) {
     marque("première ligne (le tour)");
     return reponseEnDeuxTemps(result, async (emettre): Promise<NarrationTourResponse> => {
       try {
-        const viewer = await buildViewerForWorld(supabase, world.id, user.id);
-        marque("lecteur");
+        const [viewer] = await Promise.all([buildViewerForWorld(supabase, world.id, user.id), presentsPrets()]);
+        marque("lecteur, traits des présents");
         const outcome = await narrateSoloTurn(supabase, fournisseurDuTour, {
           worldId: world.id,
           campaignId: campagne,
@@ -559,26 +579,6 @@ export async function POST(request: NextRequest) {
         });
         marque("narration (contexte et IA)");
         if (!outcome.ok || !outcome.narration) return recitManque("inutilisable");
-        // V3.2-54 — un PNJ de la pièce sans portrait reçoit son bloc « Apparence »,
-        // nourri de ce que la narration vient de montrer. Best-effort, un par tour.
-        // V4-17 (ADR 0148) : un récit en texte simple ne nourrit aucune page, et un tour ne fait qu'un appel ; le portrait attend V4-31.
-        if (!outcome.texteSimple) {
-          try {
-            await ensureNpcAppearancesForPresents(supabase, fournisseurDuTour, {
-              world: { id: world.id, slug: world.slug },
-              campaignId: campagne,
-              sessionEventId: eventId,
-              actorEntityId: parsed.data.entityId,
-              callerId: user.id,
-              locale,
-              narration: outcome.narration,
-            });
-          } catch (erreur) {
-            // Ignoré volontairement : la narration est acquise ; retenté au tour suivant.
-            console.error("Portrait d'un PNJ impossible", erreur);
-          }
-        }
-        marque("portraits des présents");
         // V3.2-18 : l'heure atteinte après la narration, pour l'en-tête ; V3.2-19 : la scène si elle a bougé.
         return {
           narration: { text: outcome.narration, npcReaction: outcome.npcReaction ?? null },
