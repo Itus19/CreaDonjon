@@ -1125,6 +1125,6 @@ Une histoire simulée avant ce ticket n'a rien de tout cela : aucune ligne, aucu
 
 ### 26.7 Mesures
 
-Anteau (681 villes), 2 000 ans, dix graines au banc de cohérence : toutes les fourchettes du §12.8 tiennent. Sur deux graines suivies de près : 36 et 47 puissances venues, 32 et 43 finies, 4 en place au présent ; 8 et 23 sortilèges qui ont mal tourné ; 18 et 32 terres marquées. La couche coûte environ 220 ms dans le conteneur pour un budget de 150 (V4-233 mesure sur le poste de l'auteur) ; le temps de toute l'histoire n'a pas bougé.
+Anteau (681 villes), 2 000 ans, dix graines au banc de cohérence : toutes les fourchettes du §12.8 tiennent. Sur deux graines suivies de près : 36 et 47 puissances venues, 32 et 43 finies, 4 en place au présent ; 8 et 23 sortilèges qui ont mal tourné ; 18 et 32 terres marquées. La couche coûte environ 160 ms dans le conteneur, code compilé, pour un budget de 150 (V4-233 mesure sur le poste de l'auteur) ; le temps de toute l'histoire n'a pas bougé.
 
 Le banc a montré au passage un défaut plus ancien : quand deux États étaient liés par deux guerres nées la même année, la paix de l'une refermait la période de l'autre, et une ville pouvait s'enrichir pendant que sa guerre durait encore. Corrigé dans `guerres.ts` (`faireLaPaix`).
