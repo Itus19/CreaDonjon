@@ -293,6 +293,7 @@ import { debutDuTourDuPersonnage } from "@/src/server/services/debutDeTour";
 import { coupsDuPasEnMemoire, zonesAuPasDesPnj } from "@/src/server/services/zonesALaTable";
 import type { ScèneDesZones } from "@/src/server/services/zonesLecture";
 import { EN_FEU, estFeuGregeois, extinctionDe, MARQUE_IMMOBILISE, MARQUE_PRIS_AU_PIEGE } from "@/src/core/rules/objetsJetes";
+import { feuxEteintsParLesZones } from "@/src/core/rules/flammesEteintes";
 import { finirLeSortDeLaSource, testDeCaracteristique } from "@/src/server/services/liberationDeZone";
 import { evaluate } from "@/src/core/formula/evaluate";
 import { reductionParJeton } from "@/src/core/rules/jetonDeReduction";
@@ -2996,6 +2997,16 @@ async function jouerTourDesPnjSansSelles(
     effetsDuCombatLus ??= await effetsDuCombat(supabase, { campaignId: params.campaignId, combatId: combat.id, participants: lignes, pcEntityIds: pcIdsDesZones, callerIsGm: true });
     const cle = porteurDeLaLigne(pnj, pcIdsDesZones);
     const dits: string[] = [];
+    // V4-195 (Tempête de neige) : dans une zone qui éteint les flammes, l'effet En feu tombe avant de brûler.
+    if (effetsDuCombatLus.some((e) => e.bearer === cle && ((estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) || e.tags?.includes("open_flame")))) {
+      const autour = await zonesAutourDe(pnj);
+      const eteints = feuxEteintsParLesZones(effetsDuCombatLus, cle, autour.zones, autour.pos);
+      if (eteints) {
+        for (const id of eteints.instanceIds) await deleteFeatureEffect(supabase, id);
+        effetsDuCombatLus = effetsDuCombatLus.filter((e) => !eteints.instanceIds.includes(e.instanceId));
+        dits.push(`${eteints.zone} éteint les flammes de ${pnj.label}.`);
+      }
+    }
     for (const du of periodiquesDuMoment(effetsDuCombatLus, cle, "turn_start")) {
       if ((pv.get(pnj.id) ?? 0) <= 0) break;
       const lu = effetDuPeriodique(du, `participant:${pnj.id}`, serverRng);
@@ -7925,8 +7936,20 @@ async function periodiquesDuPjEnSolo(
   const pj = lignesDuCombat.find((l) => l.entity_id === p.pjEntityId);
   if (!pj || (pj.hp_current ?? 1) <= 0) return [];
   const faits: string[] = [];
-  if (dus.length > 0) {
-    const resolus = dus.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
+  // V4-195 (Tempête de neige) : sur le plan, dans une zone qui éteint les flammes, son effet En feu tombe avant de
+  // brûler. Coût (QUOTAS) : les zones du combat, lues seulement quand le personnage est en feu et posé.
+  let aLancer = dus;
+  if (effets.some((e) => (estFeuGregeois(e.ruleKey) && e.effectId === EN_FEU) || e.tags?.includes("open_flame")) && posOf(pj)) {
+    const scene = await lireLesZones(supabase, { campaignId: p.campaignId, combatId: p.combatId, lignes: lignesDuCombat, pcEntityIds: new Set([p.pjEntityId]), callerIsGm: true });
+    const eteints = feuxEteintsParLesZones(effets, p.pjEntityId, scene.zones, posOf(pj));
+    if (eteints) {
+      for (const id of eteints.instanceIds) await deleteFeatureEffect(supabase, id);
+      aLancer = dus.filter((du) => !eteints.instanceIds.includes(du.instanceId));
+      faits.push(`${eteints.zone} éteint les flammes de ${pj.label}.`);
+    }
+  }
+  if (aLancer.length > 0) {
+    const resolus = aLancer.map((du) => ({ du, lu: effetDuPeriodique(du, `participant:${pj.id}`, serverRng) }));
     const dites = resolus.map(({ du, lu }) => `${pj.label} (${du.label}) : ${lu.phrase}`);
     await applyResolvedEffects(supabase, { campaignId: p.campaignId, callerId: p.callerId, actor: null, scene: null, spend: null, effects: resolus.map((r) => r.lu.effet), note: dites.join(" ; "), fromEventId: null, combatId: p.combatId, participants: lignesDuCombat });
     faits.push(...dites.map((d) => `${d}.`));
